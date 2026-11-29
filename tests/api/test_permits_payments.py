@@ -77,3 +77,63 @@ def test_payments_bills_and_gl_reconciliation(anon_client, applicant_client, adm
     rec_csv = admin_client.get("/api/payments/reconciliation.csv")
     assert rec_csv.status_code == 200
     assert "text/csv" in rec_csv.headers.get("content-type", "")
+
+
+def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client):
+    from datetime import datetime, timezone
+
+    yr = datetime.now(timezone.utc).year
+    catalog = applicant_client.get("/api/permits/public/catalog")
+    assert catalog.status_code == 200
+    types = catalog.json().get("types") or catalog.json().get("permit_types") or []
+    uses = catalog.json().get("uses") or []
+    assert types and uses
+    ptype_id = types[0]["id"]
+    matching_uses = [u for u in uses if u.get("permit_type_id") in (None, ptype_id)] or uses
+    puse_id = matching_uses[0]["id"]
+    ptype_id = matching_uses[0].get("permit_type_id") or ptype_id
+
+    # Create and issue a permit with valuation, fee, and contractor info
+    app = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Test Resident",
+            "applicant_email": "resident@example.com",
+            "property_address": "107 Birchwood Ave",
+            "description": "Re-Roof",
+            "estimated_value": "7875.00",
+            "contractor_name": "Ringsak Roofing",
+            "contractor_license": "BC-12345",
+            "accepted_terms": True,
+        },
+    )
+    assert app.status_code == 201, app.text
+    pid = app.json()["id"]
+
+    upd = admin_client.patch(
+        f"/api/permits/{pid}",
+        json={"status": "issued", "fee_amount": "153.25", "payment_status": "paid"},
+    )
+    assert upd.status_code == 200, upd.text
+
+    # Annual JSON
+    ann = admin_client.get(f"/api/permits/reports/doli?year={yr}")
+    assert ann.status_code == 200, ann.text
+    data = ann.json()
+    assert data["period_label"] == f"{yr} Annual"
+    row = next((r for r in data["rows"] if r["contractor_name"] == "Ringsak Roofing"), None)
+    assert row is not None
+    assert row["valuation"] == 7875.0
+    assert row["city_fee"] == 153.25
+    assert row["city_fee_75"] == 114.94
+    assert row["surcharge"] == 3.94
+
+    # Quarterly CSV
+    q_now = (datetime.now(timezone.utc).month - 1) // 3 + 1
+    csv_res = admin_client.get(f"/api/permits/reports/doli.csv?year={yr}&quarter={q_now}")
+    assert csv_res.status_code == 200, csv_res.text
+    assert "text/csv" in csv_res.headers.get("content-type", "")
+    assert "Ringsak Roofing" in csv_res.text
+    assert "Totals" in csv_res.text

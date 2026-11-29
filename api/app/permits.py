@@ -25,7 +25,7 @@ from typing import Any, Literal
 import uuid
 from xml.sax.saxutils import escape as _xml_escape
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 from reportlab.lib import colors
@@ -2421,6 +2421,236 @@ def export_operational_report_csv(_: dict = Depends(require_permission("permits.
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="civicdesk-operational-report.csv"'},
+    )
+
+
+def _parse_money_val(raw: str | None) -> float:
+    txt = str(raw or "").strip().replace("$", "").replace(",", "")
+    if not txt or txt.upper() in ("N/A", "NA", "NONE", "-"):
+        return 0.0
+    m = re.search(r"-?\d+(?:\.\d+)?", txt)
+    return float(m.group(0)) if m else 0.0
+
+
+def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
+    q = quarter if quarter in (1, 2, 3, 4) else None
+    if q:
+        start_month = (q - 1) * 3 + 1
+        end_month = start_month + 3
+        start_date = f"{year:04d}-{start_month:02d}-01"
+        if end_month > 12:
+            end_date = f"{year + 1:04d}-01-01"
+        else:
+            end_date = f"{year:04d}-{end_month:02d}-01"
+        period_label = f"{year} Q{q}"
+    else:
+        start_date = f"{year:04d}-01-01"
+        end_date = f"{year + 1:04d}-01-01"
+        period_label = f"{year} Annual"
+
+    city_title = "DocketHall"
+    try:
+        brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+        if brow and brow[0]:
+            city_title = brow[0]
+    except Exception:
+        pass
+
+    rows = conn.execute(
+        """
+        SELECT p.id, p.permit_number, p.permit_type_name, p.applicant_name,
+               p.contractor_name, p.contractor_license, p.property_address,
+               COALESCE(p.issued_at, p.created_at) AS eff_date,
+               p.estimated_value, p.fee_amount, p.payment_status
+        FROM permits p
+        WHERE (p.status IN ('issued', 'closed') OR p.issued_at IS NOT NULL)
+          AND COALESCE(p.issued_at, p.created_at) >= %s::timestamptz
+          AND COALESCE(p.issued_at, p.created_at) < %s::timestamptz
+        ORDER BY COALESCE(p.issued_at, p.created_at) ASC, p.id ASC
+        """,
+        (start_date, end_date),
+    ).fetchall()
+
+    permit_ids = [r[0] for r in rows]
+    fees_by_permit: dict[int, list[tuple[str, str, int]]] = {}
+    if permit_ids:
+        f_rows = conn.execute(
+            "SELECT permit_id, entry_type, description, amount_cents "
+            "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
+            (permit_ids,),
+        ).fetchall()
+        for pid, etype, desc, cents in f_rows:
+            fees_by_permit.setdefault(pid, []).append((etype or "", desc or "", int(cents or 0)))
+
+    out_rows: list[dict] = []
+    tot_val = 0.0
+    tot_city_fee = 0.0
+    tot_city_75 = 0.0
+    tot_plan_ck = 0.0
+    tot_plan_75 = 0.0
+    tot_surcharge = 0.0
+    tot_paid = 0.0
+
+    for r in rows:
+        pid, ref, ptype, app_name, cont_name, cont_lic, addr, eff_dt, est_val, fee_amt, pay_st = r
+        valuation = round(_parse_money_val(est_val), 2)
+
+        entries = fees_by_permit.get(pid, [])
+        city_cents = 0
+        plan_cents = 0
+        surcharge_cents = 0
+        paid_cents = 0
+        has_fee_entries = False
+        has_surcharge_entry = False
+
+        for etype, desc, cents in entries:
+            dl = desc.lower()
+            if etype == "payment":
+                paid_cents += cents
+            elif etype == "fee":
+                has_fee_entries = True
+                if "plan" in dl and ("check" in dl or "ck" in dl or "review" in dl):
+                    plan_cents += cents
+                elif "surcharge" in dl or "doli" in dl:
+                    surcharge_cents += cents
+                    has_surcharge_entry = True
+                else:
+                    city_cents += cents
+
+        city_fee = round(city_cents / 100.0, 2) if has_fee_entries else round(_parse_money_val(fee_amt), 2)
+        plan_ck = round(plan_cents / 100.0, 2)
+        if has_surcharge_entry:
+            surcharge = round(surcharge_cents / 100.0, 2)
+        elif valuation > 0:
+            surcharge = round(valuation * 0.0005, 2)
+        else:
+            surcharge = 0.0
+
+        city_75 = round(city_fee * 0.75, 2)
+        plan_75 = round(plan_ck * 0.75, 2)
+        if paid_cents > 0:
+            paid = round(paid_cents / 100.0, 2)
+        elif (pay_st or "").lower() == "paid":
+            paid = round(city_fee + plan_ck + surcharge, 2)
+        else:
+            paid = 0.0
+
+        tot_val += valuation
+        tot_city_fee += city_fee
+        tot_city_75 += city_75
+        tot_plan_ck += plan_ck
+        tot_plan_75 += plan_75
+        tot_surcharge += surcharge
+        tot_paid += paid
+
+        display_name = cont_name.strip() or app_name.strip()
+        out_rows.append({
+            "permit_number": ref,
+            "permit_type": ptype,
+            "name": display_name,
+            "contractor_name": cont_name.strip(),
+            "contractor_license": cont_lic.strip(),
+            "project_address": addr.strip(),
+            "date_issued": eff_dt.strftime("%Y-%m-%d") if eff_dt else "",
+            "valuation": valuation,
+            "city_fee": city_fee,
+            "city_fee_75": city_75,
+            "plan_check_fee": plan_ck,
+            "plan_check_fee_75": plan_75,
+            "surcharge": surcharge,
+            "paid": paid,
+        })
+
+    return {
+        "city_title": city_title,
+        "year": year,
+        "quarter": q,
+        "period_label": period_label,
+        "rows": out_rows,
+        "totals": {
+            "valuation": round(tot_val, 2),
+            "city_fee": round(tot_city_fee, 2),
+            "city_fee_75": round(tot_city_75, 2),
+            "plan_check_fee": round(tot_plan_ck, 2),
+            "plan_check_fee_75": round(tot_plan_75, 2),
+            "surcharge": round(tot_surcharge, 2),
+            "paid": round(tot_paid, 2),
+        },
+    }
+
+
+@router.get("/reports/doli")
+def get_doli_report(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    quarter: int | None = Query(default=None, ge=0, le=4),
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    """Quarterly or annual MN DOLI permit & contractor ledger report."""
+    target_year = year if year is not None else datetime.now(timezone.utc).year
+    with pool.connection() as conn:
+        return _build_doli_report(conn, target_year, quarter or None)
+
+
+@router.get("/reports/doli.csv")
+def export_doli_report_csv(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    quarter: int | None = Query(default=None, ge=0, le=4),
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    """Export quarterly or annual MN DOLI permit & contractor ledger as CSV."""
+    target_year = year if year is not None else datetime.now(timezone.utc).year
+    with pool.connection() as conn:
+        rep = _build_doli_report(conn, target_year, quarter or None)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([rep["city_title"], rep["period_label"]])
+    w.writerow([
+        "Permit #",
+        "Permit Type",
+        "Name",
+        "Contractor License #",
+        "Project Address",
+        "Date Issued",
+        "Valuation",
+        "City Fee",
+        "City Fee (0.75)",
+        "Plan Ck.",
+        "Plan Ck. (0.75)",
+        "Surcharge",
+        "Paid",
+    ])
+    for r in rep["rows"]:
+        w.writerow([
+            r["permit_number"],
+            r["permit_type"],
+            r["name"],
+            r["contractor_license"],
+            r["project_address"],
+            r["date_issued"],
+            f"{r['valuation']:.2f}",
+            f"{r['city_fee']:.2f}",
+            f"{r['city_fee_75']:.2f}",
+            f"{r['plan_check_fee']:.2f}",
+            f"{r['plan_check_fee_75']:.2f}",
+            f"{r['surcharge']:.2f}",
+            f"{r['paid']:.2f}",
+        ])
+    t = rep["totals"]
+    w.writerow([
+        "Totals", "", "", "", "", "",
+        f"{t['valuation']:.2f}",
+        f"{t['city_fee']:.2f}",
+        f"{t['city_fee_75']:.2f}",
+        f"{t['plan_check_fee']:.2f}",
+        f"{t['plan_check_fee_75']:.2f}",
+        f"{t['surcharge']:.2f}",
+        f"{t['paid']:.2f}",
+    ])
+    q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="doli-permits-{year}-{q_suffix}.csv"'},
     )
 
 

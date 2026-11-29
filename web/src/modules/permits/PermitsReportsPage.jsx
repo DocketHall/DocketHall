@@ -23,9 +23,26 @@ const fmtMoney = (cents) =>
   `$${((Number(cents) || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function PermitsReportsPage({ onNavigate }) {
+  const currentYear = new Date().getFullYear();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [doliYear, setDoliYear] = useState(currentYear);
+  const [doliQuarter, setDoliQuarter] = useState('0');
+  const [doliData, setDoliData] = useState(null);
+  const [doliLoading, setDoliLoading] = useState(false);
   const showToast = useToast();
+
+  const loadDoli = useCallback(async (yr = doliYear, qtr = doliQuarter) => {
+    setDoliLoading(true);
+    try {
+      const qParam = Number(qtr) > 0 ? `&quarter=${Number(qtr)}` : '';
+      setDoliData(await api(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`));
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setDoliLoading(false);
+    }
+  }, [doliYear, doliQuarter, showToast]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,6 +56,7 @@ export default function PermitsReportsPage({ onNavigate }) {
   }, [showToast]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
 
   if (loading || !data) {
     return (
@@ -198,6 +216,107 @@ export default function PermitsReportsPage({ onNavigate }) {
             Open Code Enforcement
           </button>
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <div>
+            <h2 style={{ margin: 0 }}>MN DOLI Permit &amp; Contractor Report</h2>
+            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
+              Quarterly or annual issued-permit ledger with valuation, city fee (0.75 split), plan check (0.75 split), state surcharge, and paid totals.
+            </p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+            <select
+              aria-label="Report Year"
+              value={doliYear}
+              onChange={(e) => setDoliYear(Number(e.target.value))}
+              style={{ width: 'auto', margin: 0 }}
+            >
+              {Array.from({ length: 7 }, (_, i) => currentYear - 5 + i).map((yr) => (
+                <option key={yr} value={yr}>{yr}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Report Period"
+              value={doliQuarter}
+              onChange={(e) => setDoliQuarter(e.target.value)}
+              style={{ width: 'auto', margin: 0 }}
+            >
+              <option value="0">Annual (Full Year)</option>
+              <option value="1">Q1 (Jan–Mar)</option>
+              <option value="2">Q2 (Apr–Jun)</option>
+              <option value="3">Q3 (Jul–Sep)</option>
+              <option value="4">Q4 (Oct–Dec)</option>
+            </select>
+            <a
+              className="btn sm primary"
+              href={`/api/permits/reports/doli.csv?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
+              download={`doli-permits-${doliYear}-${Number(doliQuarter) > 0 ? `Q${doliQuarter}` : 'annual'}.csv`}
+            >
+              Download DOLI CSV
+            </a>
+          </div>
+        </div>
+
+        {doliLoading ? (
+          <p className="muted">Loading MN DOLI report…</p>
+        ) : !doliData || !doliData.rows.length ? (
+          <p className="muted">No issued permits found for {doliData?.period_label || `${doliYear}`}.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table" style={{ width: '100%', fontSize: '.84rem' }}>
+              <thead>
+                <tr>
+                  <th>Permit #</th>
+                  <th>Permit Type</th>
+                  <th>Name / Contractor</th>
+                  <th>License #</th>
+                  <th>Project Address</th>
+                  <th>Date Issued</th>
+                  <th style={{ textAlign: 'right' }}>Valuation</th>
+                  <th style={{ textAlign: 'right' }}>City Fee</th>
+                  <th style={{ textAlign: 'right' }}>0.75</th>
+                  <th style={{ textAlign: 'right' }}>Plan Ck.</th>
+                  <th style={{ textAlign: 'right' }}>0.75</th>
+                  <th style={{ textAlign: 'right' }}>Surcharge</th>
+                  <th style={{ textAlign: 'right' }}>Paid</th>
+                </tr>
+              </thead>
+              <tbody>
+                {doliData.rows.map((r) => (
+                  <tr key={r.permit_number}>
+                    <td><code>{r.permit_number}</code></td>
+                    <td>{r.permit_type}</td>
+                    <td>{r.name}</td>
+                    <td>{r.contractor_license || '—'}</td>
+                    <td>{r.project_address}</td>
+                    <td>{r.date_issued}</td>
+                    <td style={{ textAlign: 'right' }}>${r.valuation.toFixed(2)}</td>
+                    <td style={{ textAlign: 'right' }}>${r.city_fee.toFixed(2)}</td>
+                    <td style={{ textAlign: 'right' }}>${r.city_fee_75.toFixed(2)}</td>
+                    <td style={{ textAlign: 'right' }}>${r.plan_check_fee.toFixed(2)}</td>
+                    <td style={{ textAlign: 'right' }}>${r.plan_check_fee_75.toFixed(2)}</td>
+                    <td style={{ textAlign: 'right' }}>${r.surcharge.toFixed(2)}</td>
+                    <td style={{ textAlign: 'right' }}>${r.paid.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
+                  <td colSpan={6}>Totals ({doliData.rows.length} permits · {doliData.period_label})</td>
+                  <td style={{ textAlign: 'right' }}>${doliData.totals.valuation.toFixed(2)}</td>
+                  <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee.toFixed(2)}</td>
+                  <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee_75.toFixed(2)}</td>
+                  <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee.toFixed(2)}</td>
+                  <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee_75.toFixed(2)}</td>
+                  <td style={{ textAlign: 'right' }}>${doliData.totals.surcharge.toFixed(2)}</td>
+                  <td style={{ textAlign: 'right' }}>${doliData.totals.paid.toFixed(2)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );
