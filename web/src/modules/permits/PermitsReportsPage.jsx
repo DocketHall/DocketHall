@@ -221,7 +221,7 @@ export default function PermitsReportsPage({ onNavigate }) {
       <div className="card" style={{ marginTop: '1rem' }}>
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
-            <h2 style={{ margin: 0 }}>MN DOLI Permit &amp; Contractor Report</h2>
+            <h2 style={{ margin: 0 }}>Permit &amp; Contractor Report</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
               Quarterly or annual issued-permit ledger with valuation, city fee (0.75 split), plan check (0.75 split), state surcharge, and paid totals.
             </p>
@@ -252,15 +252,15 @@ export default function PermitsReportsPage({ onNavigate }) {
             <a
               className="btn sm primary"
               href={`/api/permits/reports/doli.csv?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
-              download={`doli-permits-${doliYear}-${Number(doliQuarter) > 0 ? `Q${doliQuarter}` : 'annual'}.csv`}
+              download={`permits-contractor-report-${doliYear}-${Number(doliQuarter) > 0 ? `Q${doliQuarter}` : 'annual'}.csv`}
             >
-              Download DOLI CSV
+              Download CSV
             </a>
           </div>
         </div>
 
         {doliLoading ? (
-          <p className="muted">Loading MN DOLI report…</p>
+          <p className="muted">Loading Permit &amp; Contractor report…</p>
         ) : !doliData || !doliData.rows.length ? (
           <p className="muted">No issued permits found for {doliData?.period_label || `${doliYear}`}.</p>
         ) : (
