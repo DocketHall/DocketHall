@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS permit_portal_settings (
     payment_url             TEXT NOT NULL DEFAULT '',
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE permit_portal_settings ADD COLUMN IF NOT EXISTS ledger_config JSONB NOT NULL DEFAULT '{}'::jsonb;
 CREATE TABLE IF NOT EXISTS permit_types (
     id              BIGSERIAL PRIMARY KEY,
     name            TEXT NOT NULL UNIQUE,
@@ -2432,7 +2433,62 @@ def _parse_money_val(raw: str | None) -> float:
     return float(m.group(0)) if m else 0.0
 
 
+DEFAULT_LEDGER_CONFIG = {
+    "city_fee_split": 0.75,
+    "plan_check_split": 0.75,
+    "surcharge_rate": 0.0005,
+    "include_valuation": True,
+    "include_city_fee_split": True,
+    "include_plan_check": True,
+    "include_plan_check_split": True,
+    "include_surcharge": True,
+    "include_paid": True,
+}
+
+
+class LedgerConfigIn(BaseModel):
+    city_fee_split: float = 0.75
+    plan_check_split: float = 0.75
+    surcharge_rate: float = 0.0005
+    include_valuation: bool = True
+    include_city_fee_split: bool = True
+    include_plan_check: bool = True
+    include_plan_check_split: bool = True
+    include_surcharge: bool = True
+    include_paid: bool = True
+
+
+def _normalize_ledger_config(raw: dict | None) -> dict:
+    src = raw if isinstance(raw, dict) else {}
+    def _clamp_float(key: str, default: float, hi: float) -> float:
+        try:
+            v = float(src.get(key, default))
+        except (TypeError, ValueError):
+            return default
+        return max(0.0, min(hi, v))
+    return {
+        "city_fee_split": _clamp_float("city_fee_split", 0.75, 1.0),
+        "plan_check_split": _clamp_float("plan_check_split", 0.75, 1.0),
+        "surcharge_rate": _clamp_float("surcharge_rate", 0.0005, 0.1),
+        "include_valuation": bool(src.get("include_valuation", True)),
+        "include_city_fee_split": bool(src.get("include_city_fee_split", True)),
+        "include_plan_check": bool(src.get("include_plan_check", True)),
+        "include_plan_check_split": bool(src.get("include_plan_check_split", True)),
+        "include_surcharge": bool(src.get("include_surcharge", True)),
+        "include_paid": bool(src.get("include_paid", True)),
+    }
+
+
+def _load_ledger_config(conn) -> dict:
+    try:
+        row = conn.execute("SELECT ledger_config FROM permit_portal_settings WHERE id = 1").fetchone()
+        return _normalize_ledger_config(row[0] if row else None)
+    except Exception:
+        return dict(DEFAULT_LEDGER_CONFIG)
+
+
 def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
+    cfg = _load_ledger_config(conn)
     q = quarter if quarter in (1, 2, 3, 4) else None
     if q:
         start_month = (q - 1) * 3 + 1
@@ -2522,12 +2578,12 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         if has_surcharge_entry:
             surcharge = round(surcharge_cents / 100.0, 2)
         elif valuation > 0:
-            surcharge = round(valuation * 0.0005, 2)
+            surcharge = round(valuation * cfg["surcharge_rate"], 2)
         else:
             surcharge = 0.0
 
-        city_75 = round(city_fee * 0.75, 2)
-        plan_75 = round(plan_ck * 0.75, 2)
+        city_75 = round(city_fee * cfg["city_fee_split"], 2)
+        plan_75 = round(plan_ck * cfg["plan_check_split"], 2)
         if paid_cents > 0:
             paid = round(paid_cents / 100.0, 2)
         elif (pay_st or "").lower() == "paid":
@@ -2566,6 +2622,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         "year": year,
         "quarter": q,
         "period_label": period_label,
+        "config": cfg,
         "rows": out_rows,
         "totals": {
             "valuation": round(tot_val, 2),
@@ -2591,61 +2648,100 @@ def get_doli_report(
         return _build_doli_report(conn, target_year, quarter or None)
 
 
+@router.put("/reports/doli/config")
+def update_doli_report_config(
+    body: LedgerConfigIn,
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    """Update configurable split ratios, surcharge rate, and columns for the Permit & Contractor ledger."""
+    cfg = _normalize_ledger_config(body.model_dump())
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO permit_portal_settings (id, ledger_config, updated_at) "
+            "VALUES (1, %s::jsonb, now()) "
+            "ON CONFLICT (id) DO UPDATE SET ledger_config = EXCLUDED.ledger_config, updated_at = now()",
+            (json.dumps(cfg),),
+        )
+    return cfg
+
+
 @router.get("/reports/doli.csv")
 def export_doli_report_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    """Export quarterly or annual MN DOLI permit & contractor ledger as CSV."""
+    """Export quarterly or annual permit & contractor ledger as CSV."""
     target_year = year if year is not None else datetime.now(timezone.utc).year
     with pool.connection() as conn:
         rep = _build_doli_report(conn, target_year, quarter or None)
+    cfg = rep["config"]
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([rep["city_title"], rep["period_label"]])
-    w.writerow([
+    headers = [
         "Permit #",
         "Permit Type",
         "Name",
         "Contractor License #",
         "Project Address",
         "Date Issued",
-        "Valuation",
-        "City Fee",
-        "City Fee (0.75)",
-        "Plan Ck.",
-        "Plan Ck. (0.75)",
-        "Surcharge",
-        "Paid",
-    ])
+    ]
+    if cfg["include_valuation"]:
+        headers.append("Valuation")
+    headers.append("City Fee")
+    if cfg["include_city_fee_split"]:
+        headers.append(f"City Fee ({cfg['city_fee_split']:g})")
+    if cfg["include_plan_check"]:
+        headers.append("Plan Ck.")
+        if cfg["include_plan_check_split"]:
+            headers.append(f"Plan Ck. ({cfg['plan_check_split']:g})")
+    if cfg["include_surcharge"]:
+        headers.append("Surcharge")
+    if cfg["include_paid"]:
+        headers.append("Paid")
+    w.writerow(headers)
+
     for r in rep["rows"]:
-        w.writerow([
+        line = [
             r["permit_number"],
             r["permit_type"],
             r["name"],
             r["contractor_license"],
             r["project_address"],
             r["date_issued"],
-            f"{r['valuation']:.2f}",
-            f"{r['city_fee']:.2f}",
-            f"{r['city_fee_75']:.2f}",
-            f"{r['plan_check_fee']:.2f}",
-            f"{r['plan_check_fee_75']:.2f}",
-            f"{r['surcharge']:.2f}",
-            f"{r['paid']:.2f}",
-        ])
+        ]
+        if cfg["include_valuation"]:
+            line.append(f"{r['valuation']:.2f}")
+        line.append(f"{r['city_fee']:.2f}")
+        if cfg["include_city_fee_split"]:
+            line.append(f"{r['city_fee_75']:.2f}")
+        if cfg["include_plan_check"]:
+            line.append(f"{r['plan_check_fee']:.2f}")
+            if cfg["include_plan_check_split"]:
+                line.append(f"{r['plan_check_fee_75']:.2f}")
+        if cfg["include_surcharge"]:
+            line.append(f"{r['surcharge']:.2f}")
+        if cfg["include_paid"]:
+            line.append(f"{r['paid']:.2f}")
+        w.writerow(line)
+
     t = rep["totals"]
-    w.writerow([
-        "Totals", "", "", "", "", "",
-        f"{t['valuation']:.2f}",
-        f"{t['city_fee']:.2f}",
-        f"{t['city_fee_75']:.2f}",
-        f"{t['plan_check_fee']:.2f}",
-        f"{t['plan_check_fee_75']:.2f}",
-        f"{t['surcharge']:.2f}",
-        f"{t['paid']:.2f}",
-    ])
+    tot_line = ["Totals", "", "", "", "", ""]
+    if cfg["include_valuation"]:
+        tot_line.append(f"{t['valuation']:.2f}")
+    tot_line.append(f"{t['city_fee']:.2f}")
+    if cfg["include_city_fee_split"]:
+        tot_line.append(f"{t['city_fee_75']:.2f}")
+    if cfg["include_plan_check"]:
+        tot_line.append(f"{t['plan_check_fee']:.2f}")
+        if cfg["include_plan_check_split"]:
+            tot_line.append(f"{t['plan_check_fee_75']:.2f}")
+    if cfg["include_surcharge"]:
+        tot_line.append(f"{t['surcharge']:.2f}")
+    if cfg["include_paid"]:
+        tot_line.append(f"{t['paid']:.2f}")
+    w.writerow(tot_line)
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
     return Response(
         content=buf.getvalue(),

@@ -1080,7 +1080,22 @@ def render_legislative_document_pdf(
 
     heading_line = f"{kind_label} NO. {num_esc}" if num_esc else kind_label
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
-    body_html = "\n".join(f'<p style="margin:0 0 10pt;text-align:justify;">{_esc_multiline(p)}</p>' for p in paragraphs)
+
+    def _fmt_para(raw_p: str) -> str:
+        s = raw_p.strip()
+        centered = False
+        if s.lower().startswith("[center]"):
+            centered = True
+            s = s[8:]
+            if s.lower().endswith("[/center]"):
+                s = s[:-9]
+            s = s.strip()
+        escaped = _esc_multiline(s)
+        escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+        align = "center" if centered else "justify"
+        return f'<p style="margin:0 0 10pt;text-align:{align};">{escaped}</p>'
+
+    body_html = "\n".join(_fmt_para(p) for p in paragraphs)
 
     sig_html = ""
     if (doc_kind or "").lower() != "memo":
@@ -1097,10 +1112,13 @@ def render_legislative_document_pdf(
             '</div>'
         )
 
+    hdr_align = "left" if (doc_kind or "").lower() == "memo" else "center"
+    if meta_bits and hdr_align == "center":
+        meta_html = f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;text-align:center;">{" &nbsp;|&nbsp; ".join(meta_bits)}</p>'
     parts = [
-        f'<p style="text-transform:uppercase;letter-spacing:1.2px;font-size:9.5pt;color:#1e3a8a;font-weight:700;margin:0 0 4pt;">{city_esc}</p>',
-        f'<h1 style="font-size:15pt;margin:0 0 4pt;">{_esc(heading_line)}</h1>',
-        f'<h2 style="font-size:12pt;border-bottom:1px solid #cbd5e1;padding-bottom:6pt;margin:0 0 8pt;color:#0f172a;">{title_esc}</h2>',
+        f'<p style="text-transform:uppercase;letter-spacing:1.2px;font-size:9.5pt;color:#1e3a8a;font-weight:700;margin:0 0 4pt;text-align:{hdr_align};">{city_esc}</p>',
+        f'<h1 style="font-size:15pt;margin:0 0 4pt;text-align:{hdr_align};">{_esc(heading_line)}</h1>',
+        f'<h2 style="font-size:12pt;border-bottom:1px solid #cbd5e1;padding-bottom:6pt;margin:0 0 8pt;color:#0f172a;text-align:{hdr_align};">{title_esc}</h2>',
         meta_html,
         body_html,
         sig_html,

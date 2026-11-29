@@ -137,3 +137,30 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
     assert "text/csv" in csv_res.headers.get("content-type", "")
     assert "Ringsak Roofing" in csv_res.text
     assert "Totals" in csv_res.text
+
+    # Update configurable split & columns
+    cfg_res = admin_client.put(
+        "/api/permits/reports/doli/config",
+        json={
+            "city_fee_split": 0.80,
+            "plan_check_split": 0.50,
+            "surcharge_rate": 0.001,
+            "include_valuation": True,
+            "include_city_fee_split": True,
+            "include_plan_check": False,
+            "include_plan_check_split": False,
+            "include_surcharge": True,
+            "include_paid": True,
+        },
+    )
+    assert cfg_res.status_code == 200, cfg_res.text
+    ann2 = admin_client.get(f"/api/permits/reports/doli?year={yr}")
+    assert ann2.status_code == 200
+    row2 = next((r for r in ann2.json()["rows"] if r["contractor_name"] == "Ringsak Roofing"), None)
+    assert row2["city_fee_75"] == 122.6  # 153.25 * 0.80
+    assert row2["surcharge"] == 7.88  # 7875 * 0.001
+
+    csv2 = admin_client.get(f"/api/permits/reports/doli.csv?year={yr}")
+    assert csv2.status_code == 200
+    assert "City Fee (0.8)" in csv2.text
+    assert "Plan Ck." not in csv2.text
