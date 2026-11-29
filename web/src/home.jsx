@@ -1349,14 +1349,16 @@ function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange 
     }
   }, []);
 
+  const prevInitialIdRef = React.useRef(initialItemId);
   useEffect(() => {
     const idNum = initialItemId ? Number(initialItemId) : null;
-    if (idNum && idNum !== selectedAgendaId) {
+    if (idNum) {
       openAgendaDetail(idNum);
-    } else if (!idNum && selectedAgendaId) {
+    } else if (prevInitialIdRef.current) {
       setSelectedAgendaId(null);
     }
-  }, [initialItemId, openAgendaDetail, selectedAgendaId]);
+    prevInitialIdRef.current = initialItemId;
+  }, [initialItemId, openAgendaDetail]);
 
   function jumpToTimestamp(agendaObj, tsRaw) {
     setMediaStartSec(parseTimestampSeconds(tsRaw));
