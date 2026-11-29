@@ -85,6 +85,15 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
     tpls_res = admin_client.get("/api/agendas/doc-templates")
     assert tpls_res.status_code == 200, tpls_res.text
     tpls = tpls_res.json()
+    tpl_names = {t["name"] for t in tpls}
+    assert {
+        "Standard Resolution",
+        "Standard Ordinance",
+        "Amending an Existing Ordinance",
+        "Adopting a City Code",
+    }.issubset(tpl_names)
+    std_res = next(t for t in tpls if t["name"] == "Standard Resolution")
+    assert "[center]" in std_res["body_template"] and "**" in std_res["body_template"]
     assert any(t["doc_kind"] == "ordinance" for t in tpls)
     assert any(t["doc_kind"] == "resolution" for t in tpls)
 

@@ -22,6 +22,18 @@ import { useToast } from '../../core/toast.jsx';
 const fmtMoney = (cents) =>
   `$${((Number(cents) || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const DEFAULT_LEDGER_CFG = {
+  city_fee_split: 0.75,
+  plan_check_split: 0.75,
+  surcharge_rate: 0.0005,
+  include_valuation: true,
+  include_city_fee_split: true,
+  include_plan_check: true,
+  include_plan_check_split: true,
+  include_surcharge: true,
+  include_paid: true,
+};
+
 export default function PermitsReportsPage({ onNavigate }) {
   const currentYear = new Date().getFullYear();
   const [data, setData] = useState(null);
@@ -30,19 +42,42 @@ export default function PermitsReportsPage({ onNavigate }) {
   const [doliQuarter, setDoliQuarter] = useState('0');
   const [doliData, setDoliData] = useState(null);
   const [doliLoading, setDoliLoading] = useState(false);
+  const [ledgerCfg, setLedgerCfg] = useState(DEFAULT_LEDGER_CFG);
+  const [showLedgerCfg, setShowLedgerCfg] = useState(false);
+  const [savingLedgerCfg, setSavingLedgerCfg] = useState(false);
   const showToast = useToast();
 
   const loadDoli = useCallback(async (yr = doliYear, qtr = doliQuarter) => {
     setDoliLoading(true);
     try {
       const qParam = Number(qtr) > 0 ? `&quarter=${Number(qtr)}` : '';
-      setDoliData(await api(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`));
+      const res = await api(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`);
+      setDoliData(res);
+      if (res?.config) setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...res.config });
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
       setDoliLoading(false);
     }
   }, [doliYear, doliQuarter, showToast]);
+
+  const saveLedgerCfg = async (nextCfg = ledgerCfg) => {
+    setSavingLedgerCfg(true);
+    try {
+      const saved = await api('/api/permits/reports/doli/config', {
+        method: 'PUT',
+        body: nextCfg,
+      });
+      setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...saved });
+      showToast('Report configuration saved', 'ok');
+      setShowLedgerCfg(false);
+      await loadDoli(doliYear, doliQuarter);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSavingLedgerCfg(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -223,7 +258,19 @@ export default function PermitsReportsPage({ onNavigate }) {
           <div>
             <h2 style={{ margin: 0 }}>Permit &amp; Contractor Report</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
-              Quarterly or annual issued-permit ledger with valuation, city fee (0.75 split), plan check (0.75 split), state surcharge, and paid totals.
+              Quarterly or annual issued-permit ledger
+              {(() => {
+                const activeCfg = doliData?.config || ledgerCfg;
+                const parts = [];
+                if (activeCfg.include_valuation) parts.push('valuation');
+                parts.push(activeCfg.include_city_fee_split ? `city fee (${activeCfg.city_fee_split} split)` : 'city fee');
+                if (activeCfg.include_plan_check) {
+                  parts.push(activeCfg.include_plan_check_split ? `plan check (${activeCfg.plan_check_split} split)` : 'plan check');
+                }
+                if (activeCfg.include_surcharge) parts.push(`state surcharge (${activeCfg.surcharge_rate})`);
+                if (activeCfg.include_paid) parts.push('paid totals');
+                return parts.length ? ` with ${parts.join(', ')}.` : '.';
+              })()}
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
@@ -249,6 +296,13 @@ export default function PermitsReportsPage({ onNavigate }) {
               <option value="3">Q3 (Jul–Sep)</option>
               <option value="4">Q4 (Oct–Dec)</option>
             </select>
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => setShowLedgerCfg((v) => !v)}
+            >
+              {showLedgerCfg ? 'Close Settings' : 'Configure'}
+            </button>
             <a
               className="btn sm primary"
               href={`/api/permits/reports/doli.csv?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
@@ -259,11 +313,90 @@ export default function PermitsReportsPage({ onNavigate }) {
           </div>
         </div>
 
+        {showLedgerCfg && (
+          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem', marginBottom: '.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem', marginBottom: '.75rem' }}>
+              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+                <span>City Fee Split (0–1)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="1"
+                  value={ledgerCfg.city_fee_split}
+                  onChange={(e) => setLedgerCfg((c) => ({ ...c, city_fee_split: Number(e.target.value) }))}
+                />
+              </label>
+              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+                <span>Plan Check Split (0–1)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="1"
+                  value={ledgerCfg.plan_check_split}
+                  onChange={(e) => setLedgerCfg((c) => ({ ...c, plan_check_split: Number(e.target.value) }))}
+                />
+              </label>
+              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+                <span>Default Surcharge Rate</span>
+                <input
+                  type="number"
+                  step="0.0001"
+                  min="0"
+                  max="0.1"
+                  value={ledgerCfg.surcharge_rate}
+                  onChange={(e) => setLedgerCfg((c) => ({ ...c, surcharge_rate: Number(e.target.value) }))}
+                />
+              </label>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.9rem', marginBottom: '.75rem', fontSize: '.84rem' }}>
+              {[
+                ['include_valuation', 'Valuation'],
+                ['include_city_fee_split', 'City Fee Split'],
+                ['include_plan_check', 'Plan Check'],
+                ['include_plan_check_split', 'Plan Check Split'],
+                ['include_surcharge', 'State Surcharge'],
+                ['include_paid', 'Paid'],
+              ].map(([key, label]) => (
+                <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(ledgerCfg[key])}
+                    onChange={(e) => setLedgerCfg((c) => ({ ...c, [key]: e.target.checked }))}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="actions">
+              <button
+                type="button"
+                className="btn sm primary"
+                disabled={savingLedgerCfg}
+                onClick={() => saveLedgerCfg(ledgerCfg)}
+              >
+                {savingLedgerCfg ? 'Saving…' : 'Save Configuration'}
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                disabled={savingLedgerCfg}
+                onClick={() => saveLedgerCfg(DEFAULT_LEDGER_CFG)}
+              >
+                Reset Defaults
+              </button>
+            </div>
+          </div>
+        )}
+
         {doliLoading ? (
           <p className="muted">Loading Permit &amp; Contractor report…</p>
         ) : !doliData || !doliData.rows.length ? (
           <p className="muted">No issued permits found for {doliData?.period_label || `${doliYear}`}.</p>
-        ) : (
+        ) : (() => {
+          const cfg = doliData.config || ledgerCfg;
+          return (
           <div style={{ overflowX: 'auto' }}>
             <table className="table" style={{ width: '100%', fontSize: '.84rem' }}>
               <thead>
@@ -274,13 +407,13 @@ export default function PermitsReportsPage({ onNavigate }) {
                   <th>License #</th>
                   <th>Project Address</th>
                   <th>Date Issued</th>
-                  <th style={{ textAlign: 'right' }}>Valuation</th>
+                  {cfg.include_valuation && <th style={{ textAlign: 'right' }}>Valuation</th>}
                   <th style={{ textAlign: 'right' }}>City Fee</th>
-                  <th style={{ textAlign: 'right' }}>0.75</th>
-                  <th style={{ textAlign: 'right' }}>Plan Ck.</th>
-                  <th style={{ textAlign: 'right' }}>0.75</th>
-                  <th style={{ textAlign: 'right' }}>Surcharge</th>
-                  <th style={{ textAlign: 'right' }}>Paid</th>
+                  {cfg.include_city_fee_split && <th style={{ textAlign: 'right' }}>{cfg.city_fee_split}</th>}
+                  {cfg.include_plan_check && <th style={{ textAlign: 'right' }}>Plan Ck.</th>}
+                  {cfg.include_plan_check && cfg.include_plan_check_split && <th style={{ textAlign: 'right' }}>{cfg.plan_check_split}</th>}
+                  {cfg.include_surcharge && <th style={{ textAlign: 'right' }}>Surcharge</th>}
+                  {cfg.include_paid && <th style={{ textAlign: 'right' }}>Paid</th>}
                 </tr>
               </thead>
               <tbody>
@@ -292,31 +425,32 @@ export default function PermitsReportsPage({ onNavigate }) {
                     <td>{r.contractor_license || '—'}</td>
                     <td>{r.project_address}</td>
                     <td>{r.date_issued}</td>
-                    <td style={{ textAlign: 'right' }}>${r.valuation.toFixed(2)}</td>
+                    {cfg.include_valuation && <td style={{ textAlign: 'right' }}>${r.valuation.toFixed(2)}</td>}
                     <td style={{ textAlign: 'right' }}>${r.city_fee.toFixed(2)}</td>
-                    <td style={{ textAlign: 'right' }}>${r.city_fee_75.toFixed(2)}</td>
-                    <td style={{ textAlign: 'right' }}>${r.plan_check_fee.toFixed(2)}</td>
-                    <td style={{ textAlign: 'right' }}>${r.plan_check_fee_75.toFixed(2)}</td>
-                    <td style={{ textAlign: 'right' }}>${r.surcharge.toFixed(2)}</td>
-                    <td style={{ textAlign: 'right' }}>${r.paid.toFixed(2)}</td>
+                    {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>${r.city_fee_75.toFixed(2)}</td>}
+                    {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>${r.plan_check_fee.toFixed(2)}</td>}
+                    {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>${r.plan_check_fee_75.toFixed(2)}</td>}
+                    {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>${r.surcharge.toFixed(2)}</td>}
+                    {cfg.include_paid && <td style={{ textAlign: 'right' }}>${r.paid.toFixed(2)}</td>}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
                   <td colSpan={6}>Totals ({doliData.rows.length} permits · {doliData.period_label})</td>
-                  <td style={{ textAlign: 'right' }}>${doliData.totals.valuation.toFixed(2)}</td>
+                  {cfg.include_valuation && <td style={{ textAlign: 'right' }}>${doliData.totals.valuation.toFixed(2)}</td>}
                   <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee.toFixed(2)}</td>
-                  <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee_75.toFixed(2)}</td>
-                  <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee.toFixed(2)}</td>
-                  <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee_75.toFixed(2)}</td>
-                  <td style={{ textAlign: 'right' }}>${doliData.totals.surcharge.toFixed(2)}</td>
-                  <td style={{ textAlign: 'right' }}>${doliData.totals.paid.toFixed(2)}</td>
+                  {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee_75.toFixed(2)}</td>}
+                  {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee.toFixed(2)}</td>}
+                  {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee_75.toFixed(2)}</td>}
+                  {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>${doliData.totals.surcharge.toFixed(2)}</td>}
+                  {cfg.include_paid && <td style={{ textAlign: 'right' }}>${doliData.totals.paid.toFixed(2)}</td>}
                 </tr>
               </tfoot>
             </table>
           </div>
-        )}
+          );
+        })()}
       </div>
     </section>
   );

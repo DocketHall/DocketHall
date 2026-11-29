@@ -365,31 +365,97 @@ def bootstrap() -> None:
                 ("Regular City Council Meeting", "City Council", "18:30", json.dumps(default_items)),
             )
 
+        lmc_templates = [
+            (
+                "Standard Resolution",
+                "resolution",
+                "League of Minnesota Cities model resolution with centered bold header, WHEREAS recitals, and BE IT RESOLVED clause.",
+                "[center]**RESOLUTION NO. {{doc_number}}**[/center]\n\n"
+                "[center]**A Resolution {{title}}**[/center]\n\n"
+                "WHEREAS, [insert reasons for supporting the need for the resolution in separate whereas clauses].\n\n"
+                "**NOW THEREFORE,** BE IT RESOLVED BY THE CITY COUNCIL OF THE CITY OF {{city_name}}, MINNESOTA AS FOLLOWS:\n\n"
+                "Describe the substance of the resolution or the action being taken.\n\n"
+                "Passed by the City Council of {{city_name}}, Minnesota this {{meeting_date}}.",
+            ),
+            (
+                "Standard Ordinance",
+                "ordinance",
+                "League of Minnesota Cities model ordinance with Findings & Purpose, Sections, Repeal, Penalty alternates, and Effective Date.",
+                "[center]**ORDINANCE NO. {{doc_number}}**[/center]\n\n"
+                "[center]**An Ordinance {{title}}**[/center]\n\n"
+                "**Findings and Purpose:**\n\n"
+                "The City Council of the City of {{city_name}}, Minnesota ordains:\n\n"
+                "**Section 1.**\n"
+                "[Definitions, if any words or phrases used in the ordinance need defining.]\n\n"
+                "**Section 2.**\n"
+                "[General provisions stated in separate sections and subsections in logical order.]\n\n"
+                "Section [insert section number here]. **Repeal.** (Repeal any prior inconsistent ordinance by referring to its number, title, and adoption date.)\n\n"
+                "Section [insert section number here]. **Penalty.**\n"
+                "Alternate 1. Any person violating any provision of this ordinance shall, upon conviction, be punished by a fine not exceeding $1,000 or by imprisonment for a period not exceeding 90 days, or both, plus, in either case, the costs of prosecution.\n\n"
+                "Alternate 2. Any person who violates any provision of this ordinance shall, upon conviction, be punished by a fine of not more than $300.\n\n"
+                "**Section 3.**\n"
+                "**Effective date.** This ordinance becomes effective on {{effective_date}} from and after its passage and publication.\n\n"
+                "Passed by the City Council of {{city_name}}, Minnesota, this {{meeting_date}}.",
+            ),
+            (
+                "Amending an Existing Ordinance",
+                "ordinance",
+                "League of Minnesota Cities model ordinance for amending an existing ordinance or section.",
+                "[center]**ORDINANCE NO. {{doc_number}}**[/center]\n\n"
+                "**An Ordinance Amending Ordinance No. [Insert Ordinance No. here] Adopted on [Insert Date Adopted Here], and Titled “An Ordinance Relating To {{title}}”**\n\n"
+                "The City Council of the City of {{city_name}}, Minnesota ordains:\n\n"
+                "**Section 1.**\n"
+                "Ordinance No. [insert number here] adopted on [insert date adopted here] and titled “An ordinance [insert ordinance title here]” is amended to read:\n\n"
+                "**Section 2.**\n"
+                "[Repeat the ordinance, section, or subsection as it will read when amended.]\n\n"
+                "**Section 3.**\n"
+                "This ordinance becomes effective on {{effective_date}} from and after its passage and publication.\n\n"
+                "Passed by the City Council of {{city_name}}, Minnesota, this {{meeting_date}}.",
+            ),
+            (
+                "Adopting a City Code",
+                "ordinance",
+                "League of Minnesota Cities model ordinance enacting and adopting a City Code of Ordinances (Minn. Stat. §§ 415.02, 415.021).",
+                "[center]**ORDINANCE NO. {{doc_number}}**[/center]\n\n"
+                "**An Ordinance enacting a Code of ordinances for the City of {{city_name}}, Minnesota Amending, Restating, Revising, Updating, codifying, and compiling certain ordinances of the City Dealing with the Subjects Embraced in the Code of Ordinances, and Providing Penalties for the Violation of the Code of Ordinances**\n\n"
+                "WHEREAS Minnesota Statutes §§ 415.02 and 415.021 authorize the city to cause its ordinances to be codified and printed in a book, now therefore:\n\n"
+                "The City Council of the City of {{city_name}}, Minnesota ordains:\n\n"
+                "**Section 1.**\n"
+                "The general ordinances of the city as amended, restated, revised, updated, codified, and compiled in book form, including penalties for the violations of various provisions thereof, are adopted and shall constitute the Code of Ordinances of the City of {{city_name}}. This Code of Ordinances also adopts, by reference, certain statutes and administrative rules of the State of Minnesota as named in the Code of Ordinances.\n\n"
+                "**Section 2.**\n"
+                "The Code of Ordinances as adopted in Section 1 shall consist of the following titles:\n\n"
+                "**Section 3.**\n"
+                "All prior ordinances pertaining to subjects treated in the Code of Ordinances shall be deemed repealed from and after the effective date of this ordinance, except as they are included and re-ordained in whole or in part in the Code of Ordinances; provided this repeal shall not affect any offense committed or penalty incurred, or any right established prior to the effective date of this ordinance, nor shall this repeal affect the provisions of ordinances levying taxes; appropriating money; annexing or detaching territory; establishing franchises; granting special rights to certain persons; authorizing public improvements; authorizing the issuance of bonds or borrowing of money; authorizing the purchase or sale of real or personal property; granting or accepting easements, plat or dedication of land to public use; or vacating or setting the boundaries of streets or other public places; nor shall this repeal affect any other ordinance of a temporary or special nature or pertaining to subjects not contained in or covered by the Code of Ordinances. All fees established in prior ordinances shall remain in effect unless amended in this Code of Ordinances, or until an ordinance adopting a fee schedule is adopted or amended.\n\n"
+                "**Section 4.**\n"
+                "This ordinance adopting the Code of Ordinances shall be a sufficient publication of any ordinance included in it and not previously published in the city’s official newspaper. The city clerk shall cause a substantial quantity of the Code of Ordinances to be printed for general distribution to the public at actual cost, and shall furnish a copy of the Code of Ordinances to the County Law Library or its designated depository. The official copy of this Code of Ordinances shall be marked and be kept in the office of the city clerk.\n\n"
+                "**Section 5.**\n"
+                "The Code of Ordinances is declared to be prima facie evidence of the law of the city and shall be received in evidence as provided by Minnesota Statutes by the courts of the State of Minnesota.\n\n"
+                "**Section 6.**\n"
+                "This ordinance adopting the Code of Ordinances, and the Code of Ordinances itself, shall take effect upon publication of this ordinance in the city’s official newspaper.\n\n"
+                "Passed by the City Council of {{city_name}}, Minnesota, this {{meeting_date}}.",
+            ),
+        ]
+        for name, kind, desc, body_tpl in lmc_templates:
+            existing_tpl = conn.execute(
+                "SELECT id, is_system FROM document_templates WHERE name = %s",
+                (name,),
+            ).fetchone()
+            if existing_tpl is None:
+                conn.execute(
+                    "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
+                    "VALUES (%s, %s, %s, %s, TRUE)",
+                    (name, kind, desc, body_tpl),
+                )
+            elif existing_tpl[1]:
+                conn.execute(
+                    "UPDATE document_templates SET doc_kind = %s, description = %s, body_template = %s "
+                    "WHERE id = %s",
+                    (kind, desc, body_tpl, existing_tpl[0]),
+                )
+
         doc_tpl_cnt = conn.execute("SELECT COUNT(*) FROM document_templates").fetchone()[0]
-        if doc_tpl_cnt == 0:
-            default_doc_templates = [
-                (
-                    "Standard Resolution",
-                    "resolution",
-                    "Formal City Council resolution with WHEREAS recitals and BE IT RESOLVED clause.",
-                    "WHEREAS, the City Council of {{city_name}} finds it in the best interest of residents to take action regarding {{title}};\n\n"
-                    "WHEREAS, staff has reviewed the proposal and recommended approval at the {{meeting_date}} meeting;\n\n"
-                    "NOW, THEREFORE, BE IT RESOLVED BY THE CITY COUNCIL OF {{city_name}}:\n\n"
-                    "Section 1. The Council hereby approves {{title}} as presented.\n\n"
-                    "Section 2. This resolution ({{doc_number}}) shall take effect immediately upon adoption.",
-                    True,
-                ),
-                (
-                    "Standard Ordinance",
-                    "ordinance",
-                    "Municipal ordinance amending or adding a section of the City Code.",
-                    "THE CITY COUNCIL OF {{city_name}} HEREBY ORDAINS:\n\n"
-                    "WHEREAS, {{city_name}} desires to update its Municipal Code regarding {{title}};\n\n"
-                    "Section 1. Amendment. The Municipal Code of {{city_name}} is hereby amended to enact {{title}}.\n\n"
-                    "Section 2. Severability. If any provision of this Ordinance ({{doc_number}}) is held invalid, the remainder shall remain in full force.\n\n"
-                    "Section 3. Effective Date. This Ordinance shall take effect on {{effective_date}} following adoption and publication as provided by law.",
-                    True,
-                ),
+        if doc_tpl_cnt <= len(lmc_templates):
+            extra_doc_templates = [
                 (
                     "Mayoral Proclamation",
                     "proclamation",
@@ -411,12 +477,13 @@ def bootstrap() -> None:
                     True,
                 ),
             ]
-            for name, kind, desc, body_tpl, is_sys in default_doc_templates:
-                conn.execute(
-                    "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
-                    "VALUES (%s, %s, %s, %s, %s)",
-                    (name, kind, desc, body_tpl, is_sys),
-                )
+            for name, kind, desc, body_tpl, is_sys in extra_doc_templates:
+                if not conn.execute("SELECT 1 FROM document_templates WHERE name = %s", (name,)).fetchone():
+                    conn.execute(
+                        "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
+                        "VALUES (%s, %s, %s, %s, %s)",
+                        (name, kind, desc, body_tpl, is_sys),
+                    )
 
 
 def _is_agenda_staff(user: dict) -> bool:
