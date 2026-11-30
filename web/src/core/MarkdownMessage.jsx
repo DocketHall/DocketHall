@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
   const linkRe = /((?:City\s+)?Code\s+§+\s*\d+(?:\.\d+)+(?:\([^)]+\))*|Sections?\s+\d+(?:\.\d+)+(?:\([^)]+\))*|§+\s*\d+(?:\.\d+)+(?:\([^)]+\))*|\b\d{3}\.\d{2,3}(?:\.\d+)?(?:\([^)]+\))*|\bPRM-\d{4}-\d{3,4}\b|\bCMP-\d{4}-\d{3,4}\b)/gi;
@@ -55,9 +57,28 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
   return out;
 }
 
+function linkifyChildren(children, allowStaffLinks, prefix = 'lnk') {
+  return React.Children.map(children, (child, idx) => {
+    if (typeof child === 'string') {
+      return renderTextWithLinks(child, `${prefix}-${idx}`, allowStaffLinks);
+    }
+    if (React.isValidElement(child) && child.props?.children != null) {
+      const tag = typeof child.type === 'string' ? child.type : '';
+      if (tag === 'a' || tag === 'code' || tag === 'pre') {
+        return child;
+      }
+      return React.cloneElement(
+        child,
+        undefined,
+        linkifyChildren(child.props.children, allowStaffLinks, `${prefix}-${idx}`)
+      );
+    }
+    return child;
+  });
+}
+
 function formatMathExpression(expr) {
   let s = String(expr || '').trim();
-  // Unwrap \text{...} and \mathrm{...}
   for (let pass = 0; pass < 3; pass++) {
     s = s.replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1');
   }
@@ -89,73 +110,89 @@ function normalizeSafeHref(rawHref) {
   return `/${href.replace(/^\.\//, '')}`;
 }
 
-function renderInlineMarkdown(text, allowStaffLinks = false, depth = 0) {
-  const parts = [];
-  const tokenRe = /(\$\$[^$]+\$\$|\$(?=[^\d\s])[^$\n]*[\\=^_][^$\n]*\$|\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\)|`[^`]+`|\*[^*\n]+\*)/g;
-  let last = 0;
-  let match;
-  let idx = 0;
-  while ((match = tokenRe.exec(text)) !== null) {
-    if (match.index > last) {
-      parts.push(...renderTextWithLinks(text.slice(last, match.index), `t-${depth}-${idx++}`, allowStaffLinks));
-    }
-    const tok = match[0];
-    if (tok.startsWith('$$') && tok.endsWith('$$')) {
-      parts.push(
-        <span
-          key={`${depth}-${idx++}`}
+function preprocessMarkdown(rawText) {
+  return String(rawText || '')
+    .replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => formatMathExpression(expr))
+    .replace(/\$(?=[^\d\s])([^$\n]*[\\=^_][^$\n]*)\$/g, (_, expr) => formatMathExpression(expr))
+    .replace(/^(\s*)•\s+/gm, '$1- ')
+    .replace(/([^\n])\n([-*_]{3,})(?=\n|$)/g, '$1\n\n$2');
+}
+
+export function MarkdownMessage({ text, allowStaffLinks = false }) {
+  const normalized = useMemo(() => preprocessMarkdown(text), [text]);
+
+  const components = useMemo(
+    () => ({
+      p: ({ children }) => (
+        <p style={{ margin: '0 0 0.35rem' }}>
+          {linkifyChildren(children, allowStaffLinks, 'p')}
+        </p>
+      ),
+      h1: ({ children }) => (
+        <div style={{ fontWeight: 700, fontSize: '1.05em', margin: '0.45rem 0 0.25rem', color: '#0f172a' }}>
+          {linkifyChildren(children, allowStaffLinks, 'h1')}
+        </div>
+      ),
+      h2: ({ children }) => (
+        <div style={{ fontWeight: 700, fontSize: '0.98em', margin: '0.4rem 0 0.2rem', color: '#0f172a' }}>
+          {linkifyChildren(children, allowStaffLinks, 'h2')}
+        </div>
+      ),
+      h3: ({ children }) => (
+        <div style={{ fontWeight: 700, fontSize: '0.93em', margin: '0.35rem 0 0.15rem', color: '#0f172a' }}>
+          {linkifyChildren(children, allowStaffLinks, 'h3')}
+        </div>
+      ),
+      h4: ({ children }) => (
+        <div style={{ fontWeight: 700, fontSize: '0.9em', margin: '0.3rem 0 0.15rem', color: '#0f172a' }}>
+          {linkifyChildren(children, allowStaffLinks, 'h4')}
+        </div>
+      ),
+      ul: ({ children }) => (
+        <ul style={{ margin: '0.25rem 0', paddingLeft: '1.15rem' }}>{children}</ul>
+      ),
+      ol: ({ start, children }) => (
+        <ol start={start} style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
+          {children}
+        </ol>
+      ),
+      li: ({ children }) => (
+        <li style={{ marginBottom: '0.15rem' }}>
+          {linkifyChildren(children, allowStaffLinks, 'li')}
+        </li>
+      ),
+      blockquote: ({ children }) => (
+        <blockquote
           style={{
-            display: 'inline-block',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '6px',
-            padding: '0.15rem 0.45rem',
-            fontFamily: 'Georgia, Cambria, "Times New Roman", serif',
+            margin: '0.35rem 0',
+            paddingLeft: '0.65rem',
+            borderLeft: '3px solid #cbd5e1',
+            color: '#475569',
           }}
         >
-          {formatMathExpression(tok.slice(2, -2))}
-        </span>
-      );
-    } else if (tok.startsWith('$') && tok.endsWith('$')) {
-      parts.push(
-        <span
-          key={`${depth}-${idx++}`}
-          style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", serif' }}
+          {children}
+        </blockquote>
+      ),
+      hr: () => (
+        <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '0.45rem 0' }} />
+      ),
+      pre: ({ children }) => (
+        <pre
+          style={{
+            background: '#f1f5f9',
+            padding: '0.5rem 0.65rem',
+            borderRadius: '6px',
+            overflowX: 'auto',
+            fontSize: '0.8em',
+            margin: '0.35rem 0',
+          }}
         >
-          {formatMathExpression(tok.slice(1, -1))}
-        </span>
-      );
-    } else if (tok.startsWith('**') && tok.endsWith('**')) {
-      const inner = tok.slice(2, -2);
-      parts.push(
-        <strong key={`${depth}-${idx++}`}>
-          {depth < 2 ? renderInlineMarkdown(inner, allowStaffLinks, depth + 1) : renderTextWithLinks(inner, `b-${depth}-${idx}`, allowStaffLinks)}
-        </strong>
-      );
-    } else if (tok.startsWith('[') && tok.includes('](') && tok.endsWith(')')) {
-      const splitIdx = tok.indexOf('](');
-      const label = tok.slice(1, splitIdx);
-      const safeHref = normalizeSafeHref(tok.slice(splitIdx + 2, -1));
-      if (safeHref) {
-        const isExt = safeHref.startsWith('http');
-        parts.push(
-          <a
-            key={`${depth}-${idx++}`}
-            href={safeHref}
-            target={isExt || safeHref.startsWith('/code') ? '_blank' : undefined}
-            rel={isExt || safeHref.startsWith('/code') ? 'noreferrer' : undefined}
-            style={{ color: '#2563eb', textDecoration: 'underline' }}
-          >
-            {label}
-          </a>
-        );
-      } else {
-        parts.push(label);
-      }
-    } else if (tok.startsWith('`') && tok.endsWith('`')) {
-      parts.push(
+          {children}
+        </pre>
+      ),
+      code: ({ className, children }) => (
         <code
-          key={`${depth}-${idx++}`}
+          className={className}
           style={{
             background: '#f1f5f9',
             padding: '0.05rem 0.28rem',
@@ -163,113 +200,11 @@ function renderInlineMarkdown(text, allowStaffLinks = false, depth = 0) {
             fontSize: '0.8em',
           }}
         >
-          {tok.slice(1, -1)}
+          {children}
         </code>
-      );
-    } else if (tok.startsWith('*') && tok.endsWith('*')) {
-      const inner = tok.slice(1, -1);
-      parts.push(
-        <em key={`${depth}-${idx++}`}>
-          {depth < 2 ? renderInlineMarkdown(inner, allowStaffLinks, depth + 1) : renderTextWithLinks(inner, `i-${depth}-${idx}`, allowStaffLinks)}
-        </em>
-      );
-    }
-    last = match.index + tok.length;
-  }
-  if (last < text.length) {
-    parts.push(...renderTextWithLinks(text.slice(last), `e-${depth}-${idx++}`, allowStaffLinks));
-  }
-  return parts;
-}
-
-export function MarkdownMessage({ text, allowStaffLinks = false }) {
-  const lines = String(text || '').split(/\r?\n/);
-  const blocks = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (!line.trim()) {
-      i++;
-      continue;
-    }
-    if (/^([-*_])\1{2,}$/.test(line.trim())) {
-      blocks.push(
-        <hr
-          key={blocks.length}
-          style={{ border: 'none', borderTop: '1px solid #cbd5e1', margin: '0.6rem 0' }}
-        />
-      );
-      i++;
-      continue;
-    }
-    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
-    if (headingMatch) {
-      blocks.push(
-        <div key={blocks.length} style={{ fontWeight: 700, margin: '0.35rem 0 0.15rem' }}>
-          {renderInlineMarkdown(headingMatch[2], allowStaffLinks)}
-        </div>
-      );
-      i++;
-      continue;
-    }
-    if (line.trim().startsWith('$$')) {
-      let mathBody = line.trim();
-      if (mathBody.length > 4 && mathBody.endsWith('$$')) {
-        mathBody = mathBody.slice(2, -2);
-        i++;
-      } else {
-        const mathLines = [mathBody.slice(2)];
-        i++;
-        while (i < lines.length && !lines[i].trim().endsWith('$$')) {
-          mathLines.push(lines[i]);
-          i++;
-        }
-        if (i < lines.length) {
-          mathLines.push(lines[i].trim().slice(0, -2));
-          i++;
-        }
-        mathBody = mathLines.join(' ');
-      }
-      blocks.push(
-        <div
-          key={blocks.length}
-          style={{
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '8px',
-            padding: '0.45rem 0.65rem',
-            margin: '0.35rem 0',
-            fontFamily: 'Georgia, Cambria, "Times New Roman", serif',
-            fontSize: '0.9em',
-            textAlign: 'center',
-            color: '#0f172a',
-          }}
-        >
-          {formatMathExpression(mathBody)}
-        </div>
-      );
-      continue;
-    }
-    if (
-      line.includes('|') &&
-      i + 1 < lines.length &&
-      /^\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1].trim())
-    ) {
-      const splitRow = (rawLine) => {
-        const trimmed = rawLine.trim().replace(/^\|/, '').replace(/\|$/, '');
-        return trimmed.split('|').map((c) => c.trim());
-      };
-      const headers = splitRow(line);
-      i += 2;
-      const rows = [];
-      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
-        const cells = splitRow(lines[i]);
-        while (cells.length < headers.length) cells.push('');
-        rows.push(cells.slice(0, headers.length));
-        i++;
-      }
-      blocks.push(
-        <div key={blocks.length} style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }}>
+      ),
+      table: ({ children }) => (
+        <div style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }}>
           <table
             style={{
               width: '100%',
@@ -279,104 +214,69 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
               background: '#ffffff',
             }}
           >
-            <thead>
-              <tr style={{ background: '#f1f5f9' }}>
-                {headers.map((h, hIdx) => (
-                  <th
-                    key={hIdx}
-                    style={{
-                      textAlign: 'left',
-                      padding: '0.35rem 0.45rem',
-                      border: '1px solid #cbd5e1',
-                      fontWeight: 700,
-                      color: '#0f172a',
-                      verticalAlign: 'bottom',
-                    }}
-                  >
-                    {renderInlineMarkdown(h, allowStaffLinks)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, rIdx) => (
-                <tr key={rIdx} style={{ background: rIdx % 2 === 1 ? '#f8fafc' : '#ffffff' }}>
-                  {row.map((cell, cIdx) => (
-                    <td
-                      key={cIdx}
-                      style={{
-                        padding: '0.35rem 0.45rem',
-                        border: '1px solid #cbd5e1',
-                        verticalAlign: 'top',
-                        color: '#1e293b',
-                      }}
-                    >
-                      {renderInlineMarkdown(cell, allowStaffLinks)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
+            {children}
           </table>
         </div>
-      );
-      continue;
-    }
-    if (/^\s*[-*•]\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*[-*•]\s+/, ''));
-        i++;
-      }
-      blocks.push(
-        <ul key={blocks.length} style={{ margin: '0.25rem 0', paddingLeft: '1.15rem' }}>
-          {items.map((it, k) => (
-            <li key={k} style={{ marginBottom: '0.15rem' }}>{renderInlineMarkdown(it, allowStaffLinks)}</li>
-          ))}
-        </ul>
-      );
-      continue;
-    }
-    if (/^\s*\d+\.\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
-        i++;
-      }
-      blocks.push(
-        <ol key={blocks.length} style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
-          {items.map((it, k) => (
-            <li key={k} style={{ marginBottom: '0.15rem' }}>{renderInlineMarkdown(it, allowStaffLinks)}</li>
-          ))}
-        </ol>
-      );
-      continue;
-    }
-    const paraLines = [];
-    while (
-      i < lines.length &&
-      lines[i].trim() &&
-      !/^(#{1,3})\s+/.test(lines[i]) &&
-      !/^\s*[-*•]\s+/.test(lines[i]) &&
-      !/^\s*\d+\.\s+/.test(lines[i]) &&
-      !/^([-*_])\1{2,}$/.test(lines[i].trim()) &&
-      !(lines[i].includes('|') && i + 1 < lines.length && /^\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1].trim()))
-    ) {
-      paraLines.push(lines[i]);
-      i++;
-    }
-    blocks.push(
-      <p key={blocks.length} style={{ margin: '0 0 0.35rem' }}>
-        {paraLines.map((pl, k) => (
-          <React.Fragment key={k}>
-            {k > 0 && <br />}
-            {renderInlineMarkdown(pl, allowStaffLinks)}
-          </React.Fragment>
-        ))}
-      </p>
-    );
-  }
-  return <div style={{ lineHeight: 1.45 }}>{blocks}</div>;
+      ),
+      thead: ({ children }) => (
+        <thead>{children}</thead>
+      ),
+      tr: ({ children }) => (
+        <tr>{children}</tr>
+      ),
+      th: ({ children }) => (
+        <th
+          style={{
+            textAlign: 'left',
+            padding: '0.35rem 0.45rem',
+            border: '1px solid #cbd5e1',
+            background: '#f1f5f9',
+            fontWeight: 700,
+            color: '#0f172a',
+            verticalAlign: 'bottom',
+          }}
+        >
+          {linkifyChildren(children, allowStaffLinks, 'th')}
+        </th>
+      ),
+      td: ({ children }) => (
+        <td
+          style={{
+            padding: '0.35rem 0.45rem',
+            border: '1px solid #cbd5e1',
+            verticalAlign: 'top',
+            color: '#1e293b',
+          }}
+        >
+          {linkifyChildren(children, allowStaffLinks, 'td')}
+        </td>
+      ),
+      a: ({ href, children }) => {
+        const safeHref = normalizeSafeHref(href);
+        if (!safeHref) return <>{children}</>;
+        const isExt = safeHref.startsWith('http');
+        return (
+          <a
+            href={safeHref}
+            target={isExt || safeHref.startsWith('/code') ? '_blank' : undefined}
+            rel={isExt || safeHref.startsWith('/code') ? 'noreferrer' : undefined}
+            style={{ color: '#2563eb', textDecoration: 'underline' }}
+          >
+            {children}
+          </a>
+        );
+      },
+    }),
+    [allowStaffLinks]
+  );
+
+  return (
+    <div style={{ lineHeight: 1.45 }}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {normalized}
+      </ReactMarkdown>
+    </div>
+  );
 }
 
 export default MarkdownMessage;

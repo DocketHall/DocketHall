@@ -98,8 +98,9 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "service_address", "description", "amount_due", "due_date", "payment_status", "paid_at",
             "payment_method", "payment_ref", "notes", "created_by", "created_at", "updated_at",
             "line_items", "amount_paid", "late_fee_applied", "dispute_status", "dispute_notes", "gl_account_code",
+            "statement_meta",
         ],
-        {"line_items"},
+        {"line_items", "statement_meta"},
         True,
     ),
 ]

@@ -15,15 +15,42 @@
 
 """Utility Billing module definition."""
 from ..registry import CivicModule
+from .. import utilities
 
-UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = []
+UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+    (
+        "utility_billing_settings",
+        [
+            "id", "utility_name", "utility_address_line1", "utility_address_line2",
+            "billing_phone", "water_emergency_phone", "sewer_emergency_phone",
+            "payable_to", "remit_to_name", "remit_to_address_line1", "remit_to_address_line2",
+            "promo_notice", "late_penalty_pct",
+            "water_rate_per_unit", "water_unit_divisor", "water_min_charge", "water_tiers",
+            "sewer_rate_per_unit", "sewer_unit_divisor", "sewer_min_charge", "fixed_charges",
+            "gl_account_code", "updated_at",
+        ],
+        {"water_tiers", "fixed_charges"},
+        False,
+    ),
+    (
+        "utility_accounts",
+        [
+            "id", "account_number", "customer_name", "customer_email",
+            "mailing_address_line1", "mailing_address_line2", "service_address",
+            "billing_cycle", "meter_id", "last_read_date", "last_read_value",
+            "previous_balance", "gl_account_code", "notes", "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
+]
 
 MODULE = CivicModule(
     id="utilities",
     name="Utility Billing",
     description="Water, sewer, and trash utility accounts, batch CSV statements, late-fee aging, and online payment.",
-    routers=[],
-    bootstrap=lambda: None,
+    routers=[utilities.router],
+    bootstrap=utilities.bootstrap,
     permissions=[
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},
     ],
