@@ -20,7 +20,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .auth import record_audit, require_permission
+from .audit import record_audit
+from .auth import require_permission
 from .db import pool
 from .payments import _BILL_COLS, _row_to_bill
 
