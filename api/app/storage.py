@@ -184,7 +184,12 @@ class BotoS3StorageClient:
     def _ensure_bucket(self, bucket_name: str) -> None:
         if bucket_name not in self._ensured_buckets:
             if not self.bucket_exists(bucket_name):
-                self.make_bucket(bucket_name)
+                try:
+                    self.make_bucket(bucket_name)
+                except self._ClientError as exc:
+                    code = exc.response.get("Error", {}).get("Code", "")
+                    if code not in ("AccessDenied", "Forbidden", "403"):
+                        raise
             self._ensured_buckets.add(bucket_name)
 
     def list_objects(self, bucket_name: str, prefix: str = "", recursive: bool = True):
