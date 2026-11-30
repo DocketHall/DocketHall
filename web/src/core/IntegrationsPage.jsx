@@ -48,6 +48,7 @@ export default function IntegrationsPage({ user = null }) {
   const [geminiKey, setGeminiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('gemini-3.5-flash-lite');
   const [geminiDailyCap, setGeminiDailyCap] = useState('1.00');
+  const [externalUrls, setExternalUrls] = useState([]);
   const [geminiBusy, setGeminiBusy] = useState(false);
   const [geminiMsg, setGeminiMsg] = useState({ text: '', isError: false });
 
@@ -75,6 +76,7 @@ export default function IntegrationsPage({ user = null }) {
       if (ai.daily_spend_limit_usd !== undefined && ai.daily_spend_limit_usd !== null) {
         setGeminiDailyCap(String(ai.daily_spend_limit_usd));
       }
+      setExternalUrls(Array.isArray(ai.external_search_urls) ? ai.external_search_urls : []);
     }
   }, []);
 
@@ -247,6 +249,7 @@ export default function IntegrationsPage({ user = null }) {
               const payload = {
                 model: geminiModel,
                 daily_spend_limit_usd: Number.isFinite(parsedCap) && parsedCap >= 0 ? parsedCap : 1.0,
+                external_search_urls: externalUrls.map((u) => u.trim()).filter(Boolean),
               };
               if (geminiKey.trim()) payload.api_key = geminiKey.trim();
               const res = await api('/api/ai/config', {
@@ -259,7 +262,9 @@ export default function IntegrationsPage({ user = null }) {
                 model: res.model,
                 source: res.source,
                 daily_spend_limit_usd: res.daily_spend_limit_usd,
+                external_search_urls: res.external_search_urls || [],
               }));
+              setExternalUrls(Array.isArray(res.external_search_urls) ? res.external_search_urls : []);
               setGeminiKey('');
               setGeminiMsg({ text: `Verified and saved (${res.model}).`, isError: false });
               showToast(`Saved Gemini settings (${res.model})`, 'ok');
@@ -318,6 +323,44 @@ export default function IntegrationsPage({ user = null }) {
               value={geminiKey}
               onChange={(e) => setGeminiKey(e.target.value)}
             />
+          </div>
+
+          <div className="field">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.35rem' }}>
+              <label style={{ margin: 0 }}>External Websites for AI Search (optional)</label>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => setExternalUrls((prev) => [...prev, ''])}
+              >
+                + Add Website
+              </button>
+            </div>
+            <div className="muted" style={{ fontSize: '.82rem', marginBottom: '.45rem' }}>
+              Allow the AI assistant (staff and public portal) to search external municipal websites when information isn&apos;t in DocketHall.
+            </div>
+            {externalUrls.map((url, idx) => (
+              <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
+                <input
+                  style={{ flex: 1 }}
+                  type="url"
+                  placeholder="https://example.gov/"
+                  value={url}
+                  onChange={(e) => {
+                    const next = [...externalUrls];
+                    next[idx] = e.target.value;
+                    setExternalUrls(next);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => setExternalUrls((prev) => prev.filter((_, i) => i !== idx))}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
           </div>
 
           <div className="actions">
