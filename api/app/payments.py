@@ -991,17 +991,11 @@ def contest_public_citation(body: ContestCitationIn):
     return _row_to_bill(row, include_private=False)
 
 
-def _render_utility_statement_pdf(bill: dict) -> bytes:
-    """Render a full municipal utility billing statement with meter readings and remittance stub."""
-    import io
+def _draw_utility_statement_page(c, w: float, h: float, bill: dict) -> None:
+    """Draw a single formatted utility billing statement page onto a ReportLab canvas."""
     from reportlab.lib import colors
-    from reportlab.lib.pagesizes import letter
-    from reportlab.pdfgen import canvas
 
     meta = bill.get("statement_meta") or {}
-    buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=letter)
-    w, h = letter
     margin = 42
     right = w - margin
 
@@ -1225,6 +1219,33 @@ def _render_utility_statement_pdf(bill: dict) -> bytes:
     c.drawString(320, y_stub - 39, f"Total Due: {bill.get('amount_due') or '$0.00'}")
 
     c.showPage()
+
+
+def _render_utility_statement_pdf(bill: dict) -> bytes:
+    """Render a single municipal utility billing statement PDF."""
+    import io
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    w, h = letter
+    _draw_utility_statement_page(c, w, h, bill)
+    c.save()
+    return buf.getvalue()
+
+
+def _render_utility_batch_pdf(bills: list[dict]) -> bytes:
+    """Render a combined multi-page PDF containing one utility statement per page."""
+    import io
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    w, h = letter
+    for bill in bills:
+        _draw_utility_statement_page(c, w, h, bill)
     c.save()
     return buf.getvalue()
 

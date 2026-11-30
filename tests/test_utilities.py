@@ -12,11 +12,11 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 from app.utilities import calculate_utility_charges
-from app.payments import _render_bill_pdf
+from app.payments import _render_bill_pdf, _render_utility_batch_pdf
 
 
 class UtilityBillingTests(unittest.TestCase):
-    def test_calculate_utility_charges_birchwood_example(self):
+    def test_calculate_utility_charges_example(self):
         settings = {
             "water_rate_per_unit": 3.3639,
             "water_unit_divisor": 1000,
@@ -56,13 +56,13 @@ class UtilityBillingTests(unittest.TestCase):
             ],
         )
 
-    def test_render_utility_statement_pdf(self):
-        bill = {
-            "reference_number": "UTIL-TEST1234",
+    def _sample_bill(self, acct: str, customer: str) -> dict:
+        return {
+            "reference_number": f"UTIL-{acct}",
             "bill_type": "utility",
-            "account_number": "8192-01",
-            "payer_name": "RYAN HANKINS",
-            "service_address": "183 WILDWOOD AVE",
+            "account_number": acct,
+            "payer_name": customer,
+            "service_address": "123 MAPLE AVE",
             "amount_due": "$190.63",
             "due_date": "01/05/2027",
             "payment_status": "unpaid",
@@ -75,47 +75,53 @@ class UtilityBillingTests(unittest.TestCase):
                 {"label": "LIFT STATION REPLACEMENT FEE", "amount": "$25.00"},
             ],
             "statement_meta": {
-                "utility_name": "CITY OF BIRCHWOOD VILLAGE",
-                "utility_address_line1": "207 BIRCHWOOD AVENUE",
-                "utility_address_line2": "BIRCHWOOD, MN 55110",
-                "billing_phone": "(612) 782-3318",
-                "water_emergency_phone": "(651) 426-9386",
-                "sewer_emergency_phone": "(651) 755-9828",
-                "customer_name": "RYAN HANKINS",
-                "mailing_address_line1": "183 WILDWOOD AVE",
-                "mailing_address_line2": "BIRCHWOOD MN 55110",
+                "utility_name": "CITY OF OAKDALE",
+                "utility_address_line1": "100 MAIN STREET",
+                "utility_address_line2": "OAKDALE, MN 55000",
+                "billing_phone": "(555) 010-0100",
+                "water_emergency_phone": "(555) 010-0101",
+                "sewer_emergency_phone": "(555) 010-0102",
+                "customer_name": customer,
+                "mailing_address_line1": "123 MAPLE AVE",
+                "mailing_address_line2": "OAKDALE, MN 55000",
                 "billing_date": "11/19/2026",
                 "due_date": "01/05/2027",
-                "account_number": "8192-01",
+                "account_number": acct,
                 "billing_cycle": "1",
-                "service_address": "183 WILDWOOD AVE",
+                "service_address": "123 MAPLE AVE",
                 "service_period": "From: 08/16/2026 To: 11/16/2026",
                 "previous_balance_display": "$190.80",
                 "payments_display": "$190.80CR",
                 "adjustments_display": "—",
                 "meter_readings": [
                     {
-                        "meter_id": "79489070",
+                        "meter_id": "10000001",
                         "prev_date": "08/16/2026",
                         "cur_date": "11/16/2026",
-                        "prev_read_display": "127,001",
-                        "cur_read_display": "132,384",
-                        "consumption_display": "5383",
+                        "prev_read_display": "100,000",
+                        "cur_read_display": "105,400",
+                        "consumption_display": "5,400",
                     }
                 ],
-                "total_consumption_display": "7,298",
+                "total_consumption_display": "5,400",
                 "after_due_date_amount": "$200.16",
                 "late_penalty_pct": 5,
-                "promo_notice": "NEW!!! $3.00 CREDIT FOR DIRECT WITHDRAWAL ACCOUNTS! CONTACT 612-782-3301 TO SIGN UP",
-                "payable_to": "CITY OF BIRCHWOOD VILLAGE",
-                "remit_to_name": "CITY OF ST. ANTHONY",
-                "remit_to_address_line1": "3301 SILVER LAKE RD., NE",
-                "remit_to_address_line2": "ST. ANTHONY, MN 55418",
+                "promo_notice": "Sign up for autopay or pay online through the City Portal.",
+                "payable_to": "CITY OF OAKDALE",
+                "remit_to_name": "CITY OF OAKDALE UTILITY BILLING",
+                "remit_to_address_line1": "P.O. BOX 100",
+                "remit_to_address_line2": "OAKDALE, MN 55000",
             },
         }
-        pdf = _render_bill_pdf(bill)
-        self.assertTrue(pdf.startswith(b"%PDF-1."))
-        self.assertGreater(len(pdf), 1000)
+
+    def test_render_utility_statement_and_batch_pdf(self):
+        b1 = self._sample_bill("1001-01", "JANE DOE")
+        b2 = self._sample_bill("1001-02", "JOHN SMITH")
+        single_pdf = _render_bill_pdf(b1)
+        batch_pdf = _render_utility_batch_pdf([b1, b2])
+        self.assertTrue(single_pdf.startswith(b"%PDF-1."))
+        self.assertTrue(batch_pdf.startswith(b"%PDF-1."))
+        self.assertGreater(len(batch_pdf), len(single_pdf))
 
 
 if __name__ == "__main__":

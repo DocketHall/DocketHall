@@ -7,7 +7,7 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
@@ -36,59 +36,24 @@ const EMPTY_SETTINGS = {
   gl_account_code: '4000-UTIL',
 };
 
-const EMPTY_ACCOUNT = {
-  account_number: '',
-  customer_name: '',
-  customer_email: '',
-  mailing_address_line1: '',
-  mailing_address_line2: '',
-  service_address: '',
-  billing_cycle: '1',
-  meter_id: '',
-  last_read_date: '',
-  last_read_value: 0,
-  previous_balance: 0,
-};
-
-const EMPTY_BILL = {
-  account_id: null,
-  account_number: '',
-  customer_name: '',
-  customer_email: '',
-  mailing_address_line1: '',
-  mailing_address_line2: '',
-  service_address: '',
-  billing_cycle: '1',
-  billing_date: '',
-  due_date: '',
-  service_period_from: '',
-  service_period_to: '',
-  previous_balance: '0.00',
-  payments: '0.00',
-  adjustments: '0.00',
-  meter_id: '',
-  prev_date: '',
-  cur_date: '',
-  prev_read: '0',
-  cur_read: '0',
-  total_consumption: '',
-};
-
 export default function UtilityBillingWorkspace() {
   const showToast = useToast();
-  const [section, setSection] = useState('generate');
+  const [section, setSection] = useState('batch');
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  const [accounts, setAccounts] = useState([]);
-  const [acctForm, setAcctForm] = useState(EMPTY_ACCOUNT);
-  const [savingAcct, setSavingAcct] = useState(false);
+  const csvInputRef = useRef(null);
+  const [uploadingCsv, setUploadingCsv] = useState(false);
+  const [batchResult, setBatchResult] = useState(null);
+  const [batches, setBatches] = useState([]);
+  const [bills, setBills] = useState([]);
+  const [stripeEnabled, setStripeEnabled] = useState(false);
 
-  const [billForm, setBillForm] = useState(EMPTY_BILL);
-  const [preview, setPreview] = useState(null);
-  const [editableItems, setEditableItems] = useState([]);
-  const [generating, setGenerating] = useState(false);
-  const [lastBill, setLastBill] = useState(null);
+  const [paymentBill, setPaymentBill] = useState(null);
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('check');
+  const [payRef, setPayRef] = useState('');
+  const [recordingPayment, setRecordingPayment] = useState(false);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -99,19 +64,25 @@ export default function UtilityBillingWorkspace() {
     }
   }, [showToast]);
 
-  const loadAccounts = useCallback(async () => {
+  const loadBatchesAndBills = useCallback(async () => {
     try {
-      const data = await api('/api/utilities/accounts');
-      setAccounts(Array.isArray(data) ? data : []);
+      const [batchList, billList, payCfg] = await Promise.all([
+        api('/api/utilities/batches'),
+        api('/api/payments/bills?bill_type=utility'),
+        api('/api/payments/public/config').catch(() => ({ enabled: false })),
+      ]);
+      setBatches(Array.isArray(batchList) ? batchList : []);
+      setBills(Array.isArray(billList) ? billList : []);
+      setStripeEnabled(Boolean(payCfg?.enabled));
     } catch (err) {
-      showToast(err.message || 'Failed to load utility accounts', 'error');
+      showToast(err.message || 'Failed to load utility batches', 'error');
     }
   }, [showToast]);
 
   useEffect(() => {
     loadSettings();
-    loadAccounts();
-  }, [loadSettings, loadAccounts]);
+    loadBatchesAndBills();
+  }, [loadSettings, loadBatchesAndBills]);
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
@@ -134,7 +105,7 @@ export default function UtilityBillingWorkspace() {
         }),
       });
       setSettings({ ...EMPTY_SETTINGS, ...saved });
-      showToast('Saved utility rates & billing settings', 'ok');
+      showToast('Saved utility rates & statement settings', 'ok');
     } catch (err) {
       showToast(err.message || 'Failed to save settings', 'error');
     } finally {
@@ -142,124 +113,74 @@ export default function UtilityBillingWorkspace() {
     }
   };
 
-  const handleCreateAccount = async (e) => {
+  const handleCsvUpload = async (e) => {
     e.preventDefault();
-    setSavingAcct(true);
+    const file = csvInputRef.current?.files?.[0];
+    if (!file) {
+      showToast('Please select a CSV file to upload', 'error');
+      return;
+    }
+    setUploadingCsv(true);
     try {
-      const created = await api('/api/utilities/accounts', {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/utilities/import-csv', {
         method: 'POST',
-        body: JSON.stringify({
-          ...acctForm,
-          last_read_value: Number(acctForm.last_read_value || 0),
-          previous_balance: Number(acctForm.previous_balance || 0),
-        }),
+        credentials: 'same-origin',
+        body: fd,
       });
-      showToast(`Created account ${created.account_number}`, 'ok');
-      setAcctForm(EMPTY_ACCOUNT);
-      await loadAccounts();
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `CSV import failed (${res.status})`);
+      }
+      const data = await res.json();
+      setBatchResult(data);
+      showToast(`Generated ${data.created_count} utility statements (${data.batch_id})`, 'ok');
+      if (csvInputRef.current) csvInputRef.current.value = '';
+      await loadBatchesAndBills();
     } catch (err) {
-      showToast(err.message || 'Failed to create account', 'error');
+      showToast(err.message || 'CSV upload failed', 'error');
     } finally {
-      setSavingAcct(false);
+      setUploadingCsv(false);
     }
   };
 
-  const selectAccountForBill = (acct) => {
-    setBillForm({
-      ...EMPTY_BILL,
-      account_id: acct.id,
-      account_number: acct.account_number,
-      customer_name: acct.customer_name,
-      customer_email: acct.customer_email || '',
-      mailing_address_line1: acct.mailing_address_line1 || '',
-      mailing_address_line2: acct.mailing_address_line2 || '',
-      service_address: acct.service_address || '',
-      billing_cycle: acct.billing_cycle || '1',
-      previous_balance: String(acct.previous_balance ?? 0),
-      payments: String(acct.previous_balance ?? 0),
-      adjustments: '0.00',
-      meter_id: acct.meter_id || '',
-      prev_date: acct.last_read_date || '',
-      prev_read: String(acct.last_read_value ?? 0),
-      cur_read: String(acct.last_read_value ?? 0),
-      service_period_from: acct.last_read_date || '',
-    });
-    setPreview(null);
-    setEditableItems([]);
-  };
-
-  const computedMeterConsumption = Math.max(
-    0,
-    Number(billForm.cur_read || 0) - Number(billForm.prev_read || 0)
-  );
-  const effectiveConsumption =
-    billForm.total_consumption !== '' && billForm.total_consumption != null
-      ? Number(billForm.total_consumption || 0)
-      : computedMeterConsumption;
-
-  const handleCalculatePreview = async () => {
+  const handleRecordPayment = async (e) => {
+    e.preventDefault();
+    if (!paymentBill) return;
+    setRecordingPayment(true);
     try {
-      const res = await api('/api/utilities/calculate', {
+      await api(`/api/payments/bills/${paymentBill.id}/record-payment`, {
         method: 'POST',
         body: JSON.stringify({
-          water_consumption: effectiveConsumption,
-          previous_balance: Number(billForm.previous_balance || 0),
-          payments: Number(billForm.payments || 0),
-          adjustments: Number(billForm.adjustments || 0),
+          amount: payAmount,
+          payment_method: payMethod,
+          payment_ref: payRef,
         }),
       });
-      setPreview(res);
-      setEditableItems(res.line_items || []);
+      showToast(`Recorded payment on ${paymentBill.reference_number}`, 'ok');
+      setPaymentBill(null);
+      setPayAmount('');
+      setPayRef('');
+      await loadBatchesAndBills();
     } catch (err) {
-      showToast(err.message || 'Failed to calculate charges', 'error');
+      showToast(err.message || 'Failed to record payment', 'error');
+    } finally {
+      setRecordingPayment(false);
     }
   };
 
-  const handleGenerateBill = async (e) => {
-    e.preventDefault();
-    setGenerating(true);
+  const handlePayOnline = async (bill) => {
     try {
-      const created = await api('/api/utilities/generate-bill', {
+      const res = await api('/api/payments/create-checkout-session', {
         method: 'POST',
-        body: JSON.stringify({
-          account_id: billForm.account_id,
-          account_number: billForm.account_number,
-          customer_name: billForm.customer_name,
-          customer_email: billForm.customer_email,
-          mailing_address_line1: billForm.mailing_address_line1,
-          mailing_address_line2: billForm.mailing_address_line2,
-          service_address: billForm.service_address,
-          billing_cycle: billForm.billing_cycle,
-          billing_date: billForm.billing_date,
-          due_date: billForm.due_date,
-          service_period_from: billForm.service_period_from,
-          service_period_to: billForm.service_period_to,
-          previous_balance: Number(billForm.previous_balance || 0),
-          payments: Number(billForm.payments || 0),
-          adjustments: Number(billForm.adjustments || 0),
-          meter_readings: billForm.meter_id
-            ? [
-                {
-                  meter_id: billForm.meter_id,
-                  prev_date: billForm.prev_date || billForm.service_period_from,
-                  cur_date: billForm.cur_date || billForm.service_period_to,
-                  prev_read: Number(billForm.prev_read || 0),
-                  cur_read: Number(billForm.cur_read || 0),
-                  consumption: computedMeterConsumption,
-                },
-              ]
-            : [],
-          total_consumption: effectiveConsumption,
-          line_items_override: editableItems.length ? editableItems : null,
-        }),
+        body: JSON.stringify({ item_type: 'bill', item_id: bill.id }),
       });
-      setLastBill(created);
-      showToast(`Generated utility statement ${created.reference_number} (${created.amount_due})`, 'ok');
-      await loadAccounts();
+      if (res.checkout_url) {
+        window.location.href = res.checkout_url;
+      }
     } catch (err) {
-      showToast(err.message || 'Failed to generate bill', 'error');
-    } finally {
-      setGenerating(false);
+      showToast(err.message || 'Failed to start online payment', 'error');
     }
   };
 
@@ -268,10 +189,10 @@ export default function UtilityBillingWorkspace() {
       <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', borderBottom: '1px solid #e2e8f0', paddingBottom: '.65rem' }}>
         <button
           type="button"
-          className={`btn btn-sm ${section === 'generate' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => setSection('generate')}
+          className={`btn btn-sm ${section === 'batch' ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setSection('batch')}
         >
-          Accounts & Generate Bill
+          CSV Batch Billing & Payments
         </button>
         <button
           type="button"
@@ -285,7 +206,7 @@ export default function UtilityBillingWorkspace() {
           className={`btn btn-sm ${section === 'ledger' ? 'btn-primary' : 'btn-secondary'}`}
           onClick={() => setSection('ledger')}
         >
-          Bills Ledger & Payments
+          Full Ledger & Reconciliation
         </button>
       </div>
 
@@ -293,7 +214,7 @@ export default function UtilityBillingWorkspace() {
         <BillingManagePage
           fixedBillType="utility"
           pageTitle="Utility Billing & Accounts"
-          pageSubtitle="Manage water, sewer, and trash utility statements, batch CSV cycles, late fees, and online payments."
+          pageSubtitle="Manage water, sewer, and trash utility statements, late fees, and GL reconciliation."
         />
       )}
 
@@ -302,12 +223,12 @@ export default function UtilityBillingWorkspace() {
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <h3 style={{ margin: 0 }}>Utility Header & Emergency Contacts</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
-              <label className="field"><span>Utility / City Name</span><input value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="CITY OF BIRCHWOOD VILLAGE" /></label>
-              <label className="field"><span>Address Line 1</span><input value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="207 BIRCHWOOD AVENUE" /></label>
-              <label className="field"><span>Address Line 2</span><input value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="BIRCHWOOD, MN 55110" /></label>
-              <label className="field"><span>Billing Questions Phone</span><input value={settings.billing_phone} onChange={(e) => setSettings({ ...settings, billing_phone: e.target.value })} placeholder="(612) 782-3318" /></label>
-              <label className="field"><span>Water Emergency Phone</span><input value={settings.water_emergency_phone} onChange={(e) => setSettings({ ...settings, water_emergency_phone: e.target.value })} placeholder="(651) 426-9386" /></label>
-              <label className="field"><span>Sewer Emergency Phone</span><input value={settings.sewer_emergency_phone} onChange={(e) => setSettings({ ...settings, sewer_emergency_phone: e.target.value })} placeholder="(651) 755-9828" /></label>
+              <label className="field"><span>Utility / City Name</span><input value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
+              <label className="field"><span>Address Line 1</span><input value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="100 MAIN STREET" /></label>
+              <label className="field"><span>Address Line 2</span><input value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
+              <label className="field"><span>Billing Questions Phone</span><input value={settings.billing_phone} onChange={(e) => setSettings({ ...settings, billing_phone: e.target.value })} placeholder="(555) 010-0100" /></label>
+              <label className="field"><span>Water Emergency Phone</span><input value={settings.water_emergency_phone} onChange={(e) => setSettings({ ...settings, water_emergency_phone: e.target.value })} placeholder="(555) 010-0101" /></label>
+              <label className="field"><span>Sewer Emergency Phone</span><input value={settings.sewer_emergency_phone} onChange={(e) => setSettings({ ...settings, sewer_emergency_phone: e.target.value })} placeholder="(555) 010-0102" /></label>
             </div>
           </div>
 
@@ -372,16 +293,16 @@ export default function UtilityBillingWorkspace() {
           </div>
 
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h3 style={{ margin: 0 }}>Remittance Stub & Promotional Notice</h3>
+            <h3 style={{ margin: 0 }}>Remittance Stub & Statement Notice</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
-              <label className="field"><span>Checks Payable To</span><input value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="CITY OF BIRCHWOOD VILLAGE" /></label>
-              <label className="field"><span>Remit To Name</span><input value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="CITY OF ST. ANTHONY" /></label>
-              <label className="field"><span>Remit Address Line 1</span><input value={settings.remit_to_address_line1} onChange={(e) => setSettings({ ...settings, remit_to_address_line1: e.target.value })} placeholder="3301 SILVER LAKE RD., NE" /></label>
-              <label className="field"><span>Remit Address Line 2</span><input value={settings.remit_to_address_line2} onChange={(e) => setSettings({ ...settings, remit_to_address_line2: e.target.value })} placeholder="ST. ANTHONY, MN 55418" /></label>
+              <label className="field"><span>Checks Payable To</span><input value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
+              <label className="field"><span>Remit To Name</span><input value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="CITY OF OAKDALE UTILITY BILLING" /></label>
+              <label className="field"><span>Remit Address Line 1</span><input value={settings.remit_to_address_line1} onChange={(e) => setSettings({ ...settings, remit_to_address_line1: e.target.value })} placeholder="P.O. BOX 100" /></label>
+              <label className="field"><span>Remit Address Line 2</span><input value={settings.remit_to_address_line2} onChange={(e) => setSettings({ ...settings, remit_to_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
             </div>
             <label className="field">
               <span>Statement Footer Banner</span>
-              <input value={settings.promo_notice} onChange={(e) => setSettings({ ...settings, promo_notice: e.target.value })} placeholder="NEW!!! $3.00 CREDIT FOR DIRECT WITHDRAWAL ACCOUNTS! CONTACT 612-782-3301 TO SIGN UP" />
+              <input value={settings.promo_notice} onChange={(e) => setSettings({ ...settings, promo_notice: e.target.value })} placeholder="Sign up for autopay or pay online through the City Portal." />
             </label>
           </div>
 
@@ -393,37 +314,134 @@ export default function UtilityBillingWorkspace() {
         </form>
       )}
 
-      {section === 'generate' && (
+      {section === 'batch' && (
         <div style={{ display: 'grid', gap: '1.25rem' }}>
-          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h3 style={{ margin: 0 }}>Utility Accounts</h3>
-            {accounts.length > 0 && (
+          <form onSubmit={handleCsvUpload} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+              <div>
+                <h3 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h3>
+                <p style={{ margin: '.25rem 0 0', fontSize: '.85rem', color: '#475569' }}>
+                  Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
+                </p>
+              </div>
+              <a className="btn btn-sm btn-secondary" href="/api/utilities/csv-template" download>
+                Download CSV Template
+              </a>
+            </div>
+            <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <input ref={csvInputRef} type="file" accept=".csv,text/csv" />
+              <button type="submit" className="btn btn-primary" disabled={uploadingCsv}>
+                {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
+              </button>
+            </div>
+            {batchResult && (
+              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+                <div>
+                  <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated
+                  {batchResult.errors?.length ? ` (${batchResult.errors.length} row errors)` : ''}.
+                </div>
+                <a className="btn btn-sm btn-primary" href={batchResult.pdf_url} target="_blank" rel="noreferrer">
+                  Download Combined Statements PDF ({batchResult.created_count} pages)
+                </a>
+              </div>
+            )}
+          </form>
+
+          {batches.length > 0 && (
+            <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
+              <h3 style={{ margin: 0 }}>Recent Statement Batches</h3>
               <div style={{ overflowX: 'auto' }}>
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Account #</th>
-                      <th>Customer</th>
-                      <th>Service Address</th>
-                      <th>Meter ID</th>
-                      <th>Last Read</th>
-                      <th>Prev Balance</th>
+                      <th>Batch ID</th>
+                      <th>Billing Date</th>
+                      <th>Bills</th>
+                      <th>Paid</th>
                       <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {accounts.map((a) => (
-                      <tr key={a.id}>
-                        <td><strong>{a.account_number}</strong></td>
-                        <td>{a.customer_name}</td>
-                        <td>{a.service_address}</td>
-                        <td>{a.meter_id || '—'}</td>
-                        <td>{a.last_read_value} ({a.last_read_date || '—'})</td>
-                        <td>${Number(a.previous_balance || 0).toFixed(2)}</td>
+                    {batches.map((b) => (
+                      <tr key={b.batch_id}>
+                        <td><strong>{b.batch_id}</strong></td>
+                        <td>{b.billing_date || '—'}</td>
+                        <td>{b.bill_count}</td>
+                        <td>{b.paid_count} / {b.bill_count}</td>
                         <td>
-                          <button type="button" className="btn btn-sm btn-primary" onClick={() => selectAccountForBill(a)}>
-                            Bill This Account
-                          </button>
+                          <a className="btn btn-sm btn-secondary" href={b.pdf_url} target="_blank" rel="noreferrer">
+                            Download All Statements PDF
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
+            <h3 style={{ margin: 0 }}>Utility Bills ({bills.length})</h3>
+            {bills.length === 0 ? (
+              <p style={{ margin: 0, color: '#64748b' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Ref #</th>
+                      <th>Account #</th>
+                      <th>Customer</th>
+                      <th>Service Address</th>
+                      <th>Due Date</th>
+                      <th>Amount Due</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bills.map((b) => (
+                      <tr key={b.id}>
+                        <td>{b.reference_number}</td>
+                        <td><strong>{b.account_number}</strong></td>
+                        <td>{b.payer_name || '—'}</td>
+                        <td>{b.service_address || '—'}</td>
+                        <td>{b.due_date || '—'}</td>
+                        <td><strong>{b.amount_due}</strong></td>
+                        <td>{b.payment_status}</td>
+                        <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                          <a
+                            className="btn btn-sm btn-secondary"
+                            href={`/api/payments/bills/${b.id}/receipt.pdf`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            PDF
+                          </a>
+                          {b.payment_status !== 'paid' && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary"
+                                onClick={() => {
+                                  setPaymentBill(b);
+                                  setPayAmount(String(b.amount_due || '').replace('$', '').replace(',', ''));
+                                }}
+                              >
+                                Record Payment
+                              </button>
+                              {stripeEnabled && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-secondary"
+                                  onClick={() => handlePayOnline(b)}
+                                >
+                                  Pay Online
+                                </button>
+                              )}
+                            </>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -431,99 +449,34 @@ export default function UtilityBillingWorkspace() {
                 </table>
               </div>
             )}
-
-            <details>
-              <summary style={{ cursor: 'pointer', fontWeight: 600 }}>+ Add Utility Account</summary>
-              <form onSubmit={handleCreateAccount} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '.65rem', marginTop: '.75rem' }}>
-                <label className="field"><span>Account Number *</span><input required value={acctForm.account_number} onChange={(e) => setAcctForm({ ...acctForm, account_number: e.target.value })} placeholder="8192-01" /></label>
-                <label className="field"><span>Customer Name *</span><input required value={acctForm.customer_name} onChange={(e) => setAcctForm({ ...acctForm, customer_name: e.target.value })} placeholder="RYAN HANKINS" /></label>
-                <label className="field"><span>Customer Email</span><input value={acctForm.customer_email} onChange={(e) => setAcctForm({ ...acctForm, customer_email: e.target.value })} /></label>
-                <label className="field"><span>Mailing Address 1</span><input value={acctForm.mailing_address_line1} onChange={(e) => setAcctForm({ ...acctForm, mailing_address_line1: e.target.value })} placeholder="183 WILDWOOD AVE" /></label>
-                <label className="field"><span>Mailing Address 2</span><input value={acctForm.mailing_address_line2} onChange={(e) => setAcctForm({ ...acctForm, mailing_address_line2: e.target.value })} placeholder="BIRCHWOOD MN 55110" /></label>
-                <label className="field"><span>Service Address</span><input value={acctForm.service_address} onChange={(e) => setAcctForm({ ...acctForm, service_address: e.target.value })} placeholder="183 WILDWOOD AVE" /></label>
-                <label className="field"><span>Billing Cycle</span><input value={acctForm.billing_cycle} onChange={(e) => setAcctForm({ ...acctForm, billing_cycle: e.target.value })} /></label>
-                <label className="field"><span>Meter ID</span><input value={acctForm.meter_id} onChange={(e) => setAcctForm({ ...acctForm, meter_id: e.target.value })} placeholder="79489070" /></label>
-                <label className="field"><span>Last Read Date</span><input value={acctForm.last_read_date} onChange={(e) => setAcctForm({ ...acctForm, last_read_date: e.target.value })} placeholder="08/16/2026" /></label>
-                <label className="field"><span>Last Read Value</span><input type="number" value={acctForm.last_read_value} onChange={(e) => setAcctForm({ ...acctForm, last_read_value: e.target.value })} /></label>
-                <label className="field"><span>Previous Balance ($)</span><input type="number" step="0.01" value={acctForm.previous_balance} onChange={(e) => setAcctForm({ ...acctForm, previous_balance: e.target.value })} /></label>
-                <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                  <button type="submit" className="btn btn-primary" disabled={savingAcct}>{savingAcct ? 'Saving…' : 'Save Account'}</button>
-                </div>
-              </form>
-            </details>
           </div>
 
-          <form onSubmit={handleGenerateBill} className="card" style={{ padding: '1rem', display: 'grid', gap: '.85rem' }}>
-            <h3 style={{ margin: 0 }}>Generate Utility Bill Statement</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '.65rem' }}>
-              <label className="field"><span>Account Number *</span><input required value={billForm.account_number} onChange={(e) => setBillForm({ ...billForm, account_number: e.target.value })} placeholder="8192-01" /></label>
-              <label className="field"><span>Customer Name *</span><input required value={billForm.customer_name} onChange={(e) => setBillForm({ ...billForm, customer_name: e.target.value })} placeholder="RYAN HANKINS" /></label>
-              <label className="field"><span>Mailing Address 1</span><input value={billForm.mailing_address_line1} onChange={(e) => setBillForm({ ...billForm, mailing_address_line1: e.target.value })} /></label>
-              <label className="field"><span>Mailing Address 2</span><input value={billForm.mailing_address_line2} onChange={(e) => setBillForm({ ...billForm, mailing_address_line2: e.target.value })} /></label>
-              <label className="field"><span>Service Address</span><input value={billForm.service_address} onChange={(e) => setBillForm({ ...billForm, service_address: e.target.value })} /></label>
-              <label className="field"><span>Billing Cycle</span><input value={billForm.billing_cycle} onChange={(e) => setBillForm({ ...billForm, billing_cycle: e.target.value })} /></label>
-              <label className="field"><span>Billing Date</span><input value={billForm.billing_date} onChange={(e) => setBillForm({ ...billForm, billing_date: e.target.value })} placeholder="11/19/2026" /></label>
-              <label className="field"><span>Due Date</span><input value={billForm.due_date} onChange={(e) => setBillForm({ ...billForm, due_date: e.target.value })} placeholder="01/05/2027" /></label>
-              <label className="field"><span>Service Period From</span><input value={billForm.service_period_from} onChange={(e) => setBillForm({ ...billForm, service_period_from: e.target.value })} placeholder="08/16/2026" /></label>
-              <label className="field"><span>Service Period To</span><input value={billForm.service_period_to} onChange={(e) => setBillForm({ ...billForm, service_period_to: e.target.value })} placeholder="11/16/2026" /></label>
-              <label className="field"><span>Previous Balance ($)</span><input type="number" step="0.01" value={billForm.previous_balance} onChange={(e) => setBillForm({ ...billForm, previous_balance: e.target.value })} /></label>
-              <label className="field"><span>Payments ($)</span><input type="number" step="0.01" value={billForm.payments} onChange={(e) => setBillForm({ ...billForm, payments: e.target.value })} /></label>
-              <label className="field"><span>Adjustments ($)</span><input type="number" step="0.01" value={billForm.adjustments} onChange={(e) => setBillForm({ ...billForm, adjustments: e.target.value })} /></label>
-              <label className="field"><span>Meter ID</span><input value={billForm.meter_id} onChange={(e) => setBillForm({ ...billForm, meter_id: e.target.value })} placeholder="79489070" /></label>
-              <label className="field"><span>Prev Read</span><input type="number" value={billForm.prev_read} onChange={(e) => setBillForm({ ...billForm, prev_read: e.target.value })} /></label>
-              <label className="field"><span>Cur Read</span><input type="number" value={billForm.cur_read} onChange={(e) => setBillForm({ ...billForm, cur_read: e.target.value })} /></label>
-              <label className="field"><span>Total Consumption (optional override)</span><input type="number" value={billForm.total_consumption} onChange={(e) => setBillForm({ ...billForm, total_consumption: e.target.value })} placeholder={String(computedMeterConsumption)} /></label>
-            </div>
-
-            <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-secondary" onClick={handleCalculatePreview}>
-                Calculate Charges Preview
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={generating}>
-                {generating ? 'Generating…' : 'Generate Statement & Save Bill'}
-              </button>
-              {lastBill && (
-                <a
-                  className="btn btn-secondary"
-                  href={`/api/payments/bills/${lastBill.id}/receipt.pdf`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open Statement PDF ({lastBill.reference_number})
-                </a>
-              )}
-            </div>
-
-            {preview && (
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '.75rem' }}>
-                <strong>Calculated Charges Preview (Total Due: {preview.total_due_display})</strong>
-                <div style={{ display: 'grid', gap: '.35rem', marginTop: '.5rem' }}>
-                  {editableItems.map((it, idx) => (
-                    <div key={idx} style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
-                      <input
-                        style={{ flex: 2 }}
-                        value={it.label}
-                        onChange={(e) => {
-                          const next = [...editableItems];
-                          next[idx] = { ...next[idx], label: e.target.value };
-                          setEditableItems(next);
-                        }}
-                      />
-                      <input
-                        style={{ flex: 1 }}
-                        value={it.amount}
-                        onChange={(e) => {
-                          const next = [...editableItems];
-                          next[idx] = { ...next[idx], amount: e.target.value };
-                          setEditableItems(next);
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
+          {paymentBill && (
+            <form onSubmit={handleRecordPayment} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '2px solid var(--cd-primary, #0f2942)' }}>
+              <h3 style={{ margin: 0 }}>Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
+                <label className="field"><span>Amount ($)</span><input required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
+                <label className="field">
+                  <span>Method</span>
+                  <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+                    <option value="check">Check</option>
+                    <option value="ach">ACH / Direct Withdrawal</option>
+                    <option value="cash">Cash</option>
+                    <option value="card">Card (Counter)</option>
+                  </select>
+                </label>
+                <label className="field"><span>Check / Reference #</span><input value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
               </div>
-            )}
-          </form>
+              <div style={{ display: 'flex', gap: '.5rem' }}>
+                <button type="submit" className="btn btn-primary" disabled={recordingPayment}>
+                  {recordingPayment ? 'Saving…' : 'Confirm Payment'}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setPaymentBill(null)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       )}
     </div>
