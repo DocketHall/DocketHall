@@ -4383,13 +4383,15 @@ def submit_public_comment(
     with pool.connection() as conn:
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
+        item_title = ""
         if body.agenda_item_id is not None:
             ok = conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
                 (body.agenda_item_id, agenda_id),
             ).fetchone()
             if not ok:
                 raise HTTPException(status_code=400, detail="Invalid agenda item selected")
+            item_title = ok[0] or ""
         row = conn.execute(
             "INSERT INTO agenda_public_comments "
             "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body) "
@@ -4406,7 +4408,15 @@ def submit_public_comment(
             ),
         ).fetchone()
     record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row[0]}")
-    return {"id": row[0], "created_at": row[1].isoformat() if row[1] else None, "status": "approved"}
+    return {
+        "id": row[0],
+        "agenda_item_id": body.agenda_item_id,
+        "item_title": item_title,
+        "author_name": author_name,
+        "body": comment_text,
+        "created_at": row[1].isoformat() if row[1] else None,
+        "status": "approved",
+    }
 
 
 @router.get("/{agenda_id}/comments")
