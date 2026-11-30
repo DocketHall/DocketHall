@@ -16,8 +16,8 @@ function SparkleIcon({ size = 16 }) {
   );
 }
 
-export default function PublicAiAssistant({ activeTab = 'home' }) {
-  const [open, setOpen] = useState(false);
+export default function PublicAiAssistant({ activeTab = 'home', embedded = false }) {
+  const [open, setOpen] = useState(embedded);
   const [status, setStatus] = useState({ loaded: false, enabled: false, configured: false });
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -49,13 +49,25 @@ export default function PublicAiAssistant({ activeTab = 'home' }) {
   }, []);
 
   useEffect(() => {
-    if (open) {
+    if (open && !embedded) {
+      endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    } else if (embedded && (messages.length > 0 || loading)) {
       endRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, loading, open]);
+  }, [messages, loading, open, embedded]);
 
-  if (!status.loaded || !status.enabled || !status.configured) {
-    return null;
+  if (!status.loaded) {
+    return embedded ? <div className="card"><p className="muted">Loading City Assistant…</p></div> : null;
+  }
+  if (!status.enabled || !status.configured) {
+    return embedded ? (
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>City Assistant</h2>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          The public City Assistant is not currently enabled on this portal.
+        </p>
+      </div>
+    ) : null;
   }
 
   async function sendPrompt(rawText) {
@@ -79,7 +91,7 @@ export default function PublicAiAssistant({ activeTab = 'home' }) {
         body: JSON.stringify({
           prompt: text,
           history,
-          page_context: { route: '/', title: activeTab || 'home' },
+          page_context: { route: embedded ? '/assistant' : '/', title: activeTab || 'home' },
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -97,7 +109,7 @@ export default function PublicAiAssistant({ activeTab = 'home' }) {
     }
   }
 
-  if (!open) {
+  if (!open && !embedded) {
     return (
       <div
         style={{
@@ -133,7 +145,18 @@ export default function PublicAiAssistant({ activeTab = 'home' }) {
     <aside
       data-testid="public-ai-panel"
       aria-label="City Assistant"
-      style={{
+      style={embedded ? {
+        width: '100%',
+        height: 'min(640px, 75vh)',
+        minHeight: '420px',
+        display: 'flex',
+        flexDirection: 'column',
+        background: '#ffffff',
+        border: '1px solid #cbd5e1',
+        borderRadius: '12px',
+        boxShadow: '0 4px 16px rgba(15, 23, 42, 0.08)',
+        overflow: 'hidden',
+      } : {
         position: 'fixed',
         right: '1rem',
         bottom: '1rem',
@@ -189,24 +212,26 @@ export default function PublicAiAssistant({ activeTab = 'home' }) {
               Clear
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            title="Close assistant"
-            aria-label="Close assistant"
-            style={{
-              background: 'rgba(255,255,255,0.14)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '.25rem .55rem',
-              fontSize: '.85rem',
-              lineHeight: 1,
-              cursor: 'pointer',
-            }}
-          >
-            &times;
-          </button>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              title="Close assistant"
+              aria-label="Close assistant"
+              style={{
+                background: 'rgba(255,255,255,0.14)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '.25rem .55rem',
+                fontSize: '.85rem',
+                lineHeight: 1,
+                cursor: 'pointer',
+              }}
+            >
+              &times;
+            </button>
+          )}
         </div>
       </div>
 
