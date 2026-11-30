@@ -290,7 +290,7 @@ def update_notice(
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
     record_audit(user["username"], "notice.update", f"Updated notice #{notice_id}")
-    if not was_published and row[14]:
+    if not was_published and row[12]:
         send_notification_email(
             "notices_published",
             f"[DocketHall] {row[1]}",
@@ -307,14 +307,23 @@ def delete_notice(
     user: dict = Depends(require_permission("notices.manage")),
 ):
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM city_notices WHERE id = %s RETURNING id, title", (notice_id,)).fetchone()
+        row = conn.execute(
+            "DELETE FROM city_notices WHERE id = %s RETURNING id, title, attachment_key",
+            (notice_id,),
+        ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
+    if row[2]:
+        try:
+            _storage().remove_object(_bucket(), row[2])
+        except Exception:
+            pass
     record_audit(user["username"], "notice.delete", f"Deleted notice #{notice_id}: {row[1]}")
     return {"deleted": True, "id": notice_id}
 
 
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_MAX_NOTICE_BYTES = 25 * 1024 * 1024
 
 
 @router.post("/{notice_id}/attachment")
@@ -323,9 +332,17 @@ async def upload_notice_attachment(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("notices.manage")),
 ):
-    raw = await file.read()
-    if not raw or len(raw) > 25 * 1024 * 1024:
+    raw = await file.read(_MAX_NOTICE_BYTES + 1)
+    if not raw or len(raw) > _MAX_NOTICE_BYTES:
         raise HTTPException(status_code=400, detail="File must be non-empty and under 25 MB")
+    with pool.connection() as conn:
+        cur = conn.execute(
+            "SELECT attachment_key FROM city_notices WHERE id = %s",
+            (notice_id,),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Notice not found")
+        old_key = cur[0]
     orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
     obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
     ctype = file.content_type or "application/octet-stream"
@@ -338,7 +355,16 @@ async def upload_notice_attachment(
             (obj_key, orig, public_url, notice_id),
         ).fetchone()
         if not row:
+            try:
+                _storage().remove_object(_bucket(), obj_key)
+            except Exception:
+                pass
             raise HTTPException(status_code=404, detail="Notice not found")
+    if old_key and old_key != obj_key:
+        try:
+            _storage().remove_object(_bucket(), old_key)
+        except Exception:
+            pass
     record_audit(user["username"], "notice.attachment", f"Uploaded {orig} to notice #{notice_id}")
     return _row_to_notice(row)
 

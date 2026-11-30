@@ -376,6 +376,38 @@ def _format_money(val: float) -> str:
     return f"${val:,.2f}"
 
 
+def _find_reservation_conflict(
+    conn,
+    facility_id: int,
+    ev_date,
+    rental_mode: str,
+    start_time: str = "",
+    end_time: str = "",
+    exclude_id: int | None = None,
+) -> tuple[str, str] | None:
+    """Return (reservation_number, detail_suffix) if an approved reservation conflicts, else None."""
+    sql = (
+        "SELECT id, reservation_number, rental_mode, start_time, end_time FROM facility_reservations "
+        "WHERE facility_id = %s AND event_date = %s AND status = 'approved'"
+    )
+    params: list = [facility_id, ev_date]
+    if exclude_id is not None:
+        sql += " AND id <> %s"
+        params.append(exclude_id)
+    existing = conn.execute(sql, tuple(params)).fetchall()
+    req_mode = rental_mode or "full_day"
+    start_min = _parse_hhmm_minutes(start_time, "Start time") if (req_mode == "hourly" and start_time) else 0
+    end_min = _parse_hhmm_minutes(end_time, "End time") if (req_mode == "hourly" and end_time) else 24 * 60
+    for _, ex_num, ex_mode, ex_start, ex_end in existing:
+        if (ex_mode or "full_day") == "full_day" or req_mode == "full_day":
+            return ex_num, f"already has a conflicting reservation ({ex_num}) on {ev_date}"
+        ex_s = _parse_hhmm_minutes(ex_start, "Existing start") if ex_start else 0
+        ex_e = _parse_hhmm_minutes(ex_end, "Existing end") if ex_end else 24 * 60
+        if start_min < ex_e and end_min > ex_s:
+            return ex_num, f"is already reserved ({ex_num}) from {ex_start} to {ex_end} on {ev_date}"
+    return None
+
+
 def _compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, daily_fee: str, hourly_fee: str, deposit_amount: str) -> str:
     if rental_mode == "hourly":
         hours = (end_min - start_min) / 60.0
@@ -518,24 +550,14 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         if rental_mode == "hourly" and not (fac[3] or "").strip():
             raise HTTPException(status_code=400, detail=f"{fac[1]} only supports full-day rentals")
 
-        existing = conn.execute(
-            "SELECT id, rental_mode, start_time, end_time FROM facility_reservations "
-            "WHERE facility_id = %s AND event_date = %s AND status = 'approved'",
-            (body.facility_id, ev_date),
-        ).fetchall()
-        for _, ex_mode, ex_start, ex_end in existing:
-            if (ex_mode or "full_day") == "full_day" or rental_mode == "full_day":
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"{fac[1]} already has a conflicting reservation on {ev_date.isoformat()}",
-                )
-            ex_s = _parse_hhmm_minutes(ex_start, "Existing start") if ex_start else 0
-            ex_e = _parse_hhmm_minutes(ex_end, "Existing end") if ex_end else 24 * 60
-            if start_min < ex_e and end_min > ex_s:
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"{fac[1]} is already reserved from {ex_start} to {ex_end} on {ev_date.isoformat()}",
-                )
+        conflict = _find_reservation_conflict(
+            conn, body.facility_id, ev_date, rental_mode, start_time, end_time
+        )
+        if conflict:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{fac[1]} {conflict[1]}",
+            )
 
         fee_str = _compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
         year = datetime.now(timezone.utc).year
@@ -695,15 +717,19 @@ def update_reservation(
             raise HTTPException(status_code=404, detail="Reservation not found")
         cur = _row_to_reservation(cur_row)
         if body.status == "approved":
-            conflict = conn.execute(
-                "SELECT reservation_number FROM facility_reservations "
-                "WHERE facility_id = %s AND event_date = %s AND status = 'approved' AND id <> %s",
-                (cur["facility_id"], cur["event_date"], res_id),
-            ).fetchone()
+            conflict = _find_reservation_conflict(
+                conn,
+                cur["facility_id"],
+                cur_row[4],
+                cur["rental_mode"],
+                cur["start_time"],
+                cur["end_time"],
+                exclude_id=res_id,
+            )
             if conflict:
                 raise HTTPException(
                     status_code=409,
-                    detail=f"Cannot approve: {cur['facility_name']} already has approved reservation {conflict[0]} on {cur['event_date']}",
+                    detail=f"Cannot approve: {cur['facility_name']} {conflict[1]}",
                 )
         row = conn.execute(
             f"UPDATE facility_reservations SET "

@@ -546,7 +546,7 @@ async def import_archive(
 
                 user_id_fk_cols = {
                     "created_by", "uploaded_by", "submitted_by", "reviewed_by",
-                    "applicant_user_id", "complainant_user_id",
+                    "applicant_user_id", "complainant_user_id", "author_user_id",
                 }
                 for row in rows:
                     vals = []
@@ -703,7 +703,7 @@ def download_offsite_snapshot(
     except Exception:
         raise HTTPException(status_code=404, detail="Snapshot not found")
     filename = _SLUG_RE.sub("_", os.path.basename(clean_key)) or "dockethall_backup.zip"
-    record_audit(user["username"], "backup.download_snapshot", f"Downloaded {clean_key}")
+    record_audit(user["username"], "backup.download_snapshot", "backup", clean_key, f"Downloaded {clean_key}")
 
     def _iter_chunks():
         try:
@@ -759,7 +759,7 @@ def update_backup_policy(
             (bool(body.enabled), next_secret, Jsonb(next_cfg), user["username"]),
         )
         saved_cfg, _ = _load_backup_policy(conn)
-    record_audit(user["username"], "backup.update_policy", f"Scheduled={body.enabled}, retention={body.retention_enabled}")
+    record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={body.enabled}, retention={body.retention_enabled}")
     return {"policy": saved_cfg}
 
 
@@ -900,7 +900,7 @@ def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
             status_code=502,
             detail=f"Offsite backup failed{hint}; check bucket name, credentials, and API logs.",
         ) from exc
-    record_audit(user["username"], "backup.run_offsite", f"Uploaded {res.get('object_key')}")
+    record_audit(user["username"], "backup.run_offsite", "backup", str(res.get("object_key") or ""), f"Uploaded {res.get('object_key')}")
     return res
 
 
@@ -910,6 +910,8 @@ def trigger_retention_policies(user: dict = Depends(require_permission("settings
     record_audit(
         user["username"],
         "backup.run_retention",
+        "backup_policy",
+        "",
         f"Pruned complaints={res['complaints_pruned']}, foia={res['foia_pruned']}, audit={res['audit_pruned']}",
     )
     return res
@@ -935,7 +937,8 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage",
 
         def _count(sql: str) -> int:
             try:
-                return int(conn.execute(sql).fetchone()[0] or 0)
+                with conn.transaction():
+                    return int(conn.execute(sql).fetchone()[0] or 0)
             except Exception:
                 return 0
 
@@ -989,77 +992,81 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
     created = {"agendas": 0, "code_chapters": 0, "blog_posts": 0, "bills": 0}
     with pool.connection() as conn:
         try:
-            ag_cnt = conn.execute("SELECT COUNT(*) FROM agendas").fetchone()[0]
-            if ag_cnt == 0:
-                ag = conn.execute(
-                    "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, finalized_at, created_by) "
-                    "VALUES (%s, %s, CURRENT_DATE + 7, '18:30', 'Finalized Agendas', now(), %s) RETURNING id",
-                    ("Regular City Council Meeting (Sample)", "City Council", user["username"]),
-                ).fetchone()
-                for pos, sec, ttl, pres, mot, fisc in [
-                    (1, "Call to Order", "Call to Order & Roll Call", "Mayor", "", ""),
-                    (2, "New Business", "Ordinance 2026-01: Water & Sewer Utility Rate Schedule", "Public Works Director", "Move to adopt Ordinance 2026-01.", "$18,500 projected annual utility fund revenue"),
-                    (3, "New Business", "Approve 2026 Street Sealcoat Contract", "City Engineer", "Move to award contract to low bidder.", "$42,000 Street Improvement Fund"),
-                ]:
+            with conn.transaction():
+                ag_cnt = conn.execute("SELECT COUNT(*) FROM agendas").fetchone()[0]
+                if ag_cnt == 0:
+                    ag = conn.execute(
+                        "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, finalized_at, created_by) "
+                        "VALUES (%s, %s, CURRENT_DATE + 7, '18:30', 'Finalized Agendas', now(), %s) RETURNING id",
+                        ("Regular City Council Meeting (Sample)", "City Council", user["username"]),
+                    ).fetchone()
+                    for pos, sec, ttl, pres, mot, fisc in [
+                        (1, "Call to Order", "Call to Order & Roll Call", "Mayor", "", ""),
+                        (2, "New Business", "Ordinance 2026-01: Water & Sewer Utility Rate Schedule", "Public Works Director", "Move to adopt Ordinance 2026-01.", "$18,500 projected annual utility fund revenue"),
+                        (3, "New Business", "Approve 2026 Street Sealcoat Contract", "City Engineer", "Move to award contract to low bidder.", "$42,000 Street Improvement Fund"),
+                    ]:
+                        conn.execute(
+                            "INSERT INTO agenda_items (agenda_id, position, section, title, presenter, recommended_motion, fiscal_impact) "
+                            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                            (ag[0], pos, sec, ttl, pres, mot, fisc),
+                        )
+                    created["agendas"] = 1
+        except Exception:
+            pass
+
+        try:
+            with conn.transaction():
+                ch_cnt = conn.execute("SELECT COUNT(*) FROM code_chapters").fetchone()[0]
+                if ch_cnt == 0:
+                    ch = conn.execute(
+                        "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) "
+                        "VALUES ('100', 'General Provisions', 'Definitions, rules of construction, and general penalties.', 1, TRUE) RETURNING id"
+                    ).fetchone()
                     conn.execute(
-                        "INSERT INTO agenda_items (agenda_id, position, section, title, presenter, recommended_motion, fiscal_impact) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                        (ag[0], pos, sec, ttl, pres, mot, fisc),
+                        "INSERT INTO code_sections (chapter_id, section_number, title, body, sort_order, is_published) "
+                        "VALUES (%s, '100.010', 'Definitions and Rules of Construction', %s, 1, TRUE)",
+                        (ch[0], "Unless the context otherwise requires, 'City' means the Municipality and 'Code' means this Municipal Code of Ordinances."),
                     )
-                created["agendas"] = 1
+                    created["code_chapters"] = 1
         except Exception:
             pass
 
         try:
-            ch_cnt = conn.execute("SELECT COUNT(*) FROM code_chapters").fetchone()[0]
-            if ch_cnt == 0:
-                ch = conn.execute(
-                    "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) "
-                    "VALUES ('100', 'General Provisions', 'Definitions, rules of construction, and general penalties.', 1, TRUE) RETURNING id"
-                ).fetchone()
-                conn.execute(
-                    "INSERT INTO code_sections (chapter_id, section_number, title, body, sort_order, is_published) "
-                    "VALUES (%s, '100.010', 'Definitions and Rules of Construction', %s, 1, TRUE)",
-                    (ch[0], "Unless the context otherwise requires, 'City' means the Municipality and 'Code' means this Municipal Code of Ordinances."),
-                )
-                created["code_chapters"] = 1
+            with conn.transaction():
+                post_cnt = conn.execute("SELECT COUNT(*) FROM blog_posts").fetchone()[0]
+                if post_cnt == 0:
+                    cat = conn.execute(
+                        "INSERT INTO blog_categories (slug, name, description, is_public) "
+                        "VALUES ('city-updates', 'City Updates', 'Official news and community announcements.', TRUE) "
+                        "ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id"
+                    ).fetchone()
+                    conn.execute(
+                        "INSERT INTO blog_posts (category_id, slug, title, lead_in, body, author_name, is_featured, is_published, created_by) "
+                        "VALUES (%s, 'welcome-to-our-city-portal', 'Welcome to Our Online City Portal', "
+                        "'Browse meeting agendas, apply for permits, pay utility bills, and submit 311 requests online.', "
+                        "'Residents and businesses can now access city agendas, municipal code, public records, and permit applications 24/7.', "
+                        "%s, TRUE, TRUE, %s) ON CONFLICT (slug) DO NOTHING",
+                        (cat[0], user["username"], user["username"]),
+                    )
+                    created["blog_posts"] = 1
         except Exception:
             pass
 
         try:
-            post_cnt = conn.execute("SELECT COUNT(*) FROM blog_posts").fetchone()[0]
-            if post_cnt == 0:
-                cat = conn.execute(
-                    "INSERT INTO blog_categories (slug, name, description, is_public) "
-                    "VALUES ('city-updates', 'City Updates', 'Official news and community announcements.', TRUE) "
-                    "ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id"
-                ).fetchone()
-                conn.execute(
-                    "INSERT INTO blog_posts (category_id, slug, title, lead_in, body, author_name, is_featured, is_published, created_by) "
-                    "VALUES (%s, 'welcome-to-our-city-portal', 'Welcome to Our Online City Portal', "
-                    "'Browse meeting agendas, apply for permits, pay utility bills, and submit 311 requests online.', "
-                    "'Residents and businesses can now access city agendas, municipal code, public records, and permit applications 24/7.', "
-                    "%s, TRUE, TRUE, %s) ON CONFLICT (slug) DO NOTHING",
-                    (cat[0], user["username"], user["username"]),
-                )
-                created["blog_posts"] = 1
+            with conn.transaction():
+                bill_cnt = conn.execute("SELECT COUNT(*) FROM municipal_bills").fetchone()[0]
+                if bill_cnt == 0:
+                    conn.execute(
+                        "INSERT INTO municipal_bills "
+                        "(reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, gl_account_code, created_by) "
+                        "VALUES ('UTIL-DEMO-01', 'utility', 'ACCT-DEMO-100', 'Sample Resident', '100 Main St', "
+                        "'Quarterly Water & Sewer Statement (Sample)', '$68.50', to_char(CURRENT_DATE + 15, 'YYYY-MM-DD'), '601-43200', %s) "
+                        "ON CONFLICT (reference_number) DO NOTHING",
+                        (user["username"],),
+                    )
+                    created["bills"] = 1
         except Exception:
             pass
 
-        try:
-            bill_cnt = conn.execute("SELECT COUNT(*) FROM municipal_bills").fetchone()[0]
-            if bill_cnt == 0:
-                conn.execute(
-                    "INSERT INTO municipal_bills "
-                    "(reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, gl_account_code, created_by) "
-                    "VALUES ('UTIL-DEMO-01', 'utility', 'ACCT-DEMO-100', 'Sample Resident', '100 Main St', "
-                    "'Quarterly Water & Sewer Statement (Sample)', '$68.50', to_char(CURRENT_DATE + 15, 'YYYY-MM-DD'), '601-43200', %s) "
-                    "ON CONFLICT (reference_number) DO NOTHING",
-                    (user["username"],),
-                )
-                created["bills"] = 1
-        except Exception:
-            pass
-
-    record_audit(user["username"], "backup.seed_demo", f"Seeded demo data: {created}")
+    record_audit(user["username"], "backup.seed_demo", "system", "", f"Seeded demo data: {created}")
     return {"seeded": created}

@@ -631,13 +631,17 @@ def create_chapter(body: ChapterIn, _: dict = Depends(require_permission("codifi
     title = body.title.strip()
     if not prefix or not title:
         raise HTTPException(status_code=400, detail="Code prefix and title are required")
+    from psycopg.errors import UniqueViolation
     with pool.connection() as conn:
-        row = conn.execute(
-            "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) "
-            "VALUES (%s, %s, %s, %s, %s) "
-            "RETURNING id, code_prefix, title, description, sort_order, is_published",
-            (prefix, title, body.description.strip(), body.sort_order, body.is_published),
-        ).fetchone()
+        try:
+            row = conn.execute(
+                "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) "
+                "VALUES (%s, %s, %s, %s, %s) "
+                "RETURNING id, code_prefix, title, description, sort_order, is_published",
+                (prefix, title, body.description.strip(), body.sort_order, body.is_published),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists")
     return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
 
 
@@ -711,18 +715,22 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
     if not sec_num or not title:
         raise HTTPException(status_code=400, detail="Section number and title are required")
     ntype = _norm_node_type(body.node_type)
+    from psycopg.errors import UniqueViolation
     with pool.connection() as conn:
         _validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
-        row = conn.execute(
-            "INSERT INTO code_sections "
-            "(chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, sort_order, is_published) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (
-                body.chapter_id, body.parent_id, ntype, sec_num, body.article.strip(), title, body.summary.strip(),
-                body.body.strip(), body.ordinance_ref.strip(), body.effective_date.strip(),
-                body.source_pdf_url.strip(), body.sort_order, body.is_published,
-            ),
-        ).fetchone()
+        try:
+            row = conn.execute(
+                "INSERT INTO code_sections "
+                "(chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, sort_order, is_published) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (
+                    body.chapter_id, body.parent_id, ntype, sec_num, body.article.strip(), title, body.summary.strip(),
+                    body.body.strip(), body.ordinance_ref.strip(), body.effective_date.strip(),
+                    body.source_pdf_url.strip(), body.sort_order, body.is_published,
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Section number '{sec_num}' already exists in this chapter")
         conn.execute(
             "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
             "VALUES (%s, %s, %s, 'Section created', %s, %s)",

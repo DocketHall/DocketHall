@@ -3706,7 +3706,7 @@ def update_workflow_step(
 def delete_workflow_step(
     permit_id: int,
     step_id: int,
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:
         conn.execute("DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s", (step_id, permit_id))
@@ -3880,7 +3880,7 @@ def update_inspection(
 def delete_inspection(
     permit_id: int,
     insp_id: int,
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:
         conn.execute("DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s", (insp_id, permit_id))
@@ -4748,7 +4748,7 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
             "source_id": r[0],
             "reference": r[1],
             "bill_reference": f"REN-LIC-{r[0]}-{yr}",
-            "bill_type": "business_license",
+            "bill_type": "license",
             "entity_name": r[4] or r[2] or "License Holder",
             "email": (r[5] or "").strip(),
             "address": r[6] or "",
@@ -4775,7 +4775,7 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
             "source_id": r[0],
             "reference": f"COMP-{r[0]}",
             "bill_reference": f"REN-COMP-{r[0]}-{yr}",
-            "bill_type": "misc_fee",
+            "bill_type": "misc",
             "entity_name": r[4] or r[3] or "Property Owner",
             "email": (r[5] or "").strip(),
             "address": r[2] or "",
@@ -4802,7 +4802,7 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
             "source_id": r[0],
             "reference": r[1],
             "bill_reference": f"REN-CTR-{r[0]}-{yr}",
-            "bill_type": "business_license",
+            "bill_type": "license",
             "entity_name": r[2] or r[3] or "Contractor",
             "email": (r[4] or "").strip(),
             "address": r[5] or "",

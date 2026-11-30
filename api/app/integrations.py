@@ -725,29 +725,33 @@ def update_module_notifications(
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT config FROM core_integrations WHERE provider = 'email_routing'"
-        ).fetchone()
-        all_rules = dict(row[0]) if (row and isinstance(row[0], dict)) else {}
-        for k in list(all_rules.keys()):
-            if k.startswith(prefix):
-                del all_rules[k]
-        for ev_key, rule in body.rules.items():
-            if not ev_key.startswith(prefix):
-                continue
-            all_rules[ev_key] = {
-                "user_ids": sorted({int(uid) for uid in rule.user_ids}),
-                "extra_emails": rule.extra_emails.strip(),
-            }
-        conn.execute(
-            """
-            INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at)
-            VALUES ('email_routing', TRUE, %s, %s, now())
-            ON CONFLICT (provider) DO UPDATE SET
-                config = EXCLUDED.config,
-                updated_by = EXCLUDED.updated_by,
-                updated_at = now()
-            """,
-            (Jsonb(all_rules), user["username"]),
-        )
+        with conn.transaction():
+            conn.execute(
+                "INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at) "
+                "VALUES ('email_routing', TRUE, '{}'::jsonb, %s, now()) "
+                "ON CONFLICT (provider) DO NOTHING",
+                (user["username"],),
+            )
+            row = conn.execute(
+                "SELECT config FROM core_integrations WHERE provider = 'email_routing' FOR UPDATE"
+            ).fetchone()
+            all_rules = dict(row[0]) if (row and isinstance(row[0], dict)) else {}
+            for k in list(all_rules.keys()):
+                if k.startswith(prefix):
+                    del all_rules[k]
+            for ev_key, rule in body.rules.items():
+                if not ev_key.startswith(prefix):
+                    continue
+                all_rules[ev_key] = {
+                    "user_ids": sorted({int(uid) for uid in rule.user_ids}),
+                    "extra_emails": rule.extra_emails.strip(),
+                }
+            conn.execute(
+                """
+                UPDATE core_integrations
+                SET config = %s, updated_by = %s, updated_at = now()
+                WHERE provider = 'email_routing'
+                """,
+                (Jsonb(all_rules), user["username"]),
+            )
     return get_module_notifications(module_id, user)

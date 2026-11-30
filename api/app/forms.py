@@ -487,7 +487,12 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
     with pool.connection() as conn:
         slug = base_slug
         if conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
-            slug = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+            dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+            slug = dated
+            n = 2
+            while conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
+                slug = f"{dated}-{n}"
+                n += 1
         row = conn.execute(
             f"INSERT INTO city_forms "
             "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by) "
@@ -602,10 +607,11 @@ def export_submissions_csv(form_id: int, _: dict = Depends(require_permission("f
             (form_id,),
         ).fetchall()
 
-    keys = [f["key"] for f in fields if isinstance(f, dict) and f.get("key")]
+    valid_fields = [f for f in fields if isinstance(f, dict) and f.get("key")]
+    keys = [f["key"] for f in valid_fields]
     buf = io.StringIO()
     w = safe_csv_writer(buf)
-    w.writerow(["ID", "Submitted", "Name", "Email", "Status", *[f.get("label", k) for f, k in zip(fields, keys)]])
+    w.writerow(["ID", "Submitted", "Name", "Email", "Status", *[f.get("label", f["key"]) for f in valid_fields]])
     for r in rows:
         resp = r[3] if isinstance(r[3], dict) else {}
         vals = []

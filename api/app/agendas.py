@@ -2384,7 +2384,7 @@ def _attach_submission_doc_to_item(
 ) -> int:
     """Copy a submission attachment in object storage onto an agenda item and link agenda_doc_id."""
     bucket = _bucket()
-    dst_key = f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{filename}"
+    dst_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{filename}")
     _storage().copy_object(bucket, dst_key, CopySource(bucket, src_key))
     doc_pos = conn.execute(
         "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
@@ -2893,7 +2893,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             "updated_at = now() "
             "WHERE id = %s RETURNING id",
             (
-                body.title.strip() if body.title else None,
+                (body.title.strip() or None) if body.title is not None else None,
                 body.body.strip() if body.body is not None else None,
                 body.meeting_date,
                 body.meeting_time.strip() if body.meeting_time is not None else None,
@@ -3299,7 +3299,7 @@ def _copy_item_to_agenda(conn, src_item_id: int, target_agenda_id: int, position
     for d in docs:
         old_key = d[6]
         ext = os.path.splitext(d[2])[1].lower()
-        new_key = f"agendas/{target_agenda_id}/{new_item_id}/{uuid.uuid4().hex}{ext}"
+        new_key = tenant_object_key(f"agendas/{target_agenda_id}/{new_item_id}/{uuid.uuid4().hex}{ext}")
         _storage().copy_object(_bucket(), new_key, CopySource(_bucket(), old_key))
         conn.execute(
             "INSERT INTO agenda_documents "
@@ -3897,6 +3897,15 @@ def update_document(
         if not cur:
             raise HTTPException(status_code=404, detail="Document not found")
 
+        dest_item_id = item_id
+        if body.target_item_id is not None and body.target_item_id != item_id:
+            if not conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (body.target_item_id, agenda_id),
+            ).fetchone():
+                raise HTTPException(status_code=404, detail="Target agenda item not found")
+            dest_item_id = body.target_item_id
+
         if body.title is not None:
             new_title = body.title.strip()
             if not new_title:
@@ -3924,14 +3933,7 @@ def update_document(
                 (len(data), digest, doc_id),
             )
 
-        dest_item_id = item_id
-        if body.target_item_id is not None and body.target_item_id != item_id:
-            if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
-                (body.target_item_id, agenda_id),
-            ).fetchone():
-                raise HTTPException(status_code=404, detail="Target agenda item not found")
-            dest_item_id = body.target_item_id
+        if dest_item_id != item_id:
             next_pos = conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                 (dest_item_id,),

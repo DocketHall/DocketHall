@@ -322,10 +322,14 @@ def update_tenant(slug: str, body: TenantUpdateIn):
         new_status = row[2] if body.status is None else body.status
         if clean_slug == "default" and new_status != "active":
             raise HTTPException(status_code=400, detail="Default tenant cannot be suspended")
-        conn.execute(
-            "UPDATE public.platform_tenants SET display_name = %s, custom_domain = %s, status = %s WHERE slug = %s",
-            (new_name, new_dom, new_status, clean_slug),
-        )
+        from psycopg.errors import UniqueViolation
+        try:
+            conn.execute(
+                "UPDATE public.platform_tenants SET display_name = %s, custom_domain = %s, status = %s WHERE slug = %s",
+                (new_name, new_dom, new_status, clean_slug),
+            )
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Custom domain '{new_dom}' is already assigned to another tenant")
     return {
         "slug": clean_slug,
         "display_name": new_name,

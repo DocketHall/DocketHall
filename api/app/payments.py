@@ -1102,17 +1102,22 @@ def _query_reconciliation_rows(
             p_clauses.append("p.payment_status = %s")
             p_params.append(payment_status.strip())
         if date_from.strip():
-            p_clauses.append("COALESCE(p.paid_at, p.created_at) >= %s::date")
+            p_clauses.append(
+                "COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) >= %s::date"
+            )
             p_params.append(date_from.strip())
         if date_to.strip():
-            p_clauses.append("COALESCE(p.paid_at, p.created_at) < (%s::date + INTERVAL '1 day')")
+            p_clauses.append(
+                "COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) < (%s::date + INTERVAL '1 day')"
+            )
             p_params.append(date_to.strip())
         try:
             with pool.connection() as conn:
                 prows = conn.execute(
                     "SELECT p.permit_number, COALESCE(u.gl_account_code, ''), p.parcel_id, "
                     "p.applicant_name, p.property_address, p.permit_type_name || ' - ' || p.permit_use_name, "
-                    "p.fee_amount, p.payment_status, p.paid_at "
+                    "p.fee_amount, p.payment_status, "
+                    "CASE WHEN p.payment_status = 'paid' THEN p.updated_at ELSE NULL END "
                     "FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id "
                     f"WHERE {' AND '.join(p_clauses)} ORDER BY p.id DESC LIMIT 1000",
                     tuple(p_params),
