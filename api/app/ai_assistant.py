@@ -41,6 +41,7 @@ from .ai_tools_ext import (
 from .audit import record_audit
 from .auth import current_user, has_permission, is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode, require_permission
 from .db import pool
+from .external_search import normalize_external_urls, search_external_websites
 from .registry import is_feature_enabled, is_module_enabled
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -112,6 +113,19 @@ def _load_gemini_config() -> tuple[str, str, str]:
     """Return (api_key, model, source)."""
     key, model, source, _ = _load_gemini_settings()
     return key, model, source
+
+
+def _load_external_search_urls() -> list[str]:
+    """Return configured external website URLs from Gemini AI integration config."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT config FROM core_integrations WHERE provider = 'gemini_ai'"
+        ).fetchone()
+    cfg = row[0] if row and isinstance(row[0], dict) else {}
+    raw = cfg.get("external_search_urls")
+    if not isinstance(raw, list):
+        return []
+    return [str(u).strip() for u in raw if str(u or "").strip()]
 
 
 def _estimate_call_cost_usd(model: str, prompt_tokens: int, output_tokens: int) -> float:
@@ -922,6 +936,21 @@ _TOOL_DECLARATIONS = [
             "required": ["facility_name", "event_date"],
         },
     },
+    {
+        "name": "search_external_website",
+        "description": (
+            "Search the configured external municipal website(s) for information not found in DocketHall "
+            "(such as services, forms, contacts, or notices hosted on the city's main website)."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "query": {"type": "STRING", "description": "Search keywords or topic"},
+                "site_url": {"type": "STRING", "description": "Optional specific configured website URL to search"},
+            },
+            "required": ["query"],
+        },
+    },
 ] + EXT_TOOL_DECLARATIONS
 
 
@@ -982,6 +1011,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "list_facilities": ("calendar", ()),
     "create_facility": ("calendar", ("calendar.manage",)),
     "create_facility_reservation": ("calendar", ("calendar.manage",)),
+    "search_external_website": ("ai_assistant", ()),
     **EXT_TOOL_ACCESS,
 }
 
@@ -1003,6 +1033,7 @@ _PUBLIC_TOOL_NAMES: frozenset[str] = frozenset({
     "list_blog_posts",
     "list_pages",
     "search_records",
+    "search_external_website",
 })
 
 _PUBLIC_RATE_LOCK = threading.Lock()
@@ -1042,7 +1073,12 @@ def _check_tool_access(name: str, user: dict) -> str | None:
 
 
 def _allowed_tools_for_user(user: dict) -> list[dict]:
-    return [decl for decl in _TOOL_DECLARATIONS if _check_tool_access(decl["name"], user) is None]
+    has_ext = (not is_demo_mode()) and bool(_load_external_search_urls())
+    return [
+        decl for decl in _TOOL_DECLARATIONS
+        if _check_tool_access(decl["name"], user) is None
+        and (decl["name"] != "search_external_website" or has_ext)
+    ]
 
 
 def _find_active_facility(conn, fname_req: str):
@@ -1108,6 +1144,16 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
     denied = _check_tool_access(name, user)
     if denied:
         return {"ok": False, "error": denied}, None
+
+    if name == "search_external_website":
+        if is_demo_mode():
+            return {"ok": False, "error": "External website search is disabled in Demo Mode."}, None
+        ext_urls = _load_external_search_urls()
+        if not ext_urls:
+            return {"ok": False, "error": "No external websites are configured."}, None
+        q = str(args.get("query") or "").strip()
+        site_url = str(args.get("site_url") or "").strip()
+        return search_external_websites(q, ext_urls, site_url), None
     username = user["username"]
     with pool.connection() as conn:
         if name == "create_agenda":
@@ -2784,6 +2830,7 @@ class AiConfigIn(BaseModel):
     api_key: str | None = Field(default=None, max_length=300)
     model: str = DEFAULT_GEMINI_MODEL
     daily_spend_limit_usd: float | None = Field(default=None, ge=0, le=10000)
+    external_search_urls: list[str] | None = None
 
 
 class AiHistoryMsg(BaseModel):
@@ -2834,6 +2881,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
         "today_spend_usd": round(today_spend, 6),
         "today_requests": today_requests,
         "budget_remaining_usd": remaining,
+        "external_search_urls": ([] if demo else _load_external_search_urls()),
     }
 
 
@@ -2847,6 +2895,13 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
         raise HTTPException(status_code=400, detail="Gemini API key is required")
     model = body.model.strip() if body.model.strip() in _ALLOWED_MODELS else DEFAULT_GEMINI_MODEL
     limit = round(float(body.daily_spend_limit_usd), 2) if body.daily_spend_limit_usd is not None else existing_limit
+    if body.external_search_urls is not None:
+        try:
+            ext_urls = normalize_external_urls(body.external_search_urls)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid external website URL: {exc}") from exc
+    else:
+        ext_urls = _load_external_search_urls()
     # Quick verification call to Gemini (bypass budget so admins can adjust limits)
     _call_gemini(
         key,
@@ -2861,14 +2916,15 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
             "ON CONFLICT (provider) DO UPDATE SET "
             "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
             "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
-            (key, Jsonb({"model": model, "daily_spend_limit_usd": limit}), user["username"]),
+            (key, Jsonb({"model": model, "daily_spend_limit_usd": limit, "external_search_urls": ext_urls}), user["username"]),
         )
-    record_audit(user["username"], "ai.configure", f"Configured Gemini AI ({model}, cap=${limit:.2f}/day)")
+    record_audit(user["username"], "ai.configure", f"Configured Gemini AI ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
     return {
         "configured": True,
         "model": model,
         "source": existing_source if not (body.api_key or "").strip() else "integrations",
         "daily_spend_limit_usd": limit,
+        "external_search_urls": ext_urls,
     }
 
 
@@ -3097,6 +3153,12 @@ def _run_ai_command(prompt: str, history: list[dict], user: dict, page_context: 
         " FORMATTING: Write any formulas or equations in plain readable text (for example: "
         "'Height = (Average Elevation of Eaves) + 70% of ...') rather than raw LaTeX ($$...$$ or \\text{...})."
     )
+    ext_urls = [] if is_demo_mode() else _load_external_search_urls()
+    if ext_urls:
+        sys_instruction += (
+            f" EXTERNAL WEBSITES: If information is not found in DocketHall, you may also call search_external_website "
+            f"to search the configured external municipal website(s) ({', '.join(ext_urls)}) and cite the returned page URL(s)."
+        )
     if page_context and (page_context.get("route") or page_context.get("title")):
         ctx_route = str(page_context.get("route") or "").strip()[:200]
         ctx_title = str(page_context.get("title") or "").strip()[:200]

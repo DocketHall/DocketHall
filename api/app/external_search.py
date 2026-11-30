@@ -1,0 +1,261 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""SSRF-safe external municipal website search helpers for the AI Assistant."""
+from __future__ import annotations
+
+import html
+import ipaddress
+import json
+import re
+import socket
+import urllib.error
+import urllib.parse
+import urllib.request
+
+_MAX_SITES = 10
+_MAX_FETCH_BYTES = 262144  # 256 KB per page
+_FETCH_TIMEOUT_SEC = 4.5
+_USER_AGENT = "DocketHall-CivicAssistant/1.0"
+
+_BLOCKED_HOSTS = frozenset({"localhost", "localhost.localdomain", "metadata.google.internal"})
+
+
+def _is_public_ip(ip_str: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_public_url(raw_url: str, *, resolve_dns: bool = True) -> str:
+    """Validate and normalize an external http(s) URL, rejecting private/local targets."""
+    url = str(raw_url or "").strip()
+    if not url:
+        raise ValueError("URL cannot be empty")
+    if not re.match(r"^https?://", url, re.IGNORECASE):
+        url = f"https://{url}"
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise ValueError(f"Unsupported URL scheme: {parsed.scheme}")
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in _BLOCKED_HOSTS or host.endswith((".local", ".internal", ".localhost")):
+        raise ValueError(f"Blocked or invalid host: {host or url}")
+    # Direct IP literal check
+    try:
+        ipaddress.ip_address(host)
+        if not _is_public_ip(host):
+            raise ValueError(f"Private or non-public IP address is not allowed: {host}")
+    except ValueError as exc:
+        if "not allowed" in str(exc):
+            raise
+        if "." not in host:
+            raise ValueError(f"Invalid public hostname: {host}")
+        if resolve_dns:
+            try:
+                infos = socket.getaddrinfo(host, None)
+            except socket.gaierror as gerr:
+                raise ValueError(f"Could not resolve hostname '{host}': {gerr}") from gerr
+            for info in infos:
+                addr = info[4][0]
+                if not _is_public_ip(addr):
+                    raise ValueError(f"Hostname '{host}' resolves to non-public IP {addr}")
+
+    clean_path = parsed.path or "/"
+    return urllib.parse.urlunparse((parsed.scheme.lower(), parsed.netloc, clean_path, "", "", ""))
+
+
+def normalize_external_urls(raw_urls: list[str] | None, *, resolve_dns: bool = True) -> list[str]:
+    """Validate, deduplicate, and cap the list of configured external website URLs."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_urls or []:
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        norm = validate_public_url(s, resolve_dns=resolve_dns)
+        if norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+        if len(out) >= _MAX_SITES:
+            break
+    return out
+
+
+def _fetch_text(url: str, *, allowed_hosts: set[str]) -> tuple[str, str]:
+    """Fetch URL if its host is in allowed_hosts and resolves to a public IP."""
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme.lower() not in ("http", "https") or host not in allowed_hosts:
+        return "", ""
+    validate_public_url(url, resolve_dns=True)
+    req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT, "Accept": "text/html,application/json,application/xml;q=0.9,*/*;q=0.8"})
+    with urllib.request.urlopen(req, timeout=_FETCH_TIMEOUT_SEC) as resp:
+        final_host = (urllib.parse.urlparse(resp.geturl()).hostname or "").lower()
+        if final_host not in allowed_hosts:
+            return "", ""
+        ctype = (resp.headers.get("Content-Type") or "").lower()
+        data = resp.read(_MAX_FETCH_BYTES)
+    return data.decode("utf-8", errors="replace"), ctype
+
+
+def html_to_text(raw_html: str) -> tuple[str, str]:
+    """Extract (title, clean_text) from an HTML document."""
+    title_m = re.search(r"<title[^>]*>(.*?)</title>", raw_html, re.IGNORECASE | re.DOTALL)
+    title = html.unescape(re.sub(r"\s+", " ", title_m.group(1))).strip() if title_m else ""
+    cleaned = re.sub(r"<(script|style|noscript|svg|nav|footer)[^>]*>[\s\S]*?</\1>", " ", raw_html, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    cleaned = html.unescape(re.sub(r"\s+", " ", cleaned)).strip()
+    return title, cleaned
+
+
+def extract_excerpt(text: str, terms: list[str], max_len: int = 700) -> str:
+    """Return a relevant excerpt around the first matching search term."""
+    if not text:
+        return ""
+    lower = text.lower()
+    best_idx = -1
+    for t in terms:
+        idx = lower.find(t.lower())
+        if idx != -1 and (best_idx == -1 or idx < best_idx):
+            best_idx = idx
+    if best_idx == -1:
+        return text[:max_len]
+    start = max(0, best_idx - 120)
+    end = min(len(text), start + max_len)
+    snippet = text[start:end].strip()
+    if start > 0:
+        snippet = "..." + snippet
+    if end < len(text):
+        snippet = snippet + "..."
+    return snippet
+
+
+def _score_text(text: str, terms: list[str]) -> int:
+    lower = text.lower()
+    return sum(lower.count(t.lower()) for t in terms if t)
+
+
+def search_external_websites(query: str, configured_urls: list[str], site_filter: str = "") -> dict:
+    """Search configured external websites using WordPress REST search + link/sitemap crawling."""
+    terms = [t for t in re.findall(r"[A-Za-z0-9]{2,}", query or "") if t.lower() not in {"the", "and", "for", "what", "when", "where", "how", "are", "with"}][:8]
+    if not terms:
+        terms = [query.strip()] if query.strip() else []
+    if not terms:
+        return {"ok": False, "error": "Search query is required"}
+
+    targets = configured_urls
+    if site_filter.strip():
+        flt = site_filter.strip().lower()
+        matched = [u for u in configured_urls if flt in u.lower()]
+        if matched:
+            targets = matched
+
+    results: list[dict] = []
+    errors: list[str] = []
+
+    for base_url in targets[:5]:
+        parsed_base = urllib.parse.urlparse(base_url)
+        base_host = (parsed_base.hostname or "").lower()
+        allowed_hosts = {base_host}
+        if base_host.startswith("www."):
+            allowed_hosts.add(base_host[4:])
+        else:
+            allowed_hosts.add(f"www.{base_host}")
+
+        base_origin = f"{parsed_base.scheme}://{parsed_base.netloc}"
+        candidate_urls: list[str] = []
+
+        # 1. Fast-path: WordPress REST search API (common on municipal sites)
+        try:
+            wp_url = f"{base_origin}/wp-json/wp/v2/search?search={urllib.parse.quote_plus(' '.join(terms[:4]))}&per_page=4"
+            wp_raw, wp_ctype = _fetch_text(wp_url, allowed_hosts=allowed_hosts)
+            if "json" in wp_ctype and wp_raw.strip().startswith("["):
+                for item in json.loads(wp_raw):
+                    u = str(item.get("url") or "").strip()
+                    if u and u not in candidate_urls:
+                        candidate_urls.append(u)
+        except Exception:
+            pass
+
+        # 2. Homepage link discovery (always include base_url too)
+        if base_url not in candidate_urls:
+            candidate_urls.append(base_url)
+        try:
+            home_html, _ = _fetch_text(base_url, allowed_hosts=allowed_hosts)
+            if home_html:
+                scored_links: list[tuple[int, str]] = []
+                seen_links: set[str] = set(candidate_urls)
+                for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', home_html, re.IGNORECASE | re.DOTALL):
+                    href = html.unescape(m.group(1).strip())
+                    anchor = re.sub(r"<[^>]+>", " ", m.group(2)).strip()
+                    abs_url = urllib.parse.urljoin(base_url, href)
+                    p = urllib.parse.urlparse(abs_url)
+                    if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
+                        continue
+                    if any(abs_url.lower().endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".css", ".js", ".zip")):
+                        continue
+                    norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
+                    if norm_u in seen_links:
+                        continue
+                    seen_links.add(norm_u)
+                    sc = _score_text(f"{norm_u} {anchor}", terms)
+                    if sc > 0:
+                        scored_links.append((sc, norm_u))
+                scored_links.sort(key=lambda x: x[0], reverse=True)
+                for _, u in scored_links[:4]:
+                    candidate_urls.append(u)
+        except Exception as exc:
+            errors.append(f"{base_url}: {exc}")
+
+        # 3. Fetch top candidate pages and extract relevant excerpts
+        fetched = 0
+        for page_url in candidate_urls:
+            if fetched >= 4:
+                break
+            try:
+                body, ctype = _fetch_text(page_url, allowed_hosts=allowed_hosts)
+                if not body or ("html" not in ctype and "text" not in ctype and "<html" not in body[:400].lower()):
+                    continue
+                fetched += 1
+                title, text = html_to_text(body)
+                score = _score_text(f"{title} {text}", terms)
+                if score > 0 or page_url == base_url:
+                    results.append({
+                        "site": base_url,
+                        "url": page_url,
+                        "title": title or page_url,
+                        "score": score,
+                        "excerpt": extract_excerpt(text, terms),
+                    })
+            except Exception:
+                continue
+
+    results.sort(key=lambda r: r["score"], reverse=True)
+    return {
+        "ok": True,
+        "query": query,
+        "searched_sites": targets[:5],
+        "results": results[:6],
+        "errors": errors[:3] if not results else [],
+    }
