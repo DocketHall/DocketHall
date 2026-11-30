@@ -3623,7 +3623,7 @@ function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards', headin
 
 function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
   if (!tabId) return false;
-  if (['pay', 'utilities', 'citations', 'transparency'].includes(tabId)) return true;
+  if (['pay', 'utilities', 'citations', 'transparency', 'assistant'].includes(tabId)) return true;
   const list = Array.isArray(enabledList) ? enabledList : [];
   if (tabId === 'blog') {
     return list.includes('blog') || (list.includes('communications') && publicFeatures?.communications?.blog !== false);
@@ -3857,6 +3857,14 @@ function PublicHomePage() {
         label: 'Pay / Contest Citation',
         description: 'Look up a parking or municipal code citation to pay online or request a hearing.',
         actionLabel: 'Look Up Citation →',
+      });
+    }
+    if (enabledModules.includes('ai_assistant') && publicFeatures?.ai_assistant?.public_front_page && !hiddenCards.has('assistant')) {
+      out.push({
+        id: 'assistant',
+        label: 'City Assistant',
+        description: 'Ask questions about city code, permits, upcoming meetings, notices, and services.',
+        actionLabel: 'Ask City Assistant →',
       });
     }
     return out;
@@ -4218,6 +4226,7 @@ function PublicHomePage() {
             {activeTab === 'utilities' && <PayBillsPublicTab billType="utility" />}
             {activeTab === 'citations' && <PayBillsPublicTab billType="citation" />}
             {activeTab === 'transparency' && !hiddenCards.has('transparency') && <TransparencyPublicTab />}
+            {activeTab === 'assistant' && !hiddenCards.has('assistant') && <PublicAiAssistant activeTab="assistant" embedded />}
           </div>
         )}
       </main>
@@ -4339,7 +4348,7 @@ function PublicHomePage() {
           </div>
         </div>
       )}
-      {Array.isArray(enabledModules) && enabledModules.includes('ai_assistant') && publicFeatures?.ai_assistant?.public_front_page && (
+      {activeTab !== 'assistant' && Array.isArray(enabledModules) && enabledModules.includes('ai_assistant') && publicFeatures?.ai_assistant?.public_front_page && (
         <PublicAiAssistant activeTab={activeTab} />
       )}
       <PublicFooter branding={branding} />
