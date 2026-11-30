@@ -141,12 +141,21 @@ class LocalStorageClient:
 class BotoS3StorageClient:
     """S3-compatible storage client backed by boto3 (SeaweedFS, AWS S3, R2, B2, etc.)."""
 
-    def __init__(self, endpoint: str, *, access_key: str = "", secret_key: str = "", secure: bool = False):
+    def __init__(
+        self,
+        endpoint: str,
+        *,
+        access_key: str = "",
+        secret_key: str = "",
+        secure: bool = False,
+        assume_bucket_exists: bool = False,
+    ):
         import boto3
         from botocore.client import Config
         from botocore.exceptions import ClientError
 
         self._ClientError = ClientError
+        self._assume_bucket_exists = assume_bucket_exists
         ep = endpoint.strip()
         if not ep.startswith(("http://", "https://")):
             ep = f"{'https' if secure else 'http'}://{ep}"
@@ -188,7 +197,7 @@ class BotoS3StorageClient:
                     self.make_bucket(bucket_name)
                 except self._ClientError as exc:
                     code = exc.response.get("Error", {}).get("Code", "")
-                    if code not in ("AccessDenied", "Forbidden", "403"):
+                    if not self._assume_bucket_exists or code not in ("AccessDenied", "Forbidden", "403"):
                         raise
             self._ensured_buckets.add(bucket_name)
 

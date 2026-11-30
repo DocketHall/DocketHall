@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 from PIL import Image as PILImage
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 @dataclass
@@ -4306,8 +4306,8 @@ def check_agenda_minutes_pdf_compliance(
 class PublicCommentIn(BaseModel):
     agenda_item_id: int | None = None
     author_name: str = ""
-    author_address: str = ""
-    body: str
+    author_address: str = Field(default="", max_length=300)
+    body: str = Field(..., max_length=5000)
 
 
 class CommentStatusPatch(BaseModel):
@@ -4379,7 +4379,8 @@ def submit_public_comment(
     comment_text = body.body.strip()
     if len(comment_text) < 3:
         raise HTTPException(status_code=400, detail="Please enter a comment of at least 3 characters")
-    author_name = body.author_name.strip() or user["username"]
+    # Always attribute public comments to the authenticated account; never trust client-supplied author_name.
+    author_name = user["username"]
     with pool.connection() as conn:
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
