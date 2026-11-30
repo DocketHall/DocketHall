@@ -311,7 +311,7 @@ def update_sla_rule(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="SLA rule not found")
-    record_audit(user["username"], "sla.update_rule", f"Updated SLA rule {rule_key}")
+    record_audit(user["username"], "sla.update_rule", "sla_rule", rule_key, f"Updated SLA rule {rule_key}")
     return _row_to_rule(row)
 
 
@@ -384,6 +384,8 @@ def trigger_sla_digest(
     record_audit(
         user["username"],
         "sla.run_digest",
+        "sla_digest",
+        "",
         f"sent={res['sent']}, overdue={res['overdue_count']}, warning={res['warning_count']}",
     )
     return res

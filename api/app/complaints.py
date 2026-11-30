@@ -1060,12 +1060,12 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         if not row:
             raise HTTPException(status_code=404, detail="Work order not found")
     record_audit(user["username"], "complaints.wo_update", f"Updated {row[1]} -> {row[8]}")
-    if row[5] and "@" in row[5] and body.status in ("in_progress", "completed"):
+    if row[12] and "@" in row[12] and body.status in ("in_progress", "completed"):
         from .integrations import send_direct_email
         send_direct_email(
-            [row[5]],
+            [row[12]],
             f"[DocketHall] 311 Request {row[1]} — {row[8].replace('_', ' ').title()}",
-            f"Hello {row[4] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[3]}) is now '{row[8]}'.\n\n{row[10] or ''}",
+            f"Hello {row[11] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[5]}) is now '{row[8]}'.\n\n{row[13] or ''}",
             link_path="/#complaints",
         )
     return _row_to_wo(row)
@@ -1154,8 +1154,8 @@ def update_complaint(
                     upsert_citation_bill(
                         conn,
                         complaint_number=row[1],
-                        property_address=row[9] or "",
-                        ordinance_section=row[11] or "",
+                        property_address=row[11] or "",
+                        ordinance_section=row[13] or "",
                         amount_due=body.citation_amount.strip(),
                         due_date=row[25] or "",
                         actor_username=user["username"],

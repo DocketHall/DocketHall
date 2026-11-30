@@ -225,14 +225,17 @@ def _tesseract_available() -> bool:
 
 def _ocr_single_image(png_path: str) -> str:
     env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
-    proc = subprocess.run(
-        ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
-        capture_output=True,
-        text=True,
-        timeout=45,
-        env=env,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
+            capture_output=True,
+            text=True,
+            timeout=45,
+            env=env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return ""
     if proc.returncode != 0:
         return ""
     return proc.stdout or ""

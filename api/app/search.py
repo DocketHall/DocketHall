@@ -268,49 +268,54 @@ def public_transparency_snapshot():
     with pool.connection() as conn:
         if "permits" in enabled:
             try:
-                p_sub = conn.execute(
-                    "SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM CURRENT_DATE)"
-                ).fetchone()[0]
-                p_iss = conn.execute(
-                    "SELECT COUNT(*) FROM permits WHERE status IN ('issued','closed') "
-                    "AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at)) = EXTRACT(YEAR FROM CURRENT_DATE)"
-                ).fetchone()[0]
-                metrics.append({"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"})
-                metrics.append({"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"})
+                with conn.transaction():
+                    p_sub = conn.execute(
+                        "SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM CURRENT_DATE)"
+                    ).fetchone()[0]
+                    p_iss = conn.execute(
+                        "SELECT COUNT(*) FROM permits WHERE status IN ('issued','closed') "
+                        "AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at)) = EXTRACT(YEAR FROM CURRENT_DATE)"
+                    ).fetchone()[0]
+                    metrics.append({"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"})
+                    metrics.append({"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"})
             except Exception:
                 pass
         if "agendas" in enabled:
             try:
-                ag = conn.execute(
-                    "SELECT COUNT(*) FROM agendas "
-                    "WHERE (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%') "
-                    "AND meeting_date >= CURRENT_DATE"
-                ).fetchone()[0]
-                metrics.append({"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"})
+                with conn.transaction():
+                    ag = conn.execute(
+                        "SELECT COUNT(*) FROM agendas "
+                        "WHERE (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%') "
+                        "AND meeting_date >= CURRENT_DATE"
+                    ).fetchone()[0]
+                    metrics.append({"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"})
             except Exception:
                 pass
         if "complaints" in enabled:
             try:
-                ce = conn.execute(
-                    "SELECT COUNT(*) FROM complaints WHERE status IN ('resolved','dismissed') "
-                    "AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at)) = EXTRACT(YEAR FROM CURRENT_DATE)"
-                ).fetchone()[0]
-                metrics.append({"label": "Code Cases Resolved (YTD)", "value": int(ce), "tab": "complaints"})
+                with conn.transaction():
+                    ce = conn.execute(
+                        "SELECT COUNT(*) FROM complaints WHERE status IN ('resolved','dismissed') "
+                        "AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at)) = EXTRACT(YEAR FROM CURRENT_DATE)"
+                    ).fetchone()[0]
+                    metrics.append({"label": "Code Cases Resolved (YTD)", "value": int(ce), "tab": "complaints"})
             except Exception:
                 pass
         if "communications" in enabled:
             try:
-                nt = conn.execute(
-                    "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND category IN ('bid','bid_rfp','job') "
-                    "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)"
-                ).fetchone()[0]
-                metrics.append({"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"})
+                with conn.transaction():
+                    nt = conn.execute(
+                        "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND category IN ('bid','bid_rfp','job') "
+                        "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)"
+                    ).fetchone()[0]
+                    metrics.append({"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"})
             except Exception:
                 pass
         if "records" in enabled:
             try:
-                rc = conn.execute("SELECT COUNT(*) FROM repository_documents WHERE is_public = TRUE").fetchone()[0]
-                metrics.append({"label": "Published Public Records", "value": int(rc), "tab": "records"})
+                with conn.transaction():
+                    rc = conn.execute("SELECT COUNT(*) FROM repository_documents WHERE is_public = TRUE").fetchone()[0]
+                    metrics.append({"label": "Published Public Records", "value": int(rc), "tab": "records"})
             except Exception:
                 pass
     return {"metrics": metrics}
@@ -334,98 +339,101 @@ def _build_performance_metrics() -> dict:
     with pool.connection() as conn:
         if "complaints" in enabled:
             try:
-                rows = conn.execute(
-                    "SELECT COALESCE(NULLIF(TRIM(ordinance_section), ''), 'General 311 / Code') AS cat, "
-                    "       COUNT(*), "
-                    "       COUNT(*) FILTER (WHERE status IN ('resolved', 'dismissed')), "
-                    "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0) "
-                    "             FILTER (WHERE status IN ('resolved', 'dismissed'))::numeric, 1) "
-                    "FROM complaints "
-                    "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
-                ).fetchall()
-                for r in rows:
-                    complaints_by_cat.append({
-                        "category": r[0],
-                        "total_cases": int(r[1]),
-                        "resolved_cases": int(r[2]),
-                        "avg_resolution_days": float(r[3]) if r[3] is not None else None,
-                    })
-                ov = conn.execute(
-                    "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
-                    "FROM complaints WHERE status IN ('resolved', 'dismissed')"
-                ).fetchone()
-                if ov and ov[0] is not None:
-                    overall_311_avg = float(ov[0])
+                with conn.transaction():
+                    rows = conn.execute(
+                        "SELECT COALESCE(NULLIF(TRIM(ordinance_section), ''), 'General 311 / Code') AS cat, "
+                        "       COUNT(*), "
+                        "       COUNT(*) FILTER (WHERE status IN ('resolved', 'dismissed')), "
+                        "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0) "
+                        "             FILTER (WHERE status IN ('resolved', 'dismissed'))::numeric, 1) "
+                        "FROM complaints "
+                        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
+                    ).fetchall()
+                    for r in rows:
+                        complaints_by_cat.append({
+                            "category": r[0],
+                            "total_cases": int(r[1]),
+                            "resolved_cases": int(r[2]),
+                            "avg_resolution_days": float(r[3]) if r[3] is not None else None,
+                        })
+                    ov = conn.execute(
+                        "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
+                        "FROM complaints WHERE status IN ('resolved', 'dismissed')"
+                    ).fetchone()
+                    if ov and ov[0] is not None:
+                        overall_311_avg = float(ov[0])
             except Exception:
                 pass
 
         if "permits" in enabled:
             try:
-                rows = conn.execute(
-                    "SELECT COALESCE(NULLIF(TRIM(permit_type_name), ''), 'General Permit') AS ptype, "
-                    "       COUNT(*), "
-                    "       COUNT(*) FILTER (WHERE status IN ('approved', 'issued', 'closed')), "
-                    "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0) "
-                    "             FILTER (WHERE status IN ('approved', 'issued', 'closed'))::numeric, 1) "
-                    "FROM permits "
-                    "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
-                ).fetchall()
-                for r in rows:
-                    permits_by_type.append({
-                        "permit_type": r[0],
-                        "total_applications": int(r[1]),
-                        "issued_count": int(r[2]),
-                        "avg_turnaround_days": float(r[3]) if r[3] is not None else None,
-                    })
-                ov = conn.execute(
-                    "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
-                    "FROM permits WHERE status IN ('approved', 'issued', 'closed')"
-                ).fetchone()
-                if ov and ov[0] is not None:
-                    overall_permit_avg = float(ov[0])
+                with conn.transaction():
+                    rows = conn.execute(
+                        "SELECT COALESCE(NULLIF(TRIM(permit_type_name), ''), 'General Permit') AS ptype, "
+                        "       COUNT(*), "
+                        "       COUNT(*) FILTER (WHERE status IN ('approved', 'issued', 'closed')), "
+                        "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0) "
+                        "             FILTER (WHERE status IN ('approved', 'issued', 'closed'))::numeric, 1) "
+                        "FROM permits "
+                        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
+                    ).fetchall()
+                    for r in rows:
+                        permits_by_type.append({
+                            "permit_type": r[0],
+                            "total_applications": int(r[1]),
+                            "issued_count": int(r[2]),
+                            "avg_turnaround_days": float(r[3]) if r[3] is not None else None,
+                        })
+                    ov = conn.execute(
+                        "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
+                        "FROM permits WHERE status IN ('approved', 'issued', 'closed')"
+                    ).fetchone()
+                    if ov and ov[0] is not None:
+                        overall_permit_avg = float(ov[0])
             except Exception:
                 pass
 
         if "records" in enabled:
             try:
-                rows = conn.execute(
-                    "SELECT COALESCE(NULLIF(TRIM(department), ''), 'City Clerk') AS dept, "
-                    "       COUNT(*), "
-                    "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')), "
-                    "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready') "
-                    "             AND (due_date = '' OR COALESCE(fulfilled_at, updated_at)::date <= NULLIF(due_date, '')::date)), "
-                    "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0) "
-                    "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) "
-                    "FROM public_records_requests "
-                    "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
-                ).fetchall()
-                tot_req = 0
-                tot_ful = 0
-                tot_on = 0
-                for r in rows:
-                    t_c, f_c, o_c = int(r[1]), int(r[2]), int(r[3])
-                    tot_req += t_c
-                    tot_ful += f_c
-                    tot_on += o_c
-                    foia_by_dept.append({
-                        "department": r[0],
-                        "total_requests": t_c,
-                        "fulfilled_count": f_c,
-                        "on_time_count": o_c,
-                        "compliance_rate_pct": round((o_c / f_c) * 100, 1) if f_c > 0 else None,
-                        "avg_fulfillment_days": float(r[4]) if r[4] is not None else None,
-                    })
-                ov_f = conn.execute(
-                    "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
-                    "FROM public_records_requests WHERE status IN ('fulfilled', 'closed', 'ready')"
-                ).fetchone()
-                foia_summary = {
-                    "total_requests": tot_req,
-                    "fulfilled_count": tot_ful,
-                    "on_time_count": tot_on,
-                    "compliance_rate_pct": round((tot_on / tot_ful) * 100, 1) if tot_ful > 0 else None,
-                    "avg_fulfillment_days": float(ov_f[0]) if ov_f and ov_f[0] is not None else None,
-                }
+                with conn.transaction():
+                    rows = conn.execute(
+                        "SELECT COALESCE(NULLIF(TRIM(department), ''), 'City Clerk') AS dept, "
+                        "       COUNT(*), "
+                        "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')), "
+                        "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready') "
+                        "             AND (due_date = '' OR COALESCE(fulfilled_at, updated_at)::date <= NULLIF(due_date, '')::date)), "
+                        "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0) "
+                        "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) "
+                        "FROM public_records_requests "
+                        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
+                    ).fetchall()
+                    tot_req = 0
+                    tot_ful = 0
+                    tot_on = 0
+                    for r in rows:
+                        t_c, f_c, o_c = int(r[1]), int(r[2]), int(r[3])
+                        tot_req += t_c
+                        tot_ful += f_c
+                        tot_on += o_c
+                        foia_by_dept.append({
+                            "department": r[0],
+                            "total_requests": t_c,
+                            "fulfilled_count": f_c,
+                            "on_time_count": o_c,
+                            "compliance_rate_pct": round((o_c / f_c) * 100, 1) if f_c > 0 else None,
+                            "avg_fulfillment_days": float(r[4]) if r[4] is not None else None,
+                        })
+                    ov_f = conn.execute(
+                        "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
+                        "FROM public_records_requests WHERE status IN ('fulfilled', 'closed', 'ready')"
+                    ).fetchone()
+                    foia_summary = {
+                        "total_requests": tot_req,
+                        "fulfilled_count": tot_ful,
+                        "on_time_count": tot_on,
+                        "compliance_rate_pct": round((tot_on / tot_ful) * 100, 1) if tot_ful > 0 else None,
+                        "avg_fulfillment_days": float(ov_f[0]) if ov_f and ov_f[0] is not None else None,
+                    }
             except Exception:
                 pass
 
@@ -525,7 +533,7 @@ def public_share_card(request: Request, path: str = "/"):
         try:
             if section == "blog" and item_key:
                 r = conn.execute(
-                    "SELECT id, title, lead_in, has_image FROM blog_posts "
+                    "SELECT id, title, lead_in, (image_key != '') FROM blog_posts "
                     "WHERE slug = %s AND is_published = TRUE LIMIT 1",
                     (item_key,),
                 ).fetchone()
@@ -538,12 +546,12 @@ def public_share_card(request: Request, path: str = "/"):
             elif section == "pages" and item_key:
                 if item_key.isdigit():
                     r = conn.execute(
-                        "SELECT title, summary FROM cms_pages WHERE id = %s AND is_published = TRUE LIMIT 1",
+                        "SELECT title, summary FROM city_pages WHERE id = %s AND is_public = TRUE LIMIT 1",
                         (int(item_key),),
                     ).fetchone()
                 else:
                     r = conn.execute(
-                        "SELECT title, summary FROM cms_pages WHERE slug = %s AND is_published = TRUE LIMIT 1",
+                        "SELECT title, summary FROM city_pages WHERE slug = %s AND is_public = TRUE LIMIT 1",
                         (item_key,),
                     ).fetchone()
                 if r:
@@ -552,7 +560,7 @@ def public_share_card(request: Request, path: str = "/"):
                         description = r[1].strip()[:220]
             elif section == "notices" and item_key.isdigit():
                 r = conn.execute(
-                    "SELECT title, summary FROM public_notices WHERE id = %s AND is_published = TRUE LIMIT 1",
+                    "SELECT title, summary FROM city_notices WHERE id = %s AND is_published = TRUE LIMIT 1",
                     (int(item_key),),
                 ).fetchone()
                 if r:
@@ -561,7 +569,7 @@ def public_share_card(request: Request, path: str = "/"):
                         description = r[1].strip()[:220]
             elif section == "forms" and item_key.isdigit():
                 r = conn.execute(
-                    "SELECT title, description FROM public_forms WHERE id = %s AND is_public = TRUE LIMIT 1",
+                    "SELECT title, description FROM city_forms WHERE id = %s AND is_public = TRUE LIMIT 1",
                     (int(item_key),),
                 ).fetchone()
                 if r:

@@ -1695,7 +1695,7 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
             if not row:
                 return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
             docs = conn.execute(
-                "SELECT filename, doc_type, content_type, size_bytes FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
+                "SELECT filename, doc_category, content_type, size_bytes FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
                 (row[0],),
             ).fetchall()
             return (
@@ -2085,8 +2085,9 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
             ).fetchall()
             like_clauses_faqs = " OR ".join("(question ILIKE %s OR answer ILIKE %s)" for _ in terms)
             f_params = [f"%{t}%" for t in terms for _ in range(2)]
+            faqs_pub = "" if has_permission(user, "directory.manage") else " AND is_public = TRUE"
             faqs = conn.execute(
-                f"SELECT question, answer FROM city_faqs WHERE {like_clauses_faqs} ORDER BY sort_order ASC LIMIT 5",
+                f"SELECT question, answer FROM city_faqs WHERE ({like_clauses_faqs}){faqs_pub} ORDER BY sort_order ASC LIMIT 5",
                 tuple(f_params),
             ).fetchall()
             like_clauses_notices = " OR ".join("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)" for _ in terms)
@@ -2096,8 +2097,9 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
                 tuple(p_params),
             ).fetchall()
             like_clauses_blog = " OR ".join("(title ILIKE %s OR lead_in ILIKE %s OR body ILIKE %s)" for _ in terms)
+            blog_pub = "" if has_permission(user, "blog.manage") else " AND is_published = TRUE"
             posts = conn.execute(
-                f"SELECT title, lead_in, body FROM blog_posts WHERE {like_clauses_blog} ORDER BY id DESC LIMIT 5",
+                f"SELECT title, lead_in, body FROM blog_posts WHERE ({like_clauses_blog}){blog_pub} ORDER BY id DESC LIMIT 5",
                 tuple(p_params),
             ).fetchall()
             return (
@@ -2493,10 +2495,11 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         if name == "search_directory":
             q = str(args.get("query") or "").strip()
             like = f"%{q}%"
+            dir_pub = "" if has_permission(user, "directory.manage") else " AND is_public = TRUE"
             rows = conn.execute(
                 "SELECT name, title_role, department, email, phone, office_hours, is_elected "
                 "FROM city_directory_entries "
-                "WHERE (%s = '' OR name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s) "
+                f"WHERE (%s = '' OR name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s){dir_pub} "
                 "ORDER BY is_elected DESC, sort_order ASC, id ASC LIMIT 20",
                 (q, like, like, like),
             ).fetchall()

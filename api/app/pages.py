@@ -244,7 +244,12 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
     with pool.connection() as conn:
         slug = base_slug
         if conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
-            slug = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+            dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+            slug = dated
+            n = 2
+            while conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
+                slug = f"{dated}-{n}"
+                n += 1
         row = conn.execute(
             "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "

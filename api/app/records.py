@@ -369,7 +369,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
         "subject": full[5],
         "status": full[8],
         "due_date": full[9],
-        "created_at": full[14].isoformat() if full[14] else None,
+        "created_at": full[15].isoformat() if full[15] else None,
     }
 
 
@@ -406,9 +406,17 @@ async def upload_foia_fulfillment_file(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("records.manage")),
 ):
-    raw = await file.read()
+    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
     if not raw or len(raw) > MAX_REPO_FILE_BYTES:
         raise HTTPException(status_code=400, detail="File empty or too large")
+    with pool.connection() as conn:
+        cur = conn.execute(
+            "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s",
+            (req_id,),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Records request not found")
+        old_key = cur[0]
     orig_name = (file.filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
     obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
@@ -421,7 +429,16 @@ async def upload_foia_fulfillment_file(
             (obj_key, orig_name, req_id),
         ).fetchone()
         if not row:
+            try:
+                _storage().remove_object(_bucket(), obj_key)
+            except Exception:
+                pass
             raise HTTPException(status_code=404, detail="Records request not found")
+    if old_key and old_key != obj_key:
+        try:
+            _storage().remove_object(_bucket(), old_key)
+        except Exception:
+            pass
     record_audit(user["username"], "records.foia_upload", f"{row[1]}: {orig_name}")
     return _row_to_foia(row)
 
@@ -471,9 +488,10 @@ def update_foia_request(
     body: FoiaRequestPatch,
     user: dict = Depends(require_permission("records.manage")),
 ):
-    if body.status is not None and body.status.strip().lower() not in FOIA_STATUSES:
+    norm_status = body.status.strip().lower() if body.status is not None else None
+    if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
-    ful_clause = ", fulfilled_at = COALESCE(fulfilled_at, now())" if body.status == "fulfilled" else ""
+    ful_clause = ", fulfilled_at = COALESCE(fulfilled_at, now())" if norm_status == "fulfilled" else ""
     with pool.connection() as conn:
         row = conn.execute(
             f"UPDATE public_records_requests SET "
@@ -485,7 +503,7 @@ def update_foia_request(
             f"updated_at = now(){ful_clause} "
             f"WHERE id = %s RETURNING {_FOIA_COLS}",
             (
-                body.status.strip().lower() if body.status is not None else None,
+                norm_status,
                 body.assigned_to.strip() if body.assigned_to is not None else None,
                 body.due_date.strip() if body.due_date is not None else None,
                 body.fee_estimate.strip() if body.fee_estimate is not None else None,
@@ -510,9 +528,17 @@ def update_foia_request(
 @router.delete("/requests/{req_id}")
 def delete_foia_request(req_id: int, user: dict = Depends(require_permission("records.manage"))):
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM public_records_requests WHERE id = %s RETURNING request_number", (req_id,)).fetchone()
+        row = conn.execute(
+            "DELETE FROM public_records_requests WHERE id = %s RETURNING request_number, fulfillment_object_key",
+            (req_id,),
+        ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
+    if row[1]:
+        try:
+            _storage().remove_object(_bucket(), row[1])
+        except Exception:
+            pass
     record_audit(user["username"], "records.foia_delete", f"Deleted {row[0]}")
     return {"deleted": True, "id": req_id}
 

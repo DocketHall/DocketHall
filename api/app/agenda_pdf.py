@@ -563,28 +563,28 @@ def _render_agenda_summary(
                 parts.append(f'<h2>{_esc(sec)}</h2>')
             for item in sec_items:
                 rev_html = ""
-            if item.get("revision_status") == "revised":
-                rev_html = ' <span class="badge-rev">[REVISED]</span>'
-            elif item.get("revision_status") == "addendum":
-                rev_html = ' <span class="badge-add">[ADDENDUM]</span>'
-            parts.append(f'<div class="item-block">')
-            parts.append(f'<h3>{item["position"]}. {_esc(item["title"])}{rev_html}</h3>')
-            if item.get("description"):
-                parts.append(f'<p class="item-meta">{_esc(item["description"])}</p>')
-            for lbl, key in (
-                ("Presenter", "presenter"),
-                ("Recommended Motion", "recommended_motion"),
-                ("Fiscal Impact", "fiscal_impact"),
-            ):
-                if item.get(key):
-                    parts.append(f'<p class="item-meta"><strong>{lbl}:</strong> {_esc(item[key])}</p>')
-            docs = item.get("documents", [])
-            if docs:
-                parts.append('<ul class="doc-list">')
-                for d in docs:
-                    parts.append(f'<li>{item["position"]}.{d["position"]} {_esc(d["title"])} [{_esc(d["doc_type"])}]</li>')
-                parts.append("</ul>")
-            parts.append("</div>")
+                if item.get("revision_status") == "revised":
+                    rev_html = ' <span class="badge-rev">[REVISED]</span>'
+                elif item.get("revision_status") == "addendum":
+                    rev_html = ' <span class="badge-add">[ADDENDUM]</span>'
+                parts.append(f'<div class="item-block">')
+                parts.append(f'<h3>{item["position"]}. {_esc(item["title"])}{rev_html}</h3>')
+                if item.get("description"):
+                    parts.append(f'<p class="item-meta">{_esc(item["description"])}</p>')
+                for lbl, key in (
+                    ("Presenter", "presenter"),
+                    ("Recommended Motion", "recommended_motion"),
+                    ("Fiscal Impact", "fiscal_impact"),
+                ):
+                    if item.get(key):
+                        parts.append(f'<p class="item-meta"><strong>{lbl}:</strong> {_esc(item[key])}</p>')
+                docs = item.get("documents", [])
+                if docs:
+                    parts.append('<ul class="doc-list">')
+                    for d in docs:
+                        parts.append(f'<li>{item["position"]}.{d["position"]} {_esc(d["title"])} [{_esc(d["doc_type"])}]</li>')
+                    parts.append("</ul>")
+                parts.append("</div>")
 
     if prefs.get("footer_disclosures"):
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")

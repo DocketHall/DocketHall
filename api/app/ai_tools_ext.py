@@ -137,12 +137,12 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
     # --- Permits, Inspections, Parcels, Contractors & Compliance ---
     {
         "name": "update_inspection",
-        "description": "Record an inspection result (pass, fail, cancelled, scheduled) or reschedule an inspection.",
+        "description": "Record an inspection result (passed, failed, partial, cancelled, scheduled) or reschedule an inspection.",
         "parameters": {
             "type": "OBJECT",
             "properties": {
                 "inspection_id": {"type": "INTEGER", "description": "Inspection ID from list_inspections"},
-                "result": {"type": "STRING", "description": "Result: 'scheduled', 'pass', 'fail', or 'cancelled'"},
+                "result": {"type": "STRING", "description": "Result: 'scheduled', 'passed', 'failed', 'partial', or 'cancelled'"},
                 "inspector": {"type": "STRING", "description": "Inspector name"},
                 "scheduled_date": {"type": "STRING", "description": "Optional rescheduled date YYYY-MM-DD"},
                 "notes": {"type": "STRING", "description": "Inspection findings or notes"},
@@ -269,7 +269,7 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
             "type": "OBJECT",
             "properties": {
                 "complaint_number": {"type": "STRING", "description": "Complaint number (e.g. 'CMP-2026-0001')"},
-                "status": {"type": "STRING", "description": "Status: 'submitted', 'under_review', 'investigating', 'nov_issued', 'resolved', or 'closed'"},
+                "status": {"type": "STRING", "description": "Status: 'submitted', 'investigating', 'informal_resolution', 'notice_of_violation', 'hearing_requested', 'council_review', 'resolved', or 'dismissed'"},
                 "assigned_to": {"type": "STRING", "description": "Assigned staff username"},
                 "enforcement_stage": {"type": "STRING", "description": "Optional enforcement stage"},
                 "investigation_report": {"type": "STRING", "description": "Investigation findings"},
@@ -403,12 +403,12 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
     },
     {
         "name": "decide_facility_reservation",
-        "description": "Approve, deny, or cancel a facility reservation request.",
+        "description": "Approve, decline, or cancel a facility reservation request.",
         "parameters": {
             "type": "OBJECT",
             "properties": {
                 "reservation_id": {"type": "INTEGER", "description": "Reservation ID"},
-                "status": {"type": "STRING", "description": "'approved', 'denied', or 'cancelled'"},
+                "status": {"type": "STRING", "description": "'approved', 'declined', or 'cancelled'"},
                 "staff_notes": {"type": "STRING", "description": "Optional staff notes"},
             },
             "required": ["reservation_id", "status"],
@@ -807,10 +807,14 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         iid = int(args["inspection_id"])
         sets, params = [], []
         if args.get("result"):
+            from .permits import INSPECTION_RESULTS
             res = str(args["result"]).strip().lower()
+            res = {"pass": "passed", "fail": "failed"}.get(res, res)
+            if res not in INSPECTION_RESULTS:
+                return {"ok": False, "error": f"Invalid inspection result '{res}'. Must be one of: {', '.join(INSPECTION_RESULTS)}"}, None
             sets.append("result = %s")
             params.append(res)
-            if res in {"pass", "fail", "cancelled"}:
+            if res in {"passed", "failed", "partial", "cancelled"}:
                 sets.append("completed_at = now()")
         if args.get("inspector") is not None:
             sets.append("inspector = %s")
@@ -848,6 +852,8 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
             "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by, notes) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
             (p[0], etype, desc, cents, username, notes),
         ).fetchone()
+        from .permits import _sync_permit_fee_totals
+        _sync_permit_fee_totals(conn, p[0])
         return (
             {"ok": True, "fee_entry_id": row[0], "permit_number": pnum, "amount_cents": cents},
             {"tool": name, "summary": f"Added ${cents / 100:.2f} {etype} to {pnum}", "route": "/app/permits-review"},
@@ -982,13 +988,21 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         )
 
     if name == "update_complaint":
+        from .complaints import VALID_STATUSES
         cnum = str(args["complaint_number"]).strip()
         sets, params = ["updated_at = now()"], []
-        for k in ("status", "assigned_to", "enforcement_stage", "investigation_report", "final_resolution"):
+        st = None
+        if args.get("status") is not None:
+            st = str(args["status"]).strip().lower()
+            if st not in VALID_STATUSES:
+                return {"ok": False, "error": f"Invalid status '{st}'. Must be one of: {', '.join(sorted(VALID_STATUSES))}"}, None
+            sets.append("status = %s")
+            params.append(st)
+        for k in ("assigned_to", "enforcement_stage", "investigation_report", "final_resolution"):
             if args.get(k) is not None:
                 sets.append(f"{k} = %s")
                 params.append(str(args[k]).strip())
-        if args.get("status") in {"resolved", "closed"}:
+        if st in {"resolved", "dismissed"}:
             sets.append("resolved_at = now()")
         params.append(cnum)
         row = conn.execute(
@@ -1165,9 +1179,26 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         )
 
     if name == "decide_facility_reservation":
+        from .calendar_mod import RESERVATION_STATUSES, _find_reservation_conflict
         rid = int(args["reservation_id"])
         st = str(args["status"]).strip().lower()
+        st = {"denied": "declined"}.get(st, st)
+        if st not in RESERVATION_STATUSES:
+            return {"ok": False, "error": f"Invalid status '{st}'. Must be one of: {', '.join(RESERVATION_STATUSES)}"}, None
         notes = str(args.get("staff_notes") or "").strip()
+        cur = conn.execute(
+            "SELECT facility_id, facility_name, event_date, rental_mode, start_time, end_time "
+            "FROM facility_reservations WHERE id = %s",
+            (rid,),
+        ).fetchone()
+        if not cur:
+            return {"ok": False, "error": f"Reservation #{rid} not found"}, None
+        if st == "approved":
+            conflict = _find_reservation_conflict(
+                conn, cur[0], cur[2], cur[3], cur[4], cur[5], exclude_id=rid
+            )
+            if conflict:
+                return {"ok": False, "error": f"Cannot approve: {cur[1]} {conflict[1]}"}, None
         row = conn.execute(
             "UPDATE facility_reservations SET status = %s, staff_notes = COALESCE(NULLIF(%s, ''), staff_notes), reviewed_by = %s, updated_at = now() "
             "WHERE id = %s RETURNING id, reservation_number, status",
@@ -1208,16 +1239,20 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         )
 
     if name == "list_faqs":
+        from .auth import has_permission
         lim = max(1, min(int(args.get("limit") or 15), 30))
         q = str(args.get("search") or "").strip()
+        pub_filter = "" if has_permission(user, "directory.manage") else "is_public = TRUE"
         if q:
+            where = f"(question ILIKE %s OR answer ILIKE %s)" + (f" AND {pub_filter}" if pub_filter else "")
             rows = conn.execute(
-                "SELECT id, question, answer, category, is_public FROM city_faqs WHERE question ILIKE %s OR answer ILIKE %s ORDER BY sort_order ASC, id ASC LIMIT %s",
+                f"SELECT id, question, answer, category, is_public FROM city_faqs WHERE {where} ORDER BY sort_order ASC, id ASC LIMIT %s",
                 (f"%{q}%", f"%{q}%", lim),
             ).fetchall()
         else:
+            where = f"WHERE {pub_filter}" if pub_filter else ""
             rows = conn.execute(
-                "SELECT id, question, answer, category, is_public FROM city_faqs ORDER BY sort_order ASC, id ASC LIMIT %s",
+                f"SELECT id, question, answer, category, is_public FROM city_faqs {where} ORDER BY sort_order ASC, id ASC LIMIT %s",
                 (lim,),
             ).fetchall()
         return (
