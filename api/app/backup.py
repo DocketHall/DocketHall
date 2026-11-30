@@ -779,7 +779,13 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     try:
         client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
         if not client.bucket_exists(bucket):
-            client.make_bucket(bucket)
+            try:
+                client.make_bucket(bucket)
+            except Exception as exc:
+                # Object-scoped IAM keys (e.g. GCS objectAdmin) may lack HeadBucket/CreateBucket
+                # even when the bucket already exists; let put_object verify write access.
+                if "AccessDenied" not in str(exc) and "Forbidden" not in str(exc):
+                    raise
         obj_key = f"{full_prefix}dockethall_backup_{stamp}.zip"
         size_bytes = os.path.getsize(tmp_path)
         with open(tmp_path, "rb") as fh:
@@ -875,7 +881,12 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
 
 @router.post("/run-offsite")
 def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
-    res = run_scheduled_offsite_backup(actor_username=user["username"], force=True)
+    try:
+        res = run_scheduled_offsite_backup(actor_username=user["username"], force=True)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Offsite backup failed: {exc}") from exc
     record_audit(user["username"], "backup.run_offsite", f"Uploaded {res.get('object_key')}")
     return res
 
