@@ -23,4 +23,10 @@ describe('MarkdownMessage', () => {
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByText('30 ft.')).toBeInTheDocument();
   });
+
+  it('renders horizontal rules for ---', () => {
+    const { container } = render(<MarkdownMessage text={'Above\n---\nBelow'} />);
+    expect(container.querySelector('hr')).toBeInTheDocument();
+    expect(screen.queryByText('---')).not.toBeInTheDocument();
+  });
 });

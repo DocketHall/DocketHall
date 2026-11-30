@@ -192,6 +192,16 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       i++;
       continue;
     }
+    if (/^([-*_])\1{2,}$/.test(line.trim())) {
+      blocks.push(
+        <hr
+          key={blocks.length}
+          style={{ border: 'none', borderTop: '1px solid #cbd5e1', margin: '0.6rem 0' }}
+        />
+      );
+      i++;
+      continue;
+    }
     const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
     if (headingMatch) {
       blocks.push(
@@ -349,6 +359,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       !/^(#{1,3})\s+/.test(lines[i]) &&
       !/^\s*[-*•]\s+/.test(lines[i]) &&
       !/^\s*\d+\.\s+/.test(lines[i]) &&
+      !/^([-*_])\1{2,}$/.test(lines[i].trim()) &&
       !(lines[i].includes('|') && i + 1 < lines.length && /^\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1].trim()))
     ) {
       paraLines.push(lines[i]);
