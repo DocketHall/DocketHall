@@ -206,7 +206,7 @@ export default function UtilityBillingWorkspace() {
           className={`btn btn-sm ${section === 'ledger' ? 'btn-primary' : 'btn-secondary'}`}
           onClick={() => setSection('ledger')}
         >
-          Full Ledger & Reconciliation
+          Ledger, Late Fees & Reconciliation
         </button>
       </div>
 
