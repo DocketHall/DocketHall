@@ -255,11 +255,13 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
         <button type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
           Bills &amp; Ledger ({bills.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
-          + Create Bill / Fee
-        </button>
+        {fixedBillType !== 'utility' && (
+          <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+            + Create Bill / Fee
+          </button>
+        )}
         <button type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
-          CSV Import &amp; Late Fees
+          {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
         </button>
         <button type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
           GL &amp; Reconciliation
@@ -325,24 +327,26 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
 
       {tab === 'tools' && (
         <div className="card" style={{ display: 'grid', gap: '1rem' }}>
-          <form onSubmit={handleImportCsv} className="row" style={{ alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
-            <div className="field" style={{ flex: 1, minWidth: 240 }}>
-              <label htmlFor="bill-csv-file">Batch Import Utility Bills / Citations (.csv)</label>
-              <input id="bill-csv-file" ref={csvRef} type="file" accept=".csv" required />
-            </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
-              <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
-              Email notices
-            </label>
-            <a className="btn sm" href="/api/payments/bills/import-template.csv" download="dockethall-bills-import-template.csv">
-              Download Template CSV
-            </a>
-            <button type="submit" className="btn sm primary" disabled={importing}>
-              {importing ? 'Importing…' : 'Import CSV'}
-            </button>
-          </form>
+          {fixedBillType !== 'utility' && (
+            <form onSubmit={handleImportCsv} className="row" style={{ alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+              <div className="field" style={{ flex: 1, minWidth: 240 }}>
+                <label htmlFor="bill-csv-file">Batch Import Utility Bills / Citations (.csv)</label>
+                <input id="bill-csv-file" ref={csvRef} type="file" accept=".csv" required />
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
+                <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
+                Email notices
+              </label>
+              <a className="btn sm" href="/api/payments/bills/import-template.csv" download="dockethall-bills-import-template.csv">
+                Download Template CSV
+              </a>
+              <button type="submit" className="btn sm primary" disabled={importing}>
+                {importing ? 'Importing…' : 'Import CSV'}
+              </button>
+            </form>
+          )}
 
-          <div className="row" style={{ alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
+          <div className="row" style={fixedBillType !== 'utility' ? { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' } : { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
             <div className="field" style={{ maxWidth: 200 }}>
               <label htmlFor="late-fee-flat">Overdue Late Fee ($)</label>
               <input id="late-fee-flat" value={lateFeeFlat} onChange={e => setLateFeeFlat(e.target.value)} />
