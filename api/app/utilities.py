@@ -14,16 +14,19 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility billing rates, customer accounts, meter readings, and statement generation."""
+import csv
+import io
 import json
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import require_permission
 from .db import pool
-from .payments import _BILL_COLS, _row_to_bill
+from .payments import _BILL_COLS, _render_utility_batch_pdf, _row_to_bill
 
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
 
@@ -625,3 +628,286 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
 
     record_audit(user["username"], "utilities.generate_bill", "municipal_bill", ref, f"Generated utility bill {ref} for {account_number} ({amount_due_str})")
     return _row_to_bill(br, include_private=True)
+
+
+_CSV_HEADERS = [
+    "account_number",
+    "customer_name",
+    "customer_email",
+    "mailing_address_line1",
+    "mailing_address_line2",
+    "service_address",
+    "billing_cycle",
+    "billing_date",
+    "due_date",
+    "service_period_from",
+    "service_period_to",
+    "previous_balance",
+    "payments",
+    "adjustments",
+    "meter_id",
+    "prev_date",
+    "cur_date",
+    "prev_read",
+    "cur_read",
+    "total_consumption",
+]
+
+
+@router.get("/csv-template")
+def download_utility_csv_template(_: dict = Depends(_require_utilities_staff)):
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(_CSV_HEADERS)
+    writer.writerow([
+        "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "OAKDALE, MN 55000",
+        "123 MAPLE AVE", "1", "11/19/2026", "01/05/2027", "08/16/2026", "11/16/2026",
+        "185.00", "185.00", "0.00", "10000001", "08/16/2026", "11/16/2026", "100000", "105400", "5400",
+    ])
+    writer.writerow([
+        "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "OAKDALE, MN 55000",
+        "456 OAK ST", "1", "11/19/2026", "01/05/2027", "08/16/2026", "11/16/2026",
+        "0.00", "0.00", "0.00", "10000002", "08/16/2026", "11/16/2026", "50200", "54100", "",
+    ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="utility_billing_template.csv"'},
+    )
+
+
+def _num_field(row: dict, key: str, default: float = 0.0) -> float:
+    raw = str(row.get(key) or "").strip().replace(",", "").replace("$", "")
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+@router.post("/import-csv", status_code=201)
+async def import_utility_csv(
+    file: UploadFile = File(...),
+    user: dict = Depends(_require_utilities_staff),
+):
+    raw_bytes = await file.read()
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="CSV file exceeds 5 MB limit")
+    try:
+        text = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw_bytes.decode("latin-1")
+
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
+
+    batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
+    created_bills: list[dict] = []
+    errors: list[dict] = []
+
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        sr = conn.execute(f"SELECT {_SETTINGS_COLS} FROM utility_billing_settings WHERE id = 1").fetchone()
+        settings = _row_to_settings(sr)
+
+        for row_num, raw_row in enumerate(reader, start=2):
+            row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
+            account_number = row.get("account_number", "")
+            customer_name = row.get("customer_name", "")
+            if not account_number or not customer_name:
+                errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
+                continue
+
+            prev_read = _num_field(row, "prev_read", 0.0)
+            cur_read = _num_field(row, "cur_read", 0.0)
+            meter_cons = max(0.0, cur_read - prev_read)
+            total_cons_raw = row.get("total_consumption", "")
+            total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
+
+            prev_bal = _num_field(row, "previous_balance", 0.0)
+            pmt = _num_field(row, "payments", 0.0)
+            adj = _num_field(row, "adjustments", 0.0)
+
+            calc = calculate_utility_charges(
+                settings,
+                water_consumption=total_cons,
+                previous_balance=prev_bal,
+                payments=pmt,
+                adjustments=adj,
+            )
+
+            meter_id = row.get("meter_id", "")
+            prev_date = row.get("prev_date") or row.get("service_period_from", "")
+            cur_date = row.get("cur_date") or row.get("service_period_to", "")
+            meter_rows = []
+            if meter_id:
+                meter_rows.append({
+                    "meter_id": meter_id,
+                    "prev_date": prev_date,
+                    "cur_date": cur_date,
+                    "prev_read": prev_read,
+                    "cur_read": cur_read,
+                    "prev_read_display": f"{int(prev_read):,}" if prev_read.is_integer() else f"{prev_read:,}",
+                    "cur_read_display": f"{int(cur_read):,}" if cur_read.is_integer() else f"{cur_read:,}",
+                    "consumption": meter_cons,
+                    "consumption_display": f"{int(meter_cons):,}" if meter_cons.is_integer() else f"{meter_cons:,}",
+                })
+
+            sp_from = row.get("service_period_from", "")
+            sp_to = row.get("service_period_to", "")
+            service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
+            total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
+            due_date = row.get("due_date", "")
+            billing_date = row.get("billing_date", "")
+            service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
+            cycle = row.get("billing_cycle") or "1"
+
+            statement_meta = {
+                "batch_id": batch_id,
+                "utility_name": settings["utility_name"],
+                "utility_address_line1": settings["utility_address_line1"],
+                "utility_address_line2": settings["utility_address_line2"],
+                "billing_phone": settings["billing_phone"],
+                "water_emergency_phone": settings["water_emergency_phone"],
+                "sewer_emergency_phone": settings["sewer_emergency_phone"],
+                "payable_to": settings["payable_to"] or settings["utility_name"],
+                "remit_to_name": settings["remit_to_name"],
+                "remit_to_address_line1": settings["remit_to_address_line1"],
+                "remit_to_address_line2": settings["remit_to_address_line2"],
+                "promo_notice": settings["promo_notice"],
+                "late_penalty_pct": settings["late_penalty_pct"],
+                "customer_name": customer_name,
+                "mailing_address_line1": row.get("mailing_address_line1", ""),
+                "mailing_address_line2": row.get("mailing_address_line2", ""),
+                "billing_date": billing_date,
+                "due_date": due_date,
+                "account_number": account_number,
+                "billing_cycle": cycle,
+                "service_address": service_addr,
+                "service_period": service_period,
+                "previous_balance_display": calc["previous_balance_display"],
+                "payments_display": calc["payments_display"],
+                "adjustments_display": calc["adjustments_display"],
+                "meter_readings": meter_rows,
+                "total_consumption_display": total_cons_display,
+                "after_due_date_amount": calc["after_due_date_amount"],
+            }
+
+            ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
+            desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
+            br = conn.execute(
+                f"INSERT INTO municipal_bills "
+                "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
+                "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
+                f"VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
+                f"RETURNING {_BILL_COLS}",
+                (
+                    ref,
+                    account_number,
+                    customer_name,
+                    row.get("customer_email", ""),
+                    service_addr,
+                    desc,
+                    calc["total_due_display"],
+                    due_date,
+                    json.dumps(calc["line_items"]),
+                    settings["gl_account_code"],
+                    json.dumps(statement_meta),
+                    user["username"],
+                ),
+            ).fetchone()
+            created_bills.append(_row_to_bill(br, include_private=True))
+
+            conn.execute(
+                "INSERT INTO utility_accounts "
+                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (account_number) DO UPDATE SET "
+                "customer_name=EXCLUDED.customer_name, "
+                "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
+                "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
+                "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
+                "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
+                "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
+                "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
+                "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
+                (
+                    account_number,
+                    customer_name,
+                    row.get("customer_email", ""),
+                    row.get("mailing_address_line1", ""),
+                    row.get("mailing_address_line2", ""),
+                    service_addr,
+                    cycle,
+                    meter_id,
+                    cur_date,
+                    cur_read,
+                    calc["total_due"],
+                    settings["gl_account_code"],
+                ),
+            )
+
+    record_audit(
+        user["username"],
+        "utilities.import_csv",
+        "utility_batch",
+        batch_id,
+        f"Imported {len(created_bills)} utility statements in {batch_id}",
+    )
+    return {
+        "batch_id": batch_id,
+        "created_count": len(created_bills),
+        "errors": errors,
+        "bills": created_bills,
+        "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
+    }
+
+
+@router.get("/batches")
+def list_utility_batches(_: dict = Depends(_require_utilities_staff)):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT statement_meta->>'batch_id' AS batch_id, "
+            "COUNT(*) AS bill_count, "
+            "COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid_count, "
+            "MIN(created_at) AS created_at, "
+            "MAX(statement_meta->>'billing_date') AS billing_date "
+            "FROM municipal_bills "
+            "WHERE bill_type = 'utility' AND COALESCE(statement_meta->>'batch_id', '') <> '' "
+            "GROUP BY statement_meta->>'batch_id' "
+            "ORDER BY MIN(created_at) DESC LIMIT 25"
+        ).fetchall()
+    return [
+        {
+            "batch_id": r[0],
+            "bill_count": r[1],
+            "paid_count": r[2],
+            "created_at": r[3].isoformat() if r[3] else None,
+            "billing_date": r[4] or "",
+            "pdf_url": f"/api/utilities/batches/{r[0]}/statements.pdf",
+        }
+        for r in rows
+    ]
+
+
+@router.get("/batches/{batch_id}/statements.pdf")
+def download_utility_batch_pdf(batch_id: str, _: dict = Depends(_require_utilities_staff)):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            f"SELECT {_BILL_COLS} FROM municipal_bills "
+            "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
+            "ORDER BY id ASC",
+            (batch_id.strip(),),
+        ).fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail="No utility statements found for this batch")
+    bills = [_row_to_bill(r, include_private=True) for r in rows]
+    pdf = _render_utility_batch_pdf(bills)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{batch_id}_statements.pdf"'},
+    )
