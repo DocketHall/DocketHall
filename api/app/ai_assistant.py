@@ -3017,6 +3017,7 @@ _READ_ONLY_TOOLS = {
     "list_notices",
     "list_blog_posts",
     "list_pages",
+    "search_external_website",
 } | EXT_READ_ONLY_TOOLS
 
 
