@@ -129,7 +129,7 @@ def html_to_text(raw_html: str) -> tuple[str, str]:
     return title, cleaned
 
 
-def extract_excerpt(text: str, terms: list[str], max_len: int = 700) -> str:
+def extract_excerpt(text: str, terms: list[str], max_len: int = 1600) -> str:
     """Return a relevant excerpt around the first matching search term."""
     if not text:
         return ""
@@ -141,7 +141,7 @@ def extract_excerpt(text: str, terms: list[str], max_len: int = 700) -> str:
             best_idx = idx
     if best_idx == -1:
         return text[:max_len]
-    start = max(0, best_idx - 120)
+    start = max(0, best_idx - 250)
     end = min(len(text), start + max_len)
     snippet = text[start:end].strip()
     if start > 0:
@@ -197,6 +197,55 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                         candidate_urls.append(u)
         except Exception:
             pass
+
+        # 1b. WordPress / standard HTML site search (/?s=...)
+        try:
+            search_url = f"{base_origin}/?s={urllib.parse.quote_plus(' '.join(terms[:4]))}"
+            s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts)
+            if s_html and ("html" in s_ctype or "<html" in s_html[:400].lower()):
+                main_m = re.search(r"<main[^>]*>([\s\S]*?)</main>", s_html, re.IGNORECASE)
+                search_scope = main_m.group(1) if main_m else s_html
+                for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', search_scope, re.IGNORECASE | re.DOTALL):
+                    href = html.unescape(m.group(1).strip())
+                    abs_url = urllib.parse.urljoin(base_url, href)
+                    p = urllib.parse.urlparse(abs_url)
+                    if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
+                        continue
+                    if p.query and "s=" in p.query:
+                        continue
+                    if any(abs_url.lower().endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".css", ".js", ".zip")):
+                        continue
+                    norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
+                    if norm_u != base_url and norm_u not in candidate_urls:
+                        candidate_urls.append(norm_u)
+                    if len(candidate_urls) >= 5:
+                        break
+        except Exception:
+            pass
+
+        # 1c. Sitemap discovery (/wp-sitemap-posts-page-1.xml, /sitemap.xml)
+        for sm_path in ("/wp-sitemap-posts-page-1.xml", "/sitemap.xml"):
+            if len(candidate_urls) >= 8:
+                break
+            try:
+                sm_xml, _ = _fetch_text(f"{base_origin}{sm_path}", allowed_hosts=allowed_hosts)
+                if sm_xml and "<loc>" in sm_xml:
+                    scored_locs: list[tuple[int, str]] = []
+                    for loc in re.findall(r"<loc>(.*?)</loc>", sm_xml):
+                        u = html.unescape(loc.strip())
+                        p = urllib.parse.urlparse(u)
+                        if (p.hostname or "").lower() not in allowed_hosts or u in candidate_urls:
+                            continue
+                        sc = _score_text(u, terms)
+                        if sc > 0:
+                            scored_locs.append((sc, u))
+                    scored_locs.sort(key=lambda x: x[0], reverse=True)
+                    for _, u in scored_locs[:4]:
+                        if u not in candidate_urls:
+                            candidate_urls.append(u)
+                    break
+            except Exception:
+                pass
 
         # 2. Homepage link discovery (always include base_url too)
         if base_url not in candidate_urls:

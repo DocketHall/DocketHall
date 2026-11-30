@@ -3263,7 +3263,7 @@ def _run_ai_command(prompt: str, history: list[dict], user: dict, page_context: 
     if (not final_text or ended_on_tool_calls) and not actions and not pending_actions:
         contents.append({
             "role": "user",
-            "parts": [{"text": "Based on the search results above, please answer the question directly. If the municipal code or documents do not specify a limit, state that clearly and cite the relevant sections you checked."}],
+            "parts": [{"text": "Based on the search results above, please answer the question directly. If the requested information was not found in the searched records or websites, state clearly what you searched and that it was not found."}],
         })
         resp = _call_gemini(
             api_key,
