@@ -1381,7 +1381,7 @@ function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange 
       const created = await api(`/api/agendas/public/${selectedAgendaId}/comments`, {
         method: 'POST',
         body: JSON.stringify({
-          item_id: commentItemId ? Number(commentItemId) : null,
+          agenda_item_id: commentItemId ? Number(commentItemId) : null,
           body: text,
         }),
       });
