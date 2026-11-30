@@ -36,6 +36,7 @@ const SERVICE_STYLES = {
   citations: { color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
   alerts: { color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
   ai_assistant: { color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+  assistant: { color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
 };
 
 function renderGlyph(id, size) {
@@ -190,6 +191,7 @@ function renderGlyph(id, size) {
         </svg>
       );
     case 'ai_assistant':
+    case 'assistant':
       // AI sparkles
       return (
         <svg {...props}>
