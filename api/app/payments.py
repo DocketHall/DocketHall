@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS municipal_bills (
     late_fee_applied BOOLEAN NOT NULL DEFAULT FALSE,
     dispute_status   TEXT NOT NULL DEFAULT '',
     dispute_notes    TEXT NOT NULL DEFAULT '',
-    gl_account_code  TEXT NOT NULL DEFAULT ''
+    gl_account_code  TEXT NOT NULL DEFAULT '',
+    statement_meta   JSONB NOT NULL DEFAULT '{}'::jsonb
 );
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS line_items JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS amount_paid TEXT NOT NULL DEFAULT '';
@@ -76,6 +77,7 @@ ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS late_fee_applied BOOLEAN NO
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_status TEXT NOT NULL DEFAULT '';
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_notes TEXT NOT NULL DEFAULT '';
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS gl_account_code TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS statement_meta JSONB NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS municipal_bills_ref_idx ON municipal_bills(reference_number);
 CREATE INDEX IF NOT EXISTS municipal_bills_acct_idx ON municipal_bills(account_number);
 CREATE INDEX IF NOT EXISTS municipal_bills_email_idx ON municipal_bills(LOWER(payer_email));
@@ -538,6 +540,7 @@ def _row_to_bill(r, include_private: bool = True) -> dict:
         "late_fee_applied": bool(r[20]) if len(r) > 20 else False,
         "dispute_status": (r[21] or "") if len(r) > 21 else "",
         "gl_account_code": (r[23] or "") if len(r) > 23 else "",
+        "statement_meta": r[24] if len(r) > 24 and isinstance(r[24], dict) else {},
     }
     if include_private:
         out.update({
@@ -557,7 +560,7 @@ _BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
     "service_address, description, amount_due, due_date, payment_status, paid_at, "
     "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
-    "line_items, amount_paid, late_fee_applied, dispute_status, dispute_notes, gl_account_code"
+    "line_items, amount_paid, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta"
 )
 
 
@@ -988,7 +991,247 @@ def contest_public_citation(body: ContestCitationIn):
     return _row_to_bill(row, include_private=False)
 
 
+def _render_utility_statement_pdf(bill: dict) -> bytes:
+    """Render a full municipal utility billing statement with meter readings and remittance stub."""
+    import io
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    meta = bill.get("statement_meta") or {}
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    w, h = letter
+    margin = 42
+    right = w - margin
+
+    # --- Header: Utility name/address (left) + Phone numbers (right) ---
+    y = h - 42
+    c.setFont("Helvetica-Bold", 13)
+    c.drawString(margin, y, str(meta.get("utility_name") or "MUNICIPAL UTILITY BILLING"))
+    c.setFont("Helvetica", 8.5)
+    y_left = y - 14
+    for addr_line in (meta.get("utility_address_line1"), meta.get("utility_address_line2")):
+        if addr_line:
+            c.drawString(margin, y_left, str(addr_line))
+            y_left -= 12
+
+    y_right = y
+    c.setFont("Helvetica", 8.5)
+    for label, key in (
+        ("BILLING QUESTIONS", "billing_phone"),
+        ("WATER EMERGENCY", "water_emergency_phone"),
+        ("SEWER EMERGENCY", "sewer_emergency_phone"),
+    ):
+        val = meta.get(key)
+        if val:
+            c.drawRightString(right, y_right, f"{label}: {val}")
+            y_right -= 12
+
+    y = min(y_left, y_right) - 8
+    c.setStrokeColor(colors.HexColor("#1e293b"))
+    c.setLineWidth(1)
+    c.line(margin, y, right, y)
+    y -= 16
+
+    # --- Section: Account & Billing Information ---
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(margin, y, "Account & Billing Information")
+    y -= 14
+
+    # Left: Customer mailing address
+    y_cust = y
+    c.setFont("Helvetica-Bold", 8.5)
+    c.drawString(margin, y_cust, "Customer:")
+    y_cust -= 12
+    c.setFont("Helvetica", 8.5)
+    cust_name = meta.get("customer_name") or bill.get("payer_name") or ""
+    for line in (cust_name, meta.get("mailing_address_line1"), meta.get("mailing_address_line2")):
+        if line:
+            c.drawString(margin, y_cust, str(line))
+            y_cust -= 11
+
+    # Right: Detail / Value table
+    table_x = 270
+    table_w = right - table_x
+    val_x = table_x + 115
+    details = [
+        ("Billing Date", meta.get("billing_date") or ""),
+        ("Due Date", bill.get("due_date") or meta.get("due_date") or ""),
+        ("Account Number", bill.get("account_number") or meta.get("account_number") or ""),
+        ("Billing Cycle", str(meta.get("billing_cycle") or "")),
+        ("Service Address", bill.get("service_address") or meta.get("service_address") or ""),
+        ("Service Period", meta.get("service_period") or ""),
+    ]
+    row_h = 13
+    c.setFillColor(colors.HexColor("#f1f5f9"))
+    c.rect(table_x, y - row_h + 3, table_w, row_h, fill=1, stroke=0)
+    c.setFillColor(colors.black)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawString(table_x + 4, y - 7, "Detail")
+    c.drawString(val_x, y - 7, "Value")
+    y_tbl = y - row_h
+    c.setFont("Helvetica", 8)
+    for k, v in details:
+        if not v:
+            continue
+        c.drawString(table_x + 4, y_tbl - 7, k)
+        c.drawString(val_x, y_tbl - 7, str(v)[:45])
+        c.setStrokeColor(colors.HexColor("#e2e8f0"))
+        c.line(table_x, y_tbl - row_h + 3, right, y_tbl - row_h + 3)
+        y_tbl -= row_h
+
+    y = min(y_cust, y_tbl) - 12
+
+    # --- Section: Account Balance Summary ---
+    c.setStrokeColor(colors.HexColor("#94a3b8"))
+    c.setFont("Helvetica-Bold", 9.5)
+    c.setFillColor(colors.black)
+    c.drawString(margin, y, "Account Balance Summary")
+    y -= 13
+    c.setFillColor(colors.HexColor("#f1f5f9"))
+    c.rect(margin, y - 10, right - margin, 13, fill=1, stroke=0)
+    c.setFillColor(colors.black)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawString(margin + 4, y - 7, "Description")
+    c.drawRightString(right - 4, y - 7, "Amount")
+    y -= 14
+    c.setFont("Helvetica", 8.5)
+    for desc, amt in (
+        ("Previous Balance", meta.get("previous_balance_display") or "$0.00"),
+        ("Payments", meta.get("payments_display") or "$0.00"),
+        ("Adjustments", meta.get("adjustments_display") or "—"),
+    ):
+        c.drawString(margin + 4, y - 7, desc)
+        c.drawRightString(right - 4, y - 7, str(amt))
+        c.setStrokeColor(colors.HexColor("#e2e8f0"))
+        c.line(margin, y - 10, right, y - 10)
+        y -= 13
+    y -= 8
+
+    # --- Section: Meter Reading Details ---
+    meters = meta.get("meter_readings") or []
+    if meters or meta.get("total_consumption_display"):
+        c.setFont("Helvetica-Bold", 9.5)
+        c.drawString(margin, y, "Meter Reading Details")
+        y -= 13
+        c.setFillColor(colors.HexColor("#f1f5f9"))
+        c.rect(margin, y - 10, right - margin, 13, fill=1, stroke=0)
+        c.setFillColor(colors.black)
+        c.setFont("Helvetica-Bold", 8)
+        cols_x = [margin + 4, margin + 82, margin + 158, margin + 234, margin + 318, right - 4]
+        headers = ["Meter ID", "Prev Date", "Cur Date", "Prev Read", "Cur Read", "Consumption"]
+        for idx, h_lbl in enumerate(headers):
+            if idx >= 3:
+                c.drawRightString(cols_x[idx], y - 7, h_lbl)
+            else:
+                c.drawString(cols_x[idx], y - 7, h_lbl)
+        y -= 14
+        c.setFont("Helvetica", 8.5)
+        for m_row in meters:
+            c.drawString(cols_x[0], y - 7, str(m_row.get("meter_id") or ""))
+            c.drawString(cols_x[1], y - 7, str(m_row.get("prev_date") or ""))
+            c.drawString(cols_x[2], y - 7, str(m_row.get("cur_date") or ""))
+            c.drawRightString(cols_x[3], y - 7, str(m_row.get("prev_read_display") or m_row.get("prev_read") or ""))
+            c.drawRightString(cols_x[4], y - 7, str(m_row.get("cur_read_display") or m_row.get("cur_read") or ""))
+            c.drawRightString(cols_x[5], y - 7, str(m_row.get("consumption_display") or m_row.get("consumption") or ""))
+            c.setStrokeColor(colors.HexColor("#e2e8f0"))
+            c.line(margin, y - 10, right, y - 10)
+            y -= 13
+        if meta.get("total_consumption_display"):
+            c.setFont("Helvetica-Bold", 8.5)
+            c.drawString(cols_x[0], y - 7, "—————")
+            c.drawRightString(cols_x[5], y - 7, str(meta["total_consumption_display"]))
+            y -= 13
+        y -= 8
+
+    # --- Section: Current Charges ---
+    c.setFont("Helvetica-Bold", 9.5)
+    c.drawString(margin, y, "Current Charges")
+    y -= 13
+    c.setFillColor(colors.HexColor("#f1f5f9"))
+    c.rect(margin, y - 10, right - margin, 13, fill=1, stroke=0)
+    c.setFillColor(colors.black)
+    c.setFont("Helvetica-Bold", 8)
+    c.drawString(margin + 4, y - 7, "Charge Description")
+    c.drawRightString(right - 4, y - 7, "Amount")
+    y -= 14
+    c.setFont("Helvetica", 8.5)
+    items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
+    for it in items:
+        c.drawString(margin + 4, y - 7, str(it.get("label") or "Charge")[:70])
+        c.drawRightString(right - 4, y - 7, str(it.get("amount") or ""))
+        c.setStrokeColor(colors.HexColor("#e2e8f0"))
+        c.line(margin, y - 10, right, y - 10)
+        y -= 13
+
+    y -= 2
+    c.setFont("Helvetica-Bold", 9.5)
+    c.drawString(margin + 4, y - 7, "Total Due")
+    c.drawRightString(right - 4, y - 7, str(bill.get("amount_due") or "$0.00"))
+    y -= 14
+
+    if meta.get("after_due_date_amount"):
+        due_str = bill.get("due_date") or meta.get("due_date") or ""
+        pct = meta.get("late_penalty_pct") or 5
+        c.setFont("Helvetica", 8)
+        c.drawString(margin + 4, y - 7, f"Amount Due if paid after Due Date of {due_str} (includes a {pct}% late payment penalty)")
+        c.drawRightString(right - 4, y - 7, str(meta["after_due_date_amount"]))
+        y -= 14
+
+    # --- Promo / Notice Banner ---
+    if meta.get("promo_notice"):
+        y -= 6
+        c.setFillColor(colors.HexColor("#f8fafc"))
+        c.setStrokeColor(colors.HexColor("#cbd5e1"))
+        c.rect(margin, y - 16, right - margin, 18, fill=1, stroke=1)
+        c.setFillColor(colors.black)
+        c.setFont("Helvetica-Bold", 8)
+        c.drawCentredString(w / 2, y - 10, str(meta["promo_notice"])[:95])
+        y -= 24
+
+    # --- Payment Remittance Stub (bottom tear-off) ---
+    stub_top = min(y - 10, 155)
+    c.setDash(4, 3)
+    c.setStrokeColor(colors.HexColor("#64748b"))
+    c.line(margin, stub_top, right, stub_top)
+    c.setDash()
+
+    y_stub = stub_top - 16
+    c.setFont("Helvetica-Bold", 9.5)
+    c.drawString(margin, y_stub, "Payment Remittance Stub")
+    c.setFont("Helvetica-Bold", 8)
+    c.drawRightString(right, y_stub, "RETURN THIS PORTION WITH PAYMENT")
+    y_stub -= 13
+    if meta.get("payable_to"):
+        c.setFont("Helvetica-Bold", 8)
+        c.drawString(margin, y_stub, f"PLEASE MAKE CHECKS PAYABLE TO: {meta['payable_to']}")
+        y_stub -= 14
+
+    y_remit = y_stub
+    c.setFont("Helvetica-Bold", 8.5)
+    c.drawString(margin, y_remit, "Remit To:")
+    y_remit -= 11
+    c.setFont("Helvetica", 8.5)
+    for r_line in (meta.get("remit_to_name"), meta.get("remit_to_address_line1"), meta.get("remit_to_address_line2")):
+        if r_line:
+            c.drawString(margin, y_remit, str(r_line))
+            y_remit -= 11
+
+    c.setFont("Helvetica-Bold", 8.5)
+    c.drawString(320, y_stub, f"Customer Name: {cust_name}")
+    c.drawString(320, y_stub - 13, f"Account Number: {bill.get('account_number') or ''}")
+    c.drawString(320, y_stub - 26, f"Due Date: {bill.get('due_date') or ''}")
+    c.drawString(320, y_stub - 39, f"Total Due: {bill.get('amount_due') or '$0.00'}")
+
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
 def _render_bill_pdf(bill: dict) -> bytes:
+    if bill.get("statement_meta"):
+        return _render_utility_statement_pdf(bill)
     import io
     from reportlab.lib.pagesizes import letter
     from reportlab.pdfgen import canvas

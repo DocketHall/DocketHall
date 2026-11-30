@@ -16,16 +16,10 @@
  */
 
 import React from 'react';
-import BillingManagePage from '../../core/BillingManagePage.jsx';
+import UtilityBillingWorkspace from './UtilityBillingWorkspace.jsx';
 
 function UtilitiesManageWrapper() {
-  return (
-    <BillingManagePage
-      fixedBillType="utility"
-      pageTitle="Utility Billing & Accounts"
-      pageSubtitle="Manage water, sewer, and trash utility statements, batch CSV cycles, late fees, and online payments."
-    />
-  );
+  return <UtilityBillingWorkspace />;
 }
 
 const utilitiesModule = {

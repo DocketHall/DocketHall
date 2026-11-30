@@ -29,4 +29,44 @@ describe('MarkdownMessage', () => {
     expect(container.querySelector('hr')).toBeInTheDocument();
     expect(screen.queryByText('---')).not.toBeInTheDocument();
   });
+
+  it('keeps multi-line ordered list items and blank-line-separated items in one <ol>', () => {
+    const text = [
+      'Here are the most recent city announcements:',
+      '',
+      '1. **Emergency Notice: Water Main Break at Cedar and Wildwood**',
+      '   Summary: Emergency repair underway.',
+      '   Published: November 29, 2026',
+      '',
+      '2. **Emergency Notice: Cedar and Wildwood**',
+      '   Summary: Emergency notice regarding Cedar and Wildwood.',
+      '   Published: November 29, 2026',
+    ].join('\n');
+    const { container } = render(<MarkdownMessage text={text} />);
+    const ols = container.querySelectorAll('ol');
+    expect(ols).toHaveLength(1);
+    expect(ols[0].querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(screen.getByText(/Summary: Emergency repair underway\./)).toBeInTheDocument();
+  });
+
+  it('renders indented sub-bullets inside ordered list items without splitting the <ol>', () => {
+    const text = [
+      '1. First Notice',
+      '   - Summary: First summary',
+      '   - Published: Nov 29',
+      '2. Second Notice',
+      '   - Summary: Second summary',
+    ].join('\n');
+    const { container } = render(<MarkdownMessage text={text} />);
+    const ols = container.querySelectorAll('ol');
+    expect(ols).toHaveLength(1);
+    expect(ols[0].querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(ols[0].querySelectorAll('ul')).toHaveLength(2);
+  });
+
+  it('preserves explicit start number on ordered lists', () => {
+    const { container } = render(<MarkdownMessage text={'3. Third item\n4. Fourth item'} />);
+    const ol = container.querySelector('ol');
+    expect(ol).toHaveAttribute('start', '3');
+  });
 });
