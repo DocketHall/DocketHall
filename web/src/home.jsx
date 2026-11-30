@@ -1338,6 +1338,7 @@ function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange 
     setDetailLoading(true);
     setCommentErr('');
     setCommentMsg('');
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
     try {
       const d = await api(`/api/agendas/public/${agendaId}`);
       setAgendaDetail(d);
@@ -1434,42 +1435,44 @@ function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange 
 
   return (
     <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
-          <ServiceIcon id="agendas" size={20} badge />
-          <div>
-            <h2 style={{ margin: 0 }}>Meeting Agendas &amp; Minutes</h2>
-            <p className="muted" style={{ margin: '4px 0 0' }}>Finalized meeting agendas, packets, and approved minutes.</p>
+      {!selectedAgendaId && (
+        <>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
+              <ServiceIcon id="agendas" size={20} badge />
+              <div>
+                <h2 style={{ margin: 0 }}>Meeting Agendas &amp; Minutes</h2>
+                <p className="muted" style={{ margin: '4px 0 0' }}>Finalized meeting agendas, packets, and approved minutes.</p>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} style={{ width: 'auto' }}>
+                <option value="">All Boards</option>
+                {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+              <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ width: 'auto' }}>
+                <option value="">All Years</option>
+                {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <input
+                style={{ maxWidth: 240 }}
+                placeholder="Search meetings…"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} style={{ width: 'auto' }}>
-            <option value="">All Boards</option>
-            {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
-          </select>
-          <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ width: 'auto' }}>
-            <option value="">All Years</option>
-            {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-          <input
-            style={{ maxWidth: 240 }}
-            placeholder="Search meetings…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-      </div>
-      {loading ? (
-        <p className="muted">Loading agendas…</p>
-      ) : !filtered.length ? (
-        <p className="muted">No finalized agendas are currently published.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Documents</th></tr>
-          </thead>
-          <tbody>
-            {filtered.map((a) => (
+          {loading ? (
+            <p className="muted">Loading agendas…</p>
+          ) : !filtered.length ? (
+            <p className="muted">No finalized agendas are currently published.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Documents</th></tr>
+              </thead>
+              <tbody>
+                {filtered.map((a) => (
               <tr key={a.id}>
                 <td>
                   <strong>{a.title}</strong>
@@ -1522,6 +1525,8 @@ function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange 
             ))}
           </tbody>
         </table>
+          )}
+        </>
       )}
 
       {activeMedia && (
@@ -1558,10 +1563,19 @@ function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange 
       )}
 
       {selectedAgendaId && (
-        <div style={{ marginTop: '1rem', padding: '1rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#fff' }}>
-          <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <strong>{agendaDetail ? `${agendaDetail.title} — Agenda Items & Public Comment` : 'Agenda Details'}</strong>
-            <button type="button" className="btn sm" onClick={() => { setSelectedAgendaId(null); onItemChange?.(''); }}>Close</button>
+        <div>
+          <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+              <button type="button" className="btn sm" onClick={() => { setSelectedAgendaId(null); onItemChange?.(''); }}>← Back to All Agendas</button>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
+                {agendaDetail && (
+                  <p className="muted" style={{ margin: '.15rem 0 0', fontSize: '.85rem' }}>
+                    {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDate(agendaDetail.meeting_date)}` : ''}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
           {detailLoading ? (
             <p className="muted">Loading agenda items…</p>
