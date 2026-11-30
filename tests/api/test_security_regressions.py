@@ -81,3 +81,47 @@ def test_password_reset_link_ignores_untrusted_origin_when_unconfigured(monkeypa
     }
     req = Request(scope)
     assert get_app_base_url(req, require_configured=True) == ""
+
+
+def test_csv_formula_injection_neutralized():
+    from app.csv_utils import csv_safe
+
+    assert csv_safe("=CMD|' /C calc'!A0") == "'=CMD|' /C calc'!A0"
+    assert csv_safe("+SUM(A1:A2)") == "'+SUM(A1:A2)"
+    assert csv_safe("@SUM(1+1)") == "'@SUM(1+1)"
+    assert csv_safe("-1+1") == "'-1+1"
+    assert csv_safe("-123.45") == "-123.45"
+    assert csv_safe("Normal Contractor") == "Normal Contractor"
+    assert csv_safe(123.45) == 123.45
+
+
+def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, applicant_client):
+    prefs = admin_client.get("/api/agendas/preferences").json()
+    cats = prefs.get("categories") or []
+    final_cat = next(
+        (c["name"] for c in cats if isinstance(c, dict) and (c.get("is_final") or c.get("name", "").lower().startswith("finalized"))),
+        cats[-1]["name"] if cats else "Finalized Agenda",
+    )
+    body_name = (prefs.get("bodies") or ["City Council"])[0]
+    ag = admin_client.post(
+        "/api/agendas",
+        json={"title": "Security Comment Test", "body": body_name, "meeting_date": "2026-12-20"},
+    ).json()
+    ag_id = ag["id"]
+    fin = admin_client.patch(f"/api/agendas/{ag_id}", json={"status": final_cat})
+    assert fin.status_code == 200, fin.text
+
+    # Attempt to spoof author_name as "Mayor Smith"
+    res = applicant_client.post(
+        f"/api/agendas/public/{ag_id}/comments",
+        json={"author_name": "Mayor Smith", "body": "Legitimate comment on item."},
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["author_name"] != "Mayor Smith"
+
+    # Over-length body (>5000 chars) must be rejected (422)
+    too_long = applicant_client.post(
+        f"/api/agendas/public/{ag_id}/comments",
+        json={"body": "x" * 5001},
+    )
+    assert too_long.status_code == 422

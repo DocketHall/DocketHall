@@ -301,7 +301,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           <div>
             <h2 style={{ margin: 0 }}>Automated Scheduled Backups (S3 / Offsite Storage)</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
-              Schedule automatic encrypted snapshots to Local SeaweedFS or an external S3-compatible bucket.
+              Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
             </p>
           </div>
           <button type="button" className="btn sm primary" onClick={runOffsiteNow} disabled={runningOffsite}>

@@ -17,6 +17,7 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -33,6 +34,7 @@ from starlette.background import BackgroundTask
 
 from .agendas import _bucket, _storage, get_staff_user
 from .audit import record_audit
+from .csv_utils import safe_csv_writer
 from .auth import require_admin, require_infra_admin, require_not_demo_mode, require_permission
 from .db import pool
 from .registry import get_module_backup_tables
@@ -148,7 +150,7 @@ def _fetch_table(conn, table: str, cols: list[str]) -> list[dict]:
 
 def _csv_bytes(headers: list[str], rows: list[list]) -> bytes:
     buf = io.StringIO()
-    writer = csv.writer(buf)
+    writer = safe_csv_writer(buf)
     writer.writerow(headers)
     writer.writerows(rows)
     return buf.getvalue().encode("utf-8")
@@ -633,6 +635,7 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
             access_key=(cfg.get("s3_access_key") or "").strip(),
             secret_key=secret,
             secure=bool(cfg.get("s3_secure", True)),
+            assume_bucket_exists=True,
         )
         return client, bucket, full_prefix
     return _storage(), (cfg.get("s3_bucket") or "").strip() or _bucket(), full_prefix
@@ -774,7 +777,8 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         except Exception:
             pass
 
-    tmp_path = _build_backup_zip(include_users=True, exported_by=actor_username)
+    # Exclude user password hashes from unencrypted offsite zip snapshots
+    tmp_path = _build_backup_zip(include_users=False, exported_by=actor_username)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     try:
         client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
@@ -886,7 +890,16 @@ def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Offsite backup failed: {exc}") from exc
+        logging.getLogger(__name__).exception("Offsite backup failed")
+        err_code = ""
+        resp = getattr(exc, "response", None)
+        if isinstance(resp, dict):
+            err_code = (resp.get("Error") or {}).get("Code") or ""
+        hint = f" ({err_code})" if err_code else ""
+        raise HTTPException(
+            status_code=502,
+            detail=f"Offsite backup failed{hint}; check bucket name, credentials, and API logs.",
+        ) from exc
     record_audit(user["username"], "backup.run_offsite", f"Uploaded {res.get('object_key')}")
     return res
 

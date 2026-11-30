@@ -36,6 +36,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .auth import has_permission, require_permission
+from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import require_public_card_enabled
 from .integrations import send_direct_email, send_notification_email
@@ -1780,7 +1781,7 @@ def export_permits_csv(
 
     ql = q.strip().lower()
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow([
         "Permit Number", "Status", "Permit Type", "Permit Use",
         "Applicant Name", "Applicant Email", "Property Address", "Parcel ID",
@@ -2391,7 +2392,7 @@ def export_operational_report_csv(_: dict = Depends(require_permission("permits.
     with pool.connection() as conn:
         rep = _build_operational_report(conn)
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow(["Category", "Metric", "Value"])
     p = rep["permits"]
     w.writerow(["Permits", "Total Permits", p["total"]])
@@ -2651,7 +2652,7 @@ def get_doli_report(
 @router.put("/reports/doli/config")
 def update_doli_report_config(
     body: LedgerConfigIn,
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     """Update configurable split ratios, surcharge rate, and columns for the Permit & Contractor ledger."""
     cfg = _normalize_ledger_config(body.model_dump())
@@ -2662,6 +2663,13 @@ def update_doli_report_config(
             "ON CONFLICT (id) DO UPDATE SET ledger_config = EXCLUDED.ledger_config, updated_at = now()",
             (json.dumps(cfg),),
         )
+    record_audit(
+        user["username"],
+        "permits.ledger_config_updated",
+        "permits",
+        "doli_config",
+        f"Updated Permit & Contractor report config (city_split={cfg['city_fee_split']}, plan_split={cfg['plan_check_split']}, surcharge={cfg['surcharge_rate']})",
+    )
     return cfg
 
 
@@ -2677,7 +2685,7 @@ def export_doli_report_csv(
         rep = _build_doli_report(conn, target_year, quarter or None)
     cfg = rep["config"]
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow([rep["city_title"], rep["period_label"]])
     headers = [
         "Permit #",

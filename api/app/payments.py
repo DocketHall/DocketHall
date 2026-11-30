@@ -33,6 +33,7 @@ from pydantic import BaseModel
 
 from .audit import record_audit
 from .auth import current_user, has_permission, require_admin, require_not_demo_mode, require_permission
+from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import is_public_card_enabled, require_public_card_enabled
 from .integrations import _mask_key, get_app_base_url
@@ -774,7 +775,7 @@ def download_bills_csv_template(_: dict = Depends(_require_billing_staff)):
     import io
     from fastapi.responses import Response
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow(["reference_number", "bill_type", "account_number", "payer_name", "payer_email", "service_address", "description", "amount_due", "due_date"])
     w.writerow(["UTIL-2026-1001", "utility", "ACCT-1001", "Jane Resident", "jane@example.com", "101 Main St", "November Water & Sewer", "78.50", "2026-12-15"])
     w.writerow(["CIT-2026-0042", "citation", "", "John Driver", "", "200 Oak Ave", "Overnight Street Parking", "35.00", "2026-12-01"])
@@ -1191,7 +1192,7 @@ def export_gl_reconciliation_csv(
 
     items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status)
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow([
         "Reference #", "Bill Type", "GL Account Code", "Account #",
         "Payer Name", "Service Address", "Description",

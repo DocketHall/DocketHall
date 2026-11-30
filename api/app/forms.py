@@ -32,6 +32,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 from .audit import record_audit
 from .auth import require_permission
+from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import require_public_card_enabled
 from .integrations import send_notification_email
@@ -603,7 +604,7 @@ def export_submissions_csv(form_id: int, _: dict = Depends(require_permission("f
 
     keys = [f["key"] for f in fields if isinstance(f, dict) and f.get("key")]
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow(["ID", "Submitted", "Name", "Email", "Status", *[f.get("label", k) for f, k in zip(fields, keys)]])
     for r in rows:
         resp = r[3] if isinstance(r[3], dict) else {}

@@ -23,6 +23,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, Response
 
+from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import get_enabled_module_ids, require_public_card_enabled
 
@@ -459,7 +460,7 @@ def public_performance_csv():
     """Export public performance metrics as an open-data CSV file."""
     data = _build_performance_metrics()
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow(["Dataset", "Group / Category", "Total", "Completed / Resolved", "On-Time / Rate", "Avg Days"])
     for c in data["complaints_by_category"]:
         w.writerow([
