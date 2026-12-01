@@ -323,6 +323,8 @@ def login(body: LoginIn, response: Response):
                 and hmac.compare_digest(body.password, support_pw)
             ):
                 ps_token = _issue_platform_token()
+                from .audit import record_audit
+                record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in", conn=conn)
                 response.set_cookie(
                     SESSION_COOKIE, ps_token,
                     max_age=int(SESSION_TTL.total_seconds()),
@@ -338,6 +340,8 @@ def login(body: LoginIn, response: Response):
             (_token_hash(token), row[0], SESSION_TTL),
         )
         conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
+        from .audit import record_audit
+        record_audit(body.username, "auth.login", "user", str(row[0]), "User logged in", conn=conn)
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -400,6 +404,8 @@ def demo_login(body: DemoLoginIn, response: Response):
             "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
             (_token_hash(token), uid, SESSION_TTL),
         )
+        from .audit import record_audit
+        record_audit(uname, "auth.login", "user", str(uid), f"Demo login ({key})", conn=conn)
     response.set_cookie(
         SESSION_COOKIE, token,
         max_age=int(SESSION_TTL.total_seconds()),
