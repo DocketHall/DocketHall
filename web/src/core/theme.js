@@ -141,3 +141,60 @@ export function applyTheme(theme = {}) {
   root.setProperty('--cd-header-muted', darkHeader ? 'rgba(255, 255, 255, 0.85)' : '#52606d');
   root.setProperty('--cd-border', `color-mix(in srgb, ${secondary} 28%, #d9e2ec)`);
 }
+
+function brandingCacheKey() {
+  if (typeof location === 'undefined') return 'dockethall.branding';
+  return `dockethall.branding:${location.origin}`;
+}
+
+export function loadCachedBranding() {
+  const fallback = { city_title: '', has_city_logo: false };
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const raw = localStorage.getItem(brandingCacheKey());
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      applyTheme(parsed);
+      return parsed;
+    }
+  } catch {
+    // ignore storage/parse errors
+  }
+  return fallback;
+}
+
+export function fetchBrandingWithRetry(onSuccess, { delays = [400, 1000, 2000, 4000] } = {}) {
+  let cancelled = false;
+  let timerId = null;
+
+  const attempt = (idx) => {
+    fetch('/api/branding', { cache: 'no-store' })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((b) => {
+        if (cancelled || !b || typeof b !== 'object') return;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(brandingCacheKey(), JSON.stringify(b));
+          }
+        } catch {
+          // ignore storage quota errors
+        }
+        applyTheme(b);
+        onSuccess(b);
+      })
+      .catch(() => {
+        if (cancelled || idx >= delays.length) return;
+        timerId = setTimeout(() => attempt(idx + 1), delays[idx]);
+      });
+  };
+
+  attempt(0);
+  return () => {
+    cancelled = true;
+    if (timerId !== null) clearTimeout(timerId);
+  };
+}

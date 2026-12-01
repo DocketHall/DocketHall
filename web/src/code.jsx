@@ -19,20 +19,17 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
-import { applyTheme } from './core/theme.js';
+import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import CodeLibraryViewer from './modules/codification/CodeLibraryViewer.jsx';
 
 function PublicCityCode() {
-  const [branding, setBranding] = useState({ city_title: '', has_city_logo: false });
+  const [branding, setBranding] = useState(() => loadCachedBranding());
 
   useEffect(() => {
-    fetch('/api/branding').then(r => (r.ok ? r.json() : null)).then(b => {
-      if (b) {
-        setBranding(b);
-        applyTheme(b);
-        document.title = b.city_title ? `${b.city_title} - City Code` : 'City Code - DocketHall';
-      }
-    }).catch(() => {});
+    return fetchBrandingWithRetry((b) => {
+      setBranding(b);
+      document.title = b.city_title ? `${b.city_title} - City Code` : 'City Code - DocketHall';
+    });
   }, []);
 
   return (
