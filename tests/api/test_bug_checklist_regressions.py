@@ -120,3 +120,10 @@ def test_public_share_card_and_gl_reconciliation(admin_client):
     r_rec = admin_client.get("/api/payments/reconciliation", params={"bill_type": "permit"})
     assert r_rec.status_code == 200
     assert "summary" in r_rec.json()
+
+
+def test_login_records_auth_login_in_audit_log(admin_client):
+    audit_res = admin_client.get("/api/audit", params={"target_type": "user", "q": "auth.login"})
+    assert audit_res.status_code == 200
+    items = audit_res.json().get("items", [])
+    assert any(it.get("action") == "auth.login" for it in items)
