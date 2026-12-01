@@ -20,10 +20,10 @@ import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
-import { applyTheme } from './core/theme.js';
+import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 
 function PublicPermitsPortal() {
-  const [branding, setBranding] = useState({ city_title: '', has_city_logo: false });
+  const [branding, setBranding] = useState(() => loadCachedBranding());
   const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
   const [me, setMe] = useState(null);
   const [search, setSearch] = useState('');
@@ -32,19 +32,17 @@ function PublicPermitsPortal() {
   const [page, setPage] = useState(1);
 
   useEffect(() => {
-    fetch('/api/branding').then(r => (r.ok ? r.json() : null)).then(b => {
-      if (b) {
-        setBranding(b);
-        applyTheme(b);
-        document.title = b.city_title ? `${b.city_title} - Permits Portal` : 'Permits Portal - DocketHall';
-      }
-    }).catch(() => {});
+    const cancelBranding = fetchBrandingWithRetry((b) => {
+      setBranding(b);
+      document.title = b.city_title ? `${b.city_title} - Permits Portal` : 'Permits Portal - DocketHall';
+    });
     fetch('/api/permits/public/catalog').then(r => (r.ok ? r.json() : null)).then(c => {
       if (c) setCatalog(c);
     }).catch(() => {});
     fetch('/api/me', { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).then(u => {
       if (u) setMe(u);
     }).catch(() => {});
+    return cancelBranding;
   }, []);
 
   const rows = useMemo(() => {

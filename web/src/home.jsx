@@ -22,7 +22,7 @@ import { ROLE_LABELS, api, formatDate, formatSize, formatTime12h } from './core/
 import ServiceIcon from './core/ServiceIcon.jsx';
 import CustomFieldsRenderer from './core/CustomFieldsRenderer.jsx';
 import { DemoBanner, DocketHallLogo, DirectoryHeaderLink, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
-import { applyTheme } from './core/theme.js';
+import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import RichTextContent from './core/RichTextContent.jsx';
 import RichTextEditor from './core/RichTextEditor.jsx';
 import PublicAiAssistant from './core/PublicAiAssistant.jsx';
@@ -3722,7 +3722,7 @@ function PublicHomePage() {
   const params = useMemo(() => new URLSearchParams(location.search), []);
   const lang = 'en';
   const t = useCallback((key) => (PUBLIC_I18N[lang]?.[key]) || key, [lang]);
-  const [branding, setBranding] = useState({ city_title: '', has_city_logo: false });
+  const [branding, setBranding] = useState(() => loadCachedBranding());
   const [enabledModules, setEnabledModules] = useState(null);
   const [publicFeatures, setPublicFeatures] = useState({});
   const [showAllServices, setShowAllServices] = useState(() => {
@@ -3755,15 +3755,11 @@ function PublicHomePage() {
   }));
 
   useEffect(() => {
-    fetch('/api/branding')
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((b) => {
-        setBranding(b || {});
-        applyTheme(b || {});
-        const title = (b?.city_title || '').trim();
-        document.title = title ? `${title} - DocketHall` : 'DocketHall — Public Portal';
-      })
-      .catch(() => {});
+    const cancelBranding = fetchBrandingWithRetry((b) => {
+      setBranding(b);
+      const title = (b?.city_title || '').trim();
+      document.title = title ? `${title} - DocketHall` : 'DocketHall — Public Portal';
+    });
 
     fetch('/api/me', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
@@ -3799,6 +3795,7 @@ function PublicHomePage() {
         }
       })
       .catch(() => { setEnabledModules([]); setPublicFeatures({}); });
+    return cancelBranding;
   }, [params]);
 
   useEffect(() => {
