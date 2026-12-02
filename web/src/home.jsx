@@ -987,6 +987,15 @@ function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, 
   const [info, setInfo] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [o365Enabled, setO365Enabled] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    fetch('/api/auth/sso-providers', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
+      .catch(() => setO365Enabled(false));
+  }, [open]);
 
   useEffect(() => {
     if (initialResetToken) {
@@ -1152,6 +1161,17 @@ function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, 
               </button>
             ))}
           </div>
+        </div>
+      )}
+      {o365Enabled && mode === 'login' && (
+        <div style={{ marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e2e8f0' }}>
+          <a
+            href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
+            className="btn"
+            style={{ width: '100%', justifyContent: 'center', fontWeight: 600 }}
+          >
+            Sign in with Microsoft 365
+          </a>
         </div>
       )}
       <form onSubmit={handleSubmit}>

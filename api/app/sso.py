@@ -1,0 +1,361 @@
+# Copyright 2026 Ryan Hankins
+# Licensed under the GNU Affero General Public License v3.0+
+
+"""Optional Microsoft 365 / Entra ID OpenID Connect (OIDC) SSO."""
+
+import base64
+from datetime import datetime, timezone
+import hashlib
+import json
+import secrets
+import threading
+import time
+from typing import Literal
+from urllib.parse import urlencode
+import urllib.request
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
+
+from .audit import record_audit
+from .auth import (
+    COOKIE_SECURE,
+    SESSION_COOKIE,
+    SESSION_TTL,
+    _token_hash,
+    hash_password,
+    require_admin,
+    require_infra_admin,
+)
+from .db import pool
+from .integrations import get_app_base_url
+
+router = APIRouter(tags=["sso"])
+
+_PROVIDER_KEY = "o365_sso"
+_STATE_COOKIE = "dockethall_oidc_state"
+_STATE_TTL_SEC = 600
+_STATE_LOCK = threading.Lock()
+_OIDC_STATES: dict[str, dict] = {}
+
+
+def _b64u_decode(data: str) -> bytes:
+    rem = len(data) % 4
+    if rem:
+        data += "=" * (4 - rem)
+    return base64.urlsafe_b64decode(data.encode("ascii"))
+
+
+def _b64u_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _load_o365_config(conn) -> dict:
+    row = conn.execute(
+        "SELECT enabled, api_key, project_id, config FROM core_integrations WHERE provider = %s",
+        (_PROVIDER_KEY,),
+    ).fetchone()
+    if not row:
+        return {
+            "enabled": False,
+            "tenant_id": "",
+            "client_id": "",
+            "client_secret": "",
+            "allowed_domains": "",
+            "auto_provision": False,
+            "default_role": "non_admin_staff",
+        }
+    cfg = row[3] if isinstance(row[3], dict) else {}
+    return {
+        "enabled": bool(row[0]),
+        "client_secret": row[1] or "",
+        "tenant_id": row[2] or "",
+        "client_id": str(cfg.get("client_id") or ""),
+        "allowed_domains": str(cfg.get("allowed_domains") or ""),
+        "auto_provision": bool(cfg.get("auto_provision", False)),
+        "default_role": str(cfg.get("default_role") or "non_admin_staff"),
+    }
+
+
+def _is_o365_ready(cfg: dict) -> bool:
+    return bool(cfg["enabled"] and cfg["tenant_id"].strip() and cfg["client_id"].strip())
+
+
+class O365ConfigIn(BaseModel):
+    enabled: bool = False
+    tenant_id: str = ""
+    client_id: str = ""
+    client_secret: str = ""
+    allowed_domains: str = ""
+    auto_provision: bool = False
+    default_role: Literal["read_only", "non_admin_staff", "admin_staff", "council_member", "applicant"] = "non_admin_staff"
+
+
+@router.get("/api/integrations/o365")
+def get_o365_config(request: Request, _: dict = Depends(require_admin)):
+    with pool.connection() as conn:
+        cfg = _load_o365_config(conn)
+    base = get_app_base_url(request)
+    return {
+        "enabled": cfg["enabled"],
+        "tenant_id": cfg["tenant_id"],
+        "client_id": cfg["client_id"],
+        "has_client_secret": bool(cfg["client_secret"]),
+        "allowed_domains": cfg["allowed_domains"],
+        "auto_provision": cfg["auto_provision"],
+        "default_role": cfg["default_role"],
+        "redirect_uri": f"{base}/api/auth/o365/callback" if base else "/api/auth/o365/callback",
+    }
+
+
+@router.put("/api/integrations/o365")
+def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_infra_admin)):
+    tid = body.tenant_id.strip()
+    cid = body.client_id.strip()
+    if body.enabled and (not tid or not cid):
+        raise HTTPException(status_code=400, detail="Tenant ID and Client ID are required when enabling Microsoft 365 SSO")
+    with pool.connection() as conn:
+        existing = _load_o365_config(conn)
+        secret = body.client_secret.strip() or existing["client_secret"]
+        if body.enabled and not secret:
+            raise HTTPException(status_code=400, detail="Client Secret is required when enabling Microsoft 365 SSO")
+        cfg_json = json.dumps({
+            "client_id": cid,
+            "allowed_domains": body.allowed_domains.strip().lower(),
+            "auto_provision": body.auto_provision,
+            "default_role": body.default_role,
+        })
+        conn.execute(
+            "INSERT INTO core_integrations (provider, enabled, api_key, project_id, config, updated_by, updated_at) "
+            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, now()) "
+            "ON CONFLICT (provider) DO UPDATE SET "
+            "enabled = EXCLUDED.enabled, "
+            "api_key = EXCLUDED.api_key, "
+            "project_id = EXCLUDED.project_id, "
+            "config = EXCLUDED.config, "
+            "updated_by = EXCLUDED.updated_by, "
+            "updated_at = now()",
+            (_PROVIDER_KEY, body.enabled, secret, tid, cfg_json, admin["username"]),
+        )
+    record_audit(admin["username"], "integrations.o365_update", f"Updated M365 SSO (enabled={body.enabled})")
+    return get_o365_config(request, admin)
+
+
+@router.delete("/api/integrations/o365")
+def delete_o365_config(admin: dict = Depends(require_infra_admin)):
+    with pool.connection() as conn:
+        conn.execute("DELETE FROM core_integrations WHERE provider = %s", (_PROVIDER_KEY,))
+    record_audit(admin["username"], "integrations.o365_delete", "Removed Microsoft 365 SSO configuration")
+    return {"deleted": True}
+
+
+@router.get("/api/auth/sso-providers")
+def list_sso_providers():
+    with pool.connection() as conn:
+        cfg = _load_o365_config(conn)
+    return {"o365_enabled": _is_o365_ready(cfg)}
+
+
+def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code: str, redirect_uri: str, code_verifier: str) -> dict:
+    token_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token"
+    body = urlencode({
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": redirect_uri,
+        "code_verifier": code_verifier,
+        "scope": "openid profile email",
+    }).encode("utf-8")
+    req = urllib.request.Request(token_url, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _fetch_o365_jwks(tenant_id: str) -> dict:
+    jwks_url = f"https://login.microsoftonline.com/{tenant_id}/discovery/v2.0/keys"
+    with urllib.request.urlopen(jwks_url, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:
+    parts = id_token.split(".")
+    if len(parts) != 3:
+        raise ValueError("Malformed id_token")
+    header = json.loads(_b64u_decode(parts[0]))
+    claims = json.loads(_b64u_decode(parts[1]))
+    sig = _b64u_decode(parts[2])
+
+    if header.get("alg") != "RS256":
+        raise ValueError("Unsupported JWT algorithm")
+    kid = header.get("kid")
+    jwks = _fetch_o365_jwks(cfg["tenant_id"])
+    jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
+    if not jwk or "n" not in jwk or "e" not in jwk:
+        raise ValueError("Signing key not found in Microsoft JWKS")
+
+    n = int.from_bytes(_b64u_decode(jwk["n"]), "big")
+    e = int.from_bytes(_b64u_decode(jwk["e"]), "big")
+    pub_key = rsa.RSAPublicNumbers(e, n).public_key()
+    signing_input = f"{parts[0]}.{parts[1]}".encode("ascii")
+    pub_key.verify(sig, signing_input, padding.PKCS1v15(), hashes.SHA256())
+
+    now = time.time()
+    if claims.get("aud") != cfg["client_id"]:
+        raise ValueError("Invalid token audience")
+    if int(claims.get("exp", 0)) < now - 30:
+        raise ValueError("Expired id_token")
+    if claims.get("nonce") != expected_nonce:
+        raise ValueError("Invalid OIDC nonce")
+    if cfg["tenant_id"] not in ("common", "organizations", "consumers"):
+        if claims.get("tid") and claims.get("tid") != cfg["tenant_id"]:
+            raise ValueError("Tenant mismatch in id_token")
+    return claims
+
+
+@router.get("/api/auth/o365/login")
+def o365_login_start(request: Request, next: str = "/app"):
+    with pool.connection() as conn:
+        cfg = _load_o365_config(conn)
+    if not _is_o365_ready(cfg):
+        raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
+
+    base = get_app_base_url(request)
+    redirect_uri = f"{base}/api/auth/o365/callback"
+    state = secrets.token_urlsafe(24)
+    nonce = secrets.token_urlsafe(24)
+    verifier = secrets.token_urlsafe(48)
+    challenge = _b64u_encode(hashlib.sha256(verifier.encode("ascii")).digest())
+    safe_next = next if next.startswith("/") and not next.startswith("//") else "/app"
+
+    now = time.monotonic()
+    with _STATE_LOCK:
+        for k in [k for k, v in _OIDC_STATES.items() if now - v["created_at"] > _STATE_TTL_SEC]:
+            del _OIDC_STATES[k]
+        _OIDC_STATES[state] = {
+            "nonce": nonce,
+            "verifier": verifier,
+            "next": safe_next,
+            "created_at": now,
+        }
+
+    auth_url = f"https://login.microsoftonline.com/{cfg['tenant_id']}/oauth2/v2.0/authorize?" + urlencode({
+        "client_id": cfg["client_id"],
+        "response_type": "code",
+        "redirect_uri": redirect_uri,
+        "response_mode": "query",
+        "scope": "openid profile email",
+        "state": state,
+        "nonce": nonce,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+    })
+    resp = RedirectResponse(url=auth_url, status_code=302)
+    resp.set_cookie(
+        _STATE_COOKIE,
+        state,
+        max_age=_STATE_TTL_SEC,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite="lax",
+        path="/",
+    )
+    return resp
+
+
+@router.get("/api/auth/o365/callback")
+def o365_login_callback(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+):
+    if error:
+        return RedirectResponse(url=f"/app?sso_error={error}", status_code=302)
+    cookie_state = request.cookies.get(_STATE_COOKIE, "")
+    if not state or not code or not cookie_state or not secrets.compare_digest(state, cookie_state):
+        raise HTTPException(status_code=400, detail="Invalid or missing OIDC state")
+
+    with _STATE_LOCK:
+        entry = _OIDC_STATES.pop(state, None)
+    if not entry or (time.monotonic() - entry["created_at"] > _STATE_TTL_SEC):
+        raise HTTPException(status_code=400, detail="Expired OIDC state")
+
+    with pool.connection() as conn:
+        cfg = _load_o365_config(conn)
+        if not _is_o365_ready(cfg):
+            raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
+
+        base = get_app_base_url(request)
+        redirect_uri = f"{base}/api/auth/o365/callback"
+        try:
+            tok = _exchange_o365_code(
+                cfg["tenant_id"], cfg["client_id"], cfg["client_secret"], code, redirect_uri, entry["verifier"]
+            )
+            claims = _verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
+        except Exception as exc:
+            raise HTTPException(status_code=401, detail=f"Microsoft 365 verification failed: {exc}")
+
+        email = str(claims.get("email") or claims.get("preferred_username") or "").strip().lower()
+        oid = str(claims.get("oid") or claims.get("sub") or "").strip()
+        if not email or "@" not in email or not oid:
+            raise HTTPException(status_code=401, detail="Microsoft 365 token missing email or subject")
+
+        allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
+        domain = email.split("@", 1)[1]
+        if allowed_raw and domain not in allowed_raw:
+            raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
+
+        row = conn.execute(
+            "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
+            (oid,),
+        ).fetchone()
+        if not row:
+            row = conn.execute(
+                "SELECT id, username, is_active FROM users WHERE LOWER(email) = %s ORDER BY id ASC LIMIT 1",
+                (email,),
+            ).fetchone()
+            if row:
+                conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s", (oid, row[0]))
+
+        if not row:
+            if not cfg["auto_provision"]:
+                return RedirectResponse(url="/app?sso_error=no_account", status_code=302)
+            base_uname = email.split("@", 1)[0][:32]
+            uname = base_uname
+            suffix = 1
+            while conn.execute("SELECT 1 FROM users WHERE username = %s", (uname,)).fetchone():
+                uname = f"{base_uname[:26]}_{suffix}"
+                suffix += 1
+            row = conn.execute(
+                "INSERT INTO users (username, email, password_hash, role, sso_subject, is_active) "
+                "VALUES (%s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
+                (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], oid),
+            ).fetchone()
+
+        if not row[2]:
+            raise HTTPException(status_code=403, detail="Account is disabled")
+
+        session_token = secrets.token_urlsafe(32)
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
+            (_token_hash(session_token), row[0], SESSION_TTL),
+        )
+        conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
+        record_audit(row[1], "auth.login_o365", "user", str(row[0]), f"Microsoft 365 SSO login ({email})", conn=conn)
+
+    resp = RedirectResponse(url=entry["next"], status_code=302)
+    resp.delete_cookie(_STATE_COOKIE, path="/")
+    resp.set_cookie(
+        SESSION_COOKIE,
+        session_token,
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite="lax",
+        path="/",
+    )
+    return resp

@@ -51,7 +51,7 @@ _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "users",
-        ["id", "username", "email", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at"],
+        ["id", "username", "email", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject"],
         {"permissions"},
         True,
     ),
