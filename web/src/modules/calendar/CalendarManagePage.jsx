@@ -18,10 +18,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
 
-export default function CalendarManagePage() {
+const CALENDAR_TABS = ['reservations', 'events'];
+
+export default function CalendarManagePage({ initialTab = '' }) {
   const showToast = useToast();
-  const [tab, setTab] = useState('reservations');
+  const [tab, setTab] = useUrlTab('calendar-manage', CALENDAR_TABS, 'reservations', initialTab);
   const [reservations, setReservations] = useState([]);
   const [events, setEvents] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');

@@ -24,7 +24,11 @@ const pagesModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'pages-manage' ? {} : null),
+      match: (hash) => {
+        if (hash === 'pages-manage') return {};
+        const m = hash.match(/^pages-manage\/([a-z_]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'pages.manage',
       component: PagesManagePage,
     },

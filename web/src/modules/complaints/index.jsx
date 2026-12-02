@@ -52,8 +52,10 @@ const complaintsModule = {
     {
       match: (hash) => {
         if (hash === 'complaints-manage') return {};
-        const m = hash.match(/^complaints-manage\/(\d+)$/);
-        return m ? { initialId: Number(m[1]) } : null;
+        const num = hash.match(/^complaints-manage\/(\d+)$/);
+        if (num) return { initialId: Number(num[1]) };
+        const tab = hash.match(/^complaints-manage\/([a-z_]+)$/);
+        return tab ? { initialTab: tab[1] } : null;
       },
       permission: 'complaints.manage',
       component: ComplaintsManagePage,

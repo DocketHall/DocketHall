@@ -18,6 +18,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const COMPLAINT_TABS = ['queue', 'reinspection', 'work_orders', 'intake'];
 import {
   ASSISTING_AGENCIES,
   COMPLAINT_STATUSES,
@@ -26,7 +29,7 @@ import {
   StatusBadge,
 } from './constants.jsx';
 
-export default function ComplaintsManagePage({ me, initialId = null }) {
+export default function ComplaintsManagePage({ me, initialId = null, initialTab = '' }) {
   const showToast = useToast();
   const canViewPrivate = hasPermission(me, 'complaints.view_private');
   const [items, setItems] = useState([]);
@@ -34,7 +37,7 @@ export default function ComplaintsManagePage({ me, initialId = null }) {
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const [tab, setTab] = useState('queue'); // 'queue' | 'reinspection' | 'work_orders' | 'intake'
+  const [tab, setTab] = useUrlTab('complaints-manage', COMPLAINT_TABS, 'queue', initialTab);
   const [oralForm, setOralForm] = useState({
     intake_channel: 'oral',
     is_anonymous: false,

@@ -18,6 +18,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
+import { useUrlTab } from './useUrlTab.js';
+
+const BILLING_TABS = ['ledger', 'create', 'reconciliation'];
 
 const BILL_TYPE_LABELS = {
   utility: 'Utility Bill',
@@ -41,9 +44,9 @@ const EMPTY_FORM = {
   gl_account_code: '',
 };
 
-export default function BillingManagePage({ fixedBillType = '', pageTitle = '', pageSubtitle = '' }) {
+export default function BillingManagePage({ fixedBillType = '', pageTitle = '', pageSubtitle = '', initialTab = '' }) {
   const showToast = useToast();
-  const [tab, setTab] = useState('ledger');
+  const [tab, setTab] = useUrlTab('billing', BILLING_TABS, 'ledger', initialTab);
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState(fixedBillType || '');

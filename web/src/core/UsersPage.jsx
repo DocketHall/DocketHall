@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ROLE_LABELS, api, formatDate } from './api.js';
 import { InlineEditable } from './InlineEditable.jsx';
 import { useToast } from './toast.jsx';
+import { useUrlTab } from './useUrlTab.js';
+
+const USERS_TABS = ['directory', 'add'];
 
 const MODULE_LABELS = {
   core: 'Core & Settings',
@@ -39,8 +42,8 @@ function moduleTitle(modId) {
   return (modId || 'Other').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-export default function UsersPage({ me, permissionsCatalog = [] }) {
-  const [tab, setTab] = useState('directory');
+export default function UsersPage({ me, permissionsCatalog = [], initialTab = '' }) {
+  const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
   const [users, setUsers] = useState([]);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
