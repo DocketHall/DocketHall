@@ -518,6 +518,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
     st = admin_client.get("/api/ai/status")
     assert st.status_code == 200
     assert "muse-spark-1.2-contributor" in st.json()["available_models"]
+    assert "muse-spark-1.3-contributor" in st.json()["available_models"]
 
     captured = []
 
