@@ -3398,7 +3398,16 @@ def get_certificate_of_occupancy(
         )
     insps = permit.get("inspections") or []
     is_mgr = has_permission(user, "permits.manage")
-    open_or_failed = [i for i in insps if i["result"] in ("failed", "scheduled", "partial")]
+    latest_by_type: dict[str, dict] = {}
+    for idx, i in enumerate(insps):
+        if i.get("result") == "cancelled":
+            continue
+        key = (i.get("inspection_type") or "").strip().lower() or f"__row_{idx}"
+        latest_by_type[key] = i
+    open_or_failed = [
+        i for i in latest_by_type.values()
+        if i.get("result") in ("failed", "scheduled", "partial")
+    ]
     if open_or_failed and not (is_mgr and force):
         raise HTTPException(
             status_code=400,

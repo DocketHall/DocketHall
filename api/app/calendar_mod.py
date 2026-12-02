@@ -384,13 +384,15 @@ def _find_reservation_conflict(
     start_time: str = "",
     end_time: str = "",
     exclude_id: int | None = None,
+    include_pending: bool = False,
 ) -> tuple[str, str] | None:
-    """Return (reservation_number, detail_suffix) if an approved reservation conflicts, else None."""
+    """Return (reservation_number, detail_suffix) if an existing reservation conflicts, else None."""
+    statuses = ("approved", "pending") if include_pending else ("approved",)
     sql = (
         "SELECT id, reservation_number, rental_mode, start_time, end_time FROM facility_reservations "
-        "WHERE facility_id = %s AND event_date = %s AND status = 'approved'"
+        "WHERE facility_id = %s AND event_date = %s AND status = ANY(%s)"
     )
-    params: list = [facility_id, ev_date]
+    params: list = [facility_id, ev_date, list(statuses)]
     if exclude_id is not None:
         sql += " AND id <> %s"
         params.append(exclude_id)
@@ -551,7 +553,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
             raise HTTPException(status_code=400, detail=f"{fac[1]} only supports full-day rentals")
 
         conflict = _find_reservation_conflict(
-            conn, body.facility_id, ev_date, rental_mode, start_time, end_time
+            conn, body.facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True
         )
         if conflict:
             raise HTTPException(

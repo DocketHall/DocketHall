@@ -365,6 +365,9 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 ag["uploaded_packet_key"] for ag in table_data.get("agendas", []) if ag.get("uploaded_packet_key")
             )
             object_keys.extend(
+                ag["uploaded_minutes_key"] for ag in table_data.get("agendas", []) if ag.get("uploaded_minutes_key")
+            )
+            object_keys.extend(
                 sd["object_key"] for sd in table_data.get("council_submission_documents", []) if sd.get("object_key")
             )
             object_keys.extend(

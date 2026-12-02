@@ -26,6 +26,7 @@ AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "minutes_attendance", "minutes_notes", "minutes_status",
             "media_url", "media_type", "amended_at",
             "uploaded_packet_key", "uploaded_packet_name",
+            "uploaded_minutes_key", "uploaded_minutes_name",
         ],
         set(),
         True,
