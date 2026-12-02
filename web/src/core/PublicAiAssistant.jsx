@@ -314,17 +314,13 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         )}
         {loading && (
           <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-            <div
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                padding: '.5rem .75rem',
-                fontSize: '.8rem',
-                color: '#64748b',
-              }}
-            >
-              Searching public records…
+            <div className="ai-thinking-bubble" role="status" aria-live="polite" style={{ borderRadius: '12px', padding: '.5rem .75rem' }}>
+              <span className="ai-thinking-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span>Searching public records…</span>
             </div>
           </div>
         )}

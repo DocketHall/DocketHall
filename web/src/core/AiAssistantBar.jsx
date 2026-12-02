@@ -436,8 +436,13 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           ))
         )}
         {busy && (
-          <div className="muted" style={{ fontSize: '.8rem', alignSelf: 'flex-start' }}>
-            Working…
+          <div className="ai-thinking-bubble" role="status" aria-live="polite">
+            <span className="ai-thinking-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            <span>Thinking…</span>
           </div>
         )}
         <div ref={chatEndRef} />
