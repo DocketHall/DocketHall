@@ -18,9 +18,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
+import { useUrlTab } from './useUrlTab.js';
 
-export default function SlaEscalationPage({ onNavigate }) {
-  const [tab, setTab] = useState('alerts');
+const SLA_TABS = ['alerts', 'rules'];
+
+export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
+  const [tab, setTab] = useUrlTab('sla-rules', SLA_TABS, 'alerts', initialTab);
   const [rules, setRules] = useState([]);
   const [alertsData, setAlertsData] = useState({ summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   const [filterSeverity, setFilterSeverity] = useState('all');

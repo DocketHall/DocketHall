@@ -38,7 +38,11 @@ const agendasModule = {
       component: AgendaDetailPage,
     },
     {
-      match: (hash) => (hash === 'agendas' ? {} : null),
+      match: (hash) => {
+        if (hash === 'agendas') return {};
+        const m = hash.match(/^agendas\/(agendas|queue|create)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'agendas.manage',
       component: AgendasListPage,
     },
@@ -48,7 +52,11 @@ const agendasModule = {
       component: AgendasListPage,
     },
     {
-      match: (hash) => (hash === 'preferences-agenda' || hash === 'preferences' ? {} : null),
+      match: (hash) => {
+        if (hash === 'preferences-agenda' || hash === 'preferences') return {};
+        const m = hash.match(/^(?:preferences-agenda|preferences)\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'agendas.manage',
       component: AgendaPrefsPage,
     },

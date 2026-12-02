@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
 
 const AGENDA_NOTIFICATION_EVENTS = [
   {
@@ -33,8 +36,8 @@ const AGENDA_NOTIFICATION_EVENTS = [
   },
 ];
 
-export default function AgendaPrefsPage() {
-  const [tab, setTab] = useState('cover');
+export default function AgendaPrefsPage({ initialTab = '' }) {
+  const [tab, setTab] = useUrlTab('preferences-agenda', AGENDA_PREF_TABS, 'cover', initialTab);
   const [coverSheets, setCoverSheets] = useState(true);
   const [pageNumbers, setPageNumbers] = useState(true);
   const [cityName, setCityName] = useState('');

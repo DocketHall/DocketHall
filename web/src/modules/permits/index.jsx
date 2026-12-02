@@ -68,7 +68,11 @@ const permitsModule = {
       component: PermitsReportsPage,
     },
     {
-      match: (hash) => (hash === 'field-inspector' ? {} : null),
+      match: (hash) => {
+        if (hash === 'field-inspector') return {};
+        const m = hash.match(/^field-inspector\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'permits.manage',
       component: FieldInspectorPage,
     },
@@ -83,7 +87,11 @@ const permitsModule = {
       component: PropertyProfilePage,
     },
     {
-      match: (hash) => (hash === 'preferences-permits' || hash === 'permits-catalog-admin' ? {} : null),
+      match: (hash) => {
+        if (hash === 'preferences-permits' || hash === 'permits-catalog-admin') return {};
+        const m = hash.match(/^(?:preferences-permits|permits-catalog-admin)\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'permits.manage',
       component: PermitCatalogAdminPage,
     },

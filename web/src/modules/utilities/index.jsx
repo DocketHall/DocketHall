@@ -18,8 +18,8 @@
 import React from 'react';
 import UtilityBillingWorkspace from './UtilityBillingWorkspace.jsx';
 
-function UtilitiesManageWrapper() {
-  return <UtilityBillingWorkspace />;
+function UtilitiesManageWrapper({ initialTab = '' }) {
+  return <UtilityBillingWorkspace initialTab={initialTab} />;
 }
 
 const utilitiesModule = {
@@ -27,7 +27,11 @@ const utilitiesModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'utilities-manage' ? {} : null),
+      match: (hash) => {
+        if (hash === 'utilities-manage') return {};
+        const m = hash.match(/^utilities-manage\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'utilities.manage',
       component: UtilitiesManageWrapper,
     },

@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const PERMIT_ADMIN_TABS = ['catalog', 'portal', 'notifications'];
 
 const PERMIT_FIELD_OPTIONS = [
   ['applicant_email', 'Email'],
@@ -613,7 +616,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
   );
 }
 
-export default function PermitCatalogAdminPage() {
+export default function PermitCatalogAdminPage({ initialTab = '' }) {
   const [settings, setSettings] = useState({
     general_instructions: '',
     required_documents_note: '',
@@ -658,7 +661,7 @@ export default function PermitCatalogAdminPage() {
     }
   };
 
-  const [tab, setTab] = useState('catalog');
+  const [tab, setTab] = useUrlTab('preferences-permits', PERMIT_ADMIN_TABS, 'catalog', initialTab);
 
   return (
     <section id="section-permits-catalog-admin">

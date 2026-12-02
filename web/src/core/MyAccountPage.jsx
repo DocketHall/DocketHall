@@ -18,6 +18,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ROLE_LABELS, api, formatDate, formatTime12h } from './api.js';
 import { useToast } from './toast.jsx';
+import { useUrlTab } from './useUrlTab.js';
+
+const ACCOUNT_TABS = ['all', 'permits', 'complaints', 'reservations', 'records', 'bills', 'forms'];
 
 const TOPIC_LABELS = {
   agendas: 'Meeting Agendas & Minutes',
@@ -47,11 +50,11 @@ function hasPayableFee(feeText) {
   return !!(m && parseFloat(m[1]) > 0);
 }
 
-export default function MyAccountPage({ me, onNavigate }) {
+export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const showToast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('all');
+  const [tab, setTab] = useUrlTab('my-account', ACCOUNT_TABS, 'all', initialTab);
   const [emailInput, setEmailInput] = useState('');
   const [editingEmail, setEditingEmail] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
@@ -326,7 +329,7 @@ export default function MyAccountPage({ me, onNavigate }) {
 
       <div className="card" style={{ padding: '.6rem .8rem' }}>
         <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+          <div className="tabs" style={{ marginBottom: 0 }}>
             {[
               ['all', 'All Activity'],
               ...(enabled.has('permits') ? [['permits', `Permits & Inspections (${permits.length})`]] : []),
@@ -339,7 +342,7 @@ export default function MyAccountPage({ me, onNavigate }) {
               <button
                 key={id}
                 type="button"
-                className={`btn sm${tab === id ? ' primary' : ''}`}
+                className={`btn sm${tab === id ? ' active' : ''}`}
                 onClick={() => setTab(id)}
               >
                 {label}

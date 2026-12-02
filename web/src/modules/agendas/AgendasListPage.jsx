@@ -20,6 +20,9 @@ import { api, formatDate, formatTime12h, toTimeInputValue } from '../../core/api
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage, { isAgendaFinalized } from './BacklogPage.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
 function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSubs }) {
   const showToast = useToast();
@@ -214,10 +217,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const [templateId, setTemplateId] = useState('');
   const [formErr, setFormErr] = useState('');
 
-  const [tab, setTab] = useState(initialTab);
-  useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
+  const [tab, setTab] = useUrlTab('agendas', AGENDA_LIST_TABS, 'agendas', initialTab);
   const [search, setSearch] = useState('');
   const [selectedBodies, setSelectedBodies] = useState([]);
   const [selectedCats, setSelectedCats] = useState([]);

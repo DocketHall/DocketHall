@@ -23,32 +23,38 @@ const DirectoryManagePage = React.lazy(() => import('../directory/DirectoryManag
 const PagesManagePage = React.lazy(() => import('../pages/PagesManagePage.jsx'));
 const FormsManagePage = React.lazy(() => import('../forms/FormsManagePage.jsx'));
 
+const matchTab = (prefix) => (hash) => {
+  if (hash === prefix) return {};
+  const m = hash.match(new RegExp(`^${prefix}/([^/?#]+)$`));
+  return m ? { initialTab: m[1] } : null;
+};
+
 const communicationsModule = {
   id: 'communications',
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'blog-manage' ? {} : null),
+      match: matchTab('blog-manage'),
       permission: 'blog.manage',
       component: BlogManagePage,
     },
     {
-      match: (hash) => (hash === 'notices-manage' ? {} : null),
+      match: matchTab('notices-manage'),
       permission: 'notices.manage',
       component: NoticesManagePage,
     },
     {
-      match: (hash) => (hash === 'directory-manage' ? {} : null),
+      match: matchTab('directory-manage'),
       permission: 'directory.manage',
       component: DirectoryManagePage,
     },
     {
-      match: (hash) => (hash === 'pages-manage' ? {} : null),
+      match: matchTab('pages-manage'),
       permission: 'pages.manage',
       component: PagesManagePage,
     },
     {
-      match: (hash) => (hash === 'forms-manage' ? {} : null),
+      match: matchTab('forms-manage'),
       permission: 'forms.manage',
       component: FormsManagePage,
     },

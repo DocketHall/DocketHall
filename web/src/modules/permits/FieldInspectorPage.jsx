@@ -18,6 +18,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, todayIso } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
 
 const DRAFTS_KEY = 'dockethall_inspector_drafts_v1';
 const CACHE_KEY = 'dockethall_inspector_queue_cache_v1';
@@ -151,11 +154,11 @@ function SignaturePad({ value, onChange }) {
   );
 }
 
-export default function FieldInspectorPage({ me }) {
+export default function FieldInspectorPage({ me, initialTab = '' }) {
   const [queue, setQueue] = useState(() => readJsonStorage(CACHE_KEY, []));
   const [drafts, setDrafts] = useState(() => readJsonStorage(DRAFTS_KEY, {}));
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
-  const [tab, setTab] = useState('today');
+  const [tab, setTab] = useUrlTab('field-inspector', FIELD_TABS, 'today', initialTab);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -418,25 +421,27 @@ export default function FieldInspectorPage({ me }) {
 
       {!activeIns ? (
         <div className="card">
-          <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', marginBottom: '.75rem', alignItems: 'center' }}>
-            {[
-              ['today', "Today's Queue"],
-              ['mine', 'Assigned to Me'],
-              ['scheduled', 'All Scheduled'],
-              ['map', 'Route Map'],
-              ['completed', 'Completed'],
-            ].map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                className={`btn sm ${tab === k ? 'primary' : ''}`}
-                onClick={() => setTab(k)}
-              >
-                {lbl}
-              </button>
-            ))}
+          <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="tabs" style={{ marginBottom: 0 }}>
+              {[
+                ['today', "Today's Queue"],
+                ['mine', 'Assigned to Me'],
+                ['scheduled', 'All Scheduled'],
+                ['map', 'Route Map'],
+                ['completed', 'Completed'],
+              ].map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`btn sm${tab === k ? ' active' : ''}`}
+                  onClick={() => setTab(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
             <input
-              style={{ marginLeft: 'auto', maxWidth: 240 }}
+              style={{ maxWidth: 240 }}
               placeholder="Search permit or address…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

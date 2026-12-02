@@ -26,12 +26,20 @@ const licensingModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'contractors' ? {} : null),
+      match: (hash) => {
+        if (hash === 'contractors') return {};
+        const m = hash.match(/^contractors\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'licensing.manage',
       component: ContractorsManagePage,
     },
     {
-      match: (hash) => (hash === 'compliance-programs' ? {} : null),
+      match: (hash) => {
+        if (hash === 'compliance-programs') return {};
+        const m = hash.match(/^compliance-programs\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'licensing.manage',
       component: ComplianceProgramsPage,
     },
