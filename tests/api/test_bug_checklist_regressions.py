@@ -219,3 +219,64 @@ def test_missing_s3_permit_document_returns_404_not_500(admin_client):
         assert dl.status_code == 404
     finally:
         admin_client.delete(f"/api/permits/{pid}")
+
+
+def test_form_fields_and_options_round_trip(admin_client, anon_client):
+    created = admin_client.post(
+        "/api/forms",
+        json={
+            "title": "Mascot Poll Round-Trip Test",
+            "form_kind": "poll",
+            "description": "Vote for mascot",
+            "is_public": True,
+            "fields": [
+                {
+                    "key": "squirrel_color",
+                    "section": "Vote",
+                    "label": "Favorite squirrel?",
+                    "type": "radio",
+                    "required": True,
+                    "options": ["red", "gray"],
+                }
+            ],
+        },
+    )
+    assert created.status_code == 201, created.text
+    fid = created.json()["id"]
+    try:
+        patched = admin_client.patch(
+            f"/api/forms/{fid}",
+            json={
+                "fields": [
+                    {
+                        "key": "squirrel_color",
+                        "section": "Vote",
+                        "label": "Favorite squirrel?",
+                        "type": "radio",
+                        "required": True,
+                        "options": ["red", "gray", "black"],
+                    },
+                    {
+                        "key": "backup_choice",
+                        "section": "Vote",
+                        "label": "Second choice?",
+                        "type": "select",
+                        "required": False,
+                        "options": ["fox", "flying"],
+                    },
+                ]
+            },
+        )
+        assert patched.status_code == 200, patched.text
+        p_fields = patched.json()["fields"]
+        assert p_fields[0]["options"] == ["red", "gray", "black"]
+        assert p_fields[1]["options"] == ["fox", "flying"]
+
+        pub = anon_client.get("/api/forms/public")
+        assert pub.status_code == 200
+        match = [f for f in pub.json() if f["id"] == fid]
+        assert len(match) == 1
+        assert match[0]["fields"][0]["options"] == ["red", "gray", "black"]
+        assert match[0]["fields"][1]["options"] == ["fox", "flying"]
+    finally:
+        admin_client.delete(f"/api/forms/{fid}")

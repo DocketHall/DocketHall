@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import FormsManagePage from '../FormsManagePage.jsx';
 
 const mockApi = vi.fn();
+const mockToast = vi.fn();
 
 vi.mock('../../../core/api.js', () => ({
   api: (...args) => mockApi(...args),
@@ -11,7 +12,7 @@ vi.mock('../../../core/api.js', () => ({
 }));
 
 vi.mock('../../../core/toast.jsx', () => ({
-  useToast: () => vi.fn(),
+  useToast: () => mockToast,
 }));
 
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({
@@ -21,6 +22,7 @@ vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({
 describe('FormsManagePage workflow', () => {
   beforeEach(() => {
     mockApi.mockReset();
+    mockToast.mockReset();
   });
 
   it('lists forms and loads submissions for a form', async () => {
@@ -64,6 +66,151 @@ describe('FormsManagePage workflow', () => {
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/forms/5/submissions');
       expect(screen.getByText(/More shade trees/i)).toBeInTheDocument();
+    });
+  });
+
+  it('auto-commits pending question and options when saving a new form/poll', async () => {
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/forms' && !opts) return [];
+      if (path === '/api/forms' && opts?.method === 'POST') return { id: 9 };
+      return [];
+    });
+
+    render(<FormsManagePage initialTab="create" />);
+
+    fireEvent.change(screen.getByLabelText(/Title \*/i), {
+      target: { value: "choose Birchwood's mascot" },
+    });
+    fireEvent.change(screen.getByLabelText(/Type/i), {
+      target: { value: 'poll' },
+    });
+    const typeSelects = screen.getAllByRole('combobox');
+    fireEvent.change(typeSelects[1], { target: { value: 'radio' } });
+    fireEvent.change(screen.getByPlaceholderText(/Question \/ Field Label/i), {
+      target: { value: 'Favorite squirrel color?' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Enter one option per line/i), {
+      target: { value: 'red\ngray\nblack' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
+
+    await waitFor(() => {
+      const postCall = mockApi.mock.calls.find(([p, o]) => p === '/api/forms' && o?.method === 'POST');
+      expect(postCall).toBeTruthy();
+      const body = JSON.parse(postCall[1].body);
+      expect(body.fields).toHaveLength(1);
+      expect(body.fields[0].label).toBe('Favorite squirrel color?');
+      expect(body.fields[0].type).toBe('radio');
+      expect(body.fields[0].options).toEqual(['red', 'gray', 'black']);
+    });
+  });
+
+  it('allows editing an existing question and saving updated options', async () => {
+    const existing = {
+      id: 6,
+      title: "choose Birchwood's mascot",
+      slug: 'choose-birchwood-s-mascot',
+      form_kind: 'poll',
+      is_public: true,
+      submission_count: 0,
+      fields: [
+        {
+          key: 'favorite_squirrel',
+          section: 'Form Details',
+          label: 'Favorite squirrel?',
+          type: 'radio',
+          required: false,
+          options: ['red', 'gray'],
+        },
+      ],
+    };
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/forms' && !opts) return [existing];
+      if (path === '/api/forms/6' && opts?.method === 'PATCH') return existing;
+      return [];
+    });
+
+    render(<FormsManagePage />);
+    await waitFor(() => {
+      expect(screen.getByText("choose Birchwood's mascot")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const editButtons = screen.getAllByRole('button', { name: 'Edit' });
+    fireEvent.click(editButtons[0]);
+
+    const optionsArea = screen.getByPlaceholderText(/Enter one option per line/i);
+    expect(optionsArea.value).toBe('red\ngray');
+    fireEvent.change(optionsArea, { target: { value: 'red\ngray\nblack' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+
+    await waitFor(() => {
+      const patchCall = mockApi.mock.calls.find(([p, o]) => p === '/api/forms/6' && o?.method === 'PATCH');
+      expect(patchCall).toBeTruthy();
+      const body = JSON.parse(patchCall[1].body);
+      expect(body.fields).toHaveLength(1);
+      expect(body.fields[0].options).toEqual(['red', 'gray', 'black']);
+    });
+  });
+
+  it('warns and aborts save when options are entered without a question label', async () => {
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/forms' && !opts) return [];
+      return [];
+    });
+
+    render(<FormsManagePage initialTab="create" />);
+
+    fireEvent.change(screen.getByLabelText(/Title \*/i), {
+      target: { value: 'Mascot Poll' },
+    });
+    const typeSelects = screen.getAllByRole('combobox');
+    fireEvent.change(typeSelects[1], { target: { value: 'radio' } });
+    fireEvent.change(screen.getByPlaceholderText(/Enter one option per line/i), {
+      target: { value: 'red\ngray' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
+
+    expect(mockToast).toHaveBeenCalledWith(
+      'Please enter a Question / Field Label for your options before saving.',
+      'error',
+    );
+    const postCalls = mockApi.mock.calls.filter(([p, o]) => p === '/api/forms' && o?.method === 'POST');
+    expect(postCalls).toHaveLength(0);
+  });
+
+  it('persists dropdown (select) options on create', async () => {
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/forms' && !opts) return [];
+      if (path === '/api/forms' && opts?.method === 'POST') return { id: 10 };
+      return [];
+    });
+
+    render(<FormsManagePage initialTab="create" />);
+
+    fireEvent.change(screen.getByLabelText(/Title \*/i), {
+      target: { value: 'Squirrel Survey' },
+    });
+    const typeSelects = screen.getAllByRole('combobox');
+    fireEvent.change(typeSelects[1], { target: { value: 'select' } });
+    fireEvent.change(screen.getByPlaceholderText(/Question \/ Field Label/i), {
+      target: { value: 'Preferred Squirrel' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Enter one option per line/i), {
+      target: { value: 'Red\nGray\nFox' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
+
+    await waitFor(() => {
+      const postCall = mockApi.mock.calls.find(([p, o]) => p === '/api/forms' && o?.method === 'POST');
+      expect(postCall).toBeTruthy();
+      const body = JSON.parse(postCall[1].body);
+      expect(body.fields[0].type).toBe('select');
+      expect(body.fields[0].options).toEqual(['Red', 'Gray', 'Fox']);
     });
   });
 });
