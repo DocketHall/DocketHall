@@ -275,7 +275,7 @@ export default function IntegrationsPage({ user = null }) {
           >
             <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
-              <span>Enable &ldquo;Sign in with Microsoft 365&rdquo; on login screen</span>
+              <span>Enable &ldquo;Sign in with Microsoft&rdquo; on login screen</span>
             </label>
             <div className="field">
               <label htmlFor="o365-tid">Entra Tenant ID</label>
