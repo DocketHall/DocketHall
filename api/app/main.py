@@ -24,7 +24,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import ai_assistant, audit, auth, backup, branding, docs, integrations, my_account, notices, observability, payments, pdf_check, permits, rate_limit, registry, search, sla, storage, subscriptions, tenancy, updates, users
+from . import ai_assistant, audit, auth, backup, branding, docs, integrations, my_account, notices, observability, payments, pdf_check, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
 from . import agendas as agendas_mod
 from .db import open_pool, pool
 from .modules import register_builtin_modules
@@ -224,6 +224,7 @@ app.include_router(audit.router)
 app.include_router(users.router)
 app.include_router(branding.router)
 app.include_router(integrations.router)
+app.include_router(sso.router)
 app.include_router(sla.router)
 app.include_router(payments.router)
 app.include_router(pdf_check.router)

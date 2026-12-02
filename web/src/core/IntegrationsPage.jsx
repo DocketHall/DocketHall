@@ -52,13 +52,35 @@ export default function IntegrationsPage({ user = null }) {
   const [geminiBusy, setGeminiBusy] = useState(false);
   const [geminiMsg, setGeminiMsg] = useState({ text: '', isError: false });
 
+  // Optional Microsoft 365 / Entra ID SSO state
+  const [o365Cfg, setO365Cfg] = useState(null);
+  const [o365Enabled, setO365Enabled] = useState(false);
+  const [o365TenantId, setO365TenantId] = useState('');
+  const [o365ClientId, setO365ClientId] = useState('');
+  const [o365Secret, setO365Secret] = useState('');
+  const [o365Domains, setO365Domains] = useState('');
+  const [o365AutoProv, setO365AutoProv] = useState(false);
+  const [o365DefaultRole, setO365DefaultRole] = useState('non_admin_staff');
+  const [o365Busy, setO365Busy] = useState(false);
+  const [o365Msg, setO365Msg] = useState({ text: '', isError: false });
+
   const loadConfig = useCallback(async () => {
-    const [data, em, subs, ai] = await Promise.all([
+    const [data, em, subs, ai, o365] = await Promise.all([
       api('/api/integrations/google-cloud'),
       api('/api/integrations/email'),
       api('/api/subscriptions').catch(() => ({ topics: [], counts: {}, subscribers: [] })),
       api('/api/ai/status').catch(() => null),
+      api('/api/integrations/o365').catch(() => null),
     ]);
+    if (o365) {
+      setO365Cfg(o365);
+      setO365Enabled(Boolean(o365.enabled));
+      setO365TenantId(o365.tenant_id || '');
+      setO365ClientId(o365.client_id || '');
+      setO365Domains(o365.allowed_domains || '');
+      setO365AutoProv(Boolean(o365.auto_provision));
+      setO365DefaultRole(o365.default_role || 'non_admin_staff');
+    }
     setCfg(data);
     setProjectId(data.project_id || '');
     setEnabled(data.has_api_key ? Boolean(data.enabled) : true);
@@ -197,9 +219,121 @@ export default function IntegrationsPage({ user = null }) {
             <button type="button" className={`btn sm${tab === 'gemini' ? ' active' : ''}`} onClick={() => setTab('gemini')}>
               Gemini AI Assistant
             </button>
+            <button type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
+              Microsoft 365 SSO
+            </button>
           </>
         )}
       </div>
+
+      {tab === 'o365' && (
+        <div className="card">
+          <div className="between" style={{ marginBottom: '.75rem' }}>
+            <div>
+              <h2 style={{ margin: 0 }}>Microsoft 365 / Entra ID SSO (Optional)</h2>
+              <p className="muted" style={{ margin: '4px 0 0' }}>
+                Allow staff and council members to sign in with their municipal Microsoft 365 account via OpenID Connect.
+              </p>
+            </div>
+            <span className={`badge ${o365Cfg?.enabled ? 'active' : 'draft'}`}>
+              {o365Cfg?.enabled ? 'Enabled' : 'Optional / Off'}
+            </span>
+          </div>
+          {o365Cfg?.redirect_uri && (
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', marginBottom: '.9rem', fontSize: '.85rem' }}>
+              <strong>Azure Redirect URI:</strong> <code>{o365Cfg.redirect_uri}</code>
+            </div>
+          )}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setO365Busy(true);
+              setO365Msg({ text: '', isError: false });
+              try {
+                const updated = await api('/api/integrations/o365', {
+                  method: 'PUT',
+                  body: JSON.stringify({
+                    enabled: o365Enabled,
+                    tenant_id: o365TenantId.trim(),
+                    client_id: o365ClientId.trim(),
+                    client_secret: o365Secret.trim(),
+                    allowed_domains: o365Domains.trim(),
+                    auto_provision: o365AutoProv,
+                    default_role: o365DefaultRole,
+                  }),
+                });
+                setO365Cfg(updated);
+                setO365Secret('');
+                setO365Msg({ text: 'Microsoft 365 SSO settings saved.', isError: false });
+              } catch (err) {
+                setO365Msg({ text: err.message || 'Failed to save Microsoft 365 SSO settings', isError: true });
+              } finally {
+                setO365Busy(false);
+              }
+            }}
+            style={{ display: 'grid', gap: '.75rem', maxWidth: 560 }}
+          >
+            <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
+              <span>Enable &ldquo;Sign in with Microsoft 365&rdquo; on login screen</span>
+            </label>
+            <div className="field">
+              <label htmlFor="o365-tid">Entra Tenant ID</label>
+              <input id="o365-tid" placeholder="e.g. 00000000-0000-0000-0000-000000000000" value={o365TenantId} onChange={(e) => setO365TenantId(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="o365-cid">Application (Client) ID</label>
+              <input id="o365-cid" placeholder="e.g. 11111111-1111-1111-1111-111111111111" value={o365ClientId} onChange={(e) => setO365ClientId(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="o365-sec">{o365Cfg?.has_client_secret ? 'Replace Client Secret (leave blank to keep current)' : 'Client Secret'}</label>
+              <input id="o365-sec" type="password" autoComplete="off" value={o365Secret} onChange={(e) => setO365Secret(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="o365-dom">Allowed Email Domains (comma-separated, optional)</label>
+              <input id="o365-dom" placeholder="e.g. cityofmillbrook.gov" value={o365Domains} onChange={(e) => setO365Domains(e.target.value)} />
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={o365AutoProv} onChange={(e) => setO365AutoProv(e.target.checked)} />
+              <span>Auto-provision new accounts for verified domain logins</span>
+            </label>
+            {o365AutoProv && (
+              <div className="field">
+                <label htmlFor="o365-role">Default Role for Auto-Provisioned Users</label>
+                <select id="o365-role" value={o365DefaultRole} onChange={(e) => setO365DefaultRole(e.target.value)}>
+                  <option value="non_admin_staff">Non-Administrative Staff</option>
+                  <option value="admin_staff">Administrative Staff</option>
+                  <option value="council_member">Council Member</option>
+                  <option value="read_only">Read-Only</option>
+                  <option value="applicant">Applicant / Resident</option>
+                </select>
+              </div>
+            )}
+            <div className="actions">
+              <button type="submit" className="btn primary" disabled={o365Busy}>{o365Busy ? 'Saving…' : 'Save Microsoft 365 SSO'}</button>
+              {o365Cfg?.has_client_secret && (
+                <button
+                  type="button"
+                  className="btn danger"
+                  disabled={o365Busy}
+                  onClick={async () => {
+                    await api('/api/integrations/o365', { method: 'DELETE' });
+                    setO365Enabled(false);
+                    setO365TenantId('');
+                    setO365ClientId('');
+                    setO365Secret('');
+                    setO365Msg({ text: 'Microsoft 365 SSO configuration removed.', isError: false });
+                    await loadConfig();
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+              {o365Msg.text && <span className={o365Msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{o365Msg.text}</span>}
+            </div>
+          </form>
+        </div>
+      )}
 
       {tab === 'gemini' && (
       <div className="card">
