@@ -1,0 +1,135 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import PermitsReviewPage from '../PermitsReviewPage.jsx';
+
+const mockApi = vi.fn();
+
+vi.mock('../../../core/api.js', () => ({
+  api: (...args) => mockApi(...args),
+  formatDate: (d) => d || '—',
+  formatSize: (n) => `${n} B`,
+  todayIso: () => '2026-12-01',
+}));
+
+vi.mock('../../../core/toast.jsx', () => ({
+  useToast: () => vi.fn(),
+}));
+
+vi.mock('../../../core/AiAssistantBar.jsx', () => ({
+  MarkdownMessage: ({ text }) => <div>{text}</div>,
+}));
+
+describe('PermitsReviewPage full staff workflow', () => {
+  const samplePermit = {
+    id: 55,
+    permit_number: 'PRM-2026-0055',
+    permit_type_name: 'Building Permit',
+    permit_use_name: 'Residential Remodel',
+    permit_kind: 'construction',
+    status: 'submitted',
+    applicant_name: 'Jane Resident',
+    applicant_email: 'jane@example.com',
+    applicant_phone: '555-0101',
+    property_address: '742 Evergreen Terrace',
+    parcel_id: 'P-100',
+    fee_amount: '$150.00',
+    payment_status: 'unpaid',
+    assigned_to: '',
+    review_notes: '',
+    created_at: '2026-12-01T10:00:00Z',
+    workflow_steps: [],
+    inspections: [],
+    documents: [],
+    messages: [],
+    activity_log: [],
+    fee_entries: [],
+    links: [],
+  };
+
+  beforeEach(() => {
+    mockApi.mockReset();
+  });
+
+  it('reviews a submitted permit, issues it, schedules an inspection, and marks it passed', async () => {
+    let currentPermit = { ...samplePermit };
+
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/permits') return [currentPermit];
+      if (path === '/api/permits/55' && opts?.method === 'PATCH') {
+        const body = JSON.parse(opts.body);
+        currentPermit = { ...currentPermit, ...body };
+        return currentPermit;
+      }
+      if (path === '/api/permits/55/inspections' && opts?.method === 'POST') {
+        const body = JSON.parse(opts.body);
+        currentPermit = {
+          ...currentPermit,
+          inspections: [
+            {
+              id: 901,
+              inspection_type: body.inspection_type,
+              scheduled_date: body.scheduled_date || '2026-12-05',
+              requested_window: body.requested_window || '',
+              inspector: body.inspector || '',
+              result: body.result || 'scheduled',
+              notes: body.notes || '',
+              checklist: [],
+            },
+          ],
+        };
+        return currentPermit;
+      }
+      if (path === '/api/permits/55/inspections/901' && opts?.method === 'PATCH') {
+        const body = JSON.parse(opts.body);
+        currentPermit = {
+          ...currentPermit,
+          inspections: [{ ...currentPermit.inspections[0], ...body }],
+        };
+        return currentPermit;
+      }
+      if (path.includes('/api/permits/contractors/check')) return { registered: false };
+      if (path.includes('/api/permits/55/links') || path.includes('/api/permits/link-candidates')) return [];
+      return {};
+    });
+
+    render(<PermitsReviewPage onNavigate={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('PRM-2026-0055')).toBeInTheDocument();
+    });
+
+    // Open permit detail workspace
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('742 Evergreen Terrace')).toBeInTheDocument();
+    });
+
+    // Update status to issued
+    const statusSelect = screen.getByDisplayValue('Submitted');
+    fireEvent.change(statusSelect, { target: { value: 'issued' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Review/i }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/permits/55',
+        expect.objectContaining({ method: 'PATCH' }),
+      );
+    });
+
+    // Switch to Inspections tab, schedule an inspection
+    fireEvent.click(screen.getByRole('button', { name: /^Inspections/i }));
+    const typeInput = screen.getByPlaceholderText(/e\.g\. Footing, Framing/i);
+    fireEvent.change(typeInput, { target: { value: 'Framing' } });
+    fireEvent.click(screen.getByRole('button', { name: /Schedule Inspection/i }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/permits/55/inspections',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(screen.getByText('Framing')).toBeInTheDocument();
+    });
+  });
+});

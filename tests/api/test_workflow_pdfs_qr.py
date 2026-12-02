@@ -184,6 +184,55 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     assert assembled.content != sample_pdf
 
 
+def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
+    """Uploading an existing minutes PDF serves it directly until reverted."""
+    created = admin_client.post(
+        "/api/agendas",
+        json={"title": "Standalone Upload Minutes", "body": "City Council", "meeting_date": "2026-08-02"},
+    )
+    assert created.status_code == 201
+    aid = created.json()["id"]
+    admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+
+    bad = admin_client.post(
+        f"/api/agendas/{aid}/minutes-pdf",
+        files={"file": ("not_a_pdf.txt", b"hello world", "text/plain")},
+    )
+    assert bad.status_code == 400
+
+    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    up = admin_client.post(
+        f"/api/agendas/{aid}/minutes-pdf",
+        files={"file": ("approved_council_minutes.pdf", sample_pdf, "application/pdf")},
+    )
+    assert up.status_code == 200
+    assert up.json()["has_uploaded_minutes"] is True
+    assert up.json()["uploaded_minutes_name"] == "approved_council_minutes.pdf"
+
+    detail = admin_client.get(f"/api/agendas/{aid}")
+    assert detail.status_code == 200
+    assert detail.json()["has_uploaded_minutes"] is True
+    assert detail.json()["uploaded_minutes_name"] == "approved_council_minutes.pdf"
+
+    # Both staff and public minutes.pdf return the exact uploaded PDF bytes
+    staff_pdf = admin_client.get(f"/api/agendas/{aid}/minutes.pdf")
+    assert staff_pdf.status_code == 200
+    assert staff_pdf.content == sample_pdf
+
+    pub_pdf = anon_client.get(f"/api/agendas/public/{aid}/minutes.pdf")
+    assert pub_pdf.status_code == 200
+    assert pub_pdf.content == sample_pdf
+
+    # Reverting restores generated minutes PDF
+    rev = admin_client.delete(f"/api/agendas/{aid}/minutes-pdf")
+    assert rev.status_code == 200
+    assert rev.json()["has_uploaded_minutes"] is False
+    generated = admin_client.get(f"/api/agendas/{aid}/minutes.pdf")
+    assert generated.status_code == 200
+    assert generated.content[:4] == b"%PDF"
+    assert generated.content != sample_pdf
+
+
 def test_archive_agenda_item_to_records(admin_client, anon_client):
     """Archiving an agenda item copies the record and its attached PDFs into Public Records."""
     ag = admin_client.post(

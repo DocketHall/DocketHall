@@ -213,6 +213,30 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
     );
   }
 
+  const handleStandalonePdfUpload = async (kind, file) => {
+    if (!file) return;
+    const isMinutes = kind === 'minutes';
+    const endpoint = isMinutes ? `/api/agendas/${agenda.id}/minutes-pdf` : `/api/agendas/${agenda.id}/packet-pdf`;
+    const label = isMinutes ? 'minutes' : 'agenda';
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: fd,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Upload failed');
+      }
+      setSaveMsg({ text: `Uploaded standalone ${label} PDF (${file.name}).`, isError: false });
+      await loadAll();
+    } catch (err) {
+      setSaveMsg({ text: err.message || 'Upload failed', isError: true });
+    }
+  };
+
   const activeTab = (tab === 'contents' || tab === 'live' || tab === 'minutes') ? tab : 'edit';
   const setTab = (nextTab) => {
     const suffix = nextTab === 'edit' ? '' : `/${nextTab}`;
@@ -334,7 +358,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm" />
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm" />
                 <label className="btn sm" style={{ cursor: 'pointer', margin: 0, justifyContent: 'flex-start', textAlign: 'left' }}>
-                  {agenda.has_uploaded_packet ? 'Replace Uploaded PDF' : 'Upload Existing PDF'}
+                  {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
                   <input
                     type="file"
                     accept=".pdf,application/pdf"
@@ -343,24 +367,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                       const file = e.target.files?.[0];
                       e.target.value = '';
                       setMoreOpen(false);
-                      if (!file) return;
-                      const fd = new FormData();
-                      fd.append('file', file);
-                      try {
-                        const res = await fetch(`/api/agendas/${agenda.id}/packet-pdf`, {
-                          method: 'POST',
-                          credentials: 'same-origin',
-                          body: fd,
-                        });
-                        if (!res.ok) {
-                          const err = await res.json().catch(() => ({}));
-                          throw new Error(err.detail || 'Upload failed');
-                        }
-                        setSaveMsg({ text: `Uploaded standalone agenda PDF (${file.name}).`, isError: false });
-                        await loadAll();
-                      } catch (err) {
-                        setSaveMsg({ text: err.message || 'Upload failed', isError: true });
-                      }
+                      await handleStandalonePdfUpload('packet', file);
                     }}
                   />
                 </label>
@@ -371,13 +378,43 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                     style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                     onClick={async () => {
                       setMoreOpen(false);
-                      if (!confirm('Remove the uploaded PDF and revert to assembled packet generation?')) return;
+                      if (!confirm('Remove the uploaded agenda PDF and revert to assembled packet generation?')) return;
                       await api(`/api/agendas/${agenda.id}/packet-pdf`, { method: 'DELETE' });
                       setSaveMsg({ text: 'Reverted to assembled agenda packet.', isError: false });
                       await loadAll();
                     }}
                   >
-                    Revert to Assembled ({agenda.uploaded_packet_name || 'PDF'})
+                    Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
+                  </button>
+                )}
+                <label className="btn sm" style={{ cursor: 'pointer', margin: 0, justifyContent: 'flex-start', textAlign: 'left' }}>
+                  {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    style={{ display: 'none' }}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      setMoreOpen(false);
+                      await handleStandalonePdfUpload('minutes', file);
+                    }}
+                  />
+                </label>
+                {agenda.has_uploaded_minutes && (
+                  <button
+                    type="button"
+                    className="btn sm danger"
+                    style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                    onClick={async () => {
+                      setMoreOpen(false);
+                      if (!confirm('Remove the uploaded minutes PDF and revert to generated minutes?')) return;
+                      await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
+                      setSaveMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
+                      await loadAll();
+                    }}
+                  >
+                    Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
                   </button>
                 )}
                 <div style={{ borderTop: '1px solid #e2e8f0', margin: '.2rem 0' }} />
@@ -616,7 +653,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
         />
       )}
       {activeTab === 'minutes' && (
-        <AgendaMinutesTab agenda={agenda} onAgendaUpdated={(updated) => applyAgendaState(updated)} />
+        <AgendaMinutesTab agenda={agenda} onAgendaUpdated={(updated) => applyAgendaState(updated)} onReload={loadAll} />
       )}
 
       <AgendaCommentsPanel agendaId={agenda.id} />

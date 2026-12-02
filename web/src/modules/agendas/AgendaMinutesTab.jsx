@@ -211,7 +211,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
   );
 }
 
-export default function AgendaMinutesTab({ agenda, onAgendaUpdated }) {
+export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload }) {
   const [attendance, setAttendance] = useState(agenda.minutes_attendance || '');
   const [notes, setNotes] = useState(agenda.minutes_notes || '');
   const [minutesStatus, setMinutesStatus] = useState(agenda.minutes_status || 'draft');
@@ -219,6 +219,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated }) {
   const [ordinances, setOrdinances] = useState([]);
   const [showOrdinances, setShowOrdinances] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [uploadingMinutes, setUploadingMinutes] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
   useEffect(() => {
@@ -263,6 +264,55 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated }) {
     }
   }
 
+  async function handleUploadMinutesPdf(file) {
+    if (!file) return;
+    setUploadingMinutes(true);
+    setMsg({ text: '', isError: false });
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await fetch(`/api/agendas/${agenda.id}/minutes-pdf`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: fd,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Upload failed');
+      }
+      const data = await res.json();
+      if (onReload) {
+        await onReload();
+      } else {
+        onAgendaUpdated?.({ ...agenda, ...data });
+      }
+      setMsg({ text: `Uploaded pre-made minutes PDF (${file.name}).`, isError: false });
+    } catch (err) {
+      setMsg({ text: err.message || 'Upload failed', isError: true });
+    } finally {
+      setUploadingMinutes(false);
+    }
+  }
+
+  async function handleRevertMinutesPdf() {
+    if (!confirm('Remove the uploaded minutes PDF and revert to generated minutes?')) return;
+    setUploadingMinutes(true);
+    setMsg({ text: '', isError: false });
+    try {
+      const data = await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
+      if (onReload) {
+        await onReload();
+      } else {
+        onAgendaUpdated?.({ ...agenda, ...data });
+      }
+      setMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
+    } catch (err) {
+      setMsg({ text: err.message || 'Revert failed', isError: true });
+    } finally {
+      setUploadingMinutes(false);
+    }
+  }
+
   const handleMetaSave = async (e) => {
     e.preventDefault();
     setMsg({ text: '', isError: false });
@@ -300,9 +350,16 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated }) {
       <div className="card">
         <div className="between" style={{ marginBottom: '.6rem' }}>
           <h2 style={{ margin: 0 }}>Meeting Attendance &amp; Summary</h2>
-          <span className={`badge ${minutesStatus === 'approved' ? 'active' : 'draft'}`}>
-            {minutesStatus === 'approved' ? 'Approved Minutes' : 'Draft (PDF Watermarked)'}
-          </span>
+          <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            {agenda.has_uploaded_minutes && (
+              <span className="badge active" title={`Serving uploaded minutes PDF: ${agenda.uploaded_minutes_name || 'minutes.pdf'}`}>
+                Pre-Made Minutes PDF
+              </span>
+            )}
+            <span className={`badge ${minutesStatus === 'approved' ? 'active' : 'draft'}`}>
+              {minutesStatus === 'approved' ? 'Approved Minutes' : 'Draft (PDF Watermarked)'}
+            </span>
+          </div>
         </div>
         <form onSubmit={handleMetaSave}>
           <div className="field" style={{ marginBottom: '.65rem', maxWidth: 360 }}>
@@ -328,6 +385,30 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated }) {
             <button type="button" className="btn sm" onClick={toggleOrdinances}>
               {showOrdinances ? 'Hide Ordinance History' : 'Ordinance Passage History'}
             </button>
+            <label className="btn sm" style={{ cursor: uploadingMinutes ? 'wait' : 'pointer', margin: 0 }}>
+              {uploadingMinutes ? 'Uploading…' : (agenda.has_uploaded_minutes ? 'Replace Pre-Made Minutes PDF' : 'Upload Pre-Made Minutes PDF')}
+              <input
+                type="file"
+                accept=".pdf,application/pdf"
+                style={{ display: 'none' }}
+                disabled={uploadingMinutes}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  await handleUploadMinutesPdf(file);
+                }}
+              />
+            </label>
+            {agenda.has_uploaded_minutes && (
+              <button
+                type="button"
+                className="btn sm danger"
+                disabled={uploadingMinutes}
+                onClick={handleRevertMinutesPdf}
+              >
+                Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
+              </button>
+            )}
             {msg.text && <span className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{msg.text}</span>}
           </div>
         </form>

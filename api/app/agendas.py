@@ -99,6 +99,8 @@ ALTER TABLE agendas ADD COLUMN IF NOT EXISTS minutes_status TEXT NOT NULL DEFAUL
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS amended_at TIMESTAMPTZ;
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_key TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_name TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS agenda_items (
     id                  BIGSERIAL PRIMARY KEY,
     agenda_id           BIGINT REFERENCES agendas(id) ON DELETE CASCADE,
@@ -626,7 +628,8 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "SELECT id, title, body, meeting_date, meeting_time, status, finalized_at, "
         "       created_at, updated_at, minutes_attendance, minutes_notes, "
         "       media_url, media_type, minutes_status, amended_at, "
-        "       uploaded_packet_key, uploaded_packet_name "
+        "       uploaded_packet_key, uploaded_packet_name, "
+        "       uploaded_minutes_key, uploaded_minutes_name "
         "FROM agendas WHERE id = %s",
         (agenda_id,),
     ).fetchone()
@@ -730,6 +733,9 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "has_uploaded_packet": bool(row[15]),
         "uploaded_packet_key": row[15] or "",
         "uploaded_packet_name": row[16] or "",
+        "has_uploaded_minutes": bool(row[17]),
+        "uploaded_minutes_key": row[17] or "",
+        "uploaded_minutes_name": row[18] or "",
         "items": items,
         "activity_log": [
             {
@@ -4104,13 +4110,17 @@ def _build_minutes_response(agenda: dict, prefs: dict, agenda_id: int, download:
             obj.close()
             obj.release_conn()
 
-    pdf_bytes = build_minutes_pdf(
-        agenda,
-        fetch_doc,
-        include_page_numbers=prefs["include_page_numbers"],
-        preferences=prefs,
-        watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
-    )
+    uploaded_key = (agenda.get("uploaded_minutes_key") or "").strip()
+    if uploaded_key:
+        pdf_bytes = fetch_doc(uploaded_key)
+    else:
+        pdf_bytes = build_minutes_pdf(
+            agenda,
+            fetch_doc,
+            include_page_numbers=prefs["include_page_numbers"],
+            preferences=prefs,
+            watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
+        )
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     disp = "attachment" if download else "inline"
     return Response(
@@ -4120,13 +4130,42 @@ def _build_minutes_response(agenda: dict, prefs: dict, agenda_id: int, download:
     )
 
 
-@router.post("/{agenda_id}/packet-pdf")
-def upload_existing_agenda_packet_pdf(
+_STANDALONE_PDF_KINDS = {
+    "packet": {
+        "key_col": "uploaded_packet_key",
+        "name_col": "uploaded_packet_name",
+        "has_field": "has_uploaded_packet",
+        "name_field": "uploaded_packet_name",
+        "default_filename": "agenda_packet.pdf",
+        "key_prefix": "uploaded_packet",
+        "upload_event": "packet_uploaded",
+        "upload_label": "agenda",
+        "revert_event": "packet_reverted",
+        "revert_note": "Reverted to assembled agenda packet",
+    },
+    "minutes": {
+        "key_col": "uploaded_minutes_key",
+        "name_col": "uploaded_minutes_name",
+        "has_field": "has_uploaded_minutes",
+        "name_field": "uploaded_minutes_name",
+        "default_filename": "agenda_minutes.pdf",
+        "key_prefix": "uploaded_minutes",
+        "upload_event": "minutes_uploaded",
+        "upload_label": "minutes",
+        "revert_event": "minutes_reverted",
+        "revert_note": "Reverted to generated minutes PDF",
+    },
+}
+
+
+def _upload_standalone_agenda_pdf(
     agenda_id: int,
-    file: UploadFile = File(...),
-    user: dict = Depends(get_staff_user),
-):
-    """Upload a single pre-built agenda PDF to serve directly without assembling items."""
+    file: UploadFile,
+    user: dict,
+    kind: Literal["packet", "minutes"],
+) -> dict:
+    """Validate, store, and attach a pre-built standalone PDF (packet or minutes) to an agenda."""
+    cfg = _STANDALONE_PDF_KINDS[kind]
     raw = file.file.read(100 * 1024 * 1024 + 1)
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded PDF is empty")
@@ -4135,16 +4174,20 @@ def upload_existing_agenda_packet_pdf(
     if not raw.lstrip().startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
 
-    orig_name = _SAFE_NAME_RE.sub("_", os.path.basename(file.filename or "agenda_packet.pdf")).strip("._") or "agenda_packet.pdf"
+    default_name = cfg["default_filename"]
+    orig_name = _SAFE_NAME_RE.sub("_", os.path.basename(file.filename or default_name)).strip("._") or default_name
     if not orig_name.lower().endswith(".pdf"):
         orig_name = f"{orig_name}.pdf"
 
-    new_key = tenant_object_key(f"agendas/{agenda_id}/uploaded_packet_{uuid.uuid4().hex[:10]}.pdf")
+    new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
     _storage().put_object(_bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
 
+    key_col = cfg["key_col"]
+    name_col = cfg["name_col"]
+    note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
     old_key = ""
     with pool.connection() as conn:
-        row = conn.execute("SELECT uploaded_packet_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+        row = conn.execute(f"SELECT {key_col} FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
         if not row:
             try:
                 _storage().remove_object(_bucket(), new_key)
@@ -4153,18 +4196,58 @@ def upload_existing_agenda_packet_pdf(
             raise HTTPException(status_code=404, detail="Agenda not found")
         old_key = row[0] or ""
         conn.execute(
-            "UPDATE agendas SET uploaded_packet_key = %s, uploaded_packet_name = %s, updated_at = now() WHERE id = %s",
+            f"UPDATE agendas SET {key_col} = %s, {name_col} = %s, updated_at = now() WHERE id = %s",
             (new_key, orig_name, agenda_id),
         )
-        _log_agenda_event(conn, agenda_id, "packet_uploaded", user["username"], f"Uploaded standalone agenda PDF '{orig_name}'")
+        _log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
     if old_key and old_key != new_key:
         try:
             _storage().remove_object(_bucket(), old_key)
         except Exception:
             pass
-    record_audit(user["username"], "agenda.packet_uploaded", "agendas", agenda_id, f"Uploaded standalone agenda PDF '{orig_name}'")
-    return {"has_uploaded_packet": True, "uploaded_packet_name": orig_name}
+    record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
+    return {cfg["has_field"]: True, cfg["name_field"]: orig_name}
+
+
+def _clear_standalone_agenda_pdf(
+    agenda_id: int,
+    user: dict,
+    kind: Literal["packet", "minutes"],
+) -> dict:
+    """Remove a standalone uploaded PDF (packet or minutes) and revert to generated output."""
+    cfg = _STANDALONE_PDF_KINDS[kind]
+    key_col = cfg["key_col"]
+    name_col = cfg["name_col"]
+    with pool.connection() as conn:
+        row = conn.execute(f"SELECT {key_col} FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        old_key = row[0] or ""
+        conn.execute(
+            f"UPDATE agendas SET {key_col} = '', {name_col} = '', updated_at = now() WHERE id = %s",
+            (agenda_id,),
+        )
+        if old_key:
+            _log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
+
+    if old_key:
+        try:
+            _storage().remove_object(_bucket(), old_key)
+        except Exception:
+            pass
+    record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
+    return {cfg["has_field"]: False, cfg["name_field"]: ""}
+
+
+@router.post("/{agenda_id}/packet-pdf")
+def upload_existing_agenda_packet_pdf(
+    agenda_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(get_staff_user),
+):
+    """Upload a single pre-built agenda PDF to serve directly without assembling items."""
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet")
 
 
 @router.delete("/{agenda_id}/packet-pdf")
@@ -4173,25 +4256,26 @@ def clear_uploaded_agenda_packet_pdf(
     user: dict = Depends(get_staff_user),
 ):
     """Remove the standalone uploaded packet PDF and revert to assembled packet generation."""
-    with pool.connection() as conn:
-        row = conn.execute("SELECT uploaded_packet_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Agenda not found")
-        old_key = row[0] or ""
-        conn.execute(
-            "UPDATE agendas SET uploaded_packet_key = '', uploaded_packet_name = '', updated_at = now() WHERE id = %s",
-            (agenda_id,),
-        )
-        if old_key:
-            _log_agenda_event(conn, agenda_id, "packet_reverted", user["username"], "Reverted to assembled agenda packet")
+    return _clear_standalone_agenda_pdf(agenda_id, user, "packet")
 
-    if old_key:
-        try:
-            _storage().remove_object(_bucket(), old_key)
-        except Exception:
-            pass
-    record_audit(user["username"], "agenda.packet_reverted", "agendas", agenda_id, "Reverted to assembled agenda packet")
-    return {"has_uploaded_packet": False, "uploaded_packet_name": ""}
+
+@router.post("/{agenda_id}/minutes-pdf")
+def upload_existing_minutes_pdf(
+    agenda_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(get_staff_user),
+):
+    """Upload a single pre-built minutes PDF to serve directly instead of generating minutes."""
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes")
+
+
+@router.delete("/{agenda_id}/minutes-pdf")
+def clear_uploaded_minutes_pdf(
+    agenda_id: int,
+    user: dict = Depends(get_staff_user),
+):
+    """Remove the standalone uploaded minutes PDF and revert to generated minutes PDF."""
+    return _clear_standalone_agenda_pdf(agenda_id, user, "minutes")
 
 
 @router.get("/public/{agenda_id}/packet.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
