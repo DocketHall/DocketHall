@@ -644,7 +644,8 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
         user = current_user(request)
         if not user or not has_permission(user, "blog.manage"):
             raise HTTPException(status_code=404, detail="Image not found")
-    resp = _storage().get_object(_bucket(), key)
+    from .storage import get_object_or_404
+    resp = get_object_or_404(_bucket(), key, detail="Image not found in storage")
     try:
         data = resp.read()
     finally:

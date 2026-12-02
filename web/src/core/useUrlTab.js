@@ -34,11 +34,12 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
   }, [resolveTab]);
 
   const setTab = useCallback(
-    (next) => {
+    (next, { skipUrl = false } = {}) => {
       if (!validTabs.includes(next)) return;
       setTabState(next);
       if (
-        typeof history !== 'undefined'
+        !skipUrl
+        && typeof history !== 'undefined'
         && typeof location !== 'undefined'
         && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
       ) {
@@ -52,4 +53,56 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
   );
 
   return [tab, setTab];
+}
+
+/**
+ * Sync an item-detail selection ID with `/app/<baseSection>/<id>` URLs
+ * so opening/closing a record updates the browser URL and supports reload/Back.
+ */
+export function useUrlItemId(baseSection, initialId = null) {
+  const resolveId = useCallback(() => {
+    if (initialId !== null && initialId !== undefined && initialId !== '') {
+      const n = Number(initialId);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    if (typeof location !== 'undefined') {
+      const m = location.pathname.match(new RegExp(`^/app/${baseSection}/(\\d+)(?:/|$)`));
+      if (m) return Number(m[1]);
+    }
+    return null;
+  }, [baseSection, initialId]);
+
+  const [selectedId, setSelectedIdState] = useState(resolveId);
+
+  useEffect(() => {
+    setSelectedIdState(resolveId());
+  }, [resolveId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onPop = () => setSelectedIdState(resolveId());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [resolveId]);
+
+  const setSelectedId = useCallback(
+    (nextId, { skipUrl = false } = {}) => {
+      const clean = nextId ? Number(nextId) : null;
+      setSelectedIdState(clean);
+      if (
+        !skipUrl
+        && typeof history !== 'undefined'
+        && typeof location !== 'undefined'
+        && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
+      ) {
+        const target = clean ? `/app/${baseSection}/${clean}` : `/app/${baseSection}`;
+        if (location.pathname !== target) {
+          history.pushState(null, '', target);
+        }
+      }
+    },
+    [baseSection],
+  );
+
+  return [selectedId, setSelectedId];
 }

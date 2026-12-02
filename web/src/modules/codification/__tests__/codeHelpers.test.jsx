@@ -28,4 +28,35 @@ describe('StructuredCodeBody table rendering', () => {
     expect(screen.getByText('Fences and Landscaping Barriers')).toBeInTheDocument();
     expect(screen.getByText('30 ft.')).toBeInTheDocument();
   });
+
+  it('nests a./b. under 1./2. and (1)/(i) under (a)', () => {
+    const birchwood = [
+      '1. Limitation on number.',
+      '',
+      '2. Enforcement.',
+      '',
+      'a. Misdemeanor penalty.',
+      '',
+      'i. First offense.',
+      '',
+      '3. Exceptions.',
+    ].join('\n');
+    const blocks = parseStructuredCodeBody(birchwood).filter((b) => b.type === 'clause');
+    expect(blocks.map((b) => [b.marker, b.level])).toEqual([
+      ['1.', 1],
+      ['2.', 1],
+      ['a.', 2],
+      ['i.', 3],
+      ['3.', 1],
+    ]);
+
+    const paren = ['(a) General.', '', '(1) Sub-item.', '', '(i) Detail.', '', '(b) Next.'].join('\n');
+    const pBlocks = parseStructuredCodeBody(paren).filter((b) => b.type === 'clause');
+    expect(pBlocks.map((b) => [b.marker, b.level])).toEqual([
+      ['(a)', 1],
+      ['(1)', 2],
+      ['(i)', 3],
+      ['(b)', 1],
+    ]);
+  });
 });

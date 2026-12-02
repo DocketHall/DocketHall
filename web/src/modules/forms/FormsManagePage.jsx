@@ -32,6 +32,7 @@ const EMPTY_FORM = {
   closes_at: '',
   is_public: true,
   sort_order: 0,
+  forward_emails: '',
   fields: [],
 };
 
@@ -43,7 +44,7 @@ const FORM_NOTIFICATION_EVENTS = [
   },
 ];
 
-export default function FormsManagePage({ initialTab = '' }) {
+export default function FormsManagePage({ initialTab = '', initialFormId = null, initialView = '' }) {
   const [forms, setForms] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [tab, setTab] = useUrlTab('forms-manage', FORM_TABS, 'list', initialTab);
@@ -71,15 +72,63 @@ export default function FormsManagePage({ initialTab = '' }) {
     loadForms().catch((e) => showToast(e.message, 'error'));
   }, [loadForms, showToast]);
 
-  const loadSubmissions = async (frm) => {
+  const populateEditDraft = useCallback((frm) => {
+    setEditingId(frm.id);
+    setFormDraft({
+      title: frm.title || '',
+      form_kind: frm.form_kind || 'form',
+      description: frm.description || '',
+      allow_anonymous: Boolean(frm.allow_anonymous),
+      show_poll_results: Boolean(frm.show_poll_results),
+      closes_at: frm.closes_at || '',
+      is_public: Boolean(frm.is_public),
+      sort_order: frm.sort_order || 0,
+      forward_emails: frm.forward_emails || '',
+      fields: Array.isArray(frm.fields) ? frm.fields : [],
+    });
+  }, []);
+
+  const loadSubmissions = useCallback(async (frm, pushUrl = true) => {
     setSelectedForm(frm);
+    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+      const target = `/app/forms-manage/${frm.id}/submissions`;
+      if (location.pathname !== target) history.pushState(null, '', target);
+    }
     try {
       const rows = await api(`/api/forms/${frm.id}/submissions`);
       setSubmissions(Array.isArray(rows) ? rows : []);
     } catch (err) {
       showToast(err.message, 'error');
     }
-  };
+  }, [showToast]);
+
+  const syncFromUrl = useCallback(() => {
+    if (typeof location === 'undefined' || forms.length === 0) return;
+    const subMatch = location.pathname.match(/^\/app\/forms-manage\/(\d+)\/submissions$/);
+    const idMatch = location.pathname.match(/^\/app\/forms-manage\/(\d+)$/);
+    const targetId = subMatch ? Number(subMatch[1]) : (idMatch ? Number(idMatch[1]) : initialFormId);
+    const view = subMatch ? 'submissions' : initialView;
+    if (!targetId) return;
+    const frm = forms.find((f) => f.id === targetId);
+    if (!frm) return;
+    if (view === 'submissions') {
+      loadSubmissions(frm, false);
+    } else if (editingId !== frm.id) {
+      populateEditDraft(frm);
+      setTab('create', { skipUrl: true });
+    }
+  }, [editingId, forms, initialFormId, initialView, loadSubmissions, populateEditDraft]);
+
+  useEffect(() => {
+    syncFromUrl();
+  }, [syncFromUrl]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onPop = () => syncFromUrl();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [syncFromUrl]);
 
   const addDraftField = () => {
     if (!fLabel.trim()) return;
@@ -111,6 +160,7 @@ export default function FormsManagePage({ initialTab = '' }) {
         description: formDraft.description.trim(),
         closes_at: formDraft.closes_at || '',
         sort_order: Number(formDraft.sort_order) || 0,
+        forward_emails: (formDraft.forward_emails || '').trim(),
       };
       if (editingId) {
         await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
@@ -138,10 +188,20 @@ export default function FormsManagePage({ initialTab = '' }) {
       </div>
 
       <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
+        <button type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
           Forms &amp; Polls ({forms.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+        <button
+          type="button"
+          className={`btn sm${tab === 'create' ? ' active' : ''}`}
+          onClick={() => {
+            if (editingId) {
+              setEditingId(null);
+              setFormDraft({ ...EMPTY_FORM });
+            }
+            setTab('create');
+          }}
+        >
           {editingId ? 'Edit Form / Poll' : '+ Create Form / Poll'}
         </button>
         <button type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
@@ -174,6 +234,16 @@ export default function FormsManagePage({ initialTab = '' }) {
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="frm-desc">Description / Instructions</label>
             <input id="frm-desc" value={formDraft.description} onChange={(e) => setFormDraft((d) => ({ ...d, description: e.target.value }))} />
+          </div>
+
+          <div className="field" style={{ marginBottom: '.75rem' }}>
+            <label htmlFor="frm-forward">Forward Submissions To (optional, comma-separated email addresses)</label>
+            <input
+              id="frm-forward"
+              placeholder="e.g. planner@city.gov, engineer@city.gov"
+              value={formDraft.forward_emails || ''}
+              onChange={(e) => setFormDraft((d) => ({ ...d, forward_emails: e.target.value }))}
+            />
           </div>
 
           <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
@@ -290,19 +360,12 @@ export default function FormsManagePage({ initialTab = '' }) {
                       type="button"
                       className="btn sm"
                       onClick={() => {
-                        setEditingId(frm.id);
-                        setTab('create');
-                        setFormDraft({
-                          title: frm.title || '',
-                          form_kind: frm.form_kind || 'form',
-                          description: frm.description || '',
-                          allow_anonymous: Boolean(frm.allow_anonymous),
-                          show_poll_results: Boolean(frm.show_poll_results),
-                          closes_at: frm.closes_at || '',
-                          is_public: Boolean(frm.is_public),
-                          sort_order: frm.sort_order || 0,
-                          fields: Array.isArray(frm.fields) ? frm.fields : [],
-                        });
+                        populateEditDraft(frm);
+                        setTab('create', { skipUrl: true });
+                        if (typeof history !== 'undefined' && typeof location !== 'undefined') {
+                          const target = `/app/forms-manage/${frm.id}`;
+                          if (location.pathname !== target) history.pushState(null, '', target);
+                        }
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                     >
@@ -334,7 +397,18 @@ export default function FormsManagePage({ initialTab = '' }) {
             <h2 style={{ margin: 0 }}>Responses: {selectedForm.title} ({submissions.length})</h2>
             <div className="actions">
               <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV</a>
-              <button type="button" className="btn sm" onClick={() => setSelectedForm(null)}>Close</button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setSelectedForm(null);
+                  if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/forms-manage') {
+                    history.pushState(null, '', '/app/forms-manage');
+                  }
+                }}
+              >
+                Close
+              </button>
             </div>
           </div>
           {submissions.length === 0 ? (

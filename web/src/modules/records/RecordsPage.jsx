@@ -83,7 +83,7 @@ function ExpiryBadge({ flag }) {
   return null;
 }
 
-export default function RecordsPage({ me, initialTab = '' }) {
+export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const showToast = useToast();
   const canManage = hasPermission(me, 'records.manage');
 
@@ -158,8 +158,12 @@ export default function RecordsPage({ me, initialTab = '' }) {
       .catch(() => setFoiaItems([]));
   }, [tab]);
 
-  function openDetail(rec) {
+  const openDetail = useCallback((rec, pushUrl = true) => {
     setSelected(rec);
+    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+      const target = `/app/records-repo/${rec.id}`;
+      if (location.pathname !== target) history.pushState(null, '', target);
+    }
     setEditForm({
       doc_number: rec.doc_number || '',
       category: rec.category || 'Contract',
@@ -174,7 +178,16 @@ export default function RecordsPage({ me, initialTab = '' }) {
       is_public: Boolean(rec.is_public),
       auto_unpublish_on_expire: Boolean(rec.auto_unpublish_on_expire),
     });
-  }
+  }, []);
+
+  useEffect(() => {
+    if (typeof location === 'undefined' || items.length === 0) return;
+    const m = location.pathname.match(/^\/app\/records-repo\/(\d+)$/);
+    const targetId = m ? Number(m[1]) : initialId;
+    if (!targetId || selected?.id === targetId) return;
+    const found = items.find((r) => r.id === targetId);
+    if (found) openDetail(found, false);
+  }, [initialId, items, openDetail, selected?.id]);
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -722,6 +735,9 @@ export default function RecordsPage({ me, initialTab = '' }) {
                 onClick={() => {
                   setSelected(null);
                   setEditForm(null);
+                  if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/records-repo') {
+                    history.pushState(null, '', '/app/records-repo');
+                  }
                 }}
               >
                 Close

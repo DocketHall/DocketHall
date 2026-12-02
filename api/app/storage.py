@@ -271,3 +271,22 @@ def get_storage_client():
                 secure=secure,
             )
     return _storage_client
+
+
+def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File not found in storage"):
+    """Fetch an object from storage or raise HTTP 404 if the key is missing."""
+    from fastapi import HTTPException
+
+    try:
+        return get_storage_client().get_object(bucket_name, object_name)
+    except Exception as exc:
+        resp = getattr(exc, "response", None)
+        err_code = ((resp or {}).get("Error") or {}).get("Code") if isinstance(resp, dict) else ""
+        if (
+            isinstance(exc, FileNotFoundError)
+            or err_code in ("NoSuchKey", "404", "NotFound")
+            or "NoSuchKey" in type(exc).__name__
+            or "NoSuchKey" in str(exc)
+        ):
+            raise HTTPException(status_code=404, detail=detail) from exc
+        raise

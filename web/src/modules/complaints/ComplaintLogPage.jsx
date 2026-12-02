@@ -20,13 +20,21 @@ import { api, formatDate, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { COMPLAINT_STATUSES, StatusBadge } from './constants.jsx';
 
-export default function ComplaintLogPage() {
+export default function ComplaintLogPage({ initialId = null }) {
   const showToast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState(null);
+
+  const selectCase = useCallback((c, pushUrl = true) => {
+    setSelected(c);
+    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+      const target = c ? `/app/complaints-log/${c.id}` : '/app/complaints-log';
+      if (location.pathname !== target) history.pushState(null, '', target);
+    }
+  }, []);
 
   const loadLog = useCallback(async () => {
     setLoading(true);
@@ -49,6 +57,15 @@ export default function ComplaintLogPage() {
   useEffect(() => {
     loadLog();
   }, [loadLog]);
+
+  useEffect(() => {
+    if (typeof location === 'undefined' || items.length === 0) return;
+    const m = location.pathname.match(/^\/app\/complaints-log\/(\d+)$/);
+    const targetId = m ? Number(m[1]) : initialId;
+    if (!targetId || selected?.id === targetId) return;
+    const found = items.find((c) => c.id === targetId);
+    if (found) selectCase(found, false);
+  }, [initialId, items, selectCase, selected?.id]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -104,7 +121,7 @@ export default function ComplaintLogPage() {
                 {items.map((c) => (
                   <tr
                     key={c.id}
-                    onClick={() => setSelected(c)}
+                    onClick={() => selectCase(c)}
                     style={{
                       cursor: 'pointer',
                       borderBottom: '1px solid #f3f4f6',
@@ -112,7 +129,7 @@ export default function ComplaintLogPage() {
                     }}
                   >
                     <td style={{ padding: '8px 6px', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                      <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
+                      <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); selectCase(c); }}>
                         {c.complaint_number}
                       </button>
                     </td>
@@ -147,7 +164,7 @@ export default function ComplaintLogPage() {
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0 }}>{selected.complaint_number}</h3>
-              <button type="button" className="btn sm" onClick={() => setSelected(null)}>
+              <button type="button" className="btn sm" onClick={() => selectCase(null)}>
                 Close
               </button>
             </div>

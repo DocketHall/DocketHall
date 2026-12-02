@@ -26,6 +26,8 @@ const noticesModule = {
     {
       match: (hash) => {
         if (hash === 'notices-manage') return {};
+        const idm = hash.match(/^notices-manage\/(\d+)$/);
+        if (idm) return { initialTab: 'create', initialNoticeId: Number(idm[1]) };
         const m = hash.match(/^notices-manage\/([^/?#]+)$/);
         return m ? { initialTab: m[1] } : null;
       },

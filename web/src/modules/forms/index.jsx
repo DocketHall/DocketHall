@@ -26,6 +26,10 @@ const formsModule = {
     {
       match: (hash) => {
         if (hash === 'forms-manage') return {};
+        const sub = hash.match(/^forms-manage\/(\d+)\/(submissions)$/);
+        if (sub) return { initialTab: 'list', initialFormId: Number(sub[1]), initialView: sub[2] };
+        const idm = hash.match(/^forms-manage\/(\d+)$/);
+        if (idm) return { initialTab: 'create', initialFormId: Number(idm[1]) };
         const m = hash.match(/^forms-manage\/([^/?#]+)$/);
         return m ? { initialTab: m[1] } : null;
       },

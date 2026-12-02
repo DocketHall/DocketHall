@@ -45,7 +45,11 @@ const complaintsModule = {
       component: MyComplaintsPage,
     },
     {
-      match: (hash) => (hash === 'complaints-log' ? {} : null),
+      match: (hash) => {
+        if (hash === 'complaints-log') return {};
+        const num = hash.match(/^complaints-log\/(\d+)$/);
+        return num ? { initialId: Number(num[1]) } : null;
+      },
       permission: 'complaints.log',
       component: ComplaintLogPage,
     },

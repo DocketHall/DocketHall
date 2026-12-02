@@ -488,7 +488,7 @@ function PreviewTreeNode({
   );
 }
 
-export default function CodificationAdminPage({ initialTab = '' }) {
+export default function CodificationAdminPage({ initialTab = '', initialSectionId = null }) {
   const [chapters, setChapters] = useState([]);
   const [search, setSearch] = useState('');
   const [editingSec, setEditingSec] = useState(null);
@@ -954,12 +954,27 @@ export default function CodificationAdminPage({ initialTab = '' }) {
     );
   }, [discoveredUrls, urlFilter]);
 
+  useEffect(() => {
+    if (typeof location === 'undefined' || chapters.length === 0) return;
+    const m = location.pathname.match(/^\/app\/codification-admin\/sections\/(\d+)$/);
+    const targetId = m ? Number(m[1]) : initialSectionId;
+    if (!targetId || editingSec?.id === targetId) return;
+    const secMap = buildSectionMap(chapters);
+    const found = secMap.get(targetId);
+    if (found) setEditingSec(found);
+  }, [chapters, editingSec?.id, initialSectionId]);
+
   if (editingSec) {
     return (
       <SectionEditor
         section={editingSec}
         allSectionsMap={buildSectionMap(chapters)}
-        onBack={() => setEditingSec(null)}
+        onBack={() => {
+          setEditingSec(null);
+          if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/codification-admin') {
+            history.pushState(null, '', '/app/codification-admin');
+          }
+        }}
         onSaved={() => loadCode(search)}
       />
     );
@@ -1011,7 +1026,19 @@ export default function CodificationAdminPage({ initialTab = '' }) {
           </td>
           <td>
             <div className="actions">
-              <button type="button" className="btn sm primary" onClick={() => setEditingSec(s)}>Edit / Codify</button>
+              <button
+                type="button"
+                className="btn sm primary"
+                onClick={() => {
+                  setEditingSec(s);
+                  if (typeof history !== 'undefined' && typeof location !== 'undefined') {
+                    const target = `/app/codification-admin/sections/${s.id}`;
+                    if (location.pathname !== target) history.pushState(null, '', target);
+                  }
+                }}
+              >
+                Edit / Codify
+              </button>
               <a className="btn sm" href={`/api/codification/sections/${s.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
               <button
                 type="button"

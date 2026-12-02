@@ -18,12 +18,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlItemId } from '../../core/useUrlTab.js';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 
 export default function PermitsReviewPage({ onNavigate, initialId = null }) {
   const [permits, setPermits] = useState([]);
-  const [selectedId, setSelectedId] = useState(initialId);
+  const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [showParcels, setShowParcels] = useState(false);

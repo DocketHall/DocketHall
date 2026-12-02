@@ -3433,7 +3433,8 @@ def download_permit_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    obj = _storage().get_object(_bucket(), row[2])
+    from .storage import get_object_or_404
+    obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
     try:
         data = obj.read()
     finally:

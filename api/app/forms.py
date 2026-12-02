@@ -18,6 +18,7 @@ import csv
 from datetime import date
 import io
 import json
+import re
 from typing import Any, Literal
 
 from xml.sax.saxutils import escape as _xml_escape
@@ -48,12 +49,14 @@ CREATE TABLE IF NOT EXISTS city_forms (
     allow_anonymous   BOOLEAN NOT NULL DEFAULT TRUE,
     show_poll_results BOOLEAN NOT NULL DEFAULT TRUE,
     closes_at         DATE,
+    forward_emails    TEXT NOT NULL DEFAULT '',
     is_public         BOOLEAN NOT NULL DEFAULT TRUE,
     sort_order        INTEGER NOT NULL DEFAULT 0,
     created_by        TEXT NOT NULL DEFAULT '',
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE city_forms ADD COLUMN IF NOT EXISTS forward_emails TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS city_form_submissions (
     id              BIGSERIAL PRIMARY KEY,
     form_id         BIGINT NOT NULL REFERENCES city_forms(id) ON DELETE CASCADE,
@@ -318,8 +321,8 @@ def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> d
     return {"total_votes": total, "tallies": tallies}
 
 
-def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None) -> dict:
-    return {
+def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None, include_forward: bool = False) -> dict:
+    out = {
         "id": r[0],
         "slug": r[1],
         "title": r[2],
@@ -337,11 +340,14 @@ def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None) -> dic
         "submission_count": sub_count,
         "poll_results": poll_results,
     }
+    if include_forward:
+        out["forward_emails"] = r[14] or ""
+    return out
 
 
 _FORM_COLS = (
     "id, slug, title, form_kind, description, fields, allow_anonymous, "
-    "show_poll_results, closes_at, is_public, sort_order, created_by, created_at, updated_at"
+    "show_poll_results, closes_at, is_public, sort_order, created_by, created_at, updated_at, forward_emails"
 )
 
 
@@ -356,6 +362,7 @@ class FormIn(BaseModel):
     closes_at: str | None = None
     is_public: bool = True
     sort_order: int = 0
+    forward_emails: str = ""
 
 
 class FormPatch(BaseModel):
@@ -368,6 +375,7 @@ class FormPatch(BaseModel):
     closes_at: str | None = None
     is_public: bool | None = None
     sort_order: int | None = None
+    forward_emails: str | None = None
 
 
 class FormSubmitIn(BaseModel):
@@ -441,6 +449,31 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         link_path="/app#forms-manage",
         request=request,
     )
+    fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
+    fwd_recipients = [
+        e.strip() for e in re.split(r"[,;\n]+", fwd_raw) if e.strip() and "@" in e
+    ]
+    if fwd_recipients:
+        from .integrations import send_direct_email
+        lines = [
+            f"Form: {f_row[2]}",
+            f"Submission ID: #{s_row[0]}",
+            f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
+            "",
+            "Responses:",
+        ]
+        for fld in fields:
+            val = resp.get(fld["key"], "")
+            if isinstance(val, dict):
+                val = f"{val.get('answer', '')}: {val.get('explanation', '')}".strip(": ")
+            lines.append(f"- {fld.get('label', fld['key'])}: {val}")
+        send_direct_email(
+            fwd_recipients,
+            f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
+            "\n".join(lines),
+            link_path="/app#forms-manage",
+            request=request,
+        )
     if semail and "@" in semail:
         from .integrations import send_direct_email
         send_direct_email(
@@ -472,7 +505,7 @@ def list_all_forms(_: dict = Depends(require_permission("forms.manage"))):
         for r in rows:
             fields = list(r[5]) if isinstance(r[5], list) else []
             poll_res = _compute_poll_results(conn, r[0], fields) if r[3] == "poll" else None
-            out.append(_row_to_form(r, sub_count=counts.get(r[0], 0), poll_results=poll_res))
+            out.append(_row_to_form(r, sub_count=counts.get(r[0], 0), poll_results=poll_res, include_forward=True))
         return out
 
 
@@ -495,16 +528,17 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
                 n += 1
         row = conn.execute(
             f"INSERT INTO city_forms "
-            "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by) "
-            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s) "
+            "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
+            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
             f"RETURNING {_FORM_COLS}",
             (
                 slug, title, body.form_kind, body.description.strip(), json.dumps(fields),
                 body.allow_anonymous, body.show_poll_results, closes, body.is_public, body.sort_order, user["username"],
+                body.forward_emails.strip(),
             ),
         ).fetchone()
     record_audit(user["username"], "form.create", title)
-    return _row_to_form(row)
+    return _row_to_form(row, include_forward=True)
 
 
 @router.patch("/{form_id}")
@@ -524,6 +558,7 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
             "closes_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, closes_at) END, "
             "is_public = COALESCE(%s, is_public), "
             "sort_order = COALESCE(%s, sort_order), "
+            "forward_emails = COALESCE(%s, forward_emails), "
             "updated_at = now() "
             f"WHERE id = %s RETURNING {_FORM_COLS}",
             (
@@ -537,13 +572,14 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
                 closes,
                 body.is_public,
                 body.sort_order,
+                body.forward_emails.strip() if body.forward_emails is not None else None,
                 form_id,
             ),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
     record_audit(user["username"], "form.update", f"Updated form #{form_id}")
-    return _row_to_form(row)
+    return _row_to_form(row, include_forward=True)
 
 
 @router.delete("/{form_id}")

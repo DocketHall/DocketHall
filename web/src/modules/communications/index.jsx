@@ -29,17 +29,43 @@ const matchTab = (prefix) => (hash) => {
   return m ? { initialTab: m[1] } : null;
 };
 
+const matchForms = (hash) => {
+  if (hash === 'forms-manage') return {};
+  const sub = hash.match(/^forms-manage\/(\d+)\/(submissions)$/);
+  if (sub) return { initialTab: 'list', initialFormId: Number(sub[1]), initialView: sub[2] };
+  const idm = hash.match(/^forms-manage\/(\d+)$/);
+  if (idm) return { initialTab: 'create', initialFormId: Number(idm[1]) };
+  const m = hash.match(/^forms-manage\/([^/?#]+)$/);
+  return m ? { initialTab: m[1] } : null;
+};
+
+const matchNotices = (hash) => {
+  if (hash === 'notices-manage') return {};
+  const idm = hash.match(/^notices-manage\/(\d+)$/);
+  if (idm) return { initialTab: 'create', initialNoticeId: Number(idm[1]) };
+  const m = hash.match(/^notices-manage\/([^/?#]+)$/);
+  return m ? { initialTab: m[1] } : null;
+};
+
+const matchBlog = (hash) => {
+  if (hash === 'blog-manage') return {};
+  const sub = hash.match(/^blog-manage\/(posts|categories)\/(\d+)$/);
+  if (sub) return { initialTab: sub[1], initialItemId: Number(sub[2]) };
+  const m = hash.match(/^blog-manage\/([^/?#]+)$/);
+  return m ? { initialTab: m[1] } : null;
+};
+
 const communicationsModule = {
   id: 'communications',
   prefNavItems: [],
   routes: [
     {
-      match: matchTab('blog-manage'),
+      match: matchBlog,
       permission: 'blog.manage',
       component: BlogManagePage,
     },
     {
-      match: matchTab('notices-manage'),
+      match: matchNotices,
       permission: 'notices.manage',
       component: NoticesManagePage,
     },
@@ -54,7 +80,7 @@ const communicationsModule = {
       component: PagesManagePage,
     },
     {
-      match: matchTab('forms-manage'),
+      match: matchForms,
       permission: 'forms.manage',
       component: FormsManagePage,
     },
