@@ -293,32 +293,33 @@ export default function CoreShell() {
     if (basePath === 'audit' && isAdmin) {
       return { component: AuditLogPage, props: {}, activeSection: 'audit' };
     }
-    if (routePath === 'preferences-general' && canManageSettings) {
+    if (basePath === 'preferences-general' && canManageSettings) {
       return {
         component: GeneralPrefsPage,
-        props: { onBrandingChange: applyBranding },
+        props: { onBrandingChange: applyBranding, initialTab: subSeg },
         activeSection: 'preferences-general',
       };
     }
-    if (routePath === 'blog-admin' && canManageBlog) {
+    if (basePath === 'blog-admin' && canManageBlog) {
       return {
         component: BlogManagePage,
-        props: { initialTab: 'settings' },
+        props: { initialTab: subSeg || 'settings' },
         activeSection: 'blog-manage',
       };
     }
-    if (routePath === 'sla-rules' && canManageSettings) {
+    if (basePath === 'sla-rules' && canManageSettings) {
       return {
         component: SlaEscalationPage,
-        props: { onNavigate: navigate },
+        props: { onNavigate: navigate, initialTab: subSeg },
         activeSection: 'sla-rules',
       };
     }
-    if (routePath === 'preferences-backup' && canManageSettings) {
+    if (basePath === 'preferences-backup' && canManageSettings) {
       return {
         component: BackupRestorePage,
         props: {
           user: me,
+          initialTab: subSeg,
           reminderDays: backupStatus.reminder_days,
           onRefreshBackupBanner: refreshBackupBanner,
           onRestored: async () => {
@@ -337,10 +338,10 @@ export default function CoreShell() {
         activeSection: 'help',
       };
     }
-    if (routePath === 'my-account') {
+    if (basePath === 'my-account') {
       return {
         component: MyAccountPage,
-        props: { me, onNavigate: navigate },
+        props: { me, onNavigate: navigate, initialTab: subSeg },
         activeSection: 'my-account',
       };
     }
@@ -356,23 +357,11 @@ export default function CoreShell() {
         if (r.permission && !hasPermission(me, r.permission)) continue;
         const params = r.match(hash);
         if (params) {
-          const activeSection = (routePath.startsWith('agendas/') || routePath === 'backlog')
+          const activeSection = basePath === 'backlog'
             ? 'agendas'
-            : (routePath.startsWith('complaints-manage/')
-                ? 'complaints-manage'
-                : (routePath.startsWith('permits-review/')
-                    ? 'permits-review'
-                    : (routePath.startsWith('my-permits/')
-                        ? 'my-permits'
-                        : (routePath.startsWith('records-repo/')
-                            ? 'records-repo'
-                            : (routePath.startsWith('pages-manage/')
-                                ? 'pages-manage'
-                                : (routePath.startsWith('calendar-manage/')
-                                    ? 'calendar-manage'
-                                    : (routePath === 'preferences'
-                                        ? 'preferences-agenda'
-                                        : (routePath === 'permits-catalog-admin' ? 'preferences-permits' : routePath))))))));
+            : (basePath === 'preferences'
+                ? 'preferences-agenda'
+                : (basePath === 'permits-catalog-admin' ? 'preferences-permits' : basePath));
           return {
             component: r.component,
             props: {

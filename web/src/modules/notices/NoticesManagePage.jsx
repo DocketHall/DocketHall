@@ -20,6 +20,9 @@ import { api, formatDate } from '../../core/api.js';
 import { checkPdfFileBeforeUpload, getLinkTextWarnings } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const NOTICE_TABS = ['list', 'create', 'notifications'];
 
 export const NOTICE_CATEGORIES = [
   { value: 'news', label: 'City News' },
@@ -52,13 +55,13 @@ const NOTICE_NOTIFICATION_EVENTS = [
   },
 ];
 
-export default function NoticesManagePage() {
+export default function NoticesManagePage({ initialTab = '' }) {
   const [items, setItems] = useState([]);
   const [catFilter, setCatFilter] = useState('');
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [editingId, setEditingId] = useState(null);
-  const [tab, setTab] = useState('list');
+  const [tab, setTab] = useUrlTab('notices-manage', NOTICE_TABS, 'list', initialTab);
   const [attachFile, setAttachFile] = useState(null);
   const [pdfWarn, setPdfWarn] = useState('');
   const [saving, setSaving] = useState(false);

@@ -20,6 +20,9 @@ import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const BLOG_TABS = ['posts', 'categories', 'comments', 'settings'];
 
 export const COMMENT_POLICY_OPTIONS = [
   { value: 'moderated', label: 'Moderated (requires approval)' },
@@ -102,8 +105,8 @@ function toDatetimeLocalValue(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function BlogManagePage({ initialTab = 'posts' }) {
-  const [tab, setTab] = useState(initialTab || 'posts');
+export default function BlogManagePage({ initialTab = '' }) {
+  const [tab, setTab] = useUrlTab('blog-manage', BLOG_TABS, 'posts', initialTab);
   const [categories, setCategories] = useState([]);
   const [posts, setPosts] = useState([]);
   const [commentData, setCommentData] = useState({ items: [], counts: { pending: 0, approved: 0, rejected: 0 } });
@@ -114,10 +117,6 @@ export default function BlogManagePage({ initialTab = 'posts' }) {
   const [homeBlogPosition, setHomeBlogPosition] = useState('below_services');
   const [homeBlogHeading, setHomeBlogHeading] = useState('');
   const [savingHomeBlog, setSavingHomeBlog] = useState(false);
-
-  useEffect(() => {
-    setTab(initialTab || 'posts');
-  }, [initialTab]);
 
   const [catFilter, setCatFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');

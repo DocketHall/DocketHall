@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const FORM_TABS = ['list', 'create', 'notifications'];
 
 const EMPTY_FORM = {
   title: '',
@@ -40,10 +43,10 @@ const FORM_NOTIFICATION_EVENTS = [
   },
 ];
 
-export default function FormsManagePage() {
+export default function FormsManagePage({ initialTab = '' }) {
   const [forms, setForms] = useState([]);
   const [editingId, setEditingId] = useState(null);
-  const [tab, setTab] = useState('list');
+  const [tab, setTab] = useUrlTab('forms-manage', FORM_TABS, 'list', initialTab);
   const [formDraft, setFormDraft] = useState({ ...EMPTY_FORM });
 
   // New/Edit field builder inputs

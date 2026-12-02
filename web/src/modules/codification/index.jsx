@@ -24,7 +24,11 @@ const codificationModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'codification-admin' ? {} : null),
+      match: (hash) => {
+        if (hash === 'codification-admin') return {};
+        const m = hash.match(/^codification-admin\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'codification.manage',
       component: CodificationAdminPage,
     },

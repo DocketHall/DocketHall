@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { StructuredCodeBody, buildSectionMap, flattenTreeSections } from './codeHelpers.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const CODIFICATION_TABS = ['tree', 'import'];
 
 function mergePreviewTree(responses) {
   const chapters = [];
@@ -485,7 +488,7 @@ function PreviewTreeNode({
   );
 }
 
-export default function CodificationAdminPage() {
+export default function CodificationAdminPage({ initialTab = '' }) {
   const [chapters, setChapters] = useState([]);
   const [search, setSearch] = useState('');
   const [editingSec, setEditingSec] = useState(null);
@@ -499,7 +502,7 @@ export default function CodificationAdminPage() {
   const [savingChapter, setSavingChapter] = useState(false);
 
   // Studio tabs & shared options
-  const [tab, setTab] = useState('tree'); // 'tree' | 'import'
+  const [tab, setTab] = useUrlTab('codification-admin', CODIFICATION_TABS, 'tree', initialTab); // 'tree' | 'import'
   const [studioTab, setStudioTab] = useState('upload'); // 'upload' | 'urls' | 'sync'
   const [importFiles, setImportFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);

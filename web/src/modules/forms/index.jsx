@@ -24,7 +24,11 @@ const formsModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'forms-manage' ? {} : null),
+      match: (hash) => {
+        if (hash === 'forms-manage') return {};
+        const m = hash.match(/^forms-manage\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'forms.manage',
       component: FormsManagePage,
     },

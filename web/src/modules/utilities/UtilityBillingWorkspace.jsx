@@ -11,6 +11,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const UTILITY_TABS = ['batch', 'rates', 'ledger'];
 
 const EMPTY_SETTINGS = {
   utility_name: '',
@@ -36,9 +39,9 @@ const EMPTY_SETTINGS = {
   gl_account_code: '4000-UTIL',
 };
 
-export default function UtilityBillingWorkspace() {
+export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const showToast = useToast();
-  const [section, setSection] = useState('batch');
+  const [section, setSection] = useUrlTab('utilities-manage', UTILITY_TABS, 'batch', initialTab);
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
 
@@ -186,24 +189,24 @@ export default function UtilityBillingWorkspace() {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', borderBottom: '1px solid #e2e8f0', paddingBottom: '.65rem' }}>
+      <div className="tabs">
         <button
           type="button"
-          className={`btn btn-sm ${section === 'batch' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`btn sm${section === 'batch' ? ' active' : ''}`}
           onClick={() => setSection('batch')}
         >
           CSV Batch Billing & Payments
         </button>
         <button
           type="button"
-          className={`btn btn-sm ${section === 'rates' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`btn sm${section === 'rates' ? ' active' : ''}`}
           onClick={() => setSection('rates')}
         >
           Rates & Statement Settings
         </button>
         <button
           type="button"
-          className={`btn btn-sm ${section === 'ledger' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`btn sm${section === 'ledger' ? ' active' : ''}`}
           onClick={() => setSection('ledger')}
         >
           Ledger, Late Fees & Reconciliation

@@ -18,10 +18,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, downloadBackupArchive, downloadOffsiteSnapshot } from './api.js';
 import { useToast } from './toast.jsx';
+import { useUrlTab } from './useUrlTab.js';
 
-export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null }) {
+const BACKUP_TABS = ['manual', 'offsite', 'retention', 'onboarding'];
+
+export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null, initialTab = '' }) {
   const isManagedLocked = Boolean(user?.managed_hosting && !user?.is_platform_support);
-  const [tab, setTab] = useState('manual');
+  const [tab, setTab] = useUrlTab('preferences-backup', BACKUP_TABS, 'manual', initialTab);
   const [days, setDays] = useState(String(reminderDays ?? 0));
   const [msg, setMsg] = useState({ text: '', isError: false });
   const [policy, setPolicy] = useState({

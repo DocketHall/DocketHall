@@ -24,7 +24,11 @@ const directoryModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'directory-manage' ? {} : null),
+      match: (hash) => {
+        if (hash === 'directory-manage') return {};
+        const m = hash.match(/^directory-manage\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'directory.manage',
       component: DirectoryManagePage,
     },

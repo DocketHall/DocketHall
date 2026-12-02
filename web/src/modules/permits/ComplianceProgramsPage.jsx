@@ -18,6 +18,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const COMPLIANCE_TABS = ['directory', 'add'];
 
 const PROGRAM_TYPES = [
   'Rental Housing',
@@ -46,9 +49,9 @@ const EMPTY_FORM = {
   notes: '',
 };
 
-export default function ComplianceProgramsPage() {
+export default function ComplianceProgramsPage({ initialTab = '' }) {
   const [items, setItems] = useState([]);
-  const [tab, setTab] = useState('directory');
+  const [tab, setTab] = useUrlTab('compliance-programs', COMPLIANCE_TABS, 'directory', initialTab);
   const [q, setQ] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');

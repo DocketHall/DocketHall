@@ -24,7 +24,11 @@ const noticesModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'notices-manage' ? {} : null),
+      match: (hash) => {
+        if (hash === 'notices-manage') return {};
+        const m = hash.match(/^notices-manage\/([^/?#]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'notices.manage',
       component: NoticesManagePage,
     },

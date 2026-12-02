@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { DEFAULT_THEME, THEME_PRESETS, applyTheme, getThemeContrastWarnings } from './theme.js';
 import RichTextEditor from './RichTextEditor.jsx';
+import { useUrlTab } from './useUrlTab.js';
+
+const GENERAL_TABS = ['identity', 'homepage', 'theme', 'updates'];
 
 const COLOR_FIELDS = [
   { key: 'theme_primary', label: 'Primary Accent (buttons, links, active tabs)' },
@@ -29,7 +32,7 @@ const COLOR_FIELDS = [
   { key: 'theme_header_bg', label: 'Header Background' },
 ];
 
-export default function GeneralPrefsPage({ onBrandingChange }) {
+export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) {
   const [cityTitle, setCityTitle] = useState('');
   const [alertEnabled, setAlertEnabled] = useState(false);
   const [alertLevel, setAlertLevel] = useState('danger');
@@ -45,7 +48,7 @@ export default function GeneralPrefsPage({ onBrandingChange }) {
   const [homeHeading, setHomeHeading] = useState('');
   const [homeIntroBody, setHomeIntroBody] = useState('');
   const [homeHiddenCards, setHomeHiddenCards] = useState([]);
-  const [tab, setTab] = useState('identity');
+  const [tab, setTab] = useUrlTab('preferences-general', GENERAL_TABS, 'identity', initialTab);
   const [themeColors, setThemeColors] = useState(() => ({ ...DEFAULT_THEME }));
   const [hasLogo, setHasLogo] = useState(false);
   const [logoVer, setLogoVer] = useState(() => Date.now());

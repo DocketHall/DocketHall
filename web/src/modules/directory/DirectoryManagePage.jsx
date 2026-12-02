@@ -18,6 +18,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const DIRECTORY_TABS = ['contacts', 'resources', 'boards', 'locations', 'faqs'];
 
 const EMPTY_CONTACT = {
   name: '',
@@ -103,8 +106,8 @@ const LOCATION_CATEGORIES = [
   'Other',
 ];
 
-export default function DirectoryManagePage() {
-  const [tab, setTab] = useState('contacts');
+export default function DirectoryManagePage({ initialTab = '' }) {
+  const [tab, setTab] = useUrlTab('directory-manage', DIRECTORY_TABS, 'contacts', initialTab);
   const [contacts, setContacts] = useState([]);
   const [faqs, setFaqs] = useState([]);
   const [resources, setResources] = useState([]);
