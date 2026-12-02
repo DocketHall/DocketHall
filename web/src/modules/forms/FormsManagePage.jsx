@@ -51,11 +51,21 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
   const [formDraft, setFormDraft] = useState({ ...EMPTY_FORM });
 
   // New/Edit field builder inputs
+  const [editingFieldIdx, setEditingFieldIdx] = useState(null);
   const [fSection, setFSection] = useState('Form Details');
   const [fLabel, setFLabel] = useState('');
   const [fType, setFType] = useState('text');
   const [fOptions, setFOptions] = useState('');
   const [fReq, setFReq] = useState(false);
+
+  const resetFieldBuilder = useCallback(() => {
+    setEditingFieldIdx(null);
+    setFSection('Form Details');
+    setFLabel('');
+    setFType('text');
+    setFOptions('');
+    setFReq(false);
+  }, []);
 
   // Submissions viewer
   const [selectedForm, setSelectedForm] = useState(null);
@@ -86,7 +96,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       forward_emails: frm.forward_emails || '',
       fields: Array.isArray(frm.fields) ? frm.fields : [],
     });
-  }, []);
+    resetFieldBuilder();
+  }, [resetFieldBuilder]);
 
   const loadSubmissions = useCallback(async (frm, pushUrl = true) => {
     setSelectedForm(frm);
@@ -130,10 +141,12 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     return () => window.removeEventListener('popstate', onPop);
   }, [syncFromUrl]);
 
-  const addDraftField = () => {
-    if (!fLabel.trim()) return;
-    const key = fLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || `field_${formDraft.fields.length + 1}`;
+  const buildDraftField = (existing = null, index = 0) => {
+    const key = existing?.key
+      || fLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40)
+      || `field_${index + 1}`;
     const fld = {
+      ...(existing || {}),
       key,
       section: fSection.trim() || 'Form Details',
       label: fLabel.trim(),
@@ -142,20 +155,57 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     };
     if (fType === 'select' || fType === 'radio') {
       fld.options = fOptions.split('\n').map((s) => s.trim()).filter(Boolean);
+    } else {
+      delete fld.options;
     }
-    setFormDraft((d) => ({ ...d, fields: [...(d.fields || []), fld] }));
+    return fld;
+  };
+
+  const commitDraftField = () => {
+    if (!fLabel.trim()) return;
+    setFormDraft((d) => {
+      const current = Array.isArray(d.fields) ? d.fields : [];
+      if (editingFieldIdx !== null && editingFieldIdx >= 0 && editingFieldIdx < current.length) {
+        const updated = current.map((item, idx) => (idx === editingFieldIdx ? buildDraftField(item, idx) : item));
+        return { ...d, fields: updated };
+      }
+      return { ...d, fields: [...current, buildDraftField(null, current.length)] };
+    });
+    setEditingFieldIdx(null);
     setFLabel('');
     setFOptions('');
     setFReq(false);
   };
 
+  const startEditField = (fld, idx) => {
+    setEditingFieldIdx(idx);
+    setFSection(fld.section || 'Form Details');
+    setFLabel(fld.label || '');
+    setFType(fld.type || 'text');
+    setFOptions(Array.isArray(fld.options) ? fld.options.join('\n') : '');
+    setFReq(Boolean(fld.required));
+  };
+
   const saveForm = async (e) => {
     e.preventDefault();
     if (!formDraft.title.trim()) return;
+    if (!fLabel.trim() && (fType === 'select' || fType === 'radio') && fOptions.trim()) {
+      showToast('Please enter a Question / Field Label for your options before saving.', 'error');
+      return;
+    }
+    let nextFields = Array.isArray(formDraft.fields) ? [...formDraft.fields] : [];
+    if (fLabel.trim()) {
+      if (editingFieldIdx !== null && editingFieldIdx >= 0 && editingFieldIdx < nextFields.length) {
+        nextFields[editingFieldIdx] = buildDraftField(nextFields[editingFieldIdx], editingFieldIdx);
+      } else {
+        nextFields.push(buildDraftField(null, nextFields.length));
+      }
+    }
     setBusy(true);
     try {
       const payload = {
         ...formDraft,
+        fields: nextFields,
         title: formDraft.title.trim(),
         description: formDraft.description.trim(),
         closes_at: formDraft.closes_at || '',
@@ -171,6 +221,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       }
       setEditingId(null);
       setFormDraft({ ...EMPTY_FORM });
+      resetFieldBuilder();
       setTab('list');
       await loadForms();
     } catch (err) {
@@ -198,6 +249,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             if (editingId) {
               setEditingId(null);
               setFormDraft({ ...EMPTY_FORM });
+              resetFieldBuilder();
             }
             setTab('create');
           }}
@@ -277,9 +329,21 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                         <div className="muted" style={{ fontSize: '.78rem' }}>Options: {f.options.join(' · ')}</div>
                       )}
                     </div>
-                    <button type="button" className="btn sm danger" onClick={() => setFormDraft((d) => ({ ...d, fields: d.fields.filter((_, i) => i !== idx) }))}>
-                      &times;
-                    </button>
+                    <div className="actions" style={{ gap: '.35rem' }}>
+                      <button type="button" className="btn sm" onClick={() => startEditField(f, idx)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm danger"
+                        onClick={() => {
+                          if (editingFieldIdx === idx) resetFieldBuilder();
+                          setFormDraft((d) => ({ ...d, fields: d.fields.filter((_, i) => i !== idx) }));
+                        }}
+                      >
+                        &times;
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -315,8 +379,13 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
                 Required
               </label>
-              <div style={{ textAlign: 'right' }}>
-                <button type="button" className="btn sm" onClick={addDraftField}>+ Add Question</button>
+              <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '.4rem' }}>
+                {editingFieldIdx !== null && (
+                  <button type="button" className="btn sm" onClick={resetFieldBuilder}>Cancel Edit</button>
+                )}
+                <button type="button" className="btn sm" onClick={commitDraftField}>
+                  {editingFieldIdx !== null ? 'Update Question' : '+ Add Question'}
+                </button>
               </div>
             </div>
           </div>
@@ -326,7 +395,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
               {busy ? 'Saving…' : (editingId ? 'Save Form' : 'Create Form')}
             </button>
             {editingId && (
-              <button type="button" className="btn" onClick={() => { setEditingId(null); setFormDraft({ ...EMPTY_FORM }); setTab('list'); }}>
+              <button type="button" className="btn" onClick={() => { setEditingId(null); setFormDraft({ ...EMPTY_FORM }); resetFieldBuilder(); setTab('list'); }}>
                 Cancel
               </button>
             )}
