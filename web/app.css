@@ -147,8 +147,32 @@ tr:last-child td { border-bottom: 0; }
 .editable { cursor: pointer; border-radius: 4px; transition: background .12s; }
 .editable:hover { background: var(--cd-tint); }
 .editable-empty { font-style: italic; color: #52606d; }
-.tabs { display: flex; gap: .5rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--cd-border); padding-bottom: .65rem; }
-.tabs button.active { background: var(--cd-primary); border-color: var(--cd-primary); color: #fff; }
+.tabs { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--cd-border); padding-bottom: 0; }
+.tabs button,
+.tabs .btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: .55rem .85rem;
+  margin-bottom: -1px;
+  color: #64748b;
+  font-weight: 600;
+  font-size: .88rem;
+  box-shadow: none;
+}
+.tabs button:hover,
+.tabs .btn:hover {
+  color: var(--cd-primary);
+  background: rgba(15, 23, 42, 0.03);
+}
+.tabs button.active,
+.tabs .btn.active {
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--cd-primary);
+  color: var(--cd-primary);
+}
 .multi-filter { position: relative; }
 .multi-filter > summary {
   list-style: none; cursor: pointer; padding: .48rem .65rem; border: 1px solid #cbd2d9;

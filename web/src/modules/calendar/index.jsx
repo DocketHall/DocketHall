@@ -27,7 +27,11 @@ const calendarModule = {
   ],
   routes: [
     {
-      match: (hash) => (hash === 'calendar-manage' ? {} : null),
+      match: (hash) => {
+        if (hash === 'calendar-manage') return {};
+        const m = hash.match(/^calendar-manage\/([a-z_]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'calendar.manage',
       component: CalendarManagePage,
     },

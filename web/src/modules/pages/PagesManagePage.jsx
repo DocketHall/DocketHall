@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { getLinkTextWarnings } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const PAGES_TABS = ['pages', 'links'];
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 
 const EMPTY_PAGE = {
@@ -38,8 +41,8 @@ const EMPTY_LINK = {
   is_public: true,
 };
 
-export default function PagesManagePage() {
-  const [tab, setTab] = useState('pages');
+export default function PagesManagePage({ initialTab = '' }) {
+  const [tab, setTab] = useUrlTab('pages-manage', PAGES_TABS, 'pages', initialTab);
   const [pages, setPages] = useState([]);
   const [links, setLinks] = useState([]);
 

@@ -267,10 +267,11 @@ export default function CoreShell() {
     if (routePath.startsWith('complaints-manage') || routePath === 'preferences-complaints') {
       setOpenSubmenus(prev => (prev['complaints-staff'] ? prev : { ...prev, 'complaints-staff': true }));
     }
-    if (routePath === 'calendar-manage' || routePath === 'preferences-calendar') {
+    const baseSec = routePath.split('/')[0];
+    if (baseSec === 'calendar-manage' || routePath === 'preferences-calendar') {
       setOpenSubmenus(prev => (prev['calendar-staff'] ? prev : { ...prev, 'calendar-staff': true }));
     }
-    if (['users', 'modules', 'preferences-general', 'integrations', 'audit', 'preferences-backup', 'sla-rules'].includes(routePath)) {
+    if (['users', 'modules', 'preferences-general', 'integrations', 'audit', 'preferences-backup', 'sla-rules'].includes(baseSec)) {
       setOpenSubmenus(prev => (prev['admin-section'] ? prev : { ...prev, 'admin-section': true }));
     }
   }, [hash]);
@@ -279,16 +280,17 @@ export default function CoreShell() {
   const resolved = useMemo(() => {
     if (!me) return null;
     const routePath = hash.split('?')[0];
-    if (routePath === 'users' && isAdmin) {
-      return { component: UsersPage, props: { me, permissionsCatalog }, activeSection: 'users' };
+    const [basePath, subSeg = ''] = routePath.split('/');
+    if (basePath === 'users' && isAdmin) {
+      return { component: UsersPage, props: { me, permissionsCatalog, initialTab: subSeg }, activeSection: 'users' };
     }
-    if (routePath === 'modules' && isAdmin) {
+    if (basePath === 'modules' && isAdmin) {
       return { component: ModulesPage, props: { onModulesChanged: reloadModules }, activeSection: 'modules' };
     }
-    if (routePath === 'integrations' && isAdmin) {
-      return { component: IntegrationsPage, props: { user: me }, activeSection: 'integrations' };
+    if (basePath === 'integrations' && isAdmin) {
+      return { component: IntegrationsPage, props: { user: me, initialTab: subSeg }, activeSection: 'integrations' };
     }
-    if (routePath === 'audit' && isAdmin) {
+    if (basePath === 'audit' && isAdmin) {
       return { component: AuditLogPage, props: {}, activeSection: 'audit' };
     }
     if (routePath === 'preferences-general' && canManageSettings) {
@@ -342,10 +344,10 @@ export default function CoreShell() {
         activeSection: 'my-account',
       };
     }
-    if (routePath === 'billing' && canManageSettings) {
+    if (basePath === 'billing' && canManageSettings) {
       return {
         component: BillingManagePage,
-        props: {},
+        props: { initialTab: subSeg },
         activeSection: 'billing',
       };
     }
@@ -362,9 +364,15 @@ export default function CoreShell() {
                     ? 'permits-review'
                     : (routePath.startsWith('my-permits/')
                         ? 'my-permits'
-                        : (routePath === 'preferences'
-                            ? 'preferences-agenda'
-                            : (routePath === 'permits-catalog-admin' ? 'preferences-permits' : routePath)))));
+                        : (routePath.startsWith('records-repo/')
+                            ? 'records-repo'
+                            : (routePath.startsWith('pages-manage/')
+                                ? 'pages-manage'
+                                : (routePath.startsWith('calendar-manage/')
+                                    ? 'calendar-manage'
+                                    : (routePath === 'preferences'
+                                        ? 'preferences-agenda'
+                                        : (routePath === 'permits-catalog-admin' ? 'preferences-permits' : routePath))))))));
           return {
             component: r.component,
             props: {

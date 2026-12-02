@@ -20,6 +20,9 @@ import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const RECORDS_TABS = ['repository', 'foia', 'add', 'notifications'];
 
 const RECORDS_NOTIFICATION_EVENTS = [
   {
@@ -80,7 +83,7 @@ function ExpiryBadge({ flag }) {
   return null;
 }
 
-export default function RecordsPage({ me }) {
+export default function RecordsPage({ me, initialTab = '' }) {
   const showToast = useToast();
   const canManage = hasPermission(me, 'records.manage');
 
@@ -93,7 +96,7 @@ export default function RecordsPage({ me }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [expiringOnly, setExpiringOnly] = useState(false);
 
-  const [tab, setTab] = useState('repository'); // 'repository' | 'foia' | 'add' | 'notifications'
+  const [tab, setTab] = useUrlTab('records-repo', RECORDS_TABS, 'repository', initialTab);
   const [newForm, setNewForm] = useState({ ...EMPTY_FORM });
   const [savingNew, setSavingNew] = useState(false);
 

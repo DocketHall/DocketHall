@@ -18,11 +18,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
+import { useUrlTab } from './useUrlTab.js';
 
-export default function IntegrationsPage({ user = null }) {
+const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'google', 'gemini', 'o365'];
+
+export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const isManagedLocked = Boolean(user?.managed_hosting && !user?.is_platform_support);
   const showToast = useToast();
-  const [tab, setTab] = useState('email');
+  const [tab, setTab] = useUrlTab('integrations', INTEGRATIONS_TABS, 'email', initialTab);
   const [cfg, setCfg] = useState(null);
   const [apiKey, setApiKey] = useState('');
   const [projectId, setProjectId] = useState('');

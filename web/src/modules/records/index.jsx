@@ -24,7 +24,11 @@ const recordsModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'records-repo' ? {} : null),
+      match: (hash) => {
+        if (hash === 'records-repo') return {};
+        const m = hash.match(/^records-repo\/([a-z_]+)$/);
+        return m ? { initialTab: m[1] } : null;
+      },
       permission: 'records.view',
       component: RecordsPage,
     },
