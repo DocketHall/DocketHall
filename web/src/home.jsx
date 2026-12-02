@@ -1167,10 +1167,31 @@ function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, 
         <div style={{ marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e2e8f0' }}>
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
-            className="btn"
-            style={{ width: '100%', justifyContent: 'center', fontWeight: 600 }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '12px',
+              width: '100%',
+              height: '41px',
+              padding: '0 12px',
+              background: '#ffffff',
+              color: '#5e5e5e',
+              border: '1px solid #8c8c8c',
+              borderRadius: '4px',
+              fontSize: '15px',
+              fontWeight: 600,
+              textDecoration: 'none',
+              boxSizing: 'border-box',
+            }}
           >
-            Sign in with Microsoft 365
+            <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true">
+              <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+              <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+              <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+              <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+            </svg>
+            <span>Sign in with Microsoft</span>
           </a>
         </div>
       )}
