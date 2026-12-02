@@ -221,7 +221,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               Google Cloud
             </button>
             <button type="button" className={`btn sm${tab === 'gemini' ? ' active' : ''}`} onClick={() => setTab('gemini')}>
-              Gemini AI Assistant
+              AI Assistant
             </button>
             <button type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
               Microsoft 365 SSO
