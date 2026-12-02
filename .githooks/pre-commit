@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+echo "==> [pre-commit] Running frontend tests & production build..."
+(cd web && npm test && npm run build)
+
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  echo "==> [pre-commit] Running backend & API Docker test suite..."
+  ./scripts/test-docker.sh
+else
+  echo "==> [pre-commit] Docker daemon not running; running static & unit checks..."
+  python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py -v
+fi
