@@ -101,6 +101,7 @@ ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_key TEXT NOT NULL D
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_key TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS scheduled_publish_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS agenda_items (
     id                  BIGSERIAL PRIMARY KEY,
     agenda_id           BIGINT REFERENCES agendas(id) ON DELETE CASCADE,
@@ -791,6 +792,7 @@ class AgendaPatch(BaseModel):
     media_url: str | None = None
     media_type: Literal["", "video", "audio"] | None = None
     minutes_status: Literal["draft", "approved"] | None = None
+    scheduled_publish_at: str | None = None
 
 
 class ItemIn(BaseModel):
@@ -2882,6 +2884,16 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         set_finalized = is_next_final and not is_prev_final
         clear_finalized = (next_status is not None) and (not is_next_final)
         media_url, media_type = _validate_media(body.media_url, body.media_type)
+        set_sched_pub = body.scheduled_publish_at is not None
+        sched_pub_dt = None
+        if set_sched_pub and body.scheduled_publish_at.strip():
+            from datetime import datetime, timezone
+            try:
+                sched_pub_dt = datetime.fromisoformat(body.scheduled_publish_at.strip().replace("Z", "+00:00"))
+                if sched_pub_dt.tzinfo is None:
+                    sched_pub_dt = sched_pub_dt.replace(tzinfo=timezone.utc)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time")
         row = conn.execute(
             "UPDATE agendas SET "
             "title = COALESCE(%s, title), "
@@ -2891,6 +2903,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             "status = COALESCE(%s, status), "
             "finalized_at = CASE WHEN %s THEN now() WHEN %s THEN NULL ELSE finalized_at END, "
             "amended_at = CASE WHEN %s THEN NULL ELSE amended_at END, "
+            "scheduled_publish_at = CASE WHEN %s THEN NULL WHEN %s THEN %s ELSE scheduled_publish_at END, "
             "minutes_attendance = COALESCE(%s, minutes_attendance), "
             "minutes_notes = COALESCE(%s, minutes_notes), "
             "media_url = COALESCE(%s, media_url), "
@@ -2907,6 +2920,9 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                 set_finalized,
                 clear_finalized,
                 clear_finalized,
+                set_finalized,
+                set_sched_pub,
+                sched_pub_dt,
                 body.minutes_attendance.strip() if body.minutes_attendance is not None else None,
                 body.minutes_notes.strip() if body.minutes_notes is not None else None,
                 media_url,
@@ -2938,6 +2954,36 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             request=request,
         )
     return loaded
+
+
+def run_scheduled_publishing(request: Request | None = None) -> int:
+    """Auto-finalize agendas whose scheduled_publish_at timestamp has arrived."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = COALESCE(finalized_at, now()), "
+            "scheduled_publish_at = NULL, updated_at = now() "
+            "WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at <= now() AND finalized_at IS NULL "
+            "RETURNING id, title, body, meeting_date"
+        ).fetchall()
+        for r in rows:
+            _log_agenda_event(conn, r[0], "scheduled_publish", "system", "Auto-published on schedule")
+    for r in rows:
+        record_audit("system", "agenda.scheduled_publish", "agendas", r[0], f"Auto-published '{r[1]}'")
+        send_notification_email(
+            "agendas_finalized",
+            f"[DocketHall] Agenda Published: {r[1]}",
+            f"Scheduled agenda '{r[1]}' ({r[2]}, {r[3]}) was published automatically.",
+            link_path=f"/app#agendas/{r[0]}",
+            request=request,
+        )
+        notify_topic_subscribers(
+            "agendas",
+            f"[DocketHall] New Meeting Agenda: {r[1]}",
+            f"The agenda for {r[1]} ({r[2]}, {r[3]}) has been published.",
+            link_path="/#agendas",
+            request=request,
+        )
+    return len(rows)
 
 
 @router.post("/{agenda_id}/clone", status_code=201)

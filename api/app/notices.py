@@ -92,6 +92,7 @@ class NoticeIn(BaseModel):
     attachment_url: str = ""
     expires_at: str | None = None
     deadline_at: str | None = None
+    publish_at: str | None = None
     is_pinned: bool = False
     is_published: bool = True
 
@@ -106,6 +107,7 @@ class NoticePatch(BaseModel):
     attachment_url: str | None = None
     expires_at: str | None = None
     deadline_at: str | None = None
+    publish_at: str | None = None
     is_pinned: bool | None = None
     is_published: bool | None = None
 
@@ -120,6 +122,22 @@ def _parse_optional_date(val: str | None) -> date | None:
         return date.fromisoformat(s)
     except ValueError:
         raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD")
+
+
+def _parse_optional_ts(val: str | None):
+    from datetime import datetime, timezone
+    if val is None:
+        return None
+    s = val.strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError:
+        raise HTTPException(status_code=400, detail="publish_at must be an ISO-8601 date/time")
 
 
 def _row_to_notice(r) -> dict:
@@ -206,12 +224,13 @@ def create_notice(
         raise HTTPException(status_code=400, detail="Title is required")
     exp_date = _parse_optional_date(body.expires_at)
     dead_date = _parse_optional_date(body.deadline_at)
+    pub_dt = _parse_optional_ts(body.publish_at)
     with pool.connection() as conn:
         row = conn.execute(
             f"INSERT INTO city_notices "
             "(title, category, summary, body, department, contact_info, attachment_url, "
-            " expires_at, deadline_at, is_pinned, is_published, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            " publish_at, expires_at, deadline_at, is_pinned, is_published, created_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s) "
             f"RETURNING {_COLS}",
             (
                 title,
@@ -221,6 +240,7 @@ def create_notice(
                 body.department.strip(),
                 body.contact_info.strip(),
                 body.attachment_url.strip(),
+                pub_dt,
                 exp_date,
                 dead_date,
                 body.is_pinned,
@@ -299,6 +319,26 @@ def update_notice(
             request=request,
         )
     return _row_to_notice(row)
+
+
+def run_scheduled_publishing(request: Request | None = None) -> int:
+    """Publish draft notices whose scheduled publish_at timestamp has arrived."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            f"UPDATE city_notices SET is_published = TRUE, updated_at = now() "
+            f"WHERE is_published = FALSE AND publish_at IS NOT NULL AND publish_at <= now() "
+            f"RETURNING {_COLS}"
+        ).fetchall()
+    for r in rows:
+        record_audit("system", "notice.scheduled_publish", f"[{r[2]}] {r[1]}")
+        send_notification_email(
+            "notices_published",
+            f"[DocketHall] {r[1]}",
+            f"A scheduled {r[2].replace('_', ' ')} was published: {r[1]}\n\n{r[3] or ''}",
+            link_path="/#notices",
+            request=request,
+        )
+    return len(rows)
 
 
 @router.delete("/{notice_id}")

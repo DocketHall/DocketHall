@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import SetupWizardModal from './SetupWizardModal.jsx';
 
 const SECTION_GUIDES = {
   'permits-review': {
@@ -308,6 +309,7 @@ export default function GettingStartedCard({ section, onNavigate }) {
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(storageKey) === '1'; } catch { return false; }
   });
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -327,6 +329,13 @@ export default function GettingStartedCard({ section, onNavigate }) {
           <div className="muted" style={{ fontSize: '.85rem' }}>{guide.subtitle}</div>
         </div>
         <div className="actions">
+          <button
+            type="button"
+            className="btn sm primary"
+            onClick={() => setWizardOpen(true)}
+          >
+            Setup Wizard
+          </button>
           <button
             type="button"
             className="btn sm"
@@ -358,6 +367,7 @@ export default function GettingStartedCard({ section, onNavigate }) {
           </li>
         ))}
       </ol>
+      <SetupWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />
     </div>
   );
 }

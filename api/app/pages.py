@@ -301,6 +301,81 @@ def delete_page(page_id: int, user: dict = Depends(require_permission("pages.man
     return {"deleted": True, "id": page_id}
 
 
+LEGAL_TEMPLATES: list[dict[str, str]] = [
+    {
+        "slug": "accessibility-statement",
+        "title": "Accessibility Statement",
+        "category": "Legal & Compliance",
+        "summary": "Commitment to WCAG 2.1 Level AA digital accessibility and ADA Title II accommodations.",
+        "body": (
+            "# Accessibility Statement\n\n"
+            "Our municipality is committed to ensuring digital accessibility for people with disabilities. "
+            "We continually improve the user experience for everyone and apply relevant accessibility standards, "
+            "including **WCAG 2.1 Level AA** and **ADA Title II** web accessibility guidelines.\n\n"
+            "## Requesting Accommodations\n\n"
+            "If you encounter an accessibility barrier on any page, PDF packet, or online form, please contact "
+            "the City Clerk's Office so we can provide the information in an alternative format or assist you directly."
+        ),
+    },
+    {
+        "slug": "privacy-policy",
+        "title": "Privacy Policy & Data Practices",
+        "category": "Legal & Compliance",
+        "summary": "How resident information submitted through public portals is collected, retained, and disclosed.",
+        "body": (
+            "# Privacy Policy & Public Data Practices\n\n"
+            "Information submitted through this municipal portal is used to process permits, public records requests, "
+            "service requests, utility billing, and facility reservations.\n\n"
+            "## Public Records & Confidentiality\n\n"
+            "Submissions to government entities may be subject to state open-records / data-practices statutes. "
+            "Confidential complainant contact information and private account details are restricted to authorized staff "
+            "and excluded from public logs."
+        ),
+    },
+    {
+        "slug": "terms-of-use",
+        "title": "Portal Terms of Use",
+        "category": "Legal & Compliance",
+        "summary": "Terms governing use of online municipal services, payments, and public records.",
+        "body": (
+            "# Portal Terms of Use\n\n"
+            "By using this municipal portal, you agree to provide accurate information on permit applications, "
+            "facility reservations, and official filings. Submission of an application does not constitute final "
+            "approval until reviewed and issued by authorized municipal staff.\n\n"
+            "## Official Records\n\n"
+            "While we strive to keep all online schedules, codes, and notices current, official signed records "
+            "maintained by the City Clerk govern in the event of any discrepancy."
+        ),
+    },
+]
+
+
+@router.get("/legal-templates")
+def list_legal_templates(_: dict = Depends(require_permission("pages.manage"))):
+    return LEGAL_TEMPLATES
+
+
+@router.post("/seed-legal-templates")
+def seed_legal_templates(user: dict = Depends(require_permission("pages.manage"))):
+    created: list[str] = []
+    skipped: list[str] = []
+    with pool.connection() as conn:
+        for idx, tpl in enumerate(LEGAL_TEMPLATES):
+            exists = conn.execute("SELECT id FROM city_pages WHERE slug = %s", (tpl["slug"],)).fetchone()
+            if exists:
+                skipped.append(tpl["slug"])
+                continue
+            conn.execute(
+                "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, TRUE, %s)",
+                (tpl["slug"], tpl["title"], tpl["summary"], tpl["body"], tpl["category"], 90 + idx, user["username"]),
+            )
+            created.append(tpl["slug"])
+    if created:
+        record_audit(user["username"], "pages.seed_legal_templates", f"Created {', '.join(created)}")
+    return {"created": created, "skipped": skipped}
+
+
 @router.get("/quick-links")
 def list_quick_links(_: dict = Depends(require_permission("pages.manage"))):
     with pool.connection() as conn:
