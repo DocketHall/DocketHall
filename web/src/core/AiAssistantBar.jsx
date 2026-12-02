@@ -28,6 +28,7 @@ const DEFAULT_MODELS = [
   'gemini-3.8-flash',
   'gemini-3.8-pro',
   'muse-spark-1.2-contributor',
+  'muse-spark-1.3-contributor',
 ];
 
 export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {

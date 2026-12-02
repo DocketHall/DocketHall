@@ -385,7 +385,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             setGeminiMsg({ text: '', isError: false });
             const isMuse = geminiModel.startsWith('muse-');
             if (isMuse && !geminiCfg?.meta_configured && !metaKey.trim()) {
-              setGeminiMsg({ text: 'Please enter a Meta AI API key for muse-spark-1.2-contributor.', isError: true });
+              setGeminiMsg({ text: `Please enter a Meta AI API key for ${geminiModel}.`, isError: true });
               return;
             }
             if (!isMuse && !geminiCfg?.gemini_configured && !geminiCfg?.configured && !geminiKey.trim()) {
@@ -437,7 +437,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               value={geminiModel}
               onChange={(e) => setGeminiModel(e.target.value)}
             >
-              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-spark-1.2-contributor']).map((m) => (
+              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-spark-1.2-contributor', 'muse-spark-1.3-contributor']).map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
@@ -481,8 +481,8 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           <div className="field">
             <label htmlFor="meta-api-key">
               {geminiCfg?.meta_configured
-                ? 'Replace Meta AI API Key (for muse-spark-1.2-contributor — leave blank to keep current key)'
-                : 'Meta AI API Key (for muse-spark-1.2-contributor)'}
+                ? 'Replace Meta AI API Key (for Muse Spark models — leave blank to keep current key)'
+                : 'Meta AI API Key (for Muse Spark models)'}
             </label>
             <input
               id="meta-api-key"
