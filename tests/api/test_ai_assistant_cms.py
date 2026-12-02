@@ -511,3 +511,83 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
         json={"enabled": True, "features": {"public_front_page": False}},
     )
 
+
+def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
+    from app import ai_assistant
+
+    st = admin_client.get("/api/ai/status")
+    assert st.status_code == 200
+    assert "muse-spark-1.2-contributor" in st.json()["available_models"]
+
+    captured = []
+
+    def _fake_meta(api_key, model, payload):
+        captured.append((api_key, model, payload))
+        return {"candidates": [{"content": {"parts": [{"text": "OK from Muse"}]}}]}
+
+    monkeypatch.setattr(ai_assistant, "_call_meta", _fake_meta)
+    try:
+        save_res = admin_client.put(
+            "/api/ai/config",
+            json={
+                "model": "muse-spark-1.2-contributor",
+                "meta_api_key": "meta-secret-key-12345",
+                "daily_spend_limit_usd": 2.5,
+            },
+        )
+        assert save_res.status_code == 200, save_res.text
+        body = save_res.json()
+        assert body["configured"] is True
+        assert body["meta_configured"] is True
+        assert body["model"] == "muse-spark-1.2-contributor"
+        assert captured and captured[0][0] == "meta-secret-key-12345"
+
+        # Verify OpenAI payload & response translation helpers
+        oa_req = ai_assistant._gemini_payload_to_openai(
+            "muse-spark-1.2-contributor",
+            {
+                "systemInstruction": {"parts": [{"text": "Be concise"}]},
+                "contents": [{"role": "user", "parts": [{"text": "Hello"}]}],
+                "tools": [
+                    {
+                        "functionDeclarations": [
+                            {
+                                "name": "list_forms",
+                                "description": "List forms",
+                                "parameters": {"type": "OBJECT", "properties": {"q": {"type": "STRING"}}},
+                            }
+                        ]
+                    }
+                ],
+            },
+        )
+        assert oa_req["model"] == "muse-spark-1.2-contributor"
+        assert oa_req["messages"][0] == {"role": "system", "content": "Be concise"}
+        assert oa_req["tools"][0]["function"]["parameters"]["type"] == "object"
+        assert oa_req["tools"][0]["function"]["parameters"]["properties"]["q"]["type"] == "string"
+
+        gem_resp = ai_assistant._openai_response_to_gemini(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": {"name": "list_forms", "arguments": '{"q":"mascot"}'},
+                                }
+                            ],
+                        }
+                    }
+                ]
+            }
+        )
+        fc = gem_resp["candidates"][0]["content"]["parts"][0]["functionCall"]
+        assert fc["name"] == "list_forms"
+        assert fc["args"] == {"q": "mascot"}
+        assert fc["id"] == "call_1"
+    finally:
+        admin_client.delete("/api/ai/config")
+

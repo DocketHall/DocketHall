@@ -49,6 +49,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   // Gemini AI Assistant state
   const [geminiCfg, setGeminiCfg] = useState(null);
   const [geminiKey, setGeminiKey] = useState('');
+  const [metaKey, setMetaKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('gemini-3.5-flash-lite');
   const [geminiDailyCap, setGeminiDailyCap] = useState('1.00');
   const [externalUrls, setExternalUrls] = useState([]);
@@ -342,9 +343,9 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem' }}>
           <div>
-            <h2 style={{ margin: 0 }}>Gemini AI Assistant</h2>
+            <h2 style={{ margin: 0 }}>AI Assistant (Gemini &amp; Meta Muse)</h2>
             <p className="muted" style={{ margin: '4px 0 0' }}>
-              Configure the Google Gemini API key and default model used by the AI Assistant and Permit Review checks.
+              Configure the AI model and API keys (Google Gemini or Meta Muse Spark) used by the AI Assistant and Permit Review checks.
             </p>
           </div>
           {geminiCfg && (
@@ -369,6 +370,12 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           >
             <div><strong>Active Model:</strong> <code>{geminiCfg.model}</code></div>
             <div><strong>Key Source:</strong> {geminiCfg.source === 'env' ? 'Environment Variable' : 'Stored in DocketHall Integrations'}</div>
+            <div>
+              <strong>Saved Keys:</strong>{' '}
+              <span>Gemini: {geminiCfg.gemini_configured ? 'Configured' : 'Not set'}</span>
+              {' · '}
+              <span>Meta Muse: {geminiCfg.meta_configured ? 'Configured' : 'Not set'}</span>
+            </div>
           </div>
         )}
 
@@ -376,7 +383,12 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           onSubmit={async (e) => {
             e.preventDefault();
             setGeminiMsg({ text: '', isError: false });
-            if (!geminiCfg?.configured && !geminiKey.trim()) {
+            const isMuse = geminiModel.startsWith('muse-');
+            if (isMuse && !geminiCfg?.meta_configured && !metaKey.trim()) {
+              setGeminiMsg({ text: 'Please enter a Meta AI API key for muse-spark-1.2-contributor.', isError: true });
+              return;
+            }
+            if (!isMuse && !geminiCfg?.gemini_configured && !geminiCfg?.configured && !geminiKey.trim()) {
               setGeminiMsg({ text: 'Please enter a Gemini API key.', isError: true });
               return;
             }
@@ -389,6 +401,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 external_search_urls: externalUrls.map((u) => u.trim()).filter(Boolean),
               };
               if (geminiKey.trim()) payload.api_key = geminiKey.trim();
+              if (metaKey.trim()) payload.meta_api_key = metaKey.trim();
               const res = await api('/api/ai/config', {
                 method: 'PUT',
                 body: JSON.stringify(payload),
@@ -396,6 +409,8 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               setGeminiCfg((prev) => ({
                 ...(prev || {}),
                 configured: !!res.configured,
+                gemini_configured: res.gemini_configured ?? prev?.gemini_configured,
+                meta_configured: res.meta_configured ?? prev?.meta_configured,
                 model: res.model,
                 source: res.source,
                 daily_spend_limit_usd: res.daily_spend_limit_usd,
@@ -403,11 +418,12 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               }));
               setExternalUrls(Array.isArray(res.external_search_urls) ? res.external_search_urls : []);
               setGeminiKey('');
+              setMetaKey('');
               setGeminiMsg({ text: `Verified and saved (${res.model}).`, isError: false });
-              showToast(`Saved Gemini settings (${res.model})`, 'ok');
+              showToast(`Saved AI settings (${res.model})`, 'ok');
               window.dispatchEvent(new CustomEvent('dockethall:ai-config-changed'));
             } catch (err) {
-              setGeminiMsg({ text: err.message || 'Failed to verify Gemini API key.', isError: true });
+              setGeminiMsg({ text: err.message || 'Failed to verify AI API key.', isError: true });
             } finally {
               setGeminiBusy(false);
             }
@@ -415,13 +431,13 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}
         >
           <div className="field">
-            <label htmlFor="gemini-model">Gemini Model</label>
+            <label htmlFor="gemini-model">AI Model</label>
             <select
               id="gemini-model"
               value={geminiModel}
               onChange={(e) => setGeminiModel(e.target.value)}
             >
-              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro']).map((m) => (
+              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-spark-1.2-contributor']).map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
@@ -450,15 +466,31 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
 
           <div className="field">
             <label htmlFor="gemini-api-key">
-              {geminiCfg?.configured ? 'Replace Gemini API Key (leave blank to keep current key)' : 'Gemini API Key'}
+              {geminiCfg?.gemini_configured ? 'Replace Gemini API Key (leave blank to keep current key)' : 'Gemini API Key'}
             </label>
             <input
               id="gemini-api-key"
               type="password"
               autoComplete="off"
-              placeholder={geminiCfg?.configured ? '•••••••• (saved)' : 'Paste Gemini API key (AQ... or AIza...)'}
+              placeholder={geminiCfg?.gemini_configured ? '•••••••• (saved)' : 'Paste Gemini API key (AQ... or AIza...)'}
               value={geminiKey}
               onChange={(e) => setGeminiKey(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="meta-api-key">
+              {geminiCfg?.meta_configured
+                ? 'Replace Meta AI API Key (for muse-spark-1.2-contributor — leave blank to keep current key)'
+                : 'Meta AI API Key (for muse-spark-1.2-contributor)'}
+            </label>
+            <input
+              id="meta-api-key"
+              type="password"
+              autoComplete="off"
+              placeholder={geminiCfg?.meta_configured ? '•••••••• (saved)' : 'Paste Meta AI API key'}
+              value={metaKey}
+              onChange={(e) => setMetaKey(e.target.value)}
             />
           </div>
 
@@ -510,15 +542,23 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 className="btn danger"
                 disabled={geminiBusy}
                 onClick={async () => {
-                  if (!window.confirm('Remove the stored Gemini API key?')) return;
+                  if (!window.confirm('Remove the stored AI API keys?')) return;
                   setGeminiBusy(true);
                   setGeminiMsg({ text: '', isError: false });
                   try {
                     const res = await api('/api/ai/config', { method: 'DELETE' });
-                    setGeminiCfg((prev) => ({ ...(prev || {}), configured: !!res.configured, model: res.model, source: res.source }));
+                    setGeminiCfg((prev) => ({
+                      ...(prev || {}),
+                      configured: !!res.configured,
+                      gemini_configured: !!res.gemini_configured,
+                      meta_configured: !!res.meta_configured,
+                      model: res.model,
+                      source: res.source,
+                    }));
                     setGeminiKey('');
-                    setGeminiMsg({ text: 'Gemini API key removed.', isError: false });
-                    showToast('Gemini API key removed', 'ok');
+                    setMetaKey('');
+                    setGeminiMsg({ text: 'AI API keys removed.', isError: false });
+                    showToast('AI API keys removed', 'ok');
                     window.dispatchEvent(new CustomEvent('dockethall:ai-config-changed'));
                   } catch (err) {
                     setGeminiMsg({ text: err.message, isError: true });
@@ -527,7 +567,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                   }
                 }}
               >
-                Remove Key
+                Remove Keys
               </button>
             )}
           </div>

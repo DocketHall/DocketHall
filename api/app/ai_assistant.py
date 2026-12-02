@@ -48,6 +48,7 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEMO_GEMINI_MODEL = "gemini-3.5-flash-lite"
+META_AI_API_URL = os.environ.get("META_AI_API_URL") or "https://api.meta.ai/v1/chat/completions"
 DEFAULT_DAILY_SPEND_LIMIT_USD = 1.00
 DEMO_DAILY_SPEND_LIMIT_USD = 1.00
 _ALLOWED_MODELS = (
@@ -55,6 +56,7 @@ _ALLOWED_MODELS = (
     "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
     "gemini-3.8-pro",
+    "muse-spark-1.2-contributor",
 )
 # Conservative USD per 1M tokens: (input, output)
 _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
@@ -62,7 +64,12 @@ _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
     "gemini-3.1-flash-lite": (0.10, 0.40),
     "gemini-3.8-flash": (0.30, 2.50),
     "gemini-3.8-pro": (1.25, 10.00),
+    "muse-spark-1.2-contributor": (0.10, 0.20),
 }
+
+
+def _is_muse_model(model: str) -> bool:
+    return (model or "").strip().startswith("muse-")
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -90,23 +97,49 @@ def _parse_daily_limit(cfg: dict) -> float:
     return _default_daily_limit_usd()
 
 
-def _load_gemini_settings() -> tuple[str, str, str, float]:
-    """Return (api_key, model, source, daily_spend_limit_usd)."""
+def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
+    """Return (gemini_key, gemini_source, meta_key, meta_source, model, daily_spend_limit_usd)."""
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'gemini_ai'"
-        ).fetchone()
-    cfg = row[2] if row and isinstance(row[2], dict) else {}
+        rows = conn.execute(
+            "SELECT provider, enabled, api_key, config FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai')"
+        ).fetchall()
+    by_prov = {r[0]: r for r in rows}
+    g_row = by_prov.get("gemini_ai")
+    m_row = by_prov.get("meta_ai")
+    cfg = g_row[3] if g_row and isinstance(g_row[3], dict) else {}
     limit = _parse_daily_limit(cfg)
     demo = is_demo_mode()
-    if row and row[0] and (row[1] or "").strip():
-        model = DEMO_GEMINI_MODEL if demo else ((cfg.get("model") or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL)
-        return row[1].strip(), model, "integrations", (DEMO_DAILY_SPEND_LIMIT_USD if demo else limit)
-    env_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
-    if env_key:
-        env_model = DEMO_GEMINI_MODEL if demo else ((os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL)
-        return env_key, env_model, "env", (DEMO_DAILY_SPEND_LIMIT_USD if demo else limit)
-    return "", (DEMO_GEMINI_MODEL if demo else DEFAULT_GEMINI_MODEL), "none", (DEMO_DAILY_SPEND_LIMIT_USD if demo else limit)
+
+    if g_row and g_row[1] and (g_row[2] or "").strip():
+        gemini_key, gemini_source = g_row[2].strip(), "integrations"
+    elif (os.environ.get("GEMINI_API_KEY") or "").strip():
+        gemini_key, gemini_source = os.environ["GEMINI_API_KEY"].strip(), "env"
+    else:
+        gemini_key, gemini_source = "", "none"
+
+    if m_row and m_row[1] and (m_row[2] or "").strip():
+        meta_key, meta_source = m_row[2].strip(), "integrations"
+    elif (os.environ.get("META_API_KEY") or "").strip():
+        meta_key, meta_source = os.environ["META_API_KEY"].strip(), "env"
+    else:
+        meta_key, meta_source = "", "none"
+
+    if demo:
+        model = DEMO_GEMINI_MODEL
+        limit = DEMO_DAILY_SPEND_LIMIT_USD
+    else:
+        raw_model = (cfg.get("model") or os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+        model = raw_model if raw_model in _ALLOWED_MODELS else DEFAULT_GEMINI_MODEL
+
+    return gemini_key, gemini_source, meta_key, meta_source, model, limit
+
+
+def _load_gemini_settings() -> tuple[str, str, str, float]:
+    """Return (active_api_key, model, active_source, daily_spend_limit_usd)."""
+    g_key, g_src, m_key, m_src, model, limit = _load_provider_keys()
+    if _is_muse_model(model):
+        return m_key, model, m_src, limit
+    return g_key, model, g_src, limit
 
 
 def _load_gemini_config() -> tuple[str, str, str]:
@@ -160,12 +193,7 @@ def _get_today_usage() -> tuple[float, int]:
     return float(row[0] or 0.0), int(row[1] or 0)
 
 
-def _record_gemini_usage(model: str, resp: dict) -> None:
-    usage = resp.get("usageMetadata") if isinstance(resp, dict) else None
-    if not isinstance(usage, dict):
-        return
-    p_tok = int(usage.get("promptTokenCount") or 0)
-    c_tok = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
+def _record_token_usage(model: str, p_tok: int, c_tok: int) -> None:
     cost = _estimate_call_cost_usd(model, p_tok, c_tok)
     with pool.connection() as conn:
         _ensure_ai_daily_usage_table(conn)
@@ -182,6 +210,15 @@ def _record_gemini_usage(model: str, resp: dict) -> None:
         )
 
 
+def _record_gemini_usage(model: str, resp: dict) -> None:
+    usage = resp.get("usageMetadata") if isinstance(resp, dict) else None
+    if not isinstance(usage, dict):
+        return
+    p_tok = int(usage.get("promptTokenCount") or 0)
+    c_tok = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
+    _record_token_usage(model, p_tok, c_tok)
+
+
 def _enforce_daily_budget() -> None:
     _, _, _, limit = _load_gemini_settings()
     if limit <= 0:
@@ -194,9 +231,140 @@ def _enforce_daily_budget() -> None:
         )
 
 
+def _lowercase_schema_types(schema: Any) -> Any:
+    """Convert Gemini-style uppercase JSON schema types (OBJECT, STRING) to standard lowercase."""
+    if isinstance(schema, list):
+        return [_lowercase_schema_types(x) for x in schema]
+    if not isinstance(schema, dict):
+        return schema
+    out: dict[str, Any] = {}
+    for k, v in schema.items():
+        if k == "type" and isinstance(v, str):
+            out[k] = v.lower()
+        else:
+            out[k] = _lowercase_schema_types(v)
+    return out
+
+
+def _gemini_payload_to_openai(model: str, payload: dict) -> dict:
+    messages: list[dict[str, Any]] = []
+    sys_parts = ((payload.get("systemInstruction") or {}).get("parts") or [])
+    sys_text = "\n".join(str(p.get("text") or "") for p in sys_parts if isinstance(p, dict) and p.get("text")).strip()
+    if sys_text:
+        messages.append({"role": "system", "content": sys_text})
+
+    for idx_msg, msg in enumerate(payload.get("contents") or []):
+        role = msg.get("role")
+        parts = msg.get("parts") or []
+        if role == "model":
+            texts = [str(p.get("text") or "") for p in parts if isinstance(p, dict) and p.get("text") and not p.get("thought")]
+            tcs = []
+            for idx_fc, p in enumerate(parts):
+                if isinstance(p, dict) and "functionCall" in p:
+                    fc = p["functionCall"] or {}
+                    tcs.append({
+                        "id": fc.get("id") or f"call_{idx_msg}_{idx_fc}",
+                        "type": "function",
+                        "function": {
+                            "name": fc.get("name") or "",
+                            "arguments": json.dumps(fc.get("args") or {}),
+                        },
+                    })
+            assistant_msg: dict[str, Any] = {"role": "assistant", "content": "\n".join(texts).strip() or None}
+            if tcs:
+                assistant_msg["tool_calls"] = tcs
+            messages.append(assistant_msg)
+        else:
+            fn_resps = [p["functionResponse"] for p in parts if isinstance(p, dict) and "functionResponse" in p]
+            if fn_resps:
+                for idx_fr, fr in enumerate(fn_resps):
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": fr.get("id") or f"call_{idx_msg - 1}_{idx_fr}",
+                        "content": json.dumps(fr.get("response") if fr.get("response") is not None else {}),
+                    })
+            else:
+                texts = [str(p.get("text") or "") for p in parts if isinstance(p, dict) and p.get("text")]
+                if texts:
+                    messages.append({"role": "user", "content": "\n".join(texts)})
+
+    oa_payload: dict[str, Any] = {"model": model, "messages": messages}
+    tool_decls = []
+    for t in payload.get("tools") or []:
+        for fd in (t.get("functionDeclarations") or []):
+            tool_decls.append({
+                "type": "function",
+                "function": {
+                    "name": fd.get("name"),
+                    "description": fd.get("description") or "",
+                    "parameters": _lowercase_schema_types(fd.get("parameters") or {"type": "object", "properties": {}}),
+                },
+            })
+    if tool_decls:
+        oa_payload["tools"] = tool_decls
+        fc_mode = ((payload.get("toolConfig") or {}).get("functionCallingConfig") or {}).get("mode")
+        if fc_mode == "NONE":
+            oa_payload["tool_choice"] = "none"
+    return oa_payload
+
+
+def _openai_response_to_gemini(data: dict) -> dict:
+    choices = data.get("choices") or []
+    if not choices:
+        return {"candidates": []}
+    msg = choices[0].get("message") or {}
+    parts: list[dict[str, Any]] = []
+    if msg.get("content"):
+        parts.append({"text": str(msg["content"])})
+    for tc in msg.get("tool_calls") or []:
+        fn = tc.get("function") or {}
+        raw_args = fn.get("arguments") or "{}"
+        try:
+            args = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
+        except Exception:
+            args = {}
+        fc: dict[str, Any] = {"name": fn.get("name") or "", "args": args}
+        if tc.get("id"):
+            fc["id"] = tc["id"]
+        parts.append({"functionCall": fc})
+    return {"candidates": [{"content": {"parts": parts}}]}
+
+
+def _call_meta(api_key: str, model: str, payload: dict) -> dict:
+    oa_payload = _gemini_payload_to_openai(model, payload)
+    req = urllib.request.Request(
+        META_AI_API_URL,
+        data=json.dumps(oa_payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            usage = data.get("usage") if isinstance(data, dict) else None
+            if isinstance(usage, dict):
+                _record_token_usage(
+                    model,
+                    int(usage.get("prompt_tokens") or 0),
+                    int(usage.get("completion_tokens") or 0),
+                )
+            return _openai_response_to_gemini(data)
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        try:
+            detail = json.loads(raw).get("error", {}).get("message") or raw
+        except Exception:
+            detail = raw
+        raise HTTPException(status_code=502, detail=f"Meta AI API error ({exc.code}): {detail[:240]}")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Meta AI API request failed: {exc}")
+
+
 def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True) -> dict:
     if enforce_budget:
         _enforce_daily_budget()
+    if _is_muse_model(model):
+        return _call_meta(api_key, model, payload)
     safe_model = urllib.parse.quote(model, safe=".-")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{safe_model}:generateContent"
     req = urllib.request.Request(
@@ -2839,6 +3007,7 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
 
 class AiConfigIn(BaseModel):
     api_key: str | None = Field(default=None, max_length=300)
+    meta_api_key: str | None = Field(default=None, max_length=300)
     model: str = DEFAULT_GEMINI_MODEL
     daily_spend_limit_usd: float | None = Field(default=None, ge=0, le=10000)
     external_search_urls: list[str] | None = None
@@ -2876,17 +3045,23 @@ def _require_ai_module_enabled() -> None:
 
 @router.get("/status")
 def get_ai_status(user: dict = Depends(_require_ai_user)):
-    key, model, source, limit = _load_gemini_settings()
+    g_key, g_src, m_key, m_src, model, limit = _load_provider_keys()
+    active_key = m_key if _is_muse_model(model) else g_key
+    active_source = m_src if _is_muse_model(model) else g_src
     today_spend, today_requests = _get_today_usage()
     remaining = round(max(0.0, limit - today_spend), 6) if limit > 0 else None
     demo = is_demo_mode()
     return {
         "enabled": is_module_enabled("ai_assistant"),
-        "configured": bool(key),
+        "configured": bool(active_key),
+        "gemini_configured": bool(g_key),
+        "gemini_source": g_src,
+        "meta_configured": bool(m_key),
+        "meta_source": m_src,
         "can_configure": (False if demo else user.get("role") == "admin"),
         "allowed_tools_count": len(_allowed_tools_for_user(user)),
         "model": model,
-        "source": source,
+        "source": active_source,
         "available_models": ([DEMO_GEMINI_MODEL] if demo else list(_ALLOWED_MODELS)),
         "daily_spend_limit_usd": limit,
         "today_spend_usd": round(today_spend, 6),
@@ -2899,12 +3074,21 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
 @router.put("/config")
 def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
     _require_ai_module_enabled()
-    require_not_demo_mode("Configuring Gemini AI key")
-    existing_key, _, existing_source, existing_limit = _load_gemini_settings()
-    key = (body.api_key or "").strip() or existing_key
-    if len(key) < 10:
-        raise HTTPException(status_code=400, detail="Gemini API key is required")
+    require_not_demo_mode("Configuring AI Assistant keys")
+    g_key, g_src, m_key, m_src, _, existing_limit = _load_provider_keys()
     model = body.model.strip() if body.model.strip() in _ALLOWED_MODELS else DEFAULT_GEMINI_MODEL
+    new_g_key = (body.api_key or "").strip()
+    new_m_key = (body.meta_api_key or "").strip()
+    eff_g_key = new_g_key or g_key
+    eff_m_key = new_m_key or m_key
+
+    if _is_muse_model(model):
+        if len(eff_m_key) < 10:
+            raise HTTPException(status_code=400, detail="Meta AI API key is required for muse-spark-1.2-contributor")
+    else:
+        if len(eff_g_key) < 10:
+            raise HTTPException(status_code=400, detail="Gemini API key is required")
+
     limit = round(float(body.daily_spend_limit_usd), 2) if body.daily_spend_limit_usd is not None else existing_limit
     if body.external_search_urls is not None:
         try:
@@ -2913,13 +3097,28 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
             raise HTTPException(status_code=400, detail=f"Invalid external website URL: {exc}") from exc
     else:
         ext_urls = _load_external_search_urls()
-    # Quick verification call to Gemini (bypass budget so admins can adjust limits)
-    _call_gemini(
-        key,
-        model,
-        {"contents": [{"role": "user", "parts": [{"text": "Reply with OK"}]}]},
-        enforce_budget=False,
-    )
+
+    # Verify whichever key(s) were supplied or selected as active
+    if _is_muse_model(model) or new_m_key:
+        if len(eff_m_key) < 10:
+            raise HTTPException(status_code=400, detail="Meta AI API key is required")
+        _call_gemini(
+            eff_m_key,
+            "muse-spark-1.2-contributor" if not _is_muse_model(model) else model,
+            {"contents": [{"role": "user", "parts": [{"text": "Reply with OK"}]}]},
+            enforce_budget=False,
+        )
+    if (not _is_muse_model(model)) or new_g_key:
+        if len(eff_g_key) < 10:
+            raise HTTPException(status_code=400, detail="Gemini API key is required")
+        _call_gemini(
+            eff_g_key,
+            DEFAULT_GEMINI_MODEL if _is_muse_model(model) else model,
+            {"contents": [{"role": "user", "parts": [{"text": "Reply with OK"}]}]},
+            enforce_budget=False,
+        )
+
+    cfg_json = Jsonb({"model": model, "daily_spend_limit_usd": limit, "external_search_urls": ext_urls})
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO core_integrations (provider, enabled, api_key, config, validated_at, last_status, updated_by, updated_at) "
@@ -2927,26 +3126,49 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
             "ON CONFLICT (provider) DO UPDATE SET "
             "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
             "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
-            (key, Jsonb({"model": model, "daily_spend_limit_usd": limit, "external_search_urls": ext_urls}), user["username"]),
+            (eff_g_key, cfg_json, user["username"]),
         )
-    record_audit(user["username"], "ai.configure", f"Configured Gemini AI ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
+        if eff_m_key:
+            conn.execute(
+                "INSERT INTO core_integrations (provider, enabled, api_key, config, validated_at, last_status, updated_by, updated_at) "
+                "VALUES ('meta_ai', TRUE, %s, %s, now(), 'ok', %s, now()) "
+                "ON CONFLICT (provider) DO UPDATE SET "
+                "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
+                "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
+                (eff_m_key, Jsonb({"model": "muse-spark-1.2-contributor"}), user["username"]),
+            )
+    record_audit(user["username"], "ai.configure", f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
+    active_source = (
+        ("integrations" if new_m_key else m_src)
+        if _is_muse_model(model)
+        else ("integrations" if new_g_key else g_src)
+    )
     return {
         "configured": True,
+        "gemini_configured": bool(eff_g_key),
+        "gemini_source": "integrations" if new_g_key else g_src,
+        "meta_configured": bool(eff_m_key),
+        "meta_source": "integrations" if new_m_key else m_src,
         "model": model,
-        "source": existing_source if not (body.api_key or "").strip() else "integrations",
+        "source": active_source,
         "daily_spend_limit_usd": limit,
         "external_search_urls": ext_urls,
     }
 
 
 @router.delete("/config")
-def delete_ai_config(user: dict = Depends(require_infra_admin)):
+def delete_ai_config(provider: str | None = None, user: dict = Depends(require_infra_admin)):
     _require_ai_module_enabled()
-    require_not_demo_mode("Removing Gemini AI key")
+    require_not_demo_mode("Removing AI Assistant keys")
     with pool.connection() as conn:
-        conn.execute("DELETE FROM core_integrations WHERE provider = 'gemini_ai'")
-    record_audit(user["username"], "ai.clear_config", "Removed Gemini AI key")
-    return {"configured": False, "model": DEFAULT_GEMINI_MODEL, "source": "none"}
+        if provider == "meta":
+            conn.execute("DELETE FROM core_integrations WHERE provider = 'meta_ai'")
+        elif provider == "gemini":
+            conn.execute("UPDATE core_integrations SET api_key = '' WHERE provider = 'gemini_ai'")
+        else:
+            conn.execute("DELETE FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai')")
+    record_audit(user["username"], "ai.clear_config", f"Removed AI Assistant key ({provider or 'all'})")
+    return {"configured": False, "gemini_configured": False, "meta_configured": False, "model": DEFAULT_GEMINI_MODEL, "source": "none"}
 
 
 _SEARCH_STOPWORDS = {
