@@ -3766,13 +3766,25 @@ function PublicHomePage() {
   const [homeEditBusy, setHomeEditBusy] = useState(false);
   const [homeEditErr, setHomeEditErr] = useState('');
 
-  const [authModal, setAuthModal] = useState(() => ({
-    open: params.has('next') || params.get('register') === '1' || params.has('reset'),
-    register: params.get('register') === '1',
-    resetToken: params.get('reset') || '',
-    nextUrl: params.get('next') || '/app',
-    reason: params.has('next') ? 'Please sign in to continue to your requested workspace page.' : '',
-  }));
+  const [authModal, setAuthModal] = useState(() => {
+    const rawNext = params.get('next') || '/app';
+    const nextQs = new URLSearchParams(rawNext.includes('?') ? rawNext.split('?')[1] : '');
+    const ssoErr = params.get('sso_error') || nextQs.get('sso_error') || '';
+    const cleanNext = rawNext.split('?')[0] || '/app';
+    let reason = params.has('next') ? 'Please sign in to continue to your requested workspace page.' : '';
+    if (ssoErr === 'no_account') {
+      reason = 'No DocketHall account matches your Microsoft 365 email. Ask an admin to add your email in Users or enable Auto-Provisioning in Integrations.';
+    } else if (ssoErr) {
+      reason = `Microsoft 365 sign-in failed (${ssoErr}).`;
+    }
+    return {
+      open: params.has('next') || params.get('register') === '1' || params.has('reset') || Boolean(ssoErr),
+      register: params.get('register') === '1',
+      resetToken: params.get('reset') || '',
+      nextUrl: cleanNext,
+      reason,
+    };
+  });
 
   useEffect(() => {
     const cancelBranding = fetchBrandingWithRetry((b) => {

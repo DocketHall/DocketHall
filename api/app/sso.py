@@ -274,7 +274,7 @@ def o365_login_callback(
     error: str = "",
 ):
     if error:
-        return RedirectResponse(url=f"/app?sso_error={error}", status_code=302)
+        return RedirectResponse(url=f"/?sso_error={error}", status_code=302)
     cookie_state = request.cookies.get(_STATE_COOKIE, "")
     if not state or not code or not cookie_state or not secrets.compare_digest(state, cookie_state):
         raise HTTPException(status_code=400, detail="Invalid or missing OIDC state")
@@ -323,7 +323,7 @@ def o365_login_callback(
 
         if not row:
             if not cfg["auto_provision"]:
-                return RedirectResponse(url="/app?sso_error=no_account", status_code=302)
+                return RedirectResponse(url="/?sso_error=no_account", status_code=302)
             base_uname = email.split("@", 1)[0][:32]
             uname = base_uname
             suffix = 1
