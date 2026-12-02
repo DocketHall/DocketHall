@@ -17,15 +17,19 @@ from contextlib import asynccontextmanager
 import asyncio
 import logging
 import os
+import time
+import uuid
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import ai_assistant, audit, auth, backup, branding, docs, integrations, my_account, payments, pdf_check, permits, registry, search, sla, subscriptions, tenancy, updates, users
+from . import ai_assistant, audit, auth, backup, branding, docs, integrations, my_account, notices, observability, payments, pdf_check, permits, rate_limit, registry, search, sla, storage, subscriptions, tenancy, updates, users
+from . import agendas as agendas_mod
 from .db import open_pool, pool
 from .modules import register_builtin_modules
 
+observability.configure_structured_logging()
 logger = logging.getLogger(__name__)
 register_builtin_modules()
 
@@ -47,6 +51,20 @@ def _bootstrap_tenant_schema(slug: str, schema: str) -> None:
 tenancy.register_schema_bootstrapper(_bootstrap_tenant_schema)
 
 
+def _run_scheduled_publishing_for_all_tenants() -> None:
+    tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
+    for slug, schema in tenants:
+        with tenancy.tenant_context(slug, schema):
+            for label, fn in (
+                ("scheduled_notices", notices.run_scheduled_publishing),
+                ("scheduled_agendas", agendas_mod.run_scheduled_publishing),
+            ):
+                try:
+                    fn()
+                except Exception:
+                    logger.exception("Scheduled publish %s failed for tenant %s", label, slug)
+
+
 def _run_daily_jobs_for_all_tenants() -> None:
     tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
     for slug, schema in tenants:
@@ -54,6 +72,7 @@ def _run_daily_jobs_for_all_tenants() -> None:
             for label, fn in (
                 ("compliance_digest", permits.run_daily_compliance_digest),
                 ("sla_escalation_digest", sla.run_sla_escalation_digest),
+                ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
                 ("recurring_renewals", lambda: permits.run_recurring_renewals(days_ahead=60, send_emails=True)),
                 ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
                 ("retention_policies", backup.run_retention_policies),
@@ -72,7 +91,10 @@ async def lifespan(app: FastAPI):
     for slug, schema in tenants:
         _bootstrap_tenant_schema(slug, schema)
     digest_task = None
-    if os.environ.get("DAILY_DIGEST_ENABLED", "").strip().lower() == "true":
+    publish_task = None
+    is_test = os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1"
+    digest_env = os.environ.get("DAILY_DIGEST_ENABLED", "").strip().lower()
+    if digest_env == "true" or (not is_test and digest_env != "false"):
         async def _digest_loop():
             while True:
                 await asyncio.sleep(86400)
@@ -80,10 +102,22 @@ async def lifespan(app: FastAPI):
                     await run_in_threadpool(_run_daily_jobs_for_all_tenants)
                 except Exception:
                     logger.exception("Daily digest loop failed")
+
+        async def _publish_loop():
+            while True:
+                await asyncio.sleep(60)
+                try:
+                    await run_in_threadpool(_run_scheduled_publishing_for_all_tenants)
+                except Exception:
+                    logger.exception("Scheduled publish loop failed")
+
         digest_task = asyncio.create_task(_digest_loop())
+        publish_task = asyncio.create_task(_publish_loop())
     yield
     if digest_task:
         digest_task.cancel()
+    if publish_task:
+        publish_task.cancel()
     pool.close()
 
 
@@ -108,9 +142,70 @@ async def origin_csrf_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
+async def observability_and_rate_limit_middleware(request: Request, call_next):
+    req_id = (request.headers.get("x-request-id") or "").strip() or uuid.uuid4().hex[:12]
+    t0 = time.monotonic()
+
+    if rate_limit.is_rate_limiting_enabled():
+        rule = rate_limit.match_rate_limit_rule(request.method, request.url.path)
+        if rule:
+            rule_key, limit, window = rule
+            client_ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
+                request.client.host if request.client else "unknown"
+            )
+            allowed, remaining, retry_after = rate_limit.rate_limiter.check(rule_key, client_ip, limit, window)
+            if not allowed:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded. Please try again shortly."},
+                    headers={
+                        "Retry-After": str(retry_after),
+                        "X-RateLimit-Limit": str(limit),
+                        "X-RateLimit-Remaining": "0",
+                        "X-Request-ID": req_id,
+                    },
+                )
+
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        dur_ms = round((time.monotonic() - t0) * 1000, 1)
+        logger.exception(
+            "Unhandled API error",
+            extra={
+                "request_id": req_id,
+                "tenant": tenancy.get_current_tenant_slug(),
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": 500,
+                "duration_ms": dur_ms,
+            },
+        )
+        observability.send_error_alert(type(exc).__name__, str(exc), request.url.path, req_id)
+        raise
+
+    dur_ms = round((time.monotonic() - t0) * 1000, 1)
+    response.headers["X-Request-ID"] = req_id
+    if response.status_code >= 500:
+        observability.send_error_alert(f"HTTP_{response.status_code}", "Server error response", request.url.path, req_id)
+    logger.info(
+        "api_request",
+        extra={
+            "request_id": req_id,
+            "tenant": tenancy.get_current_tenant_slug(),
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": dur_ms,
+        },
+    )
+    return response
+
+
+@app.middleware("http")
 async def tenant_middleware(request: Request, call_next):
     path = request.url.path
-    if path == "/api/health" or path.startswith("/api/platform/"):
+    if path in ("/api/health", "/api/ready") or path.startswith("/api/platform/"):
         return await call_next(request)
     resolved = tenancy.resolve_tenant_for_request(
         request.headers.get("host", ""),
@@ -149,3 +244,11 @@ for mod in registry.get_all_registered_modules():
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/ready")
+def readiness():
+    ok, checks = observability.check_readiness(pool, storage.get_storage_client, agendas_mod._bucket)
+    if not ok:
+        return JSONResponse(status_code=503, content={"status": "degraded", "checks": checks})
+    return {"status": "ready", "checks": checks}

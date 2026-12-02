@@ -58,9 +58,11 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   const [lateFeeEmails, setLateFeeEmails] = useState(false);
   const [applyingLateFees, setApplyingLateFees] = useState(false);
   const [paymentBill, setPaymentBill] = useState(null);
+  const [paymentMode, setPaymentMode] = useState('payment'); // 'payment' | 'refund'
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('check');
   const [payRef, setPayRef] = useState('');
+  const [refundReason, setRefundReason] = useState('');
   const [recordingPayment, setRecordingPayment] = useState(false);
   const [recFrom, setRecFrom] = useState('');
   const [recTo, setRecTo] = useState('');
@@ -189,11 +191,14 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     }
   };
 
-  const handleRecordPayment = (bill) => {
+  const handleRecordPayment = (bill, mode = 'payment') => {
+    setPaymentMode(mode);
     setPaymentBill(bill);
-    setPayAmount((bill.amount_due || '').replace('$', ''));
+    const defaultAmt = mode === 'refund' ? (bill.amount_paid || bill.amount_due || '') : (bill.amount_due || '');
+    setPayAmount(defaultAmt.replace('$', ''));
     setPayMethod('check');
     setPayRef('');
+    setRefundReason('');
   };
 
   const submitRecordPayment = async (e) => {
@@ -201,15 +206,31 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     if (!paymentBill || !payAmount.trim()) return;
     setRecordingPayment(true);
     try {
-      await api(`/api/payments/bills/${paymentBill.id}/record-payment`, {
-        method: 'POST',
-        body: JSON.stringify({ payment_amount: payAmount.trim(), payment_method: payMethod, payment_ref: payRef.trim() }),
-      });
-      showToast(`Recorded payment on ${paymentBill.reference_number}`, 'ok');
+      const isRefund = paymentMode === 'refund';
+      const endpoint = isRefund
+        ? `/api/payments/bills/${paymentBill.id}/refund`
+        : `/api/payments/bills/${paymentBill.id}/record-payment`;
+      const payload = isRefund
+        ? {
+            refund_amount: payAmount.trim(),
+            refund_method: payMethod,
+            refund_ref: payRef.trim(),
+            reason: refundReason.trim(),
+          }
+        : {
+            payment_amount: payAmount.trim(),
+            payment_method: payMethod,
+            payment_ref: payRef.trim(),
+          };
+      await api(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+      showToast(
+        `${isRefund ? 'Recorded refund' : 'Recorded payment'} on ${paymentBill.reference_number}`,
+        'ok',
+      );
       setPaymentBill(null);
       await loadBills();
     } catch (err) {
-      showToast(err.message || 'Failed to record payment', 'error');
+      showToast(err.message || 'Failed to save transaction', 'error');
     } finally {
       setRecordingPayment(false);
     }
@@ -501,7 +522,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                     </td>
                     <td>{b.due_date ? formatDate(b.due_date) : '—'}</td>
                     <td>
-                      <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' ? 'draft' : 'disabled')}`}>
+                      <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' || b.payment_status === 'partial' ? 'draft' : 'disabled')}`}>
                         {b.payment_status}
                       </span>
                     </td>
@@ -512,13 +533,18 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                         </a>
                         {b.payment_status !== 'paid' && (
                           <>
-                            <button type="button" className="btn sm" onClick={() => handleRecordPayment(b)}>
+                            <button type="button" className="btn sm" onClick={() => handleRecordPayment(b, 'payment')}>
                               Payment
                             </button>
                             <button type="button" className="btn sm" onClick={() => handleSetStatus(b, 'paid')}>
                               Mark Paid
                             </button>
                           </>
+                        )}
+                        {(b.payment_status === 'paid' || b.payment_status === 'partial') && (
+                          <button type="button" className="btn sm" onClick={() => handleRecordPayment(b, 'refund')}>
+                            Refund
+                          </button>
                         )}
                         {b.payment_status === 'unpaid' && (
                           <button type="button" className="btn sm" onClick={() => handleSetStatus(b, 'waived')}>
@@ -552,18 +578,19 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
         >
           <div className="card" style={{ width: '100%', maxWidth: '440px', margin: 0 }}>
             <h2 id="record-payment-title" style={{ marginTop: 0 }}>
-              Record Payment — {paymentBill.reference_number}
+              {paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill.reference_number}
             </h2>
             <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
               Amount Due: <strong>{paymentBill.amount_due}</strong>
+              {paymentBill.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
             </p>
             <form onSubmit={submitRecordPayment} style={{ display: 'grid', gap: '.75rem' }}>
               <div className="field">
-                <label htmlFor="pay-modal-amount">Payment Amount *</label>
+                <label htmlFor="pay-modal-amount">{paymentMode === 'refund' ? 'Refund Amount *' : 'Payment Amount *'}</label>
                 <input id="pay-modal-amount" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="e.g. 75.00" />
               </div>
               <div className="field">
-                <label htmlFor="pay-modal-method">Payment Method</label>
+                <label htmlFor="pay-modal-method">Method</label>
                 <select id="pay-modal-method" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
                   <option value="check">Check</option>
                   <option value="cash">Cash</option>
@@ -575,10 +602,16 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                 <label htmlFor="pay-modal-ref">Check # or Receipt Reference (optional)</label>
                 <input id="pay-modal-ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="e.g. CHK-1042" />
               </div>
+              {paymentMode === 'refund' && (
+                <div className="field">
+                  <label htmlFor="pay-modal-reason">Refund Reason (optional)</label>
+                  <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Cancelled permit" />
+                </div>
+              )}
               <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.25rem' }}>
                 <button type="button" className="btn" disabled={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</button>
                 <button type="submit" className="btn primary" disabled={recordingPayment}>
-                  {recordingPayment ? 'Recording…' : 'Record Payment'}
+                  {recordingPayment ? 'Saving…' : (paymentMode === 'refund' ? 'Record Refund' : 'Record Payment')}
                 </button>
               </div>
             </form>

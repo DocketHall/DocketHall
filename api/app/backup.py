@@ -103,6 +103,24 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         {"line_items", "statement_meta"},
         True,
     ),
+    (
+        "bill_transactions",
+        [
+            "id", "bill_id", "kind", "amount_cents", "payment_method",
+            "payment_ref", "reason", "recorded_by", "created_at",
+        ],
+        set(),
+        True,
+    ),
+    (
+        "billing_automation_settings",
+        [
+            "id", "auto_late_fees_enabled", "grace_days", "flat_fee",
+            "percent_fee", "delinquency_notice_days", "send_emails", "updated_at",
+        ],
+        set(),
+        False,
+    ),
 ]
 
 

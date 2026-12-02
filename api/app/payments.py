@@ -29,7 +29,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import current_user, has_permission, require_admin, require_not_demo_mode, require_permission
@@ -81,6 +81,31 @@ ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS statement_meta JSONB NOT NU
 CREATE INDEX IF NOT EXISTS municipal_bills_ref_idx ON municipal_bills(reference_number);
 CREATE INDEX IF NOT EXISTS municipal_bills_acct_idx ON municipal_bills(account_number);
 CREATE INDEX IF NOT EXISTS municipal_bills_email_idx ON municipal_bills(LOWER(payer_email));
+
+CREATE TABLE IF NOT EXISTS bill_transactions (
+    id              BIGSERIAL PRIMARY KEY,
+    bill_id         BIGINT NOT NULL REFERENCES municipal_bills(id) ON DELETE CASCADE,
+    kind            TEXT NOT NULL DEFAULT 'payment',
+    amount_cents    INTEGER NOT NULL DEFAULT 0,
+    payment_method  TEXT NOT NULL DEFAULT '',
+    payment_ref     TEXT NOT NULL DEFAULT '',
+    reason          TEXT NOT NULL DEFAULT '',
+    recorded_by     TEXT NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bill_transactions_bill_idx ON bill_transactions(bill_id, id);
+
+CREATE TABLE IF NOT EXISTS billing_automation_settings (
+    id                      INTEGER PRIMARY KEY DEFAULT 1,
+    auto_late_fees_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
+    grace_days              INTEGER NOT NULL DEFAULT 5,
+    flat_fee                TEXT NOT NULL DEFAULT '$15.00',
+    percent_fee             DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    delinquency_notice_days INTEGER NOT NULL DEFAULT 15,
+    send_emails             BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO billing_automation_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 """
 
 
@@ -877,59 +902,216 @@ class LateFeeIn(BaseModel):
     send_emails: bool = False
 
 
+def _apply_late_fees_impl(
+    conn,
+    flat_cents: int,
+    pct: float,
+    grace_days: int = 0,
+    send_emails: bool = True,
+    actor: str = "system",
+    request: Request | None = None,
+) -> tuple[int, int]:
+    from datetime import date, timedelta
+    from .integrations import send_direct_email
+
+    cutoff_str = (date.today() - timedelta(days=max(0, grace_days))).isoformat()
+    applied = 0
+    emailed = 0
+    rows = conn.execute(
+        f"SELECT {_BILL_COLS} FROM municipal_bills "
+        "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE AND due_date <> '' AND due_date < %s",
+        (cutoff_str,),
+    ).fetchall()
+    for r in rows:
+        cur_cents = _parse_cents(r[8])
+        paid_cents = _parse_cents(r[19] if len(r) > 19 else "")
+        remaining_cents = max(0, cur_cents - paid_cents)
+        if remaining_cents <= 0:
+            continue
+        fee_cents = flat_cents if flat_cents > 0 else int(round(remaining_cents * (pct / 100.0)))
+        if fee_cents <= 0:
+            continue
+        new_total_cents = cur_cents + fee_cents
+        items = list(r[18]) if len(r) > 18 and isinstance(r[18], list) else [{"label": r[7] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
+        items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
+        new_amt = f"${new_total_cents / 100:.2f}"
+        conn.execute(
+            "UPDATE municipal_bills SET amount_due = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() WHERE id = %s",
+            (new_amt, json.dumps(items), r[0]),
+        )
+        applied += 1
+        if send_emails and r[5] and "@" in r[5]:
+            send_direct_email(
+                [r[5]],
+                f"[DocketHall] Past-Due Notice & Late Fee — {r[1]}",
+                f"Hello {r[4] or 'Resident'},\n\nStatement {r[1]} (originally due {r[9]}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.",
+                link_path="/#pay",
+                request=request,
+            )
+            emailed += 1
+    if applied > 0:
+        record_audit(actor, "bill.apply_late_fees", f"Applied late fees to {applied} overdue bill(s)")
+    return applied, emailed
+
+
 @router.post("/bills/apply-late-fees")
 def apply_late_fees(
     body: LateFeeIn,
     request: Request,
     user: dict = Depends(_require_billing_staff),
 ):
-    from datetime import date
-    from .integrations import send_direct_email
-
-    today_str = date.today().isoformat()
     flat_cents = _parse_cents(body.flat_fee)
     pct = max(0.0, float(body.percent_fee or 0.0))
-    applied = 0
-    emailed = 0
     with pool.connection() as conn:
-        rows = conn.execute(
-            f"SELECT {_BILL_COLS} FROM municipal_bills "
-            "WHERE payment_status = 'unpaid' AND late_fee_applied = FALSE AND due_date <> '' AND due_date < %s",
-            (today_str,),
-        ).fetchall()
-        for r in rows:
-            cur_cents = _parse_cents(r[8])
-            if cur_cents <= 0:
-                continue
-            fee_cents = flat_cents if flat_cents > 0 else int(round(cur_cents * (pct / 100.0)))
-            if fee_cents <= 0:
-                continue
-            new_total_cents = cur_cents + fee_cents
-            items = list(r[18]) if len(r) > 18 and isinstance(r[18], list) else [{"label": r[7] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
-            items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
-            new_amt = f"${new_total_cents / 100:.2f}"
-            conn.execute(
-                "UPDATE municipal_bills SET amount_due = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() WHERE id = %s",
-                (new_amt, json.dumps(items), r[0]),
-            )
-            applied += 1
-            if body.send_emails and r[5] and "@" in r[5]:
-                send_direct_email(
-                    [r[5]],
-                    f"[DocketHall] Past-Due Notice & Late Fee — {r[1]}",
-                    f"Hello {r[4] or 'Resident'},\n\nStatement {r[1]} (originally due {r[9]}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.",
-                    link_path="/#pay",
-                    request=request,
-                )
-                emailed += 1
-    record_audit(user["username"], "bill.apply_late_fees", f"Applied late fees to {applied} overdue bill(s)")
+        applied, emailed = _apply_late_fees_impl(
+            conn, flat_cents, pct, grace_days=0, send_emails=body.send_emails, actor=user["username"], request=request
+        )
     return {"applied": applied, "emailed": emailed}
+
+
+class BillingAutomationIn(BaseModel):
+    auto_late_fees_enabled: bool = False
+    grace_days: int = Field(default=5, ge=0, le=90)
+    flat_fee: str = "$15.00"
+    percent_fee: float = Field(default=0.0, ge=0.0, le=50.0)
+    delinquency_notice_days: int = Field(default=15, ge=1, le=180)
+    send_emails: bool = True
+
+
+@router.get("/automation-settings")
+def get_billing_automation_settings(_: dict = Depends(_require_billing_staff)):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
+            "FROM billing_automation_settings WHERE id = 1"
+        ).fetchone()
+    if not row:
+        return BillingAutomationIn().model_dump()
+    return {
+        "auto_late_fees_enabled": bool(row[0]),
+        "grace_days": row[1],
+        "flat_fee": row[2],
+        "percent_fee": float(row[3] or 0.0),
+        "delinquency_notice_days": row[4],
+        "send_emails": bool(row[5]),
+    }
+
+
+@router.put("/automation-settings")
+def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(_require_billing_staff)):
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO billing_automation_settings "
+            "(id, auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails, updated_at) "
+            "VALUES (1, %s, %s, %s, %s, %s, %s, now()) "
+            "ON CONFLICT (id) DO UPDATE SET "
+            "auto_late_fees_enabled = EXCLUDED.auto_late_fees_enabled, "
+            "grace_days = EXCLUDED.grace_days, "
+            "flat_fee = EXCLUDED.flat_fee, "
+            "percent_fee = EXCLUDED.percent_fee, "
+            "delinquency_notice_days = EXCLUDED.delinquency_notice_days, "
+            "send_emails = EXCLUDED.send_emails, "
+            "updated_at = now()",
+            (
+                body.auto_late_fees_enabled,
+                body.grace_days,
+                body.flat_fee.strip() or "$0.00",
+                body.percent_fee,
+                body.delinquency_notice_days,
+                body.send_emails,
+            ),
+        )
+    record_audit(user["username"], "billing.automation_updated", "Updated billing automation settings")
+    return body.model_dump()
+
+
+def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
+    """Apply configured automatic late fees and send delinquency notices for overdue bills."""
+    from datetime import date, timedelta
+    from .integrations import send_direct_email
+
+    with pool.connection() as conn:
+        cfg = conn.execute(
+            "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
+            "FROM billing_automation_settings WHERE id = 1"
+        ).fetchone()
+        if not cfg or not cfg[0]:
+            return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
+        flat_cents = _parse_cents(cfg[2])
+        pct = float(cfg[3] or 0.0)
+        grace_days = int(cfg[1] or 0)
+        delinq_days = int(cfg[4] or 15)
+        send_emails = bool(cfg[5])
+
+        applied, emailed = _apply_late_fees_impl(
+            conn, flat_cents, pct, grace_days=grace_days, send_emails=send_emails, actor="system", request=request
+        )
+
+        delinq_sent = 0
+        if send_emails:
+            today_str = date.today().isoformat()
+            delinq_cutoff = (date.today() - timedelta(days=max(1, delinq_days))).isoformat()
+            overdue = conn.execute(
+                f"SELECT {_BILL_COLS} FROM municipal_bills "
+                "WHERE payment_status IN ('unpaid', 'partial') AND due_date <> '' AND due_date < %s",
+                (delinq_cutoff,),
+            ).fetchall()
+            for r in overdue:
+                meta = dict(r[23]) if len(r) > 23 and isinstance(r[23], dict) else {}
+                if meta.get("last_delinquency_notice_date") == today_str:
+                    continue
+                if r[5] and "@" in r[5]:
+                    send_direct_email(
+                        [r[5]],
+                        f"[DocketHall] Delinquency Notice — {r[1]}",
+                        f"Hello {r[4] or 'Resident'},\n\nStatement {r[1]} (due {r[9]}) remains unpaid/partial. Current amount due: {r[8]}. Please remit payment promptly.",
+                        link_path="/#pay",
+                        request=request,
+                    )
+                    meta["last_delinquency_notice_date"] = today_str
+                    conn.execute(
+                        "UPDATE municipal_bills SET statement_meta = %s::jsonb, updated_at = now() WHERE id = %s",
+                        (json.dumps(meta), r[0]),
+                    )
+                    delinq_sent += 1
+    return {"enabled": True, "late_fees_applied": applied, "late_fee_emails": emailed, "delinquency_notices": delinq_sent}
 
 
 class RecordPaymentIn(BaseModel):
     payment_amount: str
     payment_method: str = "check"
     payment_ref: str = ""
+
+
+class RefundIn(BaseModel):
+    refund_amount: str
+    refund_method: str = "check"
+    refund_ref: str = ""
+    reason: str = ""
+
+
+@router.get("/bills/{bill_id}/transactions")
+def list_bill_transactions(bill_id: int, _: dict = Depends(_require_billing_staff)):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by, created_at "
+            "FROM bill_transactions WHERE bill_id = %s ORDER BY id DESC",
+            (bill_id,),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "kind": r[1],
+            "amount": f"${r[2] / 100:.2f}",
+            "amount_cents": r[2],
+            "payment_method": r[3],
+            "payment_ref": r[4],
+            "reason": r[5],
+            "recorded_by": r[6],
+            "created_at": r[7].isoformat() if r[7] else None,
+        }
+        for r in rows
+    ]
 
 
 @router.post("/bills/{bill_id}/record-payment")
@@ -941,6 +1123,8 @@ def record_partial_or_full_payment(
     pay_cents = _parse_cents(body.payment_amount)
     if pay_cents <= 0:
         raise HTTPException(status_code=400, detail="Enter a positive payment amount")
+    method = body.payment_method.strip() or "check"
+    ref = body.payment_ref.strip()
     with pool.connection() as conn:
         r = conn.execute(f"SELECT {_BILL_COLS} FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
         if not r:
@@ -948,23 +1132,78 @@ def record_partial_or_full_payment(
         due_cents = _parse_cents(r[8])
         prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
         new_paid = prev_paid + pay_cents
-        is_paid = new_paid >= due_cents > 0
+        next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"
         row = conn.execute(
             f"UPDATE municipal_bills SET "
             f"amount_paid = %s, payment_method = %s, payment_ref = %s, "
-            f"payment_status = CASE WHEN %s THEN 'paid' ELSE payment_status END, "
-            f"paid_at = CASE WHEN %s THEN COALESCE(paid_at, now()) ELSE paid_at END, "
+            f"payment_status = %s, "
+            f"paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
             f"updated_at = now() WHERE id = %s RETURNING {_BILL_COLS}",
             (
                 f"${new_paid / 100:.2f}",
-                body.payment_method.strip() or "check",
-                body.payment_ref.strip(),
-                is_paid,
-                is_paid,
+                method,
+                ref,
+                next_status,
+                next_status,
                 bill_id,
             ),
         ).fetchone()
-    record_audit(user["username"], "bill.payment_recorded", f"{row[1]}: +${pay_cents / 100:.2f} via {body.payment_method}")
+        conn.execute(
+            "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
+            "VALUES (%s, 'payment', %s, %s, %s, %s)",
+            (bill_id, pay_cents, method, ref, user["username"]),
+        )
+    record_audit(user["username"], "bill.payment_recorded", f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
+    return _row_to_bill(row, include_private=True)
+
+
+@router.post("/bills/{bill_id}/refund")
+def record_bill_refund(
+    bill_id: int,
+    body: RefundIn,
+    user: dict = Depends(_require_billing_staff),
+):
+    refund_cents = _parse_cents(body.refund_amount)
+    if refund_cents <= 0:
+        raise HTTPException(status_code=400, detail="Enter a positive refund amount")
+    method = body.refund_method.strip() or "check"
+    ref = body.refund_ref.strip()
+    reason = body.reason.strip()
+    with pool.connection() as conn:
+        r = conn.execute(f"SELECT {_BILL_COLS} FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        due_cents = _parse_cents(r[8])
+        prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
+        if prev_paid <= 0:
+            raise HTTPException(status_code=400, detail="No recorded payments to refund")
+        if refund_cents > prev_paid:
+            raise HTTPException(status_code=400, detail="Refund amount exceeds amount paid")
+        new_paid = prev_paid - refund_cents
+        if new_paid == 0:
+            next_status = "refunded"
+        elif due_cents > 0 and new_paid >= due_cents:
+            next_status = "paid"
+        else:
+            next_status = "partial"
+        row = conn.execute(
+            f"UPDATE municipal_bills SET "
+            f"amount_paid = %s, payment_status = %s, "
+            f"paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, "
+            f"updated_at = now() WHERE id = %s RETURNING {_BILL_COLS}",
+            (
+                f"${new_paid / 100:.2f}",
+                next_status,
+                next_status,
+                bill_id,
+            ),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
+            "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
+            (bill_id, refund_cents, method, ref, reason, user["username"]),
+        )
+    record_audit(user["username"], "bill.refund_recorded", f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'})")
     return _row_to_bill(row, include_private=True)
 
 

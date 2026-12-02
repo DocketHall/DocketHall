@@ -132,9 +132,35 @@ export default function PagesManagePage() {
 
   return (
     <section id="section-pages-manage">
-      <div className="between" style={{ marginBottom: '1rem' }}>
+      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <h1 style={{ margin: 0 }}>City Info Pages &amp; Quick Links</h1>
-        <a href="/pages" target="_blank" rel="noreferrer" className="btn sm">View Public Pages &amp; Links</a>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
+                showToast(
+                  res.created?.length
+                    ? `Created ${res.created.length} legal/accessibility page(s)`
+                    : 'All legal & accessibility pages already exist',
+                  'ok',
+                );
+                await loadAll();
+              } catch (err) {
+                showToast(err.message, 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Seed Legal &amp; Accessibility Templates
+          </button>
+          <a href="/pages" target="_blank" rel="noreferrer" className="btn sm">View Public Pages &amp; Links</a>
+        </div>
       </div>
 
       <div className="tabs">

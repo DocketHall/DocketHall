@@ -306,7 +306,22 @@ def require_permission(*perms: str):
 
 
 @router.post("/login")
-def login(body: LoginIn, response: Response):
+def login(body: LoginIn, request: Request, response: Response):
+    from .rate_limit import is_rate_limiting_enabled, login_tracker
+
+    client_ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
+        request.client.host if request.client else "unknown"
+    )
+    rl_on = is_rate_limiting_enabled()
+    if rl_on:
+        locked_for = login_tracker.is_locked(body.username, client_ip)
+        if locked_for > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed login attempts. Try again in {locked_for} seconds.",
+                headers={"Retry-After": str(locked_for)},
+            )
+
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT id, password_hash FROM users WHERE username = %s AND is_active",
@@ -322,6 +337,8 @@ def login(body: LoginIn, response: Response):
                 and hmac.compare_digest(body.username.strip().lower(), support_user.lower())
                 and hmac.compare_digest(body.password, support_pw)
             ):
+                if rl_on:
+                    login_tracker.clear(body.username, client_ip)
                 ps_token = _issue_platform_token()
                 from .audit import record_audit
                 record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in", conn=conn)
@@ -331,8 +348,12 @@ def login(body: LoginIn, response: Response):
                     httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
                 )
                 return {"username": support_user, "is_platform_support": True}
+            if rl_on:
+                login_tracker.record_failure(body.username, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")
 
+        if rl_on:
+            login_tracker.clear(body.username, client_ip)
         token = secrets.token_urlsafe(32)
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at) "
