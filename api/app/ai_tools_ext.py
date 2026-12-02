@@ -470,6 +470,24 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
             "required": ["form_id"],
         },
     },
+    {
+        "name": "update_form",
+        "description": "Update an existing City Form or Poll (title, description, fields, forward_emails, visibility). Call list_forms first to inspect current fields before modifying.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "form_id": {"type": "INTEGER", "description": "Form ID from list_forms"},
+                "slug": {"type": "STRING", "description": "Form slug if form_id is not known"},
+                "title": {"type": "STRING", "description": "Updated form title"},
+                "description": {"type": "STRING", "description": "Updated form description/instructions"},
+                "fields": {"type": "ARRAY", "description": "Full updated list of form field objects (key, section, label, type, required, options)", "items": {"type": "OBJECT"}},
+                "allow_anonymous": {"type": "BOOLEAN", "description": "Whether anonymous submissions are allowed"},
+                "is_public": {"type": "BOOLEAN", "description": "Public visibility"},
+                "forward_emails": {"type": "STRING", "description": "Comma-separated email addresses to forward submissions to"},
+                "closes_at": {"type": "STRING", "description": "Optional closing date YYYY-MM-DD, or empty string to clear"},
+            },
+        },
+    },
     # --- Utility Billing & Municipal Citations ---
     {
         "name": "record_bill_payment",
@@ -570,6 +588,7 @@ EXT_TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "list_faqs": ("communications", ()),
     "update_faq": ("communications", ("directory.manage",)),
     "list_form_submissions": ("communications", ("forms.manage",)),
+    "update_form": ("communications", ("forms.manage",)),
     "record_bill_payment": ("utilities", ("utilities.manage", "citations.manage")),
     "update_bill": ("utilities", ("utilities.manage", "citations.manage")),
     "list_users": (None, ("__admin__",)),
@@ -617,6 +636,7 @@ def describe_ext_action(name: str, args: dict) -> str | None:
         "decide_facility_reservation": lambda: f"Set reservation #{a.get('reservation_id', '')} to '{a.get('status', '')}'",
         "update_directory_entry": lambda: f"Update directory contact {a.get('name_match') or '#' + str(a.get('entry_id', ''))}",
         "update_faq": lambda: f"Update FAQ #{a.get('faq_id', '')}",
+        "update_form": lambda: f"Update form {a.get('slug') or '#' + str(a.get('form_id', ''))}",
         "record_bill_payment": lambda: f"Record ${a.get('amount_paid', '')} payment on {a.get('reference_number', '')}",
         "update_bill": lambda: f"Update bill/citation {a.get('reference_number', '')}",
         "update_user_role": lambda: f"Update user '{a.get('username', '')}'",
@@ -1292,6 +1312,47 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         return (
             {"ok": True, "submissions": [{"id": r[0], "submitter_name": r[1], "submitter_email": r[2], "responses": r[3], "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
             None,
+        )
+
+    if name == "update_form":
+        import json
+        from .forms import _clean_fields, _parse_optional_date
+        fid = args.get("form_id")
+        fslug = str(args.get("slug") or "").strip()
+        if fid is None and not fslug:
+            return {"ok": False, "error": "Provide form_id or slug"}, None
+        sets, params = ["updated_at = now()"], []
+        for k in ("title", "description", "forward_emails"):
+            if args.get(k) is not None:
+                sets.append(f"{k} = %s")
+                params.append(str(args[k]).strip())
+        if args.get("fields") is not None:
+            cleaned = _clean_fields(list(args["fields"]))
+            sets.append("fields = %s::jsonb")
+            params.append(json.dumps(cleaned))
+        for k in ("allow_anonymous", "is_public"):
+            if args.get(k) is not None:
+                sets.append(f"{k} = %s")
+                params.append(bool(args[k]))
+        if args.get("closes_at") is not None:
+            raw_c = str(args["closes_at"]).strip()
+            sets.append("closes_at = %s")
+            params.append(_parse_optional_date(raw_c) if raw_c else None)
+        if fid is not None:
+            where = "id = %s"
+            params.append(int(fid))
+        else:
+            where = "slug = %s"
+            params.append(fslug)
+        row = conn.execute(
+            f"UPDATE city_forms SET {', '.join(sets)} WHERE {where} RETURNING id, slug, title",
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": "Form not found"}, None
+        return (
+            {"ok": True, "form_id": row[0], "slug": row[1], "title": row[2]},
+            {"tool": name, "summary": f"Updated form '{row[2]}' (#{row[0]})", "route": "/app/forms-manage"},
         )
 
     if name == "record_bill_payment":

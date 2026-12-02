@@ -127,3 +127,95 @@ def test_login_records_auth_login_in_audit_log(admin_client):
     assert audit_res.status_code == 200
     items = audit_res.json().get("items", [])
     assert any(it.get("action") == "auth.login" for it in items)
+
+
+def test_form_forward_emails_on_submit(admin_client, monkeypatch):
+    sent_calls = []
+    from app import integrations
+
+    def fake_send_direct_email(recipients, subject, body, **kwargs):
+        sent_calls.append((list(recipients), subject, body))
+
+    monkeypatch.setattr(integrations, "send_direct_email", fake_send_direct_email)
+
+    f_res = admin_client.post(
+        "/api/forms",
+        json={
+            "title": "Planner Consultation Test",
+            "allow_anonymous": False,
+            "forward_emails": "planner@birchwood.gov, engineer@birchwood.gov",
+            "fields": [{"key": "topic", "label": "Topic", "type": "text", "required": True}],
+        },
+    )
+    assert f_res.status_code == 201
+    fid = f_res.json()["id"]
+    assert f_res.json()["forward_emails"] == "planner@birchwood.gov, engineer@birchwood.gov"
+    try:
+        pub = admin_client.get("/api/forms/public").json()
+        pub_match = next(f for f in pub if f["id"] == fid)
+        assert "forward_emails" not in pub_match
+
+        sub = admin_client.post(
+            f"/api/forms/public/{fid}/submit",
+            json={"submitter_name": "Pat", "submitter_email": "pat@example.com", "responses": {"topic": "Setback"}},
+        )
+        assert sub.status_code == 201
+        assert any(
+            recips == ["planner@birchwood.gov", "engineer@birchwood.gov"] and "Setback" in body
+            for recips, _subj, body in sent_calls
+        )
+
+        # Verify AI list_forms + update_form tools work together
+        from app.ai_assistant import _execute_tool
+        from app.ai_tools_ext import execute_ext_tool
+        from app.db import pool
+
+        staff_user = {"id": 1, "username": "admin", "role": "admin", "permissions": []}
+        listed, _ = _execute_tool("list_forms", {"query": "Planner Consultation Test"}, staff_user)
+        assert listed["ok"] and any(f["id"] == fid for f in listed["forms"])
+        with pool.connection() as conn:
+            updated, act = execute_ext_tool(
+                conn,
+                "update_form",
+                {"form_id": fid, "description": "First 60 minutes per property per year are free."},
+                staff_user,
+            )
+            assert updated["ok"] and updated["form_id"] == fid
+            assert act["route"] == "/app/forms-manage"
+    finally:
+        admin_client.delete(f"/api/forms/{fid}")
+
+
+def test_missing_s3_permit_document_returns_404_not_500(admin_client):
+    cat = admin_client.get("/api/permits/public/catalog").json()
+    types = cat.get("types") or []
+    uses = cat.get("uses") or []
+    if not types or not uses:
+        return
+    ptype_id = types[0]["id"]
+    matching_uses = [u for u in uses if u.get("permit_type_id") in (None, ptype_id)] or uses
+    p_res = admin_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": matching_uses[0]["id"],
+            "applicant_name": "Missing File",
+            "applicant_email": "mf@example.com",
+            "property_address": "100 Main St",
+            "description": "Missing file 404 test",
+            "accepted_terms": True,
+        },
+    )
+    assert p_res.status_code == 201
+    pid = p_res.json()["id"]
+    from app.db import pool
+    with pool.connection() as conn:
+        did = conn.execute(
+            "INSERT INTO permit_documents (permit_id, filename, object_key) VALUES (%s, 'missing.pdf', 'permits/missing/nope.pdf') RETURNING id",
+            (pid,),
+        ).fetchone()[0]
+    try:
+        dl = admin_client.get(f"/api/permits/{pid}/documents/{did}/download")
+        assert dl.status_code == 404
+    finally:
+        admin_client.delete(f"/api/permits/{pid}")

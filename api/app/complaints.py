@@ -1586,7 +1586,8 @@ def download_complaint_document(doc_id: int, request: Request):
         if not (can_view_private or is_owner):
             raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
-    obj = _storage().get_object(_bucket(), object_key)
+    from .storage import get_object_or_404
+    obj = get_object_or_404(_bucket(), object_key, detail="Document file not found in storage")
     try:
         data = obj.read()
     finally:

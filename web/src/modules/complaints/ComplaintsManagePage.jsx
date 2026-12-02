@@ -150,13 +150,20 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   }, [tab]);
 
   useEffect(() => {
-    if (!initialId || items.length === 0) return;
-    const target = items.find((c) => c.id === initialId);
-    if (target) openCase(target);
+    if (typeof location === 'undefined' || items.length === 0) return;
+    const m = location.pathname.match(/^\/app\/complaints-manage\/(\d+)$/);
+    const targetId = m ? Number(m[1]) : initialId;
+    if (!targetId || selected?.id === targetId) return;
+    const target = items.find((c) => c.id === targetId);
+    if (target) openCase(target, false);
   }, [initialId, items]);
 
-  function openCase(c) {
+  function openCase(c, pushUrl = true) {
     setSelected(c);
+    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+      const target = `/app/complaints-manage/${c.id}`;
+      if (location.pathname !== target) history.pushState(null, '', target);
+    }
     setShowNov(false);
     setEditForm({
       status: c.status || 'submitted',
@@ -600,7 +607,16 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0 }}>{selected.complaint_number}</h3>
-              <button type="button" className="btn sm" onClick={() => setSelected(null)}>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setSelected(null);
+                  if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/complaints-manage') {
+                    history.pushState(null, '', '/app/complaints-manage');
+                  }
+                }}
+              >
                 Close
               </button>
             </div>

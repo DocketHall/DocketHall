@@ -105,7 +105,7 @@ function toDatetimeLocalValue(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function BlogManagePage({ initialTab = '' }) {
+export default function BlogManagePage({ initialTab = '', initialItemId = null }) {
   const [tab, setTab] = useUrlTab('blog-manage', BLOG_TABS, 'posts', initialTab);
   const [categories, setCategories] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -302,8 +302,12 @@ export default function BlogManagePage({ initialTab = '' }) {
     }
   };
 
-  const startEditPost = (p) => {
-    setTab('posts');
+  const startEditPost = useCallback((p, pushUrl = true) => {
+    setTab('posts', { skipUrl: true });
+    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+      const target = `/app/blog-manage/posts/${p.id}`;
+      if (location.pathname !== target) history.pushState(null, '', target);
+    }
     setEditPostId(p.id);
     setEditingPostObj(p);
     setPostImageFile(null);
@@ -324,7 +328,7 @@ export default function BlogManagePage({ initialTab = '' }) {
       notify_subscribers: false,
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [setTab]);
 
   const resetCategoryForm = () => {
     setEditCatId(null);
@@ -374,8 +378,12 @@ export default function BlogManagePage({ initialTab = '' }) {
     }
   };
 
-  const startEditCategory = (c) => {
-    setTab('categories');
+  const startEditCategory = useCallback((c, pushUrl = true) => {
+    setTab('categories', { skipUrl: true });
+    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+      const target = `/app/blog-manage/categories/${c.id}`;
+      if (location.pathname !== target) history.pushState(null, '', target);
+    }
     setEditCatId(c.id);
     setEditingCatObj(c);
     setCatImageFile(null);
@@ -392,7 +400,22 @@ export default function BlogManagePage({ initialTab = '' }) {
       is_public: Boolean(c.is_public),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [setTab]);
+
+  useEffect(() => {
+    if (typeof location === 'undefined') return;
+    const pm = location.pathname.match(/^\/app\/blog-manage\/posts\/(\d+)$/);
+    const cm = location.pathname.match(/^\/app\/blog-manage\/categories\/(\d+)$/);
+    const targetPostId = pm ? Number(pm[1]) : (tab === 'posts' ? initialItemId : null);
+    const targetCatId = cm ? Number(cm[1]) : (tab === 'categories' ? initialItemId : null);
+    if (targetPostId && editPostId !== targetPostId && posts.length > 0) {
+      const found = posts.find((p) => p.id === targetPostId);
+      if (found) startEditPost(found, false);
+    } else if (targetCatId && editCatId !== targetCatId && categories.length > 0) {
+      const found = categories.find((c) => c.id === targetCatId);
+      if (found) startEditCategory(found, false);
+    }
+  }, [categories, editCatId, editPostId, initialItemId, posts, startEditCategory, startEditPost, tab]);
 
   const pendingCount = commentData.counts?.pending || 0;
 

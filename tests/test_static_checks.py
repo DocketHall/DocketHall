@@ -83,6 +83,23 @@ class StaticChecksTest(unittest.TestCase):
                 missing.append((os.path.relpath(path, WEB_SRC), diff))
         self.assertEqual(missing, [], f"Unimported JSX components found: {missing}")
 
+    def test_detail_pages_with_initial_id_sync_url(self):
+        """Pages accepting an initial item ID prop must update the URL when opening/closing items."""
+        files = glob.glob(os.path.join(WEB_SRC, "modules", "**", "*Page.jsx"), recursive=True)
+        unsynced = []
+        id_prop_re = re.compile(r"\binitial(?:Id|FormId|NoticeId|SectionId|ItemId)\b")
+        sync_re = re.compile(r"\b(?:useUrlItemId|history\.pushState|onNavigate)\b")
+        for path in sorted(files):
+            with open(path, "r", encoding="utf-8") as f:
+                txt = f.read()
+            if id_prop_re.search(txt) and not sync_re.search(txt):
+                unsynced.append(os.path.relpath(path, WEB_SRC))
+        self.assertEqual(
+            unsynced,
+            [],
+            f"Pages accept an initial item ID but never push item URLs: {unsynced}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

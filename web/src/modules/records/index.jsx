@@ -26,6 +26,8 @@ const recordsModule = {
     {
       match: (hash) => {
         if (hash === 'records-repo') return {};
+        const num = hash.match(/^records-repo\/(\d+)$/);
+        if (num) return { initialId: Number(num[1]) };
         const m = hash.match(/^records-repo\/([a-z_]+)$/);
         return m ? { initialTab: m[1] } : null;
       },

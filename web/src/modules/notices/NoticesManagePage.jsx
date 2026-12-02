@@ -55,7 +55,7 @@ const NOTICE_NOTIFICATION_EVENTS = [
   },
 ];
 
-export default function NoticesManagePage({ initialTab = '' }) {
+export default function NoticesManagePage({ initialTab = '', initialNoticeId = null }) {
   const [items, setItems] = useState([]);
   const [catFilter, setCatFilter] = useState('');
   const [q, setQ] = useState('');
@@ -134,9 +134,13 @@ export default function NoticesManagePage({ initialTab = '' }) {
     }
   };
 
-  const startEdit = (n) => {
+  const startEdit = useCallback((n, pushUrl = true) => {
     setEditingId(n.id);
-    setTab('create');
+    setTab('create', { skipUrl: true });
+    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+      const target = `/app/notices-manage/${n.id}`;
+      if (location.pathname !== target) history.pushState(null, '', target);
+    }
     setForm({
       title: n.title || '',
       category: n.category || 'news',
@@ -151,7 +155,16 @@ export default function NoticesManagePage({ initialTab = '' }) {
       is_published: Boolean(n.is_published),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [setTab]);
+
+  useEffect(() => {
+    if (typeof location === 'undefined' || items.length === 0) return;
+    const m = location.pathname.match(/^\/app\/notices-manage\/(\d+)$/);
+    const targetId = m ? Number(m[1]) : initialNoticeId;
+    if (!targetId || editingId === targetId) return;
+    const found = items.find((n) => n.id === targetId);
+    if (found) startEdit(found, false);
+  }, [editingId, initialNoticeId, items, startEdit]);
 
   return (
     <section id="section-notices-manage">
@@ -164,7 +177,17 @@ export default function NoticesManagePage({ initialTab = '' }) {
         <button type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
           All Posts ({items.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+        <button
+          type="button"
+          className={`btn sm${tab === 'create' ? ' active' : ''}`}
+          onClick={() => {
+            if (editingId) {
+              setEditingId(null);
+              setForm({ ...EMPTY_FORM });
+            }
+            setTab('create');
+          }}
+        >
           {editingId ? 'Edit Post' : '+ Create Post'}
         </button>
         <button type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>

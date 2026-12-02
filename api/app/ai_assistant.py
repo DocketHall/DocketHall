@@ -2563,22 +2563,33 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         if name == "list_forms":
             q = str(args.get("query") or "").strip()
             like = f"%{q}%"
-            pub_and = "" if has_permission(user, "forms.manage") else " AND is_public = TRUE"
+            is_mgr = has_permission(user, "forms.manage")
+            pub_and = "" if is_mgr else " AND is_public = TRUE"
             rows = conn.execute(
-                "SELECT slug, title, form_kind, description, closes_at, is_public "
+                "SELECT id, slug, title, form_kind, description, fields, allow_anonymous, closes_at, is_public, forward_emails "
                 "FROM city_forms "
                 f"WHERE (%s = '' OR title ILIKE %s OR description ILIKE %s){pub_and} "
                 "ORDER BY sort_order ASC, id ASC LIMIT 20",
                 (q, like, like),
             ).fetchall()
+            forms_out = []
+            for r in rows:
+                item = {
+                    "id": r[0],
+                    "slug": r[1],
+                    "title": r[2],
+                    "kind": r[3],
+                    "description": (r[4] or "")[:500],
+                    "fields": list(r[5]) if isinstance(r[5], list) else [],
+                    "allow_anonymous": bool(r[6]),
+                    "closes_at": r[7].isoformat() if r[7] else None,
+                    "is_public": bool(r[8]),
+                }
+                if is_mgr:
+                    item["forward_emails"] = r[9] or ""
+                forms_out.append(item)
             return (
-                {
-                    "ok": True,
-                    "forms": [
-                        {"slug": r[0], "title": r[1], "kind": r[2], "description": (r[3] or "")[:200], "closes_at": r[4].isoformat() if r[4] else None, "is_public": r[5]}
-                        for r in rows
-                    ],
-                },
+                {"ok": True, "forms": forms_out},
                 None,
             )
 

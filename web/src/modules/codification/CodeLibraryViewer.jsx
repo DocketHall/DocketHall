@@ -304,18 +304,17 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           }
         }
 
-        if (standalone) {
-          const params = new URLSearchParams(window.location.search);
-          const chParam = (params.get('ch') || '').trim().toLowerCase();
-          if (chParam) {
-            const foundCh = list.find(
-              (c) => String(c.code_prefix || '').trim().toLowerCase() === chParam || String(c.id) === chParam,
-            );
-            if (foundCh) {
-              setViewMode('chapter');
-              setActiveChapterId(foundCh.id);
-              setExpandedChapters((prev) => ({ ...prev, [foundCh.id]: true }));
-            }
+        const chTarget = standalone
+          ? (new URLSearchParams(window.location.search).get('ch') || '').trim().toLowerCase()
+          : targetSec;
+        if (chTarget) {
+          const foundCh = list.find(
+            (c) => String(c.code_prefix || '').trim().toLowerCase() === chTarget || String(c.id) === chTarget,
+          );
+          if (foundCh) {
+            setViewMode('chapter');
+            setActiveChapterId(foundCh.id);
+            setExpandedChapters((prev) => ({ ...prev, [foundCh.id]: true }));
           }
         }
       })
@@ -349,7 +348,20 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   }, [q]);
 
   const updateUrl = useCallback((mode, chPrefix, secNum, anchorId = '') => {
-    if (!standalone) return;
+    if (typeof window === 'undefined') return;
+    if (!standalone) {
+      let target = '/codification';
+      if (mode === 'chapter' && chPrefix) {
+        target = `/codification/${encodeURIComponent(chPrefix)}`;
+      } else if (mode === 'section' && secNum) {
+        target = `/codification/${encodeURIComponent(secNum)}${anchorId ? `#${anchorId}` : ''}`;
+      }
+      const current = window.location.pathname + window.location.hash;
+      if (current !== target) {
+        window.history.pushState(null, '', target);
+      }
+      return;
+    }
     const url = new URL(window.location.href);
     url.searchParams.delete('ch');
     url.searchParams.delete('sec');
@@ -360,7 +372,11 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
       url.searchParams.set('sec', secNum);
       if (anchorId) url.hash = `#${anchorId}`;
     }
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    const nextUrl = url.pathname + url.search + url.hash;
+    const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+    if (currentUrl !== nextUrl) {
+      window.history.pushState(null, '', nextUrl);
+    }
   }, [standalone]);
 
   const openOverview = useCallback(() => {

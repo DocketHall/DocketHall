@@ -126,9 +126,25 @@ const SUBSECTION_CAPS_RE = /^(\d{1,3}\.\d{1,3}\.\d{1,4}[A-Za-z]?|\d{1,4}[A-Za-z]
 const SUBD_HEAD_RE = /^(Subd(?:ivision)?\.?\s*\d+[A-Za-z]?)\.?\s+([A-Z][A-Za-z0-9\s,&/'()-]{1,80}?[.:])\s*(.*)$/i;
 const HISTORY_BLOCK_RE = /^["'(]?(?:AMENDED|ADOPTED|ENACTED|REPEALED|ADDED|UPDATED)\s+BY\s+ORD|^\((?:Ord\.?|Code\s+\d{4}|Prior\s+Code|Res\.?|State\s+Law)/i;
 const ORDAINING_BLOCK_RE = /^The\s+(?:City\s+)?Council\s+of\s+.+does\s+ordain/i;
-const CLAUSE_L1_RE = /^(\([a-z]{1,2}\)|Subd\.?\s*\d+\.?|[A-Z]\.)\s+(.*)$/i;
-const CLAUSE_L2_RE = /^(\(\d{1,3}\)|\d{1,3}\.)\s+(.*)$/;
-const CLAUSE_L3_RE = /^(\([A-Z]{1,2}\)|\([ivxlcdm]{1,5}\)|[•●▪▫◦-])\s+(.*)$/;
+const CLAUSE_MARKER_PATTERNS = [
+  ['subd', /^(Subd\.?\s*\d+\.?)\s+(.*)$/i],
+  ['paren_roman', /^(\((?:i{1,3}|iv|vi{0,3}|ix|x{1,3})\))\s+(.*)$/],
+  ['paren_lower', /^(\([a-z]{1,2}\))\s+(.*)$/],
+  ['paren_upper', /^(\([A-Z]{1,2}\))\s+(.*)$/],
+  ['paren_num', /^(\(\d{1,3}\))\s+(.*)$/],
+  ['num_dot', /^(\d{1,3}\.)\s+(.*)$/],
+  ['upper_dot', /^([A-Z]\.)\s+(.*)$/],
+  ['lower_dot', /^([a-z]{1,2}\.)\s+(.*)$/],
+  ['bullet', /^([•●▪▫◦-])\s+(.*)$/],
+];
+
+function matchClauseBlock(block) {
+  for (const [family, re] of CLAUSE_MARKER_PATTERNS) {
+    const m = block.match(re);
+    if (m) return { family, marker: m[1], text: m[2] };
+  }
+  return null;
+}
 
 function parseMarkdownTableBlock(block) {
   const lines = String(block || '')
@@ -158,6 +174,8 @@ export function parseStructuredCodeBody(body) {
   if (!raw) return [];
   const rawBlocks = raw.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   const out = [];
+  let levelStack = [];
+  let lastLowerMarker = '';
 
   for (const block of rawBlocks) {
     const tbl = parseMarkdownTableBlock(block);
@@ -167,6 +185,8 @@ export function parseStructuredCodeBody(body) {
     }
     let m;
     if ((m = block.match(ARTICLE_BLOCK_RE))) {
+      levelStack = [];
+      lastLowerMarker = '';
       out.push({
         type: 'article',
         label: `${m[1].toUpperCase()} ${m[2].toUpperCase()}${m[3]?.trim() ? ` — ${toReadableHeading(m[3])}` : ''}`,
@@ -186,6 +206,8 @@ export function parseStructuredCodeBody(body) {
     }
 
     if ((m = block.match(SUBSECTION_PUNCT_RE)) || (m = block.match(SUBD_HEAD_RE)) || (m = block.match(SUBSECTION_CAPS_RE))) {
+      levelStack = [];
+      lastLowerMarker = '';
       const num = m[1].trim();
       const heading = m[2].trim();
       const rest = (m[3] || '').trim();
@@ -200,22 +222,39 @@ export function parseStructuredCodeBody(body) {
       continue;
     }
 
-    if ((m = block.match(CLAUSE_L3_RE))) {
-      if (/^\([a-z]\)/.test(m[1]) && !/^\([ivx]+\)$/.test(m[1])) {
-        out.push({ type: 'clause', level: 1, marker: m[1], text: m[2] });
-      } else {
-        out.push({ type: 'clause', level: 3, marker: m[1], text: m[2] });
+    const cm = matchClauseBlock(block);
+    if (cm) {
+      let fam = cm.family;
+      if (
+        fam === 'lower_dot'
+        && levelStack.includes('lower_dot')
+        && /^(?:ii|iii|iv|vi{0,3}|ix|x{1,3})\.$/.test(cm.marker)
+      ) {
+        fam = 'roman_dot';
+      } else if (
+        fam === 'lower_dot'
+        && cm.marker === 'i.'
+        && levelStack.includes('lower_dot')
+        && lastLowerMarker !== 'h.'
+      ) {
+        fam = 'roman_dot';
       }
-      continue;
-    }
+      if (fam === 'lower_dot') lastLowerMarker = cm.marker;
 
-    if ((m = block.match(CLAUSE_L2_RE))) {
-      out.push({ type: 'clause', level: 2, marker: m[1], text: m[2] });
-      continue;
-    }
-
-    if ((m = block.match(CLAUSE_L1_RE))) {
-      out.push({ type: 'clause', level: 1, marker: m[1], text: m[2] });
+      let level;
+      if (fam === 'bullet') {
+        level = Math.min(3, levelStack.length + 1);
+      } else {
+        const idx = levelStack.indexOf(fam);
+        if (idx !== -1) {
+          levelStack = levelStack.slice(0, idx + 1);
+          level = Math.min(3, idx + 1);
+        } else {
+          levelStack.push(fam);
+          level = Math.min(3, levelStack.length);
+        }
+      }
+      out.push({ type: 'clause', level, marker: cm.marker, text: cm.text });
       continue;
     }
 

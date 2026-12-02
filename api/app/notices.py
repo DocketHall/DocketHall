@@ -418,7 +418,8 @@ def download_notice_attachment(notice_id: int):
         ).fetchone()
     if not row or not row[0] or not row[2]:
         raise HTTPException(status_code=404, detail="Attachment not found")
-    resp = _storage().get_object(_bucket(), row[0])
+    from .storage import get_object_or_404
+    resp = get_object_or_404(_bucket(), row[0], detail="Attachment file not found in storage")
     try:
         data = resp.read()
     finally:
