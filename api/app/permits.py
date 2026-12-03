@@ -2010,6 +2010,7 @@ def create_permit(
             (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
         )
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        applicant_email = _resolve_applicant_email(conn, result)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Permit Application {final_num}",
@@ -2017,6 +2018,14 @@ def create_permit(
         link_path=f"/app#permits-review/{permit_id}",
         request=request,
     )
+    if applicant_email:
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] Permit Application Received: {final_num}",
+            f"Your permit application {final_num} ({t_row[1]} — {u_row[1]}) for {body.property_address.strip()} has been received and is now in 'submitted' status.",
+            link_path="/app#my-permits",
+            request=request,
+        )
     return result
 
 
@@ -4471,6 +4480,7 @@ def renew_permit(
             (new_id, user["username"], f"Renewed from {src['permit_number']}"),
         )
         result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
+        applicant_email = _resolve_applicant_email(conn, result)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
@@ -4478,6 +4488,14 @@ def renew_permit(
         link_path=f"/app#permits-review/{new_id}",
         request=request,
     )
+    if applicant_email:
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] Renewal Application Received: {final_num}",
+            f"Your renewal application {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) from {src['permit_number']} has been received and is now in 'submitted' status.",
+            link_path="/app#my-permits",
+            request=request,
+        )
     return result
 
 
