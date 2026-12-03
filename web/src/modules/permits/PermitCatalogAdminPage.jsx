@@ -41,12 +41,22 @@ const PERMIT_NOTIFICATION_EVENTS = [
   {
     key: 'permits_submitted',
     label: 'New Permit Application Submitted',
-    description: 'Sent when an applicant or staff member submits a new permit application.',
+    description: 'Sent when an applicant or staff member submits a new permit application or renewal.',
   },
   {
     key: 'permits_updated',
-    label: 'Permit Status Changed',
-    description: 'Sent when staff updates a permit application status (e.g., approved, needs info, issued, denied).',
+    label: 'Permit Status or Details Updated',
+    description: 'Sent when a permit status, reviewer assignment, application details, or review notes are updated.',
+  },
+  {
+    key: 'permits_documents',
+    label: 'Documentation Added or Updated',
+    description: 'Sent when plans or supporting documents are uploaded, superseded, or removed from a permit.',
+  },
+  {
+    key: 'permits_activity',
+    label: 'Inspections, Workflow & Messages',
+    description: 'Sent when workflow steps, inspections, messages, or fee ledger entries are added or updated.',
   },
 ];
 
