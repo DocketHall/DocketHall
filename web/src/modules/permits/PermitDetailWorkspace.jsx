@@ -30,6 +30,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [assignedTo, setAssignedTo] = useState(permit.assigned_to || '');
   const [expiresAt, setExpiresAt] = useState(permit.expires_at || '');
   const [notes, setNotes] = useState(permit.review_notes || '');
+  const [staffUsers, setStaffUsers] = useState([]);
+  const [watcherIds, setWatcherIds] = useState(() => (permit.watchers || []).map((w) => w.user_id));
+  const [watchersBusy, setWatchersBusy] = useState(false);
   const [contractorCheck, setContractorCheck] = useState(null);
   const [editingDetails, setEditingDetails] = useState(false);
   const [details, setDetails] = useState({
@@ -150,7 +153,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
     setAssignedTo(permit.assigned_to || '');
     setExpiresAt(permit.expires_at || '');
     setNotes(permit.review_notes || '');
+    setWatcherIds((permit.watchers || []).map((w) => w.user_id));
     if (isManager) {
+      api('/api/integrations/notification-users')
+        .then((u) => setStaffUsers(Array.isArray(u) ? u : []))
+        .catch(() => setStaffUsers([]));
       api(`/api/ai/permits/${permit.id}/reviews`)
         .then((d) => setAiState({
           enabled: !!d?.enabled,
@@ -489,6 +496,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
             <div style={{ flex: 1, minWidth: '260px' }}>
               <h3 style={{ margin: '0 0 .4rem', fontSize: '.95rem' }}>Review &amp; Fee Status</h3>
               {isManager ? (
+                <>
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
@@ -558,6 +566,61 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                   </div>
                   <button type="submit" className="btn primary" disabled={busy}>Save Review</button>
                 </form>
+                <div style={{ marginTop: '.9rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ fontWeight: 600, fontSize: '.9rem', marginBottom: '.25rem' }}>
+                    Watchers (Per-Permit Email Notifications)
+                  </div>
+                  <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.5rem' }}>
+                    Watched staff receive an email with what changed and a link to this permit on updates or document uploads.
+                  </div>
+                  {staffUsers.length === 0 ? (
+                    <div className="muted" style={{ fontSize: '.82rem' }}>No active staff users with email addresses configured.</div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem .85rem', marginBottom: '.55rem' }}>
+                        {staffUsers.map((u) => {
+                          const checked = watcherIds.includes(u.id);
+                          return (
+                            <label key={u.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.84rem', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => setWatcherIds((prev) => (
+                                  checked ? prev.filter((id) => id !== u.id) : [...prev, u.id]
+                                ))}
+                              />
+                              <span>{u.username}</span>
+                              {u.role && <span className="muted" style={{ fontSize: '.76rem' }}>({u.role})</span>}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={watchersBusy}
+                        onClick={async () => {
+                          setWatchersBusy(true);
+                          try {
+                            const updated = await api(`/api/permits/${permit.id}/watchers`, {
+                              method: 'PUT',
+                              body: JSON.stringify({ user_ids: watcherIds }),
+                            });
+                            showToast('Permit watchers updated', 'ok');
+                            onUpdated(updated);
+                          } catch (err) {
+                            showToast(err.message, 'error');
+                          } finally {
+                            setWatchersBusy(false);
+                          }
+                        }}
+                      >
+                        {watchersBusy ? 'Saving…' : 'Save Watchers'}
+                      </button>
+                    </>
+                  )}
+                </div>
+                </>
               ) : (
                 <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
                   <div><strong>Status:</strong> {permit.status.replace('_', ' ')}</div>

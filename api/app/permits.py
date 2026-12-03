@@ -157,6 +157,14 @@ ALTER TABLE permit_documents ADD COLUMN IF NOT EXISTS inspection_id BIGINT;
 ALTER TABLE permit_documents ADD COLUMN IF NOT EXISTS revision_round INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE permit_documents ADD COLUMN IF NOT EXISTS is_superseded BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS permit_documents_permit_idx ON permit_documents(permit_id, id);
+CREATE TABLE IF NOT EXISTS permit_watchers (
+    permit_id  BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_by   TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (permit_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS permit_watchers_permit_idx ON permit_watchers(permit_id);
 CREATE TABLE IF NOT EXISTS permit_activity_log (
     id              BIGSERIAL PRIMARY KEY,
     permit_id       BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
@@ -1334,6 +1342,24 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "created_at": fe[9].isoformat() if fe[9] else None,
         })
 
+    watchers_by_permit: dict[int, list[dict]] = {}
+    if include_internal:
+        w_rows = conn.execute(
+            "SELECT pw.permit_id, u.id, u.username, u.role, u.email "
+            "FROM permit_watchers pw "
+            "JOIN users u ON u.id = pw.user_id "
+            "WHERE pw.permit_id = ANY(%s) AND u.is_active = TRUE "
+            "ORDER BY u.username ASC",
+            (ids,),
+        ).fetchall()
+        for w in w_rows:
+            watchers_by_permit.setdefault(w[0], []).append({
+                "user_id": w[1],
+                "username": w[2],
+                "role": w[3],
+                "email": w[4] or "",
+            })
+
     out = []
     for r in rows:
         permit_links = links_by_permit.get(r[0], [])
@@ -1404,6 +1430,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "activity_log": logs_by_permit.get(r[0], []),
             "fee_entries": f_entries,
             "fee_summary": fee_summary,
+            "watchers": watchers_by_permit.get(r[0], []) if include_internal else [],
         })
     return out
 
@@ -2003,6 +2030,58 @@ def _resolve_applicant_email(conn, permit: dict) -> str:
         if row and row[0] and "@" in row[0]:
             return row[0].strip()
     return ""
+
+
+def _notify_permit_staff(
+    event_key: str,
+    permit: dict,
+    action_label: str,
+    details: str,
+    actor: str,
+    *,
+    request: Request | None = None,
+) -> None:
+    """Send a staff group notification and per-permit watcher emails with a direct link to the permit."""
+    pnum = permit.get("permit_number") or f"#{permit.get('id')}"
+    addr = permit.get("property_address") or ""
+    header = f"Permit {pnum} ({addr})" if addr else f"Permit {pnum}"
+    body_lines = [f"{header} was updated by {actor}.", f"Update: {action_label}"]
+    if details:
+        body_lines.append(details)
+    subject = f"[DocketHall] Permit {pnum} — {action_label}"
+    body_text = "\n".join(body_lines)
+    link = f"/app#permits-review/{permit['id']}"
+    send_notification_email(
+        event_key,
+        subject,
+        body_text,
+        link_path=link,
+        request=request,
+    )
+    try:
+        from .integrations import _resolve_event_recipients
+        with pool.connection() as conn:
+            group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
+            w_rows = conn.execute(
+                "SELECT u.email FROM permit_watchers pw "
+                "JOIN users u ON u.id = pw.user_id "
+                "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> ''",
+                (permit["id"],),
+            ).fetchall()
+        watcher_emails = [
+            r[0].strip() for r in w_rows
+            if r[0] and r[0].strip().lower() not in group_emails
+        ]
+        if watcher_emails:
+            send_direct_email(
+                watcher_emails,
+                subject,
+                body_text,
+                link_path=link,
+                request=request,
+            )
+    except Exception:
+        pass
 
 
 @router.get("/export.csv")
@@ -3367,6 +3446,7 @@ def get_permit(
 @router.post("/{permit_id}/documents", status_code=201)
 async def upload_permit_document(
     permit_id: int,
+    request: Request,
     file: UploadFile = File(...),
     doc_category: str = Form("Other"),
     title: str = Form(""),
@@ -3413,7 +3493,16 @@ async def upload_permit_document(
             "VALUES (%s, 'Document Uploaded', %s, %s)",
             (permit_id, user["username"], f"{clean_cat}: {orig_name}"),
         )
-        return _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_documents",
+        updated,
+        "Document Uploaded",
+        f"Category: {clean_cat}\nFile: {clean_title} ({orig_name}, Round {max(1, revision_round)})",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.get("/{permit_id}/documents/{doc_id}/download")
@@ -3459,23 +3548,35 @@ def download_permit_document(
 def toggle_supersede_document(
     permit_id: int,
     doc_id: int,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE permit_documents SET is_superseded = NOT is_superseded "
-            "WHERE id = %s AND permit_id = %s RETURNING id",
+            "WHERE id = %s AND permit_id = %s RETURNING id, title, filename, is_superseded",
             (doc_id, permit_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
-        return _get_permit_or_404(conn, permit_id, include_internal=True)
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    state_label = "Marked Superseded" if row[3] else "Restored from Superseded"
+    _notify_permit_staff(
+        "permits_documents",
+        updated,
+        f"Document {state_label}",
+        f"File: {row[1]} ({row[2]})",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.delete("/{permit_id}/documents/{doc_id}")
 def delete_permit_document(
     permit_id: int,
     doc_id: int,
+    request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
@@ -3484,13 +3585,23 @@ def delete_permit_document(
         if not has_permission(user, "permits.manage") and permit["status"] not in ("submitted", "needs_info"):
             raise HTTPException(status_code=400, detail="Documents cannot be removed after review approval")
         row = conn.execute(
-            "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s RETURNING object_key",
+            "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
+            "RETURNING object_key, doc_category, title, filename",
             (doc_id, permit_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
         _remove_storage_objects([row[0]])
-        return _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_documents",
+        updated,
+        "Document Removed",
+        f"Category: {row[1]}\nFile: {row[2]} ({row[3]})",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.get("/{permit_id}/pdf")
@@ -3834,24 +3945,41 @@ def update_permit(
             ),
         )
         changes = []
+        email_changes = []
         if body.status is not None and body.status != cur["status"]:
             changes.append(f"Status -> {body.status}")
+            email_changes.append(f"Status: {cur['status']} -> {body.status}")
         if body.payment_status is not None and body.payment_status != cur["payment_status"]:
             changes.append(f"Payment -> {body.payment_status}")
+            email_changes.append(f"Payment Status: {cur['payment_status']} -> {body.payment_status}")
         if body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]:
             changes.append(f"Fee -> {body.fee_amount.strip()}")
+            email_changes.append(f"Fee Amount: {body.fee_amount.strip()}")
         if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
             changes.append(f"Assigned -> {body.assigned_to.strip()}")
-        if any(
-            getattr(body, fld) is not None and getattr(body, fld).strip() != (cur.get(fld) or "")
-            for fld in (
+            email_changes.append(f"Assigned To: {body.assigned_to.strip() or '(unassigned)'}")
+        changed_detail_fields = [
+            fld for fld in (
                 "applicant_name", "applicant_email", "applicant_phone", "property_address",
                 "building_name", "suite_name", "parcel_id", "owner_name",
                 "contractor_name", "contractor_license", "project_description", "estimated_value",
+                "project_name",
             )
-        ):
+            if getattr(body, fld) is not None and getattr(body, fld).strip() != (cur.get(fld) or "")
+        ]
+        if changed_detail_fields:
             changes.append("Application Details Updated")
-        if changes or (body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]):
+            email_changes.append("Updated Fields: " + ", ".join(f.replace("_", " ") for f in changed_detail_fields))
+        if body.custom_data is not None:
+            email_changes.append("Custom Application Fields updated")
+        if body.planning_data is not None:
+            email_changes.append("Planning & Zoning Data updated")
+        if body.expires_at is not None:
+            email_changes.append(f"Expiration Date: {body.expires_at.strip() or '(cleared)'}")
+        notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
+        if notes_changed:
+            email_changes.append("Review Notes updated")
+        if changes or notes_changed:
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
                 "VALUES (%s, %s, %s, %s)",
@@ -3866,13 +3994,6 @@ def update_permit(
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     if status_changed:
         record_audit(user["username"], "permit.status_changed", "permits", cur["permit_number"], f"{cur['permit_number']}: {cur['status']} -> {body.status}")
-        send_notification_email(
-            "permits_updated",
-            f"[DocketHall] Permit {cur['permit_number']} Status: {body.status}",
-            f"Permit {cur['permit_number']} ({cur['property_address']}) status changed from {cur['status']} to {body.status} by {user['username']}.",
-            link_path=f"/app#permits-review/{permit_id}",
-            request=request,
-        )
         if applicant_email:
             send_direct_email(
                 [applicant_email],
@@ -3881,7 +4002,46 @@ def update_permit(
                 link_path="/app#my-permits",
                 request=request,
             )
+    if email_changes:
+        action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
+        _notify_permit_staff(
+            "permits_updated",
+            result,
+            action_summary,
+            "\n".join(email_changes),
+            user["username"],
+            request=request,
+        )
     return result
+
+
+class PermitWatchersIn(BaseModel):
+    user_ids: list[int] = []
+
+
+@router.put("/{permit_id}/watchers")
+def update_permit_watchers(
+    permit_id: int,
+    body: PermitWatchersIn,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    clean_ids = sorted({int(uid) for uid in body.user_ids})
+    with pool.connection() as conn:
+        _get_permit_or_404(conn, permit_id)
+        with conn.transaction():
+            conn.execute("DELETE FROM permit_watchers WHERE permit_id = %s", (permit_id,))
+            if clean_ids:
+                valid_rows = conn.execute(
+                    "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE",
+                    (clean_ids,),
+                ).fetchall()
+                for (uid,) in valid_rows:
+                    conn.execute(
+                        "INSERT INTO permit_watchers (permit_id, user_id, added_by) "
+                        "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                        (permit_id, uid, user["username"]),
+                    )
+        return _get_permit_or_404(conn, permit_id, include_internal=True)
 
 
 # ------------------------------------------------------------------ workflow steps
@@ -3889,6 +4049,7 @@ def update_permit(
 def add_workflow_step(
     permit_id: int,
     body: WorkflowStepIn,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     if body.status not in WORKFLOW_STATUSES:
@@ -3908,7 +4069,16 @@ def add_workflow_step(
             "VALUES (%s, 'Workflow Step Added', %s, %s)",
             (permit_id, user["username"], body.step_name.strip()),
         )
-        return _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Workflow Step Added",
+        f"Step: {body.step_name.strip()} ({body.status})",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.patch("/{permit_id}/workflow/{step_id}")
@@ -3916,6 +4086,7 @@ def update_workflow_step(
     permit_id: int,
     step_id: int,
     body: WorkflowStepPatch,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     if body.status is not None and body.status not in WORKFLOW_STATUSES:
@@ -3947,18 +4118,41 @@ def update_workflow_step(
             "VALUES (%s, 'Workflow Updated', %s, %s)",
             (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
         )
-        return _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Workflow Step Updated",
+        f"Step: {row[0]} -> {row[1]}",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.delete("/{permit_id}/workflow/{step_id}")
 def delete_workflow_step(
     permit_id: int,
     step_id: int,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:
-        conn.execute("DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s", (step_id, permit_id))
-        return _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        row = conn.execute(
+            "DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s RETURNING step_name",
+            (step_id, permit_id),
+        ).fetchone()
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    if row:
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Workflow Step Removed",
+            f"Step: {row[0]}",
+            user["username"],
+            request=request,
+        )
+    return updated
 
 
 # ------------------------------------------------------------------ inspections
@@ -4049,6 +4243,14 @@ def add_inspection(
             (permit_id, "Inspection Scheduled" if result == "scheduled" else f"Inspection {result}", user["username"], body.inspection_type.strip()),
         )
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}",
+        f"Type: {body.inspection_type.strip()}" + (f" ({body.scheduled_date.strip()})" if body.scheduled_date.strip() else ""),
+        user["username"],
+        request=request,
+    )
     if is_mgr and applicant_email:
         send_direct_email(
             [applicant_email],
@@ -4113,6 +4315,14 @@ def update_inspection(
             (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
         )
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        f"Inspection Updated ({row[1].title()})",
+        f"Type: {row[0]} -> {row[1]}",
+        user["username"],
+        request=request,
+    )
     if applicant_email:
         send_direct_email(
             [applicant_email],
@@ -4128,11 +4338,25 @@ def update_inspection(
 def delete_inspection(
     permit_id: int,
     insp_id: int,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:
-        conn.execute("DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s", (insp_id, permit_id))
-        return _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        row = conn.execute(
+            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",
+            (insp_id, permit_id),
+        ).fetchone()
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    if row:
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Inspection Removed",
+            f"Type: {row[0]}",
+            user["username"],
+            request=request,
+        )
+    return updated
 
 
 # ------------------------------------------------------------------ messages
@@ -4163,6 +4387,14 @@ def post_permit_message(
             (permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120]),
         )
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Internal Note Added" if internal else "New Permit Message",
+        text[:300],
+        user["username"],
+        request=request,
+    )
     if is_mgr and not internal and applicant_email and user["id"] != permit.get("applicant_user_id"):
         send_direct_email(
             [applicant_email],
@@ -4638,6 +4870,7 @@ def _sync_permit_fee_totals(conn, permit_id: int) -> None:
 def add_fee_entry(
     permit_id: int,
     body: FeeEntryIn,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     etype = body.entry_type.strip().lower()
@@ -4672,13 +4905,23 @@ def add_fee_entry(
             "VALUES (%s, %s, %s, %s)",
             (permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} (${cents / 100:,.2f})"),
         )
-        return _get_permit_or_404(conn, permit_id, include_internal=True)
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        f"Fee Ledger: {etype.replace('_', ' ').title()}",
+        f"{desc} (${cents / 100:,.2f})",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.delete("/{permit_id}/fees/{entry_id}")
 def delete_fee_entry(
     permit_id: int,
     entry_id: int,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:
@@ -4694,7 +4937,16 @@ def delete_fee_entry(
             "VALUES (%s, 'Ledger Entry Removed', %s, %s)",
             (permit_id, user["username"], f"{row[0]} (${row[1] / 100:,.2f})"),
         )
-        return _get_permit_or_404(conn, permit_id, include_internal=True)
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Fee Ledger Entry Removed",
+        f"{row[0]} (${row[1] / 100:,.2f})",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.get("/{permit_id}/receipt")
@@ -4792,6 +5044,7 @@ class FeeCalculateIn(BaseModel):
 def calculate_permit_fees(
     permit_id: int,
     body: FeeCalculateIn,
+    request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Calculate building permit + plan review fees from construction valuation or square footage."""
@@ -4845,7 +5098,16 @@ def calculate_permit_fees(
             "VALUES (%s, 'Calculated Fees Added', %s, %s)",
             (permit_id, user["username"], f"Total ${total_fee:,.2f} ({basis_label})"),
         )
-        return _get_permit_or_404(conn, permit_id, include_internal=True)
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Calculated Fees Added",
+        f"Total ${total_fee:,.2f} ({basis_label})",
+        user["username"],
+        request=request,
+    )
+    return updated
 
 
 @router.get("/{permit_id}/neighbor-notices-pdf")

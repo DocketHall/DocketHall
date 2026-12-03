@@ -106,6 +106,12 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         True,
     ),
     (
+        "permit_watchers",
+        ["permit_id", "user_id", "added_by", "created_at"],
+        set(),
+        False,
+    ),
+    (
         "permit_activity_log",
         ["id", "permit_id", "action", "actor_username", "note", "created_at"],
         set(),
