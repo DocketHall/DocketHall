@@ -135,7 +135,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           }}
         >
           <SparkleIcon size={16} />
-          <span>Ask City Assistant</span>
+          <span>Ask City Hall</span>
         </button>
       </div>
     );
@@ -359,7 +359,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask a public question..."
+          placeholder="Ask about city rules, upcoming meetings, permits, or events..."
           maxLength={2000}
           disabled={loading}
           style={{

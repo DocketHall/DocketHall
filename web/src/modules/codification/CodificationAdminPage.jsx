@@ -216,8 +216,8 @@ function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
-            <label>Summary / Scope</label>
-            <input placeholder="Brief description of this code section" value={summary} onChange={(e) => setSummary(e.target.value)} />
+            <label>In Plain English (optional resident summary)</label>
+            <input placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." value={summary} onChange={(e) => setSummary(e.target.value)} />
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
@@ -391,7 +391,7 @@ function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
       </div>
 
       <div className="card">
-        <h2>Codification Revision History</h2>
+        <h2>City Code Revision History</h2>
         {!revisions.length ? (
           <p className="muted">No revisions recorded yet.</p>
         ) : (
@@ -1065,7 +1065,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
   return (
     <section id="section-codification-admin">
       <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>City Code &amp; Codification</h1>
+        <h1 style={{ margin: 0 }}>City Code &amp; Rules</h1>
         <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader</a>
       </div>
 
@@ -1531,7 +1531,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
 
       {/* BULK ACTION BAR WHEN ROWS ARE SELECTED */}
       {selectedIds.size > 0 && (
-        <div className="code-lib-bulk-bar" role="region" aria-label="Bulk codification actions">
+        <div className="code-lib-bulk-bar" role="region" aria-label="Bulk City Code actions">
           <strong>{selectedIds.size} selected</strong>
           <div className="actions" style={{ alignItems: 'center' }}>
             <button type="button" className="btn sm primary" disabled={bulkActionBusy} onClick={() => runBulkTableAction('publish')}>

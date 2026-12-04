@@ -36,6 +36,7 @@ function TocNode({
   sec,
   chapter,
   activeSectionId,
+  activeAnchorId,
   viewMode,
   searchQuery,
   expandedSections,
@@ -96,6 +97,7 @@ function TocNode({
               sec={child}
               chapter={chapter}
               activeSectionId={activeSectionId}
+              activeAnchorId={activeAnchorId}
               viewMode={viewMode}
               searchQuery={searchQuery}
               expandedSections={expandedSections}
@@ -114,7 +116,7 @@ function TocNode({
             <button
               key={sub.id}
               type="button"
-              className="code-lib-toc-sub-btn"
+              className={`code-lib-toc-sub-btn${isSecActive && activeAnchorId === sub.id ? ' active' : ''}`}
               onClick={() => onSelectSection(enriched, sub.id)}
             >
               <span>{sub.number}</span> {sub.label}
@@ -163,7 +165,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
         </div>
       )}
       {sec.summary && (
-        <p className="code-lib-summary"><strong>Summary:</strong> {sec.summary}</p>
+        <div className="code-lib-summary"><strong>In Plain English:</strong> {sec.summary}</div>
       )}
       {sec.body ? (
         <StructuredCodeBody
@@ -202,6 +204,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const [viewMode, setViewMode] = useState('overview'); // 'overview' | 'chapter' | 'section' | 'search'
   const [activeChapterId, setActiveChapterId] = useState(null);
   const [activeSectionId, setActiveSectionId] = useState(null);
+  const [activeAnchorId, setActiveAnchorId] = useState('');
   const [inlineAllChildren, setInlineAllChildren] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(() => (
     typeof window !== 'undefined' ? window.innerWidth >= 860 : true
@@ -294,6 +297,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
               setViewMode('section');
               setActiveChapterId(ch.id);
               setActiveSectionId(found.id);
+              setActiveAnchorId(hashAnchor);
               setExpandedChapters((prev) => ({ ...prev, [ch.id]: true }));
               const expandMap = { [found.id]: true };
               for (const anc of found.ancestors || []) expandMap[anc.id] = true;
@@ -383,6 +387,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     setViewMode('overview');
     setActiveChapterId(null);
     setActiveSectionId(null);
+    setActiveAnchorId('');
     setInlineAllChildren(false);
     updateUrl('overview');
   }, [updateUrl]);
@@ -392,6 +397,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     setViewMode('chapter');
     setActiveChapterId(chap.id);
     setActiveSectionId(null);
+    setActiveAnchorId('');
     setInlineAllChildren(false);
     setExpandedChapters((prev) => ({ ...prev, [chap.id]: true }));
     updateUrl('chapter', chap.code_prefix);
@@ -403,6 +409,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     setViewMode('section');
     setActiveChapterId(sec.chapter_id);
     setActiveSectionId(sec.id);
+    setActiveAnchorId(anchorId || '');
     setInlineAllChildren(false);
     setExpandedChapters((prev) => ({ ...prev, [sec.chapter_id]: true }));
     setExpandedSections((prev) => {
@@ -587,6 +594,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                               sec={sec}
                               chapter={ch}
                               activeSectionId={activeSectionId}
+                              activeAnchorId={activeAnchorId}
                               viewMode={viewMode}
                               searchQuery={q}
                               expandedSections={expandedSections}
@@ -863,7 +871,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
 
               {activeSection.summary && (
                 <div className="code-lib-summary">
-                  <strong>Summary:</strong> {activeSection.summary}
+                  <strong>In Plain English:</strong> {activeSection.summary}
                 </div>
               )}
 

@@ -823,6 +823,26 @@ export default function CoreShell() {
 
           {me && me.role !== 'read_only' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
 
+          {me && effectiveNavView === 'staff' && (
+            <div className="actions" style={{ marginBottom: '.85rem' }} aria-label="Daily staff quick actions">
+              {hasPermission(me, 'permits.manage') && (
+                <button type="button" className="btn sm" onClick={() => navigate('#permits-review')}>
+                  Review New Applications
+                </button>
+              )}
+              {hasPermission(me, 'agendas.manage') && (
+                <button type="button" className="btn sm" onClick={() => navigate('#agendas')}>
+                  Build Next Meeting Packet
+                </button>
+              )}
+              {hasPermission(me, 'notices.manage') && (
+                <button type="button" className="btn sm" onClick={() => navigate('#notices-manage')}>
+                  Post a Public Notice
+                </button>
+              )}
+            </div>
+          )}
+
           {ActiveComponent && activeSection !== 'agendas' && (
             <GettingStartedCard section={activeSection} onNavigate={navigate} />
           )}

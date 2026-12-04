@@ -196,7 +196,7 @@ export default function CouncilPage() {
           </div>
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="cs-desc">Description / Background</label>
-            <textarea id="cs-desc" rows={3} placeholder="Context, background, or supporting details..." value={description} onChange={(e) => setDescription(e.target.value)} />
+            <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="field" style={{ marginBottom: '.85rem' }}>
             <label htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>

@@ -53,13 +53,13 @@ RECORDS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="records",
-    name="Contracts & Document Repository",
+    name="Public Documents & Contracts",
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
     routers=[records.router],
     bootstrap=records.bootstrap,
     permissions=[
-        {"key": "records.manage", "label": "Manage Contracts, Resolutions & Document Repository"},
-        {"key": "records.view", "label": "View Internal Contracts & Document Repository"},
+        {"key": "records.manage", "label": "Manage Contracts, Resolutions & Public Documents"},
+        {"key": "records.view", "label": "View Internal Contracts & Documents"},
     ],
     features=[
         {"key": "foia_requests", "label": "FOIA / Public Records Requests", "description": "Online FOIA intake, status tracking, and response file delivery.", "default": True},
@@ -67,7 +67,7 @@ MODULE = CivicModule(
     nav_groups=[
         {
             "id": "records-staff",
-            "label": "Document Repository",
+            "label": "Documents",
             "section_title": "Staff",
             "permission": "records.view",
             "items": [

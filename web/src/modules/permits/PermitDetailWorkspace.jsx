@@ -20,6 +20,7 @@ import { api, formatDate, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import { buildPermitPaymentUrl } from './paymentUrl.js';
+import TermTip from '../../core/TermTip.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import { MarkdownMessage } from '../../core/AiAssistantBar.jsx';
 
@@ -1185,7 +1186,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                 <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.balance_due_cents)}</strong>
               </div>
               <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#eff6ff' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Escrow Held</div>
+                <div className="muted" style={{ fontSize: '.78rem' }}><TermTip term="Escrow" /> Held</div>
                 <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.escrow_held_cents)}</strong>
               </div>
             </div>

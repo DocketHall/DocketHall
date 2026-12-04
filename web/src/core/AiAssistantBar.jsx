@@ -220,7 +220,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           type="button"
           className="btn primary"
           onClick={() => setMinimized(false)}
-          aria-label="Restore AI Assistant window"
+          aria-label="Restore Ask City Hall window"
           style={{
             borderRadius: '999px',
             boxShadow: '0 8px 24px rgba(15, 41, 66, 0.28)',
@@ -228,7 +228,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
             fontWeight: 600,
           }}
         >
-          AI Assistant{messages.length > 0 ? ` (${messages.length})` : ''} &#9650;
+          Ask City Hall{messages.length > 0 ? ` (${messages.length})` : ''} &#9650;
         </button>
       </div>
     );
