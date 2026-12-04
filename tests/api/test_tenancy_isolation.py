@@ -13,9 +13,15 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Phase 2 API tests: multi-tenant platform routes and tenant isolation."""
+"""Layer 3: Multi-tenant platform routes, schema/storage isolation, and audit log tests."""
 
 import os
+import uuid
+
+from fastapi.testclient import TestClient
+
+from app import main, tenancy
+from app.db import raw_connection
 
 
 def test_platform_tenants_requires_auth(anon_client, applicant_client):
@@ -29,3 +35,145 @@ def test_unknown_tenant_header_handled_cleanly(anon_client):
         assert res.status_code == 404
     else:
         assert res.status_code == 200
+
+
+def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_audited(monkeypatch):
+    """Verify schema-per-tenant isolation for records, permits, SeaweedFS keys, agendas, and audit logs."""
+    token = "test-platform-token-isolation"
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    monkeypatch.setenv("ALLOW_TENANT_HEADER", "true")
+    monkeypatch.setenv("PLATFORM_ADMIN_TOKEN", token)
+
+    suffix = uuid.uuid4().hex[:6]
+    slug_a = f"citya_{suffix}"
+    slug_b = f"cityb_{suffix}"
+    schema_a = f"tenant_{slug_a}"
+    schema_b = f"tenant_{slug_b}"
+    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+    # Ensure public.platform_tenants exists before provisioning
+    with raw_connection() as conn:
+        conn.execute(tenancy.SCHEMA)
+
+    try:
+        plat = TestClient(main.app)
+        ra = plat.post(
+            "/api/platform/tenants",
+            headers={"X-Platform-Token": token},
+            json={"slug": slug_a, "display_name": "City A"},
+        )
+        assert ra.status_code == 201, ra.text
+        rb = plat.post(
+            "/api/platform/tenants",
+            headers={"X-Platform-Token": token},
+            json={"slug": slug_b, "display_name": "City B"},
+        )
+        assert rb.status_code == 201, rb.text
+
+        # Verify SeaweedFS object key isolation per tenant
+        with tenancy.tenant_context(slug_a, schema_a):
+            key_a = tenancy.tenant_object_key("records/1/secret.pdf")
+        with tenancy.tenant_context(slug_b, schema_b):
+            key_b = tenancy.tenant_object_key("records/1/secret.pdf")
+        assert key_a.startswith(f"tenants/{slug_a}/")
+        assert key_b.startswith(f"tenants/{slug_b}/")
+        assert key_a != key_b
+
+        # Separate clients for City A and City B
+        client_a = TestClient(main.app, headers={"X-Tenant-Slug": slug_a})
+        client_b = TestClient(main.app, headers={"X-Tenant-Slug": slug_b})
+        pub_a = TestClient(main.app, headers={"X-Tenant-Slug": slug_a})
+
+        assert client_a.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+        assert client_b.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
+
+        # City B creates a public record + uploads a PDF
+        rec_b = client_b.post(
+            "/api/records",
+            json={
+                "title": f"City B Confidential Contract {suffix}",
+                "category": "Contract",
+                "doc_number": f"CB-{suffix}",
+                "is_public": True,
+            },
+        )
+        assert rec_b.status_code == 201, rec_b.text
+        rec_b_id = rec_b.json()["id"]
+        file_b = client_b.post(
+            f"/api/records/{rec_b_id}/files",
+            files={"file": ("city_b_contract.pdf", sample_pdf, "application/pdf")},
+        )
+        assert file_b.status_code == 201, file_b.text
+        file_b_id = file_b.json()["files"][0]["id"]
+        with raw_connection() as conn:
+            obj_row = conn.execute(
+                f"SELECT object_key FROM {schema_b}.repository_files WHERE id = %s",
+                (file_b_id,),
+            ).fetchone()
+        assert obj_row is not None and f"tenants/{slug_b}/" in obj_row[0]
+
+        # City B creates a permit
+        cat_b = client_b.get("/api/permits/public/catalog").json()
+        use_b = cat_b["uses"][0]
+        use_b_id = use_b["id"]
+        type_b_id = use_b.get("permit_type_id") or cat_b["types"][0]["id"]
+        perm_b = client_b.post(
+            "/api/permits",
+            json={
+                "permit_type_id": type_b_id,
+                "permit_use_id": use_b_id,
+                "property_address": "999 City B Ave",
+                "applicant_name": "City B Resident",
+                "project_description": "City B private permit",
+                "accepted_terms": True,
+            },
+        )
+        assert perm_b.status_code == 201, perm_b.text
+        perm_b_id = perm_b.json()["id"]
+
+        # City B creates and finalizes an agenda
+        ag_b = client_b.post(
+            "/api/agendas",
+            json={"title": f"City B Council {suffix}", "body": "City Council", "meeting_date": "2026-12-30"},
+        )
+        assert ag_b.status_code == 201, ag_b.text
+        ag_b_id = ag_b.json()["id"]
+        assert client_b.patch(f"/api/agendas/{ag_b_id}", json={"status": "Finalized Agendas"}).status_code == 200
+
+        # City A clerk & public user MUST NOT see City B's records, files, permits, or agendas
+        def _as_list(payload, *keys):
+            if isinstance(payload, list):
+                return payload
+            if isinstance(payload, dict):
+                for k in keys:
+                    if isinstance(payload.get(k), list):
+                        return payload[k]
+            return []
+
+        recs_a = _as_list(client_a.get("/api/records").json(), "records", "items")
+        assert not any(r["id"] == rec_b_id and suffix in r["title"] for r in recs_a)
+        pub_recs_a = _as_list(pub_a.get("/api/records/public").json(), "records", "items")
+        assert not any(suffix in r["title"] for r in pub_recs_a)
+        assert pub_a.get(f"/api/records/public/files/{file_b_id}/download").status_code == 404
+
+        perms_a = _as_list(client_a.get("/api/permits").json(), "permits", "items")
+        assert not any(p["id"] == perm_b_id and p.get("property_address") == "999 City B Ave" for p in perms_a)
+        assert client_a.get(f"/api/permits/{perm_b_id}").status_code in (403, 404)
+
+        ags_a = _as_list(client_a.get("/api/agendas").json(), "agendas", "items")
+        assert not any(suffix in a["title"] for a in ags_a)
+        pub_ags_a = _as_list(pub_a.get("/api/agendas/public").json(), "agendas", "items")
+        assert not any(suffix in a["title"] for a in pub_ags_a)
+
+        # Verify write actions in City B wrote audit log entries in City B and NOT in City A
+        audit_b = _as_list(client_b.get("/api/audit?limit=50").json(), "entries", "logs", "items")
+        audit_a = _as_list(client_a.get("/api/audit?limit=50").json(), "entries", "logs", "items")
+        b_actions = {e["action"] for e in audit_b}
+        a_summaries = " ".join(e.get("summary", "") for e in audit_a)
+        assert "agenda.finalized" in b_actions
+        assert suffix not in a_summaries
+    finally:
+        with raw_connection() as conn:
+            conn.execute(f"DROP SCHEMA IF EXISTS {schema_a} CASCADE")
+            conn.execute(f"DROP SCHEMA IF EXISTS {schema_b} CASCADE")
+            conn.execute("DELETE FROM public.platform_tenants WHERE slug IN (%s, %s)", (slug_a, slug_b))

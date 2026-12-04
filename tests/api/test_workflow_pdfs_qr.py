@@ -337,3 +337,35 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert rev.status_code == 200
     pub_after = anon_client.get(f"/api/public/search?q={token}")
     assert not any(r.get("id") == aid and r.get("module_id") == "agendas" for r in pub_after.json()["results"])
+
+
+def test_agenda_pdf_preserves_item_description_line_breaks(admin_client):
+    import fitz
+
+    ag = admin_client.post(
+        "/api/agendas",
+        json={"title": "Line Break PDF Meeting", "body": "City Council", "meeting_date": "2026-12-22"},
+    )
+    assert ag.status_code == 201, ag.text
+    aid = ag.json()["id"]
+
+    it = admin_client.post(
+        f"/api/agendas/{aid}/items",
+        json={
+            "title": "Wildwood Park Excavation",
+            "section": "New Business",
+            "description": "First paragraph line.\n\nSecond paragraph line.",
+        },
+    )
+    assert it.status_code == 201, it.text
+
+    pdf_res = admin_client.get(f"/api/agendas/{aid}/packet.pdf")
+    assert pdf_res.status_code == 200, pdf_res.text
+    doc = fitz.open(stream=pdf_res.content, filetype="pdf")
+    try:
+        full_text = "\n".join(page.get_text("text") for page in doc)
+    finally:
+        doc.close()
+    assert "First paragraph line.\n" in full_text
+    assert "Second paragraph line." in full_text
+    assert "First paragraph line. Second paragraph line." not in full_text

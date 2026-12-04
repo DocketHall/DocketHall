@@ -164,3 +164,44 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
     assert csv2.status_code == 200
     assert "City Fee (0.8)" in csv2.text
     assert "Plan Ck." not in csv2.text
+
+
+def test_build_external_payment_url_cpteller_prefill():
+    import urllib.parse
+    from app.permits import build_external_payment_url
+
+    base = "https://secure.cpteller.com/terminal/portal/?op=hC2VCz6fryXG"
+    url = build_external_payment_url(
+        base,
+        {
+            "permit_number": "PRM-2026-0042",
+            "fee_amount": "$120.00",
+            "applicant_name": "Jane Resident",
+            "property_address": "101 Birchwood Ln",
+            "applicant_email": "jane@example.com",
+            "applicant_phone": "651-555-0100",
+        },
+    )
+    qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    assert qs["op"] == ["hC2VCz6fryXG"]
+    assert qs["Account"] == ["~PRM-2026-0042"]
+    assert qs["Amount"] == ["120.00"]
+    assert qs["FirstName"] == ["Jane"]
+    assert qs["LastName"] == ["Resident"]
+    assert qs["Address1"] == ["101 Birchwood Ln"]
+    assert qs["Email"] == ["jane@example.com"]
+    assert qs["Phone"] == ["651-555-0100"]
+
+    # Complex fee string should omit Amount rather than guessing
+    url2 = build_external_payment_url(
+        base,
+        {"permit_number": "PRM-2026-0043", "fee_amount": "$120 + $3,500 refundable escrow"},
+    )
+    qs2 = urllib.parse.parse_qs(urllib.parse.urlsplit(url2).query)
+    assert qs2["Account"] == ["~PRM-2026-0043"]
+    assert "Amount" not in qs2
+
+    # Non-CP-Teller URLs are returned unchanged
+    other = "https://payments.example.org/pay"
+    assert build_external_payment_url(other, {"permit_number": "PRM-2026-0044"}) == other
+

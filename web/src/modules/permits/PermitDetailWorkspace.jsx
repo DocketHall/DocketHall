@@ -19,6 +19,7 @@ import React, { useEffect, useState } from 'react';
 import { api, formatDate, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
+import { buildPermitPaymentUrl } from './paymentUrl.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import { MarkdownMessage } from '../../core/AiAssistantBar.jsx';
 
@@ -56,6 +57,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [linkTargetId, setLinkTargetId] = useState('');
   const [linkRel, setLinkRel] = useState('enabled_by');
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [externalPayUrl, setExternalPayUrl] = useState('');
 
   // Workflow form
   const [wfName, setWfName] = useState('');
@@ -166,6 +168,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
           up_to_date: d?.up_to_date || { completeness: false, code_check: false },
         }))
         .catch(() => setAiState({ enabled: false, configured: false, reviews: [], up_to_date: { completeness: false, code_check: false } }));
+    }
+    if (!isManager) {
+      api('/api/permits/public/catalog')
+        .then((cat) => setExternalPayUrl(cat?.settings?.payment_url || ''))
+        .catch(() => {});
     }
     setDetails({
       applicant_name: permit.applicant_name || '',
@@ -648,6 +655,18 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                       >
                         Pay Fee Online ({permit.fee_amount})
                       </button>
+                    </div>
+                  )}
+                  {!paymentsEnabled && externalPayUrl && permit.payment_status === 'unpaid' && (
+                    <div style={{ margin: '.45rem 0' }}>
+                      <a
+                        className="btn sm primary"
+                        href={buildPermitPaymentUrl(externalPayUrl, permit)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Pay Fee Online{permit.fee_amount ? ` (${permit.fee_amount})` : ''}
+                      </a>
                     </div>
                   )}
                   <div><strong>Assigned Reviewer:</strong> {permit.assigned_to || 'Unassigned'}</div>

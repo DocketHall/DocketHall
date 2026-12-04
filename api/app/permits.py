@@ -2011,6 +2011,7 @@ def create_permit(
         )
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
+        pay_url = build_external_payment_url(_load_settings(conn).get("payment_url", ""), result)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Permit Application {final_num}",
@@ -2019,14 +2020,58 @@ def create_permit(
         request=request,
     )
     if applicant_email:
+        email_body = (
+            f"Your permit application {final_num} ({t_row[1]} — {u_row[1]}) for {body.property_address.strip()} "
+            f"has been received and is now in 'submitted' status."
+        )
+        if pay_url:
+            email_body += f"\n\nPay online: {pay_url}"
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Permit Application Received: {final_num}",
-            f"Your permit application {final_num} ({t_row[1]} — {u_row[1]}) for {body.property_address.strip()} has been received and is now in 'submitted' status.",
+            email_body,
             link_path="/app#my-permits",
             request=request,
         )
     return result
+
+
+def build_external_payment_url(base_url: str, permit: dict) -> str:
+    """Build an external payment portal URL (with CP Teller query-string pre-fill when applicable)."""
+    raw = (base_url or "").strip()
+    if not raw:
+        return ""
+    import urllib.parse
+    parsed = urllib.parse.urlsplit(raw)
+    host = (parsed.hostname or "").lower()
+    if not (host == "cpteller.com" or host.endswith(".cpteller.com")):
+        return raw
+
+    params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+    pnum = (permit.get("permit_number") or "").strip()
+    if pnum:
+        params["Account"] = [f"~{pnum}"]
+    fee_raw = (permit.get("fee_amount") or "").strip()
+    m_amt = re.match(r"^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$", fee_raw)
+    if m_amt:
+        params["Amount"] = [m_amt.group(1).replace(",", "")]
+    full_name = (permit.get("applicant_name") or "").strip()
+    if full_name:
+        parts = full_name.split(None, 1)
+        params["FirstName"] = [parts[0]]
+        if len(parts) > 1:
+            params["LastName"] = [parts[1]]
+    addr = (permit.get("property_address") or "").strip()
+    if addr:
+        params["Address1"] = [addr]
+    email = (permit.get("applicant_email") or "").strip()
+    if email:
+        params["Email"] = [email]
+    phone = (permit.get("applicant_phone") or "").strip()
+    if phone:
+        params["Phone"] = [phone]
+    new_query = urllib.parse.urlencode(params, doseq=True)
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
 
 
 def _resolve_applicant_email(conn, permit: dict) -> str:
@@ -4481,6 +4526,7 @@ def renew_permit(
         )
         result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
+        pay_url = build_external_payment_url(_load_settings(conn).get("payment_url", ""), result)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
@@ -4489,10 +4535,16 @@ def renew_permit(
         request=request,
     )
     if applicant_email:
+        email_body = (
+            f"Your renewal application {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) "
+            f"from {src['permit_number']} has been received and is now in 'submitted' status."
+        )
+        if pay_url:
+            email_body += f"\n\nPay online: {pay_url}"
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Renewal Application Received: {final_num}",
-            f"Your renewal application {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) from {src['permit_number']} has been received and is now in 'submitted' status.",
+            email_body,
             link_path="/app#my-permits",
             request=request,
         )

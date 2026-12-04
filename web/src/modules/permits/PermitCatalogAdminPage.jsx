@@ -721,7 +721,12 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
             </div>
             <div className="field" style={{ flex: 1, minWidth: '220px' }}>
               <label>External Payment URL (optional)</label>
-              <input placeholder="https://..." value={settings.payment_url} onChange={(e) => setSettings(s => ({ ...s, payment_url: e.target.value }))} />
+              <input
+                placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
+                value={settings.payment_url}
+                onChange={(e) => setSettings(s => ({ ...s, payment_url: e.target.value }))}
+              />
+              <small className="muted">CP Teller / IntelliPay links automatically pre-fill Permit #, applicant info, and flat fees.</small>
             </div>
           </div>
           <button type="submit" className="btn primary">Save Portal Settings</button>

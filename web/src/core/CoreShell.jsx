@@ -634,7 +634,7 @@ export default function CoreShell() {
             )}
             {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 .4rem .25rem' }}>
-                <span style={{ fontSize: '.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: '#64748b' }}>
+                <span style={{ fontSize: '.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: '#475569' }}>
                   Modules
                 </span>
                 <button
@@ -655,7 +655,7 @@ export default function CoreShell() {
                     margin: 0,
                     fontSize: '.74rem',
                     fontWeight: 500,
-                    color: '#64748b',
+                    color: '#475569',
                     cursor: 'pointer',
                   }}
                 >

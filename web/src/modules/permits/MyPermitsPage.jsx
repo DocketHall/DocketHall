@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
+import { buildPermitPaymentUrl } from './paymentUrl.js';
 
 export function permitStatusBadge(status) {
   if (status === 'issued' || status === 'approved' || status === 'closed') return 'badge active';
@@ -158,6 +159,16 @@ export default function MyPermitsPage({ onNavigate, initialId = null }) {
                     <div className="actions">
                       <button type="button" className="btn sm primary" onClick={() => openPermit(p.id)}>Open</button>
                       <a className="btn sm" href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
+                      {paymentInfo.url && p.payment_status !== 'paid' && (
+                        <a
+                          className="btn sm"
+                          href={buildPermitPaymentUrl(paymentInfo.url, p)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Pay
+                        </a>
+                      )}
                       {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
                         <button
                           type="button"

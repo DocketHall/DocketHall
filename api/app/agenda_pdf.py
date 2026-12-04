@@ -219,14 +219,14 @@ def _render_item_cover(agenda: dict, item: dict, prefs: dict) -> bytes:
         f'<h1>{_esc(item["title"])}{rev_tag}</h1>',
     ]
     if item.get("description"):
-        parts.append(f'<p>{_esc(item["description"])}</p>')
+        parts.append(f'<p>{_esc_multiline(item["description"])}</p>')
     for lbl, key in (
         ("Presenter", "presenter"),
         ("Recommended Motion", "recommended_motion"),
         ("Fiscal Impact", "fiscal_impact"),
     ):
         if item.get(key):
-            parts.append(f'<p><strong>{_esc(lbl)}:</strong> {_esc(item[key])}</p>')
+            parts.append(f'<p><strong>{_esc(lbl)}:</strong> {_esc_multiline(item[key])}</p>')
     docs = item.get("documents", [])
     if docs:
         parts.append("<h2>Supporting Documents</h2><ul>")
@@ -570,14 +570,14 @@ def _render_agenda_summary(
                 parts.append(f'<div class="item-block">')
                 parts.append(f'<h3>{item["position"]}. {_esc(item["title"])}{rev_html}</h3>')
                 if item.get("description"):
-                    parts.append(f'<p class="item-meta">{_esc(item["description"])}</p>')
+                    parts.append(f'<p class="item-meta">{_esc_multiline(item["description"])}</p>')
                 for lbl, key in (
                     ("Presenter", "presenter"),
                     ("Recommended Motion", "recommended_motion"),
                     ("Fiscal Impact", "fiscal_impact"),
                 ):
                     if item.get(key):
-                        parts.append(f'<p class="item-meta"><strong>{lbl}:</strong> {_esc(item[key])}</p>')
+                        parts.append(f'<p class="item-meta"><strong>{lbl}:</strong> {_esc_multiline(item[key])}</p>')
                 docs = item.get("documents", [])
                 if docs:
                     parts.append('<ul class="doc-list">')
@@ -696,14 +696,14 @@ def _render_full_html_packet(
             parts.append(f'<p class="kicker">{kicker}</p>')
             parts.append(f'<h2>{item["position"]}. {_esc(item["title"])}</h2>')
             if item.get("description"):
-                parts.append(f'<p>{_esc(item["description"])}</p>')
+                parts.append(f'<p>{_esc_multiline(item["description"])}</p>')
             for lbl, key in (
                 ("Presenter", "presenter"),
                 ("Recommended Motion", "recommended_motion"),
                 ("Fiscal Impact", "fiscal_impact"),
             ):
                 if item.get(key):
-                    parts.append(f'<p><strong>{lbl}:</strong> {_esc(item[key])}</p>')
+                    parts.append(f'<p><strong>{lbl}:</strong> {_esc_multiline(item[key])}</p>')
             parts.append("</section>")
 
         for doc in docs:
