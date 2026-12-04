@@ -986,7 +986,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
             <div style={{ padding: '.75rem 1rem', borderRadius: 8, border: `1px solid ${badgeBorder}`, background: badgeBg, marginBottom: '1rem' }}>
               <strong>Statutory Review Clock: </strong>
               {!sc.started ? (
-                <span className="muted">Not started — set the Application Complete Date below to start the 60-day statutory review clock.</span>
+                <span className="muted">
+                  {isManager
+                    ? 'Not started — set the Application Complete Date below to start the 60-day statutory review clock.'
+                    : 'Not started — city staff will start the 60-day statutory review clock once the application is marked complete.'}
+                </span>
               ) : (
                 <span>
                   <strong>{sc.statutory_days}-Day Rule</strong> · Due <strong>{sc.deadline_date}</strong> ·{' '}
