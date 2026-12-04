@@ -3924,9 +3924,9 @@ function PublicHomePage() {
     if (enabledModules.includes('ai_assistant') && publicFeatures?.ai_assistant?.public_front_page && !hiddenCards.has('assistant')) {
       out.push({
         id: 'assistant',
-        label: 'City Assistant',
-        description: 'Ask questions about city code, permits, upcoming meetings, notices, and services.',
-        actionLabel: 'Ask City Assistant →',
+        label: 'Ask City Hall',
+        description: 'Ask questions about city rules, permits, upcoming meetings, notices, and services.',
+        actionLabel: 'Ask City Hall →',
       });
     }
     return out;

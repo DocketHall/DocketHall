@@ -50,6 +50,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [parcelResults, setParcelResults] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
+  const [projectGoal, setProjectGoal] = useState('');
+  const [goalHint, setGoalHint] = useState('');
+  const [activeBucket, setActiveBucket] = useState('');
   const fileRef = useRef(null);
   const showToast = useToast();
 
@@ -175,6 +178,115 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       )}
 
       <div className="card">
+        <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
+          <h2 style={{ margin: '0 0 .35rem', fontSize: '1.05rem' }}>What Are You Trying to Do?</h2>
+          <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.86rem' }}>
+            Pick a project category or describe what you are building — we will select the right permit form for you.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.55rem', marginBottom: '.65rem' }}>
+            {[
+              {
+                id: 'build',
+                title: 'Build or remodel on my property',
+                examples: 'Decks, fences, sheds, roofing, additions, pools',
+                match: /\b(build|zoning|shed|fence|deck|roof|remodel|addition|garage|porch|window|demolition|pool|solar|retaining|patio|driveway)\b/i,
+              },
+              {
+                id: 'business',
+                title: 'Run a business, animal, or special event',
+                examples: 'Home occupation, chickens, dog license, canoe rack',
+                match: /\b(home occupation|chicken|dog|pig|animal|canoe|kayak|small craft|recreation|business|event|conditional)\b/i,
+              },
+              {
+                id: 'street',
+                title: 'Work near the street, lake, or trees',
+                examples: 'Excavation, sewer/water, lake stairs, shoreland grading',
+                match: /\b(right of way|excavation|sewer|water|stairs|lifts|beach|land disturbance|landscaping|tree|grading|variance)\b/i,
+              },
+            ].map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => {
+                  setActiveBucket(b.id);
+                  const firstMatch = (catalog.uses || []).find((u) => {
+                    const tName = (catalog.types || []).find((t) => t.id === u.permit_type_id)?.name || '';
+                    return b.match.test(`${tName} ${u.name}`);
+                  });
+                  if (firstMatch) {
+                    setTypeId(String(firstMatch.permit_type_id));
+                    setUseId(String(firstMatch.id));
+                    setGoalHint(`Selected: ${firstMatch.name}`);
+                  }
+                }}
+                style={{
+                  textAlign: 'left',
+                  padding: '.6rem .75rem',
+                  borderRadius: 8,
+                  border: activeBucket === b.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border)',
+                  background: activeBucket === b.id ? 'var(--cd-tint)' : '#f8fafc',
+                  color: '#1f2933',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: '.88rem', marginBottom: '.2rem' }}>{b.title}</div>
+                <div className="muted" style={{ fontSize: '.8rem', lineHeight: 1.35 }}>{b.examples}</div>
+              </button>
+            ))}
+          </div>
+          <div className="row" style={{ gap: '.5rem', alignItems: 'center' }}>
+            <input
+              aria-label="Describe your project to find the right permit"
+              placeholder="Not sure? Describe your project (e.g., Put up a 6-foot cedar fence along my back lot line)"
+              value={projectGoal}
+              onChange={(e) => setProjectGoal(e.target.value)}
+              style={{ flex: 1, minWidth: 220 }}
+            />
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                const q = projectGoal.trim().toLowerCase();
+                if (!q) return;
+                const words = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+                let best = null;
+                let bestScore = 0;
+                for (const u of catalog.uses || []) {
+                  const tName = (catalog.types || []).find((t) => t.id === u.permit_type_id)?.name || '';
+                  const hay = `${tName} ${u.name} ${u.description || ''}`.toLowerCase();
+                  let score = 0;
+                  for (const w of words) {
+                    if (hay.includes(w)) score += w.length;
+                  }
+                  if (q.includes('fence') && /fence.*under 7|fence/i.test(u.name)) score += 10;
+                  if (q.includes('shed') && /shed/i.test(u.name)) score += 10;
+                  if (q.includes('canoe') || q.includes('kayak')) {
+                    if (/canoe|kayak/i.test(u.name)) score += 12;
+                  }
+                  if (score > bestScore) {
+                    bestScore = score;
+                    best = u;
+                  }
+                }
+                if (best) {
+                  setTypeId(String(best.permit_type_id));
+                  setUseId(String(best.id));
+                  if (!projectDesc.trim()) setProjectDesc(projectGoal.trim());
+                  setGoalHint(`Matched permit: ${best.name}`);
+                } else {
+                  setGoalHint('No exact match found — please choose a permit type and use below.');
+                }
+              }}
+            >
+              Find Right Permit
+            </button>
+          </div>
+          {goalHint && (
+            <div className="muted" style={{ fontSize: '.82rem', marginTop: '.35rem' }} role="status">
+              {goalHint}
+            </div>
+          )}
+        </div>
         <form onSubmit={handleSubmit}>
           <div className="row" style={{ marginBottom: '.85rem' }}>
             <div className="field" style={{ flex: 1, minWidth: '220px' }}>
@@ -401,7 +513,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               id="perm-desc"
               rows={3}
               required={isReq('project_description')}
-              placeholder={isAnnualLicense ? 'e.g. 12ft blue kayak, registration or description...' : 'Describe the proposed work, dimensions, setbacks, etc.'}
+              placeholder={isAnnualLicense ? 'e.g., 12ft blue kayak, rack #4...' : 'e.g., 183 Wildwood Ave — Replace 12x16 rear cedar deck, 10 ft from back lot line'}
               value={projectDesc}
               onChange={(e) => setProjectDesc(e.target.value)}
             />

@@ -34,7 +34,7 @@ AI_ASSISTANT_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="ai_assistant",
-    name="AI Admin Assistant",
+    name="Ask City Hall (AI)",
     description="Floating Gemini-powered chat assistant that answers questions from city documents and executes administrative actions across DocketHall.",
     routers=[],
     bootstrap=ai_assistant.ensure_ai_assistant_schema,
@@ -42,7 +42,7 @@ MODULE = CivicModule(
     features=[
         {
             "key": "public_front_page",
-            "label": "Public Front Page AI Assistant",
+            "label": "Public Front Page Ask City Hall",
             "description": "Show a read-only AI assistant on the public homepage that answers questions using only published city code, finalized agendas, notices, directory, and FAQs.",
             "default": False,
         },

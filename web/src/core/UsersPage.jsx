@@ -34,7 +34,7 @@ const MODULE_LABELS = {
   licensing: 'Licensing & Compliance',
   communications: 'Website & Communications',
   calendar: 'City Calendar & Rentals',
-  codification: 'Municipal Codification',
+  codification: 'City Code & Rules',
 };
 
 function moduleTitle(modId) {
