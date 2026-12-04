@@ -135,7 +135,7 @@ test.describe('Birchwood Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     let facId = pubCal?.facilities?.[0]?.id;
     if (!facId) {
       const fRes = await page.request.post('/api/calendar/facilities', {
-        data: { name: 'Wildwood Pavilion', daily_fee: '$75.00', capacity: 50, is_active: true },
+        data: { name: 'Wildwood Pavilion', daily_fee: '$75.00', capacity: '50', is_active: true },
       });
       expect(fRes.status()).toBe(201);
       facId = (await fRes.json()).id;
