@@ -69,4 +69,19 @@ describe('MarkdownMessage', () => {
     const ol = container.querySelector('ol');
     expect(ol).toHaveAttribute('start', '3');
   });
+
+  it('links City Code sections without hyperlinking currency amounts like $1,000.00', () => {
+    const text =
+      'Per City Code Section 619.015 - Penalty: punishable by a fine of not more than $1,000.00 or $500.00 (up to 100.00%). Also see Section 623.060 and 625.010.';
+    const { container } = render(<MarkdownMessage text={text} />);
+    const links = Array.from(container.querySelectorAll('a')).map((a) => ({
+      text: a.textContent,
+      href: a.getAttribute('href'),
+    }));
+    expect(links).toEqual([
+      { text: 'Section 619.015', href: '/code?sec=619.015' },
+      { text: 'Section 623.060', href: '/code?sec=623.060' },
+      { text: '625.010', href: '/code?sec=625.010' },
+    ]);
+  });
 });
