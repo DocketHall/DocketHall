@@ -92,7 +92,7 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
     },
     {
         "name": "propose_agenda_item",
-        "description": "Submit an agenda item proposal (council submission) for clerk/staff review.",
+        "description": "Submit a NEW agenda item proposal (council submission) for clerk/staff review. To revise an existing pending proposal, use update_council_submission instead.",
         "parameters": {
             "type": "OBJECT",
             "properties": {
@@ -105,6 +105,24 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
                 "target_note": {"type": "STRING", "description": "Optional note about target meeting"},
             },
             "required": ["title"],
+        },
+    },
+    {
+        "name": "update_council_submission",
+        "description": "Revise or update an existing pending agenda item proposal (council submission) in place instead of creating a duplicate.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "submission_id": {"type": "INTEGER", "description": "ID of the pending council submission to update"},
+                "title": {"type": "STRING", "description": "Updated proposal title"},
+                "description": {"type": "STRING", "description": "Updated background / justification"},
+                "section": {"type": "STRING", "description": "Updated suggested section"},
+                "recommended_motion": {"type": "STRING", "description": "Updated recommended motion"},
+                "fiscal_impact": {"type": "STRING", "description": "Updated fiscal impact"},
+                "target_date": {"type": "STRING", "description": "Updated target meeting date YYYY-MM-DD"},
+                "target_note": {"type": "STRING", "description": "Updated note about target meeting"},
+            },
+            "required": ["submission_id"],
         },
     },
     {
@@ -563,6 +581,7 @@ EXT_TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "assign_todo_to_agenda": ("agendas", ("agendas.manage",)),
     "list_council_submissions": ("agendas", ("agendas.manage", "agendas.submit")),
     "propose_agenda_item": ("agendas", ("agendas.submit", "agendas.manage")),
+    "update_council_submission": ("agendas", ("agendas.submit", "agendas.manage")),
     "decide_council_submission": ("agendas", ("agendas.manage",)),
     "archive_item_to_records": ("agendas", ("agendas.manage",)),
     "update_inspection": ("permits", ("permits.manage",)),
@@ -614,6 +633,7 @@ def describe_ext_action(name: str, args: dict) -> str | None:
         "update_todo": lambda: f"Update backlog todo #{a.get('todo_id', '')}",
         "assign_todo_to_agenda": lambda: f"Assign todo #{a.get('todo_id', '')} to agenda #{a.get('agenda_id', '')}",
         "propose_agenda_item": lambda: f"Submit agenda proposal '{a.get('title', '')}'",
+        "update_council_submission": lambda: f"Update agenda proposal #{a.get('submission_id', '')}" + (f" ('{a['title']}')" if a.get("title") else ""),
         "decide_council_submission": lambda: f"{str(a.get('decision', 'review')).capitalize()} council submission #{a.get('submission_id', '')}",
         "archive_item_to_records": lambda: f"Archive agenda #{a.get('agenda_id', '')} item #{a.get('item_id', '')} to Public Records",
         "update_inspection": lambda: f"Update inspection #{a.get('inspection_id', '')}" + (f" ({a['result']})" if a.get("result") else ""),
@@ -737,16 +757,16 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         st = str(args.get("status") or "").strip().lower()
         if st:
             rows = conn.execute(
-                "SELECT id, title, section, submitted_username, status, target_date FROM council_submissions WHERE status = %s ORDER BY id DESC LIMIT %s",
+                "SELECT id, title, section, submitted_username, status, target_date, description FROM council_submissions WHERE status = %s ORDER BY id DESC LIMIT %s",
                 (st, lim),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT id, title, section, submitted_username, status, target_date FROM council_submissions ORDER BY id DESC LIMIT %s",
+                "SELECT id, title, section, submitted_username, status, target_date, description FROM council_submissions ORDER BY id DESC LIMIT %s",
                 (lim,),
             ).fetchall()
         return (
-            {"ok": True, "submissions": [{"id": r[0], "title": r[1], "section": r[2], "submitted_by": r[3], "status": r[4], "target_date": r[5].isoformat() if r[5] else None} for r in rows]},
+            {"ok": True, "submissions": [{"id": r[0], "title": r[1], "section": r[2], "submitted_by": r[3], "status": r[4], "target_date": r[5].isoformat() if r[5] else None, "description": (r[6] or "")[:500]} for r in rows]},
             None,
         )
 
@@ -760,6 +780,24 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         fiscal = str(args.get("fiscal_impact") or "").strip()
         tdate = date.fromisoformat(str(args["target_date"]).strip()) if args.get("target_date") else None
         tnote = str(args.get("target_note") or "").strip()
+        existing = conn.execute(
+            "SELECT id FROM council_submissions "
+            "WHERE submitted_by = %s AND status = 'pending' AND LOWER(title) = LOWER(%s) "
+            "ORDER BY id DESC LIMIT 1",
+            (user["id"], title),
+        ).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE council_submissions "
+                "SET title = %s, description = %s, section = %s, recommended_motion = %s, "
+                "    fiscal_impact = %s, target_date = %s, target_note = %s "
+                "WHERE id = %s",
+                (title, desc, sec, motion, fiscal, tdate, tnote, existing[0]),
+            )
+            return (
+                {"ok": True, "submission_id": existing[0], "title": title, "status": "pending", "updated": True},
+                {"tool": name, "summary": f"Updated agenda proposal '{title}'", "route": "/app/council"},
+            )
         row = conn.execute(
             "INSERT INTO council_submissions "
             "(submitted_by, submitted_username, title, description, section, recommended_motion, fiscal_impact, target_date, target_note, status) "
@@ -769,6 +807,41 @@ def execute_ext_tool(conn, name: str, args: dict, user: dict) -> tuple[dict, dic
         return (
             {"ok": True, "submission_id": row[0], "title": title, "status": "pending"},
             {"tool": name, "summary": f"Submitted agenda proposal '{title}'", "route": "/app/council"},
+        )
+
+    if name == "update_council_submission":
+        sid = int(args["submission_id"])
+        sub = conn.execute(
+            "SELECT id, submitted_by, status, title FROM council_submissions WHERE id = %s",
+            (sid,),
+        ).fetchone()
+        if not sub:
+            return {"ok": False, "error": f"Submission #{sid} not found"}, None
+        if not ("agendas.manage" in (user.get("permissions") or []) or "*" in (user.get("permissions") or []) or user.get("role") == "admin") and sub[1] != user.get("id"):
+            return {"ok": False, "error": "You may only edit your own submissions"}, None
+        if sub[2] != "pending":
+            return {"ok": False, "error": "Only pending submissions can be edited"}, None
+        sets: list[str] = []
+        vals: list = []
+        for col in ("title", "description", "section", "recommended_motion", "fiscal_impact", "target_note"):
+            if args.get(col) is not None:
+                val = str(args[col]).strip()
+                if col == "title" and not val:
+                    return {"ok": False, "error": "Proposal title cannot be empty"}, None
+                sets.append(f"{col} = %s")
+                vals.append(val)
+        if args.get("target_date") is not None:
+            raw_td = str(args["target_date"]).strip()
+            sets.append("target_date = %s")
+            vals.append(date.fromisoformat(raw_td) if raw_td else None)
+        if not sets:
+            return {"ok": False, "error": "No fields provided to update"}, None
+        vals.append(sid)
+        conn.execute(f"UPDATE council_submissions SET {', '.join(sets)} WHERE id = %s", tuple(vals))
+        new_title = str(args.get("title") or sub[3]).strip()
+        return (
+            {"ok": True, "submission_id": sid, "title": new_title, "status": "pending"},
+            {"tool": name, "summary": f"Updated agenda proposal '{new_title}'", "route": "/app/council"},
         )
 
     if name == "decide_council_submission":

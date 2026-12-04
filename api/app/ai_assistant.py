@@ -3481,6 +3481,7 @@ def _run_ai_command(prompt: str, history: list[dict], user: dict, page_context: 
             "When asked to attach a memo, summary, or city code note to an agenda or agenda item, use add_agenda_item_attachment "
             "(after searching city code/records if needed). When asked to MERGE or CONSOLIDATE two agenda items into a single item, "
             "use merge_agenda_items (or BOTH update_agenda_item and delete_agenda_item) so the merged-away item is actually removed. "
+            "When asked to REVISE or ELABORATE on an existing pending agenda proposal, use list_council_submissions to find its submission_id and call update_council_submission — NEVER create a duplicate proposal with propose_agenda_item. "
             "Recording or proposing an agenda item, backlog todo, complaint, "
             "or notice is an administrative workflow for official council/staff review—do not refuse to stage a valid DocketHall "
             "agenda item or record just because the topic is controversial or unusual. IMPORTANT: Write actions are ONLY staged "
