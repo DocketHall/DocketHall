@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { attachErrorListeners } from '../fixtures/assertions.js';
+import { attachErrorListeners, assertA11yClean } from '../fixtures/assertions.js';
 import { loginAsAdmin, getActiveModules } from '../fixtures/auth.js';
 
 const PUBLIC_ROUTES = [
@@ -62,6 +62,7 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       expect(res?.status(), `HTTP status for ${route}`).toBeLessThan(500);
       const bodyText = await page.locator('body').innerText();
       expect(bodyText.trim().length, `Non-empty body on ${route}`).toBeGreaterThan(20);
+      await assertA11yClean(page, route);
       errors.assertClean(route);
     }
   });
@@ -90,6 +91,7 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       // Basic accessibility landmark / heading presence check
       const headingCount = await page.locator('h1, h2, h3').count();
       expect(headingCount, `At least one heading on ${route}`).toBeGreaterThan(0);
+      await assertA11yClean(page, route);
       errors.assertClean(route);
     }
   });

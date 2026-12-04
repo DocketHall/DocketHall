@@ -2664,16 +2664,7 @@ function CalendarPublicTab({ features = {} }) {
               return (
                 <div
                   key={iso}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Select date ${iso}${dayItems.length ? `, ${dayItems.length} event(s)` : ''}`}
                   onClick={() => setEvDate(iso)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setEvDate(iso);
-                    }
-                  }}
                   style={{
                     minHeight: 74,
                     border: evDate === iso ? '2px solid #2563eb' : '1px solid #e2e8f0',
@@ -2686,7 +2677,28 @@ function CalendarPublicTab({ features = {} }) {
                     gap: 3,
                   }}
                 >
-                  <div style={{ fontSize: '.78rem', fontWeight: 700, color: '#334155' }}>{dayNum}</div>
+                  <button
+                    type="button"
+                    aria-label={`${dayNum} — ${iso}${dayItems.length ? `, ${dayItems.length} event(s)` : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEvDate(iso);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      margin: 0,
+                      width: 'auto',
+                      textAlign: 'left',
+                      fontSize: '.78rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {dayNum}
+                  </button>
                   {dayItems.map((it) => (
                     <div
                       key={it.uid}

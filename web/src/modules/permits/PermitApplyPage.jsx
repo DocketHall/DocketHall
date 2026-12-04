@@ -420,7 +420,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           <div className="field" style={{ marginBottom: '.9rem' }}>
             <label>Upload Supporting Documents (COI, Design Plans, Survey)</label>
             <div className="row" style={{ marginBottom: '.4rem', alignItems: 'center' }}>
-              <select value={docCategory} onChange={(e) => setDocCategory(e.target.value)} style={{ width: 'auto' }}>
+              <select aria-label="Document category" value={docCategory} onChange={(e) => setDocCategory(e.target.value)} style={{ width: 'auto' }}>
                 <option value="Certificate of Insurance">Certificate of Insurance</option>
                 <option value="Design Plans">Design Plans</option>
                 <option value="Land Survey / Photos">Land Survey / Photos</option>

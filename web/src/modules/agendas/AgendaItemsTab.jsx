@@ -508,7 +508,7 @@ function ItemCard({
               <input placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
             </div>
             <div className="field">
-              <input ref={fileInputRef} type="file" required />
+              <input ref={fileInputRef} type="file" aria-label="Upload attachment file" required />
             </div>
             <button type="submit" className="btn sm" disabled={uploading}>
               {uploading ? 'Uploading…' : 'Upload Document'}
