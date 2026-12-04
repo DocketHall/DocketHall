@@ -168,17 +168,47 @@ def global_public_search(q: str = ""):
 
         if "agendas" in enabled:
             for r in conn.execute(
-                "SELECT title, body, meeting_date FROM agendas "
-                "WHERE (finalized_at IS NOT NULL OR STARTS_WITH(LOWER(status), 'finalized')) "
-                "AND (title ILIKE %s OR body ILIKE %s) "
-                "ORDER BY meeting_date DESC NULLS LAST LIMIT 6",
-                (like, like),
+                "SELECT a.id, a.title, a.body, a.meeting_date, "
+                "  CASE WHEN a.uploaded_packet_text ILIKE %s THEN "
+                "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
+                "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
+                "  WHEN a.uploaded_minutes_text ILIKE %s THEN "
+                "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
+                "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
+                "  ELSE COALESCE(( "
+                "    SELECT ai.title FROM agenda_items ai "
+                "    WHERE ai.agenda_id = a.id "
+                "      AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s OR ai.minutes_notes ILIKE %s) "
+                "    ORDER BY ai.position ASC, ai.id ASC LIMIT 1 "
+                "  ), '') END AS snippet "
+                "FROM agendas a "
+                "WHERE (a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized')) "
+                "AND ( "
+                "  a.title ILIKE %s OR a.body ILIKE %s "
+                "  OR a.uploaded_packet_text ILIKE %s OR a.uploaded_minutes_text ILIKE %s "
+                "  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || coalesce(a.uploaded_minutes_text, '')) @@ websearch_to_tsquery('english', %s) "
+                "  OR EXISTS ( "
+                "    SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id "
+                "    AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s OR ai.minutes_notes ILIKE %s) "
+                "  ) "
+                ") "
+                "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
+                (
+                    like, term, like, term,
+                    like, like, like, like,
+                    like, like, like, like, term,
+                    like, like, like, like,
+                ),
             ).fetchall():
+                meta = " · ".join(x for x in (r[2], r[3].isoformat() if r[3] else "") if x)
+                snippet = " ".join((r[4] or "").split())
+                subtitle = f"{meta} — {snippet}" if (meta and snippet) else (snippet or meta)
                 results.append({
                     "module_id": "agendas",
                     "module_label": "Agenda",
-                    "title": r[0],
-                    "subtitle": " · ".join(x for x in (r[1], r[2].isoformat() if r[2] else "") if x),
+                    "id": r[0],
+                    "title": r[1],
+                    "subtitle": subtitle,
                     "tab": "agendas",
                 })
 
