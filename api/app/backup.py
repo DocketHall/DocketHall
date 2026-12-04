@@ -406,6 +406,12 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
             object_keys.extend(
                 cn["attachment_key"] for cn in table_data.get("city_notices", []) if cn.get("attachment_key")
             )
+            object_keys.extend(
+                bc["image_key"] for bc in table_data.get("blog_categories", []) if bc.get("image_key")
+            )
+            object_keys.extend(
+                bp["image_key"] for bp in table_data.get("blog_posts", []) if bp.get("image_key")
+            )
             for pref in table_data.get("agenda_preferences", []):
                 if pref.get("city_logo_key"):
                     object_keys.append(pref["city_logo_key"])
@@ -570,13 +576,19 @@ async def import_archive(
                     "created_by", "uploaded_by", "submitted_by", "reviewed_by",
                     "applicant_user_id", "complainant_user_id", "author_user_id",
                 }
+                object_key_cols = {
+                    "object_key", "city_logo_key", "fulfillment_object_key",
+                    "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key",
+                }
                 for row in rows:
+                    if not has_users and tname == "permit_watchers" and row.get("user_id") not in existing_user_ids:
+                        continue
                     vals = []
                     for c in cols:
                         v = row.get(c)
                         if not has_users and c in user_id_fk_cols and isinstance(v, int) and v not in existing_user_ids:
                             v = None
-                        if c in ("object_key", "city_logo_key", "fulfillment_object_key", "attachment_key") and isinstance(v, str) and v:
+                        if c in object_key_cols and isinstance(v, str) and v:
                             v = tenant_object_key(strip_tenant_prefix(v))
                         if c == "email" and v is None:
                             v = ""

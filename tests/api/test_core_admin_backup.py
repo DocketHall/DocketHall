@@ -327,3 +327,126 @@ def test_managed_hosting_locks_infra_for_city_admin_but_allows_platform_support(
     assert pol.status_code == 200, pol.text
     em = anon_client.put("/api/integrations/email", json={"smtp_host": "email-smtp.us-east-2.amazonaws.com", "smtp_port": 587, "sender_email": "noreply@dockethall.com", "enabled": False})
     assert em.status_code == 200, em.text
+
+
+def test_backup_covers_all_persistent_tables_and_columns(admin_client):
+    """Every persistent table and column in Postgres must be covered by backup export/import."""
+    from app.backup import _get_export_tables
+    from app.db import pool
+
+    excluded_ephemeral = {"sessions", "password_reset_tokens", "platform_tenants"}
+    export_map = {t: set(cols) for t, cols, _, _ in _get_export_tables()}
+
+    with pool.connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT table_name, column_name
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+            ORDER BY table_name, ordinal_position
+            """
+        ).fetchall()
+
+    db_cols: dict[str, set[str]] = {}
+    for tname, cname in rows:
+        if tname in excluded_ephemeral:
+            continue
+        db_cols.setdefault(tname, set()).add(cname)
+
+    assert set(db_cols.keys()) == set(export_map.keys())
+    for tname, cols in db_cols.items():
+        assert cols == export_map[tname], f"Column mismatch on {tname}: db-backup={cols - export_map[tname]}, backup-db={export_map[tname] - cols}"
+
+
+def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_client):
+    """Backup export/import must preserve blog category/post images, uploaded agenda PDFs, and permit watchers."""
+    import io
+    import json
+    import zipfile
+    from app.agendas import _bucket, _storage
+    from app.db import pool
+
+    storage = _storage()
+    bucket = _bucket()
+    files_to_seed = {
+        "blog/cat-banner.png": b"cat-png-bytes",
+        "blog/post-hero.jpg": b"post-jpg-bytes",
+        "agendas/uploaded-packet.pdf": b"%PDF-packet-bytes",
+        "agendas/uploaded-minutes.pdf": b"%PDF-minutes-bytes",
+    }
+    for key, raw in files_to_seed.items():
+        storage.put_object(bucket, key, io.BytesIO(raw), length=len(raw), content_type="application/octet-stream")
+
+    with pool.connection() as conn:
+        cat_id = conn.execute(
+            """
+            INSERT INTO blog_categories (name, slug, description, image_key, image_filename)
+            VALUES ('Parks', 'parks-backup-test', 'Parks news', 'blog/cat-banner.png', 'cat-banner.png')
+            RETURNING id
+            """
+        ).fetchone()[0]
+        conn.execute(
+            """
+            INSERT INTO blog_posts (category_id, title, slug, lead_in, body, image_key, image_filename, is_published)
+            VALUES (%s, 'Trail Opening', 'trail-opening-backup-test', 'New trail', 'Body text', 'blog/post-hero.jpg', 'post-hero.jpg', TRUE)
+            """,
+            (cat_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO agendas (title, body, uploaded_packet_key, uploaded_minutes_key)
+            VALUES ('Backup Test Meeting', 'City Council', 'agendas/uploaded-packet.pdf', 'agendas/uploaded-minutes.pdf')
+            """
+        )
+
+    export_res = admin_client.get("/api/backup/export")
+    assert export_res.status_code == 200, export_res.text
+    zip_bytes = export_res.content
+
+    with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+        names = set(zf.namelist())
+        for key, expected_raw in files_to_seed.items():
+            arc = f"files/{key}"
+            assert arc in names, f"Missing {arc} in backup zip"
+            assert zf.read(arc) == expected_raw
+
+    # Delete seeded rows & objects, then restore from the exported zip
+    with pool.connection() as conn:
+        conn.execute("DELETE FROM blog_posts WHERE slug = 'trail-opening-backup-test'")
+        conn.execute("DELETE FROM blog_categories WHERE slug = 'parks-backup-test'")
+        conn.execute("DELETE FROM agendas WHERE title = 'Backup Test Meeting'")
+
+    import_res = admin_client.post(
+        "/api/backup/import",
+        files={"file": ("backup.zip", zip_bytes, "application/zip")},
+    )
+    assert import_res.status_code == 200, import_res.text
+    assert import_res.json()["restored_files"] >= len(files_to_seed)
+
+    with pool.connection() as conn:
+        cat = conn.execute("SELECT image_key FROM blog_categories WHERE slug = 'parks-backup-test'").fetchone()
+        post = conn.execute("SELECT image_key FROM blog_posts WHERE slug = 'trail-opening-backup-test'").fetchone()
+        ag = conn.execute("SELECT uploaded_packet_key, uploaded_minutes_key FROM agendas WHERE title = 'Backup Test Meeting'").fetchone()
+        assert cat and cat[0].endswith("blog/cat-banner.png")
+        assert post and post[0].endswith("blog/post-hero.jpg")
+        assert ag and ag[0].endswith("agendas/uploaded-packet.pdf") and ag[1].endswith("agendas/uploaded-minutes.pdf")
+
+    # Full import truncates sessions when users.json is included; re-login before second import
+    relogin = admin_client.post("/api/login", json={"username": "admin", "password": "admin"})
+    assert relogin.status_code == 200, relogin.text
+
+    # Verify restoring an archive without users.json skips orphaned permit_watchers safely
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as src_zf, zipfile.ZipFile(buf, "w") as dst_zf:
+        for item in src_zf.infolist():
+            if item.filename == "data/users.json":
+                continue
+            if item.filename == "data/permit_watchers.json":
+                dst_zf.writestr(item.filename, json.dumps([{"permit_id": 999999, "user_id": 999999, "added_by": "ghost", "created_at": "2026-01-01T00:00:00Z"}]))
+            else:
+                dst_zf.writestr(item.filename, src_zf.read(item.filename))
+    no_users_res = admin_client.post(
+        "/api/backup/import",
+        files={"file": ("no_users_backup.zip", buf.getvalue(), "application/zip")},
+    )
+    assert no_users_res.status_code == 200, no_users_res.text
