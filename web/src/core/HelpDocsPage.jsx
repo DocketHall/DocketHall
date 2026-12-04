@@ -286,7 +286,7 @@ export default function HelpDocsPage({ me }) {
                         padding: '.45rem .6rem',
                         cursor: 'pointer',
                         background: active ? 'var(--cd-tint)' : 'transparent',
-                        color: active ? 'var(--cd-primary)' : '#1f2933',
+                        color: active ? 'var(--cd-secondary)' : '#1f2933',
                         fontWeight: active ? 600 : 400,
                         fontSize: '.9rem',
                       }}
@@ -385,7 +385,7 @@ export default function HelpDocsPage({ me }) {
                 <div>
                   <h2 style={{ margin: '0 0 .35rem', fontSize: '1.2rem' }}>{selectedDoc.title}</h2>
                   <div className="actions">
-                    <span className="badge" style={{ background: 'var(--cd-tint)', color: 'var(--cd-primary)' }}>
+                    <span className="badge" style={{ background: 'var(--cd-tint)', color: 'var(--cd-secondary)' }}>
                       {selectedDoc.category}
                     </span>
                     <span className="badge" style={{ background: '#f1f5f9', color: '#334155' }}>

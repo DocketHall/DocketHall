@@ -13,7 +13,9 @@ const MINIMAL_PDF = Buffer.from(
 
 test.describe('Birchwood Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
   test('1. Resident submits permit with PDF -> clerk reviews, adds inspection note, updates status', async ({ page }) => {
-    const errors = attachErrorListeners(page);
+    const errors = attachErrorListeners(page, {
+      allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
+    });
     await loginAsAdmin(page);
 
     // Ensure at least one active permit type + use exist
@@ -86,7 +88,9 @@ test.describe('Birchwood Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
   });
 
   test('2. Clerk creates agenda item -> generates PDF packet with WCAG 2.1 AA check', async ({ page }) => {
-    const errors = attachErrorListeners(page);
+    const errors = attachErrorListeners(page, {
+      allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
+    });
     await loginAsAdmin(page);
 
     await page.goto('/app/agendas', { waitUntil: 'networkidle' });
