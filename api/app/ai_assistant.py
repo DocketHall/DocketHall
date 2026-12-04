@@ -587,6 +587,21 @@ _TOOL_DECLARATIONS = [
         },
     },
     {
+        "name": "search_agendas",
+        "description": (
+            "Search municipal meeting agendas, agenda items, uploaded PDF agenda packets, and uploaded PDF minutes "
+            "by keyword or phrase. Returns matching agendas with text excerpts."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "query": {"type": "STRING", "description": "Keywords or phrase to search for in agendas, packets, or minutes"},
+                "limit": {"type": "INTEGER", "description": "Max matching agendas to return (default 6, max 15)"},
+            },
+            "required": ["query"],
+        },
+    },
+    {
         "name": "finalize_agenda",
         "description": "Finalize and publish an agenda by agenda_id so it appears on the public portal.",
         "parameters": {
@@ -1158,6 +1173,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "create_public_record": ("records", ("records.manage",)),
     "search_records": ("records", ("records.manage", "records.view")),
     "read_record_file": ("records", ("records.manage", "records.view")),
+    "search_agendas": ("agendas", ()),
     "search_city_code": ("codification", ()),
     "get_city_code_section": ("codification", ()),
     "add_contractor_license": ("licensing", ("licensing.manage",)),
@@ -1198,6 +1214,7 @@ _PUBLIC_TOOL_NAMES: frozenset[str] = frozenset({
     "list_facilities",
     "list_forms",
     "list_agendas",
+    "search_agendas",
     "get_agenda_details",
     "list_notices",
     "list_blog_posts",
@@ -1778,6 +1795,89 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
                 },
                 None,
             )
+
+        if name == "search_agendas":
+            q = str(args.get("query") or "").strip()
+            lim = max(1, min(int(args.get("limit") or 6), 15))
+            if not q:
+                return ({"ok": False, "error": "query is required"}, None)
+            can_see_drafts = has_permission(user, "agendas.manage") or has_permission(user, "agendas.submit")
+            vis_clause = "TRUE" if can_see_drafts else "(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))"
+            terms = _extract_search_terms(q) or [q]
+            like_q = f"%{q}%"
+            term_likes = [f"%{t}%" for t in terms]
+            term_conds_a = " AND ".join(
+                "(a.title ILIKE %s OR a.body ILIKE %s OR a.uploaded_packet_text ILIKE %s OR a.uploaded_minutes_text ILIKE %s)"
+                for _ in term_likes
+            )
+            term_params_a = [p for lk in term_likes for p in (lk, lk, lk, lk)]
+            term_conds_ai = " AND ".join(
+                "(ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s OR ai.minutes_notes ILIKE %s)"
+                for _ in term_likes
+            )
+            term_params_ai = [p for lk in term_likes for p in (lk, lk, lk, lk)]
+            rows = conn.execute(
+                f"SELECT a.id, a.title, a.body, a.meeting_date, a.status, "
+                f"  a.uploaded_packet_name, a.uploaded_minutes_name, "
+                f"  CASE WHEN a.uploaded_packet_text != '' THEN "
+                f"    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
+                f"                'MaxWords=45, MinWords=15, StartSel=**, StopSel=**, MaxFragments=2, FragmentDelimiter= ... ') "
+                f"  ELSE '' END AS packet_snip, "
+                f"  CASE WHEN a.uploaded_minutes_text != '' THEN "
+                f"    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
+                f"                'MaxWords=45, MinWords=15, StartSel=**, StopSel=**, MaxFragments=2, FragmentDelimiter= ... ') "
+                f"  ELSE '' END AS minutes_snip, "
+                f"  a.uploaded_packet_text, a.uploaded_minutes_text "
+                f"FROM agendas a "
+                f"WHERE {vis_clause} AND ( "
+                f"  a.title ILIKE %s OR a.body ILIKE %s "
+                f"  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || coalesce(a.uploaded_minutes_text, '')) @@ websearch_to_tsquery('english', %s) "
+                f"  OR ({term_conds_a}) "
+                f"  OR EXISTS (SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id AND ({term_conds_ai})) "
+                f") "
+                f"ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT %s",
+                (q, q, like_q, like_q, q, *term_params_a, *term_params_ai, lim),
+            ).fetchall()
+
+            def _fallback_excerpt(full_text: str) -> str:
+                if not full_text:
+                    return ""
+                low = full_text.lower()
+                for t in [q.lower(), *(t.lower() for t in terms)]:
+                    idx = low.find(t)
+                    if idx != -1:
+                        start = max(0, idx - 140)
+                        end = min(len(full_text), idx + len(t) + 220)
+                        return " ".join(full_text[start:end].split())
+                return ""
+
+            agendas_out = []
+            for r in rows:
+                ag_id = r[0]
+                item_rows = conn.execute(
+                    f"SELECT ai.title, ai.section, ai.description FROM agenda_items ai "
+                    f"WHERE ai.agenda_id = %s AND ({term_conds_ai}) "
+                    f"ORDER BY ai.position ASC, ai.id ASC LIMIT 4",
+                    (ag_id, *term_params_ai),
+                ).fetchall()
+                p_snip = " ".join((r[7] or "").split()) or _fallback_excerpt(r[9] or "")
+                m_snip = " ".join((r[8] or "").split()) or _fallback_excerpt(r[10] or "")
+                agendas_out.append({
+                    "id": ag_id,
+                    "title": r[1],
+                    "body": r[2],
+                    "meeting_date": r[3].isoformat() if r[3] else None,
+                    "status": r[4],
+                    "uploaded_packet_name": r[5] or "",
+                    "uploaded_minutes_name": r[6] or "",
+                    "packet_excerpt": p_snip[:600] if p_snip else "",
+                    "minutes_excerpt": m_snip[:600] if m_snip else "",
+                    "matched_items": [
+                        {"title": ir[0], "section": ir[1], "description": (ir[2] or "")[:200]}
+                        for ir in item_rows
+                    ],
+                })
+            return ({"ok": True, "agendas": agendas_out}, None)
 
         if name == "finalize_agenda":
             ag_id = int(args["agenda_id"])
@@ -3226,6 +3326,7 @@ def _extract_document_text(filename: str, content_type: str, data: bytes, max_ch
 
 _READ_ONLY_TOOLS = {
     "list_agendas",
+    "search_agendas",
     "get_agenda_details",
     "list_backlog_todos",
     "list_permits",
@@ -3370,7 +3471,7 @@ def _run_ai_command(prompt: str, history: list[dict], user: dict, page_context: 
             "politely decline and explain that you can only assist with municipal tasks in DocketHall. "
             "1) When the user asks a QUESTION about city rules, ordinances, limits, permits, policies, records, or schedules, "
             "ALWAYS search the relevant data using your read/search tools (search_city_code, get_city_code_section, "
-            "search_records, read_record_file, search_portal_info, list_agendas, list_permits, get_permit_details, list_complaints, get_complaint_details), "
+            "search_records, read_record_file, search_portal_info, list_agendas, search_agendas, list_permits, get_permit_details, list_complaints, get_complaint_details), "
             "read the returned text, and give a clear, accurate answer citing the specific Code Section or document title. "
             "2) When the user asks to CREATE, UPDATE, or DO something, call the appropriate action tool(s) with clean, properly "
             "formatted arguments (YYYY-MM-DD dates, '6:00 PM' times; if the year is omitted for a future date like 'December 1', "

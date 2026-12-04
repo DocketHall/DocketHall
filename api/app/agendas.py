@@ -99,9 +99,18 @@ ALTER TABLE agendas ADD COLUMN IF NOT EXISTS minutes_status TEXT NOT NULL DEFAUL
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS amended_at TIMESTAMPTZ;
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_key TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_text TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_key TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_text TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS scheduled_publish_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS agendas_pdf_fts_idx ON agendas USING GIN (
+    to_tsvector(
+        'english',
+        coalesce(title, '') || ' ' || coalesce(body, '') || ' ' ||
+        coalesce(uploaded_packet_text, '') || ' ' || coalesce(uploaded_minutes_text, '')
+    )
+);
 CREATE TABLE IF NOT EXISTS agenda_items (
     id                  BIGSERIAL PRIMARY KEY,
     agenda_id           BIGINT REFERENCES agendas(id) ON DELETE CASCADE,
@@ -300,6 +309,72 @@ ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_blog_heading TEXT N
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_hidden_cards JSONB NOT NULL DEFAULT '[]'::jsonb;
 """
 
+def _extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
+    """Extract plain text from PDF bytes using PyMuPDF, capped at max_chars."""
+    if not data:
+        return ""
+    try:
+        import fitz
+        doc = fitz.open(stream=data, filetype="pdf")
+        try:
+            chunks: list[str] = []
+            total = 0
+            for page in doc:
+                txt = page.get_text("text") or ""
+                if txt:
+                    chunks.append(txt)
+                    total += len(txt) + 1
+                    if total >= max_chars:
+                        break
+            return "\n".join(chunks).strip()[:max_chars]
+        finally:
+            doc.close()
+    except Exception:
+        return ""
+
+
+def _backfill_uploaded_pdf_text() -> None:
+    """Populate extracted text for any existing uploaded agenda packet/minutes PDFs."""
+    try:
+        with pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT id, uploaded_packet_key, uploaded_packet_text, "
+                "       uploaded_minutes_key, uploaded_minutes_text "
+                "FROM agendas "
+                "WHERE (uploaded_packet_key != '' AND uploaded_packet_text = '') "
+                "   OR (uploaded_minutes_key != '' AND uploaded_minutes_text = '')"
+            ).fetchall()
+        if not rows:
+            return
+        client = _storage()
+        bucket = _bucket()
+        for ag_id, p_key, p_txt, m_key, m_txt in rows:
+            updates: dict[str, str] = {}
+            for key, cur_txt, col in (
+                (p_key, p_txt, "uploaded_packet_text"),
+                (m_key, m_txt, "uploaded_minutes_text"),
+            ):
+                if key and not cur_txt:
+                    try:
+                        obj = client.get_object(bucket, key)
+                        try:
+                            raw = obj.read()
+                        finally:
+                            obj.close()
+                            obj.release_conn()
+                        extracted = _extract_pdf_text(raw)
+                        if extracted:
+                            updates[col] = extracted
+                    except Exception:
+                        continue
+            if updates:
+                sets = ", ".join(f"{col} = %s" for col in updates)
+                with pool.connection() as conn:
+                    conn.execute(f"UPDATE agendas SET {sets} WHERE id = %s", (*updates.values(), ag_id))
+    except Exception:
+        pass
+
+
 def _storage():
     return get_storage_client()
 
@@ -347,6 +422,11 @@ def bootstrap() -> None:
             "INSERT INTO agenda_preferences (id, include_item_cover_sheets) "
             "VALUES (1, TRUE) ON CONFLICT (id) DO NOTHING"
         )
+        needs_pdf_backfill = conn.execute(
+            "SELECT 1 FROM agendas "
+            "WHERE (uploaded_packet_key != '' AND uploaded_packet_text = '') "
+            "   OR (uploaded_minutes_key != '' AND uploaded_minutes_text = '') LIMIT 1"
+        ).fetchone() is not None
         conn.execute(
             "UPDATE agendas SET status = 'In-Progress Agendas' WHERE status = 'in_progress'"
         )
@@ -487,6 +567,9 @@ def bootstrap() -> None:
                         "VALUES (%s, %s, %s, %s, %s)",
                         (name, kind, desc, body_tpl, is_sys),
                     )
+    if needs_pdf_backfill:
+        import threading
+        threading.Thread(target=_backfill_uploaded_pdf_text, daemon=True).start()
 
 
 def _is_agenda_staff(user: dict) -> bool:
@@ -4220,6 +4303,7 @@ _STANDALONE_PDF_KINDS = {
     "packet": {
         "key_col": "uploaded_packet_key",
         "name_col": "uploaded_packet_name",
+        "text_col": "uploaded_packet_text",
         "has_field": "has_uploaded_packet",
         "name_field": "uploaded_packet_name",
         "default_filename": "agenda_packet.pdf",
@@ -4232,6 +4316,7 @@ _STANDALONE_PDF_KINDS = {
     "minutes": {
         "key_col": "uploaded_minutes_key",
         "name_col": "uploaded_minutes_name",
+        "text_col": "uploaded_minutes_text",
         "has_field": "has_uploaded_minutes",
         "name_field": "uploaded_minutes_name",
         "default_filename": "agenda_minutes.pdf",
@@ -4267,9 +4352,11 @@ def _upload_standalone_agenda_pdf(
 
     new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
     _storage().put_object(_bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
+    extracted_text = _extract_pdf_text(raw)
 
     key_col = cfg["key_col"]
     name_col = cfg["name_col"]
+    text_col = cfg["text_col"]
     note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
     old_key = ""
     with pool.connection() as conn:
@@ -4282,8 +4369,8 @@ def _upload_standalone_agenda_pdf(
             raise HTTPException(status_code=404, detail="Agenda not found")
         old_key = row[0] or ""
         conn.execute(
-            f"UPDATE agendas SET {key_col} = %s, {name_col} = %s, updated_at = now() WHERE id = %s",
-            (new_key, orig_name, agenda_id),
+            f"UPDATE agendas SET {key_col} = %s, {name_col} = %s, {text_col} = %s, updated_at = now() WHERE id = %s",
+            (new_key, orig_name, extracted_text, agenda_id),
         )
         _log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
@@ -4305,13 +4392,14 @@ def _clear_standalone_agenda_pdf(
     cfg = _STANDALONE_PDF_KINDS[kind]
     key_col = cfg["key_col"]
     name_col = cfg["name_col"]
+    text_col = cfg["text_col"]
     with pool.connection() as conn:
         row = conn.execute(f"SELECT {key_col} FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
         old_key = row[0] or ""
         conn.execute(
-            f"UPDATE agendas SET {key_col} = '', {name_col} = '', updated_at = now() WHERE id = %s",
+            f"UPDATE agendas SET {key_col} = '', {name_col} = '', {text_col} = '', updated_at = now() WHERE id = %s",
             (agenda_id,),
         )
         if old_key:

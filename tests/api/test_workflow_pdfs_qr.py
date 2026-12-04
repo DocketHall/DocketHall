@@ -275,3 +275,65 @@ def test_archive_agenda_item_to_records(admin_client, anon_client):
     dl = anon_client.get(f"/api/records/public/files/{fid}/download")
     assert dl.status_code == 200
     assert dl.content == sample_pdf
+
+
+def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
+    import fitz
+    from app import ai_assistant
+
+    token = f"ZirconiumMain{uuid.uuid4().hex[:6]}"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), f"Resolution approving {token} infrastructure replacement project.")
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    ag = admin_client.post(
+        "/api/agendas",
+        json={"title": "PDF Search Test Meeting", "body": "City Council", "meeting_date": "2026-12-20"},
+    )
+    assert ag.status_code == 201, ag.text
+    aid = ag.json()["id"]
+
+    # Upload packet PDF before finalizing -> public search & public AI should NOT see draft
+    up = admin_client.post(
+        f"/api/agendas/{aid}/packet-pdf",
+        files={"file": ("packet.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up.status_code == 200, up.text
+
+    pub_draft = anon_client.get(f"/api/public/search?q={token}")
+    assert pub_draft.status_code == 200
+    assert not any(r.get("id") == aid and r.get("module_id") == "agendas" for r in pub_draft.json()["results"])
+
+    # Staff AI tool CAN see draft
+    staff_res, _ = ai_assistant._execute_tool(
+        "search_agendas", {"query": token}, {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
+    )
+    assert staff_res["ok"] is True
+    assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in staff_res["agendas"])
+
+    # Public AI tool CANNOT see draft
+    pub_ai_draft, _ = ai_assistant._execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
+    assert pub_ai_draft["ok"] is True
+    assert not any(a["id"] == aid for a in pub_ai_draft["agendas"])
+
+    # Finalize agenda -> both public search and public AI CAN see it
+    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    assert fin.status_code == 200, fin.text
+
+    pub_search = anon_client.get(f"/api/public/search?q={token}")
+    assert pub_search.status_code == 200
+    matches = [r for r in pub_search.json()["results"] if r.get("id") == aid and r.get("module_id") == "agendas"]
+    assert len(matches) == 1
+    assert token.lower() in matches[0]["subtitle"].lower()
+
+    pub_ai, _ = ai_assistant._execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
+    assert pub_ai["ok"] is True
+    assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in pub_ai["agendas"])
+
+    # Revert packet PDF -> cleared text should no longer match
+    rev = admin_client.delete(f"/api/agendas/{aid}/packet-pdf")
+    assert rev.status_code == 200
+    pub_after = anon_client.get(f"/api/public/search?q={token}")
+    assert not any(r.get("id") == aid and r.get("module_id") == "agendas" for r in pub_after.json()["results"])
