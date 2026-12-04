@@ -592,3 +592,46 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
     finally:
         admin_client.delete("/api/ai/config")
 
+
+def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
+    import uuid
+    from app import ai_assistant
+
+    user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
+    title = f"Dig a giant pit {uuid.uuid4().hex[:6]}"
+
+    res1, act1 = ai_assistant._execute_tool(
+        "propose_agenda_item",
+        {"title": title, "description": "Initial pit proposal", "section": "New Business"},
+        user,
+    )
+    assert res1["ok"] is True
+    sid = res1["submission_id"]
+    assert act1["tool"] == "propose_agenda_item"
+
+    # Revising via update_council_submission updates in place
+    res2, act2 = ai_assistant._execute_tool(
+        "update_council_submission",
+        {"submission_id": sid, "description": "Deep, dark, and dangerous pit."},
+        user,
+    )
+    assert res2["ok"] is True
+    assert res2["submission_id"] == sid
+    assert act2["tool"] == "update_council_submission"
+
+    # Even if propose_agenda_item is called again with the same title, it updates the pending one
+    res3, _ = ai_assistant._execute_tool(
+        "propose_agenda_item",
+        {"title": title, "description": "Elaborated pit rationale.", "section": "New Business"},
+        user,
+    )
+    assert res3["ok"] is True
+    assert res3["submission_id"] == sid
+    assert res3.get("updated") is True
+
+    listed, _ = ai_assistant._execute_tool("list_council_submissions", {"status": "pending", "limit": 25}, user)
+    matches = [s for s in listed["submissions"] if s["title"] == title]
+    assert len(matches) == 1
+    assert matches[0]["description"] == "Elaborated pit rationale."
+
+
