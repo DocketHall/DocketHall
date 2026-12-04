@@ -42,7 +42,7 @@ from .audit import record_audit
 from .auth import current_user, has_permission, is_demo_mode, is_managed_hosting
 from .db import _read_secret, pool
 from .registry import require_public_card_enabled
-from .integrations import send_notification_email
+from .integrations import send_direct_email, send_notification_email
 from .pdf_check import check_pdf_compliance
 from .storage import get_storage_client
 from .subscriptions import notify_topic_subscribers
@@ -2354,6 +2354,10 @@ def create_council_submission(
                 body.target_note.strip(),
             ),
         ).fetchone()
+        proposer_email = (user.get("email") or "").strip()
+        if not proposer_email and user.get("id"):
+            erow = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
+            proposer_email = (erow[0] or "").strip() if erow else ""
     send_notification_email(
         "agendas_council_submission",
         f"[DocketHall] New Council Submission: {title}",
@@ -2361,6 +2365,14 @@ def create_council_submission(
         link_path="/app#council",
         request=request,
     )
+    if proposer_email:
+        send_direct_email(
+            [proposer_email],
+            f"[DocketHall] Agenda Item Proposal Received: {title}",
+            f"Your proposed agenda item '{title}' has been submitted and is pending clerk review.",
+            link_path="/app#council",
+            request=request,
+        )
     return {
         "id": row[0],
         "submitted_username": user["username"],
@@ -2539,13 +2551,13 @@ def decline_council_submission_document(
 
 @router.post("/council/submissions/{sub_id}/accept")
 def accept_council_submission(
-    sub_id: int, body: AcceptSubmissionIn, user: dict = Depends(get_staff_user)
+    sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Accept a pending council submission onto an existing or newly created agenda."""
     with pool.connection() as conn:
         sub = conn.execute(
             "SELECT id, title, description, section, recommended_motion, fiscal_impact, "
-            "       target_date, submitted_username, status "
+            "       target_date, submitted_username, status, submitted_by "
             "FROM council_submissions WHERE id = %s",
             (sub_id,),
         ).fetchone()
@@ -2619,28 +2631,56 @@ def accept_council_submission(
             "WHERE id = %s",
             (agenda_id, item_id, user["id"], user["username"], sub_id),
         )
+        proposer_email = ""
+        if sub[9]:
+            erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub[9],)).fetchone()
+            proposer_email = (erow[0] or "").strip() if erow else ""
+    if proposer_email:
+        send_direct_email(
+            [proposer_email],
+            f"[DocketHall] Agenda Item Proposal Accepted: {sub[1]}",
+            f"Your proposed agenda item '{sub[1]}' has been accepted onto an agenda by {user['username']}.",
+            link_path=f"/app#agendas/{agenda_id}",
+            request=request,
+        )
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
 
 
 @router.post("/council/submissions/{sub_id}/decline")
 def decline_council_submission(
-    sub_id: int, body: DeclineSubmissionIn, user: dict = Depends(get_staff_user)
+    sub_id: int, body: DeclineSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Decline a pending council submission."""
     with pool.connection() as conn:
         sub = conn.execute(
-            "SELECT status FROM council_submissions WHERE id = %s", (sub_id,)
+            "SELECT status, title, submitted_by FROM council_submissions WHERE id = %s", (sub_id,)
         ).fetchone()
         if not sub:
             raise HTTPException(status_code=404, detail="Submission not found")
         if sub[0] != "pending":
             raise HTTPException(status_code=400, detail="Submission has already been reviewed")
+        note = body.review_note.strip()
         conn.execute(
             "UPDATE council_submissions "
             "SET status = 'declined', review_note = %s, reviewed_by = %s, "
             "    reviewed_username = %s, reviewed_at = now() "
             "WHERE id = %s",
-            (body.review_note.strip(), user["id"], user["username"], sub_id),
+            (note, user["id"], user["username"], sub_id),
+        )
+        proposer_email = ""
+        if sub[2]:
+            erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub[2],)).fetchone()
+            proposer_email = (erow[0] or "").strip() if erow else ""
+    if proposer_email:
+        msg = f"Your proposed agenda item '{sub[1]}' was declined by {user['username']}."
+        if note:
+            msg += f"\n\nReview note: {note}"
+        send_direct_email(
+            [proposer_email],
+            f"[DocketHall] Agenda Item Proposal Declined: {sub[1]}",
+            msg,
+            link_path="/app#council",
+            request=request,
         )
     return {"status": "declined"}
 
