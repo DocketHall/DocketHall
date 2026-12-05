@@ -59,7 +59,7 @@ def _extract_backup_var(path: str, var_name: str) -> list[tuple[str, list[str], 
 
 def _extract_schema_columns() -> dict[str, set[str]]:
     tables: dict[str, set[str]] = {}
-    for py_path in sorted(glob.glob(os.path.join(API_APP, "*.py"))):
+    for py_path in sorted(glob.glob(os.path.join(API_APP, "**", "*.py"), recursive=True)):
         with open(py_path, "r", encoding="utf-8") as f:
             txt = f.read()
         for m in _CREATE_TABLE_RE.finditer(txt):

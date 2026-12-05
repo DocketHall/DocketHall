@@ -16,6 +16,7 @@
 """Optional external integrations (e.g. Google Cloud API key configuration & validation)."""
 import contextvars
 import json
+import logging
 import os
 import smtplib
 import threading
@@ -32,6 +33,7 @@ from .auth import has_permission, is_managed_hosting, require_admin, require_inf
 from .db import pool
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
+logger = logging.getLogger(__name__)
 
 GOOGLE_DISCOVERY_URL = "https://www.googleapis.com/discovery/v1/apis?fields=kind"
 
@@ -482,6 +484,7 @@ def send_notification_email(
             smtp_user = (cfg.get("smtp_username") or "").strip()
             recipients = _resolve_event_recipients(conn, event_key)
     except Exception:
+        logger.warning("Failed loading SMTP config for notification event %s", event_key, exc_info=True)
         return
 
     if not recipients:
@@ -491,7 +494,7 @@ def send_notification_email(
         try:
             _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, recipients, subject, body, smtp_username=smtp_user)
         except Exception:
-            pass
+            logger.warning("Background notification email failed for event %s", event_key, exc_info=True)
 
     ctx = contextvars.copy_context()
     threading.Thread(target=ctx.run, args=(_worker,), daemon=True).start()
@@ -531,13 +534,14 @@ def send_direct_email(
             smtp_port = int(cfg.get("smtp_port") or 587)
             smtp_user = (cfg.get("smtp_username") or "").strip()
     except Exception:
+        logger.warning("Failed loading SMTP config for direct email", exc_info=True)
         return
 
     def _worker():
         try:
             _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, cleaned, subject, body, smtp_username=smtp_user)
         except Exception:
-            pass
+            logger.warning("Background direct email failed", exc_info=True)
 
     ctx = contextvars.copy_context()
     threading.Thread(target=ctx.run, args=(_worker,), daemon=True).start()

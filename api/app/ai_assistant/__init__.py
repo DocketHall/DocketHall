@@ -1,0 +1,22 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Admin AI Assistant powered by Google Gemini Function Calling."""
+"""Admin & Public AI Assistant package."""
+from .declarations import *  # noqa: F401,F403
+from .executor import _execute_tool
+from .routes import _READ_ONLY_TOOLS, _describe_proposed_action, ensure_ai_assistant_schema, router
+
+__all__ = ["_READ_ONLY_TOOLS", "_describe_proposed_action", "_execute_tool", "ensure_ai_assistant_schema", "router"]

@@ -1,0 +1,106 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useState } from 'react';
+import { api, formatSize } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
+
+export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
+  const [docCat, setDocCat] = useState('Other');
+  const [docRound, setDocRound] = useState(1);
+  const showToast = useToast();
+  const docs = permit.documents || [];
+
+  return (
+    <div className="card">
+      <h2>Documents</h2>
+      {docs.length > 0 ? (
+        <ul className="doc-list">
+          {docs.map((d) => (
+            <li key={d.id} style={{ opacity: d.is_superseded ? 0.6 : 1 }}>
+              <span>
+                <span className="badge text">{d.doc_category}</span>{' '}
+                <span className="badge draft">v{d.revision_round || 1}</span>{' '}
+                {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
+                <span style={{ textDecoration: d.is_superseded ? 'line-through' : 'none' }}>{d.title}</span>{' '}
+                <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
+              </span>
+              <div className="actions">
+                <a className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View</a>
+                {isManager && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}/supersede`, { method: 'PATCH' }))}
+                  >
+                    {d.is_superseded ? 'Restore' : 'Supersede'}
+                  </button>
+                )}
+                {(isManager || permit.status === 'submitted' || permit.status === 'needs_info') && (
+                  <button
+                    type="button"
+                    className="btn sm danger"
+                    onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}`, { method: 'DELETE' }))}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">No documents uploaded yet.</p>
+      )}
+      <div className="row" style={{ alignItems: 'center', marginTop: '.5rem' }}>
+        <select value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
+          <option value="Certificate of Insurance">Certificate of Insurance</option>
+          <option value="Design Plans">Design Plans</option>
+          <option value="Land Survey / Photos">Land Survey / Photos</option>
+          <option value="Inspection Report">Inspection Report</option>
+          <option value="Other">Other</option>
+        </select>
+        <select value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} style={{ width: 'auto' }} aria-label="Revision Round">
+          <option value={1}>Round 1 (v1)</option>
+          <option value={2}>Round 2 (v2)</option>
+          <option value={3}>Round 3 (v3)</option>
+          <option value={4}>Round 4 (v4)</option>
+        </select>
+        <input
+          id={`ws-doc-file-${permit.id}`}
+          type="file"
+          multiple
+          hidden
+          onChange={async (e) => {
+            for (const file of Array.from(e.target.files || [])) {
+              const fd = new FormData();
+              fd.append('file', file);
+              fd.append('doc_category', docCat);
+              fd.append('revision_round', String(docRound));
+              onUpdated(await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
+            }
+            e.target.value = '';
+            showToast('Document(s) uploaded', 'ok');
+          }}
+        />
+        <button type="button" className="btn sm" onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
+          + Upload Document
+        </button>
+      </div>
+    </div>
+  );
+}
