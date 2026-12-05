@@ -232,7 +232,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         )}
       </div>
 
-      {tab === 'o365' && (
+      {!isManagedLocked && tab === 'o365' && (
         <div className="card">
           <div className="between" style={{ marginBottom: '.75rem' }}>
             <div>
@@ -341,7 +341,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         </div>
       )}
 
-      {tab === 'gemini' && (
+      {!isManagedLocked && tab === 'gemini' && (
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem' }}>
           <div>
@@ -583,7 +583,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       </div>
       )}
 
-      {tab === 'google' && (
+      {!isManagedLocked && tab === 'google' && (
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem' }}>
           <div>
