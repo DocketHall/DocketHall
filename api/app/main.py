@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 import asyncio
 import logging
 import os
@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 
 from . import ai_assistant, audit, auth, backup, branding, docs, integrations, my_account, notices, observability, payments, pdf_check, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
 from . import agendas as agendas_mod
-from .db import open_pool, pool
+from .db import open_pool, pool, raw_connection
 from .modules import register_builtin_modules
 
 observability.configure_structured_logging()
@@ -51,36 +51,60 @@ def _bootstrap_tenant_schema(slug: str, schema: str) -> None:
 tenancy.register_schema_bootstrapper(_bootstrap_tenant_schema)
 
 
-def _run_scheduled_publishing_for_all_tenants() -> None:
-    tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
-    for slug, schema in tenants:
-        with tenancy.tenant_context(slug, schema):
-            for label, fn in (
-                ("scheduled_notices", notices.run_scheduled_publishing),
-                ("scheduled_agendas", agendas_mod.run_scheduled_publishing),
-            ):
+@contextmanager
+def _advisory_lock(lock_id: int):
+    """Acquire a non-blocking Postgres advisory lock so multi-replica jobs do not duplicate."""
+    with raw_connection() as conn:
+        row = conn.execute("SELECT pg_try_advisory_lock(%s)", (lock_id,)).fetchone()
+        acquired = bool(row and row[0])
+        try:
+            yield acquired
+        finally:
+            if acquired:
                 try:
-                    fn()
+                    conn.execute("SELECT pg_advisory_unlock(%s)", (lock_id,))
+                    if not conn.autocommit:
+                        conn.commit()
                 except Exception:
-                    logger.exception("Scheduled publish %s failed for tenant %s", label, slug)
+                    logger.warning("Failed to release advisory lock %s", lock_id, exc_info=True)
+
+
+def _run_scheduled_publishing_for_all_tenants() -> None:
+    with _advisory_lock(88001) as acquired:
+        if not acquired:
+            return
+        tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
+        for slug, schema in tenants:
+            with tenancy.tenant_context(slug, schema):
+                for label, fn in (
+                    ("scheduled_notices", notices.run_scheduled_publishing),
+                    ("scheduled_agendas", agendas_mod.run_scheduled_publishing),
+                ):
+                    try:
+                        fn()
+                    except Exception:
+                        logger.exception("Scheduled publish %s failed for tenant %s", label, slug)
 
 
 def _run_daily_jobs_for_all_tenants() -> None:
-    tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
-    for slug, schema in tenants:
-        with tenancy.tenant_context(slug, schema):
-            for label, fn in (
-                ("compliance_digest", permits.run_daily_compliance_digest),
-                ("sla_escalation_digest", sla.run_sla_escalation_digest),
-                ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
-                ("recurring_renewals", lambda: permits.run_recurring_renewals(days_ahead=60, send_emails=True)),
-                ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
-                ("retention_policies", backup.run_retention_policies),
-            ):
-                try:
-                    fn()
-                except Exception:
-                    logger.exception("Daily job %s failed for tenant %s", label, slug)
+    with _advisory_lock(88002) as acquired:
+        if not acquired:
+            return
+        tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
+        for slug, schema in tenants:
+            with tenancy.tenant_context(slug, schema):
+                for label, fn in (
+                    ("compliance_digest", permits.run_daily_compliance_digest),
+                    ("sla_escalation_digest", sla.run_sla_escalation_digest),
+                    ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
+                    ("recurring_renewals", lambda: permits.run_recurring_renewals(days_ahead=60, send_emails=True)),
+                    ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
+                    ("retention_policies", backup.run_retention_policies),
+                ):
+                    try:
+                        fn()
+                    except Exception:
+                        logger.exception("Daily job %s failed for tenant %s", label, slug)
 
 
 @asynccontextmanager

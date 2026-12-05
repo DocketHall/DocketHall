@@ -1,0 +1,378 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useEffect, useRef, useState } from 'react';
+
+export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }) {
+  const dlgRef = useRef(null);
+  const [mode, setMode] = useState(initialResetToken ? 'reset' : (initialRegister ? 'register' : 'login'));
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [resetToken, setResetToken] = useState(initialResetToken || '');
+  const [info, setInfo] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [o365Enabled, setO365Enabled] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    fetch('/api/auth/sso-providers', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
+      .catch(() => setO365Enabled(false));
+  }, [open]);
+
+  useEffect(() => {
+    if (initialResetToken) {
+      setMode('reset');
+      setResetToken(initialResetToken);
+    } else {
+      setMode(initialRegister ? 'register' : 'login');
+    }
+    setError('');
+    setInfo('');
+  }, [initialRegister, initialResetToken, open]);
+
+  useEffect(() => {
+    const dlg = dlgRef.current;
+    if (!dlg) return;
+    if (open && !dlg.open) dlg.showModal();
+    if (!open && dlg.open) dlg.close();
+  }, [open]);
+
+  const rawNext = nextUrl && nextUrl.startsWith('/app') ? nextUrl : '/app';
+  const safeNext = rawNext.includes('#') ? rawNext : `${rawNext}${location.hash || ''}`;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    setBusy(true);
+    try {
+      if (mode === 'forgot') {
+        const r = await fetch('/api/password-reset/request', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: identifier.trim() }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          setError(data.detail || 'Unable to request password reset.');
+        } else {
+          setInfo(data.message || 'If an active account matches, a reset link has been sent.');
+        }
+        return;
+      }
+
+      if (mode === 'reset') {
+        if (password !== confirmPassword) {
+          setError('Passwords do not match.');
+          return;
+        }
+        const r = await fetch('/api/password-reset/confirm', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: resetToken, new_password: password }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          setError(data.detail || 'Invalid or expired reset link.');
+          return;
+        }
+        if (location.search.includes('reset=')) {
+          history.replaceState(null, '', location.pathname + (location.hash || ''));
+        }
+        setUsername(data.username || '');
+        setPassword('');
+        setConfirmPassword('');
+        setResetToken('');
+        setMode('login');
+        setInfo('Password updated. You can now sign in with your new password.');
+        return;
+      }
+
+      const registerMode = mode === 'register';
+      const endpoint = registerMode ? '/api/register' : '/api/login';
+      const r = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: username.trim(),
+          email: registerMode ? email.trim() : undefined,
+          password,
+        }),
+      });
+      if (r.ok) {
+        location.replace(safeNext);
+        return;
+      }
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 429) {
+        setError('Too many attempts. Please wait a minute.');
+      } else {
+        setError(data.detail || (registerMode ? 'Registration failed.' : 'Invalid username or password.'));
+      }
+    } catch {
+      setError('Unable to reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const heading =
+    mode === 'register'
+      ? 'Create Applicant Account'
+      : mode === 'forgot'
+        ? 'Reset Your Password'
+        : mode === 'reset'
+          ? 'Choose a New Password'
+          : 'Sign In to DocketHall';
+
+  return (
+    <dialog ref={dlgRef} onCancel={(e) => { e.preventDefault(); onClose(); }} style={{ maxWidth: 400, width: '92%' }}>
+      <h2 style={{ marginTop: 0 }}>{heading}</h2>
+      {reason && mode === 'login' && (
+        <p className="muted" style={{ marginTop: 0, fontSize: '.9rem' }}>{reason}</p>
+      )}
+      {demoMode && mode === 'login' && (
+        <div style={{ marginBottom: '.9rem', paddingBottom: '.85rem', borderBottom: '1px solid #e2e8f0' }}>
+          <div style={{ fontSize: '.82rem', fontWeight: 700, color: '#334155', marginBottom: '.45rem' }}>
+            One-Click Demo Sign In
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.4rem' }}>
+            {[
+              ['clerk', 'Try as City Clerk'],
+              ['inspector', 'Try as Inspector'],
+              ['council', 'Try as Council Member'],
+              ['resident', 'Try as Resident'],
+              ['admin', 'Try as Admin'],
+            ].map(([role, label]) => (
+              <button
+                key={role}
+                type="button"
+                className="btn sm"
+                disabled={busy}
+                onClick={async () => {
+                  setError('');
+                  setInfo('');
+                  setBusy(true);
+                  try {
+                    const r = await fetch('/api/demo-login', {
+                      method: 'POST',
+                      credentials: 'same-origin',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ role }),
+                    });
+                    if (r.ok) {
+                      const dest = role === 'resident' && (!nextUrl || nextUrl === '/app')
+                        ? '/'
+                        : (role === 'inspector' ? '/app#field-inspector' : (role === 'council' ? '/app#council' : safeNext));
+                      location.replace(dest);
+                      return;
+                    }
+                    const data = await r.json().catch(() => ({}));
+                    setError(data.detail || 'Demo sign in failed.');
+                  } catch {
+                    setError('Unable to reach the server.');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {o365Enabled && mode === 'login' && (
+        <div style={{ marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e2e8f0' }}>
+          <a
+            href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '12px',
+              width: '100%',
+              height: '41px',
+              padding: '0 12px',
+              background: '#ffffff',
+              color: '#5e5e5e',
+              border: '1px solid #8c8c8c',
+              borderRadius: '4px',
+              fontSize: '15px',
+              fontWeight: 600,
+              textDecoration: 'none',
+              boxSizing: 'border-box',
+            }}
+          >
+            <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true">
+              <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+              <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+              <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+              <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+            </svg>
+            <span>Sign in with Microsoft</span>
+          </a>
+        </div>
+      )}
+      <form onSubmit={handleSubmit}>
+        {mode === 'forgot' ? (
+          <div className="field">
+            <label htmlFor="auth-ident">Username or Email Address</label>
+            <input
+              id="auth-ident"
+              required
+              autoComplete="username"
+              placeholder="you@example.com"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+            />
+          </div>
+        ) : mode === 'reset' ? (
+          <>
+            <div className="field">
+              <label htmlFor="auth-new-pw">New Password (at least 8 characters)</label>
+              <input
+                id="auth-new-pw"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="auth-confirm-pw">Confirm New Password</label>
+              <input
+                id="auth-confirm-pw"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="field">
+              <label htmlFor="auth-username">Username</label>
+              <input
+                id="auth-username"
+                required
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+            </div>
+            {mode === 'register' && (
+              <div className="field">
+                <label htmlFor="auth-email">Email (recommended for password reset)</label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+            )}
+            <div className="field">
+              <label htmlFor="auth-password">Password</label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minLength={mode === 'register' ? 8 : 1}
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          </>
+        )}
+        {error && <div className="error-msg" role="alert">{error}</div>}
+        {info && <div className="ok-msg" role="status">{info}</div>}
+        <div className="dialog-actions" style={{ marginTop: '.75rem' }}>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn primary" disabled={busy}>
+            {busy
+              ? 'Please wait…'
+              : mode === 'register'
+                ? 'Create Account'
+                : mode === 'forgot'
+                  ? 'Send Reset Link'
+                  : mode === 'reset'
+                    ? 'Save New Password'
+                    : 'Sign In'}
+          </button>
+        </div>
+      </form>
+      <div style={{ marginTop: '.75rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+        {mode === 'login' && (
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setMode('forgot');
+              setError('');
+              setInfo('');
+            }}
+          >
+            Forgot password?
+          </a>
+        )}
+        {(mode === 'forgot' || mode === 'reset') ? (
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setMode('login');
+              setError('');
+              setInfo('');
+            }}
+          >
+            Back to Sign In
+          </a>
+        ) : (
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setMode((v) => (v === 'register' ? 'login' : 'register'));
+              setError('');
+              setInfo('');
+            }}
+          >
+            {mode === 'register' ? 'Already have an account? Sign in' : 'Need a citizen/contractor account? Register'}
+          </a>
+        )}
+      </div>
+    </dialog>
+  );
+}

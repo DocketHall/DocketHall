@@ -20,9 +20,11 @@ import { api, formatDate, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import { buildPermitPaymentUrl } from './paymentUrl.js';
-import TermTip from '../../core/TermTip.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import { MarkdownMessage } from '../../core/AiAssistantBar.jsx';
+import PermitFeesTab from './tabs/PermitFeesTab.jsx';
+import PermitWorkflowTab from './tabs/PermitWorkflowTab.jsx';
+import PermitDocumentsTab from './tabs/PermitDocumentsTab.jsx';
 
 export default function PermitDetailWorkspace({ permit, isManager = false, onUpdated, onBack }) {
   const [tab, setTab] = useState('overview');
@@ -60,11 +62,6 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
   const [externalPayUrl, setExternalPayUrl] = useState('');
 
-  // Workflow form
-  const [wfName, setWfName] = useState('');
-  const [wfDept, setWfDept] = useState('');
-  const [wfAssign, setWfAssign] = useState('');
-
   // Inspection form
   const [inspType, setInspType] = useState('Final Inspection');
   const [inspDate, setInspDate] = useState('');
@@ -73,13 +70,6 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [inspNotes, setInspNotes] = useState('');
   const [openChecklistId, setOpenChecklistId] = useState(null);
   const [newCheckItem, setNewCheckItem] = useState('');
-
-  // Fee ledger form
-  const [feeType, setFeeType] = useState('fee');
-  const [feeDesc, setFeeDesc] = useState('');
-  const [feeAmt, setFeeAmt] = useState('');
-  const [feeMethod, setFeeMethod] = useState('');
-  const [feeRef, setFeeRef] = useState('');
 
   // Planning & Zoning state
   const [planForm, setPlanForm] = useState({
@@ -95,17 +85,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
     abutting_owners: Array.isArray(permit.planning_data?.abutting_owners) ? permit.planning_data.abutting_owners : [],
   });
   const [newAbutting, setNewAbutting] = useState({ name: '', address: '', parcel_id: '' });
-  const [calcVal, setCalcVal] = useState('');
-  const [calcSqft, setCalcSqft] = useState('');
-  const [calcPlanPct, setCalcPlanPct] = useState('65');
-
   // Message form
   const [msgText, setMsgText] = useState('');
   const [msgInternal, setMsgInternal] = useState(false);
 
-  // Document upload
-  const [docCat, setDocCat] = useState('Other');
-  const [docRound, setDocRound] = useState(1);
   const [busy, setBusy] = useState(false);
   const [aiState, setAiState] = useState({ enabled: false, configured: false, reviews: [], up_to_date: { completeness: false, code_check: false } });
   const [aiBusy, setAiBusy] = useState('');
@@ -1159,275 +1142,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
         );
       })()}
 
-      {tab === 'fees' && (() => {
-        const fs = permit.fee_summary || {};
-        const entries = permit.fee_entries || [];
-        const fmt = (c) => `$${((Number(c) || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        return (
-          <div className="card">
-            <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-              <h2 style={{ margin: 0 }}>Itemized Fee &amp; Escrow Ledger</h2>
-              <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
-                Download Receipt PDF
-              </a>
-            </div>
+      {tab === 'fees' && <PermitFeesTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.65rem', marginBottom: '1rem' }}>
-              <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Fees Assessed</div>
-                <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.fees_assessed_cents)}</strong>
-              </div>
-              <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Payments &amp; Waivers</div>
-                <strong style={{ fontSize: '1.1rem' }}>{fmt((fs.payments_cents || 0) + (fs.waivers_cents || 0))}</strong>
-              </div>
-              <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: (fs.balance_due_cents || 0) > 0 ? '#fffbeb' : '#f0fdf4' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Balance Due</div>
-                <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.balance_due_cents)}</strong>
-              </div>
-              <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#eff6ff' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}><TermTip term="Escrow" /> Held</div>
-                <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.escrow_held_cents)}</strong>
-              </div>
-            </div>
-
-            {isManager && (
-              <>
-                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.7rem .85rem', marginBottom: '1rem', background: '#f8fafc' }}>
-                  <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.45rem' }}>Automated Valuation / Sq-Ft Fee Calculator</strong>
-                  <div className="row" style={{ alignItems: 'flex-end', gap: '.5rem' }}>
-                    <div className="field" style={{ flex: 1, minWidth: 130 }}>
-                      <label>Valuation ($)</label>
-                      <input type="number" min="0" placeholder="e.g. 50000" value={calcVal} onChange={(e) => setCalcVal(e.target.value)} />
-                    </div>
-                    <div className="field" style={{ flex: 1, minWidth: 120 }}>
-                      <label>OR Sq. Ft.</label>
-                      <input type="number" min="0" placeholder="e.g. 1200" value={calcSqft} onChange={(e) => setCalcSqft(e.target.value)} />
-                    </div>
-                    <div className="field" style={{ width: 120 }}>
-                      <label>Plan Review %</label>
-                      <input type="number" min="0" max="100" value={calcPlanPct} onChange={(e) => setCalcPlanPct(e.target.value)} />
-                    </div>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      disabled={busy || (!Number(calcVal) && !Number(calcSqft))}
-                      onClick={async () => {
-                        setBusy(true);
-                        try {
-                          const updated = await api(`/api/permits/${permit.id}/fees/calculate`, {
-                            method: 'POST',
-                            body: JSON.stringify({
-                              valuation_dollars: Number(calcVal) || 0,
-                              square_feet: Number(calcSqft) || 0,
-                              plan_review_pct: Number(calcPlanPct) || 0,
-                              add_to_ledger: true,
-                            }),
-                          });
-                          onUpdated(updated);
-                          showToast('Calculated permit & plan review fees added to ledger', 'ok');
-                        } catch (err) {
-                          showToast(err.message, 'error');
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      Calculate &amp; Add to Ledger
-                    </button>
-                  </div>
-                </div>
-                <form
-                className="row"
-                style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const amt = parseFloat(feeAmt);
-                  if (!feeDesc.trim() || Number.isNaN(amt) || amt <= 0) return;
-                  setBusy(true);
-                  try {
-                    const updated = await api(`/api/permits/${permit.id}/fees`, {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        entry_type: feeType,
-                        description: feeDesc.trim(),
-                        amount_dollars: amt,
-                        payment_method: feeMethod.trim(),
-                        reference_number: feeRef.trim(),
-                      }),
-                    });
-                    setFeeDesc(''); setFeeAmt(''); setFeeMethod(''); setFeeRef('');
-                    onUpdated(updated);
-                    showToast('Ledger entry recorded', 'ok');
-                  } catch (err) {
-                    showToast(err.message, 'error');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                <div className="field" style={{ minWidth: 150 }}>
-                  <label>Entry Type</label>
-                  <select value={feeType} onChange={(e) => setFeeType(e.target.value)}>
-                    <option value="fee">Fee Assessed</option>
-                    <option value="payment">Payment Received</option>
-                    <option value="escrow_deposit">Escrow Deposit</option>
-                    <option value="escrow_refund">Escrow Refund / Release</option>
-                    <option value="waiver">Fee Waiver / Credit</option>
-                  </select>
-                </div>
-                <div className="field" style={{ flex: 2, minWidth: 180 }}>
-                  <label>Description</label>
-                  <input required placeholder="e.g. Application Fee, Escrow Deposit, Check Payment" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
-                </div>
-                <div className="field" style={{ width: 110 }}>
-                  <label>Amount ($)</label>
-                  <input required type="number" step="0.01" min="0.01" placeholder="150.00" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
-                </div>
-                <div className="field" style={{ minWidth: 120 }}>
-                  <label>Method</label>
-                  <input placeholder="Check / Card" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
-                </div>
-                <div className="field" style={{ minWidth: 120 }}>
-                  <label>Ref / Check #</label>
-                  <input placeholder="Ref #" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
-                </div>
-                <button type="submit" className="btn sm primary" disabled={busy}>+ Add Entry</button>
-              </form>
-              </>
-            )}
-
-            {!entries.length ? (
-              <p className="muted">No itemized fee or escrow entries recorded yet.</p>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Description</th>
-                    <th>Method / Ref</th>
-                    <th style={{ textAlign: 'right' }}>Amount</th>
-                    {isManager && <th>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((fe) => (
-                    <tr key={fe.id}>
-                      <td>{formatDate(fe.created_at)}</td>
-                      <td><span className="badge draft">{fe.entry_type.replace('_', ' ')}</span></td>
-                      <td>{fe.description}</td>
-                      <td className="muted">{[fe.payment_method, fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmt(fe.amount_cents)}</td>
-                      {isManager && (
-                        <td>
-                          <button
-                            type="button"
-                            className="btn sm danger"
-                            onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }))}
-                          >
-                            Remove
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        );
-      })()}
-
-      {tab === 'workflow' && (
-        <div className="card">
-          <h2>Department Review Workflow</h2>
-          {isManager && (
-            <form
-              className="row"
-              style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!wfName.trim()) return;
-                const updated = await api(`/api/permits/${permit.id}/workflow`, {
-                  method: 'POST',
-                  body: JSON.stringify({ step_name: wfName.trim(), department: wfDept.trim(), assigned_to: wfAssign.trim() }),
-                });
-                setWfName(''); setWfDept(''); setWfAssign('');
-                onUpdated(updated);
-              }}
-            >
-              <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-                <label>Review Step</label>
-                <input placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
-              </div>
-              <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-                <label>Department</label>
-                <input placeholder="e.g. Planning" value={wfDept} onChange={(e) => setWfDept(e.target.value)} />
-              </div>
-              <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-                <label>Assignee</label>
-                <input placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
-              </div>
-              <button type="submit" className="btn sm primary">Add Step</button>
-            </form>
-          )}
-          {!workflow.length ? (
-            <p className="muted">No workflow steps recorded yet.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr><th>Step</th><th>Department</th><th>Assignee</th><th>Status</th><th>Notes</th>{isManager && <th>Actions</th>}</tr>
-              </thead>
-              <tbody>
-                {workflow.map(w => (
-                  <tr key={w.id}>
-                    <td><strong>{w.step_name}</strong></td>
-                    <td>{w.department || '—'}</td>
-                    <td>{w.assigned_to || '—'}</td>
-                    <td>
-                      {isManager ? (
-                        <select
-                          className="btn sm"
-                          style={{ width: 'auto' }}
-                          value={w.status}
-                          onChange={async (e) => {
-                            onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, {
-                              method: 'PATCH', body: JSON.stringify({ status: e.target.value }),
-                            }));
-                          }}
-                        >
-                          <option value="pending">Pending</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="approved">Approved</option>
-                          <option value="revisions_required">Revisions Required</option>
-                          <option value="na">N/A</option>
-                        </select>
-                      ) : (
-                        <span className={`badge ${w.status === 'approved' ? 'active' : (w.status === 'revisions_required' ? 'disabled' : 'draft')}`}>
-                          {w.status.replace('_', ' ')}
-                        </span>
-                      )}
-                    </td>
-                    <td className="muted">{w.notes || '—'}</td>
-                    {isManager && (
-                      <td>
-                        <button
-                          type="button"
-                          className="btn sm danger"
-                          onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }))}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
+      {tab === 'workflow' && <PermitWorkflowTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
       {tab === 'inspections' && (
         <div className="card">
@@ -1760,84 +1477,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
         </div>
       )}
 
-      {tab === 'documents' && (
-        <div className="card">
-          <h2>Documents</h2>
-          {docs.length > 0 ? (
-            <ul className="doc-list">
-              {docs.map(d => (
-                <li key={d.id} style={{ opacity: d.is_superseded ? 0.6 : 1 }}>
-                  <span>
-                    <span className="badge text">{d.doc_category}</span>{' '}
-                    <span className="badge draft">v{d.revision_round || 1}</span>{' '}
-                    {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
-                    <span style={{ textDecoration: d.is_superseded ? 'line-through' : 'none' }}>{d.title}</span>{' '}
-                    <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
-                  </span>
-                  <div className="actions">
-                    <a className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View</a>
-                    {isManager && (
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}/supersede`, { method: 'PATCH' }))}
-                      >
-                        {d.is_superseded ? 'Restore' : 'Supersede'}
-                      </button>
-                    )}
-                    {(isManager || permit.status === 'submitted' || permit.status === 'needs_info') && (
-                      <button
-                        type="button"
-                        className="btn sm danger"
-                        onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}`, { method: 'DELETE' }))}
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No documents uploaded yet.</p>
-          )}
-          <div className="row" style={{ alignItems: 'center', marginTop: '.5rem' }}>
-            <select value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
-              <option value="Certificate of Insurance">Certificate of Insurance</option>
-              <option value="Design Plans">Design Plans</option>
-              <option value="Land Survey / Photos">Land Survey / Photos</option>
-              <option value="Inspection Report">Inspection Report</option>
-              <option value="Other">Other</option>
-            </select>
-            <select value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} style={{ width: 'auto' }} aria-label="Revision Round">
-              <option value={1}>Round 1 (v1)</option>
-              <option value={2}>Round 2 (v2)</option>
-              <option value={3}>Round 3 (v3)</option>
-              <option value={4}>Round 4 (v4)</option>
-            </select>
-            <input
-              id={`ws-doc-file-${permit.id}`}
-              type="file"
-              multiple
-              hidden
-              onChange={async (e) => {
-                for (const file of Array.from(e.target.files || [])) {
-                  const fd = new FormData();
-                  fd.append('file', file);
-                  fd.append('doc_category', docCat);
-                  fd.append('revision_round', String(docRound));
-                  onUpdated(await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
-                }
-                e.target.value = '';
-                showToast('Document(s) uploaded', 'ok');
-              }}
-            />
-            <button type="button" className="btn sm" onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
-              + Upload Document
-            </button>
-          </div>
-        </div>
-      )}
+      {tab === 'documents' && <PermitDocumentsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
       {tab === 'activity' && (
         <div className="card">
