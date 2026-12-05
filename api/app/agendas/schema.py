@@ -17,6 +17,7 @@
 """Agenda database schema, constants, storage helpers, and seed bootstrap."""
 import io
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -26,6 +27,8 @@ from fastapi import HTTPException, UploadFile
 from ..db import _read_secret, pool
 from ..storage import get_storage_client
 from ..tenancy import tenant_object_key
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -358,7 +361,7 @@ def _backfill_uploaded_pdf_text() -> None:
                 with pool.connection() as conn:
                     conn.execute(f"UPDATE agendas SET {sets} WHERE id = %s", (*updates.values(), ag_id))
     except Exception:
-        pass
+        logger.warning("Uploaded PDF text backfill failed", exc_info=True)
 
 
 def _storage():
@@ -380,7 +383,7 @@ def _remove_storage_objects(keys: list[str]) -> None:
         try:
             client.remove_object(bucket, key)
         except Exception:
-            pass
+            logger.warning("Failed removing storage object", exc_info=True)
 
 
 async def _read_upload_limited(file: UploadFile, max_bytes: int, limit_label: str) -> bytes:

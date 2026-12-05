@@ -17,6 +17,7 @@
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import io
+import logging
 import os
 import re
 import secrets
@@ -33,6 +34,8 @@ from .auth import require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 from .tenancy import tenant_object_key
+
+logger = logging.getLogger(__name__)
 from .subscriptions import notify_topic_subscribers
 
 MAX_REPO_FILE_BYTES = int(os.environ.get("MAX_REPO_FILE_BYTES", str(50 * 1024 * 1024)))
@@ -181,7 +184,7 @@ def _hydrate_records(conn, rows: list[tuple]) -> list[dict]:
                 elif exp_d <= today + timedelta(days=notice_days):
                     expiry_flag = "expiring_soon"
             except ValueError:
-                pass
+                logger.warning("Records notification or storage cleanup failed", exc_info=True)
         out.append({
             "id": r[0],
             "doc_number": r[1],
@@ -221,7 +224,7 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
             if exp_d < (today or date.today()):
                 return False
         except ValueError:
-            pass
+            logger.warning("Records notification or storage cleanup failed", exc_info=True)
     return True
 
 
@@ -364,7 +367,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
             link_path="/app#records",
         )
     except Exception:
-        pass
+        logger.warning("Records notification or storage cleanup failed", exc_info=True)
     return {
         "request_number": full[1],
         "subject": full[5],
@@ -433,13 +436,13 @@ async def upload_foia_fulfillment_file(
             try:
                 _storage().remove_object(_bucket(), obj_key)
             except Exception:
-                pass
+                logger.warning("Records notification or storage cleanup failed", exc_info=True)
             raise HTTPException(status_code=404, detail="Records request not found")
     if old_key and old_key != obj_key:
         try:
             _storage().remove_object(_bucket(), old_key)
         except Exception:
-            pass
+            logger.warning("Records notification or storage cleanup failed", exc_info=True)
     record_audit(user["username"], "records.foia_upload", f"{row[1]}: {orig_name}")
     return _row_to_foia(row)
 
@@ -543,7 +546,7 @@ def delete_foia_request(req_id: int, user: dict = Depends(require_permission("re
         try:
             _storage().remove_object(_bucket(), row[1])
         except Exception:
-            pass
+            logger.warning("Records notification or storage cleanup failed", exc_info=True)
     record_audit(user["username"], "records.foia_delete", f"Deleted {row[0]}")
     return {"deleted": True, "id": req_id}
 
@@ -680,7 +683,7 @@ def update_record(
             from .subscriptions import notify_topic_subscribers
             notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path="/#records")
         except Exception:
-            pass
+            logger.warning("Records notification or storage cleanup failed", exc_info=True)
     return rec
 
 

@@ -14,8 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public citizen email subscriptions and alerts across enabled public modules."""
-import re
 import contextvars
+import logging
+import re
 import secrets
 import threading
 from html import escape as _html_escape
@@ -31,6 +32,7 @@ from .integrations import _send_smtp_mail, get_app_base_url
 from .registry import get_enabled_module_ids
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
+logger = logging.getLogger(__name__)
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -133,6 +135,7 @@ def notify_topic_subscribers(
                 (topic,),
             ).fetchall()
     except Exception:
+        logger.warning("Failed loading subscribers/SMTP config for topic %s", topic, exc_info=True)
         return
 
     if not rows:
@@ -156,7 +159,7 @@ def notify_topic_subscribers(
                 try:
                     _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, [email], subject, full_body, smtp_username=smtp_user)
                 except Exception:
-                    pass
+                    logger.warning("Subscriber notification email failed for topic %s", topic, exc_info=True)
         if sms_webhook and sms_phones:
             try:
                 payload = _json.dumps({
@@ -174,7 +177,7 @@ def notify_topic_subscribers(
                 with _urlreq.urlopen(req, timeout=8):
                     pass
             except Exception:
-                pass
+                logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
 
     ctx = contextvars.copy_context()
     threading.Thread(target=ctx.run, args=(_worker,), daemon=True).start()
@@ -245,7 +248,7 @@ def subscribe(body: SubscribeIn, request: Request):
                     smtp_username=smtp_user,
                 )
             except Exception:
-                pass
+                logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
 
         ctx = contextvars.copy_context()
         threading.Thread(target=ctx.run, args=(_confirm,), daemon=True).start()
@@ -359,7 +362,7 @@ def send_email_bulletin(
                 parts.append(f"---\nUnsubscribe: {unsub_url}")
                 _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, [em], subj, "\n\n".join(parts), smtp_username=smtp_user)
             except Exception:
-                pass
+                logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
 
     threading.Thread(target=_bg, daemon=True).start()
     record_audit(user["username"], "subscription.bulletin_sent", f"Topic={topic}, recipients={len(rows)}, subject={subj}")

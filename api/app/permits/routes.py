@@ -453,7 +453,7 @@ def create_permit(
     if not body.applicant_name.strip():
         raise HTTPException(status_code=400, detail="Applicant name is required")
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         t_row = conn.execute(
             "SELECT id, name, kind, required_fields, custom_fields FROM permit_types WHERE id = %s AND is_active = TRUE",
             (body.permit_type_id,),
@@ -840,7 +840,7 @@ def update_permit(
     if body.payment_status is not None and body.payment_status not in PAYMENT_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid payment status")
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cur = _get_permit_or_404(conn, permit_id)
         applicant_email = _resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]
@@ -1046,7 +1046,7 @@ def add_workflow_step(
         raise HTTPException(status_code=400, detail="Invalid workflow status")
     if not body.step_name.strip():
         raise HTTPException(status_code=400, detail="Step name is required")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         _get_permit_or_404(conn, permit_id)
         done_at = "now()" if body.status in ("approved", "na") else "NULL"
         conn.execute(
@@ -1203,7 +1203,7 @@ def add_inspection(
     checklist = _clean_checklist(body.checklist)
     if not checklist:
         checklist = _default_checklist_for(body.inspection_type)
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
         if not is_mgr and permit["status"] not in ("approved", "issued"):
@@ -1362,7 +1362,7 @@ def post_permit_message(
         raise HTTPException(status_code=400, detail="Message text is required")
     is_mgr = has_permission(user, "permits.manage")
     internal = bool(body.is_internal and is_mgr)
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
         applicant_email = _resolve_applicant_email(conn, permit)
