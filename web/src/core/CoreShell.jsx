@@ -276,6 +276,8 @@ export default function CoreShell() {
     }
   }, [hash]);
 
+  const isManagedLocked = Boolean(me?.managed_hosting && !me?.is_platform_support);
+
   // Resolve active route
   const resolved = useMemo(() => {
     if (!me) return null;
@@ -287,7 +289,7 @@ export default function CoreShell() {
     if (basePath === 'modules' && isAdmin) {
       return { component: ModulesPage, props: { onModulesChanged: reloadModules }, activeSection: 'modules' };
     }
-    if (basePath === 'integrations' && isAdmin) {
+    if (basePath === 'integrations' && isAdmin && !isManagedLocked) {
       return { component: IntegrationsPage, props: { user: me, initialTab: subSeg }, activeSection: 'integrations' };
     }
     if (basePath === 'audit' && isAdmin) {
@@ -738,7 +740,7 @@ export default function CoreShell() {
                 isAdmin && { section: 'users', label: 'Manage Users' },
                 isAdmin && { section: 'modules', label: 'Manage Modules' },
                 canManageSettings && { section: 'preferences-general', label: 'General & Branding' },
-                isAdmin && { section: 'integrations', label: 'Email & Integrations' },
+                isAdmin && !isManagedLocked && { section: 'integrations', label: 'Email & Integrations' },
                 isAdmin && { section: 'audit', label: 'Audit Log' },
                 canManageSettings && { section: 'sla-rules', label: 'SLA & Escalations' },
                 canManageSettings && { section: 'preferences-backup', label: 'Backup & Restore' },
