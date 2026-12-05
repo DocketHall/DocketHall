@@ -15,6 +15,7 @@
 
 """Staff & Council Directory, Local Business / Community Resources, and Self-Service FAQs module."""
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg import sql
 from pydantic import BaseModel
 
 from .audit import record_audit
@@ -846,10 +847,12 @@ def list_public_locations(q: str = "", category: str = ""):
     cat = category.strip()
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_LOC_COLS} FROM city_locations "
-            "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
-            "AND (%s = '%%' OR name ILIKE %s OR description ILIKE %s OR address ILIKE %s OR amenities ILIKE %s) "
-            "ORDER BY sort_order ASC, name ASC",
+            sql.SQL(
+                "SELECT {} FROM city_locations "
+                "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
+                "AND (%s = '%%' OR name ILIKE %s OR description ILIKE %s OR address ILIKE %s OR amenities ILIKE %s) "
+                "ORDER BY sort_order ASC, name ASC"
+            ).format(sql.SQL(_LOC_COLS)),
             (cat, cat, ql, ql, ql, ql, ql),
         ).fetchall()
     return [_row_to_location(r) for r in rows]
@@ -859,7 +862,9 @@ def list_public_locations(q: str = "", category: str = ""):
 def list_locations(_: dict = Depends(require_permission("directory.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_LOC_COLS} FROM city_locations ORDER BY sort_order ASC, name ASC"
+            sql.SQL("SELECT {} FROM city_locations ORDER BY sort_order ASC, name ASC").format(
+                sql.SQL(_LOC_COLS)
+            )
         ).fetchall()
     return [_row_to_location(r) for r in rows]
 

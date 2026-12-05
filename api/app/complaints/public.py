@@ -1,0 +1,492 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Administrative Complaints module (City Code Section 618): intake, private complainant
+data protection (MN Stat. 13.44), public complaint log book, investigation reports,
+Notice of Violation (<=60-day deadline), Council referral, and final resolution.
+"""
+import secrets
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from psycopg import sql
+from pydantic import BaseModel
+
+from ..audit import record_audit
+from ..auth import current_user, has_permission, require_permission
+from ..db import pool
+from ..registry import require_public_card_enabled
+from ..integrations import send_notification_email
+
+
+from .schema import *
+from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings
+from .helpers import *
+from .helpers import _SELECT_COLS, _create_complaint_row, _fetch_activity, _fetch_docs, _fetch_linked_code_section, _fetch_messages, _fetch_reinspections, _iso, _serialize_private, _serialize_public
+
+router = APIRouter()
+
+class ComplaintSettingsIn(BaseModel):
+    code_citation: str = ""
+    privacy_statute: str = ""
+    max_compliance_days: int = 60
+    ordinance_presets: list[str] = list(_DEFAULT_ORDINANCE_PRESETS)
+
+
+@router.get("/settings")
+def get_complaint_settings():
+    with pool.connection() as conn:
+        return _load_complaint_settings(conn)
+
+
+@router.put("/settings")
+def update_complaint_settings(
+    body: ComplaintSettingsIn,
+    user: dict = Depends(require_permission("complaints.manage")),
+):
+    from psycopg.types.json import Jsonb
+
+    max_days = max(0, min(3650, int(body.max_compliance_days)))
+    presets = [str(p).strip() for p in (body.ordinance_presets or []) if str(p).strip()]
+    if not presets:
+        presets = list(_DEFAULT_ORDINANCE_PRESETS)
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO complaint_settings "
+            "(id, code_citation, privacy_statute, max_compliance_days, ordinance_presets, updated_at) "
+            "VALUES (1, %s, %s, %s, %s, now()) "
+            "ON CONFLICT (id) DO UPDATE SET "
+            "code_citation = EXCLUDED.code_citation, "
+            "privacy_statute = EXCLUDED.privacy_statute, "
+            "max_compliance_days = EXCLUDED.max_compliance_days, "
+            "ordinance_presets = EXCLUDED.ordinance_presets, "
+            "updated_at = now()",
+            (body.code_citation.strip(), body.privacy_statute.strip(), max_days, Jsonb(presets)),
+        )
+        res = _load_complaint_settings(conn)
+    record_audit(user["username"], "complaints.settings.update", "complaint_settings", "1", "Updated complaint settings")
+    return res
+
+
+@router.post("/public", dependencies=[Depends(require_public_card_enabled("complaints"))])
+def file_public_complaint(body: ComplaintCreateIn, request: Request):
+    """Public / anonymous complaint filing endpoint (no fee, confidential complainant protection)."""
+    user = current_user(request)
+    return _create_complaint_row(body, user, allow_staff_channel=False, request=request)
+
+
+@router.post("")
+def file_complaint(
+    body: ComplaintCreateIn,
+    request: Request,
+    user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
+):
+    """Authenticated complaint filing (resident/applicant or staff logging an oral complaint)."""
+    is_staff = has_permission(user, "complaints.manage")
+    return _create_complaint_row(body, user, allow_staff_channel=is_staff, request=request)
+
+
+@router.get("/public-log", dependencies=[Depends(require_public_card_enabled("complaints"))])
+def public_complaint_log(
+    q: str = Query(""),
+    status: str = Query(""),
+    ordinance: str = Query(""),
+):
+    """Public Complaint Log Book (Section 618.025).
+    Complainant names, contact info, internal notes, and confidential files are stripped.
+    """
+    clauses = ["1=1"]
+    params: list = []
+    clauses = [sql.SQL("1=1")]
+    params: list = []
+    if q.strip():
+        like = f"%{q.strip()}%"
+        clauses.append(
+            sql.SQL(
+                "(complaint_number ILIKE %s OR subject_property_address ILIKE %s "
+                "OR ordinance_section ILIKE %s OR conduct_description ILIKE %s "
+                "OR final_resolution ILIKE %s)"
+            )
+        )
+        params.extend([like, like, like, like, like])
+    if status.strip():
+        clauses.append(sql.SQL("status = %s"))
+        params.append(status.strip())
+    if ordinance.strip():
+        clauses.append(sql.SQL("ordinance_section ILIKE %s"))
+        params.append(f"%{ordinance.strip()}%")
+
+    where_sql = sql.SQL(" AND ").join(clauses)
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT 500").format(
+                sql.SQL(_SELECT_COLS), where_sql
+            ),
+            params,
+        ).fetchall()
+        items = []
+        for r in rows:
+            docs = _fetch_docs(conn, r[0], include_confidential=False)
+            act = _fetch_activity(conn, r[0], include_internal=False)
+            items.append(_serialize_public(r, docs=docs, activity=act))
+    return {"items": items}
+
+
+@router.get("/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))])
+def public_complaint_lookup(number: str = Query(..., min_length=3)):
+    """Public status lookup by COM-YYYY-XXXX tracking number (MN Stat. 13.44 compliant)."""
+    num = number.strip().upper()
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM complaints WHERE UPPER(complaint_number) = %s").format(
+                sql.SQL(_SELECT_COLS)
+            ),
+            (num,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail=f"Complaint '{num}' not found")
+        docs = _fetch_docs(conn, row[0], include_confidential=False)
+        act = _fetch_activity(conn, row[0], include_internal=False)
+        msgs = _fetch_messages(conn, row[0], include_internal=False, include_sender=False)
+    return _serialize_public(row, docs=docs, activity=act, messages=msgs)
+
+
+@router.get("/mine")
+def my_complaints(user: dict = Depends(require_permission("complaints.submit", "complaints.manage"))):
+    """Complaints filed by the current logged-in user."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC").format(
+                sql.SQL(_SELECT_COLS)
+            ),
+            (user["id"],),
+        ).fetchall()
+        items = []
+        for r in rows:
+            docs = _fetch_docs(conn, r[0], include_confidential=True)
+            act = _fetch_activity(conn, r[0], include_internal=False)
+            msgs = _fetch_messages(conn, r[0], include_internal=False, include_sender=True)
+            items.append(_serialize_private(r, docs=docs, activity=act, messages=msgs, include_internal=False))
+    return {"items": items}
+
+
+@router.get("")
+def list_complaints_staff(
+    q: str = Query(""),
+    status: str = Query(""),
+    user: dict = Depends(require_permission("complaints.manage")),
+):
+    """Staff complaint queue; confidential complainant fields require complaints.view_private."""
+    can_view_private = has_permission(user, "complaints.view_private")
+    clauses = [sql.SQL("1=1")]
+    params: list = []
+    if q.strip():
+        like = f"%{q.strip()}%"
+        if can_view_private:
+            clauses.append(
+                sql.SQL(
+                    "(complaint_number ILIKE %s OR subject_property_address ILIKE %s "
+                    "OR subject_person_name ILIKE %s OR complainant_name ILIKE %s "
+                    "OR ordinance_section ILIKE %s OR conduct_description ILIKE %s)"
+                )
+            )
+            params.extend([like, like, like, like, like, like])
+        else:
+            clauses.append(
+                sql.SQL(
+                    "(complaint_number ILIKE %s OR subject_property_address ILIKE %s "
+                    "OR subject_person_name ILIKE %s "
+                    "OR ordinance_section ILIKE %s OR conduct_description ILIKE %s)"
+                )
+            )
+            params.extend([like, like, like, like, like])
+    if status.strip():
+        clauses.append(sql.SQL("status = %s"))
+        params.append(status.strip())
+    where_sql = sql.SQL(" AND ").join(clauses)
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT 500").format(
+                sql.SQL(_SELECT_COLS), where_sql
+            ),
+            params,
+        ).fetchall()
+        items = []
+        for r in rows:
+            docs = _fetch_docs(conn, r[0], include_confidential=can_view_private)
+            act = _fetch_activity(conn, r[0], include_internal=True)
+            msgs = _fetch_messages(conn, r[0], include_internal=True, include_sender=True)
+            reinsps = _fetch_reinspections(conn, r[0])
+            code_sec = _fetch_linked_code_section(conn, r[32] if len(r) > 32 else None)
+            items.append(
+                _serialize_private(
+                    r,
+                    docs=docs,
+                    activity=act,
+                    messages=msgs,
+                    include_internal=True,
+                    include_complainant_private=can_view_private,
+                    reinspections=reinsps,
+                    linked_code_section=code_sec,
+                )
+            )
+        all_rows = conn.execute(
+            "SELECT status, nov_compliance_deadline, created_at, resolved_at, updated_at FROM complaints"
+        ).fetchall()
+
+    today_str = date.today().isoformat()
+    total = len(all_rows)
+    open_count = sum(1 for ar in all_rows if ar[0] not in ("resolved", "dismissed"))
+    overdue_nov_count = sum(
+        1 for ar in all_rows
+        if ar[0] == "notice_of_violation" and (ar[1] or "").strip() and ar[1].strip() < today_str
+    )
+    res_days = []
+    for ar in all_rows:
+        if ar[0] in ("resolved", "dismissed") and ar[2]:
+            end_dt = ar[3] or ar[4]
+            if end_dt:
+                res_days.append(max(0.0, (end_dt - ar[2]).total_seconds() / 86400.0))
+    avg_resolution_days = round(sum(res_days) / len(res_days), 1) if res_days else None
+    return {
+        "items": items,
+        "stats": {
+            "total": total,
+            "open_count": open_count,
+            "overdue_nov_count": overdue_nov_count,
+            "avg_resolution_days": avg_resolution_days,
+        },
+    }
+
+
+# ------------------------------------------------------------------ Public Works 311 Service Requests & Work Orders
+
+WO_PRIORITIES = ("low", "normal", "high", "emergency")
+WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
+
+
+class WorkOrderIn(BaseModel):
+    category: str = "Pothole / Street"
+    asset_id: str = ""
+    location: str = ""
+    description: str
+    priority: str = "normal"
+    assigned_crew: str = ""
+    estimated_cost: str = ""
+    reporter_name: str = ""
+    reporter_email: str = ""
+    source_complaint_id: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class WorkOrderPatch(BaseModel):
+    status: str | None = None
+    priority: str | None = None
+    assigned_crew: str | None = None
+    asset_id: str | None = None
+    estimated_cost: str | None = None
+    completion_notes: str | None = None
+
+
+_WO_COLS = (
+    "id, work_order_number, source_complaint_id, category, asset_id, location, "
+    "description, priority, status, assigned_crew, estimated_cost, reporter_name, "
+    "reporter_email, completion_notes, completed_at, created_at, updated_at, latitude, longitude"
+)
+
+
+def _row_to_wo(r) -> dict:
+    return {
+        "id": r[0],
+        "work_order_number": r[1],
+        "source_complaint_id": r[2],
+        "category": r[3],
+        "asset_id": r[4],
+        "location": r[5],
+        "description": r[6],
+        "priority": r[7],
+        "status": r[8],
+        "assigned_crew": r[9],
+        "estimated_cost": r[10],
+        "reporter_name": r[11],
+        "reporter_email": r[12],
+        "completion_notes": r[13],
+        "completed_at": _iso(r[14]),
+        "created_at": _iso(r[15]),
+        "updated_at": _iso(r[16]),
+        "latitude": r[17] if len(r) > 17 else None,
+        "longitude": r[18] if len(r) > 18 else None,
+    }
+
+
+def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
+    desc = body.description.strip()
+    if not desc:
+        raise HTTPException(status_code=400, detail="Description is required")
+    prio = body.priority.strip().lower()
+    if prio not in WO_PRIORITIES:
+        prio = "normal"
+    yr = date.today().year
+    tmp = f"WO-{yr}-{secrets.token_hex(4).upper()}"
+    row = conn.execute(
+        "INSERT INTO public_works_orders "
+        "(work_order_number, source_complaint_id, category, asset_id, location, description, "
+        " priority, assigned_crew, estimated_cost, reporter_name, reporter_email, latitude, longitude) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (
+            tmp,
+            body.source_complaint_id,
+            body.category.strip() or "Pothole / Street",
+            body.asset_id.strip(),
+            body.location.strip(),
+            desc,
+            prio,
+            body.assigned_crew.strip(),
+            body.estimated_cost.strip(),
+            body.reporter_name.strip(),
+            body.reporter_email.strip(),
+            body.latitude,
+            body.longitude,
+        ),
+    ).fetchone()
+    final_num = f"WO-{yr}-{row[0]:04d}"
+    full = conn.execute(
+        sql.SQL("UPDATE public_works_orders SET work_order_number = %s WHERE id = %s RETURNING {}").format(
+            sql.SQL(_WO_COLS)
+        ),
+        (final_num, row[0]),
+    ).fetchone()
+    return _row_to_wo(full)
+
+
+@router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])
+def submit_public_311_request(body: WorkOrderIn, request: Request):
+    with pool.connection() as conn:
+        wo = _create_work_order_row(conn, body)
+    send_notification_email(
+        "complaints_submitted",
+        f"[DocketHall] New 311 Request: {wo['work_order_number']}",
+        f"Category: {wo['category']}\nLocation: {wo['location']}\nDescription: {wo['description']}",
+        link_path="/app#complaints-manage",
+        request=request,
+    )
+    return wo
+
+
+@router.get("/work-orders/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))])
+def lookup_public_311_request(work_order_number: str = ""):
+    num = work_order_number.strip().upper()
+    if not num:
+        raise HTTPException(status_code=400, detail="Work order number is required")
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT work_order_number, category, location, priority, status, assigned_crew, completion_notes, completed_at, created_at "
+            "FROM public_works_orders WHERE UPPER(work_order_number) = %s",
+            (num,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Work order not found")
+    return {
+        "work_order_number": row[0],
+        "category": row[1],
+        "location": row[2],
+        "priority": row[3],
+        "status": row[4],
+        "assigned_crew": row[5],
+        "completion_notes": row[6],
+        "completed_at": _iso(row[7]),
+        "created_at": _iso(row[8]),
+    }
+
+
+@router.get("/work-orders")
+def list_work_orders(
+    status: str = "",
+    _: dict = Depends(require_permission("complaints.manage")),
+):
+    st = status.strip().lower()
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM public_works_orders WHERE (%s = '' OR status = %s) ORDER BY id DESC").format(
+                sql.SQL(_WO_COLS)
+            ),
+            (st, st),
+        ).fetchall()
+    return [_row_to_wo(r) for r in rows]
+
+
+@router.post("/work-orders", status_code=201)
+def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.manage"))):
+    with pool.connection() as conn:
+        wo = _create_work_order_row(conn, body)
+    record_audit(user["username"], "complaints.wo_create", f"{wo['work_order_number']} ({wo['category']})")
+    return wo
+
+
+@router.patch("/work-orders/{wo_id}")
+def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.manage"))):
+    if body.status is not None and body.status.strip().lower() not in WO_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid work order status")
+    if body.priority is not None and body.priority.strip().lower() not in WO_PRIORITIES:
+        raise HTTPException(status_code=400, detail="Invalid work order priority")
+    comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if body.status == "completed" else sql.SQL("")
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE public_works_orders SET "
+                "status = COALESCE(%s, status), "
+                "priority = COALESCE(%s, priority), "
+                "assigned_crew = COALESCE(%s, assigned_crew), "
+                "asset_id = COALESCE(%s, asset_id), "
+                "estimated_cost = COALESCE(%s, estimated_cost), "
+                "completion_notes = COALESCE(%s, completion_notes), "
+                "updated_at = now(){} "
+                "WHERE id = %s RETURNING {}"
+            ).format(comp_clause, sql.SQL(_WO_COLS)),
+            (
+                body.status.strip().lower() if body.status is not None else None,
+                body.priority.strip().lower() if body.priority is not None else None,
+                body.assigned_crew.strip() if body.assigned_crew is not None else None,
+                body.asset_id.strip() if body.asset_id is not None else None,
+                body.estimated_cost.strip() if body.estimated_cost is not None else None,
+                body.completion_notes.strip() if body.completion_notes is not None else None,
+                wo_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Work order not found")
+    record_audit(user["username"], "complaints.wo_update", f"Updated {row[1]} -> {row[8]}")
+    if row[12] and "@" in row[12] and body.status in ("in_progress", "completed"):
+        from ..integrations import send_direct_email
+        send_direct_email(
+            [row[12]],
+            f"[DocketHall] 311 Request {row[1]} — {row[8].replace('_', ' ').title()}",
+            f"Hello {row[11] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[5]}) is now '{row[8]}'.\n\n{row[13] or ''}",
+            link_path="/#complaints",
+        )
+    return _row_to_wo(row)
+
+
+@router.delete("/work-orders/{wo_id}")
+def delete_work_order(wo_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+    with pool.connection() as conn:
+        row = conn.execute("DELETE FROM public_works_orders WHERE id = %s RETURNING work_order_number", (wo_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Work order not found")
+    record_audit(user["username"], "complaints.wo_delete", f"Deleted {row[0]}")
+    return {"deleted": True, "id": wo_id}
+
+

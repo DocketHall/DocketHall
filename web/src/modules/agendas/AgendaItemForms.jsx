@@ -1,0 +1,397 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React, { useState } from 'react';
+import { api } from '../../core/api.js';
+
+export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [err, setErr] = useState('');
+
+  return (
+    <form
+      style={{ marginTop: '.5rem' }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setErr('');
+        try {
+          const updated = await api(`/api/agendas/${agendaId}/items/${itemId}/text-documents`, {
+            method: 'POST',
+            body: JSON.stringify({ title: title.trim(), content: body }),
+          });
+          setTitle('');
+          setBody('');
+          onUploaded(updated);
+        } catch (error) {
+          setErr(error.message);
+        }
+      }}
+    >
+      <div className="field" style={{ marginBottom: '.5rem' }}>
+        <input placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div className="field" style={{ marginBottom: '.5rem' }}>
+        <textarea rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
+      </div>
+      <button type="submit" className="btn sm">Add Text Document</button>
+      {err && <div className="error-msg">{err}</div>}
+    </form>
+  );
+}
+
+export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
+  const [templates, setTemplates] = useState([]);
+  const [selectedTplId, setSelectedTplId] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [docKind, setDocKind] = useState('resolution');
+  const [docNumber, setDocNumber] = useState(item.ordinance_number || '');
+  const [title, setTitle] = useState(item.title || '');
+  const [effectiveDate, setEffectiveDate] = useState('');
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [tplMsg, setTplMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  async function ensureTemplates() {
+    if (loaded) return;
+    setLoaded(true);
+    try {
+      const list = await api('/api/agendas/doc-templates');
+      setTemplates(list || []);
+      if (list?.length && !body) {
+        const first = list[0];
+        setSelectedTplId(String(first.id));
+        setDocKind(first.doc_kind || 'resolution');
+        setBody(first.body_template || '');
+      }
+    } catch (error) {
+      setErr(error.message);
+    }
+  }
+
+  async function handleSaveAsNewTemplate() {
+    const name = window.prompt('New template name (e.g. Street Closure Resolution):', title || 'Custom Template');
+    if (!name || !name.trim()) return;
+    setErr('');
+    setTplMsg('');
+    try {
+      const created = await api('/api/agendas/doc-templates', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: name.trim(),
+          doc_kind: docKind,
+          description: '',
+          body_template: body,
+        }),
+      });
+      setTemplates((prev) => [...prev, created]);
+      setSelectedTplId(String(created.id));
+      setTplMsg(`Saved template "${created.name}".`);
+    } catch (error) {
+      setErr(error.message);
+    }
+  }
+
+  async function handleUpdateSelectedTemplate() {
+    if (!selectedTplId) return;
+    setErr('');
+    setTplMsg('');
+    try {
+      const updated = await api(`/api/agendas/doc-templates/${selectedTplId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ doc_kind: docKind, body_template: body }),
+      });
+      setTemplates((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      setTplMsg(`Updated template "${updated.name}".`);
+    } catch (error) {
+      setErr(error.message);
+    }
+  }
+
+  return (
+    <form
+      style={{ marginTop: '.5rem', padding: '.6rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #cbd5e1' }}
+      onFocus={ensureTemplates}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setErr('');
+        setTplMsg('');
+        setBusy(true);
+        try {
+          const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}/generate-document`, {
+            method: 'POST',
+            body: JSON.stringify({
+              doc_kind: docKind,
+              doc_number: docNumber.trim(),
+              title: title.trim(),
+              body,
+              effective_date: effectiveDate.trim(),
+            }),
+          });
+          onGenerated(updated);
+        } catch (error) {
+          setErr(error.message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Template</label>
+          <select
+            value={selectedTplId}
+            onClick={ensureTemplates}
+            onChange={(e) => {
+              setSelectedTplId(e.target.value);
+              const tpl = templates.find((t) => String(t.id) === e.target.value);
+              if (tpl) {
+                setDocKind(tpl.doc_kind || 'resolution');
+                setBody(tpl.body_template || '');
+              }
+            }}
+          >
+            <option value="">-- Choose template --</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>{t.name} ({t.doc_kind})</option>
+            ))}
+          </select>
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Document Number</label>
+          <input placeholder="e.g. ORD-2026-04 or RES-2026-12" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Effective Date (optional)</label>
+          <input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+        </div>
+      </div>
+      <div className="field" style={{ marginBottom: '.5rem' }}>
+        <label>Document Title</label>
+        <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div className="field" style={{ marginBottom: '.5rem' }}>
+        <label>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'})</label>
+        <textarea rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
+      </div>
+      <div className="actions" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
+        <button type="submit" className="btn sm primary" disabled={busy}>
+          {busy ? 'Generating PDF…' : 'Generate & Attach PDF'}
+        </button>
+        {selectedTplId && (
+          <button type="button" className="btn sm" onClick={handleUpdateSelectedTemplate}>
+            Update Selected Template
+          </button>
+        )}
+        <button type="button" className="btn sm" onClick={handleSaveAsNewTemplate}>
+          Save as New Template
+        </button>
+      </div>
+      {tplMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{tplMsg}</div>}
+      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+    </form>
+  );
+}
+
+export function AdoptToCodeForm({ agenda, item, onCodified }) {
+  const [chapters, setChapters] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [chapterId, setChapterId] = useState('');
+  const [sectionNumber, setSectionNumber] = useState('');
+  const [sectionTitle, setSectionTitle] = useState(item.title || '');
+  const [ordinanceNumber, setOrdinanceNumber] = useState(item.ordinance_number || '');
+  const [effectiveDate, setEffectiveDate] = useState(agenda.meeting_date || '');
+  const [body, setBody] = useState(item.description || '');
+  const [statusMsg, setStatusMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  async function ensureChapters() {
+    if (loaded) return;
+    setLoaded(true);
+    try {
+      const res = await api('/api/codification/public');
+      const list = res?.chapters || [];
+      setChapters(list);
+      if (list.length && !chapterId) setChapterId(String(list[0].id));
+    } catch (error) {
+      setErr(error.message);
+    }
+  }
+
+  return (
+    <form
+      style={{ marginTop: '.5rem', padding: '.6rem', background: '#f0fdf4', borderRadius: 6, border: '1px solid #bbf7d0' }}
+      onFocus={ensureChapters}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setErr('');
+        setStatusMsg('');
+        try {
+          const res = await api(`/api/agendas/${agenda.id}/items/${item.id}/adopt-to-code`, {
+            method: 'POST',
+            body: JSON.stringify({
+              chapter_id: Number(chapterId),
+              section_number: sectionNumber.trim(),
+              section_title: sectionTitle.trim(),
+              ordinance_number: ordinanceNumber.trim(),
+              effective_date: effectiveDate.trim(),
+              body,
+            }),
+          });
+          setStatusMsg(`Code section ${res.section_number} ${res.action} and tagged with Ordinance ${res.ordinance_ref}.`);
+          onCodified(await api(`/api/agendas/${agenda.id}`));
+        } catch (error) {
+          setErr(error.message);
+        }
+      }}
+    >
+      <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Code Chapter</label>
+          <select required value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
+            <option value="">-- Select chapter --</option>
+            {chapters.map((c) => (
+              <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Section Number</label>
+          <input required placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Ordinance Number</label>
+          <input required placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
+        </div>
+      </div>
+      <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
+        <div className="field" style={{ flex: 2 }}>
+          <label>Code Section Title</label>
+          <input value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} />
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Effective Date</label>
+          <input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+        </div>
+      </div>
+      <div className="field" style={{ marginBottom: '.5rem' }}>
+        <label>Adopted Code Text</label>
+        <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+      </div>
+      <button type="submit" className="btn sm primary">Adopt &amp; Tag City Code</button>
+      {statusMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
+      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+    </form>
+  );
+}
+
+export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
+  const [category, setCategory] = useState('Resolution');
+  const [docNumber, setDocNumber] = useState(item.ordinance_number || '');
+  const [title, setTitle] = useState(item.title || '');
+  const [counterparty, setCounterparty] = useState('');
+  const [effectiveDate, setEffectiveDate] = useState(agenda.meeting_date || '');
+  const [expirationDate, setExpirationDate] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  return (
+    <form
+      style={{ marginTop: '.5rem', padding: '.6rem', background: '#eff6ff', borderRadius: 6, border: '1px solid #bfdbfe' }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setErr('');
+        setStatusMsg('');
+        setBusy(true);
+        try {
+          const res = await api(`/api/agendas/${agenda.id}/items/${item.id}/archive-to-records`, {
+            method: 'POST',
+            body: JSON.stringify({
+              category,
+              doc_number: docNumber.trim(),
+              title: title.trim(),
+              counterparty: counterparty.trim(),
+              effective_date: effectiveDate.trim(),
+              expiration_date: expirationDate.trim(),
+              is_public: isPublic,
+            }),
+          });
+          setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${res.copied_files} attached file(s) copied).`);
+          onArchived(await api(`/api/agendas/${agenda.id}`));
+        } catch (error) {
+          setErr(error.message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Record Category</label>
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="Resolution">Resolution</option>
+            <option value="Contract">Contract</option>
+            <option value="Agreement">Agreement</option>
+            <option value="Ordinance">Ordinance</option>
+            <option value="Policy">Policy</option>
+            <option value="Financial">Financial</option>
+            <option value="Deed / Easement">Deed / Easement</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Document Number</label>
+          <input placeholder="e.g. RES-2026-09 or CTR-2026-04" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Counterparty / Vendor (optional)</label>
+          <input placeholder="e.g. Heartland Electric" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} />
+        </div>
+      </div>
+      <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
+        <div className="field" style={{ flex: 2 }}>
+          <label>Record Title</label>
+          <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Effective Date</label>
+          <input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label>Expiration Date (optional)</label>
+          <input type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} />
+        </div>
+      </div>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '.5rem' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.85rem', cursor: 'pointer' }}>
+          <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} style={{ width: 'auto' }} />
+          <span>Publish to Public Records portal</span>
+        </label>
+        <button type="submit" className="btn sm primary" disabled={busy}>
+          {busy ? 'Archiving…' : 'Archive to Public Records'}
+        </button>
+      </div>
+      {statusMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
+      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+    </form>
+  );
+}
+

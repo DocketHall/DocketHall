@@ -618,3 +618,34 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 @media (prefers-reduced-motion: reduce) {
   .ai-thinking-dots span { animation: ai-thinking-pulse 1.2s infinite ease-in-out; }
 }
+
+/* Shared layout & spacing utilities */
+.flex { display: flex; }
+.inline-flex { display: inline-flex; }
+.flex-wrap { flex-wrap: wrap; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.grid-gap-sm { display: grid; gap: .5rem; }
+.grid-gap-md { display: grid; gap: .75rem; }
+.gap-xs { gap: .35rem; }
+.gap-sm { gap: .5rem; }
+.gap-md { gap: .75rem; }
+.mt-0 { margin-top: 0; }
+.mt-sm { margin-top: .5rem; }
+.mt-md { margin-top: .75rem; }
+.mb-0 { margin-bottom: 0; }
+.mb-sm { margin-bottom: .5rem; }
+.mb-md { margin-bottom: .75rem; }
+.mb-lg { margin-bottom: 1rem; }
+.text-xs { font-size: .78rem; }
+.text-sm { font-size: .85rem; }
+.font-semibold { font-weight: 600; }
+.w-auto { width: auto; }
+.w-full { width: 100%; }
+.border-collapse { width: 100%; border-collapse: collapse; }
+.subtle-box {
+  padding: .75rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}

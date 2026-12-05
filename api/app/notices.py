@@ -22,6 +22,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
+from psycopg import sql
 from pydantic import BaseModel
 
 from .agendas import _bucket, _storage
@@ -183,20 +184,22 @@ _COLS = (
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("notices"))])
 def list_public_notices(category: str | None = None, q: str = ""):
-    clauses = ["is_published = TRUE", "(expires_at IS NULL OR expires_at >= CURRENT_DATE)"]
+    clauses = [sql.SQL("is_published = TRUE"), sql.SQL("(expires_at IS NULL OR expires_at >= CURRENT_DATE)")]
     params: list = []
     if category and category in NOTICE_CATEGORIES:
-        clauses.append("category = %s")
+        clauses.append(sql.SQL("category = %s"))
         params.append(category)
     if q.strip():
         like = f"%{q.strip()}%"
-        clauses.append("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR department ILIKE %s)")
+        clauses.append(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR department ILIKE %s)"))
         params.extend([like, like, like, like])
-    where = "WHERE " + " AND ".join(clauses)
+    where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_COLS} FROM city_notices {where} "
-            "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT 100",
+            sql.SQL(
+                "SELECT {} FROM city_notices {} "
+                "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT 100"
+            ).format(sql.SQL(_COLS), where),
             tuple(params),
         ).fetchall()
     return [_row_to_notice(r) for r in rows]
@@ -211,17 +214,19 @@ def list_all_notices(
     clauses = []
     params: list = []
     if category and category in NOTICE_CATEGORIES:
-        clauses.append("category = %s")
+        clauses.append(sql.SQL("category = %s"))
         params.append(category)
     if q.strip():
         like = f"%{q.strip()}%"
-        clauses.append("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR department ILIKE %s)")
+        clauses.append(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR department ILIKE %s)"))
         params.extend([like, like, like, like])
-    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    where = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)) if clauses else sql.SQL("")
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_COLS} FROM city_notices {where} "
-            "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT 200",
+            sql.SQL(
+                "SELECT {} FROM city_notices {} "
+                "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT 200"
+            ).format(sql.SQL(_COLS), where),
             tuple(params),
         ).fetchall()
     return [_row_to_notice(r) for r in rows]
@@ -241,11 +246,13 @@ def create_notice(
     pub_dt = _parse_optional_ts(body.publish_at)
     with pool.connection() as conn:
         row = conn.execute(
-            f"INSERT INTO city_notices "
-            "(title, category, summary, body, department, contact_info, attachment_url, "
-            " publish_at, expires_at, deadline_at, is_pinned, is_published, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s) "
-            f"RETURNING {_COLS}",
+            sql.SQL(
+                "INSERT INTO city_notices "
+                "(title, category, summary, body, department, contact_info, attachment_url, "
+                " publish_at, expires_at, deadline_at, is_pinned, is_published, created_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s) "
+                "RETURNING {}"
+            ).format(sql.SQL(_COLS)),
             (
                 title,
                 body.category,
@@ -290,20 +297,22 @@ def update_notice(
         prev = conn.execute("SELECT is_published FROM city_notices WHERE id = %s", (notice_id,)).fetchone()
         was_published = bool(prev and prev[0])
         row = conn.execute(
-            f"UPDATE city_notices SET "
-            "title = COALESCE(%s, title), "
-            "category = COALESCE(%s, category), "
-            "summary = COALESCE(%s, summary), "
-            "body = COALESCE(%s, body), "
-            "department = COALESCE(%s, department), "
-            "contact_info = COALESCE(%s, contact_info), "
-            "attachment_url = COALESCE(%s, attachment_url), "
-            "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
-            "deadline_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, deadline_at) END, "
-            "is_pinned = COALESCE(%s, is_pinned), "
-            "is_published = COALESCE(%s, is_published), "
-            "updated_at = now() "
-            f"WHERE id = %s RETURNING {_COLS}",
+            sql.SQL(
+                "UPDATE city_notices SET "
+                "title = COALESCE(%s, title), "
+                "category = COALESCE(%s, category), "
+                "summary = COALESCE(%s, summary), "
+                "body = COALESCE(%s, body), "
+                "department = COALESCE(%s, department), "
+                "contact_info = COALESCE(%s, contact_info), "
+                "attachment_url = COALESCE(%s, attachment_url), "
+                "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
+                "deadline_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, deadline_at) END, "
+                "is_pinned = COALESCE(%s, is_pinned), "
+                "is_published = COALESCE(%s, is_published), "
+                "updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_COLS)),
             (
                 body.title.strip() if body.title is not None else None,
                 body.category,
@@ -339,9 +348,11 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
     """Publish draft notices whose scheduled publish_at timestamp has arrived."""
     with pool.connection() as conn:
         rows = conn.execute(
-            f"UPDATE city_notices SET is_published = TRUE, updated_at = now() "
-            f"WHERE is_published = FALSE AND publish_at IS NOT NULL AND publish_at <= now() "
-            f"RETURNING {_COLS}"
+            sql.SQL(
+                "UPDATE city_notices SET is_published = TRUE, updated_at = now() "
+                "WHERE is_published = FALSE AND publish_at IS NOT NULL AND publish_at <= now() "
+                "RETURNING {}"
+            ).format(sql.SQL(_COLS))
         ).fetchall()
     for r in rows:
         record_audit("system", "notice.scheduled_publish", f"[{r[2]}] {r[1]}")
@@ -407,8 +418,10 @@ async def upload_notice_attachment(
     public_url = f"/api/notices/public/{notice_id}/attachment"
     with pool.connection() as conn:
         row = conn.execute(
-            f"UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, updated_at = now() "
-            f"WHERE id = %s RETURNING {_COLS}",
+            sql.SQL(
+                "UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_COLS)),
             (obj_key, orig, public_url, notice_id),
         ).fetchone()
         if not row:

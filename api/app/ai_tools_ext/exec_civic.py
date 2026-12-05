@@ -1,0 +1,641 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Extended AI Assistant tool declarations and handlers covering all DocketHall modules."""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from psycopg import sql
+
+def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+    if name == "delete_agenda_item":
+        ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
+        row = conn.execute(
+            "DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s RETURNING title",
+            (item_id, ag_id),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
+        return (
+            {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
+            {"tool": name, "summary": f"Deleted item '{row[0]}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        )
+
+    if name == "merge_agenda_items":
+        ag_id = int(args["agenda_id"])
+        keep_id = int(args["keep_item_id"])
+        rem_id = int(args["remove_item_id"])
+        if keep_id == rem_id:
+            return {"ok": False, "error": "keep_item_id and remove_item_id must be different"}, None
+        keep_row = conn.execute("SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s", (keep_id, ag_id)).fetchone()
+        rem_row = conn.execute("SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s", (rem_id, ag_id)).fetchone()
+        if not keep_row or not rem_row:
+            return {"ok": False, "error": f"Both items (#{keep_id}, #{rem_id}) must exist on agenda #{ag_id}"}, None
+        new_title = str(args["title"]).strip()
+        sets: list[sql.Composable] = [sql.SQL("title = %s")]
+        params: list = [new_title]
+        for k, col in [("description", "description"), ("recommended_motion", "recommended_motion"), ("fiscal_impact", "fiscal_impact")]:
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
+                params.append(str(args[k]).strip())
+        params.extend([keep_id, ag_id])
+        conn.execute(
+            sql.SQL("UPDATE agenda_items SET {} WHERE id = %s AND agenda_id = %s").format(sql.SQL(", ").join(sets)),
+            tuple(params),
+        )
+        next_doc_pos = conn.execute("SELECT COALESCE(MAX(position), 0) FROM agenda_documents WHERE agenda_item_id = %s", (keep_id,)).fetchone()[0]
+        conn.execute(
+            "UPDATE agenda_documents SET agenda_item_id = %s, position = position + %s WHERE agenda_item_id = %s",
+            (keep_id, next_doc_pos, rem_id),
+        )
+        conn.execute("DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s", (rem_id, ag_id))
+        return (
+            {"ok": True, "agenda_id": ag_id, "kept_item_id": keep_id, "removed_item_id": rem_id, "title": new_title},
+            {"tool": name, "summary": f"Merged '{rem_row[1]}' into '{new_title}' on agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        )
+
+    if name == "update_todo":
+        tid = int(args["todo_id"])
+        sets, params = [], []
+        for k, col in [("title", "title"), ("todo_status", "todo_status"), ("assigned_to", "assigned_to"), ("notes", "description")]:
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
+                params.append(str(args[k]).strip())
+        if args.get("due_date"):
+            sets.append(sql.SQL("target_date = %s"))
+            params.append(date.fromisoformat(str(args["due_date"]).strip()))
+        if not sets:
+            return {"ok": False, "error": "No fields provided to update"}, None
+        params.append(tid)
+        row = conn.execute(
+            sql.SQL("UPDATE agenda_items SET {} WHERE id = %s AND agenda_id IS NULL RETURNING id, title, todo_status").format(
+                sql.SQL(", ").join(sets)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
+        return (
+            {"ok": True, "todo_id": row[0], "title": row[1], "todo_status": row[2]},
+            {"tool": name, "summary": f"Updated todo '{row[1]}' ({row[2]})", "route": "/app/backlog"},
+        )
+
+    if name == "assign_todo_to_agenda":
+        tid, ag_id = int(args["todo_id"]), int(args["agenda_id"])
+        sec = str(args.get("section_name") or "New Business").strip() or "New Business"
+        if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (ag_id,)).fetchone():
+            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
+        next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
+        row = conn.execute(
+            "UPDATE agenda_items SET agenda_id = %s, section = %s, position = %s WHERE id = %s AND agenda_id IS NULL RETURNING id, title",
+            (ag_id, sec, next_pos, tid),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
+        return (
+            {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": row[1]},
+            {"tool": name, "summary": f"Assigned '{row[1]}' to agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        )
+
+    if name == "list_council_submissions":
+        lim = max(1, min(int(args.get("limit") or 12), 25))
+        st = str(args.get("status") or "").strip().lower()
+        if st:
+            rows = conn.execute(
+                "SELECT id, title, section, submitted_username, status, target_date, description FROM council_submissions WHERE status = %s ORDER BY id DESC LIMIT %s",
+                (st, lim),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, title, section, submitted_username, status, target_date, description FROM council_submissions ORDER BY id DESC LIMIT %s",
+                (lim,),
+            ).fetchall()
+        return (
+            {"ok": True, "submissions": [{"id": r[0], "title": r[1], "section": r[2], "submitted_by": r[3], "status": r[4], "target_date": r[5].isoformat() if r[5] else None, "description": (r[6] or "")[:500]} for r in rows]},
+            None,
+        )
+
+    if name == "propose_agenda_item":
+        title = str(args.get("title") or "").strip()
+        if not title:
+            return {"ok": False, "error": "Proposal title is required"}, None
+        desc = str(args.get("description") or "").strip()
+        sec = str(args.get("section") or "New Business").strip() or "New Business"
+        motion = str(args.get("recommended_motion") or "").strip()
+        fiscal = str(args.get("fiscal_impact") or "").strip()
+        tdate = date.fromisoformat(str(args["target_date"]).strip()) if args.get("target_date") else None
+        tnote = str(args.get("target_note") or "").strip()
+        existing = conn.execute(
+            "SELECT id FROM council_submissions "
+            "WHERE submitted_by = %s AND status = 'pending' AND LOWER(title) = LOWER(%s) "
+            "ORDER BY id DESC LIMIT 1",
+            (user["id"], title),
+        ).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE council_submissions "
+                "SET title = %s, description = %s, section = %s, recommended_motion = %s, "
+                "    fiscal_impact = %s, target_date = %s, target_note = %s "
+                "WHERE id = %s",
+                (title, desc, sec, motion, fiscal, tdate, tnote, existing[0]),
+            )
+            return (
+                {"ok": True, "submission_id": existing[0], "title": title, "status": "pending", "updated": True},
+                {"tool": name, "summary": f"Updated agenda proposal '{title}'", "route": "/app/council"},
+            )
+        row = conn.execute(
+            "INSERT INTO council_submissions "
+            "(submitted_by, submitted_username, title, description, section, recommended_motion, fiscal_impact, target_date, target_note, status) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') RETURNING id",
+            (user["id"], username, title, desc, sec, motion, fiscal, tdate, tnote),
+        ).fetchone()
+        return (
+            {"ok": True, "submission_id": row[0], "title": title, "status": "pending"},
+            {"tool": name, "summary": f"Submitted agenda proposal '{title}'", "route": "/app/council"},
+        )
+
+    if name == "update_council_submission":
+        sid = int(args["submission_id"])
+        sub = conn.execute(
+            "SELECT id, submitted_by, status, title FROM council_submissions WHERE id = %s",
+            (sid,),
+        ).fetchone()
+        if not sub:
+            return {"ok": False, "error": f"Submission #{sid} not found"}, None
+        if not ("agendas.manage" in (user.get("permissions") or []) or "*" in (user.get("permissions") or []) or user.get("role") == "admin") and sub[1] != user.get("id"):
+            return {"ok": False, "error": "You may only edit your own submissions"}, None
+        if sub[2] != "pending":
+            return {"ok": False, "error": "Only pending submissions can be edited"}, None
+        sets: list[sql.Composable] = []
+        vals: list = []
+        for col in ("title", "description", "section", "recommended_motion", "fiscal_impact", "target_note"):
+            if args.get(col) is not None:
+                val = str(args[col]).strip()
+                if col == "title" and not val:
+                    return {"ok": False, "error": "Proposal title cannot be empty"}, None
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
+                vals.append(val)
+        if args.get("target_date") is not None:
+            raw_td = str(args["target_date"]).strip()
+            sets.append(sql.SQL("target_date = %s"))
+            vals.append(date.fromisoformat(raw_td) if raw_td else None)
+        if not sets:
+            return {"ok": False, "error": "No fields provided to update"}, None
+        vals.append(sid)
+        conn.execute(
+            sql.SQL("UPDATE council_submissions SET {} WHERE id = %s").format(sql.SQL(", ").join(sets)),
+            tuple(vals),
+        )
+        new_title = str(args.get("title") or sub[3]).strip()
+        return (
+            {"ok": True, "submission_id": sid, "title": new_title, "status": "pending"},
+            {"tool": name, "summary": f"Updated agenda proposal '{new_title}'", "route": "/app/council"},
+        )
+
+    if name == "decide_council_submission":
+        sid = int(args["submission_id"])
+        dec = str(args["decision"]).strip().lower()
+        note = str(args.get("review_note") or "").strip()
+        sub = conn.execute("SELECT id, title, description, section, recommended_motion, fiscal_impact, status FROM council_submissions WHERE id = %s", (sid,)).fetchone()
+        if not sub:
+            return {"ok": False, "error": f"Submission #{sid} not found"}, None
+        if dec == "decline":
+            conn.execute(
+                "UPDATE council_submissions SET status = 'declined', reviewed_by = %s, reviewed_username = %s, review_note = %s, reviewed_at = now() WHERE id = %s",
+                (user["id"], username, note, sid),
+            )
+            return (
+                {"ok": True, "submission_id": sid, "status": "declined"},
+                {"tool": name, "summary": f"Declined submission '{sub[1]}'", "route": "/app/council"},
+            )
+        ag_id = int(args["agenda_id"])
+        if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (ag_id,)).fetchone():
+            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
+        next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
+        it = conn.execute(
+            "INSERT INTO agenda_items (agenda_id, position, section, title, description, recommended_motion, fiscal_impact) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (ag_id, next_pos, sub[3] or "New Business", sub[1], sub[2], sub[4], sub[5]),
+        ).fetchone()
+        conn.execute(
+            "UPDATE council_submissions SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, reviewed_by = %s, reviewed_username = %s, review_note = %s, reviewed_at = now() WHERE id = %s",
+            (ag_id, it[0], user["id"], username, note, sid),
+        )
+        return (
+            {"ok": True, "submission_id": sid, "status": "accepted", "agenda_id": ag_id, "item_id": it[0]},
+            {"tool": name, "summary": f"Accepted submission '{sub[1]}' onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        )
+
+    if name == "archive_item_to_records":
+        ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
+        cat = str(args.get("category") or "Resolution").strip()
+        it = conn.execute("SELECT title, description FROM agenda_items WHERE id = %s AND agenda_id = %s", (item_id, ag_id)).fetchone()
+        if not it:
+            return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
+        year = datetime.now(timezone.utc).year
+        row = conn.execute(
+            "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES ('TEMP', %s, %s, %s, TRUE, %s) RETURNING id",
+            (cat, it[0], it[1] or "", username),
+        ).fetchone()
+        dnum = f"DOC-{year}-{row[0]:04d}"
+        conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, row[0]))
+        return (
+            {"ok": True, "doc_id": row[0], "doc_number": dnum, "title": it[0]},
+            {"tool": name, "summary": f"Archived '{it[0]}' to Public Records ({dnum})", "route": "/app/records"},
+        )
+
+    if name == "update_inspection":
+        iid = int(args["inspection_id"])
+        sets, params = [], []
+        if args.get("result"):
+            from ..permits import INSPECTION_RESULTS
+            res = str(args["result"]).strip().lower()
+            res = {"pass": "passed", "fail": "failed"}.get(res, res)
+            if res not in INSPECTION_RESULTS:
+                return {"ok": False, "error": f"Invalid inspection result '{res}'. Must be one of: {', '.join(INSPECTION_RESULTS)}"}, None
+            sets.append(sql.SQL("result = %s"))
+            params.append(res)
+            if res in {"passed", "failed", "partial", "cancelled"}:
+                sets.append(sql.SQL("completed_at = now()"))
+        if args.get("inspector") is not None:
+            sets.append(sql.SQL("inspector = %s"))
+            params.append(str(args["inspector"]).strip())
+        if args.get("scheduled_date"):
+            sets.append(sql.SQL("scheduled_date = %s"))
+            params.append(date.fromisoformat(str(args["scheduled_date"]).strip()))
+        if args.get("notes") is not None:
+            sets.append(sql.SQL("notes = %s"))
+            params.append(str(args["notes"]).strip())
+        if not sets:
+            return {"ok": False, "error": "No fields provided"}, None
+        params.append(iid)
+        row = conn.execute(
+            sql.SQL("UPDATE permit_inspections SET {} WHERE id = %s RETURNING id, inspection_type, result").format(
+                sql.SQL(", ").join(sets)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Inspection #{iid} not found"}, None
+        return (
+            {"ok": True, "inspection_id": row[0], "inspection_type": row[1], "result": row[2]},
+            {"tool": name, "summary": f"Updated inspection #{row[0]} ({row[1]}: {row[2]})", "route": "/app/field-inspector"},
+        )
+
+    if name == "add_permit_fee":
+        pnum = str(args["permit_number"]).strip()
+        p = conn.execute("SELECT id FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
+        if not p:
+            return {"ok": False, "error": f"Permit {pnum} not found"}, None
+        cents = int(round(float(args["amount_dollars"]) * 100))
+        etype = str(args.get("entry_type") or "fee").strip().lower()
+        desc = str(args["description"]).strip()
+        notes = str(args.get("notes") or "").strip()
+        row = conn.execute(
+            "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by, notes) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (p[0], etype, desc, cents, username, notes),
+        ).fetchone()
+        from ..permits import _sync_permit_fee_totals
+        _sync_permit_fee_totals(conn, p[0])
+        return (
+            {"ok": True, "fee_entry_id": row[0], "permit_number": pnum, "amount_cents": cents},
+            {"tool": name, "summary": f"Added ${cents / 100:.2f} {etype} to {pnum}", "route": "/app/permits-review"},
+        )
+
+    if name == "send_permit_message":
+        pnum = str(args["permit_number"]).strip()
+        p = conn.execute("SELECT id FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
+        if not p:
+            return {"ok": False, "error": f"Permit {pnum} not found"}, None
+        body_txt = str(args["body"]).strip()
+        is_int = bool(args.get("is_internal", False))
+        row = conn.execute(
+            "INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (p[0], username, user.get("role", "admin_staff"), is_int, body_txt),
+        ).fetchone()
+        return (
+            {"ok": True, "message_id": row[0], "permit_number": pnum},
+            {"tool": name, "summary": f"Posted message on permit {pnum}", "route": "/app/permits-review"},
+        )
+
+    if name == "push_permit_to_agenda":
+        pnum, ag_id = str(args["permit_number"]).strip(), int(args["agenda_id"])
+        sec = str(args.get("section_name") or "New Business").strip() or "New Business"
+        p = conn.execute("SELECT id, permit_type_name, property_address, applicant_name FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
+        if not p:
+            return {"ok": False, "error": f"Permit {pnum} not found"}, None
+        if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (ag_id,)).fetchone():
+            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
+        next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
+        title = f"{pnum}: {p[1]} — {p[2]}"
+        desc = f"Applicant: {p[3] or 'N/A'}\nProperty: {p[2] or 'N/A'}"
+        it = conn.execute(
+            "INSERT INTO agenda_items (agenda_id, position, section, title, description) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (ag_id, next_pos, sec, title, desc),
+        ).fetchone()
+        return (
+            {"ok": True, "item_id": it[0], "agenda_id": ag_id, "permit_number": pnum},
+            {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        )
+
+    if name == "list_parcels":
+        lim = max(1, min(int(args.get("limit") or 15), 30))
+        q = str(args.get("search") or "").strip()
+        if q:
+            rows = conn.execute(
+                "SELECT id, parcel_id, address, owner_name, zoning_district FROM permit_parcels "
+                "WHERE parcel_id ILIKE %s OR address ILIKE %s OR owner_name ILIKE %s ORDER BY id DESC LIMIT %s",
+                (f"%{q}%", f"%{q}%", f"%{q}%", lim),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, parcel_id, address, owner_name, zoning_district FROM permit_parcels ORDER BY id DESC LIMIT %s",
+                (lim,),
+            ).fetchall()
+        return (
+            {"ok": True, "parcels": [{"id": r[0], "parcel_id": r[1], "address": r[2], "owner_name": r[3], "zoning_district": r[4]} for r in rows]},
+            None,
+        )
+
+    if name == "create_parcel":
+        pid_str = str(args["parcel_id"]).strip()
+        addr = str(args["address"]).strip()
+        owner = str(args.get("owner_name") or "").strip()
+        zoning = str(args.get("zoning_district") or "").strip()
+        notes = str(args.get("notes") or "").strip()
+        row = conn.execute(
+            "INSERT INTO permit_parcels (parcel_id, address, owner_name, zoning_district, notes) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (pid_str, addr, owner, zoning, notes),
+        ).fetchone()
+        return (
+            {"ok": True, "id": row[0], "parcel_id": pid_str, "address": addr},
+            {"tool": name, "summary": f"Added parcel {pid_str} ({addr})", "route": "/app/permits-review"},
+        )
+
+    if name == "update_contractor_license":
+        cid = args.get("contractor_id")
+        lnum = str(args.get("license_number") or "").strip()
+        where = sql.SQL("id = %s") if cid is not None else sql.SQL("LOWER(license_number) = LOWER(%s)")
+        key_val = int(cid) if cid is not None else lnum
+        sets, params = [], []
+        for k in ("status", "email", "phone"):
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(str(args[k]).strip())
+        if not sets:
+            return {"ok": False, "error": "No fields provided"}, None
+        params.append(key_val)
+        row = conn.execute(
+            sql.SQL("UPDATE contractor_licenses SET {} WHERE {} RETURNING id, business_name, license_number, status").format(
+                sql.SQL(", ").join(sets), where
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": "Contractor license not found"}, None
+        return (
+            {"ok": True, "contractor_id": row[0], "business_name": row[1], "license_number": row[2], "status": row[3]},
+            {"tool": name, "summary": f"Updated contractor {row[1]} ({row[3]})", "route": "/app/contractors"},
+        )
+
+    if name == "create_compliance_program":
+        ptype = str(args["program_type"]).strip()
+        addr = str(args["property_address"]).strip()
+        owner = str(args.get("owner_name") or "").strip()
+        cycle = max(1, int(args.get("cycle_months") or 12))
+        next_dt = date.fromisoformat(str(args["next_inspection_date"]).strip()) if args.get("next_inspection_date") else None
+        notes = str(args.get("notes") or "").strip()
+        row = conn.execute(
+            "INSERT INTO recurring_compliance_programs (program_type, property_address, owner_name, cycle_months, next_inspection_date, status, notes) "
+            "VALUES (%s, %s, %s, %s, %s, 'active', %s) RETURNING id",
+            (ptype, addr, owner, cycle, next_dt, notes),
+        ).fetchone()
+        return (
+            {"ok": True, "program_id": row[0], "program_type": ptype, "property_address": addr},
+            {"tool": name, "summary": f"Created {ptype} compliance program at {addr}", "route": "/app/compliance-programs"},
+        )
+
+    if name == "record_compliance_inspection":
+        pid = int(args["program_id"])
+        res = str(args["result"]).strip().lower()
+        insp = str(args.get("inspector") or username).strip()
+        notes = str(args.get("notes") or "").strip()
+        row = conn.execute(
+            "UPDATE recurring_compliance_programs SET last_inspected_date = CURRENT_DATE, last_result = %s, inspector = %s, "
+            "notes = COALESCE(NULLIF(%s, ''), notes), updated_at = now() WHERE id = %s RETURNING id, program_type, property_address",
+            (res, insp, notes, pid),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Compliance program #{pid} not found"}, None
+        return (
+            {"ok": True, "program_id": row[0], "result": res},
+            {"tool": name, "summary": f"Recorded {res} on {row[1]} ({row[2]})", "route": "/app/compliance-programs"},
+        )
+
+    if name == "update_complaint":
+        from ..complaints import VALID_STATUSES
+        cnum = str(args["complaint_number"]).strip()
+        sets, params = [sql.SQL("updated_at = now()")], []
+        st = None
+        if args.get("status") is not None:
+            st = str(args["status"]).strip().lower()
+            if st not in VALID_STATUSES:
+                return {"ok": False, "error": f"Invalid status '{st}'. Must be one of: {', '.join(sorted(VALID_STATUSES))}"}, None
+            sets.append(sql.SQL("status = %s"))
+            params.append(st)
+        for k in ("assigned_to", "enforcement_stage", "investigation_report", "final_resolution"):
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(str(args[k]).strip())
+        if st in {"resolved", "dismissed"}:
+            sets.append(sql.SQL("resolved_at = now()"))
+        params.append(cnum)
+        row = conn.execute(
+            sql.SQL("UPDATE complaints SET {} WHERE complaint_number = %s RETURNING id, complaint_number, status").format(
+                sql.SQL(", ").join(sets)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Complaint {cnum} not found"}, None
+        return (
+            {"ok": True, "complaint_id": row[0], "complaint_number": row[1], "status": row[2]},
+            {"tool": name, "summary": f"Updated complaint {row[1]} ({row[2]})", "route": "/app/complaints-manage"},
+        )
+
+    if name == "update_work_order":
+        wnum = str(args["work_order_number"]).strip()
+        sets, params = [sql.SQL("updated_at = now()")], []
+        for k in ("status", "priority", "assigned_crew", "completion_notes"):
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(str(args[k]).strip())
+        if args.get("status") == "completed":
+            sets.append(sql.SQL("completed_at = now()"))
+        params.append(wnum)
+        row = conn.execute(
+            sql.SQL("UPDATE public_works_orders SET {} WHERE work_order_number = %s RETURNING id, work_order_number, status").format(
+                sql.SQL(", ").join(sets)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Work order {wnum} not found"}, None
+        return (
+            {"ok": True, "work_order_id": row[0], "work_order_number": row[1], "status": row[2]},
+            {"tool": name, "summary": f"Updated work order {row[1]} ({row[2]})", "route": "/app/complaints-manage"},
+        )
+
+    if name == "update_foia_request":
+        rnum = str(args["request_number"]).strip()
+        sets, params = [sql.SQL("updated_at = now()")], []
+        for k in ("status", "assigned_to", "response_notes", "estimated_fee"):
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(str(args[k]).strip())
+        if args.get("status") in {"fulfilled", "denied"}:
+            sets.append(sql.SQL("fulfilled_at = now()"))
+        params.append(rnum)
+        row = conn.execute(
+            sql.SQL("UPDATE public_records_requests SET {} WHERE request_number = %s RETURNING id, request_number, status").format(
+                sql.SQL(", ").join(sets)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"FOIA request {rnum} not found"}, None
+        return (
+            {"ok": True, "request_id": row[0], "request_number": row[1], "status": row[2]},
+            {"tool": name, "summary": f"Updated FOIA {row[1]} ({row[2]})", "route": "/app/records"},
+        )
+
+    if name == "update_public_record":
+        did = int(args["doc_id"])
+        sets, params = [sql.SQL("updated_at = now()")], []
+        for k in ("title", "category", "notes"):
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(str(args[k]).strip())
+        if args.get("is_public") is not None:
+            sets.append(sql.SQL("is_public = %s"))
+            params.append(bool(args["is_public"]))
+        params.append(did)
+        row = conn.execute(
+            sql.SQL("UPDATE repository_documents SET {} WHERE id = %s RETURNING id, doc_number, title").format(
+                sql.SQL(", ").join(sets)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Public record #{did} not found"}, None
+        return (
+            {"ok": True, "doc_id": row[0], "doc_number": row[1], "title": row[2]},
+            {"tool": name, "summary": f"Updated record {row[1]} ('{row[2]}')", "route": "/app/records"},
+        )
+
+    if name == "create_code_chapter":
+        prefix = str(args["code_prefix"]).strip()
+        title = str(args["title"]).strip()
+        desc = str(args.get("description") or "").strip()
+        is_pub = bool(args.get("is_published", True))
+        next_sort = conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_chapters").fetchone()[0]
+        row = conn.execute(
+            "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (prefix, title, desc, next_sort, is_pub),
+        ).fetchone()
+        return (
+            {"ok": True, "chapter_id": row[0], "code_prefix": prefix, "title": title},
+            {"tool": name, "summary": f"Created code chapter {prefix}: {title}", "route": "/app/codification"},
+        )
+
+    if name == "create_code_section":
+        cid = int(args["chapter_id"])
+        snum = str(args["section_number"]).strip()
+        title = str(args["title"]).strip()
+        body_txt = str(args["body"]).strip()
+        summary = str(args.get("summary") or "").strip()
+        ord_ref = str(args.get("ordinance_ref") or "").strip()
+        is_pub = bool(args.get("is_published", True))
+        if not conn.execute("SELECT 1 FROM code_chapters WHERE id = %s", (cid,)).fetchone():
+            return {"ok": False, "error": f"Code chapter #{cid} not found"}, None
+        next_sort = conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_sections WHERE chapter_id = %s", (cid,)).fetchone()[0]
+        row = conn.execute(
+            "INSERT INTO code_sections (chapter_id, node_type, section_number, title, summary, body, ordinance_ref, sort_order, is_published) "
+            "VALUES (%s, 'section', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (cid, snum, title, summary, body_txt, ord_ref, next_sort, is_pub),
+        ).fetchone()
+        return (
+            {"ok": True, "section_id": row[0], "section_number": snum, "title": title},
+            {"tool": name, "summary": f"Created code section {snum}: {title}", "route": "/app/codification"},
+        )
+
+    if name == "update_code_section":
+        sid = args.get("section_id")
+        snum = str(args.get("section_number") or "").strip()
+        where = sql.SQL("id = %s") if sid is not None else sql.SQL("LOWER(section_number) = LOWER(%s)")
+        key_val = int(sid) if sid is not None else snum
+        sets, params = [sql.SQL("updated_at = now()")], []
+        for k in ("title", "body", "summary", "ordinance_ref"):
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(str(args[k]).strip())
+        if args.get("is_published") is not None:
+            sets.append(sql.SQL("is_published = %s"))
+            params.append(bool(args["is_published"]))
+        params.append(key_val)
+        row = conn.execute(
+            sql.SQL("UPDATE code_sections SET {} WHERE {} RETURNING id, section_number, title").format(
+                sql.SQL(", ").join(sets), where
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": "Code section not found"}, None
+        return (
+            {"ok": True, "section_id": row[0], "section_number": row[1], "title": row[2]},
+            {"tool": name, "summary": f"Updated code section {row[1]}: {row[2]}", "route": "/app/codification"},
+        )
+
+    if name == "update_calendar_event":
+        eid = int(args["event_id"])
+        sets, params = [], []
+        for k in ("title", "start_time", "location", "description"):
+            if args.get(k) is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(str(args[k]).strip())
+        if args.get("event_date"):
+            sets.append(sql.SQL("event_date = %s"))
+            params.append(date.fromisoformat(str(args["event_date"]).strip()))
+        if args.get("is_public") is not None:
+            sets.append(sql.SQL("is_public = %s"))
+            params.append(bool(args["is_public"]))
+        if not sets:
+            return {"ok": False, "error": "No fields provided"}, None
+        params.append(eid)
+        row = conn.execute(
+            sql.SQL("UPDATE calendar_events SET {} WHERE id = %s RETURNING id, title, event_date").format(
+                sql.SQL(", ").join(sets)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
+        return (
+            {"ok": True, "event_id": row[0], "title": row[1], "event_date": row[2].isoformat()},
+            {"tool": name, "summary": f"Updated calendar event '{row[1]}'", "route": "/app/calendar-manage"},
+        )
+
+
+    return None

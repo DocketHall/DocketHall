@@ -1,0 +1,465 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React, { useEffect, useState } from 'react';
+import { formatDate } from '../core/api.js';
+import RichTextContent from '../core/RichTextContent.jsx';
+import ServiceIcon from '../core/ServiceIcon.jsx';
+
+export function GlobalSearchBar({ onSelectTab }) {
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const runSearch = async (e) => {
+    e.preventDefault();
+    const term = q.trim();
+    if (term.length < 2) {
+      setResults(null);
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
+      const d = await r.json().catch(() => ({ results: [] }));
+      setResults(Array.isArray(d.results) ? d.results : []);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card" style={{ marginBottom: 0 }}>
+      <form onSubmit={runSearch} className="row" style={{ alignItems: 'center', gap: '.5rem' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 240, display: 'flex', alignItems: 'center' }}>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="#64748b"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ position: 'absolute', left: '.7rem', pointerEvents: 'none' }}
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Search all public services"
+            placeholder="Search everything: agendas, City Code, permits, trash, directory, notices…"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              if (!e.target.value.trim()) setResults(null);
+            }}
+            style={{ width: '100%', paddingLeft: '2.15rem' }}
+          />
+        </div>
+        <button type="submit" className="btn primary" disabled={busy || q.trim().length < 2} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <span>{busy ? 'Searching…' : 'Search'}</span>
+        </button>
+        {results !== null && (
+          <button type="button" className="btn" onClick={() => { setQ(''); setResults(null); }}>
+            Clear
+          </button>
+        )}
+      </form>
+
+      {Array.isArray(results) && (
+        <div style={{ marginTop: '.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '.65rem' }}>
+          {results.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>No matching public items found for &ldquo;{q}&rdquo;.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', maxHeight: 340, overflowY: 'auto' }}>
+              {results.map((item, idx) => (
+                <button
+                  key={`${item.module_id}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    if (item.href && item.href !== '/portal' && /^https?:\/\//i.test(item.href)) {
+                      window.open(item.href, '_blank', 'noreferrer');
+                    } else if (item.href === '/portal') {
+                      window.location.href = '/portal';
+                    } else {
+                      onSelectTab(item.tab, item.slug || '');
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '.75rem',
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '.5rem .65rem',
+                    borderRadius: 6,
+                    border: '1px solid #e2e8f0',
+                    background: '#f8fafc',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', minWidth: 0 }}>
+                    <ServiceIcon id={item.module_id} size={16} badge />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '.92rem', color: '#0f172a' }}>{item.title}</div>
+                      {item.subtitle && <div className="muted" style={{ fontSize: '.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.subtitle}</div>}
+                    </div>
+                  </div>
+                  <span className="badge draft" style={{ flexShrink: 0 }}>{item.module_label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+export function TransparencySnapshotBar({ onSelectTab }) {
+  const [metrics, setMetrics] = useState([]);
+  useEffect(() => {
+    fetch('/api/public/transparency')
+      .then((r) => (r.ok ? r.json() : { metrics: [] }))
+      .then((d) => setMetrics(Array.isArray(d.metrics) ? d.metrics : []))
+      .catch(() => {});
+  }, []);
+  if (!metrics.length) return null;
+  return (
+    <div className="card" style={{ marginBottom: 0 }}>
+      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div>
+          <strong style={{ fontSize: '.95rem' }}>City Transparency Snapshot</strong>
+          <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.5rem' }}>Live public counts (YTD &amp; upcoming)</span>
+        </div>
+        <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
+          Full Performance Dashboard →
+        </button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.6rem' }}>
+        {metrics.map((m) => (
+          <button
+            key={m.label}
+            type="button"
+            onClick={() => onSelectTab(m.tab)}
+            style={{
+              textAlign: 'left',
+              padding: '.6rem .75rem',
+              borderRadius: 8,
+              border: '1px solid #e2e8f0',
+              background: '#f8fafc',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--cd-primary)' }}>{m.value}</div>
+            <div className="muted" style={{ fontSize: '.78rem' }}>{m.label}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function NotifyMeCard({ t = (k) => k }) {
+  const [topics, setTopics] = useState([]);
+  const [selected, setSelected] = useState([]);
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [smsEnabled, setSmsEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState({ text: '', isError: false });
+
+  useEffect(() => {
+    fetch('/api/subscriptions/topics')
+      .then((r) => (r.ok ? r.json() : { topics: [] }))
+      .then((d) => {
+        const list = Array.isArray(d.topics) ? d.topics : [];
+        setTopics(list);
+        setSelected(list.map((t) => t.id));
+      })
+      .catch(() => {});
+  }, []);
+
+  if (!topics.length) return null;
+
+  function toggleTopic(id) {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  async function handleSubscribe(e) {
+    e.preventDefault();
+    setMsg({ text: '', isError: false });
+    if (!selected.length) {
+      setMsg({ text: 'Please select at least one alert topic.', isError: true });
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await fetch('/api/subscriptions/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          topics: selected,
+          phone: phone.trim(),
+          sms_enabled: smsEnabled,
+        }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.detail || 'Subscription failed');
+      setMsg({ text: data.message || 'Subscribed to alerts.', isError: false });
+      setEmail('');
+      setPhone('');
+      setSmsEnabled(false);
+    } catch (err) {
+      setMsg({ text: err.message, isError: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ flex: 1, minWidth: 260 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.35rem' }}>
+            <ServiceIcon id="alerts" size={20} badge />
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Public Email & SMS Alerts')}</h2>
+          </div>
+          <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.9rem' }}>
+            {t('Subscribe to receive automatic email or text alerts whenever new city agendas, code updates, notices, or public records are published.')}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem', marginBottom: '.75rem' }}>
+            {topics.map((tp) => (
+              <label key={tp.id} style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.9rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={selected.includes(tp.id)}
+                  onChange={() => toggleTopic(tp.id)}
+                />
+                <span>{tp.label}</span>
+              </label>
+            ))}
+          </div>
+          <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'center', maxWidth: 680 }}>
+            <input
+              type="email"
+              required
+              aria-label="Email address for public alerts"
+              placeholder={t('Enter your email address…')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={{ flex: 1, minWidth: 200 }}
+            />
+            <input
+              type="tel"
+              aria-label="Mobile phone for SMS alerts"
+              placeholder={t('Mobile phone for SMS (optional)')}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              style={{ flex: 1, minWidth: 180 }}
+            />
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.86rem' }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={smsEnabled} onChange={(e) => setSmsEnabled(e.target.checked)} />
+              <span>{t('SMS Alerts')}</span>
+            </label>
+            <button type="submit" className="btn primary" disabled={busy}>
+              {busy ? t('Subscribing…') : t('Subscribe')}
+            </button>
+          </form>
+          {msg.text && (
+            <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role="status">
+              {msg.text}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards', heading = '', onOpenPost, onViewAll }) {
+  const [posts, setPosts] = useState([]);
+  const safeLimit = Math.max(1, Math.min(20, Number(limit) || 3));
+
+  useEffect(() => {
+    if (!enabled) {
+      setPosts([]);
+      return;
+    }
+    fetch(`/api/blog/public?home_only=true&limit=${safeLimit}`)
+      .then((r) => (r.ok ? r.json() : { posts: [] }))
+      .then((d) => setPosts(Array.isArray(d?.posts) ? d.posts : []))
+      .catch(() => setPosts([]));
+  }, [enabled, safeLimit]);
+
+  if (!enabled || posts.length === 0) return null;
+  const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
+
+  return (
+    <div className="card" style={{ marginBottom: 0 }}>
+      <div className="between" style={{ marginBottom: '.65rem' }}>
+        <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <ServiceIcon id="blog" size={18} badge />
+          <span>{sectionTitle}</span>
+        </h2>
+        <div className="actions">
+          <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS</a>
+          <button type="button" className="btn sm" onClick={onViewAll}>View All Blog Posts →</button>
+        </div>
+      </div>
+      {styleMode === 'full' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {posts.map((p) => (
+            <article
+              key={p.id}
+              style={{
+                border: '1px solid #e2e8f0',
+                borderRadius: 8,
+                padding: '1rem 1.15rem',
+                background: '#f8fafc',
+              }}
+            >
+              {p.has_image && (
+                <img
+                  src={`${p.image_url}?v=${p.updated_at || ''}`}
+                  alt={p.title}
+                  className="blog-cover-img"
+                />
+              )}
+              <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.35rem' }}>
+                <span className="badge draft">{p.category_name}</span>
+                {p.is_featured && (
+                  <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Featured</span>
+                )}
+                <span className="muted" style={{ fontSize: '.82rem' }}>
+                  {formatDate(p.publish_at)}
+                  {p.author_name ? ` · By ${p.author_name}` : ''}
+                </span>
+              </div>
+              <h3 style={{ margin: '0 0 .45rem', fontSize: '1.22rem' }}>
+                <a
+                  href={`/blog/${encodeURIComponent(p.slug)}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenPost(p.slug);
+                  }}
+                  style={{ color: '#0f172a', textDecoration: 'none' }}
+                >
+                  {p.title}
+                </a>
+              </h3>
+              {p.lead_in && (
+                <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.96rem', lineHeight: 1.5 }}>{p.lead_in}</p>
+              )}
+              <RichTextContent text={p.body} />
+              <div
+                className="between"
+                style={{ marginTop: '.85rem', paddingTop: '.6rem', borderTop: '1px solid #e2e8f0', gap: '.5rem' }}
+              >
+                <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {Array.isArray(p.tags) && p.tags.map((t) => (
+                    <span key={t} className="badge draft" style={{ fontSize: '.74rem' }}>#{t}</span>
+                  ))}
+                  {p.effective_comment_policy !== 'disabled' && (
+                    <span className="muted" style={{ fontSize: '.82rem' }}>
+                      {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
+                    </span>
+                  )}
+                </div>
+                <button type="button" className="btn sm" onClick={() => onOpenPost(p.slug)}>
+                  Open Post &amp; Comments →
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '.75rem' }}>
+          {posts.map((p) => (
+            <div
+              key={p.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => onOpenPost(p.slug)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onOpenPost(p.slug);
+                }
+              }}
+              style={{
+                border: '1px solid #e2e8f0',
+                borderRadius: 8,
+                padding: '.75rem .9rem',
+                background: '#f8fafc',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '.45rem',
+              }}
+            >
+              <div>
+                {p.has_image && (
+                  <img
+                    src={`${p.image_url}?v=${p.updated_at || ''}`}
+                    alt={p.title}
+                    style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 6, marginBottom: '.55rem' }}
+                  />
+                )}
+                <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginBottom: '.3rem' }}>
+                  <span className="badge draft">{p.category_name}</span>
+                  <span className="muted" style={{ fontSize: '.78rem' }}>{formatDate(p.publish_at)}</span>
+                </div>
+                <div style={{ fontWeight: 600, fontSize: '.98rem', color: '#0f172a', marginBottom: '.25rem' }}>{p.title}</div>
+                {p.lead_in && (
+                  <div className="muted" style={{ fontSize: '.84rem', lineHeight: 1.4 }}>{p.lead_in}</div>
+                )}
+              </div>
+              <div style={{ fontSize: '.84rem', fontWeight: 600, color: 'var(--cd-primary)' }}>Read Article →</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+

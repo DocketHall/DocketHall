@@ -1,0 +1,432 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Administrative Complaints module (City Code Section 618): intake, private complainant
+data protection (MN Stat. 13.44), public complaint log book, investigation reports,
+Notice of Violation (<=60-day deadline), Council referral, and final resolution.
+"""
+import hashlib
+import secrets
+from datetime import date
+
+from fastapi import HTTPException, Request
+from psycopg import sql
+from pydantic import BaseModel
+
+from ..db import pool
+from ..integrations import send_notification_email
+
+
+from .schema import (
+    VALID_CHANNELS,
+)
+
+def _iso(v) -> str:
+    return v.isoformat() if v else ""
+
+
+def _fetch_docs(conn, complaint_id: int, include_confidential: bool) -> list[dict]:
+    sql = """
+        SELECT id, complaint_id, doc_category, is_confidential, title, filename,
+               content_type, size_bytes, uploaded_by, created_at
+        FROM complaint_documents
+        WHERE complaint_id = %s
+    """
+    if not include_confidential:
+        sql += " AND is_confidential = FALSE"
+    sql += " ORDER BY id ASC"
+    rows = conn.execute(sql, (complaint_id,)).fetchall()
+    return [
+        {
+            "id": r[0],
+            "complaint_id": r[1],
+            "doc_category": r[2],
+            "is_confidential": r[3],
+            "title": r[4],
+            "filename": r[5],
+            "content_type": r[6],
+            "size_bytes": r[7],
+            "uploaded_by": r[8] if include_confidential else "",
+            "created_at": _iso(r[9]),
+        }
+        for r in rows
+    ]
+
+
+def _fetch_activity(conn, complaint_id: int, include_internal: bool) -> list[dict]:
+    sql = """
+        SELECT id, complaint_id, action, actor_username, is_internal, note, created_at
+        FROM complaint_activity_log
+        WHERE complaint_id = %s
+    """
+    if not include_internal:
+        sql += " AND is_internal = FALSE"
+    sql += " ORDER BY id DESC"
+    rows = conn.execute(sql, (complaint_id,)).fetchall()
+    return [
+        {
+            "id": r[0],
+            "complaint_id": r[1],
+            "action": r[2],
+            "actor_username": r[3] if include_internal else "",
+            "is_internal": r[4],
+            "note": r[5],
+            "created_at": _iso(r[6]),
+        }
+        for r in rows
+    ]
+
+
+def _fetch_messages(conn, complaint_id: int, include_internal: bool, include_sender: bool = True) -> list[dict]:
+    sql = """
+        SELECT id, complaint_id, sender_username, sender_role, is_internal, body, created_at
+        FROM complaint_messages
+        WHERE complaint_id = %s
+    """
+    if not include_internal:
+        sql += " AND is_internal = FALSE"
+    sql += " ORDER BY id ASC"
+    rows = conn.execute(sql, (complaint_id,)).fetchall()
+    return [
+        {
+            "id": r[0],
+            "complaint_id": r[1],
+            "sender_username": r[2] if include_sender else ("City Staff" if r[3] != "applicant" else "Resident"),
+            "sender_role": r[3],
+            "is_internal": bool(r[4]),
+            "body": r[5],
+            "created_at": _iso(r[6]),
+        }
+        for r in rows
+    ]
+
+
+def _fetch_reinspections(conn, complaint_id: int) -> list[dict]:
+    rows = conn.execute(
+        "SELECT id, complaint_id, inspect_date, inspector, outcome, notes, created_at "
+        "FROM complaint_reinspections WHERE complaint_id = %s ORDER BY id DESC",
+        (complaint_id,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "complaint_id": r[1],
+            "inspect_date": r[2],
+            "inspector": r[3],
+            "outcome": r[4],
+            "notes": r[5],
+            "created_at": _iso(r[6]),
+        }
+        for r in rows
+    ]
+
+
+def _fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None:
+    if not code_section_id:
+        return None
+    try:
+        row = conn.execute(
+            "SELECT s.id, s.section_number, s.title, s.summary, c.chapter_number, c.title "
+            "FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+            "WHERE s.id = %s",
+            (code_section_id,),
+        ).fetchone()
+    except Exception:
+        return None
+    if not row:
+        return None
+    return {
+        "id": row[0],
+        "section_number": row[1],
+        "title": row[2],
+        "summary": row[3] or "",
+        "chapter_number": row[4],
+        "chapter_title": row[5],
+    }
+
+
+_SELECT_COLS = """
+    id, complaint_number, intake_channel, is_anonymous, is_real_property_complaint,
+    complainant_user_id, complainant_username, complainant_name, complainant_email,
+    complainant_phone, complainant_address,
+    subject_property_address, subject_person_name, ordinance_section,
+    conduct_description, date_observed,
+    status, assigned_to, assisting_agency, investigation_report, internal_notes,
+    nov_issued_at, nov_issuing_official, nov_violation_datetime,
+    nov_required_action, nov_compliance_deadline, hearing_requested_at,
+    council_meeting_date, final_resolution, resolved_at,
+    created_at, updated_at,
+    code_section_id, enforcement_stage, reinspection_date, citation_amount, citation_issued_at
+"""
+
+
+def _serialize_public(
+    row,
+    docs: list[dict] | None = None,
+    activity: list[dict] | None = None,
+    messages: list[dict] | None = None,
+    reinspections: list[dict] | None = None,
+    linked_code_section: dict | None = None,
+) -> dict:
+    """Public Complaint Log Book representation (Section 618.025 & MN Stat. 13.44).
+    Complainant identity, contact info, and internal staff notes are strictly omitted.
+    """
+    return {
+        "id": row[0],
+        "complaint_number": row[1],
+        "intake_channel": row[2],
+        "is_anonymous": row[3],
+        "is_real_property_complaint": row[4],
+        "subject_property_address": row[11],
+        "subject_person_name": row[12],
+        "ordinance_section": row[13],
+        "conduct_description": row[14],
+        "date_observed": row[15],
+        "status": row[16],
+        "assisting_agency": row[18],
+        "investigation_report": row[19],
+        "nov_issued_at": _iso(row[21]),
+        "nov_issuing_official": row[22],
+        "nov_violation_datetime": row[23],
+        "nov_required_action": row[24],
+        "nov_compliance_deadline": row[25],
+        "hearing_requested_at": _iso(row[26]),
+        "council_meeting_date": row[27],
+        "final_resolution": row[28],
+        "resolved_at": _iso(row[29]),
+        "created_at": _iso(row[30]),
+        "updated_at": _iso(row[31]),
+        "code_section_id": row[32] if len(row) > 32 else None,
+        "enforcement_stage": (row[33] or "intake") if len(row) > 33 else "intake",
+        "reinspection_date": (row[34] or "") if len(row) > 34 else "",
+        "citation_amount": (row[35] or "") if len(row) > 35 else "",
+        "citation_issued_at": _iso(row[36]) if len(row) > 36 else "",
+        "linked_code_section": linked_code_section,
+        "reinspections": reinspections if reinspections is not None else [],
+        "documents": docs if docs is not None else [],
+        "activity": activity if activity is not None else [],
+        "messages": messages if messages is not None else [],
+    }
+
+
+def _serialize_private(
+    row,
+    docs: list[dict] | None = None,
+    activity: list[dict] | None = None,
+    messages: list[dict] | None = None,
+    include_internal: bool = True,
+    include_complainant_private: bool = True,
+    reinspections: list[dict] | None = None,
+    linked_code_section: dict | None = None,
+) -> dict:
+    """Representation for staff (with complainant private data gated on complaints.view_private)
+    or the complainant viewing their own filing.
+    """
+    base = _serialize_public(
+        row,
+        docs=docs,
+        activity=activity,
+        messages=messages,
+        reinspections=reinspections,
+        linked_code_section=linked_code_section,
+    )
+    base.update(
+        {
+            "complainant_user_id": row[5] if include_complainant_private else None,
+            "complainant_username": row[6] if include_complainant_private else "",
+            "complainant_name": row[7] if include_complainant_private else "",
+            "complainant_email": row[8] if include_complainant_private else "",
+            "complainant_phone": row[9] if include_complainant_private else "",
+            "complainant_address": row[10] if include_complainant_private else "",
+            "assigned_to": row[17],
+            "internal_notes": row[20] if include_internal else "",
+            "can_view_private": include_complainant_private,
+        }
+    )
+    return base
+
+
+class ComplaintCreateIn(BaseModel):
+    intake_channel: str = "written"
+    is_anonymous: bool = False
+    is_real_property_complaint: bool = True
+    complainant_name: str = ""
+    complainant_email: str = ""
+    complainant_phone: str = ""
+    complainant_address: str = ""
+    subject_property_address: str = ""
+    subject_person_name: str = ""
+    ordinance_section: str = ""
+    conduct_description: str
+    date_observed: str = ""
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class ComplaintPatchIn(BaseModel):
+    status: str | None = None
+    assigned_to: str | None = None
+    assisting_agency: str | None = None
+    investigation_report: str | None = None
+    internal_notes: str | None = None
+    ordinance_section: str | None = None
+    subject_property_address: str | None = None
+    subject_person_name: str | None = None
+    council_meeting_date: str | None = None
+    final_resolution: str | None = None
+    hearing_requested: bool | None = None
+    code_section_id: int | None = None
+    enforcement_stage: str | None = None
+    reinspection_date: str | None = None
+    citation_amount: str | None = None
+
+
+class ReinspectionIn(BaseModel):
+    inspect_date: str = ""
+    inspector: str = ""
+    outcome: str = "scheduled"
+    notes: str = ""
+    resolve_if_compliant: bool = False
+
+
+class NoticeOfViolationIn(BaseModel):
+    issuing_official: str
+    violation_datetime: str = ""
+    required_action: str
+    compliance_deadline: str  # YYYY-MM-DD, <= 60 days from today per Section 618.040
+
+
+class ComplaintMessageIn(BaseModel):
+    body: str
+    is_internal: bool = False
+
+
+def _create_complaint_row(
+    body: ComplaintCreateIn,
+    user: dict | None,
+    allow_staff_channel: bool,
+    request: Request | None = None,
+) -> dict:
+    conduct = body.conduct_description.strip()
+    if not conduct:
+        raise HTTPException(status_code=400, detail="Conduct description is required")
+
+    channel = (body.intake_channel or "written").strip().lower()
+    if channel not in VALID_CHANNELS:
+        channel = "written"
+    if not allow_staff_channel and channel == "oral":
+        channel = "written"
+
+    is_anon = bool(body.is_anonymous) or channel == "anonymous"
+    cname = "" if is_anon else body.complainant_name.strip()
+    cemail = "" if is_anon else body.complainant_email.strip()
+    cphone = "" if is_anon else body.complainant_phone.strip()
+    caddr = "" if is_anon else body.complainant_address.strip()
+
+    staff_on_behalf = (
+        allow_staff_channel
+        and (
+            channel == "oral"
+            or (bool(cname) and user is not None and cname.lower() != user["username"].lower())
+        )
+    )
+    if is_anon or staff_on_behalf or not user:
+        uid = None
+        uname = ""
+    else:
+        uid = user["id"]
+        uname = user["username"]
+
+    year = date.today().year
+    temp_cnum = f"CMP-{year}-{secrets.token_hex(6)}"
+
+    with pool.connection() as conn:
+        with conn.transaction():
+            inserted = conn.execute(
+                """
+                INSERT INTO complaints (
+                    complaint_number, intake_channel, is_anonymous, is_real_property_complaint,
+                    complainant_user_id, complainant_username,
+                    complainant_name, complainant_email, complainant_phone, complainant_address,
+                    subject_property_address, subject_person_name, ordinance_section,
+                    conduct_description, date_observed, latitude, longitude
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (
+                    temp_cnum,
+                    "anonymous" if is_anon else channel,
+                    is_anon,
+                    body.is_real_property_complaint,
+                    uid,
+                    uname,
+                    cname,
+                    cemail,
+                    cphone,
+                    caddr,
+                    body.subject_property_address.strip(),
+                    body.subject_person_name.strip(),
+                    body.ordinance_section.strip(),
+                    conduct,
+                    body.date_observed.strip(),
+                    body.latitude,
+                    body.longitude,
+                ),
+            ).fetchone()
+            cid = inserted[0]
+            cnum = f"CMP-{year}-{cid:04d}"
+            row = conn.execute(
+                sql.SQL("UPDATE complaints SET complaint_number = %s WHERE id = %s RETURNING {}").format(
+                    sql.SQL(_SELECT_COLS)
+                ),
+                (cnum, cid),
+            ).fetchone()
+            actor = "anonymous" if is_anon else (user["username"] if user else "public")
+            conn.execute(
+                """
+                INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
+                VALUES (%s, 'submitted', %s, FALSE, %s)
+                """,
+                (
+                    cid,
+                    actor,
+                    f"Complaint {cnum} filed ({'anonymous' if is_anon else channel}). No filing fee.",
+                ),
+            )
+            docs = _fetch_docs(conn, cid, include_confidential=True)
+            act = _fetch_activity(conn, cid, include_internal=False)
+    send_notification_email(
+        "complaints_submitted",
+        f"[DocketHall] New Complaint {cnum}",
+        f"Complaint {cnum} ({'anonymous' if is_anon else channel}) was filed"
+        + (f" regarding {body.subject_property_address.strip()}" if body.subject_property_address.strip() else "")
+        + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
+        link_path=f"/app#complaints-manage/{cid}",
+        request=request,
+    )
+    out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
+    if out.get("complainant_user_id") is None:
+        out["upload_token"] = _complaint_upload_token(cid, out["complaint_number"])
+    return out
+
+
+def _complaint_upload_token(complaint_id: int, complaint_number: str) -> str:
+    import hmac
+    from ..auth import _platform_signing_key
+    msg = f"complaint-upload:{complaint_id}:{complaint_number}".encode("utf-8")
+    return hmac.new(_platform_signing_key(), msg, hashlib.sha256).hexdigest()
+
+

@@ -15,68 +15,30 @@
 
 """Staff agenda management and supporting document object storage."""
 """Agenda preferences, branding, logos, and templates routes."""
-import calendar
-import hashlib
 import io
 import json
-import os
-import re
 import uuid
-from datetime import date
-from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import Response
 from PIL import Image as PILImage
-from pydantic import BaseModel, Field
 
-from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf, render_legislative_document_pdf, render_single_document_pdf
-from ..audit import record_audit
-from ..auth import current_user, has_permission, is_demo_mode, is_managed_hosting
+from ..auth import is_demo_mode, is_managed_hosting
 from ..db import pool
-from ..integrations import send_direct_email, send_notification_email
-from ..pdf_check import check_pdf_compliance
-from ..registry import require_public_card_enabled
-from ..subscriptions import notify_topic_subscribers
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
-    ALLOWED_DOCS,
-    COUNCIL_ACCESS_ROLES,
-    CopySource,
-    DEFAULT_BODIES,
-    DEFAULT_CATEGORIES,
-    DEFAULT_SECTIONS,
-    MAX_DOC_BYTES,
     MAX_LOGO_BYTES,
-    STAFF_ROLES,
-    _SAFE_NAME_RE,
-    _TEXT_EXTS,
-    _ZIP_EXTS,
     _bucket,
-    _extract_pdf_text,
     _read_upload_limited,
     _remove_storage_objects,
     _storage,
 )
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
-    _add_months,
-    _advance_due_date,
-    _doc_type_label,
-    _is_agenda_staff,
-    _is_council_finalized,
-    _load_agenda,
     _load_preferences,
-    _log_agenda_event,
-    _renumber_docs,
-    _renumber_items,
-    _require_agenda_not_finalized,
-    _touch_agenda,
-    _validate_doc,
     _validate_hex_color,
-    _validate_media,
 )
 
 router = APIRouter()

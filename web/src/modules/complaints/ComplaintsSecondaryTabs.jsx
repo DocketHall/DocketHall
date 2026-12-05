@@ -1,0 +1,228 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React from 'react';
+import { api } from '../../core/api.js';
+import { ORDINANCE_PRESETS } from './constants.jsx';
+
+export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
+  return (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Public Works &amp; 311 Work Orders ({woList.length})</h3>
+          {!woList.length ? (
+            <p className="muted" style={{ margin: 0 }}>No Public Works work orders yet.</p>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                  <th style={{ padding: 6 }}>WO #</th>
+                  <th style={{ padding: 6 }}>Category &amp; Asset</th>
+                  <th style={{ padding: 6 }}>Location &amp; Description</th>
+                  <th style={{ padding: 6 }}>Crew</th>
+                  <th style={{ padding: 6 }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {woList.map((wo) => (
+                  <tr key={wo.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                    <td style={{ padding: 6 }}><strong>{wo.work_order_number}</strong><div className="muted" style={{ fontSize: 11 }}>{wo.priority}</div></td>
+                    <td style={{ padding: 6 }}>{wo.category}{wo.asset_id && <div className="muted" style={{ fontSize: 11 }}>Asset: {wo.asset_id}</div>}</td>
+                    <td style={{ padding: 6 }}><strong>{wo.location || '—'}</strong><div className="muted" style={{ fontSize: 11 }}>{wo.description}</div></td>
+                    <td style={{ padding: 6 }}>{wo.assigned_crew || 'Unassigned'}</td>
+                    <td style={{ padding: 6 }}>
+                      <select
+                        className="input"
+                        style={{ width: 'auto' }}
+                        value={wo.status}
+                        onChange={async (e) => {
+                          const updated = await api(`/api/complaints/work-orders/${wo.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: e.target.value }),
+                          });
+                          setWoList((prev) => prev.map((x) => (x.id === wo.id ? updated : x)));
+                          showToast('Work order updated', 'ok');
+                        }}
+                      >
+                        <option value="open">Open</option>
+                        <option value="assigned">Assigned</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                      <div className="actions" style={{ marginTop: 4 }}>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => setEditingWo({
+                            id: wo.id,
+                            work_order_number: wo.work_order_number,
+                            assigned_crew: wo.assigned_crew || '',
+                            priority: wo.priority || 'normal',
+                            asset_id: wo.asset_id || '',
+                            estimated_cost: wo.estimated_cost || '',
+                            completion_notes: wo.completion_notes || '',
+                          })}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm danger"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete work order ${wo.work_order_number}?`)) return;
+                            await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
+                            setWoList((prev) => prev.filter((x) => x.id !== wo.id));
+                            showToast('Work order deleted', 'ok');
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+  );
+}
+
+export function ReinspectionQueueTab({ reinspQueue, items, openCase, setTab }) {
+  return (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Reinspection &amp; NOV Compliance Queue</h3>
+          {reinspQueue.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>No open cases with scheduled reinspections or NOV deadlines.</p>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                  <th style={{ padding: '6px' }}>Case #</th>
+                  <th style={{ padding: '6px' }}>Property</th>
+                  <th style={{ padding: '6px' }}>Stage</th>
+                  <th style={{ padding: '6px' }}>Reinspection</th>
+                  <th style={{ padding: '6px' }}>NOV Deadline</th>
+                  <th style={{ padding: '6px' }}>Open</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reinspQueue.map((rq) => (
+                  <tr key={rq.id} style={{ borderBottom: '1px solid #f3f4f6', background: rq.is_overdue ? '#fef2f2' : 'transparent' }}>
+                    <td style={{ padding: '6px' }}>
+                      <strong>{rq.complaint_number}</strong>
+                      {rq.is_overdue && <span className="badge disabled" style={{ marginLeft: 6 }}>Overdue</span>}
+                    </td>
+                    <td style={{ padding: '6px' }}>{rq.subject_property_address || '—'}</td>
+                    <td style={{ padding: '6px' }}><span className="badge draft">{rq.enforcement_stage.replace('_', ' ')}</span></td>
+                    <td style={{ padding: '6px' }}>{rq.reinspection_date || '—'}</td>
+                    <td style={{ padding: '6px' }}>{rq.nov_compliance_deadline || '—'}</td>
+                    <td style={{ padding: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => {
+                          const match = items.find((x) => x.id === rq.id);
+                          if (match) {
+                            openCase(match);
+                            setTab('queue');
+                          }
+                        }}
+                      >
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+  );
+}
+
+export function OralIntakeTab({ oralForm, setOralForm, handleLogOral }) {
+  return (
+        <form className="card" onSubmit={handleLogOral} style={{ display: 'grid', gap: 10 }}>
+          <h3 style={{ margin: 0 }}>Log Oral, Anonymous, or Written Complaint</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+            <label>
+              <div className="muted" style={{ fontSize: 12 }}>Intake Channel</div>
+              <select
+                className="input"
+                value={oralForm.intake_channel}
+                onChange={(e) => setOralForm({ ...oralForm, intake_channel: e.target.value })}
+              >
+                <option value="oral">Oral (Phone / In-Person)</option>
+                <option value="written">Written</option>
+                <option value="anonymous">Anonymous</option>
+              </select>
+            </label>
+            <label>
+              <div className="muted" style={{ fontSize: 12 }}>Complainant Name (Confidential)</div>
+              <input
+                className="input"
+                value={oralForm.complainant_name}
+                onChange={(e) => setOralForm({ ...oralForm, complainant_name: e.target.value })}
+              />
+            </label>
+            <label>
+              <div className="muted" style={{ fontSize: 12 }}>Complainant Phone (Confidential)</div>
+              <input
+                className="input"
+                value={oralForm.complainant_phone}
+                onChange={(e) => setOralForm({ ...oralForm, complainant_phone: e.target.value })}
+              />
+            </label>
+            <label>
+              <div className="muted" style={{ fontSize: 12 }}>Property / Location</div>
+              <input
+                className="input"
+                value={oralForm.subject_property_address}
+                onChange={(e) => setOralForm({ ...oralForm, subject_property_address: e.target.value })}
+              />
+            </label>
+            <label>
+              <div className="muted" style={{ fontSize: 12 }}>Ordinance Section</div>
+              <input
+                className="input"
+                list="staff-ordinance-presets"
+                value={oralForm.ordinance_section}
+                onChange={(e) => setOralForm({ ...oralForm, ordinance_section: e.target.value })}
+              />
+              <datalist id="staff-ordinance-presets">
+                {ORDINANCE_PRESETS.map((o) => <option key={o} value={o} />)}
+              </datalist>
+            </label>
+          </div>
+          <label>
+            <div className="muted" style={{ fontSize: 12 }}>Conduct Description *</div>
+            <textarea
+              className="input"
+              rows={3}
+              required
+              value={oralForm.conduct_description}
+              onChange={(e) => setOralForm({ ...oralForm, conduct_description: e.target.value })}
+            />
+          </label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="submit" className="btn primary">Save Complaint</button>
+          </div>
+        </form>
+  );
+}

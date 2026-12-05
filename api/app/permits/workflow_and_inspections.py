@@ -1,0 +1,549 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
+"""Core permit catalog, application, review, workflow, inspection, and message routes."""
+from datetime import datetime, timezone
+import json
+import logging
+import os
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from psycopg import sql
+from pydantic import BaseModel
+
+from ..auth import has_permission, require_permission
+from ..db import pool
+from ..integrations import send_direct_email, send_notification_email
+from .models import *  # noqa: F401,F403
+from .models import (
+    _clean_checklist,
+    _default_checklist_for,
+)
+from .schema import (
+    INSPECTION_RESULTS,
+    WORKFLOW_STATUSES,
+)
+
+MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+logger = logging.getLogger(__name__)
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+from .helpers import *  # noqa: F401,F403
+from .helpers import (
+    _check_permit_access,
+    _get_permit_or_404,
+    _load_settings,
+    _notify_permit_staff,
+    _resolve_applicant_email,
+)
+
+from .routes import build_external_payment_url
+
+router = APIRouter()
+
+
+
+class PermitWatchersIn(BaseModel):
+    user_ids: list[int] = []
+
+
+@router.put("/{permit_id}/watchers")
+def update_permit_watchers(
+    permit_id: int,
+    body: PermitWatchersIn,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    clean_ids = sorted({int(uid) for uid in body.user_ids})
+    with pool.connection() as conn:
+        _get_permit_or_404(conn, permit_id)
+        with conn.transaction():
+            conn.execute("DELETE FROM permit_watchers WHERE permit_id = %s", (permit_id,))
+            if clean_ids:
+                valid_rows = conn.execute(
+                    "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE",
+                    (clean_ids,),
+                ).fetchall()
+                for (uid,) in valid_rows:
+                    conn.execute(
+                        "INSERT INTO permit_watchers (permit_id, user_id, added_by) "
+                        "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                        (permit_id, uid, user["username"]),
+                    )
+        return _get_permit_or_404(conn, permit_id, include_internal=True)
+
+
+# ------------------------------------------------------------------ workflow steps
+@router.post("/{permit_id}/workflow", status_code=201)
+def add_workflow_step(
+    permit_id: int,
+    body: WorkflowStepIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    if body.status not in WORKFLOW_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid workflow status")
+    if not body.step_name.strip():
+        raise HTTPException(status_code=400, detail="Step name is required")
+    with pool.connection() as conn, conn.transaction():
+        _get_permit_or_404(conn, permit_id)
+        done_at = sql.SQL("now()") if body.status in ("approved", "na") else sql.SQL("NULL")
+        conn.execute(
+            sql.SQL(
+                "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status, notes, completed_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, {})"
+            ).format(done_at),
+            (permit_id, body.step_name.strip(), body.department.strip(), body.assigned_to.strip(), body.status, body.notes.strip()),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Workflow Step Added', %s, %s)",
+            (permit_id, user["username"], body.step_name.strip()),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Workflow Step Added",
+        f"Step: {body.step_name.strip()} ({body.status})",
+        user["username"],
+        request=request,
+    )
+    return updated
+
+
+@router.patch("/{permit_id}/workflow/{step_id}")
+def update_workflow_step(
+    permit_id: int,
+    step_id: int,
+    body: WorkflowStepPatch,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    if body.status is not None and body.status not in WORKFLOW_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid workflow status")
+    with pool.connection() as conn:
+        comp_clause = sql.SQL("")
+        if body.status in ("approved", "na"):
+            comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
+        elif body.status in ("pending", "in_progress", "revisions_required"):
+            comp_clause = sql.SQL(", completed_at = NULL")
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE permit_workflow_steps SET "
+                "status = COALESCE(%s, status), "
+                "assigned_to = COALESCE(%s, assigned_to), "
+                "notes = COALESCE(%s, notes){} "
+                "WHERE id = %s AND permit_id = %s RETURNING step_name, status"
+            ).format(comp_clause),
+            (
+                body.status,
+                body.assigned_to.strip() if body.assigned_to is not None else None,
+                body.notes.strip() if body.notes is not None else None,
+                step_id,
+                permit_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Workflow step not found")
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Workflow Updated', %s, %s)",
+            (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Workflow Step Updated",
+        f"Step: {row[0]} -> {row[1]}",
+        user["username"],
+        request=request,
+    )
+    return updated
+
+
+@router.delete("/{permit_id}/workflow/{step_id}")
+def delete_workflow_step(
+    permit_id: int,
+    step_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s RETURNING step_name",
+            (step_id, permit_id),
+        ).fetchone()
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    if row:
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Workflow Step Removed",
+            f"Step: {row[0]}",
+            user["username"],
+            request=request,
+        )
+    return updated
+
+
+# ------------------------------------------------------------------ inspections
+@router.get("/inspections/queue")
+def list_inspection_queue(
+    result: str = "scheduled",
+    inspector: str = "",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    res_filter = result.strip().lower()
+    insp_filter = f"%{inspector.strip()}%"
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT i.id, i.permit_id, p.permit_number, p.property_address, p.permit_type_name, "
+            "       i.inspection_type, i.scheduled_date, i.requested_window, i.inspector, "
+            "       i.result, i.notes, i.checklist, i.signature_data, i.signed_by, i.completed_at, i.created_at "
+            "FROM permit_inspections i "
+            "JOIN permits p ON p.id = i.permit_id "
+            "WHERE (%s = '' OR i.result = %s) "
+            "AND (%s = '%%' OR i.inspector ILIKE %s) "
+            "ORDER BY CASE WHEN i.scheduled_date = '' THEN 1 ELSE 0 END, i.scheduled_date ASC, i.id ASC",
+            (res_filter, res_filter, insp_filter, insp_filter),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "permit_id": r[1],
+            "permit_number": r[2],
+            "property_address": r[3],
+            "permit_type_name": r[4],
+            "inspection_type": r[5],
+            "scheduled_date": r[6],
+            "requested_window": r[7] or "",
+            "inspector": r[8],
+            "result": r[9],
+            "notes": r[10],
+            "checklist": r[11] if isinstance(r[11], list) else [],
+            "signature_data": r[12] or "",
+            "signed_by": r[13] or "",
+            "completed_at": r[14].isoformat() if r[14] else None,
+            "created_at": r[15].isoformat() if r[15] else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/{permit_id}/inspections", status_code=201)
+def add_inspection(
+    permit_id: int,
+    body: InspectionIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    if not body.inspection_type.strip():
+        raise HTTPException(status_code=400, detail="Inspection type is required")
+    is_mgr = has_permission(user, "permits.manage")
+    result = body.result if (is_mgr and body.result in INSPECTION_RESULTS) else "scheduled"
+    checklist = _clean_checklist(body.checklist)
+    if not checklist:
+        checklist = _default_checklist_for(body.inspection_type)
+    with pool.connection() as conn, conn.transaction():
+        permit = _get_permit_or_404(conn, permit_id)
+        _check_permit_access(permit, user)
+        if not is_mgr and permit["status"] not in ("approved", "issued"):
+            raise HTTPException(
+                status_code=400,
+                detail="Self-service inspection scheduling is available once a permit is Approved or Issued.",
+            )
+        applicant_email = _resolve_applicant_email(conn, permit)
+        comp_val = sql.SQL("now()") if result in ("passed", "failed", "partial") else sql.SQL("NULL")
+        conn.execute(
+            sql.SQL(
+                "INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, completed_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, {})"
+            ).format(comp_val),
+            (
+                permit_id,
+                body.inspection_type.strip(),
+                body.scheduled_date.strip(),
+                body.requested_window.strip(),
+                body.inspector.strip() if is_mgr else "",
+                result,
+                body.notes.strip(),
+                json.dumps(checklist),
+            ),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, %s, %s, %s)",
+            (permit_id, "Inspection Scheduled" if result == "scheduled" else f"Inspection {result}", user["username"], body.inspection_type.strip()),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}",
+        f"Type: {body.inspection_type.strip()}" + (f" ({body.scheduled_date.strip()})" if body.scheduled_date.strip() else ""),
+        user["username"],
+        request=request,
+    )
+    if is_mgr and applicant_email:
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
+            f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']}) is {result}"
+            + (f" for {body.scheduled_date.strip()}" if body.scheduled_date.strip() else "")
+            + ".",
+            link_path="/app#my-permits",
+            request=request,
+        )
+    return updated
+
+
+@router.patch("/{permit_id}/inspections/{insp_id}")
+def update_inspection(
+    permit_id: int,
+    insp_id: int,
+    body: InspectionPatch,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    if body.result is not None and body.result not in INSPECTION_RESULTS:
+        raise HTTPException(status_code=400, detail="Invalid inspection result")
+    checklist_json = json.dumps(_clean_checklist(body.checklist)) if body.checklist is not None else None
+    with pool.connection() as conn:
+        permit = _get_permit_or_404(conn, permit_id)
+        applicant_email = _resolve_applicant_email(conn, permit)
+        comp_clause = sql.SQL("")
+        if body.result in ("passed", "failed", "partial"):
+            comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
+        elif body.result in ("scheduled", "cancelled"):
+            comp_clause = sql.SQL(", completed_at = NULL")
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE permit_inspections SET "
+                "scheduled_date = COALESCE(%s, scheduled_date), "
+                "requested_window = COALESCE(%s, requested_window), "
+                "inspector = COALESCE(%s, inspector), "
+                "result = COALESCE(%s, result), "
+                "notes = COALESCE(%s, notes), "
+                "checklist = COALESCE(%s::jsonb, checklist), "
+                "signature_data = COALESCE(%s, signature_data), "
+                "signed_by = COALESCE(%s, signed_by){} "
+                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result"
+            ).format(comp_clause),
+            (
+                body.scheduled_date.strip() if body.scheduled_date is not None else None,
+                body.requested_window.strip() if body.requested_window is not None else None,
+                body.inspector.strip() if body.inspector is not None else None,
+                body.result,
+                body.notes.strip() if body.notes is not None else None,
+                checklist_json,
+                body.signature_data if body.signature_data is not None else None,
+                body.signed_by.strip() if body.signed_by is not None else None,
+                insp_id,
+                permit_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Inspection not found")
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Inspection Updated', %s, %s)",
+            (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        f"Inspection Updated ({row[1].title()})",
+        f"Type: {row[0]} -> {row[1]}",
+        user["username"],
+        request=request,
+    )
+    if applicant_email:
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] Inspection Updated ({row[1].title()}) — Permit {permit['permit_number']}",
+            f"Inspection '{row[0]}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row[1]}'.",
+            link_path="/app#my-permits",
+            request=request,
+        )
+    return updated
+
+
+@router.delete("/{permit_id}/inspections/{insp_id}")
+def delete_inspection(
+    permit_id: int,
+    insp_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",
+            (insp_id, permit_id),
+        ).fetchone()
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    if row:
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Inspection Removed",
+            f"Type: {row[0]}",
+            user["username"],
+            request=request,
+        )
+    return updated
+
+
+# ------------------------------------------------------------------ messages
+@router.post("/{permit_id}/messages", status_code=201)
+def post_permit_message(
+    permit_id: int,
+    body: PermitMessageIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    text = body.body.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Message text is required")
+    is_mgr = has_permission(user, "permits.manage")
+    internal = bool(body.is_internal and is_mgr)
+    with pool.connection() as conn, conn.transaction():
+        permit = _get_permit_or_404(conn, permit_id)
+        _check_permit_access(permit, user)
+        applicant_email = _resolve_applicant_email(conn, permit)
+        conn.execute(
+            "INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (permit_id, user["username"], user["role"], internal, text),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, %s, %s, %s)",
+            (permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120]),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Internal Note Added" if internal else "New Permit Message",
+        text[:300],
+        user["username"],
+        request=request,
+    )
+    if is_mgr and not internal and applicant_email and user["id"] != permit.get("applicant_user_id"):
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] New Message on Permit {permit['permit_number']}",
+            f"{user['username']} sent a message regarding permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
+            link_path="/app#my-permits",
+            request=request,
+        )
+    return updated
+
+
+@router.post("/{permit_id}/renew", status_code=201)
+def renew_permit(
+    permit_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    """Clone an existing permit or annual license into a fresh renewal application."""
+    with pool.connection() as conn:
+        src = _get_permit_or_404(conn, permit_id)
+        _check_permit_access(src, user)
+        fee_val = src["fee_amount"]
+        if src.get("permit_use_id"):
+            u_row = conn.execute(
+                "SELECT fee_amount FROM permit_uses WHERE id = %s",
+                (src["permit_use_id"],),
+            ).fetchone()
+            if u_row and u_row[0]:
+                fee_val = u_row[0]
+
+        year = datetime.now(timezone.utc).year
+        temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
+        row = conn.execute(
+            "INSERT INTO permits "
+            "(permit_number, applicant_user_id, applicant_username, "
+            " permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
+            " applicant_name, applicant_email, applicant_phone, "
+            " property_address, building_name, suite_name, parcel_id, owner_name, "
+            " contractor_name, contractor_license, project_description, estimated_value, "
+            " accepted_terms, status, fee_amount, permit_kind, renewed_from_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'submitted', %s, %s, %s) "
+            "RETURNING id",
+            (
+                temp_num,
+                src["applicant_user_id"] or user["id"],
+                src["applicant_username"] or user["username"],
+                src["permit_type_id"],
+                src["permit_use_id"],
+                src["permit_type_name"],
+                src["permit_use_name"],
+                src["applicant_name"],
+                src["applicant_email"],
+                src["applicant_phone"],
+                src["property_address"],
+                src["building_name"],
+                src["suite_name"],
+                src["parcel_id"],
+                src["owner_name"],
+                src["contractor_name"],
+                src["contractor_license"],
+                src["project_description"],
+                src["estimated_value"],
+                fee_val or "",
+                src.get("permit_kind") or "construction",
+                permit_id,
+            ),
+        ).fetchone()
+        new_id = row[0]
+        final_num = f"PRM-{year}-{new_id:04d}"
+        conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (final_num, new_id))
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Renewal Submitted', %s, %s)",
+            (new_id, user["username"], f"Renewed from {src['permit_number']}"),
+        )
+        result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
+        applicant_email = _resolve_applicant_email(conn, result)
+        pay_url = build_external_payment_url(_load_settings(conn).get("payment_url", ""), result)
+    send_notification_email(
+        "permits_submitted",
+        f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
+        f"Renewal {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) was submitted by {user['username']}.",
+        link_path=f"/app#permits-review/{new_id}",
+        request=request,
+    )
+    if applicant_email:
+        email_body = (
+            f"Your renewal application {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) "
+            f"from {src['permit_number']} has been received and is now in 'submitted' status."
+        )
+        if pay_url:
+            email_body += f"\n\nPay online: {pay_url}"
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] Renewal Application Received: {final_num}",
+            email_body,
+            link_path="/app#my-permits",
+            request=request,
+        )
+    return result
+
+

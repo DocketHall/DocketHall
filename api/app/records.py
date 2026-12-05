@@ -25,6 +25,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
+from psycopg import sql
 from pydantic import BaseModel
 
 from .agendas import _bucket, _storage, _remove_storage_objects
@@ -209,7 +210,10 @@ def _hydrate_records(conn, rows: list[tuple]) -> list[dict]:
 
 
 def _get_record_or_404(conn, doc_id: int) -> dict:
-    row = conn.execute(f"SELECT {_COLS} FROM repository_documents WHERE id = %s", (doc_id,)).fetchone()
+    row = conn.execute(
+        sql.SQL("SELECT {} FROM repository_documents WHERE id = %s").format(sql.SQL(_COLS)),
+        (doc_id,),
+    ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Repository record not found")
     return _hydrate_records(conn, [row])[0]
@@ -233,7 +237,9 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
 def list_public_records(q: str = "", category: str = "", year: str = ""):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_COLS} FROM repository_documents WHERE is_public = TRUE ORDER BY effective_date DESC, id DESC"
+            sql.SQL(
+                "SELECT {} FROM repository_documents WHERE is_public = TRUE ORDER BY effective_date DESC, id DESC"
+            ).format(sql.SQL(_COLS))
         ).fetchall()
         items = _hydrate_records(conn, rows)
     today = date.today()
@@ -347,17 +353,20 @@ def submit_public_foia_request(body: FoiaRequestIn):
     due = (date.today() + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
     tmp = f"PRR-{yr}-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn:
-        row = conn.execute(
-            "INSERT INTO public_records_requests "
-            "(request_number, requester_name, requester_email, requester_phone, subject, description, department, due_date) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
-        ).fetchone()
-        final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(3).upper()}"
-        full = conn.execute(
-            f"UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {_FOIA_COLS}",
-            (final_num, row[0]),
-        ).fetchone()
+        with conn.transaction():
+            row = conn.execute(
+                "INSERT INTO public_records_requests "
+                "(request_number, requester_name, requester_email, requester_phone, subject, description, department, due_date) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
+            ).fetchone()
+            final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(3).upper()}"
+            full = conn.execute(
+                sql.SQL("UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {}").format(
+                    sql.SQL(_FOIA_COLS)
+                ),
+                (final_num, row[0]),
+            ).fetchone()
     try:
         from .integrations import send_notification_email
         send_notification_email(
@@ -427,9 +436,11 @@ async def upload_foia_fulfillment_file(
     _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=file.content_type or "application/octet-stream")
     with pool.connection() as conn:
         row = conn.execute(
-            f"UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
-            f"status = CASE WHEN status IN ('submitted','in_review') THEN 'ready' ELSE status END, updated_at = now() "
-            f"WHERE id = %s RETURNING {_FOIA_COLS}",
+            sql.SQL(
+                "UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
+                "status = CASE WHEN status IN ('submitted','in_review') THEN 'ready' ELSE status END, updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_FOIA_COLS)),
             (obj_key, orig_name, req_id),
         ).fetchone()
         if not row:
@@ -481,10 +492,12 @@ def list_foia_requests(
     ql = f"%{q.strip()}%"
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_FOIA_COLS} FROM public_records_requests "
-            "WHERE (%s = '' OR status = %s) "
-            "AND (%s = '%%' OR request_number ILIKE %s OR subject ILIKE %s OR requester_name ILIKE %s) "
-            "ORDER BY id DESC",
+            sql.SQL(
+                "SELECT {} FROM public_records_requests "
+                "WHERE (%s = '' OR status = %s) "
+                "AND (%s = '%%' OR request_number ILIKE %s OR subject ILIKE %s OR requester_name ILIKE %s) "
+                "ORDER BY id DESC"
+            ).format(sql.SQL(_FOIA_COLS)),
             (st, st, ql, ql, ql, ql),
         ).fetchall()
     return [_row_to_foia(r) for r in rows]
@@ -499,17 +512,19 @@ def update_foia_request(
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
-    ful_clause = ", fulfilled_at = COALESCE(fulfilled_at, now())" if norm_status == "fulfilled" else ""
+    ful_clause = sql.SQL(", fulfilled_at = COALESCE(fulfilled_at, now())") if norm_status == "fulfilled" else sql.SQL("")
     with pool.connection() as conn:
         row = conn.execute(
-            f"UPDATE public_records_requests SET "
-            f"status = COALESCE(%s, status), "
-            f"assigned_to = COALESCE(%s, assigned_to), "
-            f"due_date = COALESCE(%s, due_date), "
-            f"fee_estimate = COALESCE(%s, fee_estimate), "
-            f"response_notes = COALESCE(%s, response_notes), "
-            f"updated_at = now(){ful_clause} "
-            f"WHERE id = %s RETURNING {_FOIA_COLS}",
+            sql.SQL(
+                "UPDATE public_records_requests SET "
+                "status = COALESCE(%s, status), "
+                "assigned_to = COALESCE(%s, assigned_to), "
+                "due_date = COALESCE(%s, due_date), "
+                "fee_estimate = COALESCE(%s, fee_estimate), "
+                "response_notes = COALESCE(%s, response_notes), "
+                "updated_at = now(){} "
+                "WHERE id = %s RETURNING {}"
+            ).format(ful_clause, sql.SQL(_FOIA_COLS)),
             (
                 norm_status,
                 body.assigned_to.strip() if body.assigned_to is not None else None,
@@ -562,7 +577,9 @@ def list_records(
 ):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_COLS} FROM repository_documents ORDER BY updated_at DESC, id DESC"
+            sql.SQL("SELECT {} FROM repository_documents ORDER BY updated_at DESC, id DESC").format(
+                sql.SQL(_COLS)
+            )
         ).fetchall()
         items = _hydrate_records(conn, rows)
 

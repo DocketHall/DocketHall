@@ -1,0 +1,364 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Municipal Blog categories, rich-text posts, custom header text, RSS feeds, and resident comment moderation."""
+from __future__ import annotations
+
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response
+from psycopg import sql
+
+from ..agendas import _bucket
+from ..auth import current_user, has_permission
+from ..blog_utils import (
+    build_rss_xml,
+    detect_safe_image_type,
+    effective_comment_policy,
+    is_post_publicly_visible,
+    validate_comment_input,
+)
+from ..db import pool
+from ..registry import require_public_card_enabled
+from ..integrations import get_app_base_url, send_notification_email
+
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+_SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+from .helpers import *
+from .helpers import _CAT_COLS, _POST_COMMENT_COUNTS_JOIN, _POST_JOIN_COLS, _row_to_category, _row_to_post, _row_to_public_comment
+
+router = APIRouter()
+
+@router.get("/public", dependencies=[Depends(require_public_card_enabled("blog"))])
+def list_public_blog(
+    category: str = "",
+    tag: str = "",
+    q: str = "",
+    home_only: bool = False,
+    limit: int = 50,
+):
+    """Return public blog categories, published in-schedule posts, and available tags."""
+    safe_limit = max(1, min(int(limit or 50), 100))
+    cat_filter = category.strip().lower()
+    tag_filter = tag.strip().lower()
+    q_clean = q.strip()
+
+    with pool.connection() as conn:
+        cat_rows = conn.execute(
+            sql.SQL(
+                "SELECT {}, "
+                "(SELECT COUNT(*) FROM blog_posts bp "
+                " WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE "
+                " AND bp.publish_at <= now() AND (bp.expires_at IS NULL OR bp.expires_at >= CURRENT_DATE)) "
+                "FROM blog_categories WHERE is_public = TRUE "
+                "ORDER BY sort_order ASC, name ASC"
+            ).format(sql.SQL(_CAT_COLS))
+        ).fetchall()
+        categories = [_row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[15] or 0)) for r in cat_rows]
+
+        clauses = [
+            sql.SQL("c.is_public = TRUE"),
+            sql.SQL("p.is_published = TRUE"),
+            sql.SQL("p.publish_at <= now()"),
+            sql.SQL("(p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)"),
+        ]
+        params: list = []
+        if home_only:
+            clauses.append(sql.SQL("c.show_on_home = TRUE"))
+        if cat_filter:
+            clauses.append(sql.SQL("LOWER(c.slug) = %s"))
+            params.append(cat_filter)
+        if q_clean:
+            like = f"%{q_clean}%"
+            clauses.append(sql.SQL("(p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s)"))
+            params.extend([like, like, like, like])
+
+        where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
+        post_rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM blog_posts p "
+                "JOIN blog_categories c ON c.id = p.category_id "
+                "{} "
+                "{} "
+                "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT %s"
+            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN), where),
+            tuple(params + [safe_limit * 2 if tag_filter else safe_limit]),
+        ).fetchall()
+
+        tag_rows = conn.execute(
+            "SELECT p.tags FROM blog_posts p "
+            "JOIN blog_categories c ON c.id = p.category_id "
+            "WHERE c.is_public = TRUE AND p.is_published = TRUE "
+            "AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)"
+        ).fetchall()
+
+    posts = [_row_to_post(r) for r in post_rows]
+    if tag_filter:
+        posts = [
+            p for p in posts
+            if any(str(t).lower() == tag_filter for t in p["tags"])
+        ][:safe_limit]
+
+    all_tags_map: dict[str, str] = {}
+    for (tlist,) in tag_rows:
+        if isinstance(tlist, list):
+            for t in tlist:
+                s = str(t or "").strip()
+                if s and s.lower() not in all_tags_map:
+                    all_tags_map[s.lower()] = s
+
+    return {
+        "categories": categories,
+        "posts": posts,
+        "tags": sorted(all_tags_map.values(), key=lambda s: s.lower()),
+    }
+
+
+@router.get("/public/posts/{slug_or_id}", dependencies=[Depends(require_public_card_enabled("blog"))])
+def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
+    """Fetch a single published blog post and its approved comments (or preview for staff)."""
+    can_preview = False
+    if preview:
+        user = current_user(request)
+        can_preview = bool(user and has_permission(user, "blog.manage"))
+
+    key = slug_or_id.strip()
+    is_num = key.isdigit()
+    with pool.connection() as conn:
+        post_row = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM blog_posts p "
+                "JOIN blog_categories c ON c.id = p.category_id "
+                "{} "
+                "WHERE {}"
+            ).format(
+                sql.SQL(_POST_JOIN_COLS),
+                sql.SQL(_POST_COMMENT_COUNTS_JOIN),
+                sql.SQL("p.id = %s") if is_num else sql.SQL("p.slug = %s"),
+            ),
+            (int(key) if is_num else key,),
+        ).fetchone()
+        if not post_row:
+            raise HTTPException(status_code=404, detail="Blog post not found")
+        if not can_preview and not is_post_publicly_visible(
+            bool(post_row[11]), bool(post_row[24]), post_row[12], post_row[13]
+        ):
+            raise HTTPException(status_code=404, detail="Blog post not found")
+
+        cat_row = conn.execute(
+            sql.SQL("SELECT {} FROM blog_categories WHERE id = %s").format(sql.SQL(_CAT_COLS)),
+            (post_row[1],),
+        ).fetchone()
+        comment_rows = conn.execute(
+            "SELECT id, post_id, author_name, body, created_at "
+            "FROM blog_comments WHERE post_id = %s AND status = 'approved' "
+            "ORDER BY id ASC",
+            (post_row[0],),
+        ).fetchall()
+
+    return {
+        "post": _row_to_post(post_row),
+        "category": _row_to_category(cat_row) if cat_row else None,
+        "comments": [_row_to_public_comment(c) for c in comment_rows],
+    }
+
+
+@router.post("/public/posts/{post_id}/comments", status_code=201, dependencies=[Depends(require_public_card_enabled("blog"))])
+def submit_public_comment(post_id: int, body: CommentIn, request: Request):
+    """Submit a resident comment on a published blog post respecting its moderation policy."""
+    if body.website.strip():
+        return {
+            "id": 0,
+            "post_id": post_id,
+            "author_name": body.author_name.strip()[:80] or "Resident",
+            "status": "pending",
+            "message": "Thank you for your comment. It is awaiting moderator approval.",
+        }
+
+    try:
+        author_name, author_email, text = validate_comment_input(
+            body.author_name, body.author_email, body.body
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT p.id, p.title, p.slug, p.is_published, p.publish_at, p.expires_at, "
+            "       p.comment_policy_override, c.comment_policy, c.is_public "
+            "FROM blog_posts p "
+            "JOIN blog_categories c ON c.id = p.category_id "
+            "WHERE p.id = %s",
+            (post_id,),
+        ).fetchone()
+        if not row or not is_post_publicly_visible(bool(row[3]), bool(row[8]), row[4], row[5]):
+            raise HTTPException(status_code=404, detail="Blog post not found")
+
+        policy = effective_comment_policy(row[7], row[6])
+        if policy == "disabled":
+            raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
+
+        status = "pending" if policy == "moderated" else "approved"
+        inserted = conn.execute(
+            "INSERT INTO blog_comments (post_id, author_name, author_email, body, status) "
+            "VALUES (%s, %s, %s, %s, %s) "
+            "RETURNING id, post_id, author_name, body, status, created_at",
+            (post_id, author_name, author_email, text, status),
+        ).fetchone()
+
+    if status == "pending":
+        send_notification_email(
+            "blog_comment_pending",
+            f"[DocketHall] Blog Comment Awaiting Moderation: {row[1]}",
+            f"A new resident comment was submitted by {author_name} on \"{row[1]}\":\n\n{text}",
+            link_path="/app#blog-manage",
+            request=request,
+        )
+        msg = "Thank you! Your comment has been submitted and is awaiting staff approval."
+    else:
+        msg = "Your comment has been published."
+
+    return {
+        "id": inserted[0],
+        "post_id": inserted[1],
+        "author_name": inserted[2],
+        "body": inserted[3],
+        "status": inserted[4],
+        "created_at": inserted[5].isoformat() if inserted[5] else None,
+        "message": msg,
+    }
+
+
+def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Request) -> Response:
+    if not key:
+        raise HTTPException(status_code=404, detail="Image not found")
+    if not is_visible:
+        user = current_user(request)
+        if not user or not has_permission(user, "blog.manage"):
+            raise HTTPException(status_code=404, detail="Image not found")
+    from .storage import get_object_or_404
+    resp = get_object_or_404(_bucket(), key, detail="Image not found in storage")
+    try:
+        data = resp.read()
+    finally:
+        resp.close()
+        resp.release_conn()
+    detected = detect_safe_image_type(data)
+    media = detected[1] if detected else "application/octet-stream"
+    fname = _SAFE_FILE_RE.sub("_", filename or "image")
+    return Response(
+        content=data,
+        media_type=media,
+        headers={
+            "Content-Disposition": f'inline; filename="{fname}"',
+            "Cache-Control": "public, max-age=300",
+        },
+    )
+
+
+@router.get("/public/categories/{category_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))])
+def get_category_image(category_id: int, request: Request):
+    """Serve the header image for a blog category."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT image_key, image_filename, is_public FROM blog_categories WHERE id = %s",
+            (category_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Category not found")
+    return _serve_blog_image(row[0], row[1], bool(row[2]), request)
+
+
+@router.get("/public/posts/{post_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))])
+def get_post_image(post_id: int, request: Request):
+    """Serve the featured cover image for a blog post."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT p.image_key, p.image_filename, p.is_published, c.is_public, p.publish_at, p.expires_at "
+            "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
+            (post_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Post not found")
+    visible = is_post_publicly_visible(bool(row[2]), bool(row[3]), row[4], row[5])
+    return _serve_blog_image(row[0], row[1], visible, request)
+
+
+@router.get("/rss.xml")
+def get_blog_rss(request: Request, category: str = ""):
+    """Serve an RSS 2.0 XML syndication feed for published municipal blog posts."""
+    base = get_app_base_url(request).rstrip("/")
+    cat_filter = category.strip().lower()
+    with pool.connection() as conn:
+        pref = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+        city_title = (pref[0] or "").strip() if pref else ""
+
+        clauses = [
+            "c.is_public = TRUE",
+            "p.is_published = TRUE",
+            "p.publish_at <= now()",
+            "(p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)",
+            "c.rss_policy <> 'exclude'",
+            "(c.rss_policy = 'include' OR p.include_in_rss = TRUE)",
+        ]
+        params: list = []
+        cat_label = ""
+        if cat_filter:
+            clauses.append("LOWER(c.slug) = %s")
+            params.append(cat_filter)
+            c_row = conn.execute(
+                "SELECT name FROM blog_categories WHERE LOWER(slug) = %s AND is_public = TRUE",
+                (cat_filter,),
+            ).fetchone()
+            if c_row:
+                cat_label = c_row[0]
+
+        where = "WHERE " + " AND ".join(clauses)
+        rows = conn.execute(
+            "SELECT p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, p.publish_at, c.name "
+            "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
+            f"{where} ORDER BY p.publish_at DESC, p.id DESC LIMIT 50",
+            tuple(params),
+        ).fetchall()
+
+    prefix = f"{city_title} " if city_title else ""
+    channel_title = f"{prefix}Blog — {cat_label}" if cat_label else f"{prefix}Community Blog"
+    channel_link = f"{base}/#blog" if base else "/#blog"
+    items = [
+        {
+            "title": r[1],
+            "link": f"{base}/#blog/{r[0]}" if base else f"/#blog/{r[0]}",
+            "guid": f"{base}/#blog/{r[0]}" if base else f"/#blog/{r[0]}",
+            "lead_in": r[2],
+            "body": r[3],
+            "tags": r[4] if isinstance(r[4], list) else [],
+            "author": r[5],
+            "pub_date": r[6],
+            "category": r[7],
+        }
+        for r in rows
+    ]
+    xml_str = build_rss_xml(
+        channel_title,
+        channel_link,
+        f"Latest updates and community articles from {city_title or 'City Hall'}.",
+        items,
+    )
+    return Response(content=xml_str, media_type="application/rss+xml; charset=utf-8")
+
+

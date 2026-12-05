@@ -1,0 +1,394 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { api, formatDate } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+import { StructuredCodeBody } from './codeHelpers.jsx';
+
+export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
+  const [secNum, setSecNum] = useState(section.section_number);
+  const [article, setArticle] = useState(section.article || '');
+  const [title, setTitle] = useState(section.title);
+  const [ordinance, setOrdinance] = useState(section.ordinance_ref || '');
+  const [effDate, setEffDate] = useState(section.effective_date || '');
+  const [summary, setSummary] = useState(section.summary || '');
+  const [body, setBody] = useState(section.body || '');
+  const [sourceUrl, setSourceUrl] = useState(section.source_pdf_url || '');
+  const [published, setPublished] = useState(!!section.is_published);
+  const [changeSummary, setChangeSummary] = useState('');
+  const [revisions, setRevisions] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+  const showToast = useToast();
+
+  const loadRevisions = useCallback(async () => {
+    const list = await api(`/api/codification/sections/${section.id}/revisions`);
+    setRevisions(Array.isArray(list) ? list : []);
+  }, [section.id]);
+
+  useEffect(() => {
+    loadRevisions().catch(() => {});
+  }, [loadRevisions]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api(`/api/codification/sections/${section.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          section_number: secNum.trim(),
+          article: article.trim(),
+          title: title.trim(),
+          ordinance_ref: ordinance.trim(),
+          effective_date: effDate.trim(),
+          summary: summary.trim(),
+          body,
+          source_pdf_url: sourceUrl.trim(),
+          is_published: published,
+          change_summary: changeSummary.trim(),
+        }),
+      });
+      setChangeSummary('');
+      showToast(`Saved Section ${secNum}`, 'ok');
+      await loadRevisions();
+      await onSaved();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section id="section-codification-admin">
+      <div className="between" style={{ marginBottom: '.85rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+          <button type="button" className="btn sm" onClick={onBack}>&larr; All Code Chapters</button>
+          <h1 style={{ margin: 0 }}>Section {section.section_number} — {section.title}</h1>
+        </div>
+        <div className="actions">
+          <a className="btn sm" href={`/api/codification/sections/${section.id}/pdf`} target="_blank" rel="noreferrer">View Section PDF</a>
+          <a className="btn sm" href={`/code?sec=${encodeURIComponent(section.section_number)}`} target="_blank" rel="noreferrer">Public Reader</a>
+        </div>
+      </div>
+
+      <div className="card">
+        <form onSubmit={handleSave}>
+          <div className="row" style={{ marginBottom: '.75rem' }}>
+            <div className="field" style={{ minWidth: '110px' }}>
+              <label>Section #</label>
+              <input required value={secNum} onChange={(e) => setSecNum(e.target.value)} />
+            </div>
+            <div className="field" style={{ flex: 2, minWidth: '210px' }}>
+              <label>Section Title</label>
+              <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+              <label>Article / Division (optional)</label>
+              <input placeholder="e.g. Article I — In General" value={article} onChange={(e) => setArticle(e.target.value)} />
+            </div>
+            <div className="field" style={{ minWidth: '130px' }}>
+              <label>Ordinance Ref</label>
+              <input placeholder="e.g. Ord. 2024-03" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
+            </div>
+            <div className="field">
+              <label>Effective Date</label>
+              <input type="date" value={effDate} onChange={(e) => setEffDate(e.target.value)} />
+            </div>
+          </div>
+
+          <div className="field" style={{ marginBottom: '.75rem' }}>
+            <label>Official PDF URL (external or fallback)</label>
+            <input placeholder="https://..." value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
+          </div>
+
+          <div className="field" style={{ marginBottom: '.75rem' }}>
+            <label>In Plain English (optional resident summary)</label>
+            <input placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." value={summary} onChange={(e) => setSummary(e.target.value)} />
+          </div>
+
+          <div className="field" style={{ marginBottom: '.75rem' }}>
+            <div className="between" style={{ marginBottom: '.3rem' }}>
+              <label style={{ margin: 0 }}>Codified Text</label>
+              <div className="actions">
+                <button
+                  type="button"
+                  className={`btn sm${!previewMode ? ' primary' : ''}`}
+                  onClick={() => setPreviewMode(false)}
+                >
+                  Edit Text
+                </button>
+                <button
+                  type="button"
+                  className={`btn sm${previewMode ? ' primary' : ''}`}
+                  onClick={() => setPreviewMode(true)}
+                >
+                  Formatted Preview
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy || !body.trim()}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const res = await api(`/api/codification/sections/${section.id}/reformat`, { method: 'POST' });
+                      if (res.body) {
+                        setBody(res.body);
+                        if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
+                        if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
+                        if (!changeSummary.trim()) setChangeSummary('Cleaned & formatted code structure');
+                        showToast(`Formatted (${res.subsection_count} subsections detected) — review and Save Section`, 'ok');
+                      }
+                    } catch (err) {
+                      showToast(err.message, 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Clean &amp; Format Text
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy || !body.trim()}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const res = await api(`/api/codification/sections/${section.id}/split?apply=true`, { method: 'POST' });
+                      if (res.applied) {
+                        setBody(res.preamble || '');
+                        showToast(`Split into ${res.children_count} child section(s) (${res.scheme})`, 'ok');
+                        await loadRevisions();
+                        await onSaved();
+                      } else {
+                        showToast('Fewer than 2 child sections detected in current text', 'error');
+                      }
+                    } catch (err) {
+                      showToast(err.message, 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Auto-Split Into Sub-Sections
+                </button>
+              </div>
+            </div>
+            {previewMode ? (
+              <div style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '1rem 1.25rem', background: '#fff', minHeight: 220 }}>
+                {body.trim() ? (
+                  <StructuredCodeBody
+                    text={body}
+                    sectionMap={allSectionsMap}
+                    currentSectionId={section.id}
+                    onSelectSection={() => {}}
+                  />
+                ) : (
+                  <p className="muted" style={{ margin: 0 }}>No body text yet.</p>
+                )}
+              </div>
+            ) : (
+              <textarea rows={12} placeholder="Enter full codified ordinance text here..." value={body} onChange={(e) => setBody(e.target.value)} />
+            )}
+          </div>
+
+          <div className="row" style={{ marginBottom: '.85rem', alignItems: 'center' }}>
+            <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+              <label>Amendment / Change Summary (for revision log)</label>
+              <input placeholder="e.g. Updated setback table per Ord. 2026-01" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
+            </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer' }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={published} onChange={(e) => setPublished(e.target.checked)} />
+              <span>Published in Public City Code</span>
+            </label>
+          </div>
+
+          <div className="between">
+            <button type="submit" className="btn primary" disabled={busy}>Save Section</button>
+            <div className="actions">
+              <button
+                type="button"
+                className="btn sm"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const res = await api(`/api/codification/sections/${section.id}/extract-pdf`, { method: 'POST' });
+                    if (res.text) {
+                      setBody(res.text);
+                      if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
+                      if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
+                      if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${res.pages} page(s)${res.used_ocr ? ', OCR' : ''})`);
+                      showToast(`Extracted ${res.pages} page(s)${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
+                    } else {
+                      showToast('No extractable text found in PDF', 'error');
+                    }
+                  } catch (err) {
+                    showToast(err.message, 'error');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Import Text from PDF (OCR fallback)
+              </button>
+              <input
+                id={`sec-pdf-up-${section.id}`}
+                type="file"
+                accept="application/pdf,.pdf"
+                hidden
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const fd = new FormData();
+                  fd.append('file', f);
+                  fd.append('auto_extract', 'true');
+                  fd.append('split_children', 'true');
+                  fd.append('enable_ocr', 'true');
+                  try {
+                    const res = await api(`/api/codification/sections/${section.id}/pdf`, { method: 'POST', body: fd });
+                    if (res.extracted) {
+                      setBody(res.body || '');
+                      if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
+                      if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
+                      showToast(
+                        `PDF uploaded (${res.pages}p${res.used_ocr ? ', OCR' : ''}${res.children_created ? `, ${res.children_created} child sections created` : ''})`,
+                        'ok',
+                      );
+                    } else {
+                      showToast('Official PDF uploaded', 'ok');
+                    }
+                    await loadRevisions();
+                    await onSaved();
+                  } catch (err) {
+                    showToast(err.message, 'error');
+                  } finally {
+                    e.target.value = '';
+                  }
+                }}
+              />
+              <button type="button" className="btn sm" onClick={() => document.getElementById(`sec-pdf-up-${section.id}`)?.click()}>
+                Upload &amp; Auto-Extract PDF
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div className="card">
+        <h2>City Code Revision History</h2>
+        {!revisions.length ? (
+          <p className="muted">No revisions recorded yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Ordinance</th><th>Effective</th><th>Summary</th><th>Edited By</th></tr>
+            </thead>
+            <tbody>
+              {revisions.map(r => (
+                <tr key={r.id}>
+                  <td className="muted">{formatDate(r.created_at)}</td>
+                  <td>{r.ordinance_number || '—'}</td>
+                  <td>{r.effective_date || '—'}</td>
+                  <td>
+                    <div>{r.change_summary}</div>
+                    {(r.previous_body || r.new_body) && (
+                      <details style={{ marginTop: '.25rem', fontSize: '.82rem' }}>
+                        <summary style={{ cursor: 'pointer', color: '#1d4ed8' }}>View Snapshot</summary>
+                        <div style={{ whiteSpace: 'pre-wrap', background: '#f8fafc', padding: '.45rem', borderRadius: '4px', marginTop: '.25rem', maxHeight: '180px', overflowY: 'auto' }}>
+                          {r.new_body || r.previous_body}
+                        </div>
+                      </details>
+                    )}
+                  </td>
+                  <td>{r.edited_by || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function PreviewTreeNode({
+  node,
+  path,
+  onUpdateNode,
+  onFlattenChildren,
+  onRemoveChild,
+}) {
+  const children = node.children || [];
+  return (
+    <div style={{ borderLeft: path.length > 2 ? '2px solid #cbd5e1' : 'none', paddingLeft: path.length > 2 ? '.65rem' : 0, marginTop: '.3rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', flexWrap: 'wrap', fontSize: '.85rem' }}>
+        <input
+          aria-label="Preview section number"
+          style={{ width: '92px', padding: '.2rem .35rem', fontSize: '.82rem', fontWeight: 600 }}
+          value={node.section_number}
+          onChange={(e) => onUpdateNode(path, 'section_number', e.target.value)}
+        />
+        <input
+          aria-label="Preview section title"
+          style={{ flex: 1, minWidth: '170px', padding: '.2rem .4rem', fontSize: '.82rem' }}
+          value={node.title}
+          onChange={(e) => onUpdateNode(path, 'title', e.target.value)}
+        />
+        <span className="muted" style={{ fontSize: '.76rem' }}>
+          {children.length > 0 ? `${children.length} sub-sections` : `${node.subsection_count || 0} inline subs`}
+          {node.ordinance_ref ? ` · ${node.ordinance_ref}` : ''}
+        </span>
+        {children.length > 0 && (
+          <button type="button" className="btn sm" onClick={() => onFlattenChildren(path)}>
+            Flatten into 1 Doc
+          </button>
+        )}
+        {onRemoveChild && path.length > 2 && (
+          <button type="button" className="btn sm danger" onClick={() => onRemoveChild(path)}>
+            Remove
+          </button>
+        )}
+      </div>
+      {node.body_preview && !children.length && (
+        <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '.78rem', margin: '.25rem 0', background: '#f8fafc', padding: '.35rem .5rem', borderRadius: 4, maxHeight: 110, overflowY: 'auto' }}>
+          {node.body_preview}
+        </pre>
+      )}
+      {children.length > 0 && (
+        <div style={{ marginTop: '.25rem' }}>
+          {children.map((child, idx) => (
+            <PreviewTreeNode
+              key={idx}
+              node={child}
+              path={[...path, idx]}
+              onUpdateNode={onUpdateNode}
+              onFlattenChildren={onFlattenChildren}
+              onRemoveChild={onRemoveChild}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+

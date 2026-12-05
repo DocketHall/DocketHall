@@ -1,0 +1,517 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
+"""Core permit catalog, application, review, workflow, inspection, and message routes."""
+from datetime import date, datetime, timezone
+import csv
+import io
+import logging
+import os
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import Response
+from psycopg import sql
+
+from ..audit import record_audit
+from ..auth import require_permission
+from ..db import pool
+from .models import *  # noqa: F401,F403
+from .schema import (
+    PERMIT_STATUSES,
+)
+
+MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+logger = logging.getLogger(__name__)
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+from .helpers import *  # noqa: F401,F403
+from .helpers import (
+    _CONTRACTOR_COLS,
+    _check_contractor_compliance,
+    _parse_optional_date,
+    _row_to_contractor,
+)
+
+router = APIRouter()
+
+
+
+@router.get("/parcels")
+def list_parcels(
+    q: str = "",
+    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    like = f"%{q.strip()}%"
+    with pool.connection() as conn:
+        if q.strip():
+            rows = conn.execute(
+                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
+                "FROM permit_parcels "
+                "WHERE parcel_id ILIKE %s OR address ILIKE %s OR owner_name ILIKE %s OR building_name ILIKE %s "
+                "ORDER BY parcel_id ASC LIMIT 100",
+                (like, like, like, like),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
+                "FROM permit_parcels ORDER BY parcel_id ASC LIMIT 100"
+            ).fetchall()
+    return [
+        {
+            "id": r[0], "parcel_id": r[1], "address": r[2], "building_name": r[3],
+            "suite_name": r[4], "owner_name": r[5], "lot": r[6], "block": r[7],
+            "section": r[8], "notes": r[9], "zoning_district": r[10] or "",
+            "latitude": r[11], "longitude": r[12],
+        }
+        for r in rows
+    ]
+
+
+@router.post("/parcels", status_code=201)
+def create_or_update_parcel(body: ParcelIn, _: dict = Depends(require_permission("permits.manage"))):
+    pid = body.parcel_id.strip()
+    if not pid:
+        raise HTTPException(status_code=400, detail="Parcel ID is required")
+    with pool.connection() as conn:
+        row = conn.execute(
+            "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (parcel_id) DO UPDATE SET "
+            "address = EXCLUDED.address, building_name = EXCLUDED.building_name, "
+            "suite_name = EXCLUDED.suite_name, owner_name = EXCLUDED.owner_name, "
+            "lot = EXCLUDED.lot, block = EXCLUDED.block, section = EXCLUDED.section, notes = EXCLUDED.notes, "
+            "zoning_district = EXCLUDED.zoning_district, latitude = COALESCE(EXCLUDED.latitude, permit_parcels.latitude), "
+            "longitude = COALESCE(EXCLUDED.longitude, permit_parcels.longitude) "
+            "RETURNING id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude",
+            (pid, body.address.strip(), body.building_name.strip(), body.suite_name.strip(),
+             body.owner_name.strip(), body.lot.strip(), body.block.strip(), body.section.strip(), body.notes.strip(),
+             body.zoning_district.strip(), body.latitude, body.longitude),
+        ).fetchone()
+    return {
+        "id": row[0], "parcel_id": row[1], "address": row[2], "building_name": row[3],
+        "suite_name": row[4], "owner_name": row[5], "lot": row[6], "block": row[7],
+        "section": row[8], "notes": row[9], "zoning_district": row[10] or "",
+        "latitude": row[11], "longitude": row[12],
+    }
+
+
+@router.delete("/parcels/{parcel_pk}")
+def delete_parcel(parcel_pk: int, _: dict = Depends(require_permission("permits.manage"))):
+    with pool.connection() as conn:
+        row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id", (parcel_pk,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Parcel not found")
+    return {"deleted": True, "id": parcel_pk}
+
+
+def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
+    raw = file.file.read(10 * 1024 * 1024 + 1)
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="CSV file exceeds 10 MB limit")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise HTTPException(status_code=400, detail="CSV header row is missing")
+    return [
+        {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        for row in reader
+    ]
+
+
+@router.get("/parcels/import-template.csv")
+def download_parcel_import_template(_: dict = Depends(require_permission("permits.manage"))):
+    sample = (
+        "parcel_id,address,building_name,suite_name,owner_name,lot,block,section,notes\n"
+        "12-030-21-01,312 Cedar Lane,,,Jane Doe,4,2,12,Single family residential\n"
+    )
+    return Response(
+        content=sample,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="parcels_import_template.csv"'},
+    )
+
+
+@router.post("/parcels/import-csv")
+def import_parcels_csv(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    rows = _read_csv_dict_rows(file)
+    imported = 0
+    skipped = 0
+    errors: list[str] = []
+    with pool.connection() as conn:
+        for idx, r in enumerate(rows, start=2):
+            pid = (r.get("parcel_id") or "").strip()
+            if not pid:
+                skipped += 1
+                errors.append(f"Row {idx}: missing parcel_id")
+                continue
+            conn.execute(
+                "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (parcel_id) DO UPDATE SET "
+                "address = CASE WHEN EXCLUDED.address <> '' THEN EXCLUDED.address ELSE permit_parcels.address END, "
+                "building_name = CASE WHEN EXCLUDED.building_name <> '' THEN EXCLUDED.building_name ELSE permit_parcels.building_name END, "
+                "suite_name = CASE WHEN EXCLUDED.suite_name <> '' THEN EXCLUDED.suite_name ELSE permit_parcels.suite_name END, "
+                "owner_name = CASE WHEN EXCLUDED.owner_name <> '' THEN EXCLUDED.owner_name ELSE permit_parcels.owner_name END, "
+                "lot = CASE WHEN EXCLUDED.lot <> '' THEN EXCLUDED.lot ELSE permit_parcels.lot END, "
+                "block = CASE WHEN EXCLUDED.block <> '' THEN EXCLUDED.block ELSE permit_parcels.block END, "
+                "section = CASE WHEN EXCLUDED.section <> '' THEN EXCLUDED.section ELSE permit_parcels.section END, "
+                "notes = CASE WHEN EXCLUDED.notes <> '' THEN EXCLUDED.notes ELSE permit_parcels.notes END",
+                (
+                    pid,
+                    r.get("address", ""),
+                    r.get("building_name", ""),
+                    r.get("suite_name", ""),
+                    r.get("owner_name", ""),
+                    r.get("lot", ""),
+                    r.get("block", ""),
+                    r.get("section", ""),
+                    r.get("notes", ""),
+                ),
+            )
+            imported += 1
+    record_audit(user["username"], "permits.parcels_import_csv", f"Imported {imported} parcel(s), skipped {skipped}")
+    return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
+
+
+@router.get("/contractors/import-template.csv")
+def download_contractor_import_template(_: dict = Depends(require_permission("permits.manage"))):
+    sample = (
+        "license_number,business_name,license_type,contact_name,email,phone,address,license_expires_at,status\n"
+        "BC-10421,North Star Builders,General Contractor,Sam Lee,bids@northstar.example,555-0100,100 Main St,2027-12-31,active\n"
+    )
+    return Response(
+        content=sample,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="contractors_import_template.csv"'},
+    )
+
+
+@router.post("/contractors/import-csv")
+def import_contractors_csv(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    rows = _read_csv_dict_rows(file)
+    imported = 0
+    skipped = 0
+    errors: list[str] = []
+    with pool.connection() as conn:
+        for idx, r in enumerate(rows, start=2):
+            lic = (r.get("license_number") or "").strip()
+            biz = (r.get("business_name") or "").strip()
+            if not lic or not biz:
+                skipped += 1
+                errors.append(f"Row {idx}: license_number and business_name are required")
+                continue
+            st = (r.get("status") or "active").strip().lower()
+            if st not in CONTRACTOR_STATUSES:
+                st = "active"
+            exp_raw = (r.get("license_expires_at") or "").strip()
+            lic_exp = None
+            if exp_raw:
+                try:
+                    lic_exp = date.fromisoformat(exp_raw)
+                except ValueError:
+                    skipped += 1
+                    errors.append(f"Row {idx}: invalid license_expires_at '{exp_raw}'")
+                    continue
+            existing = conn.execute(
+                "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
+                (lic,),
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    "UPDATE contractor_licenses SET business_name = %s, license_type = %s, contact_name = %s, "
+                    "email = %s, phone = %s, address = %s, license_expires_at = COALESCE(%s, license_expires_at), "
+                    "status = %s, updated_at = now() WHERE id = %s",
+                    (
+                        biz,
+                        r.get("license_type") or "General Contractor",
+                        r.get("contact_name", ""),
+                        r.get("email", ""),
+                        r.get("phone", ""),
+                        r.get("address", ""),
+                        lic_exp,
+                        st,
+                        existing[0],
+                    ),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO contractor_licenses "
+                    "(license_number, business_name, license_type, contact_name, email, phone, address, license_expires_at, status) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        lic,
+                        biz,
+                        r.get("license_type") or "General Contractor",
+                        r.get("contact_name", ""),
+                        r.get("email", ""),
+                        r.get("phone", ""),
+                        r.get("address", ""),
+                        lic_exp,
+                        st,
+                    ),
+                )
+            imported += 1
+    record_audit(user["username"], "permits.contractors_import_csv", f"Imported {imported} contractor(s), skipped {skipped}")
+    return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
+
+
+@router.get("/import-template.csv")
+def download_permit_import_template(_: dict = Depends(require_permission("permits.manage"))):
+    sample = (
+        "permit_number,permit_type_name,permit_use_name,applicant_name,applicant_email,applicant_phone,"
+        "property_address,parcel_id,project_description,fee_amount,payment_status,status,permit_kind\n"
+        "PRM-2024-0012,Building Permit,Residential Remodel,Jane Doe,jane@example.com,555-0101,"
+        "312 Cedar Lane,12-030-21-01,Kitchen remodel,$150.00,paid,closed,construction\n"
+    )
+    return Response(
+        content=sample,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="permits_import_template.csv"'},
+    )
+
+
+@router.post("/import-csv")
+def import_historical_permits_csv(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    rows = _read_csv_dict_rows(file)
+    imported = 0
+    skipped = 0
+    errors: list[str] = []
+    year = datetime.now(timezone.utc).year
+    with pool.connection() as conn:
+        for idx, r in enumerate(rows, start=2):
+            app_name = (r.get("applicant_name") or "").strip()
+            prop_addr = (r.get("property_address") or "").strip()
+            if not app_name and not prop_addr:
+                skipped += 1
+                errors.append(f"Row {idx}: applicant_name or property_address is required")
+                continue
+            pnum = (r.get("permit_number") or "").strip() or f"PRM-HIST-{year}-{uuid.uuid4().hex[:6].upper()}"
+            dup = conn.execute("SELECT id FROM permits WHERE UPPER(permit_number) = UPPER(%s)", (pnum,)).fetchone()
+            if dup:
+                skipped += 1
+                errors.append(f"Row {idx}: duplicate permit_number '{pnum}'")
+                continue
+            st = (r.get("status") or "closed").strip().lower()
+            if st not in PERMIT_STATUSES:
+                st = "closed"
+            pay_st = (r.get("payment_status") or "paid").strip().lower()
+            if pay_st not in ("unpaid", "paid", "waived"):
+                pay_st = "unpaid"
+            pkind = (r.get("permit_kind") or "construction").strip().lower()
+            if pkind not in ("construction", "annual_license"):
+                pkind = "construction"
+            issued_clause = sql.SQL("now()") if st in ("issued", "closed") else sql.SQL("NULL")
+            conn.execute(
+                sql.SQL(
+                    "INSERT INTO permits "
+                    "(permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, applicant_phone, "
+                    " property_address, parcel_id, project_description, fee_amount, payment_status, status, permit_kind, "
+                    " accepted_terms, issued_at) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, {})"
+                ).format(issued_clause),
+                (
+                    pnum,
+                    r.get("permit_type_name") or "Imported Permit",
+                    r.get("permit_use_name", ""),
+                    app_name or "Historical Record",
+                    r.get("applicant_email", ""),
+                    r.get("applicant_phone", ""),
+                    prop_addr,
+                    r.get("parcel_id", ""),
+                    r.get("project_description", ""),
+                    r.get("fee_amount", ""),
+                    pay_st,
+                    st,
+                    pkind,
+                ),
+            )
+            imported += 1
+    record_audit(user["username"], "permits.import_csv", f"Imported {imported} historical permit(s), skipped {skipped}")
+    return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
+
+
+
+
+@router.get("/contractors/check")
+def check_contractor_license(
+    license: str = "",
+    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    with pool.connection() as conn:
+        return _check_contractor_compliance(conn, license)
+
+
+@router.get("/contractors")
+def list_contractors(
+    q: str = "",
+    status: str = "",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    ql = f"%{q.strip()}%"
+    st = status.strip().lower()
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM contractor_licenses "
+                "WHERE (%s = '' OR status = %s) "
+                "AND (%s = '%%' OR license_number ILIKE %s OR business_name ILIKE %s OR contact_name ILIKE %s OR license_type ILIKE %s) "
+                "ORDER BY business_name ASC, id ASC"
+            ).format(sql.SQL(_CONTRACTOR_COLS)),
+            (st, st, ql, ql, ql, ql, ql),
+        ).fetchall()
+    return [_row_to_contractor(r) for r in rows]
+
+
+@router.post("/contractors", status_code=201)
+def create_contractor(body: ContractorIn, user: dict = Depends(require_permission("permits.manage"))):
+    lic = body.license_number.strip()
+    biz = body.business_name.strip()
+    if not lic or not biz:
+        raise HTTPException(status_code=400, detail="License number and business name are required")
+    status = body.status.strip().lower()
+    if status not in CONTRACTOR_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid contractor status")
+    lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date")
+    ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date")
+    bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date")
+    with pool.connection() as conn:
+        exists = conn.execute(
+            "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
+            (lic,),
+        ).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail=f"License number {lic} already exists")
+        row = conn.execute(
+            "INSERT INTO contractor_licenses "
+            "(license_number, business_name, license_type, contact_name, email, phone, address, "
+            " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
+            " bond_amount, bond_expires_at, status, notes) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            f"RETURNING {_CONTRACTOR_COLS}",
+            (
+                lic,
+                biz,
+                body.license_type.strip() or "General Contractor",
+                body.contact_name.strip(),
+                body.email.strip(),
+                body.phone.strip(),
+                body.address.strip(),
+                lic_exp,
+                body.insurance_carrier.strip(),
+                body.insurance_policy_no.strip(),
+                ins_exp,
+                body.bond_amount.strip(),
+                bond_exp,
+                status,
+                body.notes.strip(),
+            ),
+        ).fetchone()
+    record_audit(user["username"], "permits.contractor_create", f"{lic} ({biz})")
+    return _row_to_contractor(row)
+
+
+@router.patch("/contractors/{contractor_id}")
+def update_contractor(
+    contractor_id: int,
+    body: ContractorPatch,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    if body.status is not None and body.status.strip().lower() not in CONTRACTOR_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid contractor status")
+    with pool.connection() as conn:
+        cur = conn.execute(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
+            (contractor_id,),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Contractor license not found")
+        lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date") if body.license_expires_at is not None else cur[8]
+        ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date") if body.insurance_expires_at is not None else cur[11]
+        bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date") if body.bond_expires_at is not None else cur[13]
+        row = conn.execute(
+            "UPDATE contractor_licenses SET "
+            "license_number = COALESCE(%s, license_number), "
+            "business_name = COALESCE(%s, business_name), "
+            "license_type = COALESCE(%s, license_type), "
+            "contact_name = COALESCE(%s, contact_name), "
+            "email = COALESCE(%s, email), "
+            "phone = COALESCE(%s, phone), "
+            "address = COALESCE(%s, address), "
+            "license_expires_at = %s, "
+            "insurance_carrier = COALESCE(%s, insurance_carrier), "
+            "insurance_policy_no = COALESCE(%s, insurance_policy_no), "
+            "insurance_expires_at = %s, "
+            "bond_amount = COALESCE(%s, bond_amount), "
+            "bond_expires_at = %s, "
+            "status = COALESCE(%s, status), "
+            "notes = COALESCE(%s, notes), "
+            "updated_at = now() "
+            "WHERE id = %s "
+            f"RETURNING {_CONTRACTOR_COLS}",
+            (
+                body.license_number.strip() if body.license_number is not None else None,
+                body.business_name.strip() if body.business_name is not None else None,
+                body.license_type.strip() if body.license_type is not None else None,
+                body.contact_name.strip() if body.contact_name is not None else None,
+                body.email.strip() if body.email is not None else None,
+                body.phone.strip() if body.phone is not None else None,
+                body.address.strip() if body.address is not None else None,
+                lic_exp,
+                body.insurance_carrier.strip() if body.insurance_carrier is not None else None,
+                body.insurance_policy_no.strip() if body.insurance_policy_no is not None else None,
+                ins_exp,
+                body.bond_amount.strip() if body.bond_amount is not None else None,
+                bond_exp,
+                body.status.strip().lower() if body.status is not None else None,
+                body.notes.strip() if body.notes is not None else None,
+                contractor_id,
+            ),
+        ).fetchone()
+    record_audit(user["username"], "permits.contractor_update", f"Updated contractor #{contractor_id}")
+    return _row_to_contractor(row)
+
+
+@router.delete("/contractors/{contractor_id}")
+def delete_contractor(contractor_id: int, user: dict = Depends(require_permission("permits.manage"))):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM contractor_licenses WHERE id = %s RETURNING id, license_number, business_name",
+            (contractor_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Contractor license not found")
+    record_audit(user["username"], "permits.contractor_delete", f"Deleted {row[1]} ({row[2]})")
+    return {"deleted": True, "id": contractor_id}
+
+
+
+
+# ------------------------------------------------------------------ staff endpoints

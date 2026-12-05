@@ -1,0 +1,201 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""AI Assistant model config, provider helpers, and Gemini tool declarations."""
+from __future__ import annotations
+
+import threading
+import time
+
+from fastapi import HTTPException, Request
+from psycopg import sql
+
+from ..auth import has_permission, is_demo_mode
+from ..registry import is_module_enabled
+
+
+from .providers import _load_external_search_urls, _slugify
+from .declarations import _PUBLIC_TOOL_NAMES, _TOOL_ACCESS, _TOOL_DECLARATIONS
+
+_PUBLIC_RATE_LOCK = threading.Lock()
+_PUBLIC_RATE_HITS: dict[str, list[float]] = {}
+
+
+def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
+    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (request.client.host if request.client else "unknown")
+    now = time.monotonic()
+    with _PUBLIC_RATE_LOCK:
+        hits = [t for t in _PUBLIC_RATE_HITS.get(ip, []) if now - t < window_sec]
+        if len(hits) >= limit:
+            raise HTTPException(status_code=429, detail="Too many requests. Please wait a few minutes and try again.")
+        hits.append(now)
+        _PUBLIC_RATE_HITS[ip] = hits
+
+
+def _check_tool_access(name: str, user: dict) -> str | None:
+    """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
+    policy = _TOOL_ACCESS.get(name)
+    if policy is None:
+        return f"Unknown or unauthorized tool: {name}"
+    mod_id, perms = policy
+    if mod_id and not is_module_enabled(mod_id):
+        return f"The '{mod_id}' module is currently disabled."
+    if user.get("role") == "public":
+        if name not in _PUBLIC_TOOL_NAMES:
+            return "This tool is not available on the public portal."
+        return None
+    if "__admin__" in perms:
+        if user.get("role") != "admin":
+            return "Administrator access is required for this action."
+        return None
+    if perms and not any(has_permission(user, p) for p in perms):
+        return f"Insufficient permissions for '{name}' (requires one of: {', '.join(perms)})."
+    return None
+
+
+def _allowed_tools_for_user(user: dict) -> list[dict]:
+    has_ext = (not is_demo_mode()) and bool(_load_external_search_urls())
+    return [
+        decl for decl in _TOOL_DECLARATIONS
+        if _check_tool_access(decl["name"], user) is None
+        and (decl["name"] != "search_external_website" or has_ext)
+    ]
+
+
+def _find_active_facility(conn, fname_req: str):
+    """Look up an active reservable facility by exact name or search terms."""
+    fac = conn.execute(
+        "SELECT id, name, daily_fee, hourly_fee FROM reservable_facilities WHERE is_active = TRUE AND LOWER(name) = LOWER(%s)",
+        (fname_req,),
+    ).fetchone()
+    if not fac:
+        terms = _extract_search_terms(fname_req)
+        if terms:
+            conds = sql.SQL(" AND ").join(sql.SQL("name ILIKE %s") for _ in terms)
+            fac = conn.execute(
+                sql.SQL("SELECT id, name, daily_fee, hourly_fee FROM reservable_facilities WHERE is_active = TRUE AND ({}) ORDER BY id ASC LIMIT 1").format(conds),
+                tuple(f"%{t}%" for t in terms),
+            ).fetchone()
+    return fac
+
+
+def _find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: bool = True):
+    """Find a CMS row (blog_posts, city_notices, city_pages) by ID, exact slug/title, or fuzzy title."""
+    tbl = sql.Identifier(table)
+    if rec_id is not None:
+        try:
+            rid = int(rec_id)
+            row = conn.execute(sql.SQL("SELECT id, title FROM {} WHERE id = %s").format(tbl), (rid,)).fetchone()
+            if row:
+                return row
+        except (TypeError, ValueError):
+            pass
+    match = (title_match or "").strip()
+    if not match:
+        return None
+    if has_slug:
+        slug_guess = _slugify(match, "")
+        if slug_guess:
+            row = conn.execute(
+                sql.SQL("SELECT id, title FROM {} WHERE slug = %s ORDER BY id DESC LIMIT 1").format(tbl),
+                (slug_guess,),
+            ).fetchone()
+            if row:
+                return row
+    row = conn.execute(
+        sql.SQL("SELECT id, title FROM {} WHERE LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1").format(tbl),
+        (match,),
+    ).fetchone()
+    if row:
+        return row
+    return conn.execute(
+        sql.SQL("SELECT id, title FROM {} WHERE title ILIKE %s ORDER BY id DESC LIMIT 1").format(tbl),
+        (f"%{match}%",),
+    ).fetchone()
+
+
+def _format_blog_body(body_txt: str) -> str:
+    txt = body_txt.strip()
+    if not txt:
+        return ""
+    return txt if txt.lstrip().startswith("<") else f"<p>{txt}</p>"
+
+
+_SEARCH_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "city", "do", "does",
+    "for", "from", "have", "how", "i", "in", "is", "it", "many", "much", "my",
+    "of", "on", "or", "the", "this", "to", "what", "when", "where", "which",
+    "who", "with", "you", "your",
+}
+
+
+def _extract_search_terms(query: str) -> list[str]:
+    words = [w.strip(".,?!;:\"'()[]{}") for w in (query or "").lower().split()]
+    terms = [w for w in words if len(w) >= 2 and w not in _SEARCH_STOPWORDS]
+    if not terms and (query or "").strip():
+        terms = [(query or "").strip()]
+    return terms[:6]
+
+
+def _extract_document_text(filename: str, content_type: str, data: bytes, max_chars: int = 12000) -> tuple[str, bool]:
+    lower = (filename or "").lower()
+    ctype = (content_type or "").lower()
+    text = ""
+    if lower.endswith(".pdf") or "pdf" in ctype:
+        import fitz
+        doc = fitz.open(stream=data, filetype="pdf")
+        try:
+            chunks = []
+            total = 0
+            for page in doc:
+                t = page.get_text("text") or ""
+                chunks.append(t)
+                total += len(t)
+                if total >= max_chars:
+                    break
+            text = "\n".join(chunks)
+        finally:
+            doc.close()
+    elif lower.endswith(".docx") or "wordprocessingml" in ctype:
+        import io
+        import xml.etree.ElementTree as ET
+        import zipfile
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            xml_bytes = zf.read("word/document.xml")
+        root = ET.fromstring(xml_bytes)
+        text = " ".join(t.strip() for t in root.itertext() if t and t.strip())
+    elif lower.endswith((".txt", ".md", ".csv", ".json", ".html", ".xml")) or ctype.startswith("text/"):
+        text = data.decode("utf-8", errors="replace")
+    else:
+        return (f"[Binary file {filename} ({ctype or 'unknown'}, {len(data)} bytes) cannot be extracted as plain text.]", False)
+    text = text.strip()
+    return (text[:max_chars], len(text) > max_chars)
+
+
+__all__ = [
+    "_PUBLIC_RATE_HITS",
+    "_PUBLIC_RATE_LOCK",
+    "_SEARCH_STOPWORDS",
+    "_allowed_tools_for_user",
+    "_check_public_ai_rate_limit",
+    "_check_tool_access",
+    "_extract_document_text",
+    "_extract_search_terms",
+    "_find_active_facility",
+    "_find_cms_record",
+    "_format_blog_body",
+]
+
+

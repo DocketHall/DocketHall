@@ -1,0 +1,643 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Staff agenda management and supporting document object storage."""
+"""Agendas sub-router module."""
+import hashlib
+import io
+import logging
+import os
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel
+
+from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
+from ..audit import record_audit
+from ..db import pool
+from ..tenancy import tenant_object_key
+from .models import *  # noqa: F401,F403
+from .schema import (
+    MAX_DOC_BYTES,
+    _SAFE_NAME_RE,
+    _bucket,
+    _read_upload_limited,
+    _remove_storage_objects,
+    _storage,
+)
+from .helpers import *  # noqa: F401,F403
+from .helpers import (
+    _load_agenda,
+    _load_preferences,
+    _log_agenda_event,
+    _renumber_docs,
+    _touch_agenda,
+    _validate_doc,
+)
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+
+@router.post("/{agenda_id}/items/{item_id}/documents", status_code=201)
+async def upload_document(
+    agenda_id: int,
+    item_id: int,
+    file: UploadFile = File(...),
+    title: str = Form(""),
+    user: dict = Depends(get_staff_user),
+):
+    data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    safe_name, content_type = _validate_doc(file.filename or "", data)
+    doc_title = title.strip() or safe_name
+    digest = hashlib.sha256(data).hexdigest()
+
+    def _store_document() -> dict:
+        with pool.connection() as conn:
+            if not conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (item_id, agenda_id),
+            ).fetchone():
+                raise HTTPException(status_code=404, detail="Agenda item not found")
+
+            next_pos = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+                (item_id,),
+            ).fetchone()[0]
+            object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
+            _storage().put_object(
+                _bucket(),
+                object_key,
+                io.BytesIO(data),
+                length=len(data),
+                content_type=content_type,
+            )
+            conn.execute(
+                "INSERT INTO agenda_documents "
+                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    item_id,
+                    next_pos,
+                    doc_title,
+                    safe_name,
+                    content_type,
+                    len(data),
+                    digest,
+                    object_key,
+                    user["id"],
+                ),
+            )
+            _touch_agenda(conn, agenda_id)
+            return _load_agenda(conn, agenda_id)
+
+    return await run_in_threadpool(_store_document)
+
+
+@router.post("/{agenda_id}/items/{item_id}/text-documents", status_code=201)
+def create_text_document(
+    agenda_id: int,
+    item_id: int,
+    body: TextDocIn,
+    user: dict = Depends(get_staff_user),
+):
+    doc_title = body.title.strip()
+    text = body.content.strip()
+    if not doc_title:
+        raise HTTPException(status_code=400, detail="Document title is required")
+    if not text:
+        raise HTTPException(status_code=400, detail="Document text is required")
+
+    data = text.encode("utf-8")
+    slug = _SAFE_NAME_RE.sub("_", doc_title).strip("._") or "note"
+    safe_name = f"{slug[:60]}.txt"
+    digest = hashlib.sha256(data).hexdigest()
+
+    with pool.connection() as conn:
+        if not conn.execute(
+            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+            (item_id, agenda_id),
+        ).fetchone():
+            raise HTTPException(status_code=404, detail="Agenda item not found")
+
+        next_pos = conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+            (item_id,),
+        ).fetchone()[0]
+        object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
+        _storage().put_object(
+            _bucket(),
+            object_key,
+            io.BytesIO(data),
+            length=len(data),
+            content_type="text/plain; charset=utf-8",
+        )
+        conn.execute(
+            "INSERT INTO agenda_documents "
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                item_id,
+                next_pos,
+                doc_title,
+                safe_name,
+                "text/plain; charset=utf-8",
+                len(data),
+                digest,
+                object_key,
+                user["id"],
+            ),
+        )
+        _touch_agenda(conn, agenda_id)
+        return _load_agenda(conn, agenda_id)
+
+
+@router.post("/{agenda_id}/items/{item_id}/generate-document", status_code=201)
+def generate_document_from_template(
+    agenda_id: int,
+    item_id: int,
+    body: GenerateDocIn,
+    user: dict = Depends(get_staff_user),
+):
+    doc_title = body.title.strip()
+    raw_body = body.body.strip()
+    if not doc_title or not raw_body:
+        raise HTTPException(status_code=400, detail="Document title and body are required")
+
+    doc_num = body.doc_number.strip()
+    eff_date = body.effective_date.strip()
+
+    with pool.connection() as conn:
+        ag_row = conn.execute(
+            "SELECT meeting_date FROM agendas WHERE id = %s",
+            (agenda_id,),
+        ).fetchone()
+        if not ag_row:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not conn.execute(
+            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+            (item_id, agenda_id),
+        ).fetchone():
+            raise HTTPException(status_code=404, detail="Agenda item not found")
+
+        prefs = _load_preferences(conn)
+        city_name = (prefs.get("city_name") or prefs.get("city_title") or "Municipality").strip()
+        meeting_date_str = str(ag_row[0]) if ag_row[0] else ""
+        rendered_body = (
+            raw_body
+            .replace("{{city_name}}", city_name)
+            .replace("{{doc_number}}", doc_num or "TBD")
+            .replace("{{title}}", doc_title)
+            .replace("{{meeting_date}}", meeting_date_str or "TBD")
+            .replace("{{effective_date}}", eff_date or meeting_date_str or "upon adoption")
+        )
+
+        pdf_bytes = render_legislative_document_pdf(
+            city_name=city_name,
+            doc_kind=body.doc_kind,
+            doc_number=doc_num,
+            title=doc_title,
+            body=rendered_body,
+            meeting_date=meeting_date_str,
+            effective_date=eff_date,
+            signatory_primary=body.signatory_primary,
+            signatory_secondary=body.signatory_secondary,
+        )
+
+        label = f"{doc_num} — {doc_title}" if doc_num else doc_title
+        slug = _SAFE_NAME_RE.sub("_", doc_num or doc_title).strip("._") or "document"
+        safe_name = f"{slug[:60]}.pdf"
+        digest = hashlib.sha256(pdf_bytes).hexdigest()
+        object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
+        _storage().put_object(
+            _bucket(),
+            object_key,
+            io.BytesIO(pdf_bytes),
+            length=len(pdf_bytes),
+            content_type="application/pdf",
+        )
+
+        next_pos = conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+            (item_id,),
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO agenda_documents "
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                item_id,
+                next_pos,
+                label,
+                safe_name,
+                "application/pdf",
+                len(pdf_bytes),
+                digest,
+                object_key,
+                user["id"],
+            ),
+        )
+        if doc_num:
+            conn.execute(
+                "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
+                (doc_num, item_id, agenda_id),
+            )
+        _touch_agenda(conn, agenda_id)
+        return _load_agenda(conn, agenda_id)
+
+
+@router.post("/{agenda_id}/items/{item_id}/adopt-to-code")
+def adopt_ordinance_to_code(
+    agenda_id: int,
+    item_id: int,
+    body: AdoptToCodeIn,
+    user: dict = Depends(get_staff_user),
+):
+    """Adopt an ordinance agenda item and tag/update the corresponding City Code section."""
+    sec_num = body.section_number.strip()
+    if not sec_num:
+        raise HTTPException(status_code=400, detail="section_number is required")
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT i.title, i.description, i.ordinance_number, a.meeting_date "
+            "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
+            "WHERE i.id = %s AND i.agenda_id = %s",
+            (item_id, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Agenda item not found")
+
+        item_title, item_desc, item_ord_num, meeting_date = row
+        ord_num = body.ordinance_number.strip() or (item_ord_num or "").strip()
+        if not ord_num:
+            raise HTTPException(status_code=400, detail="ordinance_number is required to tag City Code")
+
+        eff_date = body.effective_date.strip() or (str(meeting_date) if meeting_date else "")
+        sec_title = body.section_title.strip() or (item_title or "").strip()
+        sec_body = body.body.strip() or (item_desc or "").strip()
+        summary = body.change_summary.strip() or f"Adopted via {ord_num}"
+
+        chap = conn.execute("SELECT id FROM code_chapters WHERE id = %s", (body.chapter_id,)).fetchone()
+        if not chap:
+            raise HTTPException(status_code=404, detail="Code chapter not found")
+
+        existing = conn.execute(
+            "SELECT id, body FROM code_sections WHERE chapter_id = %s AND section_number = %s",
+            (body.chapter_id, sec_num),
+        ).fetchone()
+        if existing:
+            sec_id, prev_body = existing
+            new_body = sec_body if sec_body else prev_body
+            conn.execute(
+                "UPDATE code_sections SET title = COALESCE(NULLIF(%s, ''), title), "
+                "body = %s, ordinance_ref = %s, effective_date = %s, is_published = %s, updated_at = now() "
+                "WHERE id = %s",
+                (sec_title, new_body, ord_num, eff_date, body.is_published, sec_id),
+            )
+            conn.execute(
+                "INSERT INTO code_revisions "
+                "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (sec_id, ord_num, eff_date, summary, prev_body, new_body, user["username"]),
+            )
+            action = "updated"
+        else:
+            inserted = conn.execute(
+                "INSERT INTO code_sections "
+                "(chapter_id, node_type, section_number, title, body, ordinance_ref, effective_date, is_published) "
+                "VALUES (%s, 'section', %s, %s, %s, %s, %s, %s) RETURNING id",
+                (body.chapter_id, sec_num, sec_title, sec_body, ord_num, eff_date, body.is_published),
+            ).fetchone()
+            sec_id = inserted[0]
+            conn.execute(
+                "INSERT INTO code_revisions "
+                "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+                "VALUES (%s, %s, %s, %s, '', %s, %s)",
+                (sec_id, ord_num, eff_date, summary, sec_body, user["username"]),
+            )
+            action = "created"
+
+        conn.execute(
+            "UPDATE agenda_items SET ordinance_number = %s, "
+            "minutes_action = COALESCE(NULLIF(minutes_action, ''), 'Adopted') "
+            "WHERE id = %s AND agenda_id = %s",
+            (ord_num, item_id, agenda_id),
+        )
+        _touch_agenda(conn, agenda_id)
+        return {
+            "status": "codified",
+            "action": action,
+            "section_id": sec_id,
+            "chapter_id": body.chapter_id,
+            "section_number": sec_num,
+            "ordinance_ref": ord_num,
+            "effective_date": eff_date,
+        }
+
+
+class ArchiveToRecordsIn(BaseModel):
+    doc_number: str = ""
+    category: str = "Resolution"
+    title: str = ""
+    counterparty: str = ""
+    effective_date: str = ""
+    expiration_date: str = ""
+    is_public: bool = True
+    notes: str = ""
+
+
+@router.post("/{agenda_id}/items/{item_id}/archive-to-records", status_code=201)
+def archive_agenda_item_to_records(
+    agenda_id: int,
+    item_id: int,
+    body: ArchiveToRecordsIn,
+    user: dict = Depends(get_staff_user),
+):
+    """Archive an agenda item (contract, resolution, etc.) and its attached files into Public Records."""
+    from ..registry import is_module_enabled
+    if not is_module_enabled("records"):
+        raise HTTPException(status_code=404, detail='Module "records" is disabled')
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT i.title, i.description, i.ordinance_number, a.meeting_date "
+            "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
+            "WHERE i.id = %s AND i.agenda_id = %s",
+            (item_id, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Agenda item not found")
+
+        item_title, item_desc, item_ord_num, meeting_date = row
+        rec_title = body.title.strip() or item_title
+        rec_cat = body.category.strip() or "Resolution"
+        rec_doc_num = body.doc_number.strip() or (item_ord_num or "").strip()
+        eff_date = body.effective_date.strip() or (meeting_date.isoformat() if meeting_date else "")
+        notes = body.notes.strip() or (item_desc or "").strip()
+
+        rec = conn.execute(
+            "INSERT INTO repository_documents "
+            "(doc_number, category, title, counterparty, effective_date, expiration_date, "
+            " status, notes, is_public, created_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, 'active', %s, %s, %s) RETURNING id",
+            (
+                rec_doc_num,
+                rec_cat,
+                rec_title,
+                body.counterparty.strip(),
+                eff_date,
+                body.expiration_date.strip(),
+                notes,
+                body.is_public,
+                user["username"],
+            ),
+        ).fetchone()
+        rec_id = rec[0]
+
+        doc_rows = conn.execute(
+            "SELECT id, title, filename, content_type, size_bytes, sha256, object_key "
+            "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
+            (item_id,),
+        ).fetchall()
+
+        copied = 0
+        for _, d_title, fname, ctype, _sz, sha, src_key in doc_rows:
+            obj = _storage().get_object(_bucket(), src_key)
+            try:
+                raw = obj.read()
+            finally:
+                obj.close()
+                obj.release_conn()
+            safe_name = _SAFE_NAME_RE.sub("_", fname or "document").strip("._") or "document"
+            dest_key = tenant_object_key(f"records/{rec_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+            _storage().put_object(_bucket(), dest_key, io.BytesIO(raw), length=len(raw), content_type=ctype or "application/octet-stream")
+            conn.execute(
+                "INSERT INTO repository_files "
+                "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (rec_id, d_title or fname, fname, ctype or "application/octet-stream", len(raw), sha or hashlib.sha256(raw).hexdigest(), dest_key, user["username"]),
+            )
+            copied += 1
+
+        _log_agenda_event(
+            conn,
+            agenda_id,
+            "item_archived_to_records",
+            user["username"],
+            f"Archived '{rec_title}' to Public Records ({rec_cat}, {copied} file(s))",
+        )
+        _touch_agenda(conn, agenda_id)
+
+    record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)")
+    return {
+        "record_id": rec_id,
+        "doc_number": rec_doc_num,
+        "category": rec_cat,
+        "title": rec_title,
+        "copied_files": copied,
+    }
+
+
+@router.patch("/{agenda_id}/items/{item_id}/documents/{doc_id}")
+def update_document(
+    agenda_id: int,
+    item_id: int,
+    doc_id: int,
+    body: DocPatch,
+    _: dict = Depends(get_staff_user),
+):
+    with pool.connection() as conn:
+        cur = conn.execute(
+            "SELECT d.id, d.position, d.filename, d.object_key, d.content_type FROM agenda_documents d "
+            "JOIN agenda_items i ON i.id = d.agenda_item_id "
+            "WHERE d.id = %s AND i.id = %s AND i.agenda_id = %s",
+            (doc_id, item_id, agenda_id),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        dest_item_id = item_id
+        if body.target_item_id is not None and body.target_item_id != item_id:
+            if not conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (body.target_item_id, agenda_id),
+            ).fetchone():
+                raise HTTPException(status_code=404, detail="Target agenda item not found")
+            dest_item_id = body.target_item_id
+
+        if body.title is not None:
+            new_title = body.title.strip()
+            if not new_title:
+                raise HTTPException(status_code=400, detail="Document title cannot be empty")
+            conn.execute(
+                "UPDATE agenda_documents SET title = %s WHERE id = %s",
+                (new_title, doc_id),
+            )
+
+        if body.content is not None:
+            fname_l = (cur[2] or "").lower()
+            if not (fname_l.endswith(".txt") or fname_l.endswith(".md") or fname_l.endswith(".csv")):
+                raise HTTPException(status_code=400, detail="Only text attachments can be edited inline")
+            data = body.content.encode("utf-8")
+            digest = hashlib.sha256(data).hexdigest()
+            _storage().put_object(
+                _bucket(),
+                cur[3],
+                io.BytesIO(data),
+                length=len(data),
+                content_type=cur[4] or "text/plain; charset=utf-8",
+            )
+            conn.execute(
+                "UPDATE agenda_documents SET size_bytes = %s, sha256 = %s WHERE id = %s",
+                (len(data), digest, doc_id),
+            )
+
+        if dest_item_id != item_id:
+            next_pos = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+                (dest_item_id,),
+            ).fetchone()[0]
+            conn.execute(
+                "UPDATE agenda_documents SET agenda_item_id = %s, position = %s WHERE id = %s",
+                (dest_item_id, next_pos, doc_id),
+            )
+            _renumber_docs(conn, item_id)
+
+        if body.position is not None:
+            ordered_ids = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT id FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
+                    (dest_item_id,),
+                ).fetchall()
+            ]
+            if doc_id in ordered_ids:
+                ordered_ids.remove(doc_id)
+                target_idx = max(0, min(body.position - 1, len(ordered_ids)))
+                ordered_ids.insert(target_idx, doc_id)
+                for idx, did in enumerate(ordered_ids, start=1):
+                    conn.execute(
+                        "UPDATE agenda_documents SET position = %s WHERE id = %s",
+                        (idx, did),
+                    )
+        elif dest_item_id != item_id:
+            _renumber_docs(conn, dest_item_id)
+
+        _touch_agenda(conn, agenda_id)
+        return _load_agenda(conn, agenda_id)
+
+
+
+@router.delete("/{agenda_id}/items/{item_id}/documents/{doc_id}")
+def delete_document(
+    agenda_id: int, item_id: int, doc_id: int, _: dict = Depends(get_staff_user)
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM agenda_documents d USING agenda_items i "
+            "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id = %s "
+            "RETURNING d.object_key",
+            (doc_id, item_id, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Document not found")
+        _renumber_docs(conn, item_id)
+        _touch_agenda(conn, agenda_id)
+        agenda = _load_agenda(conn, agenda_id)
+    _remove_storage_objects([row[0]])
+    return agenda
+
+
+@router.get("/{agenda_id}/documents/{doc_id}/download")
+def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT d.filename, d.content_type, d.object_key "
+            "FROM agenda_documents d "
+            "JOIN agenda_items i ON i.id = d.agenda_item_id "
+            "WHERE d.id = %s AND i.agenda_id = %s",
+            (doc_id, agenda_id),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    filename, content_type, object_key = row
+    try:
+        obj = _storage().get_object(_bucket(), object_key)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Document file not found")
+    inline_types = ("application/pdf", "image/png", "image/jpeg")
+    is_inline = content_type in inline_types or content_type.startswith(("text/plain", "text/markdown"))
+    disp = "inline" if is_inline else "attachment"
+
+    def stream():
+        try:
+            for chunk in obj.stream(65536):
+                yield chunk
+        finally:
+            obj.close()
+            obj.release_conn()
+
+    return StreamingResponse(
+        stream(),
+        media_type=content_type,
+        headers={"Content-Disposition": f'{disp}; filename="{filename}"', "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/{agenda_id}/documents/{doc_id}/pdf")
+def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+    if not agenda:
+        raise HTTPException(status_code=404, detail="Agenda not found")
+
+    target_item = None
+    target_doc = None
+    for it in agenda["items"]:
+        for d in it["documents"]:
+            if d["id"] == doc_id:
+                target_item, target_doc = it, d
+                break
+        if target_doc:
+            break
+    if not target_doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    try:
+        obj = _storage().get_object(_bucket(), target_doc["object_key"])
+        try:
+            raw = obj.read()
+        finally:
+            obj.close()
+            obj.release_conn()
+    except Exception:
+        raise HTTPException(status_code=404, detail="Document file not found")
+
+    pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
+    base = os.path.splitext(target_doc["filename"])[0]
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{base}.pdf"'},
+    )
+
+

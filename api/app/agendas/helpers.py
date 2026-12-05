@@ -16,49 +16,23 @@
 """Staff agenda management and supporting document object storage."""
 """Shared helpers for the agendas package."""
 import calendar
-import hashlib
-import io
-import json
 import os
 import re
-import uuid
 from datetime import date
-from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response, StreamingResponse
-from PIL import Image as PILImage
-from pydantic import BaseModel, Field
+from fastapi import HTTPException, Request
+from psycopg import sql
 
-from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf, render_legislative_document_pdf, render_single_document_pdf
-from ..audit import record_audit
-from ..auth import current_user, has_permission, is_demo_mode, is_managed_hosting
-from ..db import pool
-from ..integrations import send_direct_email, send_notification_email
-from ..pdf_check import check_pdf_compliance
-from ..registry import require_public_card_enabled
-from ..subscriptions import notify_topic_subscribers
-from ..tenancy import tenant_object_key
+from ..auth import current_user, has_permission
 from .models import *  # noqa: F401,F403
 from .schema import (
     ALLOWED_DOCS,
-    COUNCIL_ACCESS_ROLES,
-    CopySource,
     DEFAULT_BODIES,
     DEFAULT_CATEGORIES,
     DEFAULT_SECTIONS,
-    MAX_DOC_BYTES,
-    MAX_LOGO_BYTES,
-    STAFF_ROLES,
     _SAFE_NAME_RE,
     _TEXT_EXTS,
     _ZIP_EXTS,
-    _bucket,
-    _extract_pdf_text,
-    _read_upload_limited,
-    _remove_storage_objects,
-    _storage,
 )
 
 
@@ -91,7 +65,9 @@ _COUNCIL_FINALIZED_WHERE = "(a.finalized_at IS NOT NULL OR LOWER(a.status) LIKE 
 def _is_council_finalized(conn, agenda_id: int) -> bool:
     """Return True if agenda_id is a finalized agenda."""
     row = conn.execute(
-        f"SELECT 1 FROM agendas a WHERE a.id = %s AND {_COUNCIL_FINALIZED_WHERE}",
+        sql.SQL("SELECT 1 FROM agendas a WHERE a.id = %s AND {}").format(
+            sql.SQL(_COUNCIL_FINALIZED_WHERE)
+        ),
         (agenda_id,),
     ).fetchone()
     return row is not None

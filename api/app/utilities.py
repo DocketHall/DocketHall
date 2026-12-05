@@ -21,6 +21,7 @@ import uuid
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
+from psycopg import sql
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -283,7 +284,7 @@ class UtilitySettingsIn(BaseModel):
 def get_utility_settings(_: dict = Depends(_require_utilities_staff)):
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        r = conn.execute(f"SELECT {_SETTINGS_COLS} FROM utility_billing_settings WHERE id = 1").fetchone()
+        r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     return _row_to_settings(r)
 
 
@@ -292,15 +293,17 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_requi
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         r = conn.execute(
-            f"UPDATE utility_billing_settings SET "
-            "utility_name=%s, utility_address_line1=%s, utility_address_line2=%s, "
-            "billing_phone=%s, water_emergency_phone=%s, sewer_emergency_phone=%s, "
-            "payable_to=%s, remit_to_name=%s, remit_to_address_line1=%s, remit_to_address_line2=%s, "
-            "promo_notice=%s, late_penalty_pct=%s, "
-            "water_rate_per_unit=%s, water_unit_divisor=%s, water_min_charge=%s, water_tiers=%s::jsonb, "
-            "sewer_rate_per_unit=%s, sewer_unit_divisor=%s, sewer_min_charge=%s, fixed_charges=%s::jsonb, "
-            "gl_account_code=%s, updated_at=now() "
-            f"WHERE id = 1 RETURNING {_SETTINGS_COLS}",
+            sql.SQL(
+                "UPDATE utility_billing_settings SET "
+                "utility_name=%s, utility_address_line1=%s, utility_address_line2=%s, "
+                "billing_phone=%s, water_emergency_phone=%s, sewer_emergency_phone=%s, "
+                "payable_to=%s, remit_to_name=%s, remit_to_address_line1=%s, remit_to_address_line2=%s, "
+                "promo_notice=%s, late_penalty_pct=%s, "
+                "water_rate_per_unit=%s, water_unit_divisor=%s, water_min_charge=%s, water_tiers=%s::jsonb, "
+                "sewer_rate_per_unit=%s, sewer_unit_divisor=%s, sewer_min_charge=%s, fixed_charges=%s::jsonb, "
+                "gl_account_code=%s, updated_at=now() "
+                "WHERE id = 1 RETURNING {}"
+            ).format(sql.SQL(_SETTINGS_COLS)),
             (
                 body.utility_name.strip(),
                 body.utility_address_line1.strip(),
@@ -363,7 +366,9 @@ class UtilityAccountPatchIn(BaseModel):
 @router.get("/accounts")
 def list_utility_accounts(_: dict = Depends(_require_utilities_staff)):
     with pool.connection() as conn:
-        rows = conn.execute(f"SELECT {_ACCOUNT_COLS} FROM utility_accounts ORDER BY account_number ASC").fetchall()
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM utility_accounts ORDER BY account_number ASC").format(sql.SQL(_ACCOUNT_COLS))
+        ).fetchall()
     return [_row_to_account(r) for r in rows]
 
 
@@ -374,10 +379,12 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
         if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (acct,)).fetchone():
             raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
         r = conn.execute(
-            f"INSERT INTO utility_accounts "
-            "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-            "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes) "
-            f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_ACCOUNT_COLS}",
+            sql.SQL(
+                "INSERT INTO utility_accounts "
+                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {}"
+            ).format(sql.SQL(_ACCOUNT_COLS)),
             (
                 acct,
                 body.customer_name.strip(),
@@ -403,11 +410,13 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
     updates = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
-    sets = [f"{k} = %s" for k in updates] + ["updated_at = now()"]
+    sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
     with pool.connection() as conn:
         r = conn.execute(
-            f"UPDATE utility_accounts SET {', '.join(sets)} WHERE id = %s RETURNING {_ACCOUNT_COLS}",
+            sql.SQL("UPDATE utility_accounts SET {} WHERE id = %s RETURNING {}").format(
+                sql.SQL(", ").join(sets), sql.SQL(_ACCOUNT_COLS)
+            ),
             vals,
         ).fetchone()
         if not r:
@@ -438,7 +447,7 @@ class CalculatePreviewIn(BaseModel):
 def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(_require_utilities_staff)):
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        r = conn.execute(f"SELECT {_SETTINGS_COLS} FROM utility_billing_settings WHERE id = 1").fetchone()
+        r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     settings = _row_to_settings(r)
     return calculate_utility_charges(
         settings,
@@ -486,12 +495,15 @@ class GenerateBillIn(BaseModel):
 def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        sr = conn.execute(f"SELECT {_SETTINGS_COLS} FROM utility_billing_settings WHERE id = 1").fetchone()
+        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = _row_to_settings(sr)
 
         acct_row = None
         if body.account_id is not None:
-            ar = conn.execute(f"SELECT {_ACCOUNT_COLS} FROM utility_accounts WHERE id = %s", (body.account_id,)).fetchone()
+            ar = conn.execute(
+                sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s").format(sql.SQL(_ACCOUNT_COLS)),
+                (body.account_id,),
+            ).fetchone()
             if not ar:
                 raise HTTPException(status_code=404, detail="Utility account not found")
             acct_row = _row_to_account(ar)
@@ -592,39 +604,42 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
 
         ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
         desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
-        br = conn.execute(
-            f"INSERT INTO municipal_bills "
-            "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
-            "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
-            f"VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
-            f"RETURNING {_BILL_COLS}",
-            (
-                ref,
-                account_number,
-                customer_name,
-                customer_email,
-                service_addr,
-                desc,
-                amount_due_str,
-                body.due_date.strip(),
-                json.dumps(line_items),
-                gl_code,
-                json.dumps(statement_meta),
-                user["username"],
-            ),
-        ).fetchone()
-
-        if acct_row and meter_rows:
-            last_mr = meter_rows[-1]
-            conn.execute(
-                "UPDATE utility_accounts SET last_read_date=%s, last_read_value=%s, previous_balance=%s, updated_at=now() WHERE id=%s",
+        with conn.transaction():
+            br = conn.execute(
+                sql.SQL(
+                    "INSERT INTO municipal_bills "
+                    "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
+                    "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
+                    "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
+                    "RETURNING {}"
+                ).format(sql.SQL(_BILL_COLS)),
                 (
-                    last_mr.get("cur_date") or acct_row["last_read_date"],
-                    last_mr.get("cur_read", acct_row["last_read_value"]),
-                    float(_d(amount_due_str.replace("$", "").replace(",", ""))),
-                    acct_row["id"],
+                    ref,
+                    account_number,
+                    customer_name,
+                    customer_email,
+                    service_addr,
+                    desc,
+                    amount_due_str,
+                    body.due_date.strip(),
+                    json.dumps(line_items),
+                    gl_code,
+                    json.dumps(statement_meta),
+                    user["username"],
                 ),
-            )
+            ).fetchone()
+
+            if acct_row and meter_rows:
+                last_mr = meter_rows[-1]
+                conn.execute(
+                    "UPDATE utility_accounts SET last_read_date=%s, last_read_value=%s, previous_balance=%s, updated_at=now() WHERE id=%s",
+                    (
+                        last_mr.get("cur_date") or acct_row["last_read_date"],
+                        last_mr.get("cur_read", acct_row["last_read_value"]),
+                        float(_d(amount_due_str.replace("$", "").replace(",", ""))),
+                        acct_row["id"],
+                    ),
+                )
 
     record_audit(user["username"], "utilities.generate_bill", "municipal_bill", ref, f"Generated utility bill {ref} for {account_number} ({amount_due_str})")
     return _row_to_bill(br, include_private=True)
@@ -709,146 +724,149 @@ async def import_utility_csv(
 
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        sr = conn.execute(f"SELECT {_SETTINGS_COLS} FROM utility_billing_settings WHERE id = 1").fetchone()
+        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = _row_to_settings(sr)
 
-        for row_num, raw_row in enumerate(reader, start=2):
-            row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
-            account_number = row.get("account_number", "")
-            customer_name = row.get("customer_name", "")
-            if not account_number or not customer_name:
-                errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
-                continue
+        with conn.transaction():
+            for row_num, raw_row in enumerate(reader, start=2):
+                row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
+                account_number = row.get("account_number", "")
+                customer_name = row.get("customer_name", "")
+                if not account_number or not customer_name:
+                    errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
+                    continue
 
-            prev_read = _num_field(row, "prev_read", 0.0)
-            cur_read = _num_field(row, "cur_read", 0.0)
-            meter_cons = max(0.0, cur_read - prev_read)
-            total_cons_raw = row.get("total_consumption", "")
-            total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
+                prev_read = _num_field(row, "prev_read", 0.0)
+                cur_read = _num_field(row, "cur_read", 0.0)
+                meter_cons = max(0.0, cur_read - prev_read)
+                total_cons_raw = row.get("total_consumption", "")
+                total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
 
-            prev_bal = _num_field(row, "previous_balance", 0.0)
-            pmt = _num_field(row, "payments", 0.0)
-            adj = _num_field(row, "adjustments", 0.0)
+                prev_bal = _num_field(row, "previous_balance", 0.0)
+                pmt = _num_field(row, "payments", 0.0)
+                adj = _num_field(row, "adjustments", 0.0)
 
-            calc = calculate_utility_charges(
-                settings,
-                water_consumption=total_cons,
-                previous_balance=prev_bal,
-                payments=pmt,
-                adjustments=adj,
-            )
+                calc = calculate_utility_charges(
+                    settings,
+                    water_consumption=total_cons,
+                    previous_balance=prev_bal,
+                    payments=pmt,
+                    adjustments=adj,
+                )
 
-            meter_id = row.get("meter_id", "")
-            prev_date = row.get("prev_date") or row.get("service_period_from", "")
-            cur_date = row.get("cur_date") or row.get("service_period_to", "")
-            meter_rows = []
-            if meter_id:
-                meter_rows.append({
-                    "meter_id": meter_id,
-                    "prev_date": prev_date,
-                    "cur_date": cur_date,
-                    "prev_read": prev_read,
-                    "cur_read": cur_read,
-                    "prev_read_display": f"{int(prev_read):,}" if prev_read.is_integer() else f"{prev_read:,}",
-                    "cur_read_display": f"{int(cur_read):,}" if cur_read.is_integer() else f"{cur_read:,}",
-                    "consumption": meter_cons,
-                    "consumption_display": f"{int(meter_cons):,}" if meter_cons.is_integer() else f"{meter_cons:,}",
-                })
+                meter_id = row.get("meter_id", "")
+                prev_date = row.get("prev_date") or row.get("service_period_from", "")
+                cur_date = row.get("cur_date") or row.get("service_period_to", "")
+                meter_rows = []
+                if meter_id:
+                    meter_rows.append({
+                        "meter_id": meter_id,
+                        "prev_date": prev_date,
+                        "cur_date": cur_date,
+                        "prev_read": prev_read,
+                        "cur_read": cur_read,
+                        "prev_read_display": f"{int(prev_read):,}" if prev_read.is_integer() else f"{prev_read:,}",
+                        "cur_read_display": f"{int(cur_read):,}" if cur_read.is_integer() else f"{cur_read:,}",
+                        "consumption": meter_cons,
+                        "consumption_display": f"{int(meter_cons):,}" if meter_cons.is_integer() else f"{meter_cons:,}",
+                    })
 
-            sp_from = row.get("service_period_from", "")
-            sp_to = row.get("service_period_to", "")
-            service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
-            total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
-            due_date = row.get("due_date", "")
-            billing_date = row.get("billing_date", "")
-            service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
-            cycle = row.get("billing_cycle") or "1"
+                sp_from = row.get("service_period_from", "")
+                sp_to = row.get("service_period_to", "")
+                service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
+                total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
+                due_date = row.get("due_date", "")
+                billing_date = row.get("billing_date", "")
+                service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
+                cycle = row.get("billing_cycle") or "1"
 
-            statement_meta = {
-                "batch_id": batch_id,
-                "utility_name": settings["utility_name"],
-                "utility_address_line1": settings["utility_address_line1"],
-                "utility_address_line2": settings["utility_address_line2"],
-                "billing_phone": settings["billing_phone"],
-                "water_emergency_phone": settings["water_emergency_phone"],
-                "sewer_emergency_phone": settings["sewer_emergency_phone"],
-                "payable_to": settings["payable_to"] or settings["utility_name"],
-                "remit_to_name": settings["remit_to_name"],
-                "remit_to_address_line1": settings["remit_to_address_line1"],
-                "remit_to_address_line2": settings["remit_to_address_line2"],
-                "promo_notice": settings["promo_notice"],
-                "late_penalty_pct": settings["late_penalty_pct"],
-                "customer_name": customer_name,
-                "mailing_address_line1": row.get("mailing_address_line1", ""),
-                "mailing_address_line2": row.get("mailing_address_line2", ""),
-                "billing_date": billing_date,
-                "due_date": due_date,
-                "account_number": account_number,
-                "billing_cycle": cycle,
-                "service_address": service_addr,
-                "service_period": service_period,
-                "previous_balance_display": calc["previous_balance_display"],
-                "payments_display": calc["payments_display"],
-                "adjustments_display": calc["adjustments_display"],
-                "meter_readings": meter_rows,
-                "total_consumption_display": total_cons_display,
-                "after_due_date_amount": calc["after_due_date_amount"],
-            }
+                statement_meta = {
+                    "batch_id": batch_id,
+                    "utility_name": settings["utility_name"],
+                    "utility_address_line1": settings["utility_address_line1"],
+                    "utility_address_line2": settings["utility_address_line2"],
+                    "billing_phone": settings["billing_phone"],
+                    "water_emergency_phone": settings["water_emergency_phone"],
+                    "sewer_emergency_phone": settings["sewer_emergency_phone"],
+                    "payable_to": settings["payable_to"] or settings["utility_name"],
+                    "remit_to_name": settings["remit_to_name"],
+                    "remit_to_address_line1": settings["remit_to_address_line1"],
+                    "remit_to_address_line2": settings["remit_to_address_line2"],
+                    "promo_notice": settings["promo_notice"],
+                    "late_penalty_pct": settings["late_penalty_pct"],
+                    "customer_name": customer_name,
+                    "mailing_address_line1": row.get("mailing_address_line1", ""),
+                    "mailing_address_line2": row.get("mailing_address_line2", ""),
+                    "billing_date": billing_date,
+                    "due_date": due_date,
+                    "account_number": account_number,
+                    "billing_cycle": cycle,
+                    "service_address": service_addr,
+                    "service_period": service_period,
+                    "previous_balance_display": calc["previous_balance_display"],
+                    "payments_display": calc["payments_display"],
+                    "adjustments_display": calc["adjustments_display"],
+                    "meter_readings": meter_rows,
+                    "total_consumption_display": total_cons_display,
+                    "after_due_date_amount": calc["after_due_date_amount"],
+                }
 
-            ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
-            desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
-            br = conn.execute(
-                f"INSERT INTO municipal_bills "
-                "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
-                "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
-                f"VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
-                f"RETURNING {_BILL_COLS}",
-                (
-                    ref,
-                    account_number,
-                    customer_name,
-                    row.get("customer_email", ""),
-                    service_addr,
-                    desc,
-                    calc["total_due_display"],
-                    due_date,
-                    json.dumps(calc["line_items"]),
-                    settings["gl_account_code"],
-                    json.dumps(statement_meta),
-                    user["username"],
-                ),
-            ).fetchone()
-            created_bills.append(_row_to_bill(br, include_private=True))
+                ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
+                desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
+                br = conn.execute(
+                    sql.SQL(
+                        "INSERT INTO municipal_bills "
+                        "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
+                        "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
+                        "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
+                        "RETURNING {}"
+                    ).format(sql.SQL(_BILL_COLS)),
+                    (
+                        ref,
+                        account_number,
+                        customer_name,
+                        row.get("customer_email", ""),
+                        service_addr,
+                        desc,
+                        calc["total_due_display"],
+                        due_date,
+                        json.dumps(calc["line_items"]),
+                        settings["gl_account_code"],
+                        json.dumps(statement_meta),
+                        user["username"],
+                    ),
+                ).fetchone()
+                created_bills.append(_row_to_bill(br, include_private=True))
 
-            conn.execute(
-                "INSERT INTO utility_accounts "
-                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (account_number) DO UPDATE SET "
-                "customer_name=EXCLUDED.customer_name, "
-                "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
-                "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
-                "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
-                "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
-                "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
-                "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
-                "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
-                (
-                    account_number,
-                    customer_name,
-                    row.get("customer_email", ""),
-                    row.get("mailing_address_line1", ""),
-                    row.get("mailing_address_line2", ""),
-                    service_addr,
-                    cycle,
-                    meter_id,
-                    cur_date,
-                    cur_read,
-                    calc["total_due"],
-                    settings["gl_account_code"],
-                ),
-            )
+                conn.execute(
+                    "INSERT INTO utility_accounts "
+                    "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                    "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                    "ON CONFLICT (account_number) DO UPDATE SET "
+                    "customer_name=EXCLUDED.customer_name, "
+                    "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
+                    "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
+                    "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
+                    "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
+                    "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
+                    "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
+                    "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
+                    (
+                        account_number,
+                        customer_name,
+                        row.get("customer_email", ""),
+                        row.get("mailing_address_line1", ""),
+                        row.get("mailing_address_line2", ""),
+                        service_addr,
+                        cycle,
+                        meter_id,
+                        cur_date,
+                        cur_read,
+                        calc["total_due"],
+                        settings["gl_account_code"],
+                    ),
+                )
 
     record_audit(
         user["username"],
@@ -897,9 +915,11 @@ def list_utility_batches(_: dict = Depends(_require_utilities_staff)):
 def download_utility_batch_pdf(batch_id: str, _: dict = Depends(_require_utilities_staff)):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_BILL_COLS} FROM municipal_bills "
-            "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
-            "ORDER BY id ASC",
+            sql.SQL(
+                "SELECT {} FROM municipal_bills "
+                "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
+                "ORDER BY id ASC"
+            ).format(sql.SQL(_BILL_COLS)),
             (batch_id.strip(),),
         ).fetchall()
     if not rows:

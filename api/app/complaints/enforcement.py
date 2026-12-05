@@ -1,0 +1,372 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Administrative Complaints module (City Code Section 618): intake, private complainant
+data protection (MN Stat. 13.44), public complaint log book, investigation reports,
+Notice of Violation (<=60-day deadline), Council referral, and final resolution.
+"""
+import hashlib
+import io
+import os
+import secrets
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import Response
+from psycopg import sql
+
+from ..agendas import _bucket, _storage
+from ..audit import record_audit
+from ..auth import current_user, has_permission, require_permission
+from ..db import pool
+from ..tenancy import tenant_object_key
+from ..integrations import send_notification_email
+
+
+from .schema import *
+from .schema import _SAFE_FILENAME_RE, _SAFE_INLINE_TYPES, _load_complaint_settings
+from .helpers import *
+from .helpers import _SELECT_COLS, _complaint_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _serialize_private, _serialize_public
+
+router = APIRouter()
+
+@router.post("/{complaint_id}/nov")
+def issue_notice_of_violation(
+    complaint_id: int,
+    body: NoticeOfViolationIn,
+    request: Request,
+    user: dict = Depends(require_permission("complaints.manage")),
+):
+    """Issue a Section 618.040 Notice of Violation (compliance deadline <= 60 days)."""
+    official = body.issuing_official.strip()
+    action = body.required_action.strip()
+    deadline_str = body.compliance_deadline.strip()
+    if not official or not action or not deadline_str:
+        raise HTTPException(status_code=400, detail="Issuing official, required action, and deadline are required")
+    try:
+        dl = date.fromisoformat(deadline_str)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Deadline must be YYYY-MM-DD")
+    today = date.today()
+    if dl < today:
+        raise HTTPException(status_code=400, detail="Compliance deadline cannot be in the past")
+
+    with pool.connection() as conn:
+        settings = _load_complaint_settings(conn)
+        max_days = settings["max_compliance_days"]
+        if max_days > 0 and dl > today + timedelta(days=max_days):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Compliance deadline cannot exceed {max_days} days from the Notice date",
+            )
+        with conn.transaction():
+            row = conn.execute(
+                sql.SQL(
+                    """
+                    UPDATE complaints
+                    SET status = 'notice_of_violation',
+                        nov_issued_at = now(),
+                        nov_issuing_official = %s,
+                        nov_violation_datetime = %s,
+                        nov_required_action = %s,
+                        nov_compliance_deadline = %s,
+                        updated_at = now()
+                    WHERE id = %s
+                    RETURNING {}
+                    """
+                ).format(sql.SQL(_SELECT_COLS)),
+                (official, body.violation_datetime.strip(), action, deadline_str, complaint_id),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Complaint not found")
+            conn.execute(
+                """
+                INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
+                VALUES (%s, 'notice_of_violation', %s, FALSE, %s)
+                """,
+                (
+                    complaint_id,
+                    user["username"],
+                    f"Notice of Violation issued by {official}; compliance deadline {deadline_str} (10-day public hearing request window).",
+                ),
+            )
+            can_view_private = bool(user and has_permission(user, "complaints.view_private"))
+            docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
+            act = _fetch_activity(conn, complaint_id, include_internal=True)
+    res = _serialize_private(
+        row,
+        docs=docs,
+        activity=act,
+        include_internal=True,
+        include_complainant_private=can_view_private,
+    )
+    send_notification_email(
+        "complaints_escalated",
+        f"[DocketHall] Notice of Violation Issued: {res['complaint_number']}",
+        f"A Notice of Violation was issued for complaint {res['complaint_number']} by {official}. Compliance deadline: {deadline_str}.",
+        link_path=f"/app#complaints-manage/{complaint_id}",
+        request=request,
+    )
+    return res
+
+
+@router.post("/{complaint_id}/documents")
+async def upload_complaint_document(
+    complaint_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    doc_category: str = Form("evidence"),
+    title: str = Form(""),
+    is_confidential: bool = Form(False),
+    upload_token: str = Form(""),
+):
+    import hmac
+    user = current_user(request)
+    cat = doc_category.strip().lower()
+    if cat not in VALID_DOC_CATEGORIES:
+        cat = "other"
+
+    with pool.connection() as conn:
+        exists = conn.execute(
+            "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes'), complaint_number "
+            "FROM complaints WHERE id = %s",
+            (complaint_id,),
+        ).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+
+    is_staff = bool(user and has_permission(user, "complaints.manage"))
+    is_owner = bool(user and exists[1] is not None and user["id"] == exists[1])
+    expected_token = _complaint_upload_token(complaint_id, exists[3] or "")
+    has_valid_token = bool(upload_token.strip()) and hmac.compare_digest(upload_token.strip(), expected_token)
+    is_recent_public = bool(exists[1] is None and exists[2] and has_valid_token)
+    if not (is_staff or is_owner or is_recent_public):
+        raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
+    effective_confidential = bool(is_confidential) if (is_staff or is_owner) else False
+
+    raw = await file.read(MAX_COMPLAINT_DOC_BYTES + 1)
+    if len(raw) > MAX_COMPLAINT_DOC_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds 25 MB limit")
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+
+    sha = hashlib.sha256(raw).hexdigest()
+    safe_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "attachment")).strip("._") or "attachment"
+    object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
+    ctype = file.content_type or "application/octet-stream"
+
+    _storage().put_object(
+        _bucket(),
+        object_key,
+        io.BytesIO(raw),
+        length=len(raw),
+        content_type=ctype,
+    )
+
+    uploader = user["username"] if user else "public"
+    with pool.connection() as conn:
+        with conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO complaint_documents
+                    (complaint_id, doc_category, is_confidential, title, filename,
+                     content_type, size_bytes, sha256, object_key, uploaded_by)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    complaint_id,
+                    cat,
+                    effective_confidential,
+                    title.strip() or safe_name,
+                    safe_name,
+                    ctype,
+                    len(raw),
+                    sha,
+                    object_key,
+                    uploader,
+                ),
+            )
+            conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
+            row = conn.execute(
+                sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
+                (complaint_id,),
+            ).fetchone()
+            can_view_private = bool(user and has_permission(user, "complaints.view_private"))
+            docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
+            act = _fetch_activity(conn, complaint_id, include_internal=is_staff)
+
+    if is_staff or is_owner:
+        return _serialize_private(
+            row,
+            docs=docs,
+            activity=act,
+            include_internal=is_staff,
+            include_complainant_private=(can_view_private or is_owner),
+        )
+    return _serialize_public(row, docs=docs, activity=act)
+
+
+@router.get("/documents/{doc_id}/download")
+def download_complaint_document(doc_id: int, request: Request):
+    user = current_user(request)
+    with pool.connection() as conn:
+        row = conn.execute(
+            """
+            SELECT d.object_key, d.filename, d.content_type, d.is_confidential, c.complainant_user_id
+            FROM complaint_documents d
+            JOIN complaints c ON c.id = d.complaint_id
+            WHERE d.id = %s
+            """,
+            (doc_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+    object_key, filename, ctype, is_conf, owner_uid = row
+    is_staff = bool(user and (has_permission(user, "complaints.manage") or has_permission(user, "complaints.view_private")))
+    is_owner = bool(user and owner_uid and user["id"] == owner_uid)
+    if not (is_staff or is_owner):
+        from ..registry import is_public_card_enabled
+        if not is_public_card_enabled("complaints"):
+            raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
+    if is_conf:
+        can_view_private = bool(user and has_permission(user, "complaints.view_private"))
+        if not (can_view_private or is_owner):
+            raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+
+    from ..storage import get_object_or_404
+    obj = get_object_or_404(_bucket(), object_key, detail="Document file not found in storage")
+    try:
+        data = obj.read()
+    finally:
+        obj.close()
+        obj.release_conn()
+    safe_fn = _SAFE_FILENAME_RE.sub("_", filename or "attachment").strip("._") or "attachment"
+    raw_ctype = (ctype or "application/octet-stream").split(";")[0].strip().lower()
+    safe_inline = raw_ctype in _SAFE_INLINE_TYPES
+    disp = "inline" if safe_inline else "attachment"
+    return Response(
+        content=data,
+        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        headers={
+            "Content-Disposition": f'{disp}; filename="{safe_fn}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.post("/{complaint_id}/messages", status_code=201)
+def post_complaint_message(
+    complaint_id: int,
+    body: ComplaintMessageIn,
+    request: Request,
+    user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
+):
+    """Post a two-way message on a complaint (or internal staff note)."""
+    text = body.body.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Message text is required")
+    is_mgr = has_permission(user, "complaints.manage")
+    internal = bool(body.is_internal and is_mgr)
+    can_view_private = has_permission(user, "complaints.view_private")
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
+            (complaint_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        if not is_mgr and row[5] != user["id"]:
+            raise HTTPException(status_code=403, detail="Access denied")
+
+        recipient_email = (row[8] or "").strip()
+        if not recipient_email and row[5]:
+            u_row = conn.execute("SELECT email FROM users WHERE id = %s", (row[5],)).fetchone()
+            if u_row and u_row[0]:
+                recipient_email = u_row[0].strip()
+
+        conn.execute(
+            "INSERT INTO complaint_messages (complaint_id, sender_username, sender_role, is_internal, body) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (complaint_id, user["username"], user["role"], internal, text),
+        )
+        conn.execute(
+            "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (
+                complaint_id,
+                "internal_note" if internal else "message",
+                user["username"],
+                internal,
+                text[:120],
+            ),
+        )
+        docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or row[5] == user["id"]))
+        act = _fetch_activity(conn, complaint_id, include_internal=is_mgr)
+        msgs = _fetch_messages(conn, complaint_id, include_internal=is_mgr, include_sender=True)
+
+    if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
+        from ..integrations import send_direct_email
+
+        send_direct_email(
+            [recipient_email],
+            f"[DocketHall] Update on Complaint {row[1]}",
+            f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",
+            link_path="/app#my-complaints" if row[5] else "/#complaints",
+            request=request,
+        )
+    elif not is_mgr:
+        send_notification_email(
+            "complaints_submitted",
+            f"[DocketHall] Resident Reply on Complaint {row[1]}",
+            f"The complainant posted a reply on complaint {row[1]}:\n\n{text}",
+            link_path=f"/app#complaints-manage/{complaint_id}",
+            request=request,
+        )
+
+    return _serialize_private(
+        row,
+        docs=docs,
+        activity=act,
+        messages=msgs,
+        include_internal=is_mgr,
+        include_complainant_private=(can_view_private or row[5] == user["id"]),
+    )
+
+
+@router.delete("/{complaint_id}")
+def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+    with pool.connection() as conn:
+        with conn.transaction():
+            keys = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT object_key FROM complaint_documents WHERE complaint_id = %s",
+                    (complaint_id,),
+                ).fetchall()
+            ]
+            row = conn.execute("DELETE FROM complaints WHERE id = %s RETURNING id, complaint_number", (complaint_id,)).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Complaint not found")
+    mc = _storage()
+    bkt = _bucket()
+    for k in keys:
+        try:
+            mc.remove_object(bkt, k)
+        except Exception:
+            pass
+    record_audit(user["username"], "complaint.deleted", "complaints", row[1], f"Deleted complaint {row[1]}")
+    return {"deleted": True, "id": complaint_id}

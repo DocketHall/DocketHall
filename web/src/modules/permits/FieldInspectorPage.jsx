@@ -506,7 +506,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                   </svg>
                 )}
                 <div style={{ display: 'grid', gap: '.45rem' }}>
-                  {scheduledStops.map((ins, i) => {
+                  {scheduledStops.map((ins, _i) => {
                     const m = pts.find((p) => p.ins.id === ins.id);
                     return (
                       <div

@@ -17,16 +17,24 @@
 from fastapi import APIRouter
 
 from .compliance import router as compliance_router, run_daily_compliance_digest
+from .documents import router as documents_router
 from .fees_and_renewals import router as fees_router, run_recurring_renewals
 from .helpers import _sync_permit_fee_totals
+from .imports_and_contractors import router as imports_router
 from .models import *  # noqa: F401,F403
+from .reports import router as reports_router
 from .routes import build_external_payment_url, router as core_router
 from .schema import INSPECTION_RESULTS, PAYMENT_STATUSES, PERMIT_STATUSES, WORKFLOW_STATUSES, bootstrap
+from .workflow_and_inspections import router as workflow_router
 
 router = APIRouter()
 router.include_router(core_router, prefix="/api/permits", tags=["permits"])
+router.include_router(imports_router, prefix="/api/permits", tags=["permits"])
+router.include_router(workflow_router, prefix="/api/permits", tags=["permits"])
 router.include_router(fees_router, prefix="/api/permits", tags=["permits"])
 router.include_router(compliance_router, prefix="/api/permits", tags=["permits"])
+router.include_router(reports_router, prefix="/api/permits", tags=["permits"])
+router.include_router(documents_router, prefix="/api/permits", tags=["permits"])
 
 __all__ = [
     "INSPECTION_RESULTS",

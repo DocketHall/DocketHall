@@ -15,48 +15,20 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Shared helpers for the permits package."""
-from datetime import date, datetime, timedelta, timezone
-import csv
-import hashlib
-import io
-import json
+from datetime import date, timedelta
 import logging
 import os
 import re
-from typing import Any, Literal
-import uuid
-from xml.sax.saxutils import escape as _xml_escape
+from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import Response
-from pydantic import BaseModel
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from fastapi import HTTPException, Request
+from psycopg import sql
 
-from ..agendas import _bucket, _remove_storage_objects, _storage
-from ..audit import record_audit
-from ..auth import has_permission, require_permission
-from ..csv_utils import safe_csv_writer
+from ..auth import has_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
-from ..registry import require_public_card_enabled
-from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
-from .models import (
-    _clean_checklist,
-    _clean_custom_data,
-    _clean_custom_fields,
-    _clean_required_fields,
-    _default_checklist_for,
-    _validate_custom_data,
-)
 from .schema import (
-    INSPECTION_RESULTS,
-    PAYMENT_STATUSES,
-    PERMIT_STATUSES,
-    WORKFLOW_STATUSES,
     _DEFAULT_PORTAL_SETTINGS,
 )
 
@@ -84,15 +56,19 @@ def _load_settings(conn) -> dict:
 
 
 def _load_catalog(conn, active_only: bool) -> dict:
-    where = "WHERE is_active = TRUE" if active_only else ""
+    where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
-        f"SELECT id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields "
-        f"FROM permit_types {where} ORDER BY sort_order ASC, name ASC"
+        sql.SQL(
+            "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields "
+            "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
+        ).format(where)
     ).fetchall()
     u_rows = conn.execute(
-        f"SELECT id, permit_type_id, name, description, fee_amount, "
-        f"       requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code "
-        f"FROM permit_uses {where} ORDER BY sort_order ASC, name ASC"
+        sql.SQL(
+            "SELECT id, permit_type_id, name, description, fee_amount, "
+            "       requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code "
+            "FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
+        ).format(where)
     ).fetchall()
     types = [
         {
@@ -476,7 +452,8 @@ _PERMIT_COLS = (
 
 def _get_permit_or_404(conn, permit_id: int, include_internal: bool = True) -> dict:
     row = conn.execute(
-        f"SELECT {_PERMIT_COLS} FROM permits WHERE id = %s", (permit_id,)
+        sql.SQL("SELECT {} FROM permits WHERE id = %s").format(sql.SQL(_PERMIT_COLS)),
+        (permit_id,),
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Permit not found")
@@ -563,7 +540,9 @@ def _check_contractor_compliance(conn, license_number: str) -> dict:
     if not lic:
         return {"matched": False, "compliant": True, "issues": [], "contractor": None}
     row = conn.execute(
-        f"SELECT {_CONTRACTOR_COLS} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
+        sql.SQL("SELECT {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)").format(
+            sql.SQL(_CONTRACTOR_COLS)
+        ),
         (lic,),
     ).fetchone()
     if not row:

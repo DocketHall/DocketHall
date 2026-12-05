@@ -1,0 +1,391 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Configurable Native Online Payments via Stripe Checkout REST API."""
+import hashlib
+import hmac
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel
+
+from ..audit import record_audit
+from ..auth import current_user, has_permission, require_admin, require_not_demo_mode
+from ..db import pool
+from ..registry import is_public_card_enabled
+from ..integrations import get_app_base_url
+from ..tenancy import get_current_tenant_slug, is_multi_tenant, schema_for_slug, tenant_context, validate_tenant_slug
+
+
+from .schema import _load_stripe_row, _parse_cents
+
+
+def _get_active_stripe_secrets():
+    from .. import payments as _payments_pkg
+    return _payments_pkg._get_active_stripe_secrets()
+
+
+def _stripe_request(*args, **kwargs):
+    from .. import payments as _payments_pkg
+    return _payments_pkg._stripe_request(*args, **kwargs)
+
+router = APIRouter()
+
+class StripeConfigIn(BaseModel):
+    secret_key: str | None = None
+    publishable_key: str | None = None
+    webhook_secret: str | None = None
+    currency: str | None = None
+    enabled: bool | None = None
+    validate_key: bool = True
+
+
+class CheckoutIn(BaseModel):
+    item_type: Literal["permit", "reservation", "bill"]
+    item_id: int
+
+
+class VerifySessionIn(BaseModel):
+    session_id: str
+
+
+@router.get("/admin/stripe")
+def get_stripe_config(_: dict = Depends(require_admin)):
+    with pool.connection() as conn:
+        return _load_stripe_row(conn)
+
+
+@router.put("/admin/stripe")
+def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin)):
+    with pool.connection() as conn:
+        existing = conn.execute(
+            "SELECT enabled, api_key, project_id, config, validated_at, last_status "
+            "FROM core_integrations WHERE provider = 'stripe'"
+        ).fetchone()
+    cur_enabled = bool(existing[0]) if existing else False
+    cur_sk = (existing[1] or "") if existing else ""
+    cur_pk = (existing[2] or "") if existing else ""
+    cur_cfg = dict(existing[3]) if existing and isinstance(existing[3], dict) else {}
+    cur_val_at = existing[4] if existing else None
+    cur_status = (existing[5] or "") if existing else ""
+
+    new_sk = cur_sk if body.secret_key is None else body.secret_key.strip()
+    new_pk = cur_pk if body.publishable_key is None else body.publishable_key.strip()
+    new_wh = cur_cfg.get("webhook_secret", "") if body.webhook_secret is None else body.webhook_secret.strip()
+    new_cur = (cur_cfg.get("currency") or "usd") if body.currency is None else (body.currency.strip().lower() or "usd")
+    new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
+
+    if new_enabled and not new_sk:
+        raise HTTPException(status_code=400, detail="Stripe Secret Key is required to enable online payments")
+
+    validated_now = False
+    new_status = cur_status
+    if body.secret_key is not None:
+        if not new_sk:
+            new_enabled = False
+            cur_val_at = None
+            new_status = ""
+        elif body.validate_key:
+            acct = _stripe_request("GET", "/v1/account", new_sk)
+            validated_now = True
+            mode = "Live" if new_sk.startswith("sk_live_") else "Test"
+            acct_name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("id") or "Stripe"
+            new_status = f"Validated ({mode} mode: {acct_name})"
+        else:
+            cur_val_at = None
+            new_status = "Saved without validation"
+
+    new_cfg = {"webhook_secret": new_wh, "currency": new_cur}
+    with pool.connection() as conn:
+        if validated_now:
+            conn.execute(
+                "INSERT INTO core_integrations (provider, enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at) "
+                "VALUES ('stripe', %s, %s, %s, %s, now(), %s, %s, now()) "
+                "ON CONFLICT (provider) DO UPDATE SET "
+                "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, project_id = EXCLUDED.project_id, "
+                "config = EXCLUDED.config, validated_at = now(), last_status = EXCLUDED.last_status, "
+                "updated_by = EXCLUDED.updated_by, updated_at = now()",
+                (new_enabled, new_sk, new_pk, Jsonb(new_cfg), new_status, admin["username"]),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO core_integrations (provider, enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at) "
+                "VALUES ('stripe', %s, %s, %s, %s, %s, %s, %s, now()) "
+                "ON CONFLICT (provider) DO UPDATE SET "
+                "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, project_id = EXCLUDED.project_id, "
+                "config = EXCLUDED.config, validated_at = EXCLUDED.validated_at, last_status = EXCLUDED.last_status, "
+                "updated_by = EXCLUDED.updated_by, updated_at = now()",
+                (new_enabled, new_sk, new_pk, Jsonb(new_cfg), cur_val_at, new_status, admin["username"]),
+            )
+        return _load_stripe_row(conn)
+
+
+@router.get("/config")
+def get_public_payment_config():
+    secrets = _get_active_stripe_secrets()
+    if not secrets:
+        return {"enabled": False, "currency": "usd"}
+    return {"enabled": True, "currency": secrets[2]}
+
+
+def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, str, str, int]:
+    """Load (label, status, description, redirect_hash, expected_cents) for a payable item."""
+    if item_type == "permit":
+        row = conn.execute(
+            "SELECT permit_number, payment_status, fee_amount FROM permits WHERE id = %s",
+            (item_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Permit not found")
+        return row[0], row[1], f"Permit {row[0]}", "#my-permits", _parse_cents(row[2])
+    if item_type == "bill":
+        row = conn.execute(
+            "SELECT reference_number, payment_status, amount_due, amount_paid, description FROM municipal_bills WHERE id = %s",
+            (item_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        rem = max(0, _parse_cents(row[2]) - _parse_cents(row[3]))
+        return row[0], row[1], row[4] or row[0], "#pay", rem
+    row = conn.execute(
+        "SELECT reservation_number, payment_status, fee_amount, facility_name FROM facility_reservations WHERE id = %s",
+        (item_id,),
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Reservation not found")
+    return row[0], row[1], row[3] or row[0], "#calendar", _parse_cents(row[2])
+
+
+def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool:
+    if item_type == "permit":
+        row = conn.execute(
+            "UPDATE permits SET payment_status = 'paid', updated_at = now() "
+            "WHERE id = %s AND payment_status != 'paid' RETURNING permit_number",
+            (item_id,),
+        ).fetchone()
+        if row:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'Payment Received', 'stripe', %s)",
+                (item_id, f"Paid online via Stripe ({session_id})"),
+            )
+            return True
+    elif item_type == "reservation":
+        row = conn.execute(
+            "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
+            "WHERE id = %s AND payment_status != 'paid' RETURNING reservation_number",
+            (item_id,),
+        ).fetchone()
+        return bool(row)
+    elif item_type == "bill":
+        row = conn.execute(
+            "UPDATE municipal_bills SET payment_status = 'paid', paid_at = now(), "
+            "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
+            "WHERE id = %s AND payment_status != 'paid' RETURNING reference_number",
+            (session_id, item_id),
+        ).fetchone()
+        return bool(row)
+    return False
+
+
+@router.post("/checkout")
+def create_checkout_session(
+    body: CheckoutIn,
+    request: Request,
+):
+    require_not_demo_mode("Online payments")
+    user = current_user(request)
+    secrets = _get_active_stripe_secrets()
+    if not secrets:
+        raise HTTPException(status_code=400, detail="Online payments are not currently enabled")
+    secret_key, _, currency = secrets
+    base = get_app_base_url(request)
+    t_slug = get_current_tenant_slug() or "default"
+
+    with pool.connection() as conn:
+        if body.item_type == "permit":
+            if not user:
+                raise HTTPException(status_code=401, detail="Sign in required to pay permit fee")
+            row = conn.execute(
+                "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount, payment_status, applicant_user_id "
+                "FROM permits WHERE id = %s",
+                (body.item_id,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Permit not found")
+            if row[6] != user["id"] and not has_permission(user, "permits.manage"):
+                raise HTTPException(status_code=403, detail="Access denied")
+            if row[5] == "paid":
+                raise HTTPException(status_code=400, detail="This permit fee is already paid")
+            cents = _parse_cents(row[4])
+            if cents <= 0:
+                raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this permit")
+            desc = f"Permit {row[1]} — {row[2]}: {row[3]}"
+            success_url = f"{base}/app?payment=success&session_id={{CHECKOUT_SESSION_ID}}#my-permits"
+            cancel_url = f"{base}/app?payment=cancelled#my-permits"
+        elif body.item_type == "bill":
+            row = conn.execute(
+                "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status "
+                "FROM municipal_bills WHERE id = %s",
+                (body.item_id,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Bill or citation not found")
+            if not user and (
+                (row[2] == "utility" and not is_public_card_enabled("utilities"))
+                or (row[2] == "citation" and not is_public_card_enabled("citations"))
+            ):
+                raise HTTPException(status_code=404, detail="Public payment for this bill type is disabled")
+            if row[6] == "paid":
+                raise HTTPException(status_code=400, detail="This bill is already paid")
+            if row[6] == "waived":
+                raise HTTPException(status_code=400, detail="This bill has been waived")
+            cents = _parse_cents(row[5])
+            if cents <= 0:
+                raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
+            desc = f"{row[2].title()} {row[1]}" + (f" — {row[4]}" if row[4] else "")
+            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
+            cancel_url = f"{base}/?payment=cancelled#pay"
+        else:
+            row = conn.execute(
+                "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status "
+                "FROM facility_reservations WHERE id = %s",
+                (body.item_id,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Reservation not found")
+            if row[5] == "paid":
+                raise HTTPException(status_code=400, detail="This reservation fee is already paid")
+            cents = _parse_cents(row[4])
+            if cents <= 0:
+                raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
+            desc = f"Facility Reservation {row[1]} — {row[2]} ({row[3]})"
+            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
+            cancel_url = f"{base}/?payment=cancelled#calendar"
+
+    session = _stripe_request(
+        "POST",
+        "/v1/checkout/sessions",
+        secret_key,
+        form_data={
+            "mode": "payment",
+            "success_url": success_url,
+            "cancel_url": cancel_url,
+            "line_items[0][quantity]": "1",
+            "line_items[0][price_data][currency]": currency,
+            "line_items[0][price_data][unit_amount]": str(cents),
+            "line_items[0][price_data][product_data][name]": desc[:120],
+            "metadata[item_type]": body.item_type,
+            "metadata[item_id]": str(body.item_id),
+            "metadata[tenant_slug]": t_slug,
+        },
+    )
+    return {"checkout_url": session.get("url"), "session_id": session.get("id")}
+
+
+@router.post("/verify-session")
+def verify_checkout_session(body: VerifySessionIn):
+    secrets = _get_active_stripe_secrets()
+    if not secrets:
+        raise HTTPException(status_code=400, detail="Online payments are not enabled")
+    secret_key = secrets[0]
+    sid = body.session_id.strip()
+    if not sid or not re.fullmatch(r"cs_(test|live)_[A-Za-z0-9_]+", sid):
+        raise HTTPException(status_code=400, detail="Invalid Stripe session_id")
+    session = _stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
+    paid = session.get("payment_status") == "paid"
+    meta = session.get("metadata") or {}
+    current_tenant = get_current_tenant_slug() or "default"
+    meta_tenant = (meta.get("tenant_slug") or "").strip()
+    if (meta_tenant and meta_tenant != current_tenant) or (not meta_tenant and current_tenant != "default"):
+        raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
+    item_type = meta.get("item_type")
+    item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
+    if paid and item_type in ("permit", "reservation", "bill") and item_id > 0:
+        with pool.connection() as conn:
+            if session.get("amount_total") is not None:
+                _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
+                if int(session["amount_total"]) < expected_cents:
+                    raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+            changed = _mark_item_paid(conn, item_type, item_id, sid)
+        if changed:
+            record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via {sid}")
+    return {"paid": paid, "item_type": item_type, "item_id": item_id}
+
+
+def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
+    parts = dict(item.split("=", 1) for item in sig_header.split(",") if "=" in item)
+    ts = parts.get("t", "")
+    v1 = parts.get("v1", "")
+    if not ts or not v1:
+        return False
+    try:
+        if abs(time.time() - int(ts)) > 300:
+            return False
+    except ValueError:
+        return False
+    signed = f"{ts}.".encode("utf-8") + payload
+    expected = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, v1)
+
+
+@router.post("/webhook")
+async def stripe_webhook(request: Request):
+    raw = await request.body()
+    try:
+        event = json.loads(raw.decode("utf-8"))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
+    meta = obj.get("metadata") or {}
+    raw_slug = str(meta.get("tenant_slug") or "default").strip()
+    if is_multi_tenant() and raw_slug.lower() != "default":
+        t_slug = validate_tenant_slug(raw_slug)
+        schema = schema_for_slug(t_slug)
+    else:
+        t_slug = "default"
+        schema = "public"
+
+    with tenant_context(t_slug, schema):
+        secrets = _get_active_stripe_secrets()
+        if not secrets:
+            raise HTTPException(status_code=400, detail="Stripe not configured")
+        _, wh_secret, _ = secrets
+        if not wh_secret:
+            raise HTTPException(status_code=400, detail="Stripe webhook secret is not configured")
+        sig = request.headers.get("stripe-signature", "")
+        if not _verify_stripe_sig(raw, sig, wh_secret):
+            raise HTTPException(status_code=400, detail="Invalid Stripe signature")
+
+        if event.get("type") == "checkout.session.completed":
+            if obj.get("payment_status") == "paid":
+                item_type = meta.get("item_type")
+                item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
+                if item_type in ("permit", "reservation", "bill") and item_id > 0:
+                    with pool.connection() as conn:
+                        changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"))
+                    if changed:
+                        record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via webhook")
+    return {"received": True}
+
+

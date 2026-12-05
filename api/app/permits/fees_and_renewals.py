@@ -15,19 +15,15 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Itemized fee ledger, escrow, receipts, neighbor notices, and recurring renewals."""
-from datetime import date, datetime, timedelta, timezone
-import csv
-import hashlib
+from datetime import date, timedelta
 import io
 import json
 import logging
 import os
 import re
-from typing import Any, Literal
-import uuid
 from xml.sax.saxutils import escape as _xml_escape
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 from reportlab.lib import colors
@@ -35,30 +31,11 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import has_permission, require_permission
-from ..csv_utils import safe_csv_writer
+from ..auth import require_permission
 from ..db import pool
-from ..integrations import send_direct_email, send_notification_email
-from ..registry import require_public_card_enabled
-from ..tenancy import tenant_object_key
+from ..integrations import send_direct_email
 from .models import *  # noqa: F401,F403
-from .models import (
-    _clean_checklist,
-    _clean_custom_data,
-    _clean_custom_fields,
-    _clean_required_fields,
-    _default_checklist_for,
-    _validate_custom_data,
-)
-from .schema import (
-    INSPECTION_RESULTS,
-    PAYMENT_STATUSES,
-    PERMIT_STATUSES,
-    WORKFLOW_STATUSES,
-    _DEFAULT_PORTAL_SETTINGS,
-)
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
@@ -67,7 +44,6 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _get_permit_or_404,
     _notify_permit_staff,
-    _resolve_applicant_email,
     _sync_permit_fee_totals,
 )
 

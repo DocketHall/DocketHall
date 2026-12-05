@@ -19,383 +19,39 @@ import csv
 import io
 import os
 import re
-import xml.etree.ElementTree as ET
-import zipfile
 from typing import Callable
 
-from openpyxl import load_workbook
 from PIL import Image as PILImage
 from pypdf import PdfReader, PdfWriter
 from pypdf.annotations import Link
-from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
-from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Flowable, Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Flowable, Image, Paragraph, Spacer, Table, TableStyle
 from reportlab.lib import colors
-from weasyprint import HTML
 
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
-def _extract_docx_paragraphs(data: bytes) -> list[str]:
-    """Extract plain text paragraphs from a .docx ZIP archive."""
-    with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        xml_bytes = zf.read("word/document.xml")
-    root = ET.fromstring(xml_bytes)
-    paragraphs: list[str] = []
-    for p in root.iter(f"{_W_NS}p"):
-        texts = [t.text for t in p.iter(f"{_W_NS}t") if t.text]
-        line = "".join(texts).strip()
-        if line:
-            paragraphs.append(line)
-    return paragraphs
 
-
-def _esc(text: str) -> str:
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def _esc_multiline(text: str) -> str:
-    return "<br/>".join(_esc(line) for line in text.splitlines())
-
-
-def _format_time(val: str | None) -> str:
-    s = (val or "").strip()
-    if len(s) == 5 and s[2] == ":" and s[:2].isdigit() and s[3:].isdigit():
-        hh, mm = int(s[:2]), int(s[3:])
-        if 0 <= hh <= 23 and 0 <= mm <= 59:
-            ampm = "AM" if hh < 12 else "PM"
-            h12 = hh % 12 or 12
-            return f"{h12}:{mm:02d} {ampm}"
-    return s
-
-
-def apply_pdf_accessibility_metadata(writer: PdfWriter, title: str, lang: str = "en-US") -> None:
-    """Attach PDF /Title, /DisplayDocTitle, and /Lang metadata for WCAG 2.4.2 & 3.1.1."""
-    clean_title = (title or "DocketHall Document").strip()
-    writer.add_metadata({"/Title": clean_title})
-    writer._root_object.update({
-        NameObject("/Lang"): TextStringObject(lang),
-        NameObject("/ViewerPreferences"): DictionaryObject({
-            NameObject("/DisplayDocTitle"): BooleanObject(True),
-        }),
-    })
-
-
-def _html_to_pdf_bytes(
-    body_html: str,
-    title: str = "DocketHall Document",
-    include_page_numbers: bool = True,
-    watermark_draft: bool = False,
-    lang: str = "en-US",
-) -> bytes:
-    """Render semantic HTML to a Tagged PDF/UA-1 document using WeasyPrint."""
-    clean_title = _esc((title or "DocketHall Document").strip())
-    page_footer = (
-        '@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #475569; }'
-        if include_page_numbers else ""
-    )
-    watermark_html = '<div class="draft-watermark">DRAFT — UNAPPROVED MINUTES</div>' if watermark_draft else ""
-    full_html = f"""<!DOCTYPE html>
-<html lang="{_esc(lang)}">
-<head>
-  <meta charset="utf-8" />
-  <title>{clean_title}</title>
-  <style>
-    @page {{
-      size: letter;
-      margin: 0.75in;
-      {page_footer}
-    }}
-    body {{
-      font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
-      font-size: 10.5pt;
-      line-height: 1.45;
-      color: #1f2933;
-      margin: 0;
-    }}
-    h1 {{ font-size: 18pt; line-height: 1.25; margin: 0 0 6pt; color: #0f172a; }}
-    h2 {{ font-size: 12.5pt; line-height: 1.3; margin: 14pt 0 4pt; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 2pt; }}
-    h3 {{ font-size: 11pt; line-height: 1.3; margin: 9pt 0 3pt; color: #0f172a; }}
-    p {{ margin: 0 0 6pt; }}
-    ul {{ margin: 4pt 0 8pt 16pt; padding: 0; }}
-    li {{ margin-bottom: 2pt; }}
-    .kicker {{ font-size: 10.5pt; font-weight: bold; color: #1e293b; margin-bottom: 4pt; }}
-    .meta {{ font-size: 9.5pt; color: #475569; margin-bottom: 10pt; }}
-    .notes {{ font-size: 9.5pt; color: #334155; margin-bottom: 10pt; }}
-    .item-block {{ margin-bottom: 10pt; }}
-    .item-meta {{ margin-left: 12pt; font-size: 9.5pt; color: #334155; }}
-    .doc-list {{ margin-left: 20pt; font-size: 9pt; color: #475569; }}
-    .badge-rev {{ color: #b45309; font-weight: bold; }}
-    .badge-add {{ color: #1d4ed8; font-weight: bold; }}
-    .logo {{ max-width: 2.2in; max-height: 1.1in; margin-bottom: 6pt; }}
-    .draft-watermark {{
-      position: fixed;
-      top: 42%;
-      left: 8%;
-      width: 84%;
-      text-align: center;
-      font-size: 26pt;
-      font-weight: bold;
-      color: rgba(185, 28, 28, 0.22);
-      transform: rotate(-32deg);
-      z-index: -1;
-    }}
-  </style>
-</head>
-<body>
-  {watermark_html}
-  {body_html}
-</body>
-</html>"""
-    return HTML(string=full_html).write_pdf(pdf_variant="pdf/ua-1")
-
-
-def _logo_html(logo_bytes: bytes | None) -> str:
-    if not logo_bytes:
-        return ""
-    try:
-        with PILImage.open(io.BytesIO(logo_bytes)) as im:
-            buf = io.BytesIO()
-            im.convert("RGBA").save(buf, format="PNG")
-            b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-        return f'<img class="logo" src="data:image/png;base64,{b64}" alt="City Logo" />'
-    except Exception:
-        return ""
-
-
-def _agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> str:
-    parts = [_logo_html(logo_bytes)]
-    header_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
-    if header_parts:
-        parts.append(f'<div class="kicker">{_esc(" — ".join(header_parts))}</div>')
-    parts.append(f'<h1>{_esc(agenda["title"])}</h1>')
-    meta_parts = []
-    if agenda.get("meeting_date"):
-        meta_parts.append(f"<strong>Date:</strong> {_esc(agenda['meeting_date'])}")
-    mtime = _format_time(agenda.get("meeting_time") or prefs.get("meeting_time"))
-    if mtime:
-        meta_parts.append(f"<strong>Time:</strong> {_esc(mtime)}")
-    if prefs.get("meeting_location"):
-        meta_parts.append(f"<strong>Location:</strong> {_esc(prefs['meeting_location'])}")
-    if agenda.get("finalized_at"):
-        meta_parts.append(f"<strong>Finalized:</strong> {_esc(agenda['finalized_at'][:10])}")
-    parts.append(f'<p class="meta">{" &nbsp;|&nbsp; ".join(meta_parts) if meta_parts else "Agenda Packet"}</p>')
-    if prefs.get("other_notes"):
-        parts.append(f'<p class="notes">{_esc_multiline(prefs["other_notes"])}</p>')
-    return "\n".join(p for p in parts if p)
-
-
-def _render_flowables(flowables: list, title: str = "DocketHall Document") -> bytes:
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=letter,
-        title=title,
-        leftMargin=0.75 * inch,
-        rightMargin=0.75 * inch,
-        topMargin=0.75 * inch,
-        bottomMargin=0.75 * inch,
-    )
-    doc.build(flowables)
-    return buf.getvalue()
-
-
-def _render_item_cover(agenda: dict, item: dict, prefs: dict) -> bytes:
-    prefix_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
-    if item.get("section"):
-        prefix_parts.append(item["section"])
-    prefix = " — ".join(_esc(p) for p in prefix_parts)
-    kicker = f"{prefix} — AGENDA ITEM {item['position']}" if prefix else f"AGENDA ITEM {item['position']}"
-    rev_tag = ""
-    if item.get("revision_status") == "revised":
-        rev_tag = ' <span class="badge-rev">[REVISED]</span>'
-    elif item.get("revision_status") == "addendum":
-        rev_tag = ' <span class="badge-add">[ADDENDUM]</span>'
-    parts = [
-        f'<p class="kicker" style="margin-top: 0.6in;">{kicker}</p>',
-        f'<h1>{_esc(item["title"])}{rev_tag}</h1>',
-    ]
-    if item.get("description"):
-        parts.append(f'<p>{_esc_multiline(item["description"])}</p>')
-    for lbl, key in (
-        ("Presenter", "presenter"),
-        ("Recommended Motion", "recommended_motion"),
-        ("Fiscal Impact", "fiscal_impact"),
-    ):
-        if item.get(key):
-            parts.append(f'<p><strong>{_esc(lbl)}:</strong> {_esc_multiline(item[key])}</p>')
-    docs = item.get("documents", [])
-    if docs:
-        parts.append("<h2>Supporting Documents</h2><ul>")
-        for d in docs:
-            parts.append(f'<li>{item["position"]}.{d["position"]} {_esc(d["title"])} [{_esc(d["doc_type"])}]</li>')
-        parts.append("</ul>")
-    else:
-        parts.append("<p>No supporting documents attached.</p>")
-    return _html_to_pdf_bytes("\n".join(parts), title=f"Item {item['position']}: {item['title']}", include_page_numbers=False)
-
-
-def _render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">Source file: {_esc(doc["filename"])}</p>',
-    ]
-    try:
-        paras = _extract_docx_paragraphs(data)
-    except Exception as exc:
-        paras = [f"[Unable to read DOCX contents: {exc}]"]
-    if not paras:
-        parts.append("<p>(Empty document)</p>")
-    else:
-        for p in paras:
-            parts.append(f"<p>{_esc(p)}</p>")
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
-
-
-def _render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    text = data.decode("utf-8", errors="replace")
-    blocks = [b.strip() for b in text.split("\n\n") if b.strip()]
-    parts = [f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>']
-    if not blocks:
-        parts.append("<p>(Empty text attachment)</p>")
-    else:
-        for block in blocks:
-            parts.append(f"<p>{_esc_multiline(block)}</p>")
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
-
-
-def _render_table_rows(flow: list, rows: list[list[str]], empty_msg: str) -> None:
-    styles = getSampleStyleSheet()
-    cell_s = ParagraphStyle("TblCell", parent=styles["Normal"], fontSize=8.5, leading=10.5)
-    hdr_s = ParagraphStyle("TblHdr", parent=styles["Normal"], fontSize=8.5, leading=10.5, fontName="Helvetica-Bold")
-    trimmed = [r for r in rows if any(str(c or "").strip() for c in r)]
-    if not trimmed:
-        flow.append(Paragraph(empty_msg, styles["Normal"]))
-        return
-    max_cols = max(len(r) for r in trimmed)
-    max_cols = min(max_cols, 10)  # keep columns readable on letter width
-    col_w = (7.0 * inch) / max(1, max_cols)
-    tbl_data = []
-    for r_idx, row in enumerate(trimmed):
-        st = hdr_s if r_idx == 0 else cell_s
-        padded = list(row[:max_cols]) + [""] * max(0, max_cols - len(row))
-        tbl_data.append([Paragraph(_esc(str(c if c is not None else "")), st) for c in padded])
-    tbl = Table(tbl_data, colWidths=[col_w] * max_cols, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
-        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING", (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-    ]))
-    flow.append(tbl)
-
-
-def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("XlsHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("XlsMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=10)
-    sh_s = ParagraphStyle("XlsSheet", parent=styles["Heading3"], fontSize=11, spaceBefore=10, spaceAfter=6)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"Spreadsheet: {_esc(doc['filename'])}", meta),
-    ]
-    try:
-        wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
-        for sheet_name in wb.sheetnames:
-            flow.append(Paragraph(_esc(sheet_name), sh_s))
-            ws = wb[sheet_name]
-            rows = [list(r) for r in ws.iter_rows(values_only=True)]
-            _render_table_rows(flow, rows, "(Empty sheet)")
-        wb.close()
-    except Exception as exc:
-        flow.append(Paragraph(_esc(f"[Unable to read XLSX: {exc}]"), styles["Normal"]))
-    return _render_flowables(flow)
-
-
-def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("CsvHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("CsvMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=10)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"CSV file: {_esc(doc['filename'])}", meta),
-    ]
-    text = data.decode("utf-8", errors="replace")
-    rows = list(csv.reader(io.StringIO(text)))
-    _render_table_rows(flow, rows, "(Empty CSV)")
-    return _render_flowables(flow)
-
-
-def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    _A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("PptHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("PptMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=12)
-    sl_h = ParagraphStyle("PptSlide", parent=styles["Heading3"], fontSize=11.5, spaceBefore=10, spaceAfter=4)
-    p_s = ParagraphStyle("PptPara", parent=styles["Normal"], fontSize=10, leading=14, leftIndent=12, spaceAfter=4)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"Presentation: {_esc(doc['filename'])}", meta),
-    ]
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            slides = sorted(
-                (n for n in zf.namelist() if re.match(r"^ppt/slides/slide\d+\.xml$", n)),
-                key=lambda s: int(re.search(r"(\d+)\.xml$", s).group(1)),
-            )
-            if not slides:
-                flow.append(Paragraph("(No slides found)", styles["Normal"]))
-            for idx, name in enumerate(slides, start=1):
-                flow.append(Paragraph(f"Slide {idx}", sl_h))
-                root = ET.fromstring(zf.read(name))
-                lines = []
-                for p in root.iter(f"{_A_NS}p"):
-                    txt = "".join(t.text for t in p.iter(f"{_A_NS}t") if t.text).strip()
-                    if txt:
-                        lines.append(txt)
-                if not lines:
-                    flow.append(Paragraph("(No text on slide)", p_s))
-                else:
-                    for ln in lines:
-                        flow.append(Paragraph(_esc(ln), p_s))
-    except Exception as exc:
-        flow.append(Paragraph(_esc(f"[Unable to read PPTX: {exc}]"), styles["Normal"]))
-    return _render_flowables(flow)
-
-
-def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("ImgHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("ImgMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=12)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"Image: {_esc(doc['filename'])}", meta),
-    ]
-    try:
-        with PILImage.open(io.BytesIO(data)) as im:
-            w_px, h_px = im.size
-        max_w, max_h = 6.8 * inch, 8.2 * inch
-        scale = min(max_w / max(1, w_px), max_h / max(1, h_px))
-        flow.append(Image(io.BytesIO(data), width=w_px * scale, height=h_px * scale))
-    except Exception as exc:
-        flow.append(Paragraph(_esc(f"[Unable to embed image: {exc}]"), styles["Normal"]))
-    return _render_flowables(flow)
-
-
-def _render_note_pdf(heading: str, message: str) -> bytes:
-    styles = getSampleStyleSheet()
-    return _render_flowables([
-        Paragraph(_esc(heading), styles["Heading2"]),
-        Spacer(1, 8),
-        Paragraph(_esc(message), styles["Normal"]),
-    ])
-
+from .doc_renderers import (
+    _agenda_header_html,
+    _esc,
+    _esc_multiline,
+    _extract_docx_paragraphs,
+    _format_time,
+    _html_to_pdf_bytes,
+    _render_csv_pdf,
+    _render_docx_pdf,
+    _render_flowables,
+    _render_image_pdf,
+    _render_item_cover,
+    _render_note_pdf,
+    _render_pptx_pdf,
+    _render_text_pdf,
+    _render_xlsx_pdf,
+    apply_pdf_accessibility_metadata,
+)
 
 class _TocLinkFlowable(Flowable):
     """Wrap a single-row TOC Table and record its exact PDF page + rect for pypdf links."""
@@ -567,7 +223,7 @@ def _render_agenda_summary(
                     rev_html = ' <span class="badge-rev">[REVISED]</span>'
                 elif item.get("revision_status") == "addendum":
                     rev_html = ' <span class="badge-add">[ADDENDUM]</span>'
-                parts.append(f'<div class="item-block">')
+                parts.append('<div class="item-block">')
                 parts.append(f'<h3>{item["position"]}. {_esc(item["title"])}{rev_html}</h3>')
                 if item.get("description"):
                     parts.append(f'<p class="item-meta">{_esc_multiline(item["description"])}</p>')
