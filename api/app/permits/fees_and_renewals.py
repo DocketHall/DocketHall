@@ -42,8 +42,11 @@ logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _build_payment_context,
     _get_permit_or_404,
     _notify_permit_staff,
+    _resolve_applicant_email,
+    _send_permit_payment_request,
     _sync_permit_fee_totals,
 )
 
@@ -89,6 +92,12 @@ def add_fee_entry(
             (permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} (${cents / 100:,.2f})"),
         )
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+        applicant_email = _resolve_applicant_email(conn, updated) if etype == "fee" else ""
+        pay_ctx = (
+            _build_payment_context(conn, updated)
+            if etype == "fee" and updated["fee_summary"]["balance_due_cents"] > 0
+            else {"payable": False}
+        )
     _notify_permit_staff(
         "permits_activity",
         updated,
@@ -97,6 +106,15 @@ def add_fee_entry(
         user["username"],
         request=request,
     )
+    if etype == "fee" and applicant_email and pay_ctx["payable"]:
+        bal_cents = updated["fee_summary"]["balance_due_cents"]
+        _send_permit_payment_request(
+            applicant_email,
+            updated,
+            pay_ctx,
+            request=request,
+            balance_due_text=f"${bal_cents / 100:,.2f}",
+        )
     return updated
 
 

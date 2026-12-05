@@ -44,14 +44,12 @@ logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _build_payment_context,
     _check_permit_access,
     _get_permit_or_404,
-    _load_settings,
     _notify_permit_staff,
     _resolve_applicant_email,
 )
-
-from .routes import build_external_payment_url
 
 router = APIRouter()
 
@@ -522,7 +520,7 @@ def renew_permit(
         )
         result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
-        pay_url = build_external_payment_url(_load_settings(conn).get("payment_url", ""), result)
+        pay_ctx = _build_payment_context(conn, result)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
@@ -535,8 +533,10 @@ def renew_permit(
             f"Your renewal application {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) "
             f"from {src['permit_number']} has been received and is now in 'submitted' status."
         )
-        if pay_url:
-            email_body += f"\n\nPay online: {pay_url}"
+        if pay_ctx["payable"]:
+            email_body += f"\n\nFee Amount: {result['fee_amount']}"
+            if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
+                email_body += f"\nPay online: {pay_ctx['pay_url']}"
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Renewal Application Received: {final_num}",

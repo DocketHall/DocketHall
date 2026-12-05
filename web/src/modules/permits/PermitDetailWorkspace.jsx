@@ -19,7 +19,7 @@ import React, { useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
-import { buildPermitPaymentUrl } from './paymentUrl.js';
+import { buildPermitPaymentUrl, hasPayableFee } from './paymentUrl.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import { MarkdownMessage } from '../../core/AiAssistantBar.jsx';
 import PermitFeesTab from './tabs/PermitFeesTab.jsx';
@@ -583,7 +583,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                 <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
                   <div><strong>Status:</strong> {permit.status.replace('_', ' ')}</div>
                   <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({permit.payment_status})</div>
-                  {paymentsEnabled && permit.payment_status === 'unpaid' && /\d/.test(permit.fee_amount || '') && (
+                  {paymentsEnabled && permit.payment_status === 'unpaid' && hasPayableFee(permit.fee_amount) && (
                     <div style={{ margin: '.45rem 0' }}>
                       <button
                         type="button"
@@ -608,7 +608,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                       </button>
                     </div>
                   )}
-                  {!paymentsEnabled && externalPayUrl && permit.payment_status === 'unpaid' && (
+                  {!paymentsEnabled && externalPayUrl && permit.payment_status === 'unpaid' && hasPayableFee(permit.fee_amount) && (
                     <div style={{ margin: '.45rem 0' }}>
                       <a
                         className="btn sm primary"
