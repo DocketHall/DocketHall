@@ -270,7 +270,6 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       >
         <div style={{ minWidth: 0 }}>
           <strong style={{ fontSize: '.9rem', display: 'block' }}>AI Admin Assistant</strong>
-          <span style={{ fontSize: '.74rem', opacity: 0.85 }}>{status.model}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexShrink: 0 }}>
           {messages.length > 0 && (
