@@ -444,7 +444,13 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                         obj.close()
                         obj.release_conn()
                     arc_path = f"files/{key}"
-                    zf.writestr(arc_path, raw)
+                    ext = os.path.splitext(key)[1].lower()
+                    compress = (
+                        zipfile.ZIP_STORED
+                        if ext in {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".zip", ".gz"}
+                        else zipfile.ZIP_DEFLATED
+                    )
+                    zf.writestr(arc_path, raw, compress_type=compress)
                     file_checksums[arc_path] = hashlib.sha256(raw).hexdigest()
                 except Exception as exc:
                     warnings.append(f"Missing storage object {key}: {exc}")

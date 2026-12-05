@@ -350,7 +350,7 @@ def _backfill_uploaded_pdf_text() -> None:
                         finally:
                             obj.close()
                             obj.release_conn()
-                        extracted = _extract_pdf_text(raw)
+                        extracted = (_extract_pdf_text(raw) or "").replace("\x00", "")
                         if extracted:
                             updates[col] = extracted
                     except Exception:
