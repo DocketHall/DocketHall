@@ -880,7 +880,7 @@ export default function CoreShell() {
             margin: '0 auto',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'flex-end',
+            justifyContent: 'center',
           }}
         >
           <PoweredByDocketHall />
