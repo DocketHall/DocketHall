@@ -16,6 +16,7 @@
 """Admin AI Assistant powered by Google Gemini Function Calling."""
 """Admin & Public AI Assistant package."""
 from .declarations import *  # noqa: F401,F403
+from .tool_helpers import *  # noqa: F401,F403
 from .executor import _execute_tool
 from .routes import _READ_ONLY_TOOLS, _describe_proposed_action, ensure_ai_assistant_schema, router
 

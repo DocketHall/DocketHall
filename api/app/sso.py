@@ -4,7 +4,6 @@
 """Optional Microsoft 365 / Entra ID OpenID Connect (OIDC) SSO."""
 
 import base64
-from datetime import datetime, timezone
 import hashlib
 import json
 import secrets
@@ -16,7 +15,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 

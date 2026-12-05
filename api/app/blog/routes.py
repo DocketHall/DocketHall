@@ -1,0 +1,616 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Municipal Blog categories, rich-text posts, custom header text, RSS feeds, and resident comment moderation."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import io
+import os
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from psycopg import sql
+from psycopg.types.json import Jsonb
+
+from ..agendas import _bucket, _storage, _remove_storage_objects
+from ..audit import record_audit
+from ..auth import require_permission
+from ..blog_utils import (
+    COMMENT_STATUSES,
+    detect_safe_image_type,
+    normalize_tags,
+    post_included_in_rss,
+)
+from ..db import pool
+from ..integrations import send_notification_email
+from ..subscriptions import notify_topic_subscribers
+from ..tenancy import tenant_object_key
+
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+_SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+from .helpers import *
+from .helpers import _CAT_COLS, _POST_COMMENT_COUNTS_JOIN, _POST_JOIN_COLS, _parse_expires_at, _parse_publish_at, _row_to_category, _row_to_post, _unique_slug
+from .schema import _MAX_IMAGE_BYTES, _SAFE_FILE_RE
+
+router = APIRouter()
+
+@router.get("/categories")
+def list_categories(_: dict = Depends(require_permission("blog.manage"))):
+    """List all blog categories for staff management."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {}, "
+                "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id), "
+                "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE) "
+                "FROM blog_categories ORDER BY sort_order ASC, name ASC"
+            ).format(sql.SQL(_CAT_COLS))
+        ).fetchall()
+    return [
+        _row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[16] or 0))
+        for r in rows
+    ]
+
+
+@router.post("/categories", status_code=201)
+def create_category(body: CategoryIn, user: dict = Depends(require_permission("blog.manage"))):
+    """Create a new blog category with custom header text, comment policy, and RSS settings."""
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Category name is required")
+    with pool.connection() as conn:
+        slug = _unique_slug(conn, "blog_categories", body.slug or name, "category")
+        row = conn.execute(
+            sql.SQL(
+                "INSERT INTO blog_categories "
+                "(slug, name, description, header_text, comment_policy, allow_subscriptions, "
+                " rss_policy, show_on_home, sort_order, is_public) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING {}"
+            ).format(sql.SQL(_CAT_COLS)),
+            (
+                slug,
+                name,
+                body.description.strip(),
+                body.header_text.strip(),
+                body.comment_policy,
+                body.allow_subscriptions,
+                body.rss_policy,
+                body.show_on_home,
+                body.sort_order,
+                body.is_public,
+            ),
+        ).fetchone()
+    record_audit(user["username"], "blog.category_create", f"Created blog category '{name}'")
+    return _row_to_category(row)
+
+
+@router.patch("/categories/{category_id}")
+def update_category(
+    category_id: int,
+    body: CategoryPatch,
+    user: dict = Depends(require_permission("blog.manage")),
+):
+    """Update an existing blog category."""
+    if body.name is not None and not body.name.strip():
+        raise HTTPException(status_code=400, detail="Category name cannot be empty")
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE blog_categories SET "
+                "name = COALESCE(%s, name), "
+                "description = COALESCE(%s, description), "
+                "header_text = COALESCE(%s, header_text), "
+                "comment_policy = COALESCE(%s, comment_policy), "
+                "allow_subscriptions = COALESCE(%s, allow_subscriptions), "
+                "rss_policy = COALESCE(%s, rss_policy), "
+                "show_on_home = COALESCE(%s, show_on_home), "
+                "sort_order = COALESCE(%s, sort_order), "
+                "is_public = COALESCE(%s, is_public), "
+                "updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_CAT_COLS)),
+            (
+                body.name.strip() if body.name is not None else None,
+                body.description.strip() if body.description is not None else None,
+                body.header_text.strip() if body.header_text is not None else None,
+                body.comment_policy,
+                body.allow_subscriptions,
+                body.rss_policy,
+                body.show_on_home,
+                body.sort_order,
+                body.is_public,
+                category_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Blog category not found")
+    record_audit(user["username"], "blog.category_update", f"Updated blog category #{category_id}")
+    return _row_to_category(row)
+
+
+@router.delete("/categories/{category_id}")
+def delete_category(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
+    """Delete a blog category, its posts/comments, and clean up stored images."""
+    with pool.connection() as conn:
+        cat_row = conn.execute(
+            "SELECT id, name, image_key FROM blog_categories WHERE id = %s",
+            (category_id,),
+        ).fetchone()
+        if not cat_row:
+            raise HTTPException(status_code=404, detail="Blog category not found")
+        post_imgs = conn.execute(
+            "SELECT image_key FROM blog_posts WHERE category_id = %s AND image_key <> ''",
+            (category_id,),
+        ).fetchall()
+        conn.execute("DELETE FROM blog_categories WHERE id = %s", (category_id,))
+    keys = [k for k in ([cat_row[2]] + [r[0] for r in post_imgs]) if k]
+    _remove_storage_objects(keys)
+    record_audit(user["username"], "blog.category_delete", f"Deleted blog category #{category_id}: {cat_row[1]}")
+    return {"deleted": True, "id": category_id}
+
+
+async def _upload_validated_image(file: UploadFile, prefix: str) -> tuple[str, str, str]:
+    raw = await file.read()
+    if not raw or len(raw) > _MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
+    detected = detect_safe_image_type(raw)
+    if not detected:
+        raise HTTPException(status_code=400, detail="Only PNG, JPEG, GIF, or WEBP images are supported")
+    ext, ctype = detected
+    orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"image.{ext}")) or f"image.{ext}"
+    obj_key = tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}-{orig}")
+    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
+    return obj_key, orig, ctype
+
+
+@router.post("/categories/{category_id}/image")
+async def upload_category_image(
+    category_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("blog.manage")),
+):
+    """Upload a header image for a blog category."""
+    with pool.connection() as conn:
+        existing = conn.execute(
+            "SELECT image_key FROM blog_categories WHERE id = %s",
+            (category_id,),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Blog category not found")
+        old_key = existing[0]
+    obj_key, orig, _ = await _upload_validated_image(file, f"blog/categories/{category_id}")
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE blog_categories SET image_key = %s, image_filename = %s, updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_CAT_COLS)),
+            (obj_key, orig, category_id),
+        ).fetchone()
+    if old_key:
+        _remove_storage_objects([old_key])
+    record_audit(user["username"], "blog.category_image", f"Uploaded {orig} to category #{category_id}")
+    return _row_to_category(row)
+
+
+@router.delete("/categories/{category_id}/image")
+def delete_category_image(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
+    """Remove the header image from a blog category."""
+    with pool.connection() as conn:
+        existing = conn.execute(
+            "SELECT image_key FROM blog_categories WHERE id = %s",
+            (category_id,),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Blog category not found")
+        old_key = existing[0]
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE blog_categories SET image_key = '', image_filename = '', updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_CAT_COLS)),
+            (category_id,),
+        ).fetchone()
+    if old_key:
+        _remove_storage_objects([old_key])
+    record_audit(user["username"], "blog.category_image_delete", f"Removed image from category #{category_id}")
+    return _row_to_category(row)
+
+
+@router.get("/posts")
+def list_posts(
+    category_id: int | None = None,
+    status: str = "",
+    q: str = "",
+    _: dict = Depends(require_permission("blog.manage")),
+):
+    """List all blog posts (including drafts, scheduled, and expired) for staff."""
+    clauses: list[sql.Composable] = []
+    params: list = []
+    if category_id is not None:
+        clauses.append(sql.SQL("p.category_id = %s"))
+        params.append(category_id)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        clauses.append(sql.SQL("(p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s)"))
+        params.extend([like, like, like, like])
+    where = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)) if clauses else sql.SQL("")
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM blog_posts p "
+                "JOIN blog_categories c ON c.id = p.category_id "
+                "{} "
+                "{} "
+                "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT 300"
+            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN), where),
+            tuple(params),
+        ).fetchall()
+    posts = [_row_to_post(r) for r in rows]
+    st_clean = status.strip().lower()
+    if st_clean in ("draft", "scheduled", "expired", "published"):
+        posts = [p for p in posts if p["computed_status"] == st_clean]
+    return posts
+
+
+def _maybe_notify_on_publish(
+    post: dict,
+    *,
+    send_subscribers: bool,
+    request: Request,
+) -> None:
+    if post["computed_status"] != "published" or not post["category_is_public"]:
+        return
+    link_path = f"/#blog/{post['slug']}"
+    summary_text = post["lead_in"] or post["title"]
+    send_notification_email(
+        "blog_published",
+        f"[DocketHall] New Blog Post: {post['title']}",
+        f"A blog article was published in {post['category_name']}: {post['title']}\n\n{summary_text}",
+        link_path=link_path,
+        request=request,
+    )
+    if send_subscribers and post["category_allow_subscriptions"]:
+        notify_topic_subscribers(
+            "blog",
+            f"[DocketHall] {post['category_name']}: {post['title']}",
+            f"{post['title']}\n\n{summary_text}",
+            link_path=link_path,
+            request=request,
+        )
+
+
+@router.post("/posts", status_code=201)
+def create_post(
+    body: PostIn,
+    request: Request,
+    user: dict = Depends(require_permission("blog.manage")),
+):
+    """Create a blog post in a category with tags, rich text, scheduling, RSS, and alerts."""
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Post title is required")
+    tags = normalize_tags(body.tags)
+    pub_dt = _parse_publish_at(body.publish_at) or datetime.now(timezone.utc)
+    exp_date = _parse_expires_at(body.expires_at)
+
+    with pool.connection() as conn:
+        cat = conn.execute(
+            "SELECT id, rss_policy, allow_subscriptions FROM blog_categories WHERE id = %s",
+            (body.category_id,),
+        ).fetchone()
+        if not cat:
+            raise HTTPException(status_code=404, detail="Selected blog category not found")
+        cat_rss = cat[1]
+        in_rss = post_included_in_rss(cat_rss, body.include_in_rss)
+        slug = _unique_slug(conn, "blog_posts", body.slug or title, "post")
+        row_id = conn.execute(
+            "INSERT INTO blog_posts "
+            "(category_id, slug, title, lead_in, body, tags, author_name, is_featured, "
+            " is_published, publish_at, expires_at, include_in_rss, comment_policy_override, created_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                body.category_id,
+                slug,
+                title,
+                body.lead_in.strip(),
+                body.body.strip(),
+                Jsonb(tags),
+                body.author_name.strip() or user["username"],
+                body.is_featured,
+                body.is_published,
+                pub_dt,
+                exp_date,
+                in_rss,
+                body.comment_policy_override,
+                user["username"],
+            ),
+        ).fetchone()[0]
+        full_row = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM blog_posts p "
+                "JOIN blog_categories c ON c.id = p.category_id "
+                "{} WHERE p.id = %s"
+            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
+            (row_id,),
+        ).fetchone()
+
+    post = _row_to_post(full_row)
+    record_audit(user["username"], "blog.post_create", f"Created blog post '{title}' ({post['computed_status']})")
+    _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request)
+    return post
+
+
+@router.patch("/posts/{post_id}")
+def update_post(
+    post_id: int,
+    body: PostPatch,
+    request: Request,
+    user: dict = Depends(require_permission("blog.manage")),
+):
+    """Update a blog post's content, category, schedule, RSS flag, or publish state."""
+    if body.title is not None and not body.title.strip():
+        raise HTTPException(status_code=400, detail="Post title cannot be empty")
+    pub_dt = _parse_publish_at(body.publish_at) if body.publish_at is not None else None
+    clear_exp = body.expires_at is not None and not body.expires_at.strip()
+    exp_date = _parse_expires_at(body.expires_at) if (body.expires_at is not None and not clear_exp) else None
+    tags_json = Jsonb(normalize_tags(body.tags)) if body.tags is not None else None
+
+    with pool.connection() as conn:
+        prev = conn.execute(
+            "SELECT is_published, category_id FROM blog_posts WHERE id = %s",
+            (post_id,),
+        ).fetchone()
+        if not prev:
+            raise HTTPException(status_code=404, detail="Blog post not found")
+        was_published = bool(prev[0])
+        target_cat_id = body.category_id if body.category_id is not None else prev[1]
+        cat_row = conn.execute(
+            "SELECT rss_policy FROM blog_categories WHERE id = %s",
+            (target_cat_id,),
+        ).fetchone()
+        if not cat_row:
+            raise HTTPException(status_code=404, detail="Selected blog category not found")
+        rss_val: bool | None = None
+        if body.include_in_rss is not None or body.category_id is not None:
+            cat_rss = cat_row[0]
+            if cat_rss == "exclude":
+                rss_val = False
+            elif cat_rss == "include":
+                rss_val = True
+            elif body.include_in_rss is not None:
+                rss_val = bool(body.include_in_rss)
+
+        conn.execute(
+            "UPDATE blog_posts SET "
+            "category_id = COALESCE(%s, category_id), "
+            "title = COALESCE(%s, title), "
+            "lead_in = COALESCE(%s, lead_in), "
+            "body = COALESCE(%s, body), "
+            "tags = COALESCE(%s, tags), "
+            "author_name = COALESCE(%s, author_name), "
+            "is_featured = COALESCE(%s, is_featured), "
+            "is_published = COALESCE(%s, is_published), "
+            "publish_at = COALESCE(%s, publish_at), "
+            "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
+            "include_in_rss = COALESCE(%s, include_in_rss), "
+            "comment_policy_override = COALESCE(%s, comment_policy_override), "
+            "updated_at = now() "
+            "WHERE id = %s",
+            (
+                body.category_id,
+                body.title.strip() if body.title is not None else None,
+                body.lead_in.strip() if body.lead_in is not None else None,
+                body.body.strip() if body.body is not None else None,
+                tags_json,
+                body.author_name.strip() if body.author_name is not None else None,
+                body.is_featured,
+                body.is_published,
+                pub_dt,
+                clear_exp,
+                exp_date,
+                rss_val,
+                body.comment_policy_override,
+                post_id,
+            ),
+        )
+        full_row = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM blog_posts p "
+                "JOIN blog_categories c ON c.id = p.category_id "
+                "{} WHERE p.id = %s"
+            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
+            (post_id,),
+        ).fetchone()
+
+    post = _row_to_post(full_row)
+    record_audit(user["username"], "blog.post_update", f"Updated blog post #{post_id}")
+    if (not was_published and post["is_published"]) or (body.notify_subscribers and post["is_published"]):
+        _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request)
+    return post
+
+
+@router.delete("/posts/{post_id}")
+def delete_post(post_id: int, user: dict = Depends(require_permission("blog.manage"))):
+    """Delete a blog post and remove its uploaded cover image."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM blog_posts WHERE id = %s RETURNING id, title, image_key",
+            (post_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Blog post not found")
+    if row[2]:
+        _remove_storage_objects([row[2]])
+    record_audit(user["username"], "blog.post_delete", f"Deleted blog post #{post_id}: {row[1]}")
+    return {"deleted": True, "id": post_id}
+
+
+@router.post("/posts/{post_id}/image")
+async def upload_post_image(
+    post_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("blog.manage")),
+):
+    """Upload a featured cover image for a blog post."""
+    with pool.connection() as conn:
+        existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Blog post not found")
+        old_key = existing[0]
+    obj_key, orig, _ = await _upload_validated_image(file, f"blog/posts/{post_id}")
+    with pool.connection() as conn:
+        conn.execute(
+            "UPDATE blog_posts SET image_key = %s, image_filename = %s, updated_at = now() WHERE id = %s",
+            (obj_key, orig, post_id),
+        )
+        full_row = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM blog_posts p "
+                "JOIN blog_categories c ON c.id = p.category_id "
+                "{} WHERE p.id = %s"
+            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
+            (post_id,),
+        ).fetchone()
+    if old_key:
+        _remove_storage_objects([old_key])
+    record_audit(user["username"], "blog.post_image", f"Uploaded {orig} to blog post #{post_id}")
+    return _row_to_post(full_row)
+
+
+@router.delete("/posts/{post_id}/image")
+def delete_post_image(post_id: int, user: dict = Depends(require_permission("blog.manage"))):
+    """Remove the featured cover image from a blog post."""
+    with pool.connection() as conn:
+        existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Blog post not found")
+        old_key = existing[0]
+        conn.execute(
+            "UPDATE blog_posts SET image_key = '', image_filename = '', updated_at = now() WHERE id = %s",
+            (post_id,),
+        )
+        full_row = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM blog_posts p "
+                "JOIN blog_categories c ON c.id = p.category_id "
+                "{} WHERE p.id = %s"
+            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
+            (post_id,),
+        ).fetchone()
+    if old_key:
+        _remove_storage_objects([old_key])
+    record_audit(user["username"], "blog.post_image_delete", f"Removed image from blog post #{post_id}")
+    return _row_to_post(full_row)
+
+
+@router.get("/comments")
+def list_comments(
+    status: str = "pending",
+    post_id: int | None = None,
+    _: dict = Depends(require_permission("blog.manage")),
+):
+    """List blog comments for staff moderation filtered by status or post."""
+    clauses: list[str] = []
+    params: list = []
+    st = status.strip().lower()
+    if st in COMMENT_STATUSES:
+        clauses.append("cm.status = %s")
+        params.append(st)
+    if post_id is not None:
+        clauses.append("cm.post_id = %s")
+        params.append(post_id)
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT cm.id, cm.post_id, cm.author_name, cm.author_email, cm.body, cm.status, "
+            "       cm.moderated_by, cm.moderated_at, cm.created_at, p.title, p.slug, c.name "
+            "FROM blog_comments cm "
+            "JOIN blog_posts p ON p.id = cm.post_id "
+            "JOIN blog_categories c ON c.id = p.category_id "
+            f"{where} ORDER BY cm.created_at DESC, cm.id DESC LIMIT 300",
+            tuple(params),
+        ).fetchall()
+        cnt_rows = conn.execute(
+            "SELECT status, COUNT(*) FROM blog_comments GROUP BY status"
+        ).fetchall()
+    counts = {s: 0 for s in COMMENT_STATUSES}
+    for s, n in cnt_rows:
+        if s in counts:
+            counts[s] = int(n)
+    return {
+        "counts": counts,
+        "items": [
+            {
+                "id": r[0],
+                "post_id": r[1],
+                "author_name": r[2],
+                "author_email": r[3],
+                "body": r[4],
+                "status": r[5],
+                "moderated_by": r[6],
+                "moderated_at": r[7].isoformat() if r[7] else None,
+                "created_at": r[8].isoformat() if r[8] else None,
+                "post_title": r[9],
+                "post_slug": r[10],
+                "category_name": r[11],
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.patch("/comments/{comment_id}")
+def moderate_comment(
+    comment_id: int,
+    body: CommentModerateIn,
+    user: dict = Depends(require_permission("blog.manage")),
+):
+    """Approve, reject, or return a blog comment to pending moderation."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE blog_comments SET status = %s, moderated_by = %s, moderated_at = now() "
+            "WHERE id = %s RETURNING id, post_id, status, moderated_by, moderated_at",
+            (body.status, user["username"], comment_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Comment not found")
+    record_audit(user["username"], "blog.comment_moderate", f"Set comment #{comment_id} -> {body.status}")
+    return {
+        "id": row[0],
+        "post_id": row[1],
+        "status": row[2],
+        "moderated_by": row[3],
+        "moderated_at": row[4].isoformat() if row[4] else None,
+    }
+
+
+@router.delete("/comments/{comment_id}")
+def delete_comment(comment_id: int, user: dict = Depends(require_permission("blog.manage"))):
+    """Permanently delete a blog comment."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM blog_comments WHERE id = %s RETURNING id, author_name",
+            (comment_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Comment not found")
+    record_audit(user["username"], "blog.comment_delete", f"Deleted comment #{comment_id} by {row[1]}")
+    return {"deleted": True, "id": comment_id}

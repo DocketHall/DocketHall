@@ -16,7 +16,7 @@
  */
 
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { formatTime12h } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 

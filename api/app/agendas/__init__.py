@@ -18,13 +18,17 @@
 from fastapi import APIRouter
 
 from .backlog import router as backlog_router
+from .council_submissions import router as council_submissions_router
 from .helpers import (
     DEFAULT_THEME_COLORS,
     _validate_media,
     get_council_or_staff_user,
     get_staff_user,
 )
+from .item_documents import create_text_document, router as item_documents_router
+from .items import router as items_router
 from .models import *  # noqa: F401,F403
+from .packets_and_comments import router as packets_router
 from .preferences import (
     delete_preferences_logo,
     get_preferences_branding,
@@ -35,7 +39,6 @@ from .preferences import (
     upload_preferences_logo,
 )
 from .routes import (
-    create_text_document,
     router as core_router,
     run_scheduled_publishing,
 )
@@ -50,4 +53,8 @@ from .schema import (
 router = APIRouter()
 router.include_router(preferences_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(council_submissions_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(item_documents_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(packets_router, prefix="/api/agendas", tags=["agendas"])

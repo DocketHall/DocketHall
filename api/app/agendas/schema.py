@@ -15,7 +15,6 @@
 
 """Staff agenda management and supporting document object storage."""
 """Agenda database schema, constants, storage helpers, and seed bootstrap."""
-import io
 import json
 import logging
 import os
@@ -23,10 +22,10 @@ import re
 from dataclasses import dataclass
 
 from fastapi import HTTPException, UploadFile
+from psycopg import sql
 
-from ..db import _read_secret, pool
+from ..db import pool
 from ..storage import get_storage_client
-from ..tenancy import tenant_object_key
 
 logger = logging.getLogger(__name__)
 
@@ -357,9 +356,14 @@ def _backfill_uploaded_pdf_text() -> None:
                     except Exception:
                         continue
             if updates:
-                sets = ", ".join(f"{col} = %s" for col in updates)
+                sets = sql.SQL(", ").join(
+                    sql.SQL("{} = %s").format(sql.Identifier(col)) for col in updates
+                )
                 with pool.connection() as conn:
-                    conn.execute(f"UPDATE agendas SET {sets} WHERE id = %s", (*updates.values(), ag_id))
+                    conn.execute(
+                        sql.SQL("UPDATE agendas SET {} WHERE id = %s").format(sets),
+                        (*updates.values(), ag_id),
+                    )
     except Exception:
         logger.warning("Uploaded PDF text backfill failed", exc_info=True)
 

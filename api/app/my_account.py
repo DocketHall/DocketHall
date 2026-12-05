@@ -58,7 +58,7 @@ def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authe
             "UPDATE users SET email = %s, email_verified = CASE WHEN LOWER(email) = LOWER(%s) THEN email_verified ELSE FALSE END WHERE id = %s",
             (email, email, user["id"]),
         )
-    record_audit(user["username"], "user.profile_updated", "users", user["id"], f"Updated profile email")
+    record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated profile email")
     return {"id": user["id"], "username": user["username"], "role": user["role"], "email": email}
 
 

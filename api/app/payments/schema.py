@@ -1,0 +1,193 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Configurable Native Online Payments via Stripe Checkout REST API."""
+import base64
+import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from fastapi import HTTPException
+
+from ..db import pool
+from ..integrations import _mask_key
+
+
+_AMOUNT_RE = re.compile(r"([0-9]+(?:\.[0-9]{1,2})?)")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS municipal_bills (
+    id               BIGSERIAL PRIMARY KEY,
+    reference_number TEXT NOT NULL UNIQUE,
+    bill_type        TEXT NOT NULL DEFAULT 'utility',
+    account_number   TEXT NOT NULL DEFAULT '',
+    payer_name       TEXT NOT NULL DEFAULT '',
+    payer_email      TEXT NOT NULL DEFAULT '',
+    service_address  TEXT NOT NULL DEFAULT '',
+    description      TEXT NOT NULL DEFAULT '',
+    amount_due       TEXT NOT NULL DEFAULT '',
+    due_date         TEXT NOT NULL DEFAULT '',
+    payment_status   TEXT NOT NULL DEFAULT 'unpaid',
+    paid_at          TIMESTAMPTZ,
+    payment_method   TEXT NOT NULL DEFAULT '',
+    payment_ref      TEXT NOT NULL DEFAULT '',
+    notes            TEXT NOT NULL DEFAULT '',
+    created_by       TEXT NOT NULL DEFAULT '',
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    line_items       JSONB NOT NULL DEFAULT '[]'::jsonb,
+    amount_paid      TEXT NOT NULL DEFAULT '',
+    late_fee_applied BOOLEAN NOT NULL DEFAULT FALSE,
+    dispute_status   TEXT NOT NULL DEFAULT '',
+    dispute_notes    TEXT NOT NULL DEFAULT '',
+    gl_account_code  TEXT NOT NULL DEFAULT '',
+    statement_meta   JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS line_items JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS amount_paid TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS late_fee_applied BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_status TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_notes TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS gl_account_code TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS statement_meta JSONB NOT NULL DEFAULT '{}'::jsonb;
+CREATE INDEX IF NOT EXISTS municipal_bills_ref_idx ON municipal_bills(reference_number);
+CREATE INDEX IF NOT EXISTS municipal_bills_acct_idx ON municipal_bills(account_number);
+CREATE INDEX IF NOT EXISTS municipal_bills_email_idx ON municipal_bills(LOWER(payer_email));
+
+CREATE TABLE IF NOT EXISTS bill_transactions (
+    id              BIGSERIAL PRIMARY KEY,
+    bill_id         BIGINT NOT NULL REFERENCES municipal_bills(id) ON DELETE CASCADE,
+    kind            TEXT NOT NULL DEFAULT 'payment',
+    amount_cents    INTEGER NOT NULL DEFAULT 0,
+    payment_method  TEXT NOT NULL DEFAULT '',
+    payment_ref     TEXT NOT NULL DEFAULT '',
+    reason          TEXT NOT NULL DEFAULT '',
+    recorded_by     TEXT NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bill_transactions_bill_idx ON bill_transactions(bill_id, id);
+
+CREATE TABLE IF NOT EXISTS billing_automation_settings (
+    id                      INTEGER PRIMARY KEY DEFAULT 1,
+    auto_late_fees_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
+    grace_days              INTEGER NOT NULL DEFAULT 5,
+    flat_fee                TEXT NOT NULL DEFAULT '$15.00',
+    percent_fee             DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    delinquency_notice_days INTEGER NOT NULL DEFAULT 15,
+    send_emails             BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO billing_automation_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+"""
+
+
+def bootstrap() -> None:
+    with pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(424255)")
+        conn.execute(SCHEMA)
+
+
+def _parse_cents(fee_text: str) -> int:
+    cleaned = str(fee_text or "").replace(",", "")
+    m = _AMOUNT_RE.search(cleaned)
+    if not m:
+        return 0
+    try:
+        return int(round(float(m.group(1)) * 100))
+    except ValueError:
+        return 0
+
+
+def _load_stripe_row(conn) -> dict:
+    row = conn.execute(
+        "SELECT enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at "
+        "FROM core_integrations WHERE provider = 'stripe'"
+    ).fetchone()
+    if not row:
+        return {
+            "provider": "stripe",
+            "enabled": False,
+            "has_secret_key": False,
+            "secret_key_masked": "",
+            "publishable_key": "",
+            "has_webhook_secret": False,
+            "webhook_secret_masked": "",
+            "currency": "usd",
+            "validated_at": None,
+            "last_status": "",
+            "updated_by": "",
+            "updated_at": None,
+        }
+    cfg = dict(row[3]) if isinstance(row[3], dict) else {}
+    sk = (row[1] or "").strip()
+    wh = (cfg.get("webhook_secret") or "").strip()
+    return {
+        "provider": "stripe",
+        "enabled": bool(row[0]),
+        "has_secret_key": bool(sk),
+        "secret_key_masked": _mask_key(sk),
+        "publishable_key": (row[2] or "").strip(),
+        "has_webhook_secret": bool(wh),
+        "webhook_secret_masked": _mask_key(wh),
+        "currency": (cfg.get("currency") or "usd").lower(),
+        "validated_at": row[4].isoformat() if row[4] else None,
+        "last_status": row[5] or "",
+        "updated_by": row[6] or "",
+        "updated_at": row[7].isoformat() if row[7] else None,
+    }
+
+
+def _get_active_stripe_secrets() -> tuple[str, str, str] | None:
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'stripe'"
+        ).fetchone()
+    if not row or not row[0]:
+        return None
+    sk = (row[1] or "").strip()
+    if not sk:
+        return None
+    cfg = dict(row[2]) if isinstance(row[2], dict) else {}
+    return sk, (cfg.get("webhook_secret") or "").strip(), (cfg.get("currency") or "usd").lower()
+
+
+def _stripe_request(method: str, path: str, secret_key: str, form_data: dict | None = None) -> dict:
+    url = f"https://api.stripe.com{path}"
+    auth_b64 = base64.b64encode(f"{secret_key}:".encode("utf-8")).decode("ascii")
+    headers = {
+        "Authorization": f"Basic {auth_b64}",
+        "User-Agent": "DocketHall-Payments",
+    }
+    data = None
+    if form_data is not None:
+        data = urllib.parse.urlencode(form_data).encode("utf-8")
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace")
+        try:
+            err_msg = (json.loads(raw).get("error") or {}).get("message") or raw
+        except Exception:
+            err_msg = raw
+        raise HTTPException(status_code=400, detail=f"Stripe error: {err_msg}")
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Could not reach Stripe: {e}")
+
+

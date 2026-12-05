@@ -1,0 +1,150 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React from 'react';
+import { api } from '../../core/api.js';
+
+export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, setEditingFoia, showToast }) {
+  return (
+        <div className="card">
+          <div className="between" style={{ marginBottom: '.65rem' }}>
+            <h3 style={{ margin: 0 }}>Public Records / FOIA Requests ({foiaItems.length})</h3>
+            {foiaItems.length > 0 && (
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  const rows = [['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status']];
+                  foiaItems.forEach((f) => rows.push([f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to || '', f.due_date || '', f.status]));
+                  const csv = rows.map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                  a.download = 'foia-requests.csv';
+                  a.click();
+                }}
+              >
+                Export FOIA CSV
+              </button>
+            )}
+          </div>
+          {!foiaItems.length ? (
+            <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
+          ) : (
+            <table className="border-collapse">
+              <thead>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                  <th style={{ padding: 6 }}>Request #</th>
+                  <th style={{ padding: 6 }}>Requester</th>
+                  <th style={{ padding: 6 }}>Subject</th>
+                  <th style={{ padding: 6 }}>Due Date</th>
+                  <th style={{ padding: 6 }}>Fulfillment File</th>
+                  <th style={{ padding: 6 }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {foiaItems.map((fr) => (
+                  <tr key={fr.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                    <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
+                    <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: 11 }}>{fr.requester_email || fr.requester_phone}</div></td>
+                    <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: 11 }}>{fr.description}</div>}</td>
+                    <td style={{ padding: 6 }}>{fr.due_date || '—'}</td>
+                    <td style={{ padding: 6 }}>
+                      {fr.fulfillment_filename && (
+                        <div style={{ fontSize: 11, marginBottom: 3 }}>
+                          <a href={`/api/records/requests/public-download/${encodeURIComponent(fr.request_number)}`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}</a>
+                        </div>
+                      )}
+                      {canManage && (
+                        <label className="btn sm" style={{ cursor: 'pointer' }}>
+                          {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}
+                          <input
+                            type="file"
+                            style={{ display: 'none' }}
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const fd = new FormData();
+                              fd.append('file', f);
+                              const updated = await api(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
+                              setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
+                              showToast('Fulfillment packet uploaded', 'ok');
+                            }}
+                          />
+                        </label>
+                      )}
+                    </td>
+                    <td style={{ padding: 6 }}>
+                      <select
+                        className="input"
+                        style={{ width: 'auto' }}
+                        value={fr.status}
+                        disabled={!canManage}
+                        onChange={async (e) => {
+                          const updated = await api(`/api/records/requests/${fr.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: e.target.value }),
+                          });
+                          setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
+                          showToast('FOIA request updated', 'ok');
+                        }}
+                      >
+                        <option value="submitted">Submitted</option>
+                        <option value="in_review">In Review</option>
+                        <option value="ready">Ready for Pickup</option>
+                        <option value="fulfilled">Fulfilled</option>
+                        <option value="denied">Denied / Exempt</option>
+                      </select>
+                      {canManage && (
+                        <div className="actions" style={{ marginTop: 4 }}>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={() => setEditingFoia({
+                              id: fr.id,
+                              request_number: fr.request_number,
+                              assigned_to: fr.assigned_to || '',
+                              due_date: fr.due_date || '',
+                              fee_estimate: fr.fee_estimate || '',
+                              response_notes: fr.response_notes || '',
+                            })}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm danger"
+                            onClick={async () => {
+                              if (!window.confirm(`Delete ${fr.request_number}?`)) return;
+                              await api(`/api/records/requests/${fr.id}`, { method: 'DELETE' });
+                              setFoiaItems((prev) => prev.filter((x) => x.id !== fr.id));
+                              showToast('FOIA request deleted', 'ok');
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+  );
+}

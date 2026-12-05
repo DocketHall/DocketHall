@@ -82,7 +82,7 @@ def _extract_schema_columns() -> dict[str, set[str]]:
 
 class BackupSchemaSyncTest(unittest.TestCase):
     def test_all_six_modules_and_core_match_sql_schemas(self):
-        core_tables = _extract_backup_var(os.path.join(API_APP, "backup.py"), "_CORE_TABLES")
+        core_tables = _extract_backup_var(os.path.join(API_APP, "backup", "archive.py"), "_CORE_TABLES")
         backup_cols: dict[str, list[str]] = {t: cols for t, cols, _, _ in core_tables}
 
         found_modules: set[str] = set()

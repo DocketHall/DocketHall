@@ -1,0 +1,622 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Staff agenda management and supporting document object storage."""
+"""Agendas sub-router module."""
+import io
+import logging
+import os
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import Response
+from psycopg import sql
+from pydantic import BaseModel, Field
+
+from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
+from ..audit import record_audit
+from ..auth import current_user, has_permission
+from ..db import pool
+from ..pdf_check import check_pdf_compliance
+from ..registry import require_public_card_enabled
+from ..tenancy import tenant_object_key
+from .models import *  # noqa: F401,F403
+from .schema import (
+    _SAFE_NAME_RE,
+    _bucket,
+    _extract_pdf_text,
+    _storage,
+)
+from .helpers import *  # noqa: F401,F403
+from .helpers import (
+    _is_council_finalized,
+    _load_agenda,
+    _load_preferences,
+    _log_agenda_event,
+)
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+
+def _build_packet_response(agenda: dict, prefs: dict, agenda_id: int, summary: bool, download: bool) -> Response:
+    def fetch_doc(object_key: str) -> bytes:
+        obj = _storage().get_object(_bucket(), object_key)
+        try:
+            return obj.read()
+        finally:
+            obj.close()
+            obj.release_conn()
+
+    uploaded_key = (agenda.get("uploaded_packet_key") or "").strip()
+    if not summary and uploaded_key:
+        pdf_bytes = fetch_doc(uploaded_key)
+    else:
+        pdf_bytes = build_agenda_packet_pdf(
+            agenda,
+            fetch_doc,
+            include_item_cover_sheets=prefs["include_item_cover_sheets"],
+            include_page_numbers=prefs["include_page_numbers"],
+            preferences=prefs,
+            summary_only=summary,
+        )
+    safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
+    suffix = "_agenda_only" if summary else "_packet"
+    disp = "attachment" if download else "inline"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'{disp}; filename="{safe_title}{suffix}.pdf"'},
+    )
+
+
+def _build_minutes_response(agenda: dict, prefs: dict, agenda_id: int, download: bool) -> Response:
+    def fetch_doc(object_key: str) -> bytes:
+        obj = _storage().get_object(_bucket(), object_key)
+        try:
+            return obj.read()
+        finally:
+            obj.close()
+            obj.release_conn()
+
+    uploaded_key = (agenda.get("uploaded_minutes_key") or "").strip()
+    if uploaded_key:
+        pdf_bytes = fetch_doc(uploaded_key)
+    else:
+        pdf_bytes = build_minutes_pdf(
+            agenda,
+            fetch_doc,
+            include_page_numbers=prefs["include_page_numbers"],
+            preferences=prefs,
+            watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
+        )
+    safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
+    disp = "attachment" if download else "inline"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'{disp}; filename="{safe_title}_minutes.pdf"'},
+    )
+
+
+_STANDALONE_PDF_KINDS = {
+    "packet": {
+        "key_col": "uploaded_packet_key",
+        "name_col": "uploaded_packet_name",
+        "text_col": "uploaded_packet_text",
+        "has_field": "has_uploaded_packet",
+        "name_field": "uploaded_packet_name",
+        "default_filename": "agenda_packet.pdf",
+        "key_prefix": "uploaded_packet",
+        "upload_event": "packet_uploaded",
+        "upload_label": "agenda",
+        "revert_event": "packet_reverted",
+        "revert_note": "Reverted to assembled agenda packet",
+    },
+    "minutes": {
+        "key_col": "uploaded_minutes_key",
+        "name_col": "uploaded_minutes_name",
+        "text_col": "uploaded_minutes_text",
+        "has_field": "has_uploaded_minutes",
+        "name_field": "uploaded_minutes_name",
+        "default_filename": "agenda_minutes.pdf",
+        "key_prefix": "uploaded_minutes",
+        "upload_event": "minutes_uploaded",
+        "upload_label": "minutes",
+        "revert_event": "minutes_reverted",
+        "revert_note": "Reverted to generated minutes PDF",
+    },
+}
+
+
+def _upload_standalone_agenda_pdf(
+    agenda_id: int,
+    file: UploadFile,
+    user: dict,
+    kind: Literal["packet", "minutes"],
+) -> dict:
+    """Validate, store, and attach a pre-built standalone PDF (packet or minutes) to an agenda."""
+    cfg = _STANDALONE_PDF_KINDS[kind]
+    raw = file.file.read(100 * 1024 * 1024 + 1)
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded PDF is empty")
+    if len(raw) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Uploaded PDF exceeds 100 MB limit")
+    if not raw.lstrip().startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
+
+    default_name = cfg["default_filename"]
+    orig_name = _SAFE_NAME_RE.sub("_", os.path.basename(file.filename or default_name)).strip("._") or default_name
+    if not orig_name.lower().endswith(".pdf"):
+        orig_name = f"{orig_name}.pdf"
+
+    new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
+    _storage().put_object(_bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
+    extracted_text = _extract_pdf_text(raw)
+
+    key_col = cfg["key_col"]
+    name_col = cfg["name_col"]
+    text_col = cfg["text_col"]
+    note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
+    old_key = ""
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
+            (agenda_id,),
+        ).fetchone()
+        if not row:
+            try:
+                _storage().remove_object(_bucket(), new_key)
+            except Exception:
+                pass
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        old_key = row[0] or ""
+        conn.execute(
+            sql.SQL(
+                "UPDATE agendas SET {} = %s, {} = %s, {} = %s, updated_at = now() WHERE id = %s"
+            ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
+            (new_key, orig_name, extracted_text, agenda_id),
+        )
+        _log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
+
+    if old_key and old_key != new_key:
+        try:
+            _storage().remove_object(_bucket(), old_key)
+        except Exception:
+            logger.warning("Failed removing old agenda PDF object", exc_info=True)
+    record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
+    return {cfg["has_field"]: True, cfg["name_field"]: orig_name}
+
+
+def _clear_standalone_agenda_pdf(
+    agenda_id: int,
+    user: dict,
+    kind: Literal["packet", "minutes"],
+) -> dict:
+    """Remove a standalone uploaded PDF (packet or minutes) and revert to generated output."""
+    cfg = _STANDALONE_PDF_KINDS[kind]
+    key_col = cfg["key_col"]
+    name_col = cfg["name_col"]
+    text_col = cfg["text_col"]
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
+            (agenda_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        old_key = row[0] or ""
+        conn.execute(
+            sql.SQL(
+                "UPDATE agendas SET {} = '', {} = '', {} = '', updated_at = now() WHERE id = %s"
+            ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
+            (agenda_id,),
+        )
+        if old_key:
+            _log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
+
+    if old_key:
+        try:
+            _storage().remove_object(_bucket(), old_key)
+        except Exception:
+            logger.warning("Failed removing old agenda PDF object", exc_info=True)
+    record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
+    return {cfg["has_field"]: False, cfg["name_field"]: ""}
+
+
+@router.post("/{agenda_id}/packet-pdf")
+def upload_existing_agenda_packet_pdf(
+    agenda_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(get_staff_user),
+):
+    """Upload a single pre-built agenda PDF to serve directly without assembling items."""
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet")
+
+
+@router.delete("/{agenda_id}/packet-pdf")
+def clear_uploaded_agenda_packet_pdf(
+    agenda_id: int,
+    user: dict = Depends(get_staff_user),
+):
+    """Remove the standalone uploaded packet PDF and revert to assembled packet generation."""
+    return _clear_standalone_agenda_pdf(agenda_id, user, "packet")
+
+
+@router.post("/{agenda_id}/minutes-pdf")
+def upload_existing_minutes_pdf(
+    agenda_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(get_staff_user),
+):
+    """Upload a single pre-built minutes PDF to serve directly instead of generating minutes."""
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes")
+
+
+@router.delete("/{agenda_id}/minutes-pdf")
+def clear_uploaded_minutes_pdf(
+    agenda_id: int,
+    user: dict = Depends(get_staff_user),
+):
+    """Remove the standalone uploaded minutes PDF and revert to generated minutes PDF."""
+    return _clear_standalone_agenda_pdf(agenda_id, user, "minutes")
+
+
+@router.get("/public/{agenda_id}/packet.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
+def generate_public_agenda_pdf(
+    agenda_id: int,
+    download: bool = False,
+    summary: bool = False,
+):
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        prefs = _load_preferences(conn)
+    return _build_packet_response(agenda, prefs, agenda_id, summary, download)
+
+
+@router.get("/public/{agenda_id}/minutes.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
+def generate_public_minutes_pdf(
+    agenda_id: int,
+    download: bool = False,
+):
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        prefs = _load_preferences(conn)
+    return _build_minutes_response(agenda, prefs, agenda_id, download)
+
+
+@router.get("/{agenda_id}/packet.pdf")
+def generate_agenda_pdf(
+    agenda_id: int,
+    download: bool = False,
+    summary: bool = False,
+    user: dict = Depends(get_council_or_staff_user),
+):
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not has_permission(user, "agendas.manage"):
+            if not _is_council_finalized(conn, agenda_id):
+                raise HTTPException(
+                    status_code=403, detail="Access restricted to finalized agendas"
+                )
+        prefs = _load_preferences(conn)
+    return _build_packet_response(agenda, prefs, agenda_id, summary, download)
+
+
+@router.get("/{agenda_id}/minutes.pdf")
+def generate_minutes_pdf(
+    agenda_id: int,
+    download: bool = False,
+    user: dict = Depends(get_council_or_staff_user),
+):
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        prefs = _load_preferences(conn)
+    return _build_minutes_response(agenda, prefs, agenda_id, download)
+
+
+@router.get("/{agenda_id}/packet.pdf/compliance")
+def check_agenda_packet_pdf_compliance(
+    agenda_id: int,
+    summary: bool = False,
+    user: dict = Depends(get_council_or_staff_user),
+):
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        prefs = _load_preferences(conn)
+    resp = _build_packet_response(agenda, prefs, agenda_id, summary, False)
+    suffix = "Summary" if summary else "Packet"
+    has_merged_binary = (not summary) and any(
+        d.get("doc_type") in ("PDF", "XLSX", "PPTX")
+        for item in agenda.get("items", [])
+        for d in item.get("documents", [])
+    )
+    note = (
+        "Reason: This combined packet merges external PDF, XLSX, or PPTX attachments, which strips PDF/UA tags during page merging. "
+        "For 100% tagged output, publish the Summary PDF (or HTML agenda) and check individual attachments separately."
+        if has_merged_binary else ""
+    )
+    return check_pdf_compliance(resp.body, f"{agenda['title']} ({suffix}).pdf", context_note=note)
+
+
+@router.get("/{agenda_id}/minutes.pdf/compliance")
+def check_agenda_minutes_pdf_compliance(
+    agenda_id: int,
+    user: dict = Depends(get_council_or_staff_user),
+):
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        prefs = _load_preferences(conn)
+    resp = _build_minutes_response(agenda, prefs, agenda_id, False)
+    return check_pdf_compliance(resp.body, f"{agenda['title']} (Minutes).pdf")
+
+
+class PublicCommentIn(BaseModel):
+    agenda_item_id: int | None = None
+    author_name: str = ""
+    author_address: str = Field(default="", max_length=300)
+    body: str = Field(..., max_length=5000)
+
+
+class CommentStatusPatch(BaseModel):
+    status: Literal["approved", "hidden"]
+
+
+@router.get("/public/{agenda_id}", dependencies=[Depends(require_public_card_enabled("agendas"))])
+def get_public_agenda_detail(agenda_id: int):
+    with pool.connection() as conn:
+        if not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=404, detail="Published agenda not found")
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        c_rows = conn.execute(
+            "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.body, c.created_at "
+            "FROM agenda_public_comments c "
+            "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id "
+            "WHERE c.agenda_id = %s AND c.status = 'approved' "
+            "ORDER BY c.id DESC",
+            (agenda_id,),
+        ).fetchall()
+    return {
+        "id": agenda["id"],
+        "title": agenda["title"],
+        "body": agenda["body"],
+        "meeting_date": agenda["meeting_date"],
+        "meeting_time": agenda["meeting_time"],
+        "media_url": agenda["media_url"],
+        "media_type": agenda["media_type"],
+        "minutes_status": agenda["minutes_status"],
+        "items": [
+            {
+                "id": it["id"],
+                "position": it["position"],
+                "title": it["title"],
+                "description": it["description"],
+                "section": it["section"],
+                "presenter": it["presenter"],
+                "recommended_motion": it["recommended_motion"],
+                "video_timestamp": it.get("video_timestamp", ""),
+            }
+            for it in agenda["items"]
+        ],
+        "public_comments": [
+            {
+                "id": r[0],
+                "agenda_item_id": r[1],
+                "item_position": r[2],
+                "item_title": r[3] or "",
+                "author_name": r[4],
+                "body": r[5],
+                "created_at": r[6].isoformat() if r[6] else None,
+            }
+            for r in c_rows
+        ],
+    }
+
+
+@router.post("/public/{agenda_id}/comments", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))])
+def submit_public_comment(
+    agenda_id: int,
+    body: PublicCommentIn,
+    request: Request,
+):
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Please sign in to submit an online public comment")
+    comment_text = body.body.strip()
+    if len(comment_text) < 3:
+        raise HTTPException(status_code=400, detail="Please enter a comment of at least 3 characters")
+    # Always attribute public comments to the authenticated account; never trust client-supplied author_name.
+    author_name = user["username"]
+    with pool.connection() as conn:
+        if not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=404, detail="Published agenda not found")
+        item_title = ""
+        if body.agenda_item_id is not None:
+            ok = conn.execute(
+                "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (body.agenda_item_id, agenda_id),
+            ).fetchone()
+            if not ok:
+                raise HTTPException(status_code=400, detail="Invalid agenda item selected")
+            item_title = ok[0] or ""
+        row = conn.execute(
+            "INSERT INTO agenda_public_comments "
+            "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+            "RETURNING id, created_at",
+            (
+                agenda_id,
+                body.agenda_item_id,
+                user["id"],
+                author_name,
+                user.get("email", ""),
+                body.author_address.strip(),
+                comment_text,
+            ),
+        ).fetchone()
+    record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row[0]}")
+    return {
+        "id": row[0],
+        "agenda_item_id": body.agenda_item_id,
+        "item_title": item_title,
+        "author_name": author_name,
+        "body": comment_text,
+        "created_at": row[1].isoformat() if row[1] else None,
+        "status": "approved",
+    }
+
+
+@router.get("/{agenda_id}/comments")
+def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.author_email, "
+            "c.author_address, c.body, c.status, c.created_at "
+            "FROM agenda_public_comments c "
+            "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id "
+            "WHERE c.agenda_id = %s ORDER BY c.id DESC",
+            (agenda_id,),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "agenda_item_id": r[1],
+            "item_position": r[2],
+            "item_title": r[3] or "",
+            "author_name": r[4],
+            "author_email": r[5],
+            "author_address": r[6],
+            "body": r[7],
+            "status": r[8],
+            "created_at": r[9].isoformat() if r[9] else None,
+        }
+        for r in rows
+    ]
+
+
+@router.patch("/{agenda_id}/comments/{comment_id}")
+def update_agenda_comment_status(
+    agenda_id: int,
+    comment_id: int,
+    body: CommentStatusPatch,
+    user: dict = Depends(get_staff_user),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE agenda_public_comments SET status = %s WHERE id = %s AND agenda_id = %s RETURNING id",
+            (body.status, comment_id, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Comment not found")
+    record_audit(user["username"], "agenda.comment_moderated", "agendas", agenda_id, f"Comment #{comment_id} -> {body.status}")
+    return {"id": comment_id, "status": body.status}
+
+
+@router.delete("/{agenda_id}/comments/{comment_id}")
+def delete_agenda_comment(
+    agenda_id: int,
+    comment_id: int,
+    user: dict = Depends(get_staff_user),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM agenda_public_comments WHERE id = %s AND agenda_id = %s RETURNING id",
+            (comment_id, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Comment not found")
+    record_audit(user["username"], "agenda.comment_deleted", "agendas", agenda_id, f"Deleted comment #{comment_id}")
+    return {"deleted": True}
+
+
+@router.get("/{agenda_id}/documents/{doc_id}/compliance")
+def check_agenda_document_pdf_compliance(
+    agenda_id: int,
+    doc_id: int,
+    user: dict = Depends(get_staff_user),
+):
+    resp = view_document_as_pdf(agenda_id, doc_id, user)
+    return check_pdf_compliance(resp.body, f"document_{doc_id}.pdf")
+
+
+@router.post("/{agenda_id}/generate-minutes-draft")
+def generate_minutes_draft(
+    agenda_id: int,
+    user: dict = Depends(get_staff_user),
+):
+    """Auto-populate draft minutes text from attendance, motions, roll-call votes, and ordinances."""
+    with pool.connection() as conn:
+        ag = _load_agenda(conn, agenda_id)
+        if not ag:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        lines = [
+            f"DRAFT MINUTES — {ag['title']} ({ag.get('body') or 'Governing Body'})",
+            f"Meeting Date: {ag.get('meeting_date') or 'TBD'}  Time: {ag.get('meeting_time') or 'TBD'}",
+        ]
+        if ag.get("minutes_attendance"):
+            lines.append(f"Attendance: {ag['minutes_attendance']}")
+        lines.append("")
+        for it in ag.get("items") or []:
+            ord_tag = f" [{it['ordinance_number']}]" if it.get("ordinance_number") else ""
+            lines.append(f"{it['position']}. {it['title']}{ord_tag}")
+            if it.get("minutes_motion_by") or it.get("minutes_second_by"):
+                lines.append(
+                    f"   Motion: {it.get('minutes_motion_by') or '—'} | Second: {it.get('minutes_second_by') or '—'}"
+                )
+            rc = it.get("minutes_roll_call") or []
+            if rc:
+                tally = ", ".join(f"{e.get('member')}: {str(e.get('vote') or '').upper()}" for e in rc)
+                lines.append(f"   Roll Call ({it.get('minutes_vote') or ''}): {tally}")
+            elif it.get("minutes_vote"):
+                lines.append(f"   Vote: {it['minutes_vote']}")
+            if it.get("minutes_action"):
+                lines.append(f"   Action: {it['minutes_action']}")
+            if it.get("minutes_notes"):
+                lines.append(f"   Notes: {it['minutes_notes']}")
+            lines.append("")
+        draft_text = "\n".join(lines).strip()
+        conn.execute(
+            "UPDATE agendas SET minutes_notes = %s, minutes_status = 'draft', updated_at = now() WHERE id = %s",
+            (draft_text, agenda_id),
+        )
+        updated = _load_agenda(conn, agenda_id)
+    record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Auto-generated draft minutes")
+    return updated

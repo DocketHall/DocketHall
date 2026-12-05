@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """General-purpose Standalone Custom Forms & Opinion Polls module."""
-import csv
 from datetime import date
 import io
 import json
@@ -25,6 +24,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
+from psycopg import sql
 from pydantic import BaseModel
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -393,9 +393,11 @@ class SubmissionPatch(BaseModel):
 def list_public_forms():
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_FORM_COLS} FROM city_forms "
-            "WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE) "
-            "ORDER BY sort_order ASC, id ASC"
+            sql.SQL(
+                "SELECT {} FROM city_forms "
+                "WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE) "
+                "ORDER BY sort_order ASC, id ASC"
+            ).format(sql.SQL(_FORM_COLS))
         ).fetchall()
         out = []
         for r in rows:
@@ -409,8 +411,10 @@ def list_public_forms():
 def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
     with pool.connection() as conn:
         f_row = conn.execute(
-            f"SELECT {_FORM_COLS} FROM city_forms "
-            "WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE)",
+            sql.SQL(
+                "SELECT {} FROM city_forms "
+                "WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE)"
+            ).format(sql.SQL(_FORM_COLS)),
             (form_id,),
         ).fetchone()
         if not f_row:
@@ -495,7 +499,9 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
 def list_all_forms(_: dict = Depends(require_permission("forms.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_FORM_COLS} FROM city_forms ORDER BY sort_order ASC, id ASC"
+            sql.SQL("SELECT {} FROM city_forms ORDER BY sort_order ASC, id ASC").format(
+                sql.SQL(_FORM_COLS)
+            )
         ).fetchall()
         cnt_rows = conn.execute(
             "SELECT form_id, COUNT(*) FROM city_form_submissions GROUP BY form_id"
@@ -527,10 +533,12 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
                 slug = f"{dated}-{n}"
                 n += 1
         row = conn.execute(
-            f"INSERT INTO city_forms "
-            "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
-            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
-            f"RETURNING {_FORM_COLS}",
+            sql.SQL(
+                "INSERT INTO city_forms "
+                "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
+                "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING {}"
+            ).format(sql.SQL(_FORM_COLS)),
             (
                 slug, title, body.form_kind, body.description.strip(), json.dumps(fields),
                 body.allow_anonymous, body.show_poll_results, closes, body.is_public, body.sort_order, user["username"],
@@ -548,19 +556,21 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
     closes = _parse_optional_date(body.closes_at) if (body.closes_at is not None and body.closes_at.strip()) else None
     with pool.connection() as conn:
         row = conn.execute(
-            f"UPDATE city_forms SET "
-            "title = COALESCE(%s, title), "
-            "form_kind = COALESCE(%s, form_kind), "
-            "description = COALESCE(%s, description), "
-            "fields = COALESCE(%s::jsonb, fields), "
-            "allow_anonymous = COALESCE(%s, allow_anonymous), "
-            "show_poll_results = COALESCE(%s, show_poll_results), "
-            "closes_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, closes_at) END, "
-            "is_public = COALESCE(%s, is_public), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "forward_emails = COALESCE(%s, forward_emails), "
-            "updated_at = now() "
-            f"WHERE id = %s RETURNING {_FORM_COLS}",
+            sql.SQL(
+                "UPDATE city_forms SET "
+                "title = COALESCE(%s, title), "
+                "form_kind = COALESCE(%s, form_kind), "
+                "description = COALESCE(%s, description), "
+                "fields = COALESCE(%s::jsonb, fields), "
+                "allow_anonymous = COALESCE(%s, allow_anonymous), "
+                "show_poll_results = COALESCE(%s, show_poll_results), "
+                "closes_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, closes_at) END, "
+                "is_public = COALESCE(%s, is_public), "
+                "sort_order = COALESCE(%s, sort_order), "
+                "forward_emails = COALESCE(%s, forward_emails), "
+                "updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_FORM_COLS)),
             (
                 body.title.strip() if body.title is not None else None,
                 body.form_kind,

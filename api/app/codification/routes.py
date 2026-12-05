@@ -16,12 +16,11 @@
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification core routes: tree, chapters, sections, PDF export."""
 import io
-import json
-import uuid
 from xml.sax.saxutils import escape as _xml_escape
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
+from psycopg import sql
 from pydantic import BaseModel
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import letter
@@ -31,13 +30,10 @@ from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
 from ..agenda_pdf import apply_pdf_accessibility_metadata
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..auth import require_permission
-from ..codification_parser import count_subsections
 from ..db import pool
 from ..registry import require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
-from ..tenancy import tenant_object_key
 from .schema import (
-    MAX_CODE_PDF_BYTES,
     _ALLOWED_NODE_TYPES,
     _SAFE_FILENAME_RE,
 )
@@ -99,18 +95,22 @@ def _norm_node_type(val: str | None) -> str:
 
 
 def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:
-    c_where = "WHERE is_published = TRUE" if published_only else ""
+    c_where = sql.SQL("WHERE is_published = TRUE ") if published_only else sql.SQL("")
     c_rows = conn.execute(
-        f"SELECT id, code_prefix, title, description, sort_order, is_published "
-        f"FROM code_chapters {c_where} ORDER BY sort_order ASC, code_prefix ASC"
+        sql.SQL(
+            "SELECT id, code_prefix, title, description, sort_order, is_published "
+            "FROM code_chapters {}ORDER BY sort_order ASC, code_prefix ASC"
+        ).format(c_where)
     ).fetchall()
 
-    s_where = "WHERE is_published = TRUE" if published_only else ""
+    s_where = sql.SQL("WHERE is_published = TRUE ") if published_only else sql.SQL("")
     s_rows = conn.execute(
-        f"SELECT id, chapter_id, parent_id, node_type, section_number, article, title, summary, body, "
-        f"       ordinance_ref, effective_date, source_pdf_url, object_key, "
-        f"       sort_order, is_published, updated_at "
-        f"FROM code_sections {s_where} ORDER BY sort_order ASC, section_number ASC, id ASC"
+        sql.SQL(
+            "SELECT id, chapter_id, parent_id, node_type, section_number, article, title, summary, body, "
+            "       ordinance_ref, effective_date, source_pdf_url, object_key, "
+            "       sort_order, is_published, updated_at "
+            "FROM code_sections {}ORDER BY sort_order ASC, section_number ASC, id ASC"
+        ).format(s_where)
     ).fetchall()
 
     nodes_by_id: dict[int, dict] = {}

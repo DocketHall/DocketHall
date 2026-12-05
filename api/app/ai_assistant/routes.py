@@ -16,16 +16,8 @@
 """AI Assistant FastAPI routes and command loop."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
-import json
-import os
-import re
+from datetime import date
 import sys
-import threading
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -34,17 +26,15 @@ from psycopg.types.json import Jsonb
 
 from ..ai_tools_ext import (
     EXT_READ_ONLY_TOOLS,
-    EXT_TOOL_ACCESS,
-    EXT_TOOL_DECLARATIONS,
     describe_ext_action,
-    execute_ext_tool,
 )
 from ..audit import record_audit
-from ..auth import current_user, has_permission, is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import current_user, is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
-from ..external_search import normalize_external_urls, search_external_websites
+from ..external_search import normalize_external_urls
 from ..registry import is_feature_enabled, is_module_enabled
 from .declarations import *  # noqa: F401,F403
+from .tool_helpers import *  # noqa: F401,F403
 from .executor import _execute_tool
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])

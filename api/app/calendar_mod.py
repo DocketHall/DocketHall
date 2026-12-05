@@ -21,6 +21,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
+from psycopg import sql
 from pydantic import BaseModel
 
 from .auth import require_permission
@@ -226,17 +227,6 @@ class CalendarEventIn(BaseModel):
     is_public: bool = True
 
 
-class CalendarEventPatch(BaseModel):
-    title: str | None = None
-    event_date: str | None = None
-    start_time: str | None = None
-    end_time: str | None = None
-    location: str | None = None
-    category: str | None = None
-    description: str | None = None
-    is_public: bool | None = None
-
-
 def _parse_date(val: str, label: str = "Date") -> date:
     try:
         return date.fromisoformat(val.strip())
@@ -263,7 +253,9 @@ def get_public_calendar(month: str = ""):
 
     with pool.connection() as conn:
         fac_rows = conn.execute(
-            f"SELECT {_FAC_COLS} FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order ASC, name ASC"
+            sql.SQL(
+                "SELECT {} FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order ASC, name ASC"
+            ).format(sql.SQL(_FAC_COLS))
         ).fetchall()
         facilities = [_row_to_facility(r) for r in fac_rows]
 
@@ -564,35 +556,40 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         fee_str = _compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
         year = datetime.now(timezone.utc).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
-        row = conn.execute(
-            f"INSERT INTO facility_reservations "
-            f"(reservation_number, facility_id, facility_name, event_date, "
-            f" rental_mode, start_time, end_time, event_title, "
-            f" requester_name, requester_email, requester_phone, notes, fee_amount, status) "
-            f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') "
-            f"RETURNING {_RES_COLS}",
-            (
-                temp_num,
-                fac[0],
-                fac[1],
-                ev_date,
-                rental_mode,
-                start_time,
-                end_time,
-                body.event_title.strip(),
-                name,
-                body.requester_email.strip(),
-                body.requester_phone.strip(),
-                body.notes.strip(),
-                fee_str,
-            ),
-        ).fetchone()
-        res_id = row[0]
-        final_num = f"RES-{year}-{res_id:04d}"
-        row = conn.execute(
-            f"UPDATE facility_reservations SET reservation_number = %s WHERE id = %s RETURNING {_RES_COLS}",
-            (final_num, res_id),
-        ).fetchone()
+        with conn.transaction():
+            row = conn.execute(
+                sql.SQL(
+                    "INSERT INTO facility_reservations "
+                    "(reservation_number, facility_id, facility_name, event_date, "
+                    " rental_mode, start_time, end_time, event_title, "
+                    " requester_name, requester_email, requester_phone, notes, fee_amount, status) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') "
+                    "RETURNING {}"
+                ).format(sql.SQL(_RES_COLS)),
+                (
+                    temp_num,
+                    fac[0],
+                    fac[1],
+                    ev_date,
+                    rental_mode,
+                    start_time,
+                    end_time,
+                    body.event_title.strip(),
+                    name,
+                    body.requester_email.strip(),
+                    body.requester_phone.strip(),
+                    body.notes.strip(),
+                    fee_str,
+                ),
+            ).fetchone()
+            res_id = row[0]
+            final_num = f"RES-{year}-{res_id:04d}"
+            row = conn.execute(
+                sql.SQL("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s RETURNING {}").format(
+                    sql.SQL(_RES_COLS)
+                ),
+                (final_num, res_id),
+            ).fetchone()
         res = _row_to_reservation(row)
 
     when_desc = f"{ev_date.isoformat()} ({start_time}–{end_time})" if rental_mode == "hourly" else f"{ev_date.isoformat()} (Full Day / 24hrs)"
@@ -620,7 +617,9 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
 def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_FAC_COLS} FROM reservable_facilities ORDER BY sort_order ASC, name ASC"
+            sql.SQL("SELECT {} FROM reservable_facilities ORDER BY sort_order ASC, name ASC").format(
+                sql.SQL(_FAC_COLS)
+            )
         ).fetchall()
     return [_row_to_facility(r) for r in rows]
 
@@ -632,9 +631,11 @@ def create_facility(body: FacilityIn, _: dict = Depends(require_permission("cale
         raise HTTPException(status_code=400, detail="Facility name is required")
     with pool.connection() as conn:
         row = conn.execute(
-            f"INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order) "
-            f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            f"RETURNING {_FAC_COLS}",
+            sql.SQL(
+                "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING {}"
+            ).format(sql.SQL(_FAC_COLS)),
             (
                 name,
                 body.description.strip(),
@@ -654,18 +655,20 @@ def create_facility(body: FacilityIn, _: dict = Depends(require_permission("cale
 def update_facility(fac_id: int, body: FacilityPatch, _: dict = Depends(require_permission("calendar.manage"))):
     with pool.connection() as conn:
         row = conn.execute(
-            f"UPDATE reservable_facilities SET "
-            f"name = COALESCE(%s, name), "
-            f"description = COALESCE(%s, description), "
-            f"daily_fee = COALESCE(%s, daily_fee), "
-            f"hourly_fee = COALESCE(%s, hourly_fee), "
-            f"deposit_amount = COALESCE(%s, deposit_amount), "
-            f"capacity = COALESCE(%s, capacity), "
-            f"rules = COALESCE(%s, rules), "
-            f"is_active = COALESCE(%s, is_active), "
-            f"sort_order = COALESCE(%s, sort_order) "
-            f"WHERE id = %s "
-            f"RETURNING {_FAC_COLS}",
+            sql.SQL(
+                "UPDATE reservable_facilities SET "
+                "name = COALESCE(%s, name), "
+                "description = COALESCE(%s, description), "
+                "daily_fee = COALESCE(%s, daily_fee), "
+                "hourly_fee = COALESCE(%s, hourly_fee), "
+                "deposit_amount = COALESCE(%s, deposit_amount), "
+                "capacity = COALESCE(%s, capacity), "
+                "rules = COALESCE(%s, rules), "
+                "is_active = COALESCE(%s, is_active), "
+                "sort_order = COALESCE(%s, sort_order) "
+                "WHERE id = %s "
+                "RETURNING {}"
+            ).format(sql.SQL(_FAC_COLS)),
             (
                 body.name.strip() if body.name is not None else None,
                 body.description.strip() if body.description is not None else None,
@@ -695,14 +698,16 @@ def delete_facility(fac_id: int, _: dict = Depends(require_permission("calendar.
 
 @router.get("/reservations")
 def list_reservations(status: str = "", _: dict = Depends(require_permission("calendar.manage"))):
-    sql = f"SELECT {_RES_COLS} FROM facility_reservations "
     params: list = []
+    where = sql.SQL("")
     if status and status != "all":
-        sql += "WHERE status = %s "
+        where = sql.SQL("WHERE status = %s ")
         params.append(status)
-    sql += "ORDER BY event_date ASC, id DESC"
+    query = sql.SQL("SELECT {} FROM facility_reservations {}ORDER BY event_date ASC, id DESC").format(
+        sql.SQL(_RES_COLS), where
+    )
     with pool.connection() as conn:
-        rows = conn.execute(sql, params).fetchall()
+        rows = conn.execute(query, params).fetchall()
     return [_row_to_reservation(r) for r in rows]
 
 
@@ -714,7 +719,10 @@ def update_reservation(
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     with pool.connection() as conn:
-        cur_row = conn.execute(f"SELECT {_RES_COLS} FROM facility_reservations WHERE id = %s", (res_id,)).fetchone()
+        cur_row = conn.execute(
+            sql.SQL("SELECT {} FROM facility_reservations WHERE id = %s").format(sql.SQL(_RES_COLS)),
+            (res_id,),
+        ).fetchone()
         if not cur_row:
             raise HTTPException(status_code=404, detail="Reservation not found")
         cur = _row_to_reservation(cur_row)
@@ -734,14 +742,16 @@ def update_reservation(
                     detail=f"Cannot approve: {cur['facility_name']} {conflict[1]}",
                 )
         row = conn.execute(
-            f"UPDATE facility_reservations SET "
-            f"status = COALESCE(%s, status), "
-            f"payment_status = COALESCE(%s, payment_status), "
-            f"fee_amount = COALESCE(%s, fee_amount), "
-            f"staff_notes = COALESCE(%s, staff_notes), "
-            f"reviewed_by = %s, "
-            f"updated_at = now() "
-            f"WHERE id = %s RETURNING {_RES_COLS}",
+            sql.SQL(
+                "UPDATE facility_reservations SET "
+                "status = COALESCE(%s, status), "
+                "payment_status = COALESCE(%s, payment_status), "
+                "fee_amount = COALESCE(%s, fee_amount), "
+                "staff_notes = COALESCE(%s, staff_notes), "
+                "reviewed_by = %s, "
+                "updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_RES_COLS)),
             (
                 body.status,
                 body.payment_status,
@@ -815,43 +825,45 @@ class CalendarEventPatch(BaseModel):
 
 @router.patch("/events/{ev_id}")
 def update_calendar_event(ev_id: int, body: CalendarEventPatch, _: dict = Depends(require_permission("calendar.manage"))):
-    sets: list[str] = []
+    sets: list[sql.Composable] = []
     params: list = []
     if body.title is not None:
         t = body.title.strip()
         if not t:
             raise HTTPException(status_code=400, detail="Event title cannot be empty")
-        sets.append("title = %s")
+        sets.append(sql.SQL("title = %s"))
         params.append(t)
     if body.event_date is not None:
-        sets.append("event_date = %s")
+        sets.append(sql.SQL("event_date = %s"))
         params.append(_parse_date(body.event_date, "Event date"))
     if body.start_time is not None:
-        sets.append("start_time = %s")
+        sets.append(sql.SQL("start_time = %s"))
         params.append(body.start_time.strip())
     if body.end_time is not None:
-        sets.append("end_time = %s")
+        sets.append(sql.SQL("end_time = %s"))
         params.append(body.end_time.strip())
     if body.location is not None:
-        sets.append("location = %s")
+        sets.append(sql.SQL("location = %s"))
         params.append(body.location.strip())
     if body.category is not None:
         cat = body.category.strip() if body.category.strip() in EVENT_CATEGORIES else "Community Event"
-        sets.append("category = %s")
+        sets.append(sql.SQL("category = %s"))
         params.append(cat)
     if body.description is not None:
-        sets.append("description = %s")
+        sets.append(sql.SQL("description = %s"))
         params.append(body.description.strip())
     if body.is_public is not None:
-        sets.append("is_public = %s")
+        sets.append(sql.SQL("is_public = %s"))
         params.append(bool(body.is_public))
     if not sets:
         raise HTTPException(status_code=400, detail="No fields to update")
     params.append(ev_id)
     with pool.connection() as conn:
         row = conn.execute(
-            f"UPDATE calendar_events SET {', '.join(sets)} WHERE id = %s "
-            "RETURNING id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at",
+            sql.SQL(
+                "UPDATE calendar_events SET {} WHERE id = %s "
+                "RETURNING id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"
+            ).format(sql.SQL(", ").join(sets)),
             tuple(params),
         ).fetchone()
         if not row:

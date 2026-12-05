@@ -10,8 +10,8 @@ if command -v ruff >/dev/null 2>&1; then
   ruff check api/app tests/
 fi
 
-echo "==> [pre-commit] Running frontend tests & production build..."
-(cd web && npm test && npm run build)
+echo "==> [pre-commit] Running frontend lint, typecheck, tests & production build..."
+(cd web && npm run lint && npm run typecheck && npm test && npm run build)
 
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   echo "==> [pre-commit] Running backend & API Docker test suite..."

@@ -1,0 +1,87 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Versioned per-tenant schema migrations tracked in ``schema_migrations``."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+import logging
+
+logger = logging.getLogger(__name__)
+
+_MIGRATIONS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version     TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    applied_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
+
+@dataclass(frozen=True)
+class Migration:
+    """A single ordered, idempotent database migration."""
+
+    version: str
+    name: str
+    up: str | Callable
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        version="0001",
+        name="baseline_core_and_modules",
+        up="SELECT 1;",
+    ),
+    Migration(
+        version="0002",
+        name="audit_log_created_at_index",
+        up="CREATE INDEX IF NOT EXISTS idx_core_audit_log_created_at ON core_audit_log (created_at DESC);",
+    ),
+)
+
+
+def apply_migrations(conn) -> list[str]:
+    """Apply all pending migrations in ``MIGRATIONS`` on the active tenant schema."""
+    conn.execute("SELECT pg_advisory_xact_lock(424299)")
+    conn.execute(_MIGRATIONS_TABLE_SQL)
+    applied = {
+        row[0]
+        for row in conn.execute("SELECT version FROM schema_migrations").fetchall()
+    }
+    newly_applied: list[str] = []
+    for mig in MIGRATIONS:
+        if mig.version in applied:
+            continue
+        if callable(mig.up):
+            mig.up(conn)
+        else:
+            conn.execute(mig.up)
+        conn.execute(
+            "INSERT INTO schema_migrations (version, name) VALUES (%s, %s) ON CONFLICT (version) DO NOTHING",
+            (mig.version, mig.name),
+        )
+        newly_applied.append(mig.version)
+        logger.info("Applied schema migration %s (%s)", mig.version, mig.name)
+    return newly_applied
+
+
+def run_migrations() -> list[str]:
+    """Checkout a tenant-scoped connection and apply pending schema migrations."""
+    from .db import pool
+
+    with pool.connection() as conn, conn.transaction():
+        return apply_migrations(conn)

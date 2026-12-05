@@ -431,6 +431,7 @@ def bootstrap() -> None:
         )
         # Seed Birchwood's Variance Application custom fields only when SEED_CITY_PROFILE=birchwood
         if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
+            from .models import VARIANCE_CUSTOM_FIELDS
             conn.execute(
                 "UPDATE permit_types SET custom_fields = %s::jsonb "
                 "WHERE name = 'Variance Application' AND (custom_fields IS NULL OR custom_fields = '[]'::jsonb)",

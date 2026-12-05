@@ -15,6 +15,7 @@
 
 """Platform-wide administration and compliance audit log."""
 from fastapi import APIRouter, Depends, Query
+from psycopg import sql
 
 from .auth import require_admin
 from .db import pool
@@ -79,24 +80,26 @@ def list_audit_log(
     limit: int = Query(200, ge=1, le=500),
     _: dict = Depends(require_admin),
 ):
-    clauses = ["1=1"]
+    clauses = [sql.SQL("1=1")]
     params: list = []
     if target_type.strip():
-        clauses.append("target_type = %s")
+        clauses.append(sql.SQL("target_type = %s"))
         params.append(target_type.strip())
     if q.strip():
         like = f"%{q.strip()}%"
         clauses.append(
-            "(actor_username ILIKE %s OR action ILIKE %s OR target_id ILIKE %s OR summary ILIKE %s)"
+            sql.SQL("(actor_username ILIKE %s OR action ILIKE %s OR target_id ILIKE %s OR summary ILIKE %s)")
         )
         params.extend([like, like, like, like])
-    where_sql = " AND ".join(clauses)
+    where_sql = sql.SQL(" AND ").join(clauses)
     params.append(limit)
 
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT id, actor_username, action, target_type, target_id, summary, created_at "
-            f"FROM core_audit_log WHERE {where_sql} ORDER BY id DESC LIMIT %s",
+            sql.SQL(
+                "SELECT id, actor_username, action, target_type, target_id, summary, created_at "
+                "FROM core_audit_log WHERE {} ORDER BY id DESC LIMIT %s"
+            ).format(where_sql),
             params,
         ).fetchall()
         types = [

@@ -248,7 +248,7 @@ def subscribe(body: SubscribeIn, request: Request):
                     smtp_username=smtp_user,
                 )
             except Exception:
-                logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
+                logger.warning("Subscriber confirmation email failed for %s", email, exc_info=True)
 
         ctx = contextvars.copy_context()
         threading.Thread(target=ctx.run, args=(_confirm,), daemon=True).start()
@@ -362,7 +362,7 @@ def send_email_bulletin(
                 parts.append(f"---\nUnsubscribe: {unsub_url}")
                 _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, [em], subj, "\n\n".join(parts), smtp_username=smtp_user)
             except Exception:
-                logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
+                logger.warning("Subscriber confirmation email failed for %s", em, exc_info=True)
 
     threading.Thread(target=_bg, daemon=True).start()
     record_audit(user["username"], "subscription.bulletin_sent", f"Topic={topic}, recipients={len(rows)}, subject={subj}")

@@ -17,6 +17,7 @@
 """Pydantic request and response models for the permits module."""
 from typing import Any, Literal
 
+from fastapi import HTTPException
 from pydantic import BaseModel
 
 

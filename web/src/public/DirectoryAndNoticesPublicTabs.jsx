@@ -1,0 +1,475 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React, { useCallback, useEffect, useState } from 'react';
+import ServiceIcon from '../core/ServiceIcon.jsx';
+
+export function DirectoryPublicTab({ features = {} }) {
+  const [data, setData] = useState({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  const [subTab, setSubTab] = useState('all');
+  const [resourceCat, setResourceCat] = useState('');
+
+  const load = useCallback(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (resourceCat) params.set('resource_category', resourceCat);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    fetch(`/api/directory/public${qs}`)
+      .then((r) => (r.ok ? r.json() : { contacts: [], faqs: [], resources: [], boards: [], locations: [] }))
+      .then((d) => {
+        setData({ contacts: d.contacts || [], faqs: d.faqs || [], resources: d.resources || [], boards: d.boards || [], locations: d.locations || [] });
+        setLoading(false);
+      })
+      .catch(() => {
+        setData({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
+        setLoading(false);
+      });
+  }, [q, resourceCat]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const elected = data.contacts.filter((c) => c.is_elected);
+  const staff = data.contacts.filter((c) => !c.is_elected);
+  const resourceCategories = Array.from(new Set(data.resources.map((r) => r.category).filter(Boolean)));
+  const faqGroups = [];
+  const groupMap = new Map();
+  for (const fq of data.faqs) {
+    const cat = fq.category || 'General';
+    if (!groupMap.has(cat)) {
+      const g = { category: cat, items: [] };
+      groupMap.set(cat, g);
+      faqGroups.push(g);
+    }
+    groupMap.get(cat).items.push(fq);
+  }
+
+  const showContacts = subTab === 'all' || subTab === 'contacts';
+  const showResources = features.resources !== false && (subTab === 'all' || subTab === 'resources');
+  const showBoards = subTab === 'all' || subTab === 'boards';
+  const showLocations = subTab === 'all' || subTab === 'locations';
+  const showFaqs = subTab === 'all' || subTab === 'faqs';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div className="card">
+        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <ServiceIcon id="directory" size={20} badge />
+            <span>Directory, Local Resources &amp; FAQs</span>
+          </h2>
+          <input
+            aria-label="Search contacts, businesses, resources, or FAQs"
+            placeholder="Search contacts, businesses, resources, or FAQs…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            style={{ minWidth: 240 }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', marginBottom: '.9rem' }}>
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'contacts', label: `Staff & Council (${data.contacts.length})` },
+            ...(features.resources !== false ? [{ id: 'resources', label: `Local Business & Resources (${data.resources.length})` }] : []),
+            { id: 'boards', label: `Boards & Commissions (${data.boards.length})` },
+            { id: 'locations', label: `Locations & Parks (${data.locations.length})` },
+            { id: 'faqs', label: `FAQs (${data.faqs.length})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`btn sm${subTab === t.id ? ' primary' : ''}`}
+              onClick={() => setSubTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <p className="muted">Loading directory, resources &amp; FAQs…</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {showContacts && elected.length > 0 && (
+              <div>
+                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Council &amp; Elected Officials</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
+                  {elected.map((c) => (
+                    <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#f8fafc' }}>
+                      <strong>{c.name}</strong>
+                      {c.title_role && <div className="muted" style={{ fontSize: '.85rem' }}>{c.title_role}</div>}
+                      {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`}>{c.email}</a></div>}
+                      {c.phone && <div style={{ fontSize: '.84rem' }}><a href={`tel:${c.phone}`}>{c.phone}</a></div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {showContacts && staff.length > 0 && (
+              <div>
+                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Staff &amp; Departments</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
+                  {staff.map((c) => (
+                    <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
+                      <strong>{c.name}</strong>
+                      {(c.title_role || c.department) && (
+                        <div className="muted" style={{ fontSize: '.85rem' }}>
+                          {[c.title_role, c.department].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                      {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`}>{c.email}</a></div>}
+                      {c.phone && <div style={{ fontSize: '.84rem' }}><a href={`tel:${c.phone}`}>{c.phone}</a></div>}
+                      {c.office_hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {c.office_hours}</div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {showResources && (data.resources.length > 0 || resourceCat) && (
+              <div>
+                <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
+                  <h3 style={{ margin: 0, fontSize: '1rem' }}>Local Business &amp; Community Resource Directory</h3>
+                  {(resourceCategories.length > 1 || resourceCat) && (
+                    <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className={`btn sm${resourceCat === '' ? ' primary' : ''}`}
+                        onClick={() => setResourceCat('')}
+                      >
+                        All Categories
+                      </button>
+                      {resourceCategories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          className={`btn sm${resourceCat === cat ? ' primary' : ''}`}
+                          onClick={() => setResourceCat(cat)}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {data.resources.length === 0 ? (
+                  <p className="muted">No matching resources in this category.</p>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.65rem' }}>
+                    {data.resources.map((r) => (
+                      <div
+                        key={r.id}
+                        style={{
+                          border: r.is_featured ? '1.5px solid #0891b2' : '1px solid #e2e8f0',
+                          borderRadius: 8,
+                          padding: '.8rem',
+                          background: r.is_featured ? '#f0fdfa' : '#fff',
+                        }}
+                      >
+                        <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
+                          <strong>{r.name}</strong>
+                          <span className="badge draft" style={{ fontSize: '.72rem' }}>{r.category}</span>
+                        </div>
+                        {r.description && (
+                          <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: '#334e68' }}>{r.description}</p>
+                        )}
+                        {r.address && <div className="muted" style={{ fontSize: '.82rem' }}>{r.address}</div>}
+                        {r.hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {r.hours}</div>}
+                        <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', marginTop: '.4rem', fontSize: '.83rem' }}>
+                          {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
+                          {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
+                          {r.website_url && <a href={r.website_url} target="_blank" rel="noreferrer">Visit Website ↗</a>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {showLocations && data.locations.length > 0 && (
+              <div>
+                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Locations, Parks &amp; Trails</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.65rem' }}>
+                  {data.locations.map((loc) => (
+                    <div key={loc.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.8rem', background: '#fff' }}>
+                      <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
+                        <strong>{loc.name}</strong>
+                        <span className="badge draft" style={{ fontSize: '.72rem' }}>{loc.category}</span>
+                      </div>
+                      {loc.description && <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: '#334e68' }}>{loc.description}</p>}
+                      {loc.address && <div className="muted" style={{ fontSize: '.82rem' }}>{loc.address}</div>}
+                      {loc.hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {loc.hours}</div>}
+                      {loc.amenities && <div className="muted" style={{ fontSize: '.8rem', marginTop: 4 }}>Amenities: {loc.amenities}</div>}
+                      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '.45rem', fontSize: '.82rem' }}>
+                        {loc.ada_accessible && <span className="badge active" style={{ fontSize: '.72rem' }}>ADA Accessible</span>}
+                        {loc.phone && <a href={`tel:${loc.phone}`}>{loc.phone}</a>}
+                        {loc.address && (
+                          <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
+                            Map ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {showBoards && data.boards.length > 0 && (
+              <div>
+                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Boards &amp; Commissions</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '.65rem' }}>
+                  {data.boards.map((b) => (
+                    <div key={b.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: b.is_vacant ? '#fffbeb' : '#fff' }}>
+                      <div className="between" style={{ gap: '.4rem' }}>
+                        <strong>{b.board_name}</strong>
+                        {b.is_vacant && <span className="badge draft">Vacant Seat</span>}
+                      </div>
+                      {b.seat_name && <div className="muted" style={{ fontSize: '.84rem' }}>{b.seat_name}</div>}
+                      {!b.is_vacant && b.member_name && <div style={{ fontSize: '.88rem', marginTop: 4 }}>{b.member_name}</div>}
+                      {(b.term_start || b.term_end) && (
+                        <div className="muted" style={{ fontSize: '.78rem', marginTop: 2 }}>Term: {b.term_start || '—'} – {b.term_end || '—'}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {showFaqs && faqGroups.length > 0 && (
+              <div>
+                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Frequently Asked Questions</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+                  {faqGroups.map((grp) => (
+                    <div key={grp.category} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
+                      <div style={{ fontSize: '.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', marginBottom: '.4rem' }}>
+                        {grp.category}
+                      </div>
+                      {grp.items.map((fq) => (
+                        <details key={fq.id} style={{ borderTop: '1px solid #f1f5f9', padding: '.4rem 0' }}>
+                          <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.92rem' }}>{fq.question}</summary>
+                          <p style={{ margin: '.4rem 0 .2rem', color: '#334e68', fontSize: '.9rem', whiteSpace: 'pre-wrap' }}>{fq.answer}</p>
+                        </details>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {data.contacts.length === 0 && data.faqs.length === 0 && data.resources.length === 0 && (
+              <p className="muted">No directory entries, community resources, or FAQs published yet.</p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChange }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [cat, setCat] = useState('');
+  const [q, setQ] = useState('');
+  const [expandedId, setExpandedId] = useState(() => (initialItemId ? Number(initialItemId) || null : null));
+  const [respondId, setRespondId] = useState(null);
+  const [respForm, setRespForm] = useState({ applicant_name: '', applicant_email: '', applicant_phone: '', organization: '', cover_note: '' });
+  const [respMsg, setRespMsg] = useState('');
+
+  const load = useCallback(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (cat) params.set('category', cat);
+    if (q.trim()) params.set('q', q.trim());
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    fetch(`/api/notices/public${qs}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => { setItems(Array.isArray(rows) ? rows : []); setLoading(false); })
+      .catch(() => { setItems([]); setLoading(false); });
+  }, [cat, q]);
+
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    setExpandedId(initialItemId ? (Number(initialItemId) || null) : null);
+  }, [initialItemId]);
+
+  const catLabels = {
+    news: 'City News',
+    public_notice: 'Public Notice',
+    bid: 'Bid / RFP',
+    job: 'Job Opening',
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div className="card">
+        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <ServiceIcon id="notices" size={20} badge />
+            <span>News, Public Notices, Bids &amp; Jobs</span>
+          </h2>
+          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+            <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: 'auto' }}>
+              <option value="">All Categories</option>
+              <option value="news">City News</option>
+              <option value="public_notice">Public Notices</option>
+              {features.bids !== false && <option value="bid">Bids &amp; RFPs</option>}
+              {features.jobs !== false && <option value="job">Job Openings</option>}
+            </select>
+            <input
+              aria-label="Search notices, bids, and jobs"
+              placeholder="Search notices, bids, jobs…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              style={{ minWidth: 200 }}
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="muted">Loading notices…</p>
+        ) : items.length === 0 ? (
+          <p className="muted">No active notices, news, bids, or job postings right now.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
+            {items.map((n) => {
+              const isOpen = expandedId === n.id;
+              return (
+                <div
+                  key={n.id}
+                  style={{
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 8,
+                    padding: '.85rem 1rem',
+                    background: n.is_pinned ? '#fffbeb' : '#fff',
+                  }}
+                >
+                  <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.35rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
+                      <span className="badge draft">{catLabels[n.category] || n.category}</span>
+                      {n.is_pinned && <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Pinned</span>}
+                      {n.department && <span className="muted" style={{ fontSize: '.82rem' }}>{n.department}</span>}
+                    </div>
+                    <span className="muted" style={{ fontSize: '.82rem' }}>
+                      Posted {new Date(n.publish_at).toLocaleDateString()}
+                      {n.deadline_at ? ` · Deadline: ${n.deadline_at}` : ''}
+                    </span>
+                  </div>
+                  <h3 style={{ margin: '0 0 .3rem', fontSize: '1.05rem' }}>{n.title}</h3>
+                  {n.summary && <p style={{ margin: '0 0 .45rem', color: '#334e68', fontSize: '.92rem' }}>{n.summary}</p>}
+                  {(n.body || n.contact_info || n.attachment_url) && (
+                    <div>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => {
+                          const nextId = isOpen ? null : n.id;
+                          setExpandedId(nextId);
+                          onItemChange?.(nextId ? String(nextId) : '');
+                        }}
+                      >
+                        {isOpen ? 'Hide Details' : 'Read Full Details'}
+                      </button>
+                      {n.attachment_url && (
+                        <a
+                          href={n.attachment_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn sm"
+                          style={{ marginLeft: '.4rem' }}
+                        >
+                          View Attachment / PDF
+                        </a>
+                      )}
+                      {(n.category === 'job' || n.category === 'bid') && (
+                        <button
+                          type="button"
+                          className="btn sm primary"
+                          style={{ marginLeft: '.4rem' }}
+                          onClick={() => {
+                            setRespMsg('');
+                            setRespondId(respondId === n.id ? null : n.id);
+                          }}
+                        >
+                          {n.category === 'job' ? 'Apply Online' : 'Register as Plan-Holder'}
+                        </button>
+                      )}
+                      {respondId === n.id && (
+                        <form
+                          style={{ marginTop: '.65rem', padding: '.75rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc', display: 'grid', gap: '.5rem' }}
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            setRespMsg('');
+                            try {
+                              const r = await fetch(`/api/notices/public/${n.id}/respond`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(respForm),
+                              });
+                              if (!r.ok) {
+                                const d = await r.json().catch(() => ({}));
+                                throw new Error(d.detail || 'Submission failed');
+                              }
+                              setRespForm({ applicant_name: '', applicant_email: '', applicant_phone: '', organization: '', cover_note: '' });
+                              setRespMsg(n.category === 'job' ? 'Application submitted!' : 'Plan-holder registration recorded!');
+                            } catch (err2) {
+                              setRespMsg(err2.message || 'Submission failed');
+                            }
+                          }}
+                        >
+                          <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
+                          <div className="row" style={{ gap: '.5rem' }}>
+                            <input required placeholder="Full Name *" value={respForm.applicant_name} onChange={(e) => setRespForm((f) => ({ ...f, applicant_name: e.target.value }))} style={{ flex: 1 }} />
+                            <input type="email" placeholder="Email" value={respForm.applicant_email} onChange={(e) => setRespForm((f) => ({ ...f, applicant_email: e.target.value }))} style={{ flex: 1 }} />
+                            <input placeholder="Phone" value={respForm.applicant_phone} onChange={(e) => setRespForm((f) => ({ ...f, applicant_phone: e.target.value }))} style={{ flex: 1 }} />
+                          </div>
+                          {n.category === 'bid' && (
+                            <input placeholder="Company / Organization" value={respForm.organization} onChange={(e) => setRespForm((f) => ({ ...f, organization: e.target.value }))} />
+                          )}
+                          <textarea rows={2} placeholder={n.category === 'job' ? 'Qualifications / cover note…' : 'Notes or trade categories…'} value={respForm.cover_note} onChange={(e) => setRespForm((f) => ({ ...f, cover_note: e.target.value }))} />
+                          <div className="actions">
+                            <button type="submit" className="btn sm primary">Submit</button>
+                            {respMsg && <span className="muted" style={{ fontSize: '.86rem' }}>{respMsg}</span>}
+                          </div>
+                        </form>
+                      )}
+                      {isOpen && (
+                        <div style={{ marginTop: '.65rem', paddingTop: '.6rem', borderTop: '1px solid #e2e8f0', fontSize: '.9rem', lineHeight: 1.55 }}>
+                          {n.body && <pre style={{ margin: '0 0 .5rem', whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{n.body}</pre>}
+                          {n.contact_info && <div><strong>Contact / How to Submit:</strong> {n.contact_info}</div>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+

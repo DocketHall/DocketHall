@@ -1,0 +1,785 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Configurable Native Online Payments via Stripe Checkout REST API."""
+import json
+from typing import Literal
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from psycopg import sql
+from psycopg.errors import UniqueViolation
+from pydantic import BaseModel, Field
+
+from ..audit import record_audit
+from ..auth import require_permission
+from ..csv_utils import safe_csv_writer
+from ..db import pool
+from ..registry import is_public_card_enabled, require_public_card_enabled
+
+
+from .schema import _parse_cents
+
+router = APIRouter()
+
+BillType = Literal["utility", "citation", "license", "misc"]
+BillStatus = Literal["unpaid", "paid", "waived"]
+
+
+class BillIn(BaseModel):
+    reference_number: str = ""
+    bill_type: BillType = "utility"
+    account_number: str = ""
+    payer_name: str = ""
+    payer_email: str = ""
+    service_address: str = ""
+    description: str = ""
+    amount_due: str = ""
+    due_date: str = ""
+    notes: str = ""
+    gl_account_code: str = ""
+    line_items: list[dict] | None = None
+
+
+class BillPatchIn(BaseModel):
+    bill_type: BillType | None = None
+    account_number: str | None = None
+    payer_name: str | None = None
+    payer_email: str | None = None
+    service_address: str | None = None
+    description: str | None = None
+    amount_due: str | None = None
+    due_date: str | None = None
+    payment_status: BillStatus | None = None
+    payment_method: str | None = None
+    payment_ref: str | None = None
+    notes: str | None = None
+    amount_paid: str | None = None
+    dispute_status: str | None = None
+    dispute_notes: str | None = None
+    gl_account_code: str | None = None
+    line_items: list[dict] | None = None
+
+
+def _row_to_bill(r, include_private: bool = True) -> dict:
+    out = {
+        "id": r[0],
+        "reference_number": r[1],
+        "bill_type": r[2],
+        "account_number": r[3],
+        "service_address": r[6],
+        "description": r[7],
+        "amount_due": r[8],
+        "due_date": r[9],
+        "payment_status": r[10],
+        "paid_at": r[11].isoformat() if r[11] else None,
+        "created_at": r[16].isoformat() if r[16] else None,
+        "line_items": r[18] if len(r) > 18 and isinstance(r[18], list) else [],
+        "amount_paid": (r[19] or "") if len(r) > 19 else "",
+        "late_fee_applied": bool(r[20]) if len(r) > 20 else False,
+        "dispute_status": (r[21] or "") if len(r) > 21 else "",
+        "gl_account_code": (r[23] or "") if len(r) > 23 else "",
+        "statement_meta": r[24] if len(r) > 24 and isinstance(r[24], dict) else {},
+    }
+    if include_private:
+        out.update({
+            "payer_name": r[4],
+            "payer_email": r[5],
+            "payment_method": r[12],
+            "payment_ref": r[13],
+            "notes": r[14],
+            "created_by": r[15],
+            "updated_at": r[17].isoformat() if r[17] else None,
+            "dispute_notes": (r[22] or "") if len(r) > 22 else "",
+        })
+    return out
+
+
+_BILL_COLS = (
+    "id, reference_number, bill_type, account_number, payer_name, payer_email, "
+    "service_address, description, amount_due, due_date, payment_status, paid_at, "
+    "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
+    "line_items, amount_paid, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta"
+)
+
+
+@router.get("/bills/public-lookup")
+def public_lookup_bills(q: str = Query(..., min_length=3, max_length=64)):
+    """Public lookup of utility bills, citations, or misc fees by exact reference or account number."""
+    allow_util = is_public_card_enabled("utilities")
+    allow_cit = is_public_card_enabled("citations")
+    if not allow_util and not allow_cit:
+        raise HTTPException(status_code=404, detail="Public billing lookup is disabled")
+    term = q.strip()
+    if len(term) < 3:
+        raise HTTPException(status_code=400, detail="Enter at least 3 characters")
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM municipal_bills "
+                "WHERE UPPER(reference_number) = UPPER(%s) OR (account_number != '' AND UPPER(account_number) = UPPER(%s)) "
+                "ORDER BY (payment_status = 'unpaid') DESC, id DESC LIMIT 20"
+            ).format(sql.SQL(_BILL_COLS)),
+            (term, term),
+        ).fetchall()
+    return [
+        _row_to_bill(r, include_private=False)
+        for r in rows
+        if (r[2] != "utility" or allow_util) and (r[2] != "citation" or allow_cit)
+    ]
+
+
+def _require_billing_staff(user: dict = Depends(require_permission("settings.manage", "utilities.manage", "citations.manage"))) -> dict:
+    return user
+
+
+@router.get("/bills")
+def list_bills(
+    bill_type: str = "",
+    payment_status: str = "",
+    q: str = "",
+    _: dict = Depends(_require_billing_staff),
+):
+    clauses = [sql.SQL("TRUE")]
+    params: list = []
+    if bill_type:
+        clauses.append(sql.SQL("bill_type = %s"))
+        params.append(bill_type.strip())
+    if payment_status:
+        clauses.append(sql.SQL("payment_status = %s"))
+        params.append(payment_status.strip())
+    if q.strip():
+        like = f"%{q.strip()}%"
+        clauses.append(
+            sql.SQL(
+                "(reference_number ILIKE %s OR account_number ILIKE %s OR payer_name ILIKE %s "
+                "OR payer_email ILIKE %s OR service_address ILIKE %s OR description ILIKE %s)"
+            )
+        )
+        params.extend([like, like, like, like, like, like])
+    where_sql = sql.SQL(" AND ").join(clauses)
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM municipal_bills WHERE {} ORDER BY id DESC LIMIT 200").format(
+                sql.SQL(_BILL_COLS), where_sql
+            ),
+            tuple(params),
+        ).fetchall()
+    return [_row_to_bill(r, include_private=True) for r in rows]
+
+
+@router.post("/bills", status_code=201)
+def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
+    if _parse_cents(body.amount_due) <= 0:
+        raise HTTPException(status_code=400, detail="Enter a positive dollar amount due (e.g. $45.00)")
+    prefix_map = {"utility": "UTIL", "citation": "CIT", "license": "LIC", "misc": "FEE"}
+    prefix = prefix_map.get(body.bill_type, "BILL")
+    ref = body.reference_number.strip().upper()
+    try:
+        with pool.connection() as conn:
+            if not ref:
+                with conn.transaction():
+                    tmp_ref = f"{prefix}-TMP-{uuid.uuid4().hex[:8].upper()}"
+                    inserted = conn.execute(
+                        "INSERT INTO municipal_bills "
+                        "(reference_number, bill_type, account_number, payer_name, payer_email, "
+                        "service_address, description, amount_due, due_date, notes, created_by, gl_account_code, line_items) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+                        "RETURNING id",
+                        (
+                            tmp_ref,
+                            body.bill_type,
+                            body.account_number.strip(),
+                            body.payer_name.strip(),
+                            body.payer_email.strip(),
+                            body.service_address.strip(),
+                            body.description.strip(),
+                            body.amount_due.strip(),
+                            body.due_date.strip(),
+                            body.notes.strip(),
+                            user["username"],
+                            body.gl_account_code.strip(),
+                            json.dumps(body.line_items or []),
+                        ),
+                    ).fetchone()
+                    ref = f"{prefix}-{inserted[0]:05d}"
+                    row = conn.execute(
+                        sql.SQL("UPDATE municipal_bills SET reference_number = %s WHERE id = %s RETURNING {}").format(
+                            sql.SQL(_BILL_COLS)
+                        ),
+                        (ref, inserted[0]),
+                    ).fetchone()
+            else:
+                row = conn.execute(
+                    sql.SQL(
+                        "INSERT INTO municipal_bills "
+                        "(reference_number, bill_type, account_number, payer_name, payer_email, "
+                        "service_address, description, amount_due, due_date, notes, created_by, gl_account_code, line_items) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+                        "RETURNING {}"
+                    ).format(sql.SQL(_BILL_COLS)),
+                    (
+                        ref,
+                        body.bill_type,
+                        body.account_number.strip(),
+                        body.payer_name.strip(),
+                        body.payer_email.strip(),
+                        body.service_address.strip(),
+                        body.description.strip(),
+                        body.amount_due.strip(),
+                        body.due_date.strip(),
+                        body.notes.strip(),
+                        user["username"],
+                        body.gl_account_code.strip(),
+                        json.dumps(body.line_items or []),
+                    ),
+                ).fetchone()
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists")
+    record_audit(user["username"], "bill.created", "municipal_bills", row[0], f"Created {body.bill_type} bill {ref}")
+    return _row_to_bill(row, include_private=True)
+
+
+@router.patch("/bills/{bill_id}")
+def update_bill(
+    bill_id: int,
+    body: BillPatchIn,
+    user: dict = Depends(_require_billing_staff),
+):
+    sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
+    params: list = []
+    for field in (
+        "bill_type", "account_number", "payer_name", "payer_email",
+        "service_address", "description", "amount_due", "due_date",
+        "payment_method", "payment_ref", "notes", "amount_paid",
+        "dispute_status", "dispute_notes", "gl_account_code",
+    ):
+        val = getattr(body, field)
+        if val is not None:
+            sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
+            params.append(val.strip())
+    if body.line_items is not None:
+        sets.append(sql.SQL("line_items = %s::jsonb"))
+        params.append(json.dumps(body.line_items))
+    if body.payment_status is not None:
+        sets.append(sql.SQL("payment_status = %s"))
+        params.append(body.payment_status)
+        if body.payment_status == "paid":
+            sets.append(sql.SQL("paid_at = COALESCE(paid_at, now())"))
+        elif body.payment_status == "unpaid":
+            sets.append(sql.SQL("paid_at = NULL"))
+    params.append(bill_id)
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING {}").format(
+                sql.SQL(", ").join(sets), sql.SQL(_BILL_COLS)
+            ),
+            tuple(params),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Bill not found")
+    record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row[1]}")
+    return _row_to_bill(row, include_private=True)
+
+
+@router.delete("/bills/{bill_id}")
+def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM municipal_bills WHERE id = %s RETURNING reference_number",
+            (bill_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Bill not found")
+    record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {row[0]}")
+    return {"deleted": True}
+
+
+def upsert_citation_bill(
+    conn,
+    *,
+    complaint_number: str,
+    property_address: str,
+    ordinance_section: str,
+    amount_due: str,
+    due_date: str = "",
+    actor_username: str = "system",
+) -> None:
+    """Auto-create or update a payable citation bill when a Code Enforcement citation is assessed."""
+    if _parse_cents(amount_due) <= 0:
+        return
+    ref = f"CIT-{complaint_number.strip().upper()}"
+    desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
+    line_items = [{"label": desc, "amount": amount_due.strip()}]
+    conn.execute(
+        "INSERT INTO municipal_bills "
+        "(reference_number, bill_type, account_number, service_address, description, amount_due, due_date, created_by, line_items) "
+        "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s, %s::jsonb) "
+        "ON CONFLICT (reference_number) DO UPDATE SET "
+        "amount_due = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due ELSE municipal_bills.amount_due END, "
+        "due_date = COALESCE(NULLIF(EXCLUDED.due_date, ''), municipal_bills.due_date), "
+        "description = EXCLUDED.description, line_items = EXCLUDED.line_items, updated_at = now()",
+        (ref, complaint_number, property_address or "", desc, amount_due.strip(), due_date or "", actor_username, json.dumps(line_items)),
+    )
+
+
+@router.get("/bills/import-template.csv")
+def download_bills_csv_template(_: dict = Depends(_require_billing_staff)):
+    import io
+    from fastapi.responses import Response
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow(["reference_number", "bill_type", "account_number", "payer_name", "payer_email", "service_address", "description", "amount_due", "due_date"])
+    w.writerow(["UTIL-2026-1001", "utility", "ACCT-1001", "Jane Resident", "jane@example.com", "101 Main St", "November Water & Sewer", "78.50", "2026-12-15"])
+    w.writerow(["CIT-2026-0042", "citation", "", "John Driver", "", "200 Oak Ave", "Overnight Street Parking", "35.00", "2026-12-01"])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="dockethall-bills-import-template.csv"'},
+    )
+
+
+@router.post("/bills/import-csv")
+async def import_bills_csv(
+    request: Request,
+    file: UploadFile = File(...),
+    send_emails: bool = Form(False),
+    user: dict = Depends(_require_billing_staff),
+):
+    import csv
+    import io
+    from ..integrations import send_direct_email
+
+    raw = await file.read()
+    text = raw.decode("utf-8-sig", errors="replace")
+    reader = csv.DictReader(io.StringIO(text))
+    created = 0
+    updated = 0
+    skipped = 0
+    emailed = 0
+    with pool.connection() as conn:
+        for row in reader:
+            btype = (row.get("bill_type") or "utility").strip().lower()
+            if btype not in ("utility", "citation", "license", "misc"):
+                btype = "utility"
+            amt = (row.get("amount_due") or "").strip()
+            if _parse_cents(amt) <= 0:
+                skipped += 1
+                continue
+            acct = (row.get("account_number") or "").strip()
+            pname = (row.get("payer_name") or "").strip()
+            pemail = (row.get("payer_email") or "").strip()
+            addr = (row.get("service_address") or "").strip()
+            desc = (row.get("description") or "").strip()
+            due = (row.get("due_date") or "").strip()
+            ref = (row.get("reference_number") or "").strip().upper()
+            if not ref:
+                with conn.transaction():
+                    tmp_ref = f"{btype[:4].upper()}-TMP-{uuid.uuid4().hex[:8].upper()}"
+                    inserted = conn.execute(
+                        "INSERT INTO municipal_bills "
+                        "(reference_number, bill_type, account_number, payer_name, payer_email, "
+                        " service_address, description, amount_due, due_date, created_by) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                        (tmp_ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
+                    ).fetchone()
+                    ref = f"{btype[:4].upper()}-{inserted[0]:05d}"
+                    conn.execute(
+                        "UPDATE municipal_bills SET reference_number = %s WHERE id = %s",
+                        (ref, inserted[0]),
+                    )
+                created += 1
+            else:
+                exists = conn.execute("SELECT id FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
+                conn.execute(
+                    "INSERT INTO municipal_bills "
+                    "(reference_number, bill_type, account_number, payer_name, payer_email, "
+                    " service_address, description, amount_due, due_date, created_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                    "ON CONFLICT (reference_number) DO UPDATE SET "
+                    "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
+                    "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
+                    "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
+                    "amount_due = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due ELSE municipal_bills.amount_due END, "
+                    "due_date = EXCLUDED.due_date, updated_at = now()",
+                    (ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
+                )
+                if exists:
+                    updated += 1
+                else:
+                    created += 1
+            if send_emails and pemail and "@" in pemail:
+                send_direct_email(
+                    [pemail],
+                    f"[DocketHall] New {btype.title()} Statement — {ref}",
+                    f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\nLook up and pay online using Reference #{ref}.",
+                    link_path="/#pay",
+                    request=request,
+                )
+                emailed += 1
+    record_audit(user["username"], "bill.import_csv", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
+    return {"created": created, "updated": updated, "skipped": skipped, "emailed": emailed}
+
+
+class LateFeeIn(BaseModel):
+    flat_fee: str = "10.00"
+    percent_fee: float = 0.0
+    send_emails: bool = False
+
+
+def _apply_late_fees_impl(
+    conn,
+    flat_cents: int,
+    pct: float,
+    grace_days: int = 0,
+    send_emails: bool = True,
+    actor: str = "system",
+    request: Request | None = None,
+) -> tuple[int, int]:
+    from datetime import date, timedelta
+    from ..integrations import send_direct_email
+
+    cutoff_str = (date.today() - timedelta(days=max(0, grace_days))).isoformat()
+    applied = 0
+    emailed = 0
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT {} FROM municipal_bills "
+            "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE AND due_date <> '' AND due_date < %s"
+        ).format(sql.SQL(_BILL_COLS)),
+        (cutoff_str,),
+    ).fetchall()
+    for r in rows:
+        cur_cents = _parse_cents(r[8])
+        paid_cents = _parse_cents(r[19] if len(r) > 19 else "")
+        remaining_cents = max(0, cur_cents - paid_cents)
+        if remaining_cents <= 0:
+            continue
+        fee_cents = flat_cents if flat_cents > 0 else int(round(remaining_cents * (pct / 100.0)))
+        if fee_cents <= 0:
+            continue
+        new_total_cents = cur_cents + fee_cents
+        items = list(r[18]) if len(r) > 18 and isinstance(r[18], list) else [{"label": r[7] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
+        items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
+        new_amt = f"${new_total_cents / 100:.2f}"
+        conn.execute(
+            "UPDATE municipal_bills SET amount_due = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() WHERE id = %s",
+            (new_amt, json.dumps(items), r[0]),
+        )
+        applied += 1
+        if send_emails and r[5] and "@" in r[5]:
+            send_direct_email(
+                [r[5]],
+                f"[DocketHall] Past-Due Notice & Late Fee — {r[1]}",
+                f"Hello {r[4] or 'Resident'},\n\nStatement {r[1]} (originally due {r[9]}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.",
+                link_path="/#pay",
+                request=request,
+            )
+            emailed += 1
+    if applied > 0:
+        record_audit(actor, "bill.apply_late_fees", f"Applied late fees to {applied} overdue bill(s)")
+    return applied, emailed
+
+
+@router.post("/bills/apply-late-fees")
+def apply_late_fees(
+    body: LateFeeIn,
+    request: Request,
+    user: dict = Depends(_require_billing_staff),
+):
+    flat_cents = _parse_cents(body.flat_fee)
+    pct = max(0.0, float(body.percent_fee or 0.0))
+    with pool.connection() as conn:
+        applied, emailed = _apply_late_fees_impl(
+            conn, flat_cents, pct, grace_days=0, send_emails=body.send_emails, actor=user["username"], request=request
+        )
+    return {"applied": applied, "emailed": emailed}
+
+
+class BillingAutomationIn(BaseModel):
+    auto_late_fees_enabled: bool = False
+    grace_days: int = Field(default=5, ge=0, le=90)
+    flat_fee: str = "$15.00"
+    percent_fee: float = Field(default=0.0, ge=0.0, le=50.0)
+    delinquency_notice_days: int = Field(default=15, ge=1, le=180)
+    send_emails: bool = True
+
+
+@router.get("/automation-settings")
+def get_billing_automation_settings(_: dict = Depends(_require_billing_staff)):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
+            "FROM billing_automation_settings WHERE id = 1"
+        ).fetchone()
+    if not row:
+        return BillingAutomationIn().model_dump()
+    return {
+        "auto_late_fees_enabled": bool(row[0]),
+        "grace_days": row[1],
+        "flat_fee": row[2],
+        "percent_fee": float(row[3] or 0.0),
+        "delinquency_notice_days": row[4],
+        "send_emails": bool(row[5]),
+    }
+
+
+@router.put("/automation-settings")
+def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(_require_billing_staff)):
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO billing_automation_settings "
+            "(id, auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails, updated_at) "
+            "VALUES (1, %s, %s, %s, %s, %s, %s, now()) "
+            "ON CONFLICT (id) DO UPDATE SET "
+            "auto_late_fees_enabled = EXCLUDED.auto_late_fees_enabled, "
+            "grace_days = EXCLUDED.grace_days, "
+            "flat_fee = EXCLUDED.flat_fee, "
+            "percent_fee = EXCLUDED.percent_fee, "
+            "delinquency_notice_days = EXCLUDED.delinquency_notice_days, "
+            "send_emails = EXCLUDED.send_emails, "
+            "updated_at = now()",
+            (
+                body.auto_late_fees_enabled,
+                body.grace_days,
+                body.flat_fee.strip() or "$0.00",
+                body.percent_fee,
+                body.delinquency_notice_days,
+                body.send_emails,
+            ),
+        )
+    record_audit(user["username"], "billing.automation_updated", "Updated billing automation settings")
+    return body.model_dump()
+
+
+def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
+    """Apply configured automatic late fees and send delinquency notices for overdue bills."""
+    from datetime import date, timedelta
+    from ..integrations import send_direct_email
+
+    with pool.connection() as conn:
+        cfg = conn.execute(
+            "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
+            "FROM billing_automation_settings WHERE id = 1"
+        ).fetchone()
+        if not cfg or not cfg[0]:
+            return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
+        flat_cents = _parse_cents(cfg[2])
+        pct = float(cfg[3] or 0.0)
+        grace_days = int(cfg[1] or 0)
+        delinq_days = int(cfg[4] or 15)
+        send_emails = bool(cfg[5])
+
+        applied, emailed = _apply_late_fees_impl(
+            conn, flat_cents, pct, grace_days=grace_days, send_emails=send_emails, actor="system", request=request
+        )
+
+        delinq_sent = 0
+        if send_emails:
+            today_str = date.today().isoformat()
+            delinq_cutoff = (date.today() - timedelta(days=max(1, delinq_days))).isoformat()
+            overdue = conn.execute(
+                sql.SQL(
+                    "SELECT {} FROM municipal_bills "
+                    "WHERE payment_status IN ('unpaid', 'partial') AND due_date <> '' AND due_date < %s"
+                ).format(sql.SQL(_BILL_COLS)),
+                (delinq_cutoff,),
+            ).fetchall()
+            for r in overdue:
+                meta = dict(r[23]) if len(r) > 23 and isinstance(r[23], dict) else {}
+                if meta.get("last_delinquency_notice_date") == today_str:
+                    continue
+                if r[5] and "@" in r[5]:
+                    send_direct_email(
+                        [r[5]],
+                        f"[DocketHall] Delinquency Notice — {r[1]}",
+                        f"Hello {r[4] or 'Resident'},\n\nStatement {r[1]} (due {r[9]}) remains unpaid/partial. Current amount due: {r[8]}. Please remit payment promptly.",
+                        link_path="/#pay",
+                        request=request,
+                    )
+                    meta["last_delinquency_notice_date"] = today_str
+                    conn.execute(
+                        "UPDATE municipal_bills SET statement_meta = %s::jsonb, updated_at = now() WHERE id = %s",
+                        (json.dumps(meta), r[0]),
+                    )
+                    delinq_sent += 1
+    return {"enabled": True, "late_fees_applied": applied, "late_fee_emails": emailed, "delinquency_notices": delinq_sent}
+
+
+class RecordPaymentIn(BaseModel):
+    payment_amount: str
+    payment_method: str = "check"
+    payment_ref: str = ""
+
+
+class RefundIn(BaseModel):
+    refund_amount: str
+    refund_method: str = "check"
+    refund_ref: str = ""
+    reason: str = ""
+
+
+@router.get("/bills/{bill_id}/transactions")
+def list_bill_transactions(bill_id: int, _: dict = Depends(_require_billing_staff)):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by, created_at "
+            "FROM bill_transactions WHERE bill_id = %s ORDER BY id DESC",
+            (bill_id,),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "kind": r[1],
+            "amount": f"${r[2] / 100:.2f}",
+            "amount_cents": r[2],
+            "payment_method": r[3],
+            "payment_ref": r[4],
+            "reason": r[5],
+            "recorded_by": r[6],
+            "created_at": r[7].isoformat() if r[7] else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/bills/{bill_id}/record-payment")
+def record_partial_or_full_payment(
+    bill_id: int,
+    body: RecordPaymentIn,
+    user: dict = Depends(_require_billing_staff),
+):
+    pay_cents = _parse_cents(body.payment_amount)
+    if pay_cents <= 0:
+        raise HTTPException(status_code=400, detail="Enter a positive payment amount")
+    method = body.payment_method.strip() or "check"
+    ref = body.payment_ref.strip()
+    with pool.connection() as conn, conn.transaction():
+        r = conn.execute(
+            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
+            (bill_id,),
+        ).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        due_cents = _parse_cents(r[8])
+        prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
+        new_paid = prev_paid + pay_cents
+        next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE municipal_bills SET "
+                "amount_paid = %s, payment_method = %s, payment_ref = %s, "
+                "payment_status = %s, "
+                "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
+                "updated_at = now() WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_BILL_COLS)),
+            (
+                f"${new_paid / 100:.2f}",
+                method,
+                ref,
+                next_status,
+                next_status,
+                bill_id,
+            ),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
+            "VALUES (%s, 'payment', %s, %s, %s, %s)",
+            (bill_id, pay_cents, method, ref, user["username"]),
+        )
+    record_audit(user["username"], "bill.payment_recorded", f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
+    return _row_to_bill(row, include_private=True)
+
+
+@router.post("/bills/{bill_id}/refund")
+def record_bill_refund(
+    bill_id: int,
+    body: RefundIn,
+    user: dict = Depends(_require_billing_staff),
+):
+    refund_cents = _parse_cents(body.refund_amount)
+    if refund_cents <= 0:
+        raise HTTPException(status_code=400, detail="Enter a positive refund amount")
+    method = body.refund_method.strip() or "check"
+    ref = body.refund_ref.strip()
+    reason = body.reason.strip()
+    with pool.connection() as conn, conn.transaction():
+        r = conn.execute(
+            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
+            (bill_id,),
+        ).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        due_cents = _parse_cents(r[8])
+        prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
+        if prev_paid <= 0:
+            raise HTTPException(status_code=400, detail="No recorded payments to refund")
+        if refund_cents > prev_paid:
+            raise HTTPException(status_code=400, detail="Refund amount exceeds amount paid")
+        new_paid = prev_paid - refund_cents
+        if new_paid == 0:
+            next_status = "refunded"
+        elif due_cents > 0 and new_paid >= due_cents:
+            next_status = "paid"
+        else:
+            next_status = "partial"
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE municipal_bills SET "
+                "amount_paid = %s, payment_status = %s, "
+                "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, "
+                "updated_at = now() WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_BILL_COLS)),
+            (
+                f"${new_paid / 100:.2f}",
+                next_status,
+                next_status,
+                bill_id,
+            ),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
+            "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
+            (bill_id, refund_cents, method, ref, reason, user["username"]),
+        )
+    record_audit(user["username"], "bill.refund_recorded", f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'})")
+    return _row_to_bill(row, include_private=True)
+
+
+class ContestCitationIn(BaseModel):
+    reference_number: str
+    reason: str = ""
+
+
+@router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))])
+def contest_public_citation(body: ContestCitationIn):
+    ref = body.reference_number.strip().upper()
+    reason = body.reason.strip()
+    if not ref or not reason:
+        raise HTTPException(status_code=400, detail="Reference number and reason are required")
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, updated_at = now() "
+                "WHERE UPPER(reference_number) = %s AND bill_type = 'citation' AND payment_status = 'unpaid' "
+                "RETURNING {}"
+            ).format(sql.SQL(_BILL_COLS)),
+            (reason, ref),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Unpaid citation not found")
+    return _row_to_bill(row, include_private=False)
+
+

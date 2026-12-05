@@ -22,6 +22,8 @@ import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 
+import FoiaRequestsTab from './FoiaRequestsTab.jsx';
+
 const RECORDS_TABS = ['repository', 'foia', 'add', 'notifications'];
 
 const RECORDS_NOTIFICATION_EVENTS = [
@@ -321,131 +323,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       </div>
 
       {tab === 'foia' && (
-        <div className="card">
-          <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h3 style={{ margin: 0 }}>Public Records / FOIA Requests ({foiaItems.length})</h3>
-            {foiaItems.length > 0 && (
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
-                  const rows = [['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status']];
-                  foiaItems.forEach((f) => rows.push([f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to || '', f.due_date || '', f.status]));
-                  const csv = rows.map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-                  a.download = 'foia-requests.csv';
-                  a.click();
-                }}
-              >
-                Export FOIA CSV
-              </button>
-            )}
-          </div>
-          {!foiaItems.length ? (
-            <p className="muted" style={{ margin: 0 }}>No FOIA / public data requests submitted yet.</p>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: 6 }}>Request #</th>
-                  <th style={{ padding: 6 }}>Requester</th>
-                  <th style={{ padding: 6 }}>Subject</th>
-                  <th style={{ padding: 6 }}>Due Date</th>
-                  <th style={{ padding: 6 }}>Fulfillment File</th>
-                  <th style={{ padding: 6 }}>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {foiaItems.map((fr) => (
-                  <tr key={fr.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
-                    <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: 11 }}>{fr.requester_email || fr.requester_phone}</div></td>
-                    <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: 11 }}>{fr.description}</div>}</td>
-                    <td style={{ padding: 6 }}>{fr.due_date || '—'}</td>
-                    <td style={{ padding: 6 }}>
-                      {fr.fulfillment_filename && (
-                        <div style={{ fontSize: 11, marginBottom: 3 }}>
-                          <a href={`/api/records/requests/public-download/${encodeURIComponent(fr.request_number)}`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}</a>
-                        </div>
-                      )}
-                      {canManage && (
-                        <label className="btn sm" style={{ cursor: 'pointer' }}>
-                          {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}
-                          <input
-                            type="file"
-                            style={{ display: 'none' }}
-                            onChange={async (e) => {
-                              const f = e.target.files?.[0];
-                              if (!f) return;
-                              const fd = new FormData();
-                              fd.append('file', f);
-                              const updated = await api(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
-                              setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                              showToast('Fulfillment packet uploaded', 'ok');
-                            }}
-                          />
-                        </label>
-                      )}
-                    </td>
-                    <td style={{ padding: 6 }}>
-                      <select
-                        className="input"
-                        style={{ width: 'auto' }}
-                        value={fr.status}
-                        disabled={!canManage}
-                        onChange={async (e) => {
-                          const updated = await api(`/api/records/requests/${fr.id}`, {
-                            method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
-                          });
-                          setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                          showToast('FOIA request updated', 'ok');
-                        }}
-                      >
-                        <option value="submitted">Submitted</option>
-                        <option value="in_review">In Review</option>
-                        <option value="ready">Ready for Pickup</option>
-                        <option value="fulfilled">Fulfilled</option>
-                        <option value="denied">Denied / Exempt</option>
-                      </select>
-                      {canManage && (
-                        <div className="actions" style={{ marginTop: 4 }}>
-                          <button
-                            type="button"
-                            className="btn sm"
-                            onClick={() => setEditingFoia({
-                              id: fr.id,
-                              request_number: fr.request_number,
-                              assigned_to: fr.assigned_to || '',
-                              due_date: fr.due_date || '',
-                              fee_estimate: fr.fee_estimate || '',
-                              response_notes: fr.response_notes || '',
-                            })}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm danger"
-                            onClick={async () => {
-                              if (!window.confirm(`Delete ${fr.request_number}?`)) return;
-                              await api(`/api/records/requests/${fr.id}`, { method: 'DELETE' });
-                              setFoiaItems((prev) => prev.filter((x) => x.id !== fr.id));
-                              showToast('FOIA request deleted', 'ok');
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <FoiaRequestsTab foiaItems={foiaItems} setFoiaItems={setFoiaItems} canManage={canManage} setEditingFoia={setEditingFoia} showToast={showToast} />
       )}
 
       {tab === 'add' && canManage && (

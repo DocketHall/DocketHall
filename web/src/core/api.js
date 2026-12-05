@@ -24,6 +24,13 @@ export const ROLE_LABELS = {
   read_only: 'Read-Only',
 };
 
+/**
+ * Perform an authenticated JSON or FormData API request.
+ * @template [T=any]
+ * @param {string} path
+ * @param {RequestInit} [opts]
+ * @returns {Promise<T>}
+ */
 export async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
   const headers = isForm
@@ -44,12 +51,23 @@ export async function api(path, opts = {}) {
   return data;
 }
 
+/**
+ * Check whether a user holds a specific permission (or wildcard `*`).
+ * @param {import('./types.js').UserPayload | null | undefined} user
+ * @param {string} perm
+ * @returns {boolean}
+ */
 export function hasPermission(user, perm) {
   if (!user) return false;
   const perms = user.permissions || [];
   return perms.includes('*') || perms.includes(perm);
 }
 
+/**
+ * Format an ISO timestamp for local display.
+ * @param {string | null | undefined} iso
+ * @returns {string}
+ */
 export function formatDate(iso) {
   return iso ? new Date(iso).toLocaleString() : 'Never';
 }
@@ -71,6 +89,11 @@ export function toTimeInputValue(str) {
   return `${String(h).padStart(2, '0')}:${m[2]}`;
 }
 
+/**
+ * Format 24-hour `HH:MM` time as 12-hour `h:MM AM/PM`.
+ * @param {string | null | undefined} str
+ * @returns {string}
+ */
 export function formatTime12h(str) {
   const s = (str || '').trim();
   const m = s.match(/^(\d{2}):(\d{2})$/);
@@ -80,6 +103,11 @@ export function formatTime12h(str) {
   return `${h12}:${m[2]} ${h24 < 12 ? 'AM' : 'PM'}`;
 }
 
+/**
+ * Format a byte count into KB or MB.
+ * @param {number} bytes
+ * @returns {string}
+ */
 export function formatSize(bytes) {
   return bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`

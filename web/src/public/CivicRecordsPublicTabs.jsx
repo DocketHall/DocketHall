@@ -1,0 +1,488 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { formatSize } from '../core/api.js';
+import ServiceIcon from '../core/ServiceIcon.jsx';
+import CodeLibraryViewer from '../modules/codification/CodeLibraryViewer.jsx';
+
+export function PermitsPublicTab({ me, onRequireAuth }) {
+  const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+
+  useEffect(() => {
+    fetch('/api/permits/public/catalog')
+      .then((r) => (r.ok ? r.json() : { settings: {}, types: [], uses: [] }))
+      .then(setCatalog)
+      .catch(() => {});
+  }, []);
+
+  const typesById = useMemo(() => {
+    const map = {};
+    for (const t of catalog.types || []) map[t.id] = t;
+    return map;
+  }, [catalog.types]);
+
+  const filteredUses = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (catalog.uses || []).filter((u) => {
+      if (typeFilter && String(u.permit_type_id) !== typeFilter) return false;
+      if (!q) return true;
+      const t = typesById[u.permit_type_id];
+      return `${t?.name || ''} ${u.name} ${u.description || ''}`.toLowerCase().includes(q);
+    });
+  }, [catalog.uses, typeFilter, search, typesById]);
+
+  const s = catalog.settings || {};
+
+  function handleApply(typeId, useId) {
+    const target = `/app#permits-apply?type=${typeId}&use=${useId}`;
+    if (me) {
+      location.href = target;
+    } else {
+      onRequireAuth(target, false, 'Sign in or create a free applicant account to submit and track permit applications.');
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {(s.general_instructions || s.required_documents_note || s.fee_schedule_url || s.payment_instructions || s.payment_url) && (
+        <div className="card">
+          {s.general_instructions && (
+            <>
+              <h2 style={{ marginTop: 0 }}>Permits &amp; Applications</h2>
+              <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: '0 0 1rem', lineHeight: 1.5 }}>{s.general_instructions}</pre>
+            </>
+          )}
+          {s.required_documents_note && (
+            <>
+              <h3>Required Documents</h3>
+              <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: '0 0 1rem', lineHeight: 1.5 }}>{s.required_documents_note}</pre>
+            </>
+          )}
+          {(s.fee_schedule_url || s.payment_instructions || s.payment_url) && (
+            <div>
+              <h3>Permit Payment &amp; Fee Schedule</h3>
+              {s.payment_instructions && <p className="muted" style={{ marginTop: 0 }}>{s.payment_instructions}</p>}
+              <div className="actions">
+                {s.payment_url && <a className="btn sm primary" href={s.payment_url} target="_blank" rel="noreferrer">Online Payment</a>}
+                {s.fee_schedule_url && <a className="btn sm" href={s.fee_schedule_url} target="_blank" rel="noreferrer">{s.fee_schedule_label || 'Fee Schedule'}</a>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '1rem' }}>
+          <ServiceIcon id="permits" size={20} badge />
+          <h2 style={{ margin: 0 }}>Search Permits &amp; Apply Online</h2>
+        </div>
+        <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
+          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+            <label htmlFor="pub-permit-search">Search Permit Type or Use</label>
+            <input id="pub-permit-search" placeholder="e.g. Fence, Deck, Plumbing, Sign…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <label htmlFor="pub-permit-type">Permit Category</label>
+            <select id="pub-permit-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <option value="">All Categories</option>
+              {(catalog.types || []).map((t) => <option key={t.id} value={String(t.id)}>{t.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Category</th><th>Permit / Use</th><th>Description</th><th>Fee</th><th></th></tr>
+          </thead>
+          <tbody>
+            {!filteredUses.length ? (
+              <tr><td colSpan={5} className="muted">No matching permit types found.</td></tr>
+            ) : filteredUses.map((u) => {
+              const t = typesById[u.permit_type_id];
+              return (
+                <tr key={u.id}>
+                  <td><strong>{t?.name || '—'}</strong></td>
+                  <td>{u.name}</td>
+                  <td className="muted">{u.description || '—'}</td>
+                  <td>{u.fee_amount || 'TBD'}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button type="button" className="btn sm primary" onClick={() => handleApply(u.permit_type_id, u.id)}>
+                      Apply Online
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function CodePublicTab({ branding = {}, initialSection = '' }) {
+  return <CodeLibraryViewer branding={branding} standalone={false} initialSection={initialSection} />;
+}
+
+export function RecordsPublicTab({ features = {} }) {
+  const [items, setItems] = useState([]);
+  const [q, setQ] = useState('');
+  const [category, setCategory] = useState('');
+  const [year, setYear] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [showFoia, setShowFoia] = useState(false);
+  const [foiaForm, setFoiaForm] = useState({ requester_name: '', requester_email: '', requester_phone: '', subject: '', description: '' });
+  const [foiaResult, setFoiaResult] = useState(null);
+  const [foiaLookupNum, setFoiaLookupNum] = useState('');
+  const [foiaLookupRes, setFoiaLookupRes] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('q', q.trim());
+      if (category) params.set('category', category);
+      const qs = params.toString();
+      fetch(`/api/records/public${qs ? `?${qs}` : ''}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((d) => setItems(Array.isArray(d) ? d : (d.items || [])))
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [q, category]);
+
+  const yearOptions = useMemo(() => {
+    const set = new Set();
+    for (const r of items) {
+      const y = (r.effective_date || r.created_at || '').slice(0, 4);
+      if (/^\d{4}$/.test(y)) set.add(y);
+    }
+    return [...set].sort((a, b) => b.localeCompare(a));
+  }, [items]);
+
+  const visibleItems = useMemo(() => {
+    if (!year) return items;
+    return items.filter((r) => (r.effective_date || r.created_at || '').startsWith(year));
+  }, [items, year]);
+
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
+          <ServiceIcon id="records" size={20} badge />
+          <div>
+            <h2 style={{ margin: 0 }}>Public Contracts, Resolutions &amp; Records</h2>
+            <p className="muted" style={{ margin: '4px 0 0' }}>Publicly published municipal contracts, resolutions, ordinances, and agreements.</p>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 'auto' }}>
+            <option value="">All Categories</option>
+            {['Contract', 'Resolution', 'Ordinance', 'Agreement', 'Easement', 'Policy', 'Other'].map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <select aria-label="Filter by Year" value={year} onChange={(e) => setYear(e.target.value)} style={{ width: 'auto' }}>
+            <option value="">All Years</option>
+            {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+          {features.foia_requests !== false && (
+            <button type="button" className="btn sm" onClick={() => setShowFoia((v) => !v)}>
+              {showFoia ? 'Hide Data Request' : '+ Request Public Record (FOIA)'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {features.foia_requests !== false && showFoia && (
+        <div style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
+          <h3 style={{ marginTop: 0 }}>Submit or Track a Public Records (FOIA / Data Practices) Request</h3>
+          <form
+            className="row"
+            style={{ gap: '.5rem', alignItems: 'flex-end', marginBottom: '.75rem' }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const r = await fetch('/api/records/requests/public', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(foiaForm),
+              });
+              const d = await r.json();
+              if (r.ok) {
+                setFoiaResult(d);
+                setFoiaForm({ requester_name: '', requester_email: '', requester_phone: '', subject: '', description: '' });
+              }
+            }}
+          >
+            <input required placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: 1, minWidth: 150 }} />
+            <input type="email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: 1, minWidth: 160 }} />
+            <input required placeholder="Records Subject *" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
+            <input placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
+            <button type="submit" className="btn sm primary">Submit Request</button>
+          </form>
+          {foiaResult && (
+            <div style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
+              Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{foiaResult.due_date}</strong>
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <input placeholder="Track Request # (e.g. PRR-2026-0001)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} style={{ minWidth: 220 }} />
+            <button
+              type="button"
+              className="btn sm"
+              onClick={async () => {
+                if (!foiaLookupNum.trim()) return;
+                const r = await fetch(`/api/records/requests/public-lookup?request_number=${encodeURIComponent(foiaLookupNum.trim())}`);
+                setFoiaLookupRes(r.ok ? await r.json() : { error: 'Not found' });
+              }}
+            >
+              Check Status
+            </button>
+            {foiaLookupRes && (
+              <span style={{ fontSize: '.88rem' }}>
+                {foiaLookupRes.error ? foiaLookupRes.error : (
+                  <>
+                    {foiaLookupRes.request_number}: {foiaLookupRes.status.replace('_', ' ')} (Due {foiaLookupRes.due_date || '—'})
+                    {foiaLookupRes.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled') && (
+                      <> · <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">Download {foiaLookupRes.fulfillment_filename}</a></>
+                    )}
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="muted">Loading public records…</p>
+      ) : !visibleItems.length ? (
+        <p className="muted">No public repository documents match your search.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr><th>Doc #</th><th>Title</th><th>Category</th><th>Counterparty</th><th>Effective</th><th>Files</th></tr>
+          </thead>
+          <tbody>
+            {visibleItems.map((r) => (
+              <tr key={r.id}>
+                <td style={{ whiteSpace: 'nowrap' }}>{r.doc_number || '—'}</td>
+                <td>
+                  <strong>{r.title}</strong>
+                  {r.notes && <div className="muted" style={{ fontSize: 12 }}>{r.notes}</div>}
+                </td>
+                <td>{r.category}</td>
+                <td>{r.counterparty || '—'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{r.effective_date || '—'}</td>
+                <td>
+                  {(r.files || []).length === 0 ? '—' : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {r.files.map((f) => (
+                        <a key={f.id} href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer">
+                          {f.filename} ({formatSize(f.size_bytes)})
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+export function TransparencyPublicTab() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch('/api/public/performance')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setData(d))
+      .catch(() => setData(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return <div className="card"><p className="muted">Loading public performance dashboard…</p></div>;
+  }
+  if (!data) {
+    return <div className="card"><p className="muted">Performance metrics are currently unavailable.</p></div>;
+  }
+
+  const s = data.summary || {};
+  const foia = s.foia || {};
+  const compList = data.complaints_by_category || [];
+  const permList = data.permits_by_type || [];
+  const foiaList = data.foia_by_department || [];
+  const maxCompDays = Math.max(1, ...compList.map((c) => Number(c.avg_resolution_days || 0)));
+  const maxPermDays = Math.max(1, ...permList.map((p) => Number(p.avg_turnaround_days || 0)));
+
+  return (
+    <div style={{ display: 'grid', gap: '1rem' }}>
+      <div className="card" style={{ marginBottom: 0 }}>
+        <div className="between" style={{ flexWrap: 'wrap', gap: '.65rem', marginBottom: '1rem' }}>
+          <div>
+            <h2 style={{ margin: 0 }}>Public Transparency &amp; Performance Dashboard</h2>
+            <p className="muted" style={{ margin: '.2rem 0 0' }}>
+              Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
+            </p>
+          </div>
+          <div className="actions">
+            <a className="btn sm" href="/api/public/performance?download=1" download="dockethall-performance-metrics.json">
+              Export Open Data (JSON)
+            </a>
+            <a className="btn sm primary" href="/api/public/performance.csv" download="dockethall-performance-metrics.csv">
+              Export Open Data (CSV)
+            </a>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '.75rem' }}>
+          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+            <div className="muted" style={{ fontSize: '.8rem' }}>311 / Code Avg Resolution</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+              {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
+            </div>
+          </div>
+          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+            <div className="muted" style={{ fontSize: '.8rem' }}>Permit Avg Turnaround</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+              {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
+            </div>
+          </div>
+          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+            <div className="muted" style={{ fontSize: '.8rem' }}>FOIA On-Time Compliance</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+              {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
+            </div>
+            <div className="muted" style={{ fontSize: '.78rem' }}>
+              {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
+            </div>
+          </div>
+          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+            <div className="muted" style={{ fontSize: '.8rem' }}>FOIA Avg Fulfillment</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+              {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginBottom: 0 }}>
+        <h3 style={{ marginTop: 0 }}>311 &amp; Code Response Time by Category</h3>
+        {!compList.length ? (
+          <p className="muted" style={{ margin: 0 }}>No resolved 311/code cases recorded yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Category</th><th>Total Cases</th><th>Resolved</th><th>Avg Resolution Time</th></tr>
+            </thead>
+            <tbody>
+              {compList.map((c) => (
+                <tr key={c.category}>
+                  <td><strong>{c.category}</strong></td>
+                  <td>{c.total_cases}</td>
+                  <td>{c.resolved_cases}</td>
+                  <td style={{ minWidth: 180 }}>
+                    {c.avg_resolution_days != null ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                        <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(100, (c.avg_resolution_days / maxCompDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
+                        </div>
+                        <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{c.avg_resolution_days}d</span>
+                      </div>
+                    ) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="card" style={{ marginBottom: 0 }}>
+        <h3 style={{ marginTop: 0 }}>Permit Turnaround Times by Type</h3>
+        {!permList.length ? (
+          <p className="muted" style={{ margin: 0 }}>No permit applications recorded yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Permit Type</th><th>Applications</th><th>Approved / Issued</th><th>Avg Turnaround</th></tr>
+            </thead>
+            <tbody>
+              {permList.map((p) => (
+                <tr key={p.permit_type}>
+                  <td><strong>{p.permit_type}</strong></td>
+                  <td>{p.total_applications}</td>
+                  <td>{p.issued_count}</td>
+                  <td style={{ minWidth: 180 }}>
+                    {p.avg_turnaround_days != null ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                        <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(100, (p.avg_turnaround_days / maxPermDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
+                        </div>
+                        <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{p.avg_turnaround_days}d</span>
+                      </div>
+                    ) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="card" style={{ marginBottom: 0 }}>
+        <h3 style={{ marginTop: 0 }}>FOIA Fulfillment Compliance by Department</h3>
+        {!foiaList.length ? (
+          <p className="muted" style={{ margin: 0 }}>No FOIA requests recorded yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Department</th><th>Total Requests</th><th>Fulfilled</th><th>On-Time Rate</th><th>Avg Days</th></tr>
+            </thead>
+            <tbody>
+              {foiaList.map((f) => (
+                <tr key={f.department}>
+                  <td><strong>{f.department}</strong></td>
+                  <td>{f.total_requests}</td>
+                  <td>{f.fulfilled_count}</td>
+                  <td>{f.compliance_rate_pct != null ? <span className="badge final">{f.compliance_rate_pct}%</span> : '—'}</td>
+                  <td>{f.avg_fulfillment_days != null ? `${f.avg_fulfillment_days}d` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+

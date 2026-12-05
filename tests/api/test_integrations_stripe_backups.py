@@ -47,6 +47,6 @@ def test_integrations_email_test_mocked_and_stripe_webhook_validation(anon_clien
 
     # SMTP test-send rejects unauthenticated/applicant and handles mocked send as admin
     assert anon_client.post("/api/integrations/email/test", json={"to": "test@example.com"}).status_code in (401, 403)
-    with patch("smtplib.SMTP") as mock_smtp:
+    with patch("smtplib.SMTP"):
         res = admin_client.post("/api/integrations/email/test", json={"to": "test@example.com"})
         assert res.status_code in (200, 400), res.text

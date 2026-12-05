@@ -129,7 +129,7 @@ def test_ai_configurable_daily_spend_cap(admin_client, monkeypatch):
     ai_assistant._record_gemini_usage("gemini-3.8-flash", {"usageMetadata": {"promptTokenCount": 0, "candidatesTokenCount": 100_000}})
     try:
         ai_assistant._enforce_daily_budget()
-        assert False, "Expected HTTP 429 when daily spend cap reached"
+        raise AssertionError("Expected HTTP 429 when daily spend cap reached")
     except HTTPException as exc:
         assert exc.status_code == 429
 

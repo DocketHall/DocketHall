@@ -21,7 +21,7 @@ import os
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .db import pool
@@ -189,7 +189,8 @@ def hash_password(password: str) -> str:
         raise HTTPException(status_code=400, detail="Password exceeds maximum length of 1024 characters")
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ITERATIONS)
-    b64 = lambda b: base64.b64encode(b).decode()
+    def b64(b):
+        return base64.b64encode(b).decode()
     return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${b64(salt)}${b64(dk)}"
 
 

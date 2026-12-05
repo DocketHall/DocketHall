@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Global Public Portal search and performance transparency across all enabled modules."""
-import csv
 from datetime import date, datetime, timezone
 from html import escape as _html_escape
 import io
