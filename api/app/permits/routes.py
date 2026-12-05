@@ -52,6 +52,7 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _PERMIT_COLS,
+    _build_payment_context,
     _check_contractor_compliance,
     _check_permit_access,
     _get_permit_or_404,
@@ -60,6 +61,7 @@ from .helpers import (
     _load_settings,
     _notify_permit_staff,
     _resolve_applicant_email,
+    _send_permit_payment_request,
 )
 
 router = APIRouter()
@@ -244,7 +246,7 @@ def create_permit(
         )
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
-        pay_url = build_external_payment_url(_load_settings(conn).get("payment_url", ""), result)
+        pay_ctx = _build_payment_context(conn, result)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Permit Application {final_num}",
@@ -257,8 +259,10 @@ def create_permit(
             f"Your permit application {final_num} ({t_row[1]} — {u_row[1]}) for {body.property_address.strip()} "
             f"has been received and is now in 'submitted' status."
         )
-        if pay_url:
-            email_body += f"\n\nPay online: {pay_url}"
+        if pay_ctx["payable"]:
+            email_body += f"\n\nFee Amount: {result['fee_amount']}"
+            if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
+                email_body += f"\nPay online: {pay_ctx['pay_url']}"
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Permit Application Received: {final_num}",
@@ -267,44 +271,6 @@ def create_permit(
             request=request,
         )
     return result
-
-
-def build_external_payment_url(base_url: str, permit: dict) -> str:
-    """Build an external payment portal URL (with CP Teller query-string pre-fill when applicable)."""
-    raw = (base_url or "").strip()
-    if not raw:
-        return ""
-    import urllib.parse
-    parsed = urllib.parse.urlsplit(raw)
-    host = (parsed.hostname or "").lower()
-    if not (host == "cpteller.com" or host.endswith(".cpteller.com")):
-        return raw
-
-    params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-    pnum = (permit.get("permit_number") or "").strip()
-    if pnum:
-        params["Account"] = [f"~{pnum}"]
-    fee_raw = (permit.get("fee_amount") or "").strip()
-    m_amt = re.match(r"^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$", fee_raw)
-    if m_amt:
-        params["Amount"] = [m_amt.group(1).replace(",", "")]
-    full_name = (permit.get("applicant_name") or "").strip()
-    if full_name:
-        parts = full_name.split(None, 1)
-        params["FirstName"] = [parts[0]]
-        if len(parts) > 1:
-            params["LastName"] = [parts[1]]
-    addr = (permit.get("property_address") or "").strip()
-    if addr:
-        params["Address1"] = [addr]
-    email = (permit.get("applicant_email") or "").strip()
-    if email:
-        params["Email"] = [email]
-    phone = (permit.get("applicant_phone") or "").strip()
-    if phone:
-        params["Phone"] = [phone]
-    new_query = urllib.parse.urlencode(params, doseq=True)
-    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
 
 
 @router.get("/export.csv")
@@ -513,7 +479,9 @@ def update_permit(
                 ),
             )
         status_changed = body.status is not None and body.status != cur["status"]
+        fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        pay_ctx = _build_payment_context(conn, result) if fee_changed else {"payable": False}
     if status_changed:
         record_audit(user["username"], "permit.status_changed", "permits", cur["permit_number"], f"{cur['permit_number']}: {cur['status']} -> {body.status}")
         if applicant_email:
@@ -524,6 +492,8 @@ def update_permit(
                 link_path="/app#my-permits",
                 request=request,
             )
+    if fee_changed and pay_ctx["payable"] and applicant_email:
+        _send_permit_payment_request(applicant_email, result, pay_ctx, request=request)
     if email_changes:
         action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
         _notify_permit_staff(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPermitPaymentUrl } from '../paymentUrl.js';
+import { buildPermitPaymentUrl, hasPayableFee } from '../paymentUrl.js';
 
 describe('buildPermitPaymentUrl', () => {
   it('pre-fills CP Teller portal query parameters for flat fees', () => {
@@ -37,5 +37,21 @@ describe('buildPermitPaymentUrl', () => {
   it('returns non-CP-Teller URLs unchanged', () => {
     const other = 'https://payments.example.org/pay';
     expect(buildPermitPaymentUrl(other, { permit_number: 'PRM-2026-0044' })).toBe(other);
+  });
+});
+
+describe('hasPayableFee', () => {
+  it('returns false for empty, TBD, or zero amounts', () => {
+    expect(hasPayableFee('')).toBe(false);
+    expect(hasPayableFee(null)).toBe(false);
+    expect(hasPayableFee('TBD')).toBe(false);
+    expect(hasPayableFee('$0')).toBe(false);
+    expect(hasPayableFee('$0.00')).toBe(false);
+  });
+
+  it('returns true for positive dollar amounts', () => {
+    expect(hasPayableFee('$125.00')).toBe(true);
+    expect(hasPayableFee('153.25')).toBe(true);
+    expect(hasPayableFee('$120 + $3,500 refundable escrow')).toBe(true);
   });
 });

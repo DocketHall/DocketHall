@@ -27,6 +27,7 @@ from psycopg import sql
 from ..auth import has_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
+from ..payments.schema import _load_stripe_row, _parse_cents
 from .models import *  # noqa: F401,F403
 from .schema import (
     _DEFAULT_PORTAL_SETTINGS,
@@ -626,6 +627,99 @@ def _notify_permit_staff(
             )
     except Exception:
         logger.warning("Failed notifying per-permit watchers for permit %s", permit.get("id"), exc_info=True)
+
+
+def build_external_payment_url(base_url: str, permit: dict) -> str:
+    """Build an external payment portal URL (with CP Teller query-string pre-fill when applicable)."""
+    raw = (base_url or "").strip()
+    if not raw:
+        return ""
+    import urllib.parse
+    parsed = urllib.parse.urlsplit(raw)
+    host = (parsed.hostname or "").lower()
+    if not (host == "cpteller.com" or host.endswith(".cpteller.com")):
+        return raw
+
+    params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+    pnum = (permit.get("permit_number") or "").strip()
+    if pnum:
+        params["Account"] = [f"~{pnum}"]
+    fee_raw = (permit.get("fee_amount") or "").strip()
+    m_amt = re.match(r"^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$", fee_raw)
+    if m_amt:
+        params["Amount"] = [m_amt.group(1).replace(",", "")]
+    full_name = (permit.get("applicant_name") or "").strip()
+    if full_name:
+        parts = full_name.split(None, 1)
+        params["FirstName"] = [parts[0]]
+        if len(parts) > 1:
+            params["LastName"] = [parts[1]]
+    addr = (permit.get("property_address") or "").strip()
+    if addr:
+        params["Address1"] = [addr]
+    email = (permit.get("applicant_email") or "").strip()
+    if email:
+        params["Email"] = [email]
+    phone = (permit.get("applicant_phone") or "").strip()
+    if phone:
+        params["Phone"] = [phone]
+    new_query = urllib.parse.urlencode(params, doseq=True)
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
+
+
+def _has_payable_fee(permit: dict) -> bool:
+    """Return True when the permit is unpaid and has a positive dollar fee amount."""
+    if (permit.get("payment_status") or "unpaid") != "unpaid":
+        return False
+    return _parse_cents(permit.get("fee_amount") or "") > 0
+
+
+def _build_payment_context(conn, permit: dict) -> dict:
+    """Gather payment link/instructions for an unpaid permit with a known fee."""
+    if not _has_payable_fee(permit):
+        return {"payable": False, "pay_url": "", "stripe_enabled": False, "instructions": ""}
+    settings = _load_settings(conn)
+    pay_url = build_external_payment_url(settings.get("payment_url", ""), permit)
+    stripe_enabled = bool(_load_stripe_row(conn).get("enabled"))
+    return {
+        "payable": True,
+        "pay_url": pay_url,
+        "stripe_enabled": stripe_enabled,
+        "instructions": (settings.get("payment_instructions") or "").strip(),
+    }
+
+
+def _send_permit_payment_request(
+    applicant_email: str,
+    permit: dict,
+    pay_ctx: dict,
+    *,
+    request: Request | None = None,
+    balance_due_text: str = "",
+) -> None:
+    """Email a payment request to the applicant when a payable fee is set."""
+    if not applicant_email or not pay_ctx.get("payable"):
+        return
+    pnum = permit.get("permit_number") or f"#{permit.get('id')}"
+    amt_label = balance_due_text or (permit.get("fee_amount") or "").strip()
+    lines = [
+        f"A fee of {amt_label} has been assessed for your permit application {pnum} "
+        f"({permit.get('permit_type_name', '')} — {permit.get('permit_use_name', '')}) "
+        f"for {permit.get('property_address', '')}.",
+    ]
+    if pay_ctx.get("stripe_enabled"):
+        lines.append("Please sign in to DocketHall to pay online by card.")
+    elif pay_ctx.get("pay_url"):
+        lines.append(f"Pay online: {pay_ctx['pay_url']}")
+    if pay_ctx.get("instructions"):
+        lines.append(f"Payment Instructions: {pay_ctx['instructions']}")
+    send_direct_email(
+        [applicant_email],
+        f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
+        "\n\n".join(lines),
+        link_path="/app#my-permits",
+        request=request,
+    )
 
 
 def _sync_permit_fee_totals(conn, permit_id: int) -> None:

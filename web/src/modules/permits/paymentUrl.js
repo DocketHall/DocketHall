@@ -1,4 +1,13 @@
 /**
+ * Return true when feeAmount contains a positive dollar amount.
+ */
+export function hasPayableFee(feeAmount) {
+  const cleaned = String(feeAmount || '').replace(/,/g, '');
+  const m = cleaned.match(/([0-9]+(?:\.[0-9]{1,2})?)/);
+  return m ? Number.parseFloat(m[1]) > 0 : false;
+}
+
+/**
  * Build an external payment portal URL for a permit.
  * When pointing at IntelliPay / CP Teller (cpteller.com/terminal/portal/),
  * appends query parameters to pre-fill Account (~permit_number), Amount (if flat),
