@@ -70,12 +70,41 @@ export function UrgentAlertBanner({ branding }) {
   );
 }
 
+export function PoweredByDocketHall() {
+  return (
+    <a
+      href="https://www.dockethall.com"
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '.4rem',
+        color: '#475569',
+        fontSize: '.82rem',
+        fontWeight: 500,
+        textDecoration: 'none',
+        padding: '.25rem .6rem',
+        borderRadius: '999px',
+        border: '1px solid #e2e8f0',
+        background: '#f8fafc',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <DocketHallLogo size={16} />
+      <span>
+        Powered by <strong style={{ color: '#0f172a', fontWeight: 700 }}>DocketHall</strong>
+      </span>
+      <span aria-hidden="true" style={{ color: 'var(--cd-primary, #1d4ed8)', fontWeight: 700 }}>&rarr;</span>
+    </a>
+  );
+}
+
 export function PublicFooter({ branding }) {
   const footerText = (branding?.footer_text || '').trim();
   const websiteUrl = (branding?.city_website_url || '').trim();
   const hasSite = Boolean(websiteUrl && /^https?:\/\//i.test(websiteUrl));
   const websiteLabel = (branding?.city_website_label || '').trim() || 'Visit Main City Website';
-  if (!footerText && !hasSite) return null;
   return (
     <footer
       style={{
@@ -101,16 +130,19 @@ export function PublicFooter({ branding }) {
         <div style={{ whiteSpace: 'pre-wrap' }}>
           {footerText || (branding?.city_title ? `${branding.city_title} Public Portal` : 'DocketHall Public Portal')}
         </div>
-        {hasSite && (
-          <a
-            href={websiteUrl}
-            target="_blank"
-            rel="noreferrer"
-            style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
-          >
-            {websiteLabel} &rarr;
-          </a>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          {hasSite && (
+            <a
+              href={websiteUrl}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
+            >
+              {websiteLabel} &rarr;
+            </a>
+          )}
+          <PoweredByDocketHall />
+        </div>
       </div>
     </footer>
   );

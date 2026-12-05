@@ -19,7 +19,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { ROLE_LABELS, api, downloadBackupArchive, hasPermission, todayIso } from './api.js';
 import { loadEnabledFrontendModules } from './registry.js';
 import ServiceIcon from './ServiceIcon.jsx';
-import { DemoBanner, DocketHallLogo } from './PublicChrome.jsx';
+import { DemoBanner, DocketHallLogo, PoweredByDocketHall } from './PublicChrome.jsx';
 import AiAssistantBar from './AiAssistantBar.jsx';
 import GettingStartedCard from './GettingStartedCard.jsx';
 import { applyTheme } from './theme.js';
@@ -865,6 +865,27 @@ export default function CoreShell() {
           )}
         </main>
       </div>
+
+      <footer
+        style={{
+          marginTop: '2rem',
+          borderTop: '1px solid #e2e8f0',
+          background: '#fff',
+          padding: '.85rem 1.25rem',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 1180,
+            margin: '0 auto',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <PoweredByDocketHall />
+        </div>
+      </footer>
 
       <dialog ref={pwDlgRef} onCancel={(e) => { e.preventDefault(); setPwOpen(false); }}>
         <h2>Change Password</h2>
