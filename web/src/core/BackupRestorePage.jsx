@@ -49,6 +49,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
   const [snapshots, setSnapshots] = useState([]);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [runningOffsite, setRunningOffsite] = useState(false);
+  const [offsiteError, setOffsiteError] = useState('');
   const [downloadingKey, setDownloadingKey] = useState('');
   const [runningRetention, setRunningRetention] = useState(false);
   const [readiness, setReadiness] = useState(null);
@@ -152,13 +153,17 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
 
   async function runOffsiteNow() {
     setRunningOffsite(true);
+    setOffsiteError('');
     try {
       const res = await api('/api/backup/run-offsite', { method: 'POST' });
       showToast(`Uploaded offsite snapshot (${res.object_key})`, 'ok');
       await onRefreshBackupBanner?.();
       await loadPolicy();
     } catch (err) {
-      showToast(err.message, 'error');
+      const msg = err.message || 'Offsite backup failed';
+      setOffsiteError(msg);
+      showToast(msg, 'error');
+      await loadPolicy();
     } finally {
       setRunningOffsite(false);
     }
@@ -178,9 +183,32 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     }
   }
 
+  const activeOffsiteError = offsiteError || policy.last_offsite_error;
+
   return (
     <section id="section-preferences-backup">
       <h1>Backup &amp; Restore</h1>
+      {activeOffsiteError && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: '.85rem',
+            padding: '.75rem 1rem',
+            borderRadius: '8px',
+            border: '1px solid #dc2626',
+            background: '#fef2f2',
+            color: '#991b1b',
+            fontSize: '.9rem',
+          }}
+        >
+          <strong>Offsite Backup Failed:</strong> {activeOffsiteError}
+          {policy.last_offsite_error_at && !offsiteError && (
+            <span style={{ display: 'block', fontSize: '.78rem', marginTop: '.2rem', opacity: 0.85 }}>
+              Recorded at {policy.last_offsite_error_at}
+            </span>
+          )}
+        </div>
+      )}
       <div className="tabs">
         <button type="button" className={`btn sm${tab === 'manual' ? ' active' : ''}`} onClick={() => setTab('manual')}>
           Manual Backup &amp; Restore

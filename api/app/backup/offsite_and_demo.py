@@ -208,6 +208,13 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             logger.warning("Demo seed step failed", exc_info=True)
 
     # Exclude user password hashes from unencrypted offsite zip snapshots
+    if (cfg.get("target_type") or "s3_compatible") == "s3_compatible" and (
+        not (cfg.get("s3_bucket") or "").strip() or not (cfg.get("s3_access_key") or "").strip() or not (secret or "").strip()
+    ):
+        err_msg = "Offsite backup is not configured (missing S3 bucket or credentials)."
+        _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=err_msg)
+        raise HTTPException(status_code=400, detail=err_msg)
+
     tmp_path = _build_backup_zip(include_users=False, exported_by=actor_username)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     try:
@@ -235,6 +242,9 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         for old_obj in objs[keep:]:
             client.remove_object(bucket, old_obj.object_name)
             pruned += 1
+    except Exception as exc:
+        _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=str(exc))
+        raise
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
@@ -244,6 +254,8 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
         cur_cfg, cur_secret = _load_backup_policy(conn)
         cur_cfg.pop("has_s3_secret", None)
+        cur_cfg.pop("last_offsite_error", None)
+        cur_cfg.pop("last_offsite_error_at", None)
         cur_cfg["last_offsite_backup_at"] = now_iso
         cur_cfg["last_offsite_key"] = obj_key
         conn.execute(
@@ -253,6 +265,23 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             (bool(cur_cfg.get("enabled")), cur_secret, Jsonb(cur_cfg), actor_username),
         )
     return {"ran": True, "object_key": obj_key, "size_bytes": size_bytes, "pruned_snapshots": pruned}
+
+
+def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", error_msg: str = "") -> None:
+    try:
+        with pool.connection() as conn:
+            cur_cfg, cur_secret = _load_backup_policy(conn)
+            cur_cfg.pop("has_s3_secret", None)
+            cur_cfg["last_offsite_error"] = (error_msg or "Offsite backup failed")[:500]
+            cur_cfg["last_offsite_error_at"] = datetime.now(timezone.utc).isoformat()
+            conn.execute(
+                "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
+                "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
+                "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
+                (bool(cur_cfg.get("enabled")), cur_secret, Jsonb(cur_cfg), actor_username),
+            )
+    except Exception:
+        logger.warning("Failed to persist offsite backup error", exc_info=True)
 
 
 def run_retention_policies(actor_username: str = "system", force: bool = False) -> dict:
