@@ -30,7 +30,6 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from reportlab.lib import colors
-from weasyprint import HTML
 
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -147,6 +146,7 @@ def _html_to_pdf_bytes(
   {body_html}
 </body>
 </html>"""
+    from weasyprint import HTML
     return HTML(string=full_html).write_pdf(pdf_variant="pdf/ua-1")
 
 
