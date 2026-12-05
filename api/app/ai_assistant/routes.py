@@ -328,7 +328,7 @@ def _run_ai_command(
     username = user["username"]
     api_key, model, _ = _pkg_fn("_load_gemini_config", _load_gemini_config)()
     if not api_key:
-        raise HTTPException(status_code=400, detail="Gemini API key is not configured. Ask an administrator to add it in the AI Assistant settings.")
+        raise HTTPException(status_code=400, detail="AI API key is not configured. Ask an administrator to add it in the AI Assistant settings.")
 
     allowed_decls = _allowed_tools_for_user(user)
     if allowed_tools is not None:
