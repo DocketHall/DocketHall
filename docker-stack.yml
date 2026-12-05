@@ -98,6 +98,7 @@ services:
   # ------------------------------------------------------------------- database
   db:
     image: postgres:16-alpine
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "work_mem=2MB", "-c", "max_connections=25"]
     environment:
       POSTGRES_DB: civicdesk
       POSTGRES_USER: civicdesk
