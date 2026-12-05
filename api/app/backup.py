@@ -29,6 +29,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
+from psycopg import sql
 from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
@@ -42,6 +43,7 @@ from .storage import BotoS3StorageClient
 from .tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
+logger = logging.getLogger(__name__)
 
 BACKUP_FORMAT = "civicdesk-backup-v1"
 _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -161,9 +163,10 @@ def _toposort_self_ref_rows(rows: list[dict]) -> list[dict]:
 
 
 def _fetch_table(conn, table: str, cols: list[str]) -> list[dict]:
-    col_sql = ", ".join(cols)
-    order_sql = " ORDER BY id ASC" if "id" in cols else ""
-    rows = conn.execute(f"SELECT {col_sql} FROM {table}{order_sql}").fetchall()
+    col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+    order_sql = sql.SQL(" ORDER BY id ASC") if "id" in cols else sql.SQL("")
+    query = sql.SQL("SELECT {} FROM {}{}").format(col_sql, sql.Identifier(table), order_sql)
+    rows = conn.execute(query).fetchall()
     return [{c: _json_val(row[i]) for i, c in enumerate(cols)} for row in rows]
 
 
@@ -578,9 +581,11 @@ async def import_archive(
                     continue
                 if "parent_id" in cols:
                     rows = _toposort_self_ref_rows(rows)
-                col_sql = ", ".join(cols)
-                placeholders = ", ".join(["%s"] * len(cols))
-                insert_sql = f"INSERT INTO {tname} ({col_sql}) VALUES ({placeholders})"
+                col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+                placeholders = sql.SQL(", ").join(sql.Placeholder() for _ in cols)
+                insert_sql = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+                    sql.Identifier(tname), col_sql, placeholders
+                )
 
                 user_id_fk_cols = {
                     "created_by", "uploaded_by", "submitted_by", "reviewed_by",
@@ -613,10 +618,14 @@ async def import_archive(
                     conn.execute(insert_sql, tuple(vals))
 
                 if has_serial:
+                    t_ident = sql.Identifier(tname)
                     conn.execute(
-                        f"SELECT setval(pg_get_serial_sequence('{tname}', 'id'), "
-                        f"COALESCE((SELECT MAX(id) FROM {tname}), 1), "
-                        f"(SELECT COUNT(*) > 0 FROM {tname}))"
+                        sql.SQL(
+                            "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
+                            "COALESCE((SELECT MAX(id) FROM {}), 1), "
+                            "(SELECT COUNT(*) > 0 FROM {}))"
+                        ).format(t_ident, t_ident),
+                        (tname,),
                     )
 
         return {
@@ -722,7 +731,7 @@ def get_backup_policy(_: dict = Depends(require_permission("settings.manage"))):
                     "last_modified": o.last_modified.isoformat() if o.last_modified else None,
                 })
     except Exception:
-        pass
+        logger.warning("Failed listing offsite backup snapshots", exc_info=True)
     return {"policy": cfg, "snapshots": snapshots}
 
 
@@ -819,7 +828,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             if datetime.now(timezone.utc) - last_dt < min_gap:
                 return {"ran": False, "reason": "not_due"}
         except Exception:
-            pass
+            logger.warning("Demo seed step failed", exc_info=True)
 
     # Exclude user password hashes from unencrypted offsite zip snapshots
     tmp_path = _build_backup_zip(include_users=False, exported_by=actor_username)
@@ -1056,7 +1065,7 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
                         )
                     created["agendas"] = 1
         except Exception:
-            pass
+            logger.warning("Demo seed step failed", exc_info=True)
 
         try:
             with conn.transaction():
@@ -1073,7 +1082,7 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
                     )
                     created["code_chapters"] = 1
         except Exception:
-            pass
+            logger.warning("Demo seed step failed", exc_info=True)
 
         try:
             with conn.transaction():
@@ -1094,7 +1103,7 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
                     )
                     created["blog_posts"] = 1
         except Exception:
-            pass
+            logger.warning("Demo seed step failed", exc_info=True)
 
         try:
             with conn.transaction():
@@ -1110,7 +1119,7 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
                     )
                     created["bills"] = 1
         except Exception:
-            pass
+            logger.warning("Demo seed step failed", exc_info=True)
 
     record_audit(user["username"], "backup.seed_demo", "system", "", f"Seeded demo data: {created}")
     return {"seeded": created}

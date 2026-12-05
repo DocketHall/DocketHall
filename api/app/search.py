@@ -18,6 +18,7 @@ import csv
 from datetime import date, datetime, timezone
 from html import escape as _html_escape
 import io
+import logging
 import urllib.parse
 
 from fastapi import APIRouter, Depends, Request
@@ -28,6 +29,7 @@ from .db import pool
 from .registry import get_enabled_module_ids, require_public_card_enabled
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/search")
@@ -243,7 +245,7 @@ def global_public_search(q: str = ""):
                         if date.fromisoformat(r[3]) < today:
                             continue
                     except ValueError:
-                        pass
+                        logger.debug("Optional search/metrics query skipped", exc_info=True)
                 results.append({
                     "module_id": "records",
                     "module_label": "Public Record",
@@ -309,7 +311,7 @@ def public_transparency_snapshot():
                     metrics.append({"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"})
                     metrics.append({"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"})
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
         if "agendas" in enabled:
             try:
                 with conn.transaction():
@@ -320,7 +322,7 @@ def public_transparency_snapshot():
                     ).fetchone()[0]
                     metrics.append({"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"})
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
         if "complaints" in enabled:
             try:
                 with conn.transaction():
@@ -330,7 +332,7 @@ def public_transparency_snapshot():
                     ).fetchone()[0]
                     metrics.append({"label": "Code Cases Resolved (YTD)", "value": int(ce), "tab": "complaints"})
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
         if "communications" in enabled:
             try:
                 with conn.transaction():
@@ -340,14 +342,14 @@ def public_transparency_snapshot():
                     ).fetchone()[0]
                     metrics.append({"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"})
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
         if "records" in enabled:
             try:
                 with conn.transaction():
                     rc = conn.execute("SELECT COUNT(*) FROM repository_documents WHERE is_public = TRUE").fetchone()[0]
                     metrics.append({"label": "Published Public Records", "value": int(rc), "tab": "records"})
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
     return {"metrics": metrics}
 
 
@@ -393,7 +395,7 @@ def _build_performance_metrics() -> dict:
                     if ov and ov[0] is not None:
                         overall_311_avg = float(ov[0])
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
 
         if "permits" in enabled:
             try:
@@ -421,7 +423,7 @@ def _build_performance_metrics() -> dict:
                     if ov and ov[0] is not None:
                         overall_permit_avg = float(ov[0])
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
 
         if "records" in enabled:
             try:
@@ -465,7 +467,7 @@ def _build_performance_metrics() -> dict:
                         "avg_fulfillment_days": float(ov_f[0]) if ov_f and ov_f[0] is not None else None,
                     }
             except Exception:
-                pass
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -557,7 +559,7 @@ def public_share_card(request: Request, path: str = "/"):
         if (b.get("home_heading") or "").strip():
             description = b["home_heading"].strip()
     except Exception:
-        pass
+        logger.debug("Optional search/metrics query skipped", exc_info=True)
 
     with pool.connection() as conn:
         try:
@@ -616,7 +618,7 @@ def public_share_card(request: Request, path: str = "/"):
                     title = f"{r[0]} — {city_title}"
                     description = f"Meeting agenda & minutes ({r[1] or 'Council'}, {r[2] or ''})".strip(" ,()")
         except Exception:
-            pass
+            logger.debug("Optional search/metrics query skipped", exc_info=True)
 
     proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
     host = request.headers.get("host") or "localhost:8080"

@@ -19,6 +19,7 @@ import calendar
 import hashlib
 import io
 import json
+import logging
 import os
 import re
 import uuid
@@ -81,6 +82,7 @@ from .helpers import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 @router.get("")
 def list_agendas(status: str | None = None, _: dict = Depends(get_staff_user)):
@@ -2279,7 +2281,7 @@ def _upload_standalone_agenda_pdf(
         try:
             _storage().remove_object(_bucket(), old_key)
         except Exception:
-            pass
+            logger.warning("Failed removing old agenda PDF object", exc_info=True)
     record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
     return {cfg["has_field"]: True, cfg["name_field"]: orig_name}
 
@@ -2310,7 +2312,7 @@ def _clear_standalone_agenda_pdf(
         try:
             _storage().remove_object(_bucket(), old_key)
         except Exception:
-            pass
+            logger.warning("Failed removing old agenda PDF object", exc_info=True)
     record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
     return {cfg["has_field"]: False, cfg["name_field"]: ""}
 
