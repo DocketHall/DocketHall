@@ -130,19 +130,28 @@ export function PublicFooter({ branding }) {
         <div style={{ whiteSpace: 'pre-wrap' }}>
           {footerText || (branding?.city_title ? `${branding.city_title} Public Portal` : 'DocketHall Public Portal')}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          {hasSite && (
-            <a
-              href={websiteUrl}
-              target="_blank"
-              rel="noreferrer"
-              style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
-            >
-              {websiteLabel} &rarr;
-            </a>
-          )}
-          <PoweredByDocketHall />
-        </div>
+        {hasSite && (
+          <a
+            href={websiteUrl}
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
+          >
+            {websiteLabel} &rarr;
+          </a>
+        )}
+      </div>
+      <div
+        style={{
+          maxWidth: 1180,
+          margin: '.7rem auto 0',
+          paddingTop: '.65rem',
+          borderTop: '1px solid #f1f5f9',
+          display: 'flex',
+          justifyContent: 'center',
+        }}
+      >
+        <PoweredByDocketHall />
       </div>
     </footer>
   );
