@@ -127,17 +127,29 @@ app = FastAPI(title="DocketHall API", lifespan=lifespan)
 @app.middleware("http")
 async def origin_csrf_middleware(request: Request, call_next):
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path != "/api/payments/webhook":
+        from urllib.parse import urlparse
+
+        req_host = (request.headers.get("host") or "").lower()
+        app_url = (os.environ.get("APP_BASE_URL") or "").strip()
+        app_host = (urlparse(app_url).netloc or "").lower() if app_url else ""
+        allowed = {h for h in (req_host, app_host) if h}
+
         origin = (request.headers.get("origin") or "").strip()
         if origin:
-            from urllib.parse import urlparse
-
-            orig_host = (urlparse(origin).netloc or "").lower()
-            req_host = (request.headers.get("host") or "").lower()
-            app_url = (os.environ.get("APP_BASE_URL") or "").strip()
-            app_host = (urlparse(app_url).netloc or "").lower() if app_url else ""
-            allowed = {h for h in (req_host, app_host) if h}
-            if orig_host and allowed and orig_host not in allowed:
+            if origin.lower() == "null":
                 return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
+            orig_host = (urlparse(origin).netloc or "").lower()
+            if not orig_host or (allowed and orig_host not in allowed):
+                return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
+        else:
+            sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+            if sec_fetch_site == "cross-site":
+                return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
+            referer = (request.headers.get("referer") or "").strip()
+            if referer:
+                ref_host = (urlparse(referer).netloc or "").lower()
+                if not ref_host or (allowed and ref_host not in allowed):
+                    return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
     return await call_next(request)
 
 
@@ -150,9 +162,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         rule = rate_limit.match_rate_limit_rule(request.method, request.url.path)
         if rule:
             rule_key, limit, window = rule
-            client_ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
-                request.client.host if request.client else "unknown"
-            )
+            client_ip = rate_limit.get_client_ip(request)
             allowed, remaining, retry_after = rate_limit.rate_limiter.check(rule_key, client_ip, limit, window)
             if not allowed:
                 return JSONResponse(

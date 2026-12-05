@@ -51,7 +51,7 @@ _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "users",
-        ["id", "username", "email", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject"],
+        ["id", "username", "email", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified"],
         {"permissions"},
         True,
     ),
@@ -416,10 +416,14 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 if pref.get("city_logo_key"):
                     object_keys.append(pref["city_logo_key"])
             seen_keys: set[str] = set()
+            current_slug = get_current_tenant_slug()
             storage_client = _storage()
             bucket = _bucket()
             for key in object_keys:
                 if key in seen_keys:
+                    continue
+                if current_slug == "default" and key.lstrip("/").startswith("tenants/"):
+                    warnings.append(f"Skipped cross-tenant object key {key}")
                     continue
                 seen_keys.add(key)
                 try:
@@ -543,7 +547,13 @@ async def import_archive(
                 if not arc_path.startswith("files/"):
                     continue
                 raw_key = arc_path[len("files/"):]
-                key = tenant_object_key(strip_tenant_prefix(raw_key))
+                try:
+                    stripped = strip_tenant_prefix(raw_key)
+                except ValueError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                key = tenant_object_key(stripped)
+                if not key:
+                    raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
                 raw = zf.read(arc_path)
                 ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
                 storage_client.put_object(bucket, key, io.BytesIO(raw), length=len(raw), content_type=ctype)

@@ -19,6 +19,7 @@ import hashlib
 import io
 import os
 import re
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -349,7 +350,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
         ).fetchone()
-        final_num = f"PRR-{yr}-{row[0]:04d}"
+        final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(3).upper()}"
         full = conn.execute(
             f"UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {_FOIA_COLS}",
             (final_num, row[0]),
@@ -460,7 +461,11 @@ def download_foia_fulfillment_file(request_number: str):
         obj.close()
         obj.release_conn()
     safe_fn = _SAFE_FILENAME_RE.sub("_", row[1] or "records").strip("._") or "records"
-    return Response(content=data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{safe_fn}"'})
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{safe_fn}"', "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/requests")

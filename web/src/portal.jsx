@@ -112,10 +112,10 @@ function PublicPermitsPortal() {
                   <p className="muted" style={{ marginTop: 0 }}>{s.payment_instructions}</p>
                 )}
                 <div className="actions">
-                  {s.payment_url && (
+                  {s.payment_url && /^https?:\/\//i.test(s.payment_url) && (
                     <a className="btn sm primary" href={s.payment_url} target="_blank" rel="noreferrer">Online Payment</a>
                   )}
-                  {s.fee_schedule_url && (
+                  {s.fee_schedule_url && (/^https?:\/\//i.test(s.fee_schedule_url) || (s.fee_schedule_url.startsWith('/') && !s.fee_schedule_url.startsWith('//'))) && (
                     <a className="btn sm" href={s.fee_schedule_url} target="_blank" rel="noreferrer">
                       {s.fee_schedule_label || 'Fee Schedule'}
                     </a>

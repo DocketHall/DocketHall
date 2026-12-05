@@ -70,6 +70,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         fd.append('file', f);
         fd.append('doc_category', 'evidence');
         fd.append('title', f.name);
+        if (created.upload_token) fd.append('upload_token', created.upload_token);
         await api(`/api/complaints/${created.id}/documents`, {
           method: 'POST',
           body: fd,

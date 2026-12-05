@@ -89,9 +89,10 @@ describe('FormsManagePage workflow', () => {
     fireEvent.change(screen.getByPlaceholderText(/Question \/ Field Label/i), {
       target: { value: 'Favorite squirrel color?' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Enter one option per line/i), {
-      target: { value: 'red\ngray\nblack' },
-    });
+    fireEvent.change(screen.getByPlaceholderText('Option 1'), { target: { value: 'red' } });
+    fireEvent.change(screen.getByPlaceholderText('Option 2'), { target: { value: 'gray' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Option' }));
+    fireEvent.change(screen.getByPlaceholderText('Option 3'), { target: { value: 'black' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
 
@@ -140,9 +141,12 @@ describe('FormsManagePage workflow', () => {
     const editButtons = screen.getAllByRole('button', { name: 'Edit' });
     fireEvent.click(editButtons[0]);
 
-    const optionsArea = screen.getByPlaceholderText(/Enter one option per line/i);
-    expect(optionsArea.value).toBe('red\ngray');
-    fireEvent.change(optionsArea, { target: { value: 'red\ngray\nblack' } });
+    const opt1 = screen.getByPlaceholderText('Option 1');
+    const opt2 = screen.getByPlaceholderText('Option 2');
+    expect(opt1.value).toBe('red');
+    expect(opt2.value).toBe('gray');
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Option' }));
+    fireEvent.change(screen.getByPlaceholderText('Option 3'), { target: { value: 'black' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
 
@@ -168,9 +172,8 @@ describe('FormsManagePage workflow', () => {
     });
     const typeSelects = screen.getAllByRole('combobox');
     fireEvent.change(typeSelects[1], { target: { value: 'radio' } });
-    fireEvent.change(screen.getByPlaceholderText(/Enter one option per line/i), {
-      target: { value: 'red\ngray' },
-    });
+    fireEvent.change(screen.getByPlaceholderText('Option 1'), { target: { value: 'red' } });
+    fireEvent.change(screen.getByPlaceholderText('Option 2'), { target: { value: 'gray' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
 
@@ -199,9 +202,10 @@ describe('FormsManagePage workflow', () => {
     fireEvent.change(screen.getByPlaceholderText(/Question \/ Field Label/i), {
       target: { value: 'Preferred Squirrel' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Enter one option per line/i), {
-      target: { value: 'Red\nGray\nFox' },
-    });
+    fireEvent.change(screen.getByPlaceholderText('Option 1'), { target: { value: 'Red' } });
+    fireEvent.change(screen.getByPlaceholderText('Option 2'), { target: { value: 'Gray' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Option' }));
+    fireEvent.change(screen.getByPlaceholderText('Option 3'), { target: { value: 'Fox' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
 

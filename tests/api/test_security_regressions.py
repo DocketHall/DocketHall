@@ -125,3 +125,62 @@ def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, a
         json={"body": "x" * 5001},
     )
     assert too_long.status_code == 422
+
+
+def test_security_review_hardening_regressions(admin_client, anon_client, monkeypatch):
+    """Verify Origin:null CSRF, nested tenant prefix stripping, AI tool RBAC, complaint upload token, and IP spoofing."""
+    from types import SimpleNamespace
+    from app import ai_assistant, payments, rate_limit, tenancy
+
+    # 1. Origin: null must be rejected on state-changing requests
+    null_origin = admin_client.post("/api/agendas", json={"title": "Blocked"}, headers={"Origin": "null"})
+    assert null_origin.status_code == 403
+
+    # 2. Nested tenants/<slug>/ prefixes must all be stripped
+    assert tenancy.strip_tenant_prefix("tenants/x/tenants/victim/doc.pdf") == "doc.pdf"
+
+    # 3. agendas.submit role must not be allowed to directly call add_agenda_item
+    submitter = {"username": "council", "role": "council_member", "permissions": ["agendas.submit"]}
+    assert ai_assistant._check_tool_access("add_agenda_item", submitter) is not None
+
+    # 4. get_client_ip ignores X-Forwarded-For from untrusted peer
+    fake_req = SimpleNamespace(
+        client=SimpleNamespace(host="203.0.113.9"),
+        headers={"x-forwarded-for": "1.2.3.4"},
+    )
+    assert rate_limit.get_client_ip(fake_req) == "203.0.113.9"
+
+    # 5. Stripe verify-session rejects path-traversal session_id & cross-tenant metadata
+    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ["sk_test_123"])
+    bad_sid = anon_client.post("/api/payments/verify-session", json={"session_id": "cs_test_1/../../other"})
+    assert bad_sid.status_code == 400
+    monkeypatch.setattr(
+        payments,
+        "_stripe_request",
+        lambda *_a, **_kw: {"payment_status": "paid", "metadata": {"tenant_slug": "othercity", "item_type": "permit", "item_id": "1"}},
+    )
+    cross_tenant = anon_client.post("/api/payments/verify-session", json={"session_id": "cs_test_valid123"})
+    assert cross_tenant.status_code == 403
+
+    # 6. Public complaint upload requires the signed upload_token
+    created = anon_client.post(
+        "/api/complaints/public",
+        json={"conduct_description": "Broken streetlight on Oak St", "is_anonymous": True},
+    )
+    assert created.status_code == 200, created.text
+    cid = created.json()["id"]
+    tok = created.json().get("upload_token", "")
+    assert tok
+
+    no_tok = anon_client.post(
+        f"/api/complaints/{cid}/documents",
+        files={"file": ("evidence.txt", b"hello", "text/plain")},
+    )
+    assert no_tok.status_code == 403
+
+    with_tok = anon_client.post(
+        f"/api/complaints/{cid}/documents",
+        data={"upload_token": tok},
+        files={"file": ("evidence.txt", b"hello", "text/plain")},
+    )
+    assert with_tok.status_code == 200, with_tok.text

@@ -334,7 +334,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
     from app.backup import _get_export_tables
     from app.db import pool
 
-    excluded_ephemeral = {"sessions", "password_reset_tokens", "platform_tenants"}
+    excluded_ephemeral = {"sessions", "password_reset_tokens", "platform_tenants", "revoked_platform_tokens"}
     export_map = {t: set(cols) for t, cols, _, _ in _get_export_tables()}
 
     with pool.connection() as conn:

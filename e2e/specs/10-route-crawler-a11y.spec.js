@@ -9,6 +9,7 @@ const PUBLIC_ROUTES = [
   '/blog',
   '/calendar',
   '/directory',
+  '/app',
 ];
 
 const CORE_ADMIN_ROUTES = [
@@ -44,7 +45,7 @@ const MODULE_ROUTE_MAP = {
   notices: ['/app/notices-manage'],
   directory: ['/app/directory-manage'],
   pages: ['/app/pages-manage'],
-  forms: ['/app/forms-manage'],
+  forms: ['/app/forms-manage', '/app/forms-manage/6'],
   licensing: ['/app/contractors', '/app/compliance-programs', '/app/renewals'],
   citations: ['/app/citations-manage'],
   utilities: ['/app/utilities-manage'],
@@ -93,6 +94,26 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       expect(headingCount, `At least one heading on ${route}`).toBeGreaterThan(0);
       await assertA11yClean(page, route);
       errors.assertClean(route);
+    }
+  });
+
+  test('key public and workspace routes pass WCAG 2.1 AA on mobile viewport', async ({ page }) => {
+    const errors = attachErrorListeners(page, {
+      allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ['/', '/portal', '/code', '/blog', '/calendar']) {
+      errors.reset();
+      await page.goto(route, { waitUntil: 'networkidle' });
+      await assertA11yClean(page, `mobile:${route}`);
+      errors.assertClean(`mobile:${route}`);
+    }
+    await loginAsAdmin(page);
+    for (const route of ['/app/agendas', '/app/permits-apply', '/app/forms-manage/6']) {
+      errors.reset();
+      await page.goto(route, { waitUntil: 'networkidle' });
+      await assertA11yClean(page, `mobile:${route}`);
+      errors.assertClean(`mobile:${route}`);
     }
   });
 });

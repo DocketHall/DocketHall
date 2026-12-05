@@ -3,17 +3,17 @@ import AxeBuilder from '@axe-core/playwright';
 
 /**
  * Run an axe-core WCAG 2.1 AA accessibility scan on the current page and fail
- * on any serious or critical violations (contrast, missing labels, keyboard traps, etc.).
+ * on any WCAG 2.1 AA violations across all impact levels.
  */
 export async function assertA11yClean(page, contextLabel = 'page') {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
-  const severe = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  const summary = severe
+  const violations = results.violations;
+  const summary = violations
     .map((v) => `[${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} node(s))`)
     .join('\n');
-  expect(severe, `WCAG 2.1 AA violation(s) on ${contextLabel}:\n${summary}`).toEqual([]);
+  expect(violations, `WCAG 2.1 AA violation(s) on ${contextLabel}:\n${summary}`).toEqual([]);
 }
 
 /**

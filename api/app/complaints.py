@@ -648,7 +648,17 @@ def _create_complaint_row(
         link_path=f"/app#complaints-manage/{cid}",
         request=request,
     )
-    return _serialize_private(row, docs=docs, activity=act, include_internal=False)
+    out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
+    if out.get("complainant_user_id") is None:
+        out["upload_token"] = _complaint_upload_token(cid, out["complaint_number"])
+    return out
+
+
+def _complaint_upload_token(complaint_id: int, complaint_number: str) -> str:
+    import hmac
+    from .auth import _platform_signing_key
+    msg = f"complaint-upload:{complaint_id}:{complaint_number}".encode("utf-8")
+    return hmac.new(_platform_signing_key(), msg, hashlib.sha256).hexdigest()
 
 
 class ComplaintSettingsIn(BaseModel):
@@ -1483,7 +1493,9 @@ async def upload_complaint_document(
     doc_category: str = Form("evidence"),
     title: str = Form(""),
     is_confidential: bool = Form(False),
+    upload_token: str = Form(""),
 ):
+    import hmac
     user = current_user(request)
     cat = doc_category.strip().lower()
     if cat not in VALID_DOC_CATEGORIES:
@@ -1491,7 +1503,7 @@ async def upload_complaint_document(
 
     with pool.connection() as conn:
         exists = conn.execute(
-            "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes') "
+            "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes'), complaint_number "
             "FROM complaints WHERE id = %s",
             (complaint_id,),
         ).fetchone()
@@ -1500,9 +1512,12 @@ async def upload_complaint_document(
 
     is_staff = bool(user and has_permission(user, "complaints.manage"))
     is_owner = bool(user and exists[1] is not None and user["id"] == exists[1])
-    is_recent_public = bool(exists[1] is None and exists[2])
+    expected_token = _complaint_upload_token(complaint_id, exists[3] or "")
+    has_valid_token = bool(upload_token.strip()) and hmac.compare_digest(upload_token.strip(), expected_token)
+    is_recent_public = bool(exists[1] is None and exists[2] and has_valid_token)
     if not (is_staff or is_owner or is_recent_public):
         raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
+    effective_confidential = bool(is_confidential) if (is_staff or is_owner) else False
 
     raw = await file.read(MAX_COMPLAINT_DOC_BYTES + 1)
     if len(raw) > MAX_COMPLAINT_DOC_BYTES:
@@ -1536,7 +1551,7 @@ async def upload_complaint_document(
                 (
                     complaint_id,
                     cat,
-                    bool(is_confidential),
+                    effective_confidential,
                     title.strip() or safe_name,
                     safe_name,
                     ctype,
@@ -1580,9 +1595,14 @@ def download_complaint_document(doc_id: int, request: Request):
             raise HTTPException(status_code=404, detail="Document not found")
 
     object_key, filename, ctype, is_conf, owner_uid = row
+    is_staff = bool(user and (has_permission(user, "complaints.manage") or has_permission(user, "complaints.view_private")))
+    is_owner = bool(user and owner_uid and user["id"] == owner_uid)
+    if not (is_staff or is_owner):
+        from .registry import is_public_card_enabled
+        if not is_public_card_enabled("complaints"):
+            raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
     if is_conf:
         can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-        is_owner = bool(user and owner_uid and user["id"] == owner_uid)
         if not (can_view_private or is_owner):
             raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
