@@ -372,16 +372,18 @@ def _send_smtp_mail(
     msg["To"] = ", ".join(to_emails)
     msg["Subject"] = subject
     msg.set_content(body)
+    import ssl
     login_user = (smtp_username or "").strip() or sender_email
     port_num = int(smtp_port)
+    tls_ctx = ssl.create_default_context()
     if port_num == 465:
-        with smtplib.SMTP_SSL(smtp_host, port_num, timeout=15) as smtp:
+        with smtplib.SMTP_SSL(smtp_host, port_num, timeout=15, context=tls_ctx) as smtp:
             smtp.login(login_user, app_password)
             smtp.send_message(msg)
     else:
         with smtplib.SMTP(smtp_host, port_num, timeout=15) as smtp:
             smtp.ehlo()
-            smtp.starttls()
+            smtp.starttls(context=tls_ctx)
             smtp.ehlo()
             smtp.login(login_user, app_password)
             smtp.send_message(msg)
@@ -458,9 +460,10 @@ def send_notification_email(
 ) -> None:
     """Best-effort background email notification routed per-module/event to selected users & emails."""
     if link_path:
-        base = get_app_base_url(request)
-        path = link_path if link_path.startswith("/") else f"/{link_path}"
-        body = f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
+        base = get_app_base_url(request, require_configured=True)
+        if base:
+            path = link_path if link_path.startswith("/") else f"/{link_path}"
+            body = f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
     try:
         with pool.connection() as conn:
             row = conn.execute(
@@ -507,9 +510,10 @@ def send_direct_email(
     if not cleaned:
         return
     if link_path:
-        base = get_app_base_url(request)
-        path = link_path if link_path.startswith("/") else f"/{link_path}"
-        body = f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
+        base = get_app_base_url(request, require_configured=True)
+        if base:
+            path = link_path if link_path.startswith("/") else f"/{link_path}"
+            body = f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
     try:
         with pool.connection() as conn:
             row = conn.execute(

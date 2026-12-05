@@ -4,9 +4,56 @@
 """In-memory sliding-window rate limiting and login brute-force protection."""
 
 from collections import defaultdict, deque
+import ipaddress
 import os
 import threading
 import time
+
+_TRUSTED_DEFAULT_NETS = (
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+)
+
+
+def _is_trusted_proxy(host: str) -> bool:
+    raw = (os.environ.get("TRUSTED_PROXIES") or "").strip()
+    if raw == "*":
+        return True
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return bool(raw and host in {h.strip() for h in raw.split(",") if h.strip()})
+    if raw:
+        for entry in raw.split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            try:
+                if addr in ipaddress.ip_network(entry, strict=False):
+                    return True
+            except ValueError:
+                if host == entry:
+                    return True
+        return False
+    return any(addr in net for net in _TRUSTED_DEFAULT_NETS)
+
+
+def get_client_ip(request) -> str:
+    """Return the client IP, trusting X-Forwarded-For only from trusted reverse proxies."""
+    peer = request.client.host if getattr(request, "client", None) and request.client.host else "unknown"
+    if not _is_trusted_proxy(peer):
+        return peer
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    if not xff:
+        return peer
+    hops = [h.strip() for h in xff.split(",") if h.strip()]
+    for hop in reversed(hops):
+        if not _is_trusted_proxy(hop):
+            return hop
+    return hops[0] if hops else peer
 
 _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/login", 20, 60),
@@ -41,6 +88,8 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
 class SlidingWindowLimiter:
     """Thread-safe sliding-window counter keyed by (rule_key, client_ip)."""
 
+    MAX_KEYS = 10000
+
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
@@ -49,11 +98,23 @@ class SlidingWindowLimiter:
         with self._lock:
             self._hits.clear()
 
+    def _evict_if_needed(self, cutoff: float) -> None:
+        if len(self._hits) < self.MAX_KEYS:
+            return
+        stale = [key for key, q in self._hits.items() if not q or q[-1] <= cutoff]
+        for key in stale:
+            del self._hits[key]
+        if len(self._hits) >= self.MAX_KEYS:
+            for key in list(self._hits.keys())[: len(self._hits) - self.MAX_KEYS + 1]:
+                del self._hits[key]
+
     def check(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int]:
         now = time.monotonic()
         cutoff = now - window_sec
         k = (rule_key, client_ip)
         with self._lock:
+            if k not in self._hits:
+                self._evict_if_needed(cutoff)
             q = self._hits[k]
             while q and q[0] <= cutoff:
                 q.popleft()
@@ -67,6 +128,8 @@ class SlidingWindowLimiter:
 class LoginAttemptTracker:
     """Lock out repeated failed login attempts for (username, client_ip)."""
 
+    MAX_KEYS = 10000
+
     def __init__(self, max_failures: int = 8, lockout_sec: int = 300) -> None:
         self.max_failures = max_failures
         self.lockout_sec = lockout_sec
@@ -78,6 +141,17 @@ class LoginAttemptTracker:
         with self._lock:
             self._failures.clear()
             self._locked_until.clear()
+
+    def _evict_if_needed(self, now: float, cutoff: float) -> None:
+        if len(self._failures) < self.MAX_KEYS and len(self._locked_until) < self.MAX_KEYS:
+            return
+        for key in [k for k, u in self._locked_until.items() if u <= now]:
+            del self._locked_until[key]
+        for key in [k for k, ts in self._failures.items() if not ts or ts[-1] <= cutoff]:
+            del self._failures[key]
+        if len(self._failures) >= self.MAX_KEYS:
+            for key in list(self._failures.keys())[: len(self._failures) - self.MAX_KEYS + 1]:
+                del self._failures[key]
 
     def is_locked(self, username: str, client_ip: str) -> int:
         k = (username.lower().strip(), client_ip)
@@ -95,6 +169,7 @@ class LoginAttemptTracker:
         now = time.monotonic()
         cutoff = now - self.lockout_sec
         with self._lock:
+            self._evict_if_needed(now, cutoff)
             fails = [t for t in self._failures.get(k, []) if t > cutoff]
             fails.append(now)
             self._failures[k] = fails

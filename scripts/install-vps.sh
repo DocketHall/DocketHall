@@ -122,6 +122,7 @@ if [ -n "$DOMAIN" ]; then
   echo "==> Configuring Caddy HTTPS for ${DOMAIN}"
   cat >/etc/caddy/Caddyfile <<EOF
 ${DOMAIN} {
+    header Strict-Transport-Security "max-age=31536000; includeSubDomains"
     reverse_proxy 127.0.0.1:${CIVICDESK_PORT}
 }
 EOF

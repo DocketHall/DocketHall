@@ -27,7 +27,7 @@ EXPECTED_MODULES = {
     "agendas", "permits", "licensing", "codification", "records", "complaints",
     "calendar", "communications", "utilities", "citations", "ai_assistant",
 }
-EPHEMERAL_TABLES = {"sessions", "password_reset_tokens"}
+EPHEMERAL_TABLES = {"sessions", "password_reset_tokens", "revoked_platform_tokens"}
 
 _CREATE_TABLE_RE = re.compile(
     r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([a-z_][a-z0-9_]*)\s*\((.*?)\)\s*;",

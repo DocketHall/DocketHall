@@ -483,6 +483,10 @@ export default function CoreShell() {
             type="button"
             className="btn sm"
             onClick={async () => {
+              try {
+                localStorage.removeItem('dockethall_inspector_queue_cache_v1');
+                localStorage.removeItem('dockethall_inspector_parcels_v1');
+              } catch { /* ignore storage errors */ }
               await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
               location.replace('/');
             }}

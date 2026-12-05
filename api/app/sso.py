@@ -211,8 +211,16 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
     if claims.get("nonce") != expected_nonce:
         raise ValueError("Invalid OIDC nonce")
     if cfg["tenant_id"] not in ("common", "organizations", "consumers"):
-        if claims.get("tid") and claims.get("tid") != cfg["tenant_id"]:
+        if not claims.get("tid") or claims.get("tid") != cfg["tenant_id"]:
             raise ValueError("Tenant mismatch in id_token")
+    token_tid = str(claims.get("tid") or cfg["tenant_id"] or "").strip()
+    iss = str(claims.get("iss") or "").strip()
+    expected_issuers = {
+        f"https://login.microsoftonline.com/{token_tid}/v2.0",
+        f"https://sts.windows.net/{token_tid}/",
+    }
+    if not iss or iss not in expected_issuers:
+        raise ValueError("Invalid token issuer")
     return claims
 
 
@@ -229,7 +237,7 @@ def o365_login_start(request: Request, next: str = "/app"):
     nonce = secrets.token_urlsafe(24)
     verifier = secrets.token_urlsafe(48)
     challenge = _b64u_encode(hashlib.sha256(verifier.encode("ascii")).digest())
-    safe_next = next if next.startswith("/") and not next.startswith("//") else "/app"
+    safe_next = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/app"
 
     now = time.monotonic()
     with _STATE_LOCK:
@@ -305,6 +313,8 @@ def o365_login_callback(
             raise HTTPException(status_code=401, detail="Microsoft 365 token missing email or subject")
 
         allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
+        if cfg["tenant_id"] in ("common", "organizations", "consumers") and cfg["auto_provision"] and not allowed_raw:
+            raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
         domain = email.split("@", 1)[1]
         if allowed_raw and domain not in allowed_raw:
             raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
@@ -315,7 +325,7 @@ def o365_login_callback(
         ).fetchone()
         if not row:
             row = conn.execute(
-                "SELECT id, username, is_active FROM users WHERE LOWER(email) = %s ORDER BY id ASC LIMIT 1",
+                "SELECT id, username, is_active FROM users WHERE LOWER(email) = %s AND email_verified = TRUE ORDER BY id ASC LIMIT 1",
                 (email,),
             ).fetchone()
             if row:
@@ -331,8 +341,8 @@ def o365_login_callback(
                 uname = f"{base_uname[:26]}_{suffix}"
                 suffix += 1
             row = conn.execute(
-                "INSERT INTO users (username, email, password_hash, role, sso_subject, is_active) "
-                "VALUES (%s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
+                "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
+                "VALUES (%s, %s, %s, %s, %s, TRUE, TRUE) RETURNING id, username, is_active",
                 (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], oid),
             ).fetchone()
 
@@ -355,7 +365,7 @@ def o365_login_callback(
         max_age=int(SESSION_TTL.total_seconds()),
         httponly=True,
         secure=COOKIE_SECURE,
-        samesite="lax",
+        samesite="strict",
         path="/",
     )
     return resp

@@ -55,7 +55,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
   const [fSection, setFSection] = useState('Form Details');
   const [fLabel, setFLabel] = useState('');
   const [fType, setFType] = useState('text');
-  const [fOptions, setFOptions] = useState('');
+  const [fOptionList, setFOptionList] = useState(['', '']);
   const [fReq, setFReq] = useState(false);
 
   const resetFieldBuilder = useCallback(() => {
@@ -63,7 +63,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     setFSection('Form Details');
     setFLabel('');
     setFType('text');
-    setFOptions('');
+    setFOptionList(['', '']);
     setFReq(false);
   }, []);
 
@@ -154,7 +154,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       required: fReq,
     };
     if (fType === 'select' || fType === 'radio') {
-      fld.options = fOptions.split('\n').map((s) => s.trim()).filter(Boolean);
+      fld.options = fOptionList.map((s) => s.trim()).filter(Boolean);
     } else {
       delete fld.options;
     }
@@ -173,7 +173,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     });
     setEditingFieldIdx(null);
     setFLabel('');
-    setFOptions('');
+    setFOptionList(['', '']);
     setFReq(false);
   };
 
@@ -182,14 +182,16 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     setFSection(fld.section || 'Form Details');
     setFLabel(fld.label || '');
     setFType(fld.type || 'text');
-    setFOptions(Array.isArray(fld.options) ? fld.options.join('\n') : '');
+    const existingOpts = Array.isArray(fld.options) ? fld.options.filter(Boolean) : [];
+    setFOptionList(existingOpts.length >= 2 ? existingOpts : [...existingOpts, ...Array(2 - existingOpts.length).fill('')]);
     setFReq(Boolean(fld.required));
   };
 
   const saveForm = async (e) => {
     e.preventDefault();
     if (!formDraft.title.trim()) return;
-    if (!fLabel.trim() && (fType === 'select' || fType === 'radio') && fOptions.trim()) {
+    const hasPendingOptions = fOptionList.some((s) => s.trim().length > 0);
+    if (!fLabel.trim() && (fType === 'select' || fType === 'radio') && hasPendingOptions) {
       showToast('Please enter a Question / Field Label for your options before saving.', 'error');
       return;
     }
@@ -350,8 +352,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.45rem', marginTop: '.45rem' }}>
-              <input placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
-              <select value={fType} onChange={(e) => setFType(e.target.value)}>
+              <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
+              <select aria-label="Field format" value={fType} onChange={(e) => setFType(e.target.value)}>
                 <option value="text">Short Text</option>
                 <option value="textarea">Long Text</option>
                 <option value="radio">Single Choice / Poll Options (Radio)</option>
@@ -367,13 +369,43 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 style={{ gridColumn: '1 / -1' }}
               />
               {(fType === 'select' || fType === 'radio') && (
-                <textarea
-                  rows={3}
-                  placeholder="Enter one option per line..."
-                  value={fOptions}
-                  onChange={(e) => setFOptions(e.target.value)}
-                  style={{ gridColumn: '1 / -1' }}
-                />
+                <div style={{ gridColumn: '1 / -1', display: 'grid', gap: '.4rem' }}>
+                  <div className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>Answer Options</div>
+                  {fOptionList.map((opt, optIdx) => (
+                    <div key={optIdx} style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        aria-label={`Option ${optIdx + 1}`}
+                        placeholder={`Option ${optIdx + 1}`}
+                        value={opt}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFOptionList((prev) => prev.map((item, i) => (i === optIdx ? val : item)));
+                        }}
+                        style={{ flex: 1 }}
+                      />
+                      {fOptionList.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={`Remove Option ${optIdx + 1}`}
+                          onClick={() => setFOptionList((prev) => prev.filter((_, i) => i !== optIdx))}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <div>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => setFOptionList((prev) => [...prev, ''])}
+                    >
+                      + Add Option
+                    </button>
+                  </div>
+                </div>
               )}
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.84rem' }}>
                 <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={fReq} onChange={(e) => setFReq(e.target.checked)} />

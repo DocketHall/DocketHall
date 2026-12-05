@@ -92,7 +92,19 @@ def _verify_platform_token(token: str) -> bool:
         return False
     payload = f"{parts[0]}.{parts[1]}.{parts[2]}"
     expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(parts[3], expected)
+    if not hmac.compare_digest(parts[3], expected):
+        return False
+    try:
+        with pool.connection() as conn:
+            revoked = conn.execute(
+                "SELECT 1 FROM revoked_platform_tokens WHERE token_hash = %s",
+                (_token_hash(token),),
+            ).fetchone()
+            if revoked:
+                return False
+    except Exception:
+        return False
+    return True
 
 
 def require_not_demo_mode(action: str = "This action") -> None:
@@ -148,6 +160,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '[
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_default_password BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_subject TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash  TEXT PRIMARY KEY,          -- sha256 of the cookie value; raw token never stored
     user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -163,11 +176,17 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
     used_at     TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS password_reset_tokens_uid_idx ON password_reset_tokens(user_id);
+CREATE TABLE IF NOT EXISTS revoked_platform_tokens (
+    token_hash  TEXT PRIMARY KEY,
+    expires_at  TIMESTAMPTZ NOT NULL
+);
 """
 
 
 # ------------------------------------------------------------------ passwords
 def hash_password(password: str) -> str:
+    if len(password) > 1024:
+        raise HTTPException(status_code=400, detail="Password exceeds maximum length of 1024 characters")
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ITERATIONS)
     b64 = lambda b: base64.b64encode(b).decode()
@@ -204,10 +223,11 @@ def bootstrap() -> None:
             "SELECT role, password_hash FROM users WHERE username = 'admin'"
         ).fetchone()
         if not existing_admin:
+            initial_pw = _read_env_or_file("ADMIN_INITIAL_PASSWORD") or "admin"
             conn.execute(
-                "INSERT INTO users (username, password_hash, role, is_default_password) "
-                "VALUES (%s, %s, 'admin', TRUE)",
-                ("admin", hash_password("admin")),
+                "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
+                "VALUES (%s, %s, 'admin', %s, TRUE)",
+                ("admin", hash_password(initial_pw), initial_pw == "admin"),
             )
         else:
             if existing_admin[0] != "admin":
@@ -219,6 +239,7 @@ def bootstrap() -> None:
             )
         conn.execute("UPDATE users SET role = 'admin_staff' WHERE role = 'staff_member'")
         conn.execute("DELETE FROM sessions WHERE expires_at < now()")
+        conn.execute("DELETE FROM revoked_platform_tokens WHERE expires_at < now()")
 
 
 # ------------------------------------------------------------------ routes
@@ -258,7 +279,7 @@ def current_user(request: Request) -> dict | None:
         }
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password "
+            "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified "
             "FROM sessions s JOIN users u ON u.id = s.user_id "
             "WHERE s.token_hash = %s AND s.expires_at > now() AND u.is_active",
             (_token_hash(token),),
@@ -272,6 +293,7 @@ def current_user(request: Request) -> dict | None:
         "role": row[2],
         "email": row[4] or "",
         "is_default_password": bool(row[5]),
+        "email_verified": bool(row[6]),
         "is_platform_support": False,
         "permissions": effective_permissions(row[2], explicit),
     }
@@ -308,11 +330,9 @@ def require_permission(*perms: str):
 
 @router.post("/login")
 def login(body: LoginIn, request: Request, response: Response):
-    from .rate_limit import is_rate_limiting_enabled, login_tracker
+    from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
 
-    client_ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
-        request.client.host if request.client else "unknown"
-    )
+    client_ip = get_client_ip(request)
     rl_on = is_rate_limiting_enabled()
     if rl_on:
         locked_for = login_tracker.is_locked(body.username, client_ip)
@@ -451,12 +471,20 @@ def register(body: RegisterIn, response: Response):
     if len(body.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
+    clean_email = body.email.strip()
     try:
         with pool.connection() as conn:
+            if clean_email:
+                dup = conn.execute(
+                    "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
+                    (clean_email,),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(status_code=409, detail="Email address is already registered")
             row = conn.execute(
-                "INSERT INTO users (username, email, password_hash, role) "
-                "VALUES (%s, %s, %s, 'applicant') RETURNING id",
-                (username, body.email.strip(), hash_password(body.password)),
+                "INSERT INTO users (username, email, password_hash, role, email_verified) "
+                "VALUES (%s, %s, %s, 'applicant', FALSE) RETURNING id",
+                (username, clean_email, hash_password(body.password)),
             ).fetchone()
             token = secrets.token_urlsafe(32)
             conn.execute(
@@ -480,7 +508,14 @@ def logout(request: Request, response: Response):
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         with pool.connection() as conn:
-            conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_token_hash(token),))
+            if token.startswith("ps."):
+                conn.execute(
+                    "INSERT INTO revoked_platform_tokens (token_hash, expires_at) "
+                    "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
+                    (_token_hash(token), SESSION_TTL),
+                )
+            else:
+                conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_token_hash(token),))
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True}
 

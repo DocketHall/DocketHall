@@ -112,6 +112,20 @@ class NoticePatch(BaseModel):
     is_published: bool | None = None
 
 
+_ALLOWED_NOTICE_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt", ".csv", ".doc", ".docx", ".xls", ".xlsx"}
+
+
+def _validate_attachment_url(url: str) -> str:
+    clean = (url or "").strip()
+    if not clean:
+        return ""
+    if clean.startswith("/") and not clean.startswith("//"):
+        return clean
+    if clean.lower().startswith(("http://", "https://")):
+        return clean
+    raise HTTPException(status_code=400, detail="Attachment URL must start with https://, http://, or /")
+
+
 def _parse_optional_date(val: str | None) -> date | None:
     if val is None:
         return None
@@ -239,7 +253,7 @@ def create_notice(
                 body.body.strip(),
                 body.department.strip(),
                 body.contact_info.strip(),
-                body.attachment_url.strip(),
+                _validate_attachment_url(body.attachment_url),
                 pub_dt,
                 exp_date,
                 dead_date,
@@ -297,7 +311,7 @@ def update_notice(
                 body.body.strip() if body.body is not None else None,
                 body.department.strip() if body.department is not None else None,
                 body.contact_info.strip() if body.contact_info is not None else None,
-                body.attachment_url.strip() if body.attachment_url is not None else None,
+                _validate_attachment_url(body.attachment_url) if body.attachment_url is not None else None,
                 clear_exp,
                 exp_date,
                 clear_dead,
@@ -384,6 +398,9 @@ async def upload_notice_attachment(
             raise HTTPException(status_code=404, detail="Notice not found")
         old_key = cur[0]
     orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
+    ext = os.path.splitext(orig)[1].lower()
+    if ext not in _ALLOWED_NOTICE_EXTS:
+        raise HTTPException(status_code=400, detail="Unsupported attachment file type")
     obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
     ctype = file.content_type or "application/octet-stream"
     _storage().put_object(_bucket(), obj_key, __import__("io").BytesIO(raw), length=len(raw), content_type=ctype)
@@ -426,11 +443,13 @@ def download_notice_attachment(notice_id: int):
         resp.close()
         resp.release_conn()
     fname = row[1] or f"notice-{notice_id}.pdf"
-    media = "application/pdf" if fname.lower().endswith(".pdf") else "application/octet-stream"
+    is_pdf = fname.lower().endswith(".pdf")
+    media = "application/pdf" if is_pdf else "application/octet-stream"
+    disp = "inline" if is_pdf else "attachment"
     return Response(
         content=data,
         media_type=media,
-        headers={"Content-Disposition": f'inline; filename="{fname}"'},
+        headers={"Content-Disposition": f'{disp}; filename="{fname}"', "X-Content-Type-Options": "nosniff"},
     )
 
 

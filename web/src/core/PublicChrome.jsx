@@ -150,27 +150,41 @@ export function PublicHeader({
 }) {
   return (
     <header>
-      <a
-        href={brandHref}
-        className="brand"
-        style={{ display: 'flex', alignItems: 'center', gap: '.55rem', textDecoration: 'none', color: 'inherit' }}
-        title="Go to main page"
-        onClick={onBrandClick}
-      >
-        {branding?.has_city_logo && (
-          <img
-            alt="City Logo"
-            src="/api/branding/logo"
-            style={{ height: `${logoHeight}px`, width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
-            onError={(e) => { e.currentTarget.hidden = true; }}
-          />
+      <div className="brand" style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
+        <a
+          href={brandHref}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '.55rem', textDecoration: 'none', color: 'inherit' }}
+          title="Go to main page"
+          onClick={onBrandClick}
+        >
+          {branding?.has_city_logo && (
+            <img
+              alt="City Logo"
+              src="/api/branding/logo"
+              style={{ height: `${logoHeight}px`, width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
+              onError={(e) => { e.currentTarget.hidden = true; }}
+            />
+          )}
+          {branding?.city_title && <span>{branding.city_title}</span>}
+        </a>
+        {subtitle === 'DocketHall' ? (
+          <a
+            href="https://www.dockethall.com"
+            target="_blank"
+            rel="noreferrer"
+            title="DocketHall — www.dockethall.com"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', textDecoration: 'none', color: 'inherit' }}
+          >
+            <DocketHallLogo size={24} />
+            <span>{subtitle}</span>
+          </a>
+        ) : (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+            <DocketHallLogo size={24} />
+            <span>{subtitle}</span>
+          </span>
         )}
-        {branding?.city_title && <span>{branding.city_title}</span>}
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-          <DocketHallLogo size={24} />
-          <span>{subtitle}</span>
-        </span>
-      </a>
+      </div>
       <div className="user-bar">
         <DirectoryHeaderLink branding={branding} />
         {children}

@@ -73,7 +73,7 @@ export default function FinalizedAgendasPage() {
                     <a className="btn sm" href={`/api/agendas/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
                     </a>
-                    {a.media_url && (
+                    {a.media_url && (/^https?:\/\//i.test(a.media_url) || (a.media_url.startsWith('/') && !a.media_url.startsWith('//'))) && (
                       <a className="btn sm" href={a.media_url} target="_blank" rel="noreferrer">
                         {a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'}
                       </a>

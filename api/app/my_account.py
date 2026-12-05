@@ -47,9 +47,16 @@ def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authe
     if email and not _EMAIL_RE.match(email):
         raise HTTPException(status_code=400, detail="Please enter a valid email address")
     with pool.connection() as conn:
+        if email:
+            dup = conn.execute(
+                "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
+                (email, user["id"]),
+            ).fetchone()
+            if dup:
+                raise HTTPException(status_code=409, detail="Email address is already in use")
         conn.execute(
-            "UPDATE users SET email = %s WHERE id = %s",
-            (email, user["id"]),
+            "UPDATE users SET email = %s, email_verified = CASE WHEN LOWER(email) = LOWER(%s) THEN email_verified ELSE FALSE END WHERE id = %s",
+            (email, email, user["id"]),
         )
     record_audit(user["username"], "user.profile_updated", "users", user["id"], f"Updated profile email")
     return {"id": user["id"], "username": user["username"], "role": user["role"], "email": email}
@@ -59,7 +66,8 @@ def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authe
 def get_my_account_summary(user: dict = Depends(_require_authenticated)):
     enabled = set(get_enabled_module_ids())
     uid = user["id"]
-    email = (user.get("email") or "").strip()
+    can_match_email = bool(user.get("email_verified")) or user.get("role") in ("admin", "clerk", "staff", "inspector")
+    email = (user.get("email") or "").strip() if can_match_email else ""
 
     permits: list[dict] = []
     inspections: list[dict] = []

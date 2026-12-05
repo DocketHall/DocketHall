@@ -94,6 +94,7 @@ def test_o365_sso_config_and_full_oidc_callback_flow(admin_client, anon_client, 
         {
             "aud": client_id,
             "tid": tenant_id,
+            "iss": f"https://login.microsoftonline.com/{tenant_id}/v2.0",
             "nonce": nonce,
             "exp": int(time.time()) + 300,
             "email": email,

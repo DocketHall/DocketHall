@@ -2095,7 +2095,7 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
     return StreamingResponse(
         stream(),
         media_type=content_type,
-        headers={"Content-Disposition": f'{disp}; filename="{filename}"'},
+        headers={"Content-Disposition": f'{disp}; filename="{filename}"', "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -4197,7 +4197,7 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
     return StreamingResponse(
         stream(),
         media_type=content_type,
-        headers={"Content-Disposition": f'{disp}; filename="{filename}"'},
+        headers={"Content-Disposition": f'{disp}; filename="{filename}"', "X-Content-Type-Options": "nosniff"},
     )
 
 

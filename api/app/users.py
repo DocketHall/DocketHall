@@ -24,8 +24,23 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from .audit import record_audit
-from .auth import effective_permissions, hash_password, require_admin, require_not_demo_mode
+from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, require_admin, require_not_demo_mode
 from .db import pool
+from .registry import get_all_registered_modules
+
+
+def _validate_permissions(perms: list[str]) -> list[str]:
+    allowed: set[str] = set()
+    for plist in ROLE_PRESET_PERMISSIONS.values():
+        allowed.update(p for p in plist if p != "*")
+    for mod in get_all_registered_modules():
+        for perm_key, _ in getattr(mod, "permissions", ()):
+            allowed.add(perm_key)
+    cleaned = sorted({str(p).strip() for p in perms if str(p).strip()})
+    invalid = [p for p in cleaned if p not in allowed]
+    if invalid:
+        raise HTTPException(status_code=400, detail=f"Invalid permission(s): {', '.join(invalid)}")
+    return cleaned
 
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}$")
@@ -96,19 +111,20 @@ def list_users(_: dict = Depends(require_admin)):
 
 @router.post("", status_code=201)
 def create_user(body: CreateUserIn, admin: dict = Depends(require_admin)):
+    require_not_demo_mode("Creating user accounts")
     username = body.username.strip()
     if not _USERNAME_RE.match(username):
         raise HTTPException(
             status_code=400,
             detail="Username must be 2-64 characters (letters, digits, ., _, -).",
         )
-    clean_perms = sorted({str(p).strip() for p in body.permissions if str(p).strip()})
+    clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
     try:
         with pool.connection() as conn:
             row = conn.execute(
-                "INSERT INTO users (username, email, password_hash, role, permissions) "
-                "VALUES (%s, %s, %s, %s, %s) "
+                "INSERT INTO users (username, email, password_hash, role, permissions, email_verified) "
+                "VALUES (%s, %s, %s, %s, %s, TRUE) "
                 "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email",
                 (username, body.email.strip(), hash_password(password), body.role, Jsonb(clean_perms)),
             ).fetchone()
@@ -142,7 +158,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             raise HTTPException(status_code=400, detail="Cannot change admin role")
 
         perms_param = (
-            Jsonb(sorted({str(p).strip() for p in body.permissions if str(p).strip()}))
+            Jsonb(_validate_permissions(body.permissions))
             if body.permissions is not None
             else None
         )

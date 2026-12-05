@@ -847,6 +847,43 @@ def delete_section(section_id: int, _: dict = Depends(require_permission("codifi
     return {"deleted": True, "id": section_id}
 
 
+def _resolve_public_ip(host: str, port: int) -> str | None:
+    def _is_public_ip(ip_obj) -> bool:
+        if getattr(ip_obj, "ipv4_mapped", None):
+            ip_obj = ip_obj.ipv4_mapped
+        return not (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_reserved
+            or ip_obj.is_multicast
+        )
+
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        return str(ip_obj) if _is_public_ip(ip_obj) else None
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        return None
+    if not infos:
+        return None
+    chosen: str | None = None
+    for _, _, _, _, sockaddr in infos:
+        addr = sockaddr[0]
+        try:
+            ip_obj = ipaddress.ip_address(addr)
+        except ValueError:
+            return None
+        if not _is_public_ip(ip_obj):
+            return None
+        if chosen is None:
+            chosen = addr
+    return chosen
+
+
 def _is_safe_public_http_url(url: str) -> bool:
     try:
         parsed = urlparse((url or "").strip())
@@ -857,28 +894,8 @@ def _is_safe_public_http_url(url: str) -> bool:
     host = parsed.hostname.lower()
     if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
         return False
-    try:
-        ip_obj = ipaddress.ip_address(host)
-        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved or ip_obj.is_multicast:
-            return False
-        return True
-    except ValueError:
-        pass
-    try:
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-    if not infos:
-        return False
-    for _, _, _, _, sockaddr in infos:
-        addr = sockaddr[0]
-        try:
-            ip_obj = ipaddress.ip_address(addr)
-        except ValueError:
-            return False
-        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved or ip_obj.is_multicast:
-            return False
-    return True
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    return _resolve_public_ip(host, port) is not None
 
 
 class _PdfLinkHTMLParser(HTMLParser):
@@ -959,17 +976,50 @@ def extract_pdf_links_from_html(html: str, base_url: str) -> tuple[str, list[dic
 
 
 def _open_public_url(url: str, max_bytes: int, timeout: int = 25) -> tuple[str, bytes]:
+    import http.client
+    import ssl
     import urllib.request
 
-    class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
-            if not _is_safe_public_http_url(newurl):
-                raise ValueError("Redirect target must resolve to a public HTTP/HTTPS address")
-            return super().redirect_request(req, fp, code, msg, headers, newurl)
+    def _pinned_opener(pinned_host: str, pinned_ip: str):
+        class _PinnedHTTP(http.client.HTTPConnection):
+            def connect(self):
+                target = pinned_ip if (self.host or "").lower() == pinned_host else self.host
+                self.sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
 
-    if not _is_safe_public_http_url(url):
+        class _PinnedHTTPS(http.client.HTTPSConnection):
+            def connect(self):
+                target = pinned_ip if (self.host or "").lower() == pinned_host else self.host
+                raw_sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
+                ctx = self._context if hasattr(self, "_context") else ssl.create_default_context()
+                self.sock = ctx.wrap_socket(raw_sock, server_hostname=self.host)
+
+        class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+            def http_open(self, req):
+                return self.do_open(_PinnedHTTP, req)
+
+        class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+            def https_open(self, req):
+                return self.do_open(_PinnedHTTPS, req)
+
+        class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                if not _is_safe_public_http_url(newurl):
+                    raise ValueError("Redirect target must resolve to a public HTTP/HTTPS address")
+                return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+        return urllib.request.build_opener(_PinnedHTTPHandler(), _PinnedHTTPSHandler(), _SafeRedirectHandler())
+
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
         raise ValueError("URL must resolve to a public HTTP/HTTPS address")
-    opener = urllib.request.build_opener(_SafeRedirectHandler())
+    host = parsed.hostname.lower()
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+        raise ValueError("URL must resolve to a public HTTP/HTTPS address")
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    pinned_ip = _resolve_public_ip(host, port)
+    if not pinned_ip:
+        raise ValueError("URL must resolve to a public HTTP/HTTPS address")
+    opener = _pinned_opener(host, pinned_ip)
     req = urllib.request.Request(url, headers={"User-Agent": "DocketHall-Codification/1.0"})
     with opener.open(req, timeout=timeout) as resp:
         final_url = resp.geturl() or url
@@ -1743,6 +1793,8 @@ async def discover_code_pdf_urls(
     body: DiscoverUrlsIn,
     _: dict = Depends(require_permission("codification.manage")),
 ):
+    from .auth import require_not_demo_mode
+    require_not_demo_mode("External URL discovery")
     if not (body.page_url or "").strip() and not (body.urls_text or "").strip():
         raise HTTPException(status_code=400, detail="Enter a webpage URL or paste PDF URLs")
     try:

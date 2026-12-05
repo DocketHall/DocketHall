@@ -1141,9 +1141,9 @@ _TOOL_DECLARATIONS = [
 
 _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "create_agenda": ("agendas", ("agendas.manage",)),
-    "add_agenda_item": ("agendas", ("agendas.manage", "agendas.submit")),
-    "update_agenda_item": ("agendas", ("agendas.manage", "agendas.submit")),
-    "add_agenda_item_attachment": ("agendas", ("agendas.manage", "agendas.submit")),
+    "add_agenda_item": ("agendas", ("agendas.manage",)),
+    "update_agenda_item": ("agendas", ("agendas.manage",)),
+    "add_agenda_item_attachment": ("agendas", ("agendas.manage",)),
     "create_todo": ("agendas", ("agendas.manage",)),
     "list_agendas": ("agendas", ("agendas.manage", "agendas.submit")),
     "finalize_agenda": ("agendas", ("agendas.manage",)),
@@ -1683,7 +1683,11 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
             clauses = ["1=1"]
             params_b: list = []
             if not has_permission(user, "blog.manage"):
-                clauses.append("is_published = TRUE")
+                clauses.append(
+                    "is_published = TRUE AND publish_at <= now() "
+                    "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
+                    "AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)"
+                )
             elif st == "draft":
                 clauses.append("is_published = FALSE")
             elif st == "published":
@@ -2407,13 +2411,21 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
                 tuple(f_params),
             ).fetchall()
             like_clauses_notices = " OR ".join("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)" for _ in terms)
-            notices_pub = "" if has_permission(user, "notices.manage") else " AND is_published = TRUE"
+            notices_pub = (
+                ""
+                if has_permission(user, "notices.manage")
+                else " AND is_published = TRUE AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)"
+            )
             notices = conn.execute(
                 f"SELECT title, summary, body FROM city_notices WHERE ({like_clauses_notices}){notices_pub} ORDER BY id DESC LIMIT 5",
                 tuple(p_params),
             ).fetchall()
             like_clauses_blog = " OR ".join("(title ILIKE %s OR lead_in ILIKE %s OR body ILIKE %s)" for _ in terms)
-            blog_pub = "" if has_permission(user, "blog.manage") else " AND is_published = TRUE"
+            blog_pub = (
+                ""
+                if has_permission(user, "blog.manage")
+                else " AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)"
+            )
             posts = conn.execute(
                 f"SELECT title, lead_in, body FROM blog_posts WHERE ({like_clauses_blog}){blog_pub} ORDER BY id DESC LIMIT 5",
                 tuple(p_params),
@@ -3430,13 +3442,23 @@ def _describe_proposed_action(name: str, args: dict) -> str:
     return f"Execute {name}"
 
 
-def _run_ai_command(prompt: str, history: list[dict], user: dict, page_context: dict | None = None, *, public_mode: bool = False) -> dict:
+def _run_ai_command(
+    prompt: str,
+    history: list[dict],
+    user: dict,
+    page_context: dict | None = None,
+    *,
+    public_mode: bool = False,
+    allowed_tools: set[str] | None = None,
+) -> dict:
     username = user["username"]
     api_key, model, _ = _load_gemini_config()
     if not api_key:
         raise HTTPException(status_code=400, detail="Gemini API key is not configured. Ask an administrator to add it in the AI Assistant settings.")
 
     allowed_decls = _allowed_tools_for_user(user)
+    if allowed_tools is not None:
+        allowed_decls = [d for d in allowed_decls if d.get("name") in allowed_tools]
     if not allowed_decls:
         raise HTTPException(status_code=403, detail="Your account does not have permission to use any AI Assistant tools.")
 
@@ -3553,7 +3575,9 @@ def _run_ai_command(prompt: str, history: list[dict], user: dict, page_context: 
             fname = fc.get("name", "")
             fargs = fc.get("args") or {}
             used_tools.add(fname)
-            if fname in _READ_ONLY_TOOLS:
+            if allowed_tools is not None and fname not in allowed_tools:
+                result_obj = {"ok": False, "error": f"Tool '{fname}' is not permitted in this context."}
+            elif fname in _READ_ONLY_TOOLS:
                 try:
                     result_obj, action_card = _execute_tool(fname, fargs, user)
                 except Exception as exc:
@@ -3820,7 +3844,12 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
             "search_city_code to check zoning, setbacks, lot/impervious coverage, use rules, and approval standards, "
             "and identify any compliance issues, required variances, or conditions."
         )
-    res = _run_ai_command(prompt, [], user)
+    res = _run_ai_command(
+        prompt,
+        [],
+        user,
+        allowed_tools={"get_permit_details", "search_city_code", "get_city_code_section"},
+    )
     report = (res.get("reply") or "").strip()
     if not report or report == "I couldn't find an answer or propose an action for that request.":
         raise HTTPException(status_code=502, detail="AI returned an empty evaluation. Please try again.")

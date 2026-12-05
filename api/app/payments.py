@@ -436,15 +436,23 @@ def verify_checkout_session(body: VerifySessionIn):
         raise HTTPException(status_code=400, detail="Online payments are not enabled")
     secret_key = secrets[0]
     sid = body.session_id.strip()
-    if not sid:
-        raise HTTPException(status_code=400, detail="session_id is required")
-    session = _stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid)}", secret_key)
+    if not sid or not re.fullmatch(r"cs_(test|live)_[A-Za-z0-9_]+", sid):
+        raise HTTPException(status_code=400, detail="Invalid Stripe session_id")
+    session = _stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
     paid = session.get("payment_status") == "paid"
     meta = session.get("metadata") or {}
+    current_tenant = get_current_tenant_slug() or "default"
+    meta_tenant = (meta.get("tenant_slug") or "").strip()
+    if (meta_tenant and meta_tenant != current_tenant) or (not meta_tenant and current_tenant != "default"):
+        raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
     item_type = meta.get("item_type")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
     if paid and item_type in ("permit", "reservation", "bill") and item_id > 0:
         with pool.connection() as conn:
+            if session.get("amount_total") is not None:
+                _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
+                if int(session["amount_total"]) < expected_cents:
+                    raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
             changed = _mark_item_paid(conn, item_type, item_id, sid)
         if changed:
             record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via {sid}")
