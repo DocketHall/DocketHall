@@ -1,0 +1,419 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React, { useEffect, useState } from 'react';
+import { formatDate, formatSize, formatTime12h } from '../core/api.js';
+import RichTextContent from '../core/RichTextContent.jsx';
+import ServiceIcon from '../core/ServiceIcon.jsx';
+
+function parseTimestampSeconds(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return 0;
+  if (/^\d+$/.test(s)) return Number(s);
+  const parts = s.split(':').map((p) => Number(p));
+  if (parts.some((n) => Number.isNaN(n) || n < 0)) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+function toEmbedUrl(raw, startSeconds = 0) {
+  const url = String(raw || '').trim();
+  if (!url) return null;
+  const sec = Number(startSeconds) > 0 ? Math.floor(Number(startSeconds)) : 0;
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}${sec ? `?start=${sec}&autoplay=1` : ''}`;
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}${sec ? `#t=${sec}s` : ''}`;
+  return null;
+}
+
+
+export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange }) {
+  const [activeMedia, setActiveMedia] = useState(null);
+  const [mediaStartSec, setMediaStartSec] = useState(0);
+  const [agendas, setAgendas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  const [bodyFilter, setBodyFilter] = useState('');
+  const [yearFilter, setYearFilter] = useState('');
+  const [selectedAgendaId, setSelectedAgendaId] = useState(null);
+  const [agendaDetail, setAgendaDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [commentItemId, setCommentItemId] = useState('');
+  const [commentBody, setCommentBody] = useState('');
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [commentMsg, setCommentMsg] = useState('');
+  const [commentErr, setCommentErr] = useState('');
+
+  const openAgendaDetail = useCallback(async (agendaId) => {
+    setSelectedAgendaId(agendaId);
+    setDetailLoading(true);
+    setCommentErr('');
+    setCommentMsg('');
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    try {
+      const d = await api(`/api/agendas/public/${agendaId}`);
+      setAgendaDetail(d);
+    } catch (e) {
+      setAgendaDetail(null);
+      setCommentErr(e.message || 'Unable to load agenda items and comments.');
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  const prevInitialIdRef = React.useRef(initialItemId);
+  useEffect(() => {
+    const idNum = initialItemId ? Number(initialItemId) : null;
+    if (idNum) {
+      openAgendaDetail(idNum);
+    } else if (prevInitialIdRef.current) {
+      setSelectedAgendaId(null);
+    }
+    prevInitialIdRef.current = initialItemId;
+  }, [initialItemId, openAgendaDetail]);
+
+  function jumpToTimestamp(agendaObj, tsRaw) {
+    setMediaStartSec(parseTimestampSeconds(tsRaw));
+    setActiveMedia(agendaObj);
+  }
+
+  async function submitPublicComment(e) {
+    e.preventDefault();
+    if (!me) {
+      onRequireAuth?.('Sign in to submit an online public comment.');
+      return;
+    }
+    const text = commentBody.trim();
+    if (!text || !selectedAgendaId) return;
+    setCommentSubmitting(true);
+    setCommentErr('');
+    setCommentMsg('');
+    try {
+      const created = await api(`/api/agendas/public/${selectedAgendaId}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({
+          agenda_item_id: commentItemId ? Number(commentItemId) : null,
+          body: text,
+        }),
+      });
+      setCommentBody('');
+      setCommentMsg('Your public comment has been submitted.');
+      setAgendaDetail((prev) => (prev ? {
+        ...prev,
+        public_comments: [...(prev.public_comments || []), created],
+      } : prev));
+    } catch (err) {
+      setCommentErr(err.message || 'Failed to submit comment.');
+    } finally {
+      setCommentSubmitting(false);
+    }
+  }
+
+  useEffect(() => {
+    fetch('/api/agendas/public')
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setAgendas(d.items || []))
+      .catch(() => setAgendas([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const bodyOptions = useMemo(() => {
+    const set = new Set();
+    for (const a of agendas) {
+      if (a.body) set.add(a.body);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [agendas]);
+
+  const yearOptions = useMemo(() => {
+    const set = new Set();
+    for (const a of agendas) {
+      const y = (a.meeting_date || '').slice(0, 4);
+      if (/^\d{4}$/.test(y)) set.add(y);
+    }
+    return [...set].sort((a, b) => b.localeCompare(a));
+  }, [agendas]);
+
+  const filtered = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    return agendas.filter((a) => {
+      if (bodyFilter && a.body !== bodyFilter) return false;
+      if (yearFilter && !(a.meeting_date || '').startsWith(yearFilter)) return false;
+      if (ql && !`${a.title} ${a.body || ''} ${a.meeting_date || ''}`.toLowerCase().includes(ql)) return false;
+      return true;
+    });
+  }, [agendas, q, bodyFilter, yearFilter]);
+
+  return (
+    <div className="card">
+      {!selectedAgendaId && (
+        <>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
+              <ServiceIcon id="agendas" size={20} badge />
+              <div>
+                <h2 style={{ margin: 0 }}>Meeting Agendas &amp; Minutes</h2>
+                <p className="muted" style={{ margin: '4px 0 0' }}>Finalized meeting agendas, packets, and approved minutes.</p>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} style={{ width: 'auto' }}>
+                <option value="">All Boards</option>
+                {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+              <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ width: 'auto' }}>
+                <option value="">All Years</option>
+                {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <input
+                style={{ maxWidth: 240 }}
+                placeholder="Search meetings…"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+          </div>
+          {loading ? (
+            <p className="muted">Loading agendas…</p>
+          ) : !filtered.length ? (
+            <p className="muted">No finalized agendas are currently published.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Documents</th></tr>
+              </thead>
+              <tbody>
+                {filtered.map((a) => (
+              <tr key={a.id}>
+                <td>
+                  <strong>{a.title}</strong>
+                  {a.amended_at && (
+                    <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
+                  )}
+                </td>
+                <td>{a.body || '—'}</td>
+                <td>{a.meeting_date || '—'}</td>
+                <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
+                <td>{a.item_count}</td>
+                <td>
+                  <div className="actions">
+                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary</a>
+                    <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet</a>
+                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download</a>
+                    <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
+                      {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
+                    </a>
+                    {a.media_url && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => {
+                          setMediaStartSec(0);
+                          setActiveMedia(activeMedia?.id === a.id ? null : a);
+                        }}
+                      >
+                        {a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => {
+                        if (selectedAgendaId === a.id) {
+                          setSelectedAgendaId(null);
+                          onItemChange?.('');
+                        } else {
+                          openAgendaDetail(a.id);
+                          onItemChange?.(String(a.id));
+                        }
+                      }}
+                    >
+                      {selectedAgendaId === a.id ? 'Hide Items' : 'Items & Comments'}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+          )}
+        </>
+      )}
+
+      {activeMedia && (
+        <div style={{ marginTop: '1rem', padding: '.85rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
+          <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
+            <strong>{activeMedia.title} — Meeting Recording</strong>
+            <div className="actions">
+              <a className="btn sm" href={activeMedia.media_url} target="_blank" rel="noreferrer">Open in New Tab</a>
+              <button type="button" className="btn sm" onClick={() => setActiveMedia(null)}>Close</button>
+            </div>
+          </div>
+          {activeMedia.media_type === 'audio' ? (
+            <audio controls style={{ width: '100%' }} src={activeMedia.media_url} />
+          ) : (() => {
+            const embed = toEmbedUrl(activeMedia.media_url, mediaStartSec);
+            return embed ? (
+              <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: 6 }}>
+                <iframe
+                  key={embed}
+                  title={activeMedia.title}
+                  src={embed}
+                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>
+                External recording link: <a href={activeMedia.media_url} target="_blank" rel="noreferrer">{activeMedia.media_url}</a>
+              </p>
+            );
+          })()}
+        </div>
+      )}
+
+      {selectedAgendaId && (
+        <div>
+          <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+              <button type="button" className="btn sm" onClick={() => { setSelectedAgendaId(null); onItemChange?.(''); }}>← Back to All Agendas</button>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
+                {agendaDetail && (
+                  <p className="muted" style={{ margin: '.15rem 0 0', fontSize: '.85rem' }}>
+                    {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDate(agendaDetail.meeting_date)}` : ''}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+          {detailLoading ? (
+            <p className="muted">Loading agenda items…</p>
+          ) : !agendaDetail ? (
+            <p className="muted">{commentErr || 'Unable to load agenda.'}</p>
+          ) : (
+            <div style={{ display: 'grid', gap: '1rem' }}>
+              <div>
+                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Agenda Items</h3>
+                {!(agendaDetail.items || []).length ? (
+                  <p className="muted" style={{ margin: 0 }}>No agenda items listed.</p>
+                ) : (
+                  <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '.45rem' }}>
+                    {(agendaDetail.items || []).map((it) => (
+                      <li key={it.id}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+                          <div>
+                            {it.section && <span className="badge" style={{ marginRight: '.4rem' }}>{it.section}</span>}
+                            <strong>{it.title}</strong>
+                            {it.description && <div className="muted" style={{ fontSize: '.86rem' }}>{it.description}</div>}
+                          </div>
+                          {it.video_timestamp && agendaDetail.media_url && (
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={() => jumpToTimestamp(agendaDetail, it.video_timestamp)}
+                              title={`Jump video to ${it.video_timestamp}`}
+                            >
+                              ▶ {it.video_timestamp}
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
+                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>
+                  Online Public Comments ({(agendaDetail.public_comments || []).length})
+                </h3>
+                {!(agendaDetail.public_comments || []).length ? (
+                  <p className="muted" style={{ margin: '0 0 .75rem' }}>No public comments submitted yet.</p>
+                ) : (
+                  <div style={{ display: 'grid', gap: '.5rem', marginBottom: '.85rem' }}>
+                    {(agendaDetail.public_comments || []).map((c) => (
+                      <div key={c.id} style={{ padding: '.6rem .75rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc' }}>
+                        <div className="between" style={{ fontSize: '.82rem', marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
+                          <strong>{c.author_name || 'Resident'}</strong>
+                          <span className="muted">
+                            {c.item_title ? `Re: ${c.item_title} · ` : ''}
+                            {formatDate(c.created_at)}
+                          </span>
+                        </div>
+                        <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {!me ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+                    <span className="muted" style={{ fontSize: '.9rem' }}>Sign in as a verified resident to submit an online public comment.</span>
+                    <button
+                      type="button"
+                      className="btn sm primary"
+                      onClick={() => onRequireAuth?.('Sign in to submit an online public comment.')}
+                    >
+                      Sign In to Comment
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={submitPublicComment} style={{ display: 'grid', gap: '.5rem' }}>
+                    <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <label htmlFor="public-comment-item" className="muted" style={{ fontSize: '.86rem' }}>Agenda Item:</label>
+                      <select
+                        id="public-comment-item"
+                        value={commentItemId}
+                        onChange={(e) => setCommentItemId(e.target.value)}
+                        style={{ width: 'auto', maxWidth: '100%' }}
+                      >
+                        <option value="">General Meeting Comment</option>
+                        {(agendaDetail.items || []).map((it) => (
+                          <option key={it.id} value={it.id}>{it.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <textarea
+                      rows={3}
+                      placeholder="Write your public comment for the record…"
+                      value={commentBody}
+                      onChange={(e) => setCommentBody(e.target.value)}
+                      required
+                    />
+                    {commentErr && <div style={{ color: '#b91c1c', fontSize: '.86rem' }}>{commentErr}</div>}
+                    {commentMsg && <div style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
+                    <div>
+                      <button type="submit" className="btn sm primary" disabled={commentSubmitting || !commentBody.trim()}>
+                        {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+

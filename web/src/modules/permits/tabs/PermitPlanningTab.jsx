@@ -1,0 +1,253 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useEffect, useState } from 'react';
+import { api } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
+
+function buildPlanForm(permit) {
+  return {
+    complete_date: permit.planning_data?.complete_date || '',
+    extended_60_days: Boolean(permit.planning_data?.extended_60_days),
+    extension_notice_date: permit.planning_data?.extension_notice_date || '',
+    zoning_district: permit.planning_data?.zoning_district || '',
+    neighbor_notice_sent_date: permit.planning_data?.neighbor_notice_sent_date || '',
+    planning_commission_date: permit.planning_data?.planning_commission_date || '',
+    public_hearing_date: permit.planning_data?.public_hearing_date || '',
+    council_hearing_date: permit.planning_data?.council_hearing_date || '',
+    conditions_of_approval: permit.planning_data?.conditions_of_approval || '',
+    abutting_owners: Array.isArray(permit.planning_data?.abutting_owners) ? permit.planning_data.abutting_owners : [],
+  };
+}
+
+export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
+  const [planForm, setPlanForm] = useState(() => buildPlanForm(permit));
+  const [newAbutting, setNewAbutting] = useState({ name: '', address: '', parcel_id: '' });
+  const [busy, setBusy] = useState(false);
+  const showToast = useToast();
+
+  useEffect(() => {
+    setPlanForm(buildPlanForm(permit));
+  }, [permit]);
+
+  const sc = permit.statutory_clock || {};
+  const badgeBg = sc.urgency === 'overdue' ? '#fef2f2' : (sc.urgency === 'warning' ? '#fffbeb' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? '#f0fdf4' : '#f8fafc'));
+  const badgeBorder = sc.urgency === 'overdue' ? '#fca5a5' : (sc.urgency === 'warning' ? '#fcd34d' : '#cbd5e1');
+
+  return (
+    <div className="card">
+      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <h2 style={{ margin: 0 }}>Planning &amp; Zoning Case Tracking</h2>
+        {isManager && (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const updated = await api(`/api/permits/${permit.id}/push-to-agenda`, { method: 'POST' });
+                onUpdated(updated);
+                showToast('Hearing item added to Agenda Backlog', 'ok');
+              } catch (err) {
+                showToast(err.message, 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {permit.planning_data?.agenda_backlog_id
+              ? `In Agenda Backlog (#${permit.planning_data.agenda_backlog_id}) — Push Again`
+              : 'Send Hearing to Agenda Backlog'}
+          </button>
+        )}
+      </div>
+
+      <div style={{ padding: '.75rem 1rem', borderRadius: 8, border: `1px solid ${badgeBorder}`, background: badgeBg, marginBottom: '1rem' }}>
+        <strong>Statutory Review Clock: </strong>
+        {!sc.started ? (
+          <span className="muted">
+            {isManager
+              ? 'Not started — set the Application Complete Date below to start the 60-day statutory review clock.'
+              : 'Not started — city staff will start the 60-day statutory review clock once the application is marked complete.'}
+          </span>
+        ) : (
+          <span>
+            <strong>{sc.statutory_days}-Day Rule</strong> · Due <strong>{sc.deadline_date}</strong> ·{' '}
+            {sc.urgency === 'completed'
+              ? 'Decision Completed'
+              : sc.days_remaining < 0
+                ? <span style={{ color: '#b91c1c', fontWeight: 700 }}>OVERDUE by {Math.abs(sc.days_remaining)} day(s)</span>
+                : `${sc.days_remaining} day(s) remaining`}
+          </span>
+        )}
+      </div>
+
+      {isManager ? (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            try {
+              const updated = await api(`/api/permits/${permit.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  planning_data: {
+                    ...planForm,
+                    agenda_backlog_id: permit.planning_data?.agenda_backlog_id || undefined,
+                  },
+                }),
+              });
+              onUpdated(updated);
+              showToast('Planning & Zoning details saved', 'ok');
+            } catch (err) {
+              showToast(err.message, 'error');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div className="row" style={{ marginBottom: '.75rem' }}>
+            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <label>Application Complete Date (Starts 60-Day Clock)</label>
+              <input type="date" value={planForm.complete_date} onChange={(e) => setPlanForm((f) => ({ ...f, complete_date: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <label>Zoning District</label>
+              <input placeholder="e.g. R-1 Shoreland Residential" value={planForm.zoning_district} onChange={(e) => setPlanForm((f) => ({ ...f, zoning_district: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <label>Abutting Neighbor Notice Sent</label>
+              <input type="date" value={planForm.neighbor_notice_sent_date} onChange={(e) => setPlanForm((f) => ({ ...f, neighbor_notice_sent_date: e.target.value }))} />
+            </div>
+          </div>
+
+          <div className="row" style={{ marginBottom: '.75rem' }}>
+            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <label>Planning Commission Date</label>
+              <input type="date" value={planForm.planning_commission_date} onChange={(e) => setPlanForm((f) => ({ ...f, planning_commission_date: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <label>Public Hearing Date</label>
+              <input type="date" value={planForm.public_hearing_date} onChange={(e) => setPlanForm((f) => ({ ...f, public_hearing_date: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <label>City Council Action Date</label>
+              <input type="date" value={planForm.council_hearing_date} onChange={(e) => setPlanForm((f) => ({ ...f, council_hearing_date: e.target.value }))} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '.75rem' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+              <input
+                type="checkbox"
+                style={{ width: 'auto', flexShrink: 0 }}
+                checked={planForm.extended_60_days}
+                onChange={(e) => setPlanForm((f) => ({ ...f, extended_60_days: e.target.checked }))}
+              />
+              <span>60-Day Statutory Extension Notice Sent (120-Day Total)</span>
+            </label>
+            {planForm.extended_60_days && (
+              <div className="field" style={{ width: 170 }}>
+                <label>Extension Notice Date</label>
+                <input type="date" value={planForm.extension_notice_date} onChange={(e) => setPlanForm((f) => ({ ...f, extension_notice_date: e.target.value }))} />
+              </div>
+            )}
+          </div>
+
+          <div className="field" style={{ marginBottom: '.75rem' }}>
+            <label>Conditions of Approval / Findings</label>
+            <textarea
+              rows={3}
+              placeholder="Record conditions attached to Variance, CUP, or Site Plan approval..."
+              value={planForm.conditions_of_approval}
+              onChange={(e) => setPlanForm((f) => ({ ...f, conditions_of_approval: e.target.value }))}
+            />
+          </div>
+
+          <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', marginBottom: '.85rem', background: '#f8fafc' }}>
+            <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.4rem' }}>
+              <strong style={{ fontSize: '.9rem' }}>Abutting Property Owners ({(planForm.abutting_owners || []).length})</strong>
+              {(permit.planning_data?.abutting_owners || []).length > 0 && (
+                <a className="btn sm" href={`/api/permits/${permit.id}/neighbor-notices-pdf`} target="_blank" rel="noreferrer">
+                  Download Neighbor Notice Letters PDF
+                </a>
+              )}
+            </div>
+            {(planForm.abutting_owners || []).length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '.3rem', marginBottom: '.5rem' }}>
+                {planForm.abutting_owners.map((ow, idx) => (
+                  <div key={idx} className="between" style={{ fontSize: '.84rem', background: '#fff', padding: '.3rem .55rem', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                    <span><strong>{ow.name || 'Owner'}</strong> · {ow.address} {ow.parcel_id ? `(${ow.parcel_id})` : ''}</span>
+                    <button
+                      type="button"
+                      className="btn sm danger"
+                      onClick={() => setPlanForm((f) => ({ ...f, abutting_owners: f.abutting_owners.filter((_, j) => j !== idx) }))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="row" style={{ gap: '.4rem', alignItems: 'flex-end' }}>
+              <div className="field" style={{ flex: 1, minWidth: 130 }}>
+                <label>Owner Name</label>
+                <input placeholder="Neighbor name" value={newAbutting.name} onChange={(e) => setNewAbutting((a) => ({ ...a, name: e.target.value }))} />
+              </div>
+              <div className="field" style={{ flex: 2, minWidth: 160 }}>
+                <label>Mailing Address</label>
+                <input placeholder="Street, City, State ZIP" value={newAbutting.address} onChange={(e) => setNewAbutting((a) => ({ ...a, address: e.target.value }))} />
+              </div>
+              <div className="field" style={{ flex: 1, minWidth: 110 }}>
+                <label>Parcel ID</label>
+                <input placeholder="Optional" value={newAbutting.parcel_id} onChange={(e) => setNewAbutting((a) => ({ ...a, parcel_id: e.target.value }))} />
+              </div>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  if (!newAbutting.name.trim() && !newAbutting.address.trim()) return;
+                  setPlanForm((f) => ({ ...f, abutting_owners: [...(f.abutting_owners || []), { ...newAbutting }] }));
+                  setNewAbutting({ name: '', address: '', parcel_id: '' });
+                }}
+              >
+                + Add Neighbor
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" className="btn primary" disabled={busy}>Save Planning &amp; Zoning</button>
+        </form>
+      ) : (
+        <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
+          <div><strong>Zoning District:</strong> {planForm.zoning_district || '—'}</div>
+          <div><strong>Application Complete Date:</strong> {planForm.complete_date || '—'}</div>
+          <div><strong>Planning Commission Date:</strong> {planForm.planning_commission_date || '—'}</div>
+          <div><strong>Public Hearing Date:</strong> {planForm.public_hearing_date || '—'}</div>
+          <div><strong>City Council Date:</strong> {planForm.council_hearing_date || '—'}</div>
+          {planForm.conditions_of_approval && (
+            <div style={{ marginTop: '.5rem' }}>
+              <strong>Conditions of Approval:</strong>
+              <p className="muted" style={{ margin: '.25rem 0 0' }}>{planForm.conditions_of_approval}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

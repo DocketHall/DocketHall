@@ -13,17 +13,20 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """City Permitting package."""
+from fastapi import APIRouter
+
+from .compliance import router as compliance_router, run_daily_compliance_digest
+from .fees_and_renewals import router as fees_router, run_recurring_renewals
+from .helpers import _sync_permit_fee_totals
 from .models import *  # noqa: F401,F403
-from .routes import (
-    _sync_permit_fee_totals,
-    build_external_payment_url,
-    router,
-    run_daily_compliance_digest,
-    run_recurring_renewals,
-)
+from .routes import build_external_payment_url, router as core_router
 from .schema import INSPECTION_RESULTS, PAYMENT_STATUSES, PERMIT_STATUSES, WORKFLOW_STATUSES, bootstrap
+
+router = APIRouter()
+router.include_router(core_router, prefix="/api/permits", tags=["permits"])
+router.include_router(fees_router, prefix="/api/permits", tags=["permits"])
+router.include_router(compliance_router, prefix="/api/permits", tags=["permits"])
 
 __all__ = [
     "INSPECTION_RESULTS",

@@ -1,0 +1,465 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatTime12h } from '../core/api.js';
+import ServiceIcon from '../core/ServiceIcon.jsx';
+
+export default function CalendarPublicTab({ features = {} }) {
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [data, setData] = useState({ facilities: [], items: [], booked_slots: [] });
+  const [loading, setLoading] = useState(true);
+  const [facId, setFacId] = useState('');
+  const [evDate, setEvDate] = useState('');
+  const [rentalMode, setRentalMode] = useState('full_day');
+  const [startTime, setStartTime] = useState('09:00');
+  const [endTime, setEndTime] = useState('11:00');
+  const [evTitle, setEvTitle] = useState('');
+  const [reqName, setReqName] = useState('');
+  const [reqEmail, setReqEmail] = useState('');
+  const [reqPhone, setReqPhone] = useState('');
+  const [reqNotes, setReqNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState({ text: '', isError: false });
+  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [lastReservation, setLastReservation] = useState(null);
+  const [resLookupNum, setResLookupNum] = useState('');
+  const [resLookupRes, setResLookupRes] = useState(null);
+  const [resLookupErr, setResLookupErr] = useState('');
+
+  useEffect(() => {
+    fetch('/api/payments/config')
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => setPaymentsEnabled(Boolean(d?.enabled)))
+      .catch(() => {});
+    const params = new URLSearchParams(window.location.search);
+    const sid = params.get('session_id');
+    if (params.get('payment') === 'success' && sid) {
+      fetch('/api/payments/verify-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sid }),
+      })
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((res) => {
+          if (res?.paid) setMsg({ text: 'Payment received! Thank you.', isError: false });
+          window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/calendar/public?month=${encodeURIComponent(month)}`)
+      .then((r) => (r.ok ? r.json() : { facilities: [], items: [], booked_slots: [] }))
+      .then((d) => {
+        setData(d);
+        const facs = d.facilities || [];
+        if (facs.length) {
+          setFacId((prev) => (prev && facs.some((f) => String(f.id) === String(prev)) ? prev : String(facs[0].id)));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [month]);
+
+  function shiftMonth(delta) {
+    const [y, m] = month.split('-').map(Number);
+    const dt = new Date(y, m - 1 + delta, 1);
+    setMonth(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`);
+  }
+
+  const [yr, mo] = month.split('-').map(Number);
+  const firstDow = new Date(yr, mo - 1, 1).getDay();
+  const daysInMonth = new Date(yr, mo, 0).getDate();
+  const monthLabel = new Date(yr, mo - 1, 1).toLocaleString(undefined, { month: 'long', year: 'numeric' });
+  const itemsByDay = useMemo(() => {
+    const m = {};
+    for (const it of data.items || []) {
+      if (!m[it.event_date]) m[it.event_date] = [];
+      m[it.event_date].push(it);
+    }
+    return m;
+  }, [data.items]);
+
+  const selectedFac = (data.facilities || []).find((f) => String(f.id) === String(facId)) || null;
+  const hasHourly = Boolean((selectedFac?.hourly_fee || '').trim());
+  const effectiveMode = hasHourly ? rentalMode : 'full_day';
+
+  const daySlots = (data.booked_slots || []).filter(
+    (b) => evDate && facId && String(b.facility_id) === String(facId) && b.event_date === evDate,
+  );
+  const dateBooked = Boolean(
+    daySlots.some((b) => {
+      if ((b.rental_mode || 'full_day') === 'full_day' || effectiveMode === 'full_day') return true;
+      if (!startTime || !endTime || !b.start_time || !b.end_time) return false;
+      return startTime < b.end_time && endTime > b.start_time;
+    }),
+  );
+
+  async function handleReserve(e) {
+    e.preventDefault();
+    setMsg({ text: '', isError: false });
+    setBusy(true);
+    try {
+      const r = await fetch('/api/calendar/reservations/public', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          facility_id: Number(facId),
+          event_date: evDate,
+          rental_mode: effectiveMode,
+          start_time: effectiveMode === 'hourly' ? startTime : '',
+          end_time: effectiveMode === 'hourly' ? endTime : '',
+          event_title: evTitle.trim(),
+          requester_name: reqName.trim(),
+          requester_email: reqEmail.trim(),
+          requester_phone: reqPhone.trim(),
+          notes: reqNotes.trim(),
+        }),
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(res.detail || 'Reservation request failed');
+      setMsg({
+        text: `Request ${res.reservation_number} submitted for ${res.facility_name} on ${res.event_date}. Staff will confirm shortly.`,
+        isError: false,
+      });
+      setLastReservation(res);
+      setEvTitle('');
+      setReqNotes('');
+    } catch (err) {
+      setMsg({ text: err.message, isError: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div className="card">
+        <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
+            <ServiceIcon id="calendar" size={20} badge />
+            <div>
+              <h2 style={{ margin: 0 }}>City Calendar &amp; Hall Rentals</h2>
+              <p className="muted" style={{ margin: '4px 0 0' }}>
+                Public meetings, community events, and facility availability.
+              </p>
+            </div>
+          </div>
+          <div className="actions">
+            <button type="button" className="btn sm" onClick={() => shiftMonth(-1)}>&larr; Prev</button>
+            <strong style={{ minWidth: 140, textAlign: 'center' }}>{monthLabel}</strong>
+            <button type="button" className="btn sm" onClick={() => shiftMonth(1)}>Next &rarr;</button>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="muted">Loading calendar…</p>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <div key={d} style={{ fontSize: '.78rem', fontWeight: 700, color: '#64748b', textAlign: 'center', paddingBottom: 4 }}>
+                {d}
+              </div>
+            ))}
+            {Array.from({ length: firstDow }).map((_, i) => (
+              <div key={`pad-${i}`} style={{ minHeight: 74, background: '#f8fafc', borderRadius: 4 }} />
+            ))}
+            {Array.from({ length: daysInMonth }).map((_, idx) => {
+              const dayNum = idx + 1;
+              const iso = `${month}-${String(dayNum).padStart(2, '0')}`;
+              const dayItems = itemsByDay[iso] || [];
+              return (
+                <div
+                  key={iso}
+                  onClick={() => setEvDate(iso)}
+                  style={{
+                    minHeight: 74,
+                    border: evDate === iso ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                    borderRadius: 4,
+                    padding: 4,
+                    background: '#fff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 3,
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label={`${dayNum} — ${iso}${dayItems.length ? `, ${dayItems.length} event(s)` : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEvDate(iso);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      margin: 0,
+                      width: 'auto',
+                      textAlign: 'left',
+                      fontSize: '.78rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {dayNum}
+                  </button>
+                  {dayItems.map((it) => (
+                    <div
+                      key={it.uid}
+                      title={`${it.category}: ${it.title}${it.start_time ? ` (${it.start_time})` : ''}`}
+                      style={{
+                        fontSize: '.72rem',
+                        lineHeight: 1.25,
+                        padding: '2px 4px',
+                        borderRadius: 3,
+                        background:
+                          it.kind === 'meeting'
+                            ? '#eff6ff'
+                            : it.kind === 'reservation'
+                              ? '#fef2f2'
+                              : '#ecfdf5',
+                        color:
+                          it.kind === 'meeting'
+                            ? '#1d4ed8'
+                            : it.kind === 'reservation'
+                              ? '#991b1b'
+                              : '#065f46',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {it.title}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {(data.items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
+          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+            <strong style={{ fontSize: '.92rem', display: 'block', marginBottom: '.45rem' }}>
+              Meetings &amp; City Events This Month
+            </strong>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+              {(data.items || [])
+                .filter((it) => it.kind === 'meeting' || it.kind === 'event')
+                .map((it) => {
+                  const rawId = String(it.uid || '').split('-')[1];
+                  return (
+                    <div key={it.uid} className="between" style={{ fontSize: '.86rem', padding: '.3rem .5rem', background: '#f8fafc', borderRadius: 6, gap: '.5rem' }}>
+                      <div>
+                        <strong>{it.event_date}</strong>
+                        {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
+                      </div>
+                      {rawId && (
+                        <a
+                          className="btn sm"
+                          href={`/api/calendar/public/ics?kind=${encodeURIComponent(it.kind)}&item_id=${encodeURIComponent(rawId)}`}
+                        >
+                          + Add to Calendar (.ics)
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {features.reservations !== false && (data.facilities || []).length > 0 && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Reserve a City Facility</h3>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Click a date on the calendar above or choose a date below to request a reservation.
+          </p>
+          <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem', maxWidth: 680 }}>
+            <div className="row">
+              <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                <label htmlFor="res-facility">Facility *</label>
+                <select id="res-facility" value={facId} onChange={(e) => setFacId(e.target.value)}>
+                  {data.facilities.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} ({f.daily_fee}/day{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                <label htmlFor="res-date">Event Date *</label>
+                <input id="res-date" type="date" required value={evDate} onChange={(e) => setEvDate(e.target.value)} />
+              </div>
+              {hasHourly && (
+                <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                  <label htmlFor="res-mode">Rental Type</label>
+                  <select id="res-mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
+                    <option value="full_day">Full Day / 24hrs ({selectedFac.daily_fee})</option>
+                    <option value="hourly">Hourly ({selectedFac.hourly_fee}/hr)</option>
+                  </select>
+                </div>
+              )}
+            </div>
+            {effectiveMode === 'hourly' && (
+              <div className="row">
+                <div className="field" style={{ minWidth: 150 }}>
+                  <label htmlFor="res-start">Start Time *</label>
+                  <input id="res-start" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+                </div>
+                <div className="field" style={{ minWidth: 150 }}>
+                  <label htmlFor="res-end">End Time *</label>
+                  <input id="res-end" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+                </div>
+              </div>
+            )}
+            {selectedFac && (selectedFac.description || selectedFac.rules || selectedFac.capacity || selectedFac.hourly_fee || selectedFac.deposit_amount) && (
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.6rem .75rem', fontSize: '.86rem' }}>
+                <div>
+                  <strong>{selectedFac.name}</strong> — {selectedFac.daily_fee}/24hrs
+                  {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
+                  {selectedFac.deposit_amount ? ` + ${selectedFac.deposit_amount} deposit` : ''}
+                  {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
+                </div>
+                {selectedFac.description && <div className="muted">{selectedFac.description}</div>}
+                {selectedFac.rules && <div className="muted" style={{ marginTop: 2 }}>Rules: {selectedFac.rules}</div>}
+              </div>
+            )}
+            {dateBooked && (
+              <div className="error-msg" role="alert">
+                {selectedFac?.name || 'This facility'} is already reserved on {evDate}. Please choose another date.
+              </div>
+            )}
+            <div className="row">
+              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                <label htmlFor="res-name">Your Name *</label>
+                <input id="res-name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
+              </div>
+              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                <label htmlFor="res-email">Email</label>
+                <input id="res-email" type="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
+              </div>
+              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                <label htmlFor="res-phone">Phone</label>
+                <input id="res-phone" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
+              </div>
+            </div>
+            <div className="row">
+              <div className="field" style={{ flex: 1, minWidth: 200 }}>
+                <label htmlFor="res-title">Event Type / Title (optional)</label>
+                <input id="res-title" placeholder="e.g. Family Reunion, Birthday Party" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} />
+              </div>
+              <div className="field" style={{ flex: 1, minWidth: 220 }}>
+                <label htmlFor="res-notes">Notes (optional)</label>
+                <input id="res-notes" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} />
+              </div>
+            </div>
+            <div className="actions">
+              <button type="submit" className="btn primary" disabled={busy || dateBooked}>
+                {busy ? 'Submitting…' : 'Submit Reservation Request'}
+              </button>
+            </div>
+            {msg.text && (
+              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">
+                {msg.text}
+              </div>
+            )}
+            {paymentsEnabled && lastReservation && /\d/.test(lastReservation.fee_amount || '') && (
+              <div style={{ marginTop: '.4rem' }}>
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const r = await fetch('/api/payments/checkout', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ item_type: 'reservation', item_id: lastReservation.id }),
+                      });
+                      const data = await r.json().catch(() => ({}));
+                      if (!r.ok) throw new Error(data.detail || 'Could not start checkout');
+                      if (data.checkout_url) window.location.href = data.checkout_url;
+                    } catch (err) {
+                      setMsg({ text: err.message, isError: true });
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Pay Rental Fee Online ({lastReservation.fee_amount})
+                </button>
+              </div>
+            )}
+          </form>
+
+          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
+            <strong style={{ fontSize: '.92rem', display: 'block', marginBottom: '.4rem' }}>Check Existing Reservation Status</strong>
+            <form
+              className="row"
+              style={{ gap: '.5rem' }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setResLookupErr('');
+                setResLookupRes(null);
+                try {
+                  const r = await fetch(`/api/calendar/reservations/public-lookup?reservation_number=${encodeURIComponent(resLookupNum.trim())}`);
+                  const d = await r.json().catch(() => ({}));
+                  if (!r.ok) throw new Error(d.detail || 'Reservation not found');
+                  setResLookupRes(d);
+                } catch (ex) {
+                  setResLookupErr(ex.message || 'Not found');
+                }
+              }}
+            >
+              <input
+                placeholder="Enter Reservation # (e.g. RES-2026-0001)"
+                value={resLookupNum}
+                onChange={(e) => setResLookupNum(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <button type="submit" className="btn sm">Check Status</button>
+            </form>
+            {resLookupErr && <div className="error-msg" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
+            {resLookupRes && (
+              <div style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
+                <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {resLookupRes.event_date}{' '}
+                <span className="badge draft">{resLookupRes.status}</span>{' '}
+                <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
+                {resLookupRes.staff_notes && <div className="muted" style={{ marginTop: '.25rem' }}>Staff note: {resLookupRes.staff_notes}</div>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+

@@ -15,21 +15,29 @@
 
 """Staff agenda management and supporting document object storage."""
 """Agendas package."""
-from .models import *  # noqa: F401,F403
-from .routes import (
+from fastapi import APIRouter
+
+from .backlog import router as backlog_router
+from .helpers import (
     DEFAULT_THEME_COLORS,
     _validate_media,
-    create_text_document,
-    delete_preferences_logo,
     get_council_or_staff_user,
+    get_staff_user,
+)
+from .models import *  # noqa: F401,F403
+from .preferences import (
+    delete_preferences_logo,
     get_preferences_branding,
     get_preferences_logo,
-    get_staff_user,
-    router,
-    run_scheduled_publishing,
+    router as preferences_router,
     update_general_preferences,
     update_home_text,
     upload_preferences_logo,
+)
+from .routes import (
+    create_text_document,
+    router as core_router,
+    run_scheduled_publishing,
 )
 from .schema import (
     CopySource,
@@ -38,3 +46,8 @@ from .schema import (
     _storage,
     bootstrap,
 )
+
+router = APIRouter()
+router.include_router(preferences_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
