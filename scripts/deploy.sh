@@ -97,7 +97,11 @@ fi
 
 # 4. Deploy
 echo "==> Deploying stack '$STACK_NAME'"
-docker stack deploy --detach=true -c docker-stack.yml "$STACK_NAME"
+DEPLOY_FLAGS=()
+if docker stack deploy --help 2>&1 | grep -q -- '--detach'; then
+  DEPLOY_FLAGS+=(--detach=true)
+fi
+docker stack deploy "${DEPLOY_FLAGS[@]}" -c docker-stack.yml "$STACK_NAME"
 
 # Force services onto freshly built/pulled images
 UPDATE_SVCS="api web"
