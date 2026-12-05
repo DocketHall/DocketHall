@@ -4,6 +4,12 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
+echo "==> [pre-commit] Running fast static & schema checks..."
+python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py
+if command -v ruff >/dev/null 2>&1; then
+  ruff check api/app tests/
+fi
+
 echo "==> [pre-commit] Running frontend tests & production build..."
 (cd web && npm test && npm run build)
 

@@ -1,0 +1,670 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
+"""Shared helpers for the permits package."""
+from datetime import date, datetime, timedelta, timezone
+import csv
+import hashlib
+import io
+import json
+import logging
+import os
+import re
+from typing import Any, Literal
+import uuid
+from xml.sax.saxutils import escape as _xml_escape
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..audit import record_audit
+from ..auth import has_permission, require_permission
+from ..csv_utils import safe_csv_writer
+from ..db import pool
+from ..integrations import send_direct_email, send_notification_email
+from ..registry import require_public_card_enabled
+from ..tenancy import tenant_object_key
+from .models import *  # noqa: F401,F403
+from .models import (
+    _clean_checklist,
+    _clean_custom_data,
+    _clean_custom_fields,
+    _clean_required_fields,
+    _default_checklist_for,
+    _validate_custom_data,
+)
+from .schema import (
+    INSPECTION_RESULTS,
+    PAYMENT_STATUSES,
+    PERMIT_STATUSES,
+    WORKFLOW_STATUSES,
+    _DEFAULT_PORTAL_SETTINGS,
+)
+
+MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+logger = logging.getLogger(__name__)
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+# ------------------------------------------------------------------ helpers
+def _load_settings(conn) -> dict:
+    row = conn.execute(
+        "SELECT general_instructions, required_documents_note, fee_schedule_url, "
+        "       fee_schedule_label, payment_instructions, payment_url "
+        "FROM permit_portal_settings WHERE id = 1"
+    ).fetchone()
+    if not row:
+        return dict(_DEFAULT_PORTAL_SETTINGS)
+    return {
+        "general_instructions": row[0],
+        "required_documents_note": row[1],
+        "fee_schedule_url": row[2],
+        "fee_schedule_label": row[3],
+        "payment_instructions": row[4],
+        "payment_url": row[5],
+    }
+
+
+def _load_catalog(conn, active_only: bool) -> dict:
+    where = "WHERE is_active = TRUE" if active_only else ""
+    t_rows = conn.execute(
+        f"SELECT id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields "
+        f"FROM permit_types {where} ORDER BY sort_order ASC, name ASC"
+    ).fetchall()
+    u_rows = conn.execute(
+        f"SELECT id, permit_type_id, name, description, fee_amount, "
+        f"       requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code "
+        f"FROM permit_uses {where} ORDER BY sort_order ASC, name ASC"
+    ).fetchall()
+    types = [
+        {
+            "id": r[0],
+            "name": r[1],
+            "description": r[2],
+            "sort_order": r[3],
+            "is_active": bool(r[4]),
+            "kind": r[5] or "construction",
+            "expiration_rule": r[6] or "none",
+            "required_fields": list(r[7]) if isinstance(r[7], list) else ["property_address"],
+            "custom_fields": list(r[8]) if isinstance(r[8], list) else [],
+        }
+        for r in t_rows
+    ]
+    uses = [
+        {
+            "id": r[0],
+            "permit_type_id": r[1],
+            "name": r[2],
+            "description": r[3],
+            "fee_amount": r[4],
+            "requires_plans": bool(r[5]),
+            "requires_coi": bool(r[6]),
+            "requires_survey": bool(r[7]),
+            "sort_order": r[8],
+            "is_active": bool(r[9]),
+            "gl_account_code": r[10] or "",
+        }
+        for r in u_rows
+    ]
+    return {"settings": _load_settings(conn), "types": types, "uses": uses}
+
+
+_SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
+
+
+def _hydrate_links(conn, ids: list[int]) -> dict[int, list[dict]]:
+    link_rows = conn.execute(
+        "SELECT l.id, l.source_permit_id, l.target_permit_id, l.link_type, l.notes, "
+        "       sp.permit_number, sp.permit_type_name, sp.permit_use_name, sp.status, sp.property_address, sp.project_name, "
+        "       tp.permit_number, tp.permit_type_name, tp.permit_use_name, tp.status, tp.property_address, tp.project_name "
+        "FROM permit_links l "
+        "JOIN permits sp ON sp.id = l.source_permit_id "
+        "JOIN permits tp ON tp.id = l.target_permit_id "
+        "WHERE l.source_permit_id = ANY(%s) OR l.target_permit_id = ANY(%s) "
+        "ORDER BY l.id ASC",
+        (ids, ids),
+    ).fetchall()
+    links_by_permit: dict[int, list[dict]] = {}
+    id_set = set(ids)
+    for lr in link_rows:
+        lid, src_id, tgt_id, ltype, notes = lr[0], lr[1], lr[2], lr[3], lr[4]
+        if src_id in id_set:
+            links_by_permit.setdefault(src_id, []).append({
+                "link_id": lid,
+                "permit_id": tgt_id,
+                "permit_number": lr[11],
+                "permit_type_name": lr[12],
+                "permit_use_name": lr[13],
+                "status": lr[14],
+                "property_address": lr[15],
+                "project_name": lr[16],
+                "direction": "enables" if ltype == "enables" else "related",
+                "link_type": ltype,
+                "notes": notes,
+            })
+        if tgt_id in id_set:
+            links_by_permit.setdefault(tgt_id, []).append({
+                "link_id": lid,
+                "permit_id": src_id,
+                "permit_number": lr[5],
+                "permit_type_name": lr[6],
+                "permit_use_name": lr[7],
+                "status": lr[8],
+                "property_address": lr[9],
+                "project_name": lr[10],
+                "direction": "prerequisite" if ltype == "enables" else "related",
+                "link_type": ltype,
+                "notes": notes,
+            })
+    return links_by_permit
+
+
+def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:
+    if not rows:
+        return []
+    ids = [r[0] for r in rows]
+    doc_rows = conn.execute(
+        "SELECT id, permit_id, doc_category, title, filename, content_type, "
+        "       size_bytes, uploaded_by, created_at, inspection_id, revision_round, is_superseded "
+        "FROM permit_documents WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        (ids,),
+    ).fetchall()
+    docs_by_permit: dict[int, list[dict]] = {}
+    for d in doc_rows:
+        docs_by_permit.setdefault(d[1], []).append({
+            "id": d[0],
+            "permit_id": d[1],
+            "doc_category": d[2],
+            "title": d[3],
+            "filename": d[4],
+            "content_type": d[5],
+            "size_bytes": d[6],
+            "uploaded_by": d[7],
+            "created_at": d[8].isoformat() if d[8] else None,
+            "inspection_id": d[9],
+            "revision_round": d[10] if d[10] is not None else 1,
+            "is_superseded": bool(d[11]),
+        })
+
+    wf_rows = conn.execute(
+        "SELECT id, permit_id, step_name, department, assigned_to, status, notes, completed_at, created_at "
+        "FROM permit_workflow_steps WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        (ids,),
+    ).fetchall()
+    wf_by_permit: dict[int, list[dict]] = {}
+    for w in wf_rows:
+        wf_by_permit.setdefault(w[1], []).append({
+            "id": w[0],
+            "permit_id": w[1],
+            "step_name": w[2],
+            "department": w[3],
+            "assigned_to": w[4],
+            "status": w[5],
+            "notes": w[6],
+            "completed_at": w[7].isoformat() if w[7] else None,
+            "created_at": w[8].isoformat() if w[8] else None,
+        })
+
+    insp_rows = conn.execute(
+        "SELECT id, permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, signature_data, signed_by, completed_at, created_at "
+        "FROM permit_inspections WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        (ids,),
+    ).fetchall()
+    insp_by_permit: dict[int, list[dict]] = {}
+    for ins in insp_rows:
+        insp_by_permit.setdefault(ins[1], []).append({
+            "id": ins[0],
+            "permit_id": ins[1],
+            "inspection_type": ins[2],
+            "scheduled_date": ins[3],
+            "requested_window": ins[4] or "",
+            "inspector": ins[5],
+            "result": ins[6],
+            "notes": ins[7],
+            "checklist": ins[8] if isinstance(ins[8], list) else [],
+            "signature_data": ins[9] or "",
+            "signed_by": ins[10] or "",
+            "completed_at": ins[11].isoformat() if ins[11] else None,
+            "created_at": ins[12].isoformat() if ins[12] else None,
+        })
+
+    msg_rows = conn.execute(
+        "SELECT id, permit_id, sender_username, sender_role, is_internal, body, created_at "
+        "FROM permit_messages WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        (ids,),
+    ).fetchall()
+    msgs_by_permit: dict[int, list[dict]] = {}
+    for m in msg_rows:
+        if m[4] and not include_internal:
+            continue
+        msgs_by_permit.setdefault(m[1], []).append({
+            "id": m[0],
+            "permit_id": m[1],
+            "sender_username": m[2],
+            "sender_role": m[3],
+            "is_internal": bool(m[4]),
+            "body": m[5],
+            "created_at": m[6].isoformat() if m[6] else None,
+        })
+
+    log_rows = conn.execute(
+        "SELECT id, permit_id, action, actor_username, note, created_at "
+        "FROM permit_activity_log WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        (ids,),
+    ).fetchall()
+    logs_by_permit: dict[int, list[dict]] = {}
+    for l in log_rows:
+        logs_by_permit.setdefault(l[1], []).append({
+            "id": l[0],
+            "action": l[2],
+            "actor": l[3],
+            "note": l[4],
+            "created_at": l[5].isoformat() if l[5] else None,
+        })
+
+    links_by_permit = _hydrate_links(conn, ids)
+
+    fee_rows = conn.execute(
+        "SELECT id, permit_id, entry_type, description, amount_cents, payment_method, "
+        "       reference_number, recorded_by, notes, created_at "
+        "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
+        (ids,),
+    ).fetchall()
+    fees_by_permit: dict[int, list[dict]] = {}
+    for fe in fee_rows:
+        fees_by_permit.setdefault(fe[1], []).append({
+            "id": fe[0],
+            "permit_id": fe[1],
+            "entry_type": fe[2],
+            "description": fe[3],
+            "amount_cents": fe[4],
+            "payment_method": fe[5] or "",
+            "reference_number": fe[6] or "",
+            "recorded_by": fe[7] or "",
+            "notes": fe[8] or "",
+            "created_at": fe[9].isoformat() if fe[9] else None,
+        })
+
+    watchers_by_permit: dict[int, list[dict]] = {}
+    if include_internal:
+        w_rows = conn.execute(
+            "SELECT pw.permit_id, u.id, u.username, u.role, u.email "
+            "FROM permit_watchers pw "
+            "JOIN users u ON u.id = pw.user_id "
+            "WHERE pw.permit_id = ANY(%s) AND u.is_active = TRUE "
+            "ORDER BY u.username ASC",
+            (ids,),
+        ).fetchall()
+        for w in w_rows:
+            watchers_by_permit.setdefault(w[0], []).append({
+                "user_id": w[1],
+                "username": w[2],
+                "role": w[3],
+                "email": w[4] or "",
+            })
+
+    out = []
+    for r in rows:
+        permit_links = links_by_permit.get(r[0], [])
+        unmet_prereqs = [
+            lp for lp in permit_links
+            if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
+        ]
+        f_entries = fees_by_permit.get(r[0], [])
+        fees_assessed = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "fee")
+        waivers = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "waiver")
+        payments = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "payment")
+        escrow_dep = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "escrow_deposit")
+        escrow_ref = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "escrow_refund")
+        fee_summary = {
+            "fees_assessed_cents": fees_assessed,
+            "waivers_cents": waivers,
+            "payments_cents": payments,
+            "balance_due_cents": max(0, fees_assessed - waivers - payments),
+            "escrow_deposited_cents": escrow_dep,
+            "escrow_refunded_cents": escrow_ref,
+            "escrow_held_cents": max(0, escrow_dep - escrow_ref),
+        }
+        out.append({
+            "id": r[0],
+            "permit_number": r[1],
+            "applicant_user_id": r[2],
+            "applicant_username": r[3],
+            "permit_type_id": r[4],
+            "permit_use_id": r[5],
+            "permit_type_name": r[6],
+            "permit_use_name": r[7],
+            "applicant_name": r[8],
+            "applicant_email": r[9],
+            "applicant_phone": r[10],
+            "property_address": r[11],
+            "building_name": r[12],
+            "suite_name": r[13],
+            "parcel_id": r[14],
+            "owner_name": r[15],
+            "contractor_name": r[16],
+            "contractor_license": r[17],
+            "project_description": r[18],
+            "estimated_value": r[19],
+            "accepted_terms": bool(r[20]),
+            "status": r[21],
+            "fee_amount": r[22],
+            "payment_status": r[23],
+            "review_notes": r[24],
+            "reviewed_by": r[25],
+            "assigned_to": r[26],
+            "created_at": r[27].isoformat() if r[27] else None,
+            "updated_at": r[28].isoformat() if r[28] else None,
+            "issued_at": r[29].isoformat() if r[29] else None,
+            "closed_at": r[30].isoformat() if r[30] else None,
+            "expires_at": r[31].isoformat() if r[31] else None,
+            "permit_kind": r[32] or "construction",
+            "renewed_from_id": r[33],
+            "project_name": r[34] or "",
+            "custom_data": dict(r[35]) if isinstance(r[35], dict) else {},
+            "planning_data": dict(r[36]) if len(r) > 36 and isinstance(r[36], dict) else {},
+            "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21]),
+            "linked_permits": permit_links,
+            "unmet_prerequisites": unmet_prereqs,
+            "documents": docs_by_permit.get(r[0], []),
+            "workflow_steps": wf_by_permit.get(r[0], []),
+            "inspections": insp_by_permit.get(r[0], []),
+            "messages": msgs_by_permit.get(r[0], []),
+            "activity_log": logs_by_permit.get(r[0], []),
+            "fee_entries": f_entries,
+            "fee_summary": fee_summary,
+            "watchers": watchers_by_permit.get(r[0], []) if include_internal else [],
+        })
+    return out
+
+
+def _compute_statutory_clock(planning_data: dict | None, status: str = "") -> dict:
+    pd = planning_data if isinstance(planning_data, dict) else {}
+    comp_raw = str(pd.get("complete_date") or "").strip()
+    if not comp_raw:
+        return {"started": False, "statutory_days": 60, "deadline_date": "", "days_remaining": None, "urgency": "not_started"}
+    try:
+        comp_d = date.fromisoformat(comp_raw)
+    except ValueError:
+        return {"started": False, "statutory_days": 60, "deadline_date": "", "days_remaining": None, "urgency": "not_started"}
+    extended = bool(pd.get("extended_60_days"))
+    stat_days = 120 if extended else 60
+    deadline = comp_d + timedelta(days=stat_days)
+    is_final = status in ("issued", "denied", "closed")
+    days_rem = (deadline - date.today()).days
+    if is_final:
+        urgency = "completed"
+    elif days_rem < 0:
+        urgency = "overdue"
+    elif days_rem <= 14:
+        urgency = "warning"
+    else:
+        urgency = "ok"
+    return {
+        "started": True,
+        "complete_date": comp_raw,
+        "extended_60_days": extended,
+        "statutory_days": stat_days,
+        "deadline_date": deadline.isoformat(),
+        "days_remaining": days_rem,
+        "urgency": urgency,
+    }
+
+
+def _clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for k in (
+        "complete_date", "extension_notice_date", "zoning_district",
+        "planning_commission_date", "public_hearing_date",
+        "neighbor_notice_sent_date", "council_hearing_date", "conditions_of_approval",
+    ):
+        v = str(raw.get(k) or "").strip()
+        if k.endswith("_date") and v:
+            try:
+                date.fromisoformat(v)
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"{k.replace('_', ' ').title()} must be YYYY-MM-DD")
+        out[k] = v
+    out["extended_60_days"] = bool(raw.get("extended_60_days"))
+    if raw.get("agenda_backlog_id"):
+        out["agenda_backlog_id"] = int(raw["agenda_backlog_id"])
+    abut = []
+    if isinstance(raw.get("abutting_owners"), list):
+        for entry in raw["abutting_owners"]:
+            if not isinstance(entry, dict):
+                continue
+            nm = str(entry.get("name") or "").strip()
+            ad = str(entry.get("address") or "").strip()
+            pid = str(entry.get("parcel_id") or "").strip()
+            if nm or ad:
+                abut.append({"name": nm, "address": ad, "parcel_id": pid})
+    out["abutting_owners"] = abut
+    return out
+
+
+_PERMIT_COLS = (
+    "id, permit_number, applicant_user_id, applicant_username, "
+    "permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
+    "applicant_name, applicant_email, applicant_phone, "
+    "property_address, building_name, suite_name, parcel_id, owner_name, "
+    "contractor_name, contractor_license, project_description, estimated_value, "
+    "accepted_terms, status, fee_amount, payment_status, review_notes, reviewed_by, "
+    "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
+    "permit_kind, renewed_from_id, project_name, custom_data, planning_data"
+)
+
+
+def _get_permit_or_404(conn, permit_id: int, include_internal: bool = True) -> dict:
+    row = conn.execute(
+        f"SELECT {_PERMIT_COLS} FROM permits WHERE id = %s", (permit_id,)
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Permit not found")
+    return _hydrate_permits(conn, [row], include_internal=include_internal)[0]
+
+
+def _check_permit_access(permit: dict, user: dict) -> None:
+    if has_permission(user, "permits.manage"):
+        return
+    if permit["applicant_user_id"] == user["id"]:
+        return
+    raise HTTPException(status_code=403, detail="Access denied")
+
+
+
+
+# ------------------------------------------------------------------ contractor & business licensing + compliance gate
+
+_CONTRACTOR_COLS = (
+    "id, license_number, business_name, license_type, contact_name, email, phone, address, "
+    "license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
+    "bond_amount, bond_expires_at, status, notes, created_at, updated_at"
+)
+
+
+def _parse_optional_date(raw: str | None, label: str) -> date | None:
+    if raw is None:
+        return None
+    val = raw.strip()
+    if not val:
+        return None
+    try:
+        return date.fromisoformat(val)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD")
+
+
+def _row_to_contractor(r) -> dict:
+    today = date.today()
+    issues: list[str] = []
+    status = r[14] or "active"
+    lic_exp = r[8]
+    ins_exp = r[11]
+    bond_exp = r[13]
+    if status != "active":
+        issues.append(f"License status is '{status}'")
+    if lic_exp is not None and lic_exp < today:
+        issues.append(f"License expired on {lic_exp.isoformat()}")
+    if ins_exp is not None and ins_exp < today:
+        issues.append(f"Liability insurance expired on {ins_exp.isoformat()}")
+    if bond_exp is not None and bond_exp < today:
+        issues.append(f"Surety bond expired on {bond_exp.isoformat()}")
+    expiring_soon = False
+    for d in (lic_exp, ins_exp, bond_exp):
+        if d is not None and today <= d <= today + timedelta(days=30):
+            expiring_soon = True
+    return {
+        "id": r[0],
+        "license_number": r[1],
+        "business_name": r[2],
+        "license_type": r[3],
+        "contact_name": r[4],
+        "email": r[5],
+        "phone": r[6],
+        "address": r[7],
+        "license_expires_at": lic_exp.isoformat() if lic_exp else "",
+        "insurance_carrier": r[9],
+        "insurance_policy_no": r[10],
+        "insurance_expires_at": ins_exp.isoformat() if ins_exp else "",
+        "bond_amount": r[12],
+        "bond_expires_at": bond_exp.isoformat() if bond_exp else "",
+        "status": status,
+        "notes": r[15],
+        "compliant": len(issues) == 0,
+        "expiring_soon": expiring_soon,
+        "compliance_issues": issues,
+        "created_at": r[16].isoformat() if r[16] else None,
+        "updated_at": r[17].isoformat() if r[17] else None,
+    }
+
+
+def _check_contractor_compliance(conn, license_number: str) -> dict:
+    lic = license_number.strip()
+    if not lic:
+        return {"matched": False, "compliant": True, "issues": [], "contractor": None}
+    row = conn.execute(
+        f"SELECT {_CONTRACTOR_COLS} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
+        (lic,),
+    ).fetchone()
+    if not row:
+        return {
+            "matched": False,
+            "compliant": True,
+            "issues": [],
+            "message": "Not found in local city contractor registry (will be verified by staff during review).",
+            "contractor": None,
+        }
+    c = _row_to_contractor(row)
+    return {
+        "matched": True,
+        "compliant": c["compliant"],
+        "issues": c["compliance_issues"],
+        "contractor": c,
+    }
+
+
+# ------------------------------------------------------------------ itemized fee ledger, escrow & receipts
+
+def _resolve_applicant_email(conn, permit: dict) -> str:
+    em = (permit.get("applicant_email") or "").strip()
+    if em and "@" in em:
+        return em
+    uid = permit.get("applicant_user_id")
+    if uid:
+        row = conn.execute("SELECT email FROM users WHERE id = %s", (uid,)).fetchone()
+        if row and row[0] and "@" in row[0]:
+            return row[0].strip()
+    return ""
+
+
+def _notify_permit_staff(
+    event_key: str,
+    permit: dict,
+    action_label: str,
+    details: str,
+    actor: str,
+    *,
+    request: Request | None = None,
+) -> None:
+    """Send a staff group notification and per-permit watcher emails with a direct link to the permit."""
+    pnum = permit.get("permit_number") or f"#{permit.get('id')}"
+    addr = permit.get("property_address") or ""
+    header = f"Permit {pnum} ({addr})" if addr else f"Permit {pnum}"
+    body_lines = [f"{header} was updated by {actor}.", f"Update: {action_label}"]
+    if details:
+        body_lines.append(details)
+    subject = f"[DocketHall] Permit {pnum} — {action_label}"
+    body_text = "\n".join(body_lines)
+    link = f"/app#permits-review/{permit['id']}"
+    send_notification_email(
+        event_key,
+        subject,
+        body_text,
+        link_path=link,
+        request=request,
+    )
+    try:
+        from ..integrations import _resolve_event_recipients
+        with pool.connection() as conn:
+            group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
+            w_rows = conn.execute(
+                "SELECT u.email FROM permit_watchers pw "
+                "JOIN users u ON u.id = pw.user_id "
+                "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> ''",
+                (permit["id"],),
+            ).fetchall()
+        watcher_emails = [
+            r[0].strip() for r in w_rows
+            if r[0] and r[0].strip().lower() not in group_emails
+        ]
+        if watcher_emails:
+            send_direct_email(
+                watcher_emails,
+                subject,
+                body_text,
+                link_path=link,
+                request=request,
+            )
+    except Exception:
+        logger.warning("Failed notifying per-permit watchers for permit %s", permit.get("id"), exc_info=True)
+
+
+def _sync_permit_fee_totals(conn, permit_id: int) -> None:
+    rows = conn.execute(
+        "SELECT entry_type, amount_cents FROM permit_fee_entries WHERE permit_id = %s",
+        (permit_id,),
+    ).fetchall()
+    if not rows:
+        return
+    fees = sum(r[1] for r in rows if r[0] == "fee")
+    waivers = sum(r[1] for r in rows if r[0] == "waiver")
+    payments = sum(r[1] for r in rows if r[0] == "payment")
+    bal = fees - waivers - payments
+    if fees > 0:
+        pay_status = "paid" if (bal <= 0 and payments > 0) else ("waived" if (bal <= 0 and waivers > 0) else "unpaid")
+        conn.execute(
+            "UPDATE permits SET fee_amount = %s, payment_status = %s, updated_at = now() WHERE id = %s",
+            (f"${fees / 100:,.2f}", pay_status, permit_id),
+        )
+
+

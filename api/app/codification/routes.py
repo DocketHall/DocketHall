@@ -1,0 +1,658 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
+"""Municipal Codification core routes: tree, chapters, sections, PDF export."""
+import io
+import json
+import uuid
+from xml.sax.saxutils import escape as _xml_escape
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import RedirectResponse, Response
+from pydantic import BaseModel
+from pypdf import PdfReader, PdfWriter
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
+
+from ..agenda_pdf import apply_pdf_accessibility_metadata
+from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..auth import require_permission
+from ..codification_parser import count_subsections
+from ..db import pool
+from ..registry import require_public_card_enabled
+from ..subscriptions import notify_topic_subscribers
+from ..tenancy import tenant_object_key
+from .schema import (
+    MAX_CODE_PDF_BYTES,
+    _ALLOWED_NODE_TYPES,
+    _SAFE_FILENAME_RE,
+)
+
+router = APIRouter(prefix="/api/codification", tags=["codification"])
+
+
+class ChapterIn(BaseModel):
+    code_prefix: str
+    title: str
+    description: str = ""
+    sort_order: int = 0
+    is_published: bool = True
+
+
+class ChapterPatch(BaseModel):
+    code_prefix: str | None = None
+    title: str | None = None
+    description: str | None = None
+    sort_order: int | None = None
+    is_published: bool | None = None
+
+
+class SectionIn(BaseModel):
+    chapter_id: int
+    parent_id: int | None = None
+    node_type: str = "section"
+    section_number: str
+    article: str = ""
+    title: str
+    summary: str = ""
+    body: str = ""
+    ordinance_ref: str = ""
+    effective_date: str = ""
+    source_pdf_url: str = ""
+    sort_order: int = 0
+    is_published: bool = True
+
+
+class SectionPatch(BaseModel):
+    parent_id: int | None = None
+    node_type: str | None = None
+    section_number: str | None = None
+    article: str | None = None
+    title: str | None = None
+    summary: str | None = None
+    body: str | None = None
+    ordinance_ref: str | None = None
+    effective_date: str | None = None
+    source_pdf_url: str | None = None
+    sort_order: int | None = None
+    is_published: bool | None = None
+    change_summary: str = ""
+
+
+def _norm_node_type(val: str | None) -> str:
+    clean = (val or "section").strip().lower()
+    return clean if clean in _ALLOWED_NODE_TYPES else "section"
+
+
+def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:
+    c_where = "WHERE is_published = TRUE" if published_only else ""
+    c_rows = conn.execute(
+        f"SELECT id, code_prefix, title, description, sort_order, is_published "
+        f"FROM code_chapters {c_where} ORDER BY sort_order ASC, code_prefix ASC"
+    ).fetchall()
+
+    s_where = "WHERE is_published = TRUE" if published_only else ""
+    s_rows = conn.execute(
+        f"SELECT id, chapter_id, parent_id, node_type, section_number, article, title, summary, body, "
+        f"       ordinance_ref, effective_date, source_pdf_url, object_key, "
+        f"       sort_order, is_published, updated_at "
+        f"FROM code_sections {s_where} ORDER BY sort_order ASC, section_number ASC, id ASC"
+    ).fetchall()
+
+    nodes_by_id: dict[int, dict] = {}
+    ordered_nodes: list[dict] = []
+    for s in s_rows:
+        item = {
+            "id": s[0],
+            "chapter_id": s[1],
+            "parent_id": s[2],
+            "node_type": s[3] or "section",
+            "section_number": s[4],
+            "article": s[5] or "",
+            "title": s[6],
+            "summary": s[7],
+            "body": s[8],
+            "ordinance_ref": s[9],
+            "effective_date": s[10],
+            "source_pdf_url": s[11],
+            "has_uploaded_pdf": bool(s[12]),
+            "sort_order": s[13],
+            "is_published": bool(s[14]),
+            "updated_at": s[15].isoformat() if s[15] else None,
+            "parent_pdf_section_id": None,
+            "descendant_count": 0,
+            "children": [],
+        }
+        nodes_by_id[item["id"]] = item
+        ordered_nodes.append(item)
+
+    roots_by_chap: dict[int, list[dict]] = {}
+    for item in ordered_nodes:
+        pid = item["parent_id"]
+        if pid is None:
+            roots_by_chap.setdefault(item["chapter_id"], []).append(item)
+        elif pid in nodes_by_id:
+            nodes_by_id[pid]["children"].append(item)
+        # Orphaned children whose parent is unpublished are intentionally excluded
+
+    def enrich_node(node: dict, inherited_pdf_id: int | None) -> int:
+        own_pdf = node["has_uploaded_pdf"] or bool((node["source_pdf_url"] or "").strip())
+        if not own_pdf and inherited_pdf_id is not None:
+            node["parent_pdf_section_id"] = inherited_pdf_id
+        next_pdf_id = node["id"] if own_pdf else inherited_pdf_id
+        desc = len(node["children"])
+        for ch_node in node["children"]:
+            desc += enrich_node(ch_node, next_pdf_id)
+        node["descendant_count"] = desc
+        return desc
+
+    ql = q.strip().lower()
+
+    def filter_node(node: dict) -> dict | None:
+        hay = (
+            f"{node['section_number']} {node['article']} {node['title']} "
+            f"{node['summary']} {node['body']} {node['ordinance_ref']}"
+        ).lower()
+        self_match = True if not ql else (ql in hay)
+        kept_children: list[dict] = []
+        for c in node["children"]:
+            fc = filter_node(c)
+            if fc is not None:
+                kept_children.append(fc)
+        if ql and not self_match and not kept_children:
+            return None
+        return {**node, "matched": self_match, "children": kept_children}
+
+    out = []
+    for c in c_rows:
+        roots = roots_by_chap.get(c[0], [])
+        for r in roots:
+            enrich_node(r, None)
+        if ql:
+            filtered_roots = [fr for r in roots if (fr := filter_node(r)) is not None]
+            if not filtered_roots and ql not in f"{c[1]} {c[2]}".lower():
+                continue
+            c_secs = filtered_roots
+        else:
+            c_secs = roots
+        out.append({
+            "id": c[0],
+            "code_prefix": c[1],
+            "title": c[2],
+            "description": c[3],
+            "sort_order": c[4],
+            "is_published": bool(c[5]),
+            "sections": c_secs,
+        })
+    return out
+
+
+# ------------------------------------------------------------------ public endpoints
+@router.get("/public", dependencies=[Depends(require_public_card_enabled("codification"))])
+def get_public_code(q: str = ""):
+    with pool.connection() as conn:
+        return {"chapters": _load_tree(conn, published_only=True, q=q)}
+
+
+def _append_pdf_toc_and_story(
+    nodes: list[dict],
+    depth: int,
+    toc_story: list,
+    body_story: list,
+    styles,
+    sec_keys: dict[int, str],
+    attached_pdfs: list[tuple[str, str, str]],
+) -> None:
+    indent = "&nbsp;" * (4 * (depth + 1))
+    for sec in nodes:
+        label_prefix = "Article" if sec.get("node_type") == "article" else "Sec."
+        toc_story.append(
+            Paragraph(
+                f"{indent}{label_prefix} {_xml_escape(sec['section_number'])} — {_xml_escape(sec['title'])}",
+                styles["Normal"],
+            )
+        )
+        if sec.get("article") and depth == 0:
+            body_story.append(Paragraph(f"<i>{_xml_escape(sec['article'])}</i>", styles["Normal"]))
+        head_style = styles["Heading2"] if depth == 0 else styles["Heading3"]
+        body_story.append(
+            Paragraph(
+                f"<b>{label_prefix} {_xml_escape(sec['section_number'])} — {_xml_escape(sec['title'])}</b>",
+                head_style,
+            )
+        )
+        if sec.get("ordinance_ref") or sec.get("effective_date"):
+            body_story.append(
+                Paragraph(
+                    f"<i>Ordinance: {_xml_escape(sec.get('ordinance_ref') or '—')} | Effective: {_xml_escape(sec.get('effective_date') or '—')}</i>",
+                    styles["Normal"],
+                )
+            )
+        if sec.get("summary"):
+            body_story.append(Paragraph(f"<b>Summary:</b> {_xml_escape(sec['summary'])}", styles["Normal"]))
+        body_txt = (sec.get("body") or "").strip()
+        obj_key = sec_keys.get(sec["id"], "")
+        has_children = bool(sec.get("children"))
+        if body_txt:
+            for para in body_txt.splitlines():
+                if para.strip():
+                    body_story.append(Paragraph(_xml_escape(para.strip()), styles["Normal"]))
+                    body_story.append(Spacer(1, 4))
+        elif obj_key and not has_children:
+            body_story.append(Paragraph("<i>(Full text attached in appended PDF pages.)</i>", styles["Normal"]))
+            attached_pdfs.append((sec["section_number"], sec["title"], obj_key))
+        elif not has_children:
+            body_story.append(Paragraph("<i>No body text recorded.</i>", styles["Normal"]))
+        body_story.append(Spacer(1, 8))
+
+        if has_children:
+            _append_pdf_toc_and_story(
+                sec["children"], depth + 1, toc_story, body_story, styles, sec_keys, attached_pdfs
+            )
+
+
+@router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
+def get_full_code_pdf(download: bool = False):
+    """Compile all published City Code chapters and hierarchical sections into a single PDF."""
+    with pool.connection() as conn:
+        chapters = _load_tree(conn, published_only=True, q="")
+        b_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+        city_title = (b_row[0] or "").strip() if b_row else ""
+        sec_keys = {
+            r[0]: r[1]
+            for r in conn.execute("SELECT id, object_key FROM code_sections WHERE object_key <> ''").fetchall()
+        }
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
+    styles = getSampleStyleSheet()
+    heading_title = f"{city_title} — Municipal City Code" if city_title else "Municipal City Code"
+    toc_story: list = [
+        Paragraph(f"<b>{_xml_escape(heading_title)}</b>", styles["Title"]),
+        Spacer(1, 6),
+        Paragraph("<b>Table of Contents</b>", styles["Heading2"]),
+        Spacer(1, 4),
+    ]
+    body_story: list = []
+    attached_pdfs: list[tuple[str, str, str]] = []
+
+    if not chapters:
+        toc_story.append(Paragraph("No published code chapters are currently available.", styles["Normal"]))
+    else:
+        for ch in chapters:
+            toc_story.append(
+                Paragraph(f"<b>{_xml_escape(ch['code_prefix'])} — {_xml_escape(ch['title'])}</b>", styles["Normal"])
+            )
+            body_story.append(PageBreak())
+            body_story.append(
+                Paragraph(f"<b>{_xml_escape(ch['code_prefix'])} — {_xml_escape(ch['title'])}</b>", styles["Heading1"])
+            )
+            if ch.get("description"):
+                body_story.append(Paragraph(_xml_escape(ch["description"]), styles["Normal"]))
+            body_story.append(Spacer(1, 8))
+            _append_pdf_toc_and_story(
+                ch.get("sections", []), 0, toc_story, body_story, styles, sec_keys, attached_pdfs
+            )
+            toc_story.append(Spacer(1, 4))
+
+    doc.build(toc_story + body_story)
+    main_bytes = buf.getvalue()
+
+    writer = PdfWriter()
+    for page in PdfReader(io.BytesIO(main_bytes)).pages:
+        writer.add_page(page)
+    if chapters and attached_pdfs:
+        for _, _, obj_key in attached_pdfs:
+            try:
+                obj = _storage().get_object(_bucket(), obj_key)
+                try:
+                    raw = obj.read()
+                finally:
+                    obj.close()
+                    obj.release_conn()
+                for page in PdfReader(io.BytesIO(raw)).pages:
+                    writer.add_page(page)
+            except Exception:
+                pass
+    apply_pdf_accessibility_metadata(writer, f"{city_title} — Municipal Code")
+    out = io.BytesIO()
+    writer.write(out)
+    main_bytes = out.getvalue()
+
+    disp = "attachment" if download else "inline"
+    return Response(
+        content=main_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"'},
+    )
+
+
+@router.get("/sections/{section_id}/pdf")
+def get_section_pdf(section_id: int):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT s.section_number, s.title, s.body, s.ordinance_ref, s.effective_date, "
+            "       s.source_pdf_url, s.object_key, c.code_prefix, c.title, s.chapter_id "
+            "FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+            "WHERE s.id = %s AND s.is_published = TRUE AND c.is_published = TRUE",
+            (section_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Code section not found")
+        child_rows = conn.execute(
+            "WITH RECURSIVE sub AS ("
+            "  SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date, sort_order, 1 AS depth "
+            "  FROM code_sections WHERE parent_id = %s AND is_published = TRUE "
+            "  UNION ALL "
+            "  SELECT cs.id, cs.parent_id, cs.section_number, cs.title, cs.body, cs.ordinance_ref, cs.effective_date, cs.sort_order, sub.depth + 1 "
+            "  FROM code_sections cs JOIN sub ON cs.parent_id = sub.id WHERE cs.is_published = TRUE"
+            ") SELECT section_number, title, body, ordinance_ref, effective_date, depth FROM sub ORDER BY depth, sort_order, section_number",
+            (section_id,),
+        ).fetchall()
+
+    safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
+    if row[6]:
+        obj = _storage().get_object(_bucket(), row[6])
+        try:
+            data = obj.read()
+        finally:
+            obj.close()
+            obj.release_conn()
+        return Response(
+            content=data,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'inline; filename="Section-{safe_sec}.pdf"'},
+        )
+
+    src_url = (row[5] or "").strip()
+    if not (row[2] or "").strip() and not child_rows and src_url.lower().startswith(("http://", "https://")):
+        return RedirectResponse(url=src_url, status_code=302)
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph(f"<b>{_xml_escape(str(row[7] or ''))} {_xml_escape(str(row[8] or ''))}</b>", styles["Normal"]),
+        Paragraph(f"<b>Section {_xml_escape(str(row[0] or ''))} — {_xml_escape(str(row[1] or ''))}</b>", styles["Title"]),
+    ]
+    if row[3] or row[4]:
+        story.append(
+            Paragraph(
+                f"Ordinance: {_xml_escape(str(row[3] or '—'))} | Effective: {_xml_escape(str(row[4] or '—'))}",
+                styles["Normal"],
+            )
+        )
+    story.append(Spacer(1, 12))
+    if (row[2] or "").strip():
+        for para in row[2].splitlines():
+            if para.strip():
+                story.append(Paragraph(_xml_escape(para.strip()), styles["Normal"]))
+                story.append(Spacer(1, 6))
+    elif not child_rows:
+        story.append(Paragraph("Full text available in the official City Code PDF.", styles["Normal"]))
+
+    for c_num, c_title, c_body, c_ord, c_eff, _ in child_rows:
+        story.append(Spacer(1, 8))
+        story.append(Paragraph(f"<b>Sec. {_xml_escape(str(c_num))} — {_xml_escape(str(c_title))}</b>", styles["Heading2"]))
+        if c_ord or c_eff:
+            story.append(
+                Paragraph(
+                    f"<i>Ordinance: {_xml_escape(c_ord or '—')} | Effective: {_xml_escape(c_eff or '—')}</i>",
+                    styles["Normal"],
+                )
+            )
+        for para in (c_body or "").splitlines():
+            if para.strip():
+                story.append(Paragraph(_xml_escape(para.strip()), styles["Normal"]))
+                story.append(Spacer(1, 4))
+
+    doc.build(story)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="Section-{safe_sec}.pdf"'},
+    )
+
+
+# ------------------------------------------------------------------ staff endpoints
+@router.get("/admin")
+def get_admin_code(q: str = "", _: dict = Depends(require_permission("codification.manage"))):
+    with pool.connection() as conn:
+        return {"chapters": _load_tree(conn, published_only=False, q=q)}
+
+
+@router.post("/chapters", status_code=201)
+def create_chapter(body: ChapterIn, _: dict = Depends(require_permission("codification.manage"))):
+    prefix = body.code_prefix.strip()
+    title = body.title.strip()
+    if not prefix or not title:
+        raise HTTPException(status_code=400, detail="Code prefix and title are required")
+    from psycopg.errors import UniqueViolation
+    with pool.connection() as conn:
+        try:
+            row = conn.execute(
+                "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) "
+                "VALUES (%s, %s, %s, %s, %s) "
+                "RETURNING id, code_prefix, title, description, sort_order, is_published",
+                (prefix, title, body.description.strip(), body.sort_order, body.is_published),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists")
+    return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
+
+
+@router.patch("/chapters/{chapter_id}")
+def update_chapter(chapter_id: int, body: ChapterPatch, _: dict = Depends(require_permission("codification.manage"))):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE code_chapters SET "
+            "code_prefix = COALESCE(%s, code_prefix), "
+            "title = COALESCE(%s, title), "
+            "description = COALESCE(%s, description), "
+            "sort_order = COALESCE(%s, sort_order), "
+            "is_published = COALESCE(%s, is_published) "
+            "WHERE id = %s RETURNING id, code_prefix, title, description, sort_order, is_published",
+            (
+                body.code_prefix.strip() if body.code_prefix is not None else None,
+                body.title.strip() if body.title is not None else None,
+                body.description.strip() if body.description is not None else None,
+                body.sort_order,
+                body.is_published,
+                chapter_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Chapter not found")
+    return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
+
+
+@router.delete("/chapters/{chapter_id}")
+def delete_chapter(chapter_id: int, _: dict = Depends(require_permission("codification.manage"))):
+    with pool.connection() as conn:
+        keys = [
+            r[0]
+            for r in conn.execute(
+                "SELECT object_key FROM code_sections WHERE chapter_id = %s AND object_key <> ''", (chapter_id,)
+            ).fetchall()
+        ]
+        row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id", (chapter_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Chapter not found")
+    if keys:
+        _remove_storage_objects(keys)
+    return {"deleted": True, "id": chapter_id}
+
+
+def _validate_parent_ref(conn, chapter_id: int, section_id: int | None, parent_id: int | None) -> None:
+    if parent_id is None:
+        return
+    if section_id is not None and parent_id == section_id:
+        raise HTTPException(status_code=400, detail="Section cannot be its own parent")
+    seen: set[int] = set()
+    cur_pid: int | None = parent_id
+    while cur_pid is not None:
+        if cur_pid in seen or (section_id is not None and cur_pid == section_id):
+            raise HTTPException(status_code=400, detail="Parent assignment would create a hierarchy cycle")
+        seen.add(cur_pid)
+        prow = conn.execute(
+            "SELECT chapter_id, parent_id FROM code_sections WHERE id = %s", (cur_pid,)
+        ).fetchone()
+        if not prow:
+            raise HTTPException(status_code=404, detail="Parent section not found")
+        if prow[0] != chapter_id:
+            raise HTTPException(status_code=400, detail="Parent section must belong to the same chapter")
+        cur_pid = prow[1]
+
+
+@router.post("/sections", status_code=201)
+def create_section(body: SectionIn, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    sec_num = body.section_number.strip()
+    title = body.title.strip()
+    if not sec_num or not title:
+        raise HTTPException(status_code=400, detail="Section number and title are required")
+    ntype = _norm_node_type(body.node_type)
+    from psycopg.errors import UniqueViolation
+    with pool.connection() as conn:
+        _validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
+        try:
+            row = conn.execute(
+                "INSERT INTO code_sections "
+                "(chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, sort_order, is_published) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (
+                    body.chapter_id, body.parent_id, ntype, sec_num, body.article.strip(), title, body.summary.strip(),
+                    body.body.strip(), body.ordinance_ref.strip(), body.effective_date.strip(),
+                    body.source_pdf_url.strip(), body.sort_order, body.is_published,
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Section number '{sec_num}' already exists in this chapter")
+        conn.execute(
+            "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
+            "VALUES (%s, %s, %s, 'Section created', %s, %s)",
+            (row[0], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
+        )
+    if body.is_published:
+        notify_topic_subscribers(
+            "codification",
+            f"[DocketHall] City Code Added: § {sec_num} — {title}",
+            f"Municipal Code Section {sec_num} ({title}) has been published.",
+            link_path="/#codification",
+            request=request,
+        )
+    return {"id": row[0], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype}
+
+
+@router.patch("/sections/{section_id}")
+def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    with pool.connection() as conn:
+        cur = conn.execute(
+            "SELECT chapter_id, parent_id, body, title, ordinance_ref, effective_date FROM code_sections WHERE id = %s",
+            (section_id,),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Section not found")
+        next_parent_id = body.parent_id if "parent_id" in body.model_fields_set else cur[1]
+        if "parent_id" in body.model_fields_set:
+            _validate_parent_ref(conn, cur[0], section_id, next_parent_id)
+        next_ntype = _norm_node_type(body.node_type) if body.node_type is not None else None
+
+        row = conn.execute(
+            "UPDATE code_sections SET "
+            "parent_id = %s, "
+            "node_type = COALESCE(%s, node_type), "
+            "section_number = COALESCE(%s, section_number), "
+            "article = COALESCE(%s, article), "
+            "title = COALESCE(%s, title), "
+            "summary = COALESCE(%s, summary), "
+            "body = COALESCE(%s, body), "
+            "ordinance_ref = COALESCE(%s, ordinance_ref), "
+            "effective_date = COALESCE(%s, effective_date), "
+            "source_pdf_url = COALESCE(%s, source_pdf_url), "
+            "sort_order = COALESCE(%s, sort_order), "
+            "is_published = COALESCE(%s, is_published), "
+            "updated_at = now() "
+            "WHERE id = %s "
+            "RETURNING id, chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, object_key, sort_order, is_published, updated_at",
+            (
+                next_parent_id,
+                next_ntype,
+                body.section_number.strip() if body.section_number is not None else None,
+                body.article.strip() if body.article is not None else None,
+                body.title.strip() if body.title is not None else None,
+                body.summary.strip() if body.summary is not None else None,
+                body.body.strip() if body.body is not None else None,
+                body.ordinance_ref.strip() if body.ordinance_ref is not None else None,
+                body.effective_date.strip() if body.effective_date is not None else None,
+                body.source_pdf_url.strip() if body.source_pdf_url is not None else None,
+                body.sort_order,
+                body.is_published,
+                section_id,
+            ),
+        ).fetchone()
+        if body.body is not None or body.title is not None or body.ordinance_ref is not None or body.change_summary.strip():
+            conn.execute(
+                "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (
+                    section_id,
+                    row[9],
+                    row[10],
+                    body.change_summary.strip() or "Section updated",
+                    cur[2],
+                    row[8],
+                    user["username"],
+                ),
+            )
+    if row[14] and (body.body is not None or body.title is not None or body.ordinance_ref is not None or body.change_summary.strip()):
+        notify_topic_subscribers(
+            "codification",
+            f"[DocketHall] City Code Updated: § {row[4]} — {row[6]}",
+            f"Municipal Code Section {row[4]} ({row[6]}) was updated.",
+            link_path="/#codification",
+            request=request,
+        )
+    return {
+        "id": row[0], "chapter_id": row[1], "parent_id": row[2], "node_type": row[3] or "section",
+        "section_number": row[4], "article": row[5] or "", "title": row[6],
+        "summary": row[7], "body": row[8], "ordinance_ref": row[9], "effective_date": row[10],
+        "source_pdf_url": row[11], "has_uploaded_pdf": bool(row[12]), "sort_order": row[13],
+        "is_published": bool(row[14]), "updated_at": row[15].isoformat() if row[15] else None,
+    }
+
+
+@router.delete("/sections/{section_id}")
+def delete_section(section_id: int, _: dict = Depends(require_permission("codification.manage"))):
+    with pool.connection() as conn:
+        keys = [
+            r[0]
+            for r in conn.execute(
+                "WITH RECURSIVE sub AS ("
+                "  SELECT id, object_key FROM code_sections WHERE id = %s "
+                "  UNION ALL "
+                "  SELECT cs.id, cs.object_key FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
+                ") SELECT object_key FROM sub WHERE object_key <> ''",
+                (section_id,),
+            ).fetchall()
+        ]
+        row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id", (section_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Section not found")
+    if keys:
+        _remove_storage_objects(keys)
+    return {"deleted": True, "id": section_id}
+

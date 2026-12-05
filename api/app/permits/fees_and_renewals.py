@@ -1,0 +1,672 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
+"""Itemized fee ledger, escrow, receipts, neighbor notices, and recurring renewals."""
+from datetime import date, datetime, timedelta, timezone
+import csv
+import hashlib
+import io
+import json
+import logging
+import os
+import re
+from typing import Any, Literal
+import uuid
+from xml.sax.saxutils import escape as _xml_escape
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..audit import record_audit
+from ..auth import has_permission, require_permission
+from ..csv_utils import safe_csv_writer
+from ..db import pool
+from ..integrations import send_direct_email, send_notification_email
+from ..registry import require_public_card_enabled
+from ..tenancy import tenant_object_key
+from .models import *  # noqa: F401,F403
+from .models import (
+    _clean_checklist,
+    _clean_custom_data,
+    _clean_custom_fields,
+    _clean_required_fields,
+    _default_checklist_for,
+    _validate_custom_data,
+)
+from .schema import (
+    INSPECTION_RESULTS,
+    PAYMENT_STATUSES,
+    PERMIT_STATUSES,
+    WORKFLOW_STATUSES,
+    _DEFAULT_PORTAL_SETTINGS,
+)
+
+MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+logger = logging.getLogger(__name__)
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+from .helpers import *  # noqa: F401,F403
+from .helpers import (
+    _get_permit_or_404,
+    _notify_permit_staff,
+    _resolve_applicant_email,
+    _sync_permit_fee_totals,
+)
+
+router = APIRouter()
+
+@router.post("/{permit_id}/fees", status_code=201)
+def add_fee_entry(
+    permit_id: int,
+    body: FeeEntryIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    etype = body.entry_type.strip().lower()
+    if etype not in FEE_ENTRY_TYPES:
+        raise HTTPException(status_code=400, detail="Invalid fee entry type")
+    desc = body.description.strip()
+    if not desc:
+        raise HTTPException(status_code=400, detail="Description is required")
+    cents = int(round(body.amount_dollars * 100))
+    if cents <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    with pool.connection() as conn:
+        _get_permit_or_404(conn, permit_id)
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, notes) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                permit_id,
+                etype,
+                desc,
+                cents,
+                body.payment_method.strip(),
+                body.reference_number.strip(),
+                user["username"],
+                body.notes.strip(),
+            ),
+        )
+        _sync_permit_fee_totals(conn, permit_id)
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, %s, %s, %s)",
+            (permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} (${cents / 100:,.2f})"),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        f"Fee Ledger: {etype.replace('_', ' ').title()}",
+        f"{desc} (${cents / 100:,.2f})",
+        user["username"],
+        request=request,
+    )
+    return updated
+
+
+@router.delete("/{permit_id}/fees/{entry_id}")
+def delete_fee_entry(
+    permit_id: int,
+    entry_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM permit_fee_entries WHERE id = %s AND permit_id = %s RETURNING description, amount_cents",
+            (entry_id, permit_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+        _sync_permit_fee_totals(conn, permit_id)
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Ledger Entry Removed', %s, %s)",
+            (permit_id, user["username"], f"{row[0]} (${row[1] / 100:,.2f})"),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Fee Ledger Entry Removed",
+        f"{row[0]} (${row[1] / 100:,.2f})",
+        user["username"],
+        request=request,
+    )
+    return updated
+
+
+@router.get("/{permit_id}/receipt")
+def get_permit_receipt_pdf(
+    permit_id: int,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    with pool.connection() as conn:
+        permit = _get_permit_or_404(conn, permit_id)
+    _check_permit_access(permit, user)
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph("<b>FEE &amp; ESCROW PAYMENT RECEIPT</b>", styles["Title"]),
+        Paragraph(f"Permit Number: <b>{_xml_escape(str(permit['permit_number'] or ''))}</b>", styles["Normal"]),
+        Paragraph(f"Receipt Generated: {date.today().isoformat()}", styles["Normal"]),
+        Spacer(1, 10),
+    ]
+    meta_rows = [
+        ["Applicant", permit["applicant_name"] or "—"],
+        ["Property Address", permit["property_address"] or "—"],
+        ["Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"],
+        ["Overall Payment Status", str(permit["payment_status"] or "unpaid").title()],
+    ]
+    mtbl = Table(meta_rows, colWidths=[145, 355])
+    mtbl.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eef2f6")),
+        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+        ("PADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.extend([mtbl, Spacer(1, 14)])
+
+    entries = permit.get("fee_entries") or []
+    summary = permit.get("fee_summary") or {}
+    if entries:
+        story.append(Paragraph("<b>Itemized Fee &amp; Escrow Ledger</b>", styles["Heading2"]))
+        t_rows = [["Date", "Type", "Description", "Method / Ref", "Amount"]]
+        for e in entries:
+            t_rows.append([
+                (e.get("created_at") or "")[:10] or "—",
+                e["entry_type"].replace("_", " ").title(),
+                e["description"],
+                " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "—",
+                f"${e['amount_cents'] / 100:,.2f}",
+            ])
+        etbl = Table(t_rows, colWidths=[72, 92, 168, 98, 70])
+        etbl.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("ALIGN", (4, 1), (4, -1), "RIGHT"),
+            ("PADDING", (0, 0), (-1, -1), 5),
+        ]))
+        story.extend([etbl, Spacer(1, 14)])
+
+    sum_rows = [
+        ["Total Fees Assessed", f"${summary.get('fees_assessed_cents', 0) / 100:,.2f}"],
+        ["Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"],
+        ["Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"],
+        ["Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"],
+        ["Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"],
+        ["Escrow Refunded / Released", f"${summary.get('escrow_refunded_cents', 0) / 100:,.2f}"],
+        ["Current Escrow Held", f"${summary.get('escrow_held_cents', 0) / 100:,.2f}"],
+    ]
+    stbl = Table(sum_rows, colWidths=[220, 120])
+    stbl.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f8fafc")),
+        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+        ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+        ("PADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(stbl)
+    doc.build(story)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{permit["permit_number"]}-receipt.pdf"'},
+    )
+
+
+class FeeCalculateIn(BaseModel):
+    valuation_dollars: float = 0.0
+    square_feet: float = 0.0
+    rate_per_sqft: float = 0.25
+    plan_review_pct: float = 65.0
+    add_to_ledger: bool = False
+
+
+@router.post("/{permit_id}/fees/calculate")
+def calculate_permit_fees(
+    permit_id: int,
+    body: FeeCalculateIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    """Calculate building permit + plan review fees from construction valuation or square footage."""
+    val = max(0.0, body.valuation_dollars)
+    sqft = max(0.0, body.square_feet)
+    if val <= 0 and sqft <= 0:
+        raise HTTPException(status_code=400, detail="Enter construction valuation or square footage")
+
+    if val > 0:
+        if val <= 2000:
+            base_fee = 75.0
+        elif val <= 25000:
+            base_fee = 75.0 + ((val - 2000.0) / 1000.0) * 12.0
+        elif val <= 100000:
+            base_fee = 351.0 + ((val - 25000.0) / 1000.0) * 9.0
+        else:
+            base_fee = 1026.0 + ((val - 100000.0) / 1000.0) * 6.0
+        basis_label = f"Valuation ${val:,.0f}"
+    else:
+        base_fee = round(sqft * max(0.01, body.rate_per_sqft), 2)
+        basis_label = f"{sqft:,.0f} sq ft @ ${body.rate_per_sqft:.2f}/sq ft"
+
+    base_fee = round(base_fee, 2)
+    plan_review_fee = round(base_fee * (max(0.0, body.plan_review_pct) / 100.0), 2)
+    total_fee = round(base_fee + plan_review_fee, 2)
+
+    if not body.add_to_ledger:
+        return {
+            "base_fee_dollars": base_fee,
+            "plan_review_fee_dollars": plan_review_fee,
+            "total_fee_dollars": total_fee,
+            "basis": basis_label,
+        }
+
+    with pool.connection() as conn:
+        _get_permit_or_404(conn, permit_id)
+        conn.execute(
+            "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by) "
+            "VALUES (%s, 'fee', %s, %s, %s)",
+            (permit_id, f"Calculated Permit Fee ({basis_label})", int(round(base_fee * 100)), user["username"]),
+        )
+        if plan_review_fee > 0:
+            conn.execute(
+                "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by) "
+                "VALUES (%s, 'fee', %s, %s, %s)",
+                (permit_id, f"Plan Review Fee ({body.plan_review_pct:.0f}%)", int(round(plan_review_fee * 100)), user["username"]),
+            )
+        _sync_permit_fee_totals(conn, permit_id)
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Calculated Fees Added', %s, %s)",
+            (permit_id, user["username"], f"Total ${total_fee:,.2f} ({basis_label})"),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Calculated Fees Added",
+        f"Total ${total_fee:,.2f} ({basis_label})",
+        user["username"],
+        request=request,
+    )
+    return updated
+
+
+@router.get("/{permit_id}/neighbor-notices-pdf")
+def get_neighbor_notices_pdf(
+    permit_id: int,
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    """Generate printable abutting neighbor Public Hearing Notice letters & mailing roster PDF."""
+    from reportlab.platypus import PageBreak
+
+    with pool.connection() as conn:
+        permit = _get_permit_or_404(conn, permit_id)
+    pd = permit.get("planning_data") or {}
+    owners = pd.get("abutting_owners") or []
+    if not owners:
+        raise HTTPException(status_code=400, detail="Add at least one abutting neighbor in Planning & Zoning before generating notice letters.")
+
+    hearing_dt = pd.get("public_hearing_date") or pd.get("planning_commission_date") or pd.get("council_hearing_date") or "TBD"
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
+    styles = getSampleStyleSheet()
+    story = []
+    for idx, ow in enumerate(owners):
+        if idx > 0:
+            story.append(PageBreak())
+        story.extend([
+            Paragraph("<b>NOTICE OF PUBLIC HEARING — ZONING &amp; LAND USE</b>", styles["Title"]),
+            Paragraph(f"Date: {date.today().isoformat()}", styles["Normal"]),
+            Spacer(1, 10),
+            Paragraph(f"<b>To:</b> {_xml_escape(ow.get('name') or 'Property Owner')}", styles["Normal"]),
+            Paragraph(f"{_xml_escape(ow.get('address') or '')}" + (f" (Parcel: {_xml_escape(ow['parcel_id'])})" if ow.get("parcel_id") else ""), styles["Normal"]),
+            Spacer(1, 14),
+            Paragraph(
+                f"Dear {_xml_escape(ow.get('name') or 'Neighbor')},<br/><br/>"
+                f"Please take notice that an application (<b>{_xml_escape(permit['permit_number'])}</b> — "
+                f"{_xml_escape(permit['permit_type_name'])}: {_xml_escape(permit['permit_use_name'])}) "
+                f"has been filed for the property located at <b>{_xml_escape(permit['property_address'] or '—')}</b> "
+                f"(Zoning District: {_xml_escape(pd.get('zoning_district') or '—')}).",
+                styles["Normal"],
+            ),
+            Spacer(1, 10),
+            Paragraph(
+                f"<b>Public Hearing Date:</b> {_xml_escape(hearing_dt)}<br/>"
+                f"<b>Applicant:</b> {_xml_escape(permit['applicant_name'] or '—')}",
+                styles["Normal"],
+            ),
+            Spacer(1, 12),
+            Paragraph(
+                "All interested residents and abutting property owners are invited to attend and be heard, "
+                "or submit written comments to City Hall prior to the hearing date.",
+                styles["Normal"],
+            ),
+            Spacer(1, 20),
+            Paragraph("Sincerely,<br/><b>Planning &amp; Zoning Administration</b>", styles["Normal"]),
+        ])
+
+    story.extend([PageBreak(), Paragraph("<b>ABUTTING PROPERTY OWNERS MAILING ROSTER</b>", styles["Heading2"]), Spacer(1, 8)])
+    r_rows = [["Owner Name", "Mailing / Property Address", "Parcel ID"]]
+    for ow in owners:
+        r_rows.append([ow.get("name") or "—", ow.get("address") or "—", ow.get("parcel_id") or "—"])
+    rtbl = Table(r_rows, colWidths=[165, 225, 110])
+    rtbl.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("PADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(rtbl)
+    doc.build(story)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{permit["permit_number"]}-neighbor-notices.pdf"'},
+    )
+
+
+@router.post("/{permit_id}/push-to-agenda")
+def push_permit_to_agenda_backlog(
+    permit_id: int,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    """Create a Council/Commission Agenda Backlog item for a Planning & Zoning hearing."""
+    with pool.connection() as conn:
+        permit = _get_permit_or_404(conn, permit_id)
+        pd = dict(permit.get("planning_data") or {})
+        title = f"Public Hearing: {permit['permit_number']} — {permit['permit_type_name']} ({permit['property_address'] or permit['applicant_name']})"
+        desc_parts = [
+            f"Applicant: {permit['applicant_name']}",
+            f"Property: {permit['property_address'] or '—'} (Parcel: {permit['parcel_id'] or '—'})",
+            f"Zoning District: {pd.get('zoning_district') or '—'}",
+            f"Request: {permit['permit_use_name']}",
+        ]
+        if pd.get("conditions_of_approval"):
+            desc_parts.append(f"Proposed Conditions: {pd['conditions_of_approval']}")
+        target_date = pd.get("council_hearing_date") or pd.get("public_hearing_date") or pd.get("planning_commission_date") or None
+        target_body = "City Council" if pd.get("council_hearing_date") else "Planning Commission"
+        try:
+            row = conn.execute(
+                "INSERT INTO agenda_items (agenda_id, position, title, description, section, target_body, target_date) "
+                "VALUES (NULL, COALESCE((SELECT MAX(position) FROM agenda_items WHERE agenda_id IS NULL), 0) + 1, %s, %s, 'Public Hearings', %s, %s) "
+                "RETURNING id",
+                (title, "\n".join(desc_parts), target_body, target_date),
+            ).fetchone()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Agenda backlog unavailable: {exc}")
+        pd["agenda_backlog_id"] = row[0]
+        conn.execute(
+            "UPDATE permits SET planning_data = %s::jsonb, updated_at = now() WHERE id = %s",
+            (json.dumps(pd), permit_id),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Pushed to Agenda Backlog', %s, %s)",
+            (permit_id, user["username"], f"Backlog item #{row[0]} ({target_body})"),
+        )
+        return _get_permit_or_404(conn, permit_id, include_internal=True)
+
+
+class RenewalsGenerateIn(BaseModel):
+    days_ahead: int = 60
+    default_license_fee: str = "100.00"
+    default_compliance_fee: str = "75.00"
+    default_contractor_fee: str = "100.00"
+    send_emails: bool = True
+
+
+def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
+    today = date.today()
+    cutoff = today + timedelta(days=max(1, min(days_ahead, 365)))
+    items: list[dict] = []
+
+    # 1. Expiring permits / business licenses
+    p_rows = conn.execute(
+        "SELECT id, permit_number, permit_type_name, permit_kind, applicant_name, applicant_email, "
+        "       property_address, fee_amount, expires_at "
+        "FROM permits "
+        "WHERE expires_at IS NOT NULL AND expires_at <= %s AND status IN ('approved', 'issued') "
+        "ORDER BY expires_at ASC, id ASC",
+        (cutoff,),
+    ).fetchall()
+    for r in p_rows:
+        exp_d = r[8]
+        yr = exp_d.year if exp_d else today.year
+        items.append({
+            "category": "business_license",
+            "category_label": "Business License / Permit",
+            "source_id": r[0],
+            "reference": r[1],
+            "bill_reference": f"REN-LIC-{r[0]}-{yr}",
+            "bill_type": "license",
+            "entity_name": r[4] or r[2] or "License Holder",
+            "email": (r[5] or "").strip(),
+            "address": r[6] or "",
+            "description": f"Annual Renewal: {r[2] or r[1]}",
+            "suggested_fee": (r[7] or "").strip(),
+            "expires_at": exp_d.isoformat() if exp_d else "",
+            "days_remaining": (exp_d - today).days if exp_d else 0,
+        })
+
+    # 2. Recurring Rental & Fire Compliance Inspections
+    c_rows = conn.execute(
+        "SELECT id, program_type, property_address, owner_name, local_agent_name, local_agent_email, next_inspection_date "
+        "FROM recurring_compliance_programs "
+        "WHERE status = 'active' AND next_inspection_date IS NOT NULL AND next_inspection_date <= %s "
+        "ORDER BY next_inspection_date ASC, id ASC",
+        (cutoff,),
+    ).fetchall()
+    for r in c_rows:
+        exp_d = r[6]
+        yr = exp_d.year if exp_d else today.year
+        items.append({
+            "category": "compliance_program",
+            "category_label": f"{r[1]} Inspection",
+            "source_id": r[0],
+            "reference": f"COMP-{r[0]}",
+            "bill_reference": f"REN-COMP-{r[0]}-{yr}",
+            "bill_type": "misc",
+            "entity_name": r[4] or r[3] or "Property Owner",
+            "email": (r[5] or "").strip(),
+            "address": r[2] or "",
+            "description": f"{r[1]} Inspection Renewal — {r[2]}",
+            "suggested_fee": "",
+            "expires_at": exp_d.isoformat() if exp_d else "",
+            "days_remaining": (exp_d - today).days if exp_d else 0,
+        })
+
+    # 3. Contractor Registrations
+    ctr_rows = conn.execute(
+        "SELECT id, license_number, business_name, contact_name, email, address, license_expires_at "
+        "FROM contractor_licenses "
+        "WHERE license_expires_at IS NOT NULL AND license_expires_at <= %s "
+        "ORDER BY license_expires_at ASC, id ASC",
+        (cutoff,),
+    ).fetchall()
+    for r in ctr_rows:
+        exp_d = r[6]
+        yr = exp_d.year if exp_d else today.year
+        items.append({
+            "category": "contractor",
+            "category_label": "Contractor Registration",
+            "source_id": r[0],
+            "reference": r[1],
+            "bill_reference": f"REN-CTR-{r[0]}-{yr}",
+            "bill_type": "license",
+            "entity_name": r[2] or r[3] or "Contractor",
+            "email": (r[4] or "").strip(),
+            "address": r[5] or "",
+            "description": f"Contractor Registration Renewal ({r[1]} — {r[2]})",
+            "suggested_fee": "",
+            "expires_at": exp_d.isoformat() if exp_d else "",
+            "days_remaining": (exp_d - today).days if exp_d else 0,
+        })
+
+    # Attach existing bill status if municipal_bills table exists
+    has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
+    if has_bills and has_bills[0] and items:
+        refs = [it["bill_reference"] for it in items]
+        b_rows = conn.execute(
+            "SELECT reference_number, payment_status, amount_due FROM municipal_bills WHERE reference_number = ANY(%s)",
+            (refs,),
+        ).fetchall()
+        b_map = {br[0]: {"payment_status": br[1], "amount_due": br[2]} for br in b_rows}
+        for it in items:
+            b = b_map.get(it["bill_reference"])
+            it["bill_exists"] = b is not None
+            it["payment_status"] = b["payment_status"] if b else ""
+            it["bill_amount"] = b["amount_due"] if b else ""
+    else:
+        for it in items:
+            it["bill_exists"] = False
+            it["payment_status"] = ""
+            it["bill_amount"] = ""
+
+    items.sort(key=lambda x: (x["days_remaining"], x["category"], x["reference"]))
+    return items
+
+
+def run_recurring_renewals(
+    days_ahead: int = 60,
+    *,
+    default_license_fee: str = "100.00",
+    default_compliance_fee: str = "75.00",
+    default_contractor_fee: str = "100.00",
+    send_emails: bool = True,
+    actor_username: str = "system",
+    request: Request | None = None,
+) -> dict:
+    with pool.connection() as conn:
+        items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
+        has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
+        bills_ok = bool(has_bills and has_bills[0])
+        created_bills = 0
+        skipped_existing = 0
+        emailed = 0
+        fee_defaults = {
+            "business_license": default_license_fee.strip() or "100.00",
+            "compliance_program": default_compliance_fee.strip() or "75.00",
+            "contractor": default_contractor_fee.strip() or "100.00",
+        }
+        for it in items:
+            amt = it["suggested_fee"] or fee_defaults.get(it["category"], "100.00")
+            if it["bill_exists"]:
+                skipped_existing += 1
+                continue
+            if bills_ok:
+                conn.execute(
+                    "INSERT INTO municipal_bills "
+                    "(reference_number, bill_type, account_number, payer_name, payer_email, "
+                    " service_address, description, amount_due, due_date, created_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                    "ON CONFLICT (reference_number) DO NOTHING",
+                    (
+                        it["bill_reference"],
+                        it["bill_type"],
+                        it["reference"],
+                        it["entity_name"],
+                        it["email"],
+                        it["address"],
+                        it["description"],
+                        amt,
+                        it["expires_at"],
+                        actor_username,
+                    ),
+                )
+                created_bills += 1
+                it["bill_exists"] = True
+                it["payment_status"] = "unpaid"
+                it["bill_amount"] = amt
+
+            if send_emails and it["email"]:
+                send_direct_email(
+                    [it["email"]],
+                    f"[DocketHall] Renewal Notice & Payment Link — {it['reference']}",
+                    f"Hello {it['entity_name']},\n\n"
+                    f"Your {it['category_label']} ({it['reference']}) is due for renewal on {it['expires_at']}.\n"
+                    f"- Description: {it['description']}\n"
+                    f"- Renewal Fee: ${amt}\n"
+                    f"- Payment Reference #: {it['bill_reference']}\n\n"
+                    "You can pay this renewal securely online using your Payment Reference # or sign in to My Account.",
+                    link_path="/#pay",
+                    request=request,
+                )
+                emailed += 1
+
+    return {
+        "days_ahead": days_ahead,
+        "total_upcoming": len(items),
+        "created_bills": created_bills,
+        "skipped_existing": skipped_existing,
+        "emailed": emailed,
+        "items": items,
+    }
+
+
+@router.get("/renewals/upcoming")
+def list_upcoming_renewals(
+    days: int = 60,
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn:
+        items = _collect_upcoming_renewals(conn, days_ahead=days)
+    return {
+        "days_ahead": days,
+        "summary": {
+            "total": len(items),
+            "business_licenses": sum(1 for i in items if i["category"] == "business_license"),
+            "compliance_programs": sum(1 for i in items if i["category"] == "compliance_program"),
+            "contractors": sum(1 for i in items if i["category"] == "contractor"),
+        },
+        "items": items,
+    }
+
+
+@router.post("/renewals/generate")
+def generate_recurring_renewals(
+    body: RenewalsGenerateIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    res = run_recurring_renewals(
+        days_ahead=body.days_ahead,
+        default_license_fee=body.default_license_fee,
+        default_compliance_fee=body.default_compliance_fee,
+        default_contractor_fee=body.default_contractor_fee,
+        send_emails=body.send_emails,
+        actor_username=user["username"],
+        request=request,
+    )
+    record_audit(
+        user["username"],
+        "permits.generate_renewals",
+        f"days={body.days_ahead}, created_bills={res['created_bills']}, emailed={res['emailed']}",
+    )
+    return res
