@@ -312,7 +312,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
             flexWrap: 'wrap',
           }}
         >
-          <span>Gemini API key is not configured.</span>
+          <span>AI API key is not configured.</span>
           {status.can_configure && (
             <button
               type="button"

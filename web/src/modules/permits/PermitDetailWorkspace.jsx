@@ -659,7 +659,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                     onClick={() => runAiEvaluation('completeness')}
                     title={
                       !aiState.configured
-                        ? 'Configure Gemini API key in AI Assistant first'
+                        ? 'Configure an AI API key in AI Assistant first'
                         : aiState.up_to_date?.completeness
                           ? 'Permit has not changed since the last completeness check'
                           : 'Run AI completeness check and save to this permit'
@@ -678,7 +678,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                     onClick={() => runAiEvaluation('code_check')}
                     title={
                       !aiState.configured
-                        ? 'Configure Gemini API key in AI Assistant first'
+                        ? 'Configure an AI API key in AI Assistant first'
                         : aiState.up_to_date?.code_check
                           ? 'Permit has not changed since the last City Code check'
                           : 'Evaluate substantive City Code compliance and save to this permit'
