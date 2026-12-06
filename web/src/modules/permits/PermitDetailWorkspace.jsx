@@ -33,7 +33,6 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [status, setStatus] = useState(permit.status);
   const [fee, setFee] = useState(permit.fee_amount || '');
   const [payStatus, setPayStatus] = useState(permit.payment_status || 'unpaid');
-  const [assignedTo, setAssignedTo] = useState(permit.assigned_to || '');
   const [expiresAt, setExpiresAt] = useState(permit.expires_at || '');
   const [notes, setNotes] = useState(permit.review_notes || '');
   const [staffUsers, setStaffUsers] = useState([]);
@@ -66,7 +65,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
 
   // Send for review popover state
   const [sendReviewOpen, setSendReviewOpen] = useState(false);
-  const [sendUserId, setSendUserId] = useState('');
+  const [sendUserIds, setSendUserIds] = useState([]);
   const [sendMsg, setSendMsg] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
 
@@ -117,7 +116,6 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
     setStatus(permit.status);
     setFee(permit.fee_amount || '');
     setPayStatus(permit.payment_status || 'unpaid');
-    setAssignedTo(permit.assigned_to || '');
     setExpiresAt(permit.expires_at || '');
     setNotes(permit.review_notes || '');
     setWatcherIds((permit.watchers || []).map((w) => w.user_id));
@@ -279,15 +277,15 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
           style={{ marginBottom: '.75rem', background: '#f8fafc', border: '1px solid #bfdbfe' }}
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!sendUserId) return;
+            if (!sendUserIds.length) return;
             setSendBusy(true);
             try {
               const updated = await api(`/api/permits/${permit.id}/send-for-review`, {
                 method: 'POST',
-                body: JSON.stringify({ user_id: Number(sendUserId), message: sendMsg.trim() }),
+                body: JSON.stringify({ user_ids: sendUserIds, message: sendMsg.trim() }),
               });
               setSendMsg('');
-              setSendUserId('');
+              setSendUserIds([]);
               setSendReviewOpen(false);
               onUpdated(updated);
               showToast('Permit sent for review', 'ok');
@@ -302,23 +300,33 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
             <strong style={{ fontSize: '.95rem' }}>Send Permit for Staff Review</strong>
             <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
           </div>
+          <div className="field" style={{ marginBottom: '.65rem' }}>
+            <label>Staff Member(s) *</label>
+            {staffUsers.length === 0 ? (
+              <div className="muted" style={{ fontSize: '.84rem' }}>No active staff users configured.</div>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem .85rem' }}>
+                {staffUsers.map((u) => {
+                  const checked = sendUserIds.includes(u.id);
+                  const lbl = u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`;
+                  return (
+                    <label key={u.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.86rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        style={{ width: 'auto' }}
+                        checked={checked}
+                        onChange={() => setSendUserIds((prev) => (
+                          checked ? prev.filter((id) => id !== u.id) : [...prev, u.id]
+                        ))}
+                      />
+                      <span>{lbl}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <div className="row" style={{ alignItems: 'flex-end', gap: '.65rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: '210px' }}>
-              <label htmlFor="send-review-user">Staff Member *</label>
-              <select
-                id="send-review-user"
-                required
-                value={sendUserId}
-                onChange={(e) => setSendUserId(e.target.value)}
-              >
-                <option value="">Select staff member...</option>
-                {staffUsers.map((u) => (
-                  <option key={u.id} value={String(u.id)}>
-                    {u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
               <label htmlFor="send-review-msg">Optional Message (logged &amp; emailed with permit link)</label>
               <input
@@ -328,8 +336,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                 onChange={(e) => setSendMsg(e.target.value)}
               />
             </div>
-            <button type="submit" className="btn sm primary" disabled={sendBusy || !sendUserId}>
-              {sendBusy ? 'Sending…' : 'Send & Notify'}
+            <button type="submit" className="btn sm primary" disabled={sendBusy || !sendUserIds.length}>
+              {sendBusy ? 'Sending…' : `Send & Notify${sendUserIds.length > 1 ? ` (${sendUserIds.length})` : ''}`}
             </button>
           </div>
         </form>
@@ -547,7 +555,6 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                           status,
                           fee_amount: fee.trim(),
                           payment_status: payStatus,
-                          assigned_to: assignedTo.trim(),
                           expires_at: expiresAt,
                           review_notes: notes.trim(),
                         }),
@@ -575,22 +582,25 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                       </select>
                     </div>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Assigned Reviewer</label>
-                      {staffUsers.length > 0 ? (
-                        <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
-                          <option value="">Unassigned</option>
-                          {assignedTo && !staffUsers.some((u) => u.username === assignedTo) && (
-                            <option value={assignedTo}>{assignedTo}</option>
-                          )}
-                          {staffUsers.map((u) => (
-                            <option key={u.id} value={u.username}>
-                              {u.title ? `${u.title} (${u.username})` : u.username}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input placeholder="e.g. Building Official" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
-                      )}
+                      <label>Active Reviewers</label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
+                        {outstandingTags.length > 0 ? outstandingTags.map((t) => (
+                          <span key={t.id} className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
+                            {t.label}
+                          </span>
+                        )) : (
+                          <span className="muted" style={{ fontSize: '.85rem' }}>
+                            {permit.assigned_to || 'Unassigned'}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => setSendReviewOpen(true)}
+                        >
+                          + Send
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div className="row" style={{ marginBottom: '.6rem' }}>

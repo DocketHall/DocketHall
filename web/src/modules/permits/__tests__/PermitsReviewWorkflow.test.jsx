@@ -133,7 +133,7 @@ describe('PermitsReviewPage full staff workflow', () => {
     });
   });
 
-  it('sends permit for review with optional message, shows Outstanding tag, and merges Workflow & Messages', async () => {
+  it('sends permit for review to multiple reviewers with optional message, shows Outstanding tags, and merges Workflow & Messages', async () => {
     let currentPermit = {
       ...samplePermit,
       activity_log: [
@@ -142,6 +142,7 @@ describe('PermitsReviewPage full staff workflow', () => {
     };
     const staffList = [
       { id: 10, username: 'jsmith', role: 'non_admin_staff', title: 'City Engineer', email: 'jsmith@city.gov' },
+      { id: 11, username: 'mlee', role: 'non_admin_staff', title: 'City Planner', email: 'mlee@city.gov' },
     ];
 
     mockApi.mockImplementation(async (path, opts) => {
@@ -152,7 +153,7 @@ describe('PermitsReviewPage full staff workflow', () => {
         currentPermit = {
           ...currentPermit,
           status: 'under_review',
-          assigned_to: 'jsmith',
+          assigned_to: 'jsmith, mlee',
           workflow_steps: [
             {
               id: 301,
@@ -160,6 +161,15 @@ describe('PermitsReviewPage full staff workflow', () => {
               step_name: 'City Engineer Review',
               department: 'City Engineer',
               assigned_to: 'jsmith',
+              status: 'in_progress',
+              notes: body.message || '',
+            },
+            {
+              id: 302,
+              permit_id: 55,
+              step_name: 'City Planner Review',
+              department: 'City Planner',
+              assigned_to: 'mlee',
               status: 'in_progress',
               notes: body.message || '',
             },
@@ -171,7 +181,7 @@ describe('PermitsReviewPage full staff workflow', () => {
               sender_username: 'admin',
               sender_role: 'admin',
               is_internal: true,
-              body: `[Sent for review to City Engineer (jsmith)]\n${body.message}`,
+              body: `[Sent for review to City Engineer (jsmith), City Planner (mlee)]\n${body.message}`,
               created_at: '2026-12-01T10:05:00Z',
             },
           ],
@@ -196,16 +206,21 @@ describe('PermitsReviewPage full staff workflow', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Send for Review' }));
-    fireEvent.change(screen.getByLabelText(/Staff Member/i), { target: { value: '10' } });
+    fireEvent.click(screen.getByLabelText('City Engineer (jsmith)'));
+    fireEvent.click(screen.getByLabelText('City Planner (mlee)'));
     fireEvent.change(screen.getByLabelText(/Optional Message/i), { target: { value: 'Check setback' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send & Notify' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send & Notify (2)' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
         '/api/permits/55/send-for-review',
-        expect.objectContaining({ method: 'POST' }),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ user_ids: [10, 11], message: 'Check setback' }),
+        }),
       );
-      expect(screen.getByText('Outstanding: City Engineer (jsmith)')).toBeInTheDocument();
+      expect(screen.getAllByText('Outstanding: City Engineer (jsmith)').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Outstanding: City Planner (mlee)').length).toBeGreaterThanOrEqual(1);
     });
 
     // Merged Workflow & Messages tab shows both workflow step, message, and All Activity toggle

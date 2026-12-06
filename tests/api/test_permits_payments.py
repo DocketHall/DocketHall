@@ -388,6 +388,18 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
     eng_user = u_res.json()
     assert eng_user["title"] == "City Engineer"
 
+    u_res2 = admin_client.post(
+        "/api/users",
+        json={
+            "username": "plan_rev_test",
+            "role": "non_admin_staff",
+            "email": "plan_rev_test@city.gov",
+            "title": "City Planner",
+        },
+    )
+    assert u_res2.status_code == 201, u_res2.text
+    plan_user = u_res2.json()
+
     staff_res = admin_client.get("/api/permits/staff-users")
     assert staff_res.status_code == 200, staff_res.text
     assert any(u["username"] == "eng_rev_test" and u["title"] == "City Engineer" for u in staff_res.json())
@@ -411,22 +423,30 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
 
     send_res = admin_client.post(
         f"/api/permits/{pid}/send-for-review",
-        json={"user_id": eng_user["id"], "message": "Please check driveway setback."},
+        json={"user_ids": [eng_user["id"], plan_user["id"]], "message": "Please check driveway setback."},
     )
     assert send_res.status_code == 200, send_res.text
     updated = send_res.json()
     assert updated["status"] == "under_review"
-    assert updated["assigned_to"] == "eng_rev_test"
+    assert updated["assigned_to"] == "eng_rev_test, plan_rev_test"
     assert any(
         w["status"] == "in_progress" and w["department"] == "City Engineer" and w["assigned_to"] == "eng_rev_test"
         for w in updated["workflow_steps"]
     )
     assert any(
-        m["is_internal"] and "City Engineer (eng_rev_test)" in m["body"] and "Please check driveway setback." in m["body"]
+        w["status"] == "in_progress" and w["department"] == "City Planner" and w["assigned_to"] == "plan_rev_test"
+        for w in updated["workflow_steps"]
+    )
+    assert any(
+        m["is_internal"] and "City Engineer (eng_rev_test), City Planner (plan_rev_test)" in m["body"] and "Please check driveway setback." in m["body"]
         for m in updated["messages"]
     )
     assert any(
         e["to"] == ["eng_rev_test@city.gov"] and f"/app#permits-review/{pid}" in e["link_path"] and "Please check driveway setback." in e["body"]
+        for e in sent_emails
+    )
+    assert any(
+        e["to"] == ["plan_rev_test@city.gov"] and f"/app#permits-review/{pid}" in e["link_path"] and "Please check driveway setback." in e["body"]
         for e in sent_emails
     )
 
