@@ -28,7 +28,7 @@ import PermitDocumentsTab from './tabs/PermitDocumentsTab.jsx';
 import PermitPlanningTab from './tabs/PermitPlanningTab.jsx';
 import PermitInspectionsTab from './tabs/PermitInspectionsTab.jsx';
 
-export default function PermitDetailWorkspace({ permit, isManager = false, onUpdated, onBack }) {
+export default function PermitDetailWorkspace({ permit, isManager = false, inspectionsEnabled = true, onUpdated, onBack }) {
   const [tab, setTab] = useState('overview');
   const [status, setStatus] = useState(permit.status);
   const [fee, setFee] = useState(permit.fee_amount || '');
@@ -71,7 +71,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [overrideChecks, setOverrideChecks] = useState(false);
 
   const [busy, setBusy] = useState(false);
-  const [aiState, setAiState] = useState({ enabled: false, configured: false, reviews: [], up_to_date: { completeness: false, code_check: false } });
+  const [aiState, setAiState] = useState({ enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } });
   const [aiBusy, setAiBusy] = useState('');
   const [aiError, setAiError] = useState('');
   const showToast = useToast();
@@ -129,10 +129,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
         .then((d) => setAiState({
           enabled: !!d?.enabled,
           configured: !!d?.configured,
+          checks: d?.checks || { completeness: true, code_check: true },
           reviews: Array.isArray(d?.reviews) ? d.reviews : [],
           up_to_date: d?.up_to_date || { completeness: false, code_check: false },
         }))
-        .catch(() => setAiState({ enabled: false, configured: false, reviews: [], up_to_date: { completeness: false, code_check: false } }));
+        .catch(() => setAiState({ enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } }));
     }
     if (!isManager) {
       api('/api/permits/public/catalog')
@@ -476,7 +477,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
           ['planning', 'Planning & Zoning'],
           ['fees', `Fees & Escrow (${(permit.fee_entries || []).length})`],
           ['workflow', isManager ? `Workflow & Messages (${workflow.length + messages.length})` : `Status & Messages (${messages.length})`],
-          ['inspections', `Inspections (${inspections.length})`],
+          ...(inspectionsEnabled ? [['inspections', `Inspections (${inspections.length})`]] : []),
           ['documents', `Documents (${docs.length})`],
         ].map(([k, lbl]) => (
           <button key={k} type="button" className={`btn sm${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>
@@ -885,7 +886,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
             </div>
           </div>
 
-          {isManager && aiState.enabled && (
+          {isManager && aiState.enabled && (aiState.checks?.completeness !== false || aiState.checks?.code_check !== false || aiState.reviews.length > 0) && (
             <div style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
               <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div>
@@ -895,6 +896,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                   </div>
                 </div>
                 <div className="actions">
+                  {aiState.checks?.completeness !== false && (
                   <button
                     type="button"
                     className="btn sm"
@@ -914,6 +916,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                         ? 'Completeness Check (Up to Date)'
                         : 'Run Completeness Check'}
                   </button>
+                  )}
+                  {aiState.checks?.code_check !== false && (
                   <button
                     type="button"
                     className="btn sm"
@@ -933,6 +937,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                         ? 'City Code Check (Up to Date)'
                         : 'Run City Code Check'}
                   </button>
+                  )}
                 </div>
               </div>
               {aiError && (
@@ -1157,7 +1162,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
         />
       )}
 
-      {tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
+      {inspectionsEnabled && tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
       {tab === 'documents' && <PermitDocumentsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
     </div>

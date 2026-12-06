@@ -29,6 +29,7 @@ from pydantic import BaseModel
 from ..auth import has_permission, require_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
+from ..registry import is_feature_enabled
 from .models import *  # noqa: F401,F403
 from .models import (
     _clean_checklist,
@@ -458,12 +459,19 @@ def delete_workflow_step(
 
 
 # ------------------------------------------------------------------ inspections
+def _require_inspections_enabled() -> None:
+    if not is_feature_enabled("permits", "inspections"):
+        raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
+
+
 @router.get("/inspections/queue")
 def list_inspection_queue(
     result: str = "scheduled",
     inspector: str = "",
     _: dict = Depends(require_permission("permits.manage")),
 ):
+    if not (is_feature_enabled("permits", "inspections") or is_feature_enabled("permits", "field_inspector")):
+        raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
     res_filter = result.strip().lower()
     insp_filter = f"%{inspector.strip()}%"
     with pool.connection() as conn:
@@ -508,6 +516,7 @@ def add_inspection(
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    _require_inspections_enabled()
     if not body.inspection_type.strip():
         raise HTTPException(status_code=400, detail="Inspection type is required")
     is_mgr = has_permission(user, "permits.manage")
@@ -576,6 +585,7 @@ def update_inspection(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    _require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
     checklist_json = json.dumps(_clean_checklist(body.checklist)) if body.checklist is not None else None
@@ -647,6 +657,7 @@ def delete_inspection(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    _require_inspections_enabled()
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",

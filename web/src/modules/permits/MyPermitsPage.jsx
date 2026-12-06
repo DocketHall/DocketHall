@@ -40,7 +40,9 @@ export function permitExpiryInfo(expiresAt) {
   return { label: `Expires ${expiresAt}`, cls: 'muted' };
 }
 
-export default function MyPermitsPage({ onNavigate, initialId = null }) {
+export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null }) {
+  const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
+  const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
   const [permits, setPermits] = useState([]);
   const pg = usePagination(permits, 25);
   const [selectedId, setSelectedId] = useState(initialId || null);
@@ -83,6 +85,7 @@ export default function MyPermitsPage({ onNavigate, initialId = null }) {
         <PermitDetailWorkspace
           permit={selectedPermit}
           isManager={false}
+          inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
           onBack={() => openPermit(null)}
         />
