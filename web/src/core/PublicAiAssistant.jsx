@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import MarkdownMessage from './MarkdownMessage.jsx';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+
+const MarkdownMessage = lazy(() => import('./MarkdownMessage.jsx'));
 
 const STARTER_PROMPTS = [
   'What are the rules for fence or setback permits?',
@@ -391,7 +392,9 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                     <span>{m.statusText || 'Searching public records…'}</span>
                   </div>
                 ) : (
-                  <MarkdownMessage text={m.text} />
+                  <Suspense fallback={<span style={{ whiteSpace: 'pre-wrap' }}>{m.text}</span>}>
+                    <MarkdownMessage text={m.text} />
+                  </Suspense>
                 )}
               </div>
             </div>

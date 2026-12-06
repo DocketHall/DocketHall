@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ROLE_LABELS } from './core/api.js';
@@ -23,18 +23,24 @@ import ServiceIcon from './core/ServiceIcon.jsx';
 import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import RichTextContent from './core/RichTextContent.jsx';
-import RichTextEditor from './core/RichTextEditor.jsx';
-import PublicAiAssistant from './core/PublicAiAssistant.jsx';
-import BlogPublicTab from './modules/blog/BlogPublicTab.jsx';
 import AuthModal from './public/AuthModal.jsx';
-import AgendasPublicTab from './public/AgendasPublicTab.jsx';
-import ComplaintsPublicTab from './public/ComplaintsPublicTab.jsx';
-import CalendarPublicTab from './public/CalendarPublicTab.jsx';
-import PayBillsPublicTab from './public/PayBillsPublicTab.jsx';
 import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from './public/PublicHomeWidgets.jsx';
-import { FormsPublicTab, PagesPublicTab } from './public/PagesAndFormsPublicTabs.jsx';
-import { DirectoryPublicTab, NoticesPublicTab } from './public/DirectoryAndNoticesPublicTabs.jsx';
-import { CodePublicTab, PermitsPublicTab, RecordsPublicTab, TransparencyPublicTab } from './public/CivicRecordsPublicTabs.jsx';
+
+const RichTextEditor = lazy(() => import('./core/RichTextEditor.jsx'));
+const PublicAiAssistant = lazy(() => import('./core/PublicAiAssistant.jsx'));
+const BlogPublicTab = lazy(() => import('./modules/blog/BlogPublicTab.jsx'));
+const AgendasPublicTab = lazy(() => import('./public/AgendasPublicTab.jsx'));
+const ComplaintsPublicTab = lazy(() => import('./public/ComplaintsPublicTab.jsx'));
+const CalendarPublicTab = lazy(() => import('./public/CalendarPublicTab.jsx'));
+const PayBillsPublicTab = lazy(() => import('./public/PayBillsPublicTab.jsx'));
+const FormsPublicTab = lazy(() => import('./public/PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.FormsPublicTab })));
+const PagesPublicTab = lazy(() => import('./public/PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.PagesPublicTab })));
+const DirectoryPublicTab = lazy(() => import('./public/DirectoryAndNoticesPublicTabs.jsx').then((m) => ({ default: m.DirectoryPublicTab })));
+const NoticesPublicTab = lazy(() => import('./public/DirectoryAndNoticesPublicTabs.jsx').then((m) => ({ default: m.NoticesPublicTab })));
+const CodePublicTab = lazy(() => import('./public/CivicRecordsPublicTabs.jsx').then((m) => ({ default: m.CodePublicTab })));
+const PermitsPublicTab = lazy(() => import('./public/CivicRecordsPublicTabs.jsx').then((m) => ({ default: m.PermitsPublicTab })));
+const RecordsPublicTab = lazy(() => import('./public/CivicRecordsPublicTabs.jsx').then((m) => ({ default: m.RecordsPublicTab })));
+const TransparencyPublicTab = lazy(() => import('./public/CivicRecordsPublicTabs.jsx').then((m) => ({ default: m.TransparencyPublicTab })));
 
 const TAB_DEFS = [
   {
@@ -653,6 +659,7 @@ function PublicHomePage() {
             <NotifyMeCard t={t} />
           </div>
         ) : (
+          <Suspense fallback={<div className="card"><p className="muted">Loading…</p></div>}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
               <a
@@ -720,6 +727,7 @@ function PublicHomePage() {
             {activeTab === 'transparency' && !hiddenCards.has('transparency') && <TransparencyPublicTab />}
             {activeTab === 'assistant' && !hiddenCards.has('assistant') && <PublicAiAssistant activeTab="assistant" embedded />}
           </div>
+          </Suspense>
         )}
       </main>
 
@@ -763,14 +771,16 @@ function PublicHomePage() {
                 />
               </div>
               <div style={{ marginBottom: '.75rem' }}>
-                <RichTextEditor
-                  id="home-edit-intro"
-                  label="Custom Page Text (supports headings, bold, lists, callouts, and links)"
-                  rows={7}
-                  placeholder="Add custom announcements, City Hall welcome text, office hours, or helpful links..."
-                  value={homeIntroDraft}
-                  onChange={setHomeIntroDraft}
-                />
+                <Suspense fallback={<p className="muted">Loading editor…</p>}>
+                  <RichTextEditor
+                    id="home-edit-intro"
+                    label="Custom Page Text (supports headings, bold, lists, callouts, and links)"
+                    rows={7}
+                    placeholder="Add custom announcements, City Hall welcome text, office hours, or helpful links..."
+                    value={homeIntroDraft}
+                    onChange={setHomeIntroDraft}
+                  />
+                </Suspense>
               </div>
               <div style={{ padding: '.75rem .9rem', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8, marginBottom: '.75rem' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabledDraft ? '.65rem' : 0, cursor: 'pointer', fontWeight: 600 }}>
@@ -841,7 +851,9 @@ function PublicHomePage() {
         </div>
       )}
       {activeTab !== 'assistant' && Array.isArray(enabledModules) && enabledModules.includes('ai_assistant') && publicFeatures?.ai_assistant?.public_front_page && (
-        <PublicAiAssistant activeTab={activeTab} />
+        <Suspense fallback={null}>
+          <PublicAiAssistant activeTab={activeTab} />
+        </Suspense>
       )}
       <PublicFooter branding={branding} />
     </div>
