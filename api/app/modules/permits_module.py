@@ -145,6 +145,8 @@ MODULE = CivicModule(
         {"key": "permits.submit", "label": "Apply for Permits & Track My Permits"},
     ],
     features=[
+        {"key": "inspections", "label": "Permit Inspections", "description": "Schedule and record building/site inspections on permits and generate Certificates of Occupancy.", "default": True},
+        {"key": "field_inspector", "label": "Field Inspector Mode", "description": "Mobile-friendly daily inspection queue and checklist interface for field inspectors.", "default": True},
         {"key": "property_360", "label": "Property & Parcel Profile", "description": "Unified parcel lookup linking permits, complaints, and inspections.", "default": True},
         {"key": "reports", "label": "Reports & Revenue Analytics", "description": "Permit volume, fee revenue, and turnaround reporting.", "default": True},
     ],
@@ -156,7 +158,7 @@ MODULE = CivicModule(
             "permission": "permits.manage",
             "items": [
                 {"section": "permits-review", "label": "Permit Review Queue", "permission": "permits.manage"},
-                {"section": "field-inspector", "label": "Field Inspector Mode", "permission": "permits.manage"},
+                {"section": "field-inspector", "label": "Field Inspector Mode", "permission": "permits.manage", "feature": "field_inspector"},
                 {"section": "properties", "label": "Property & Parcel Profile", "permission": "permits.manage", "feature": "property_360"},
                 {"section": "permits-reports", "label": "Reports & Revenue", "permission": "permits.manage", "feature": "reports"},
                 {"section": "preferences-permits", "label": "Permit Preferences", "permission": "permits.manage"},

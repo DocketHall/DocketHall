@@ -24,7 +24,9 @@ import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 
-export default function PermitsReviewPage({ me = null, onNavigate, initialId = null }) {
+export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate, initialId = null }) {
+  const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
+  const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
   const [permits, setPermits] = useState([]);
   const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -129,6 +131,7 @@ export default function PermitsReviewPage({ me = null, onNavigate, initialId = n
         <PermitDetailWorkspace
           permit={selectedPermit}
           isManager
+          inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
           onBack={() => setSelectedId(null)}
         />
@@ -141,9 +144,11 @@ export default function PermitsReviewPage({ me = null, onNavigate, initialId = n
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Permit Review Queue</h1>
         <div className="actions">
-          <button type="button" className="btn sm" onClick={() => setShowInspQueue(v => !v)}>
-            {showInspQueue ? 'Hide Inspection Queue' : 'Daily Inspection Queue'}
-          </button>
+          {inspectionsEnabled && (
+            <button type="button" className="btn sm" onClick={() => setShowInspQueue(v => !v)}>
+              {showInspQueue ? 'Hide Inspection Queue' : 'Daily Inspection Queue'}
+            </button>
+          )}
           <button type="button" className="btn sm" onClick={() => setShowParcels(v => !v)}>
             {showParcels ? 'Hide Parcel Directory' : 'Parcel Directory'}
           </button>

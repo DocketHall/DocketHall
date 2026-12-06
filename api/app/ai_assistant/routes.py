@@ -726,7 +726,15 @@ def _permit_last_modified(conn, permit_id: int):
 @router.get("/permits/{permit_id}/reviews")
 def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission("permits.manage"))):
     if not is_module_enabled("ai_assistant"):
-        return {"enabled": False, "configured": False, "reviews": [], "up_to_date": {"completeness": False, "code_check": False}}
+        return {
+            "enabled": False,
+            "configured": False,
+            "checks": {"completeness": False, "code_check": False},
+            "reviews": [],
+            "up_to_date": {"completeness": False, "code_check": False},
+        }
+    comp_enabled = is_feature_enabled("ai_assistant", "permit_completeness_check")
+    code_enabled = is_feature_enabled("ai_assistant", "permit_code_check")
     key, _, _ = _pkg_fn("_load_gemini_config", _load_gemini_config)()
     with pool.connection() as conn:
         _ensure_permit_ai_reviews_table(conn)
@@ -755,6 +763,7 @@ def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission(
     return {
         "enabled": True,
         "configured": bool(key),
+        "checks": {"completeness": comp_enabled, "code_check": code_enabled},
         "reviews": reviews,
         "up_to_date": up_to_date,
     }
@@ -849,4 +858,10 @@ async def evaluate_permit_ai(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     _require_ai_module_enabled()
+    feature_key = "permit_completeness_check" if body.check_type == "completeness" else "permit_code_check"
+    if not is_feature_enabled("ai_assistant", feature_key):
+        raise HTTPException(
+            status_code=403,
+            detail=f"{'Completeness Check' if body.check_type == 'completeness' else 'City Code Check'} is disabled in Modules -> Ask City Hall (AI).",
+        )
     return await run_in_threadpool(_run_and_save_permit_evaluation, permit_id, body.check_type, user)

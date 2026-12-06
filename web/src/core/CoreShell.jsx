@@ -369,6 +369,7 @@ export default function CoreShell() {
             props: {
               ...params,
               me,
+              modulesMeta,
               onNavigate: navigate,
               onBacklogCount: updateBacklogCount,
             },
@@ -378,7 +379,7 @@ export default function CoreShell() {
       }
     }
     return null;
-  }, [me, hash, isAdmin, canManageSettings, permissionsCatalog, applyBranding, backupStatus.reminder_days, refreshBackupBanner, frontendMods, navigate, updateBacklogCount]);
+  }, [me, modulesMeta, hash, isAdmin, canManageSettings, permissionsCatalog, applyBranding, backupStatus.reminder_days, refreshBackupBanner, frontendMods, navigate, updateBacklogCount]);
 
   // Fallback redirect if hash doesn't match any accessible route
   useEffect(() => {

@@ -47,6 +47,18 @@ MODULE = CivicModule(
             "default": False,
         },
         {
+            "key": "permit_completeness_check",
+            "label": "Permit Completeness Check",
+            "description": "Allow staff to run on-demand AI completeness checks on permits against City Code.",
+            "default": True,
+        },
+        {
+            "key": "permit_code_check",
+            "label": "Permit City Code Check",
+            "description": "Allow staff to run on-demand AI substantive City Code compliance checks on permits.",
+            "default": True,
+        },
+        {
             "key": "permit_document_reading",
             "label": "Read Permit Attachments in AI Review",
             "description": "Allow AI Permit Review and the staff AI assistant to extract and evaluate text from uploaded PDF, Word (.docx), and text permit documents.",
