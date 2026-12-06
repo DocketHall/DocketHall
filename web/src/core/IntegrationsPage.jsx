@@ -445,6 +445,22 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
+            {geminiModel.includes('contributor') && (
+              <div
+                role="note"
+                style={{
+                  marginTop: '.45rem',
+                  padding: '.55rem .7rem',
+                  background: '#fffbeb',
+                  border: '1px solid #fcd34d',
+                  borderRadius: '6px',
+                  fontSize: '.8rem',
+                  color: '#78350f',
+                }}
+              >
+                <strong>Contributor / Preview AI Tier Notice:</strong> <code>{geminiModel}</code> uses Meta&apos;s contributor-tier API access, which may have tighter rate limits, no production SLA, and different data-retention or logging terms than paid enterprise tiers. Review Meta&apos;s API terms before sending non-public resident, complaint, or permit attachment data.
+              </div>
+            )}
           </div>
 
           <div className="field">

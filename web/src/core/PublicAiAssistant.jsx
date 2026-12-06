@@ -463,6 +463,18 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           Send
         </button>
       </form>
+      <div
+        style={{
+          padding: '.35rem .75rem .5rem',
+          background: '#f8fafc',
+          borderTop: '1px solid #f1f5f9',
+          fontSize: '.74rem',
+          color: '#475569',
+          lineHeight: 1.35,
+        }}
+      >
+        Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
+      </div>
     </aside>
   );
 }
