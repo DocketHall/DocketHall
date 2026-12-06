@@ -291,6 +291,16 @@ def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
     )
 
 
+def _is_birchwood_city(conn: Any) -> bool:
+    if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
+        return True
+    if conn.execute("SELECT to_regclass('app_settings')").fetchone()[0]:
+        row = conn.execute("SELECT value FROM app_settings WHERE key = 'city_title'").fetchone()
+        if row and "birchwood" in str(row[0] or "").lower():
+            return True
+    return False
+
+
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(424250)")
@@ -299,7 +309,7 @@ def bootstrap() -> None:
         if existing_cnt == 0:
             for item in _SEED_FORMS:
                 _insert_seed_form(conn, item)
-        if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
+        if _is_birchwood_city(conn):
             for item in _BIRCHWOOD_FORMS:
                 _insert_seed_form(conn, item)
 
