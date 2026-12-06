@@ -74,8 +74,15 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
   const messagesRef = useRef([]);
   const busyRef = useRef(false);
+  const listRef = useRef(null);
   messagesRef.current = messages;
   busyRef.current = busy;
+
+  useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [messages]);
 
   async function runPrompt(rawText) {
     const text = String(rawText || '').trim();
@@ -84,26 +91,104 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       role: m.role === 'assistant' ? 'model' : 'user',
       text: m.text,
     }));
-    setMessages((prev) => [...prev, { role: 'user', text }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', text },
+      { role: 'assistant', text: '', statusText: 'Thinking…', streaming: true, actions: [], pendingActions: [] },
+    ]);
     setPrompt('');
     setBusy(true);
+    const updateLastAssistant = (updater) => {
+      setMessages((prev) => {
+        const next = [...prev];
+        const idx = next.length - 1;
+        if (idx >= 0 && next[idx]?.role === 'assistant') {
+          next[idx] = updater(next[idx]);
+        }
+        return next;
+      });
+    };
     try {
       const heading = (document.querySelector('main h1')?.textContent || '').trim().slice(0, 160);
       const routePath = String(currentRoute || window.location.pathname + window.location.search).slice(0, 200);
-      const res = await api('/api/ai/command', {
+      const resp = await fetch('/api/ai/command/stream', {
         method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: text,
           history: historyPayload,
           page_context: { route: routePath, title: heading },
         }),
       });
+      if (!resp.ok || !resp.body) {
+        let errDetail = `HTTP ${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          if (errJson?.detail) errDetail = errJson.detail;
+        } catch {
+          // ignore
+        }
+        throw new Error(errDetail);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let finalPayload = null;
+      let streamErr = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const blocks = buf.split('\n\n');
+        buf = blocks.pop() || '';
+        for (const block of blocks) {
+          let evName = 'message';
+          const dataLines = [];
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) evName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+          }
+          if (!dataLines.length) continue;
+          let payload = {};
+          try {
+            payload = JSON.parse(dataLines.join('\n'));
+          } catch {
+            continue;
+          }
+          if (evName === 'status') {
+            updateLastAssistant((m) => ({ ...m, statusText: payload.text || 'Working…' }));
+          } else if (evName === 'reset') {
+            updateLastAssistant((m) => ({ ...m, text: '' }));
+          } else if (evName === 'delta') {
+            const chunk = payload.text || '';
+            if (chunk) {
+              updateLastAssistant((m) => ({ ...m, text: (m.text || '') + chunk, statusText: '' }));
+            }
+          } else if (evName === 'done') {
+            finalPayload = payload;
+          } else if (evName === 'error') {
+            streamErr = payload.detail || 'AI request failed';
+          }
+        }
+      }
+
+      if (streamErr) {
+        throw new Error(streamErr);
+      }
+      const res = finalPayload || {};
       const actions = Array.isArray(res?.actions) ? res.actions : [];
       const pendingActions = Array.isArray(res?.pending_actions) ? res.pending_actions : [];
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', text: res?.reply || 'Done.', actions, pendingActions },
-      ]);
+      updateLastAssistant((m) => ({
+        ...m,
+        text: res?.reply || m.text || 'Done.',
+        statusText: '',
+        streaming: false,
+        actions,
+        pendingActions,
+      }));
       if (actions.length > 0) {
         showToast(actions[0].summary, 'ok');
         window.dispatchEvent(new CustomEvent('dockethall:ai-action', { detail: actions }));
@@ -113,7 +198,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       }
     } catch (err) {
       const msg = err.message || 'AI request failed';
-      setMessages((prev) => [...prev, { role: 'assistant', text: `Error: ${msg}`, isError: true }]);
+      updateLastAssistant(() => ({ role: 'assistant', text: `Error: ${msg}`, isError: true, streaming: false }));
       showToast(msg, 'error');
     } finally {
       setBusy(false);
@@ -326,6 +411,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       )}
 
       <div
+        ref={listRef}
         style={{
           flex: 1,
           minHeight: '170px',
@@ -365,6 +451,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
             >
               {m.role === 'user' || m.isError ? (
                 <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+              ) : m.streaming && !m.text ? (
+                <div className="muted" style={{ fontStyle: 'italic' }}>{m.statusText || 'Thinking…'}</div>
               ) : (
                 <MarkdownMessage text={m.text} allowStaffLinks />
               )}

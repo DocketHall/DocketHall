@@ -378,6 +378,150 @@ def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: boo
         raise HTTPException(status_code=502, detail=f"Gemini API request failed: {exc}")
 
 
+def _iter_sse_json(resp):
+    """Yield parsed JSON objects from an HTTP SSE response stream."""
+    data_lines: list[str] = []
+    for raw_line in resp:
+        line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+        if not line:
+            if data_lines:
+                joined = "\n".join(data_lines).strip()
+                data_lines.clear()
+                if joined and joined != "[DONE]":
+                    try:
+                        yield json.loads(joined)
+                    except Exception:
+                        pass
+            continue
+        if line.startswith("data:"):
+            data_lines.append(line[5:].lstrip())
+    if data_lines:
+        joined = "\n".join(data_lines).strip()
+        if joined and joined != "[DONE]":
+            try:
+                yield json.loads(joined)
+            except Exception:
+                pass
+
+
+def _stream_meta(api_key: str, model: str, payload: dict):
+    """Stream OpenAI-compatible Meta Muse chat completions, yielding text deltas and final Gemini-shaped response."""
+    oa_payload = _gemini_payload_to_openai(model, payload)
+    oa_payload["stream"] = True
+    oa_payload["stream_options"] = {"include_usage": True}
+    req = urllib.request.Request(
+        META_AI_API_URL,
+        data=json.dumps(oa_payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        method="POST",
+    )
+    text_chunks: list[str] = []
+    tc_map: dict[int, dict[str, str]] = {}
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            for chunk in _iter_sse_json(resp):
+                usage = chunk.get("usage") if isinstance(chunk, dict) else None
+                if isinstance(usage, dict):
+                    _record_token_usage(
+                        model,
+                        int(usage.get("prompt_tokens") or 0),
+                        int(usage.get("completion_tokens") or 0),
+                    )
+                for choice in chunk.get("choices") or []:
+                    delta = choice.get("delta") or {}
+                    content = delta.get("content")
+                    if content:
+                        text_chunks.append(content)
+                        yield {"type": "text_delta", "text": content}
+                    for tc in delta.get("tool_calls") or []:
+                        idx = int(tc.get("index") or 0)
+                        entry = tc_map.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                        if tc.get("id"):
+                            entry["id"] = tc["id"]
+                        fn = tc.get("function") or {}
+                        if fn.get("name"):
+                            entry["name"] += fn["name"]
+                        if fn.get("arguments"):
+                            entry["arguments"] += fn["arguments"]
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        try:
+            detail = json.loads(raw).get("error", {}).get("message") or raw
+        except Exception:
+            detail = raw
+        raise HTTPException(status_code=502, detail=f"Meta AI API error ({exc.code}): {detail[:240]}")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Meta AI API request failed: {exc}")
+
+    parts: list[dict[str, Any]] = []
+    if text_chunks:
+        parts.append({"text": "".join(text_chunks)})
+    for idx in sorted(tc_map):
+        tc = tc_map[idx]
+        try:
+            args = json.loads(tc["arguments"] or "{}")
+        except Exception:
+            args = {}
+        fc: dict[str, Any] = {"name": tc["name"], "args": args}
+        if tc["id"]:
+            fc["id"] = tc["id"]
+        parts.append({"functionCall": fc})
+    yield {"type": "response", "data": {"candidates": [{"content": {"parts": parts}}]}}
+
+
+def _stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True):
+    """Stream text deltas from Gemini or Meta Muse and yield the final Gemini-shaped response."""
+    if enforce_budget:
+        _enforce_daily_budget()
+    if _is_muse_model(model):
+        yield from _stream_meta(api_key, model, payload)
+        return
+    safe_model = urllib.parse.quote(model, safe=".-")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{safe_model}:streamGenerateContent?alt=sse"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST",
+    )
+    parts_acc: list[dict[str, Any]] = []
+    text_buf: list[str] = []
+    last_usage_chunk: dict[str, Any] | None = None
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            for chunk in _iter_sse_json(resp):
+                if isinstance(chunk, dict) and chunk.get("usageMetadata"):
+                    last_usage_chunk = chunk
+                cands = chunk.get("candidates") or []
+                if not cands:
+                    continue
+                for p in (cands[0].get("content") or {}).get("parts") or []:
+                    if not isinstance(p, dict):
+                        continue
+                    if "functionCall" in p:
+                        parts_acc.append(p)
+                    elif p.get("text") and not p.get("thought"):
+                        text_buf.append(p["text"])
+                        yield {"type": "text_delta", "text": p["text"]}
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        try:
+            detail = json.loads(raw).get("error", {}).get("message") or raw
+        except Exception:
+            detail = raw
+        raise HTTPException(status_code=502, detail=f"Gemini API error ({exc.code}): {detail[:240]}")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Gemini API request failed: {exc}")
+
+    if last_usage_chunk:
+        _record_gemini_usage(model, last_usage_chunk)
+    final_parts: list[dict[str, Any]] = []
+    if text_buf:
+        final_parts.append({"text": "".join(text_buf)})
+    final_parts.extend(parts_acc)
+    yield {"type": "response", "data": {"candidates": [{"content": {"parts": final_parts}}]}}
+
+
 __all__ = [
     "DEFAULT_DAILY_SPEND_LIMIT_USD",
     "DEFAULT_GEMINI_MODEL",
@@ -389,6 +533,8 @@ __all__ = [
     "_SLUG_RE",
     "_call_gemini",
     "_call_meta",
+    "_stream_gemini_or_meta",
+    "_stream_meta",
     "_default_daily_limit_usd",
     "_enforce_daily_budget",
     "_ensure_ai_daily_usage_table",
