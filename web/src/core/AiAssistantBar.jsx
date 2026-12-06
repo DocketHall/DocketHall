@@ -69,7 +69,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   }, []);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    chatEndRef.current?.scrollIntoView({ behavior: busy ? 'auto' : 'smooth' });
   }, [messages, busy, minimized]);
 
   const messagesRef = useRef([]);

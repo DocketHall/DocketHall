@@ -50,10 +50,17 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   }, []);
 
   useEffect(() => {
+    if (open || embedded) {
+      import('./MarkdownMessage.jsx');
+    }
+  }, [open, embedded]);
+
+  useEffect(() => {
+    const behavior = loading ? 'auto' : 'smooth';
     if (open && !embedded) {
-      endRef.current?.scrollIntoView({ behavior: 'smooth' });
+      endRef.current?.scrollIntoView({ behavior });
     } else if (embedded && (messages.length > 0 || loading)) {
-      endRef.current?.scrollIntoView({ behavior: 'smooth' });
+      endRef.current?.scrollIntoView({ behavior });
     }
   }, [messages, loading, open, embedded]);
 
