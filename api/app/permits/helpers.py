@@ -534,7 +534,8 @@ def _check_permit_access(permit: dict, user: dict) -> None:
 _CONTRACTOR_COLS = (
     "id, license_number, business_name, license_type, contact_name, email, phone, address, "
     "license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-    "bond_amount, bond_expires_at, status, notes, created_at, updated_at"
+    "bond_amount, bond_expires_at, status, notes, created_at, updated_at, "
+    "coi_filename, coi_content_type, coi_size_bytes, coi_object_key"
 )
 
 
@@ -569,6 +570,10 @@ def _row_to_contractor(r) -> dict:
     for d in (lic_exp, ins_exp, bond_exp):
         if d is not None and today <= d <= today + timedelta(days=30):
             expiring_soon = True
+    coi_filename = r[18] if len(r) > 18 and r[18] else ""
+    coi_content_type = r[19] if len(r) > 19 and r[19] else ""
+    coi_size_bytes = int(r[20]) if len(r) > 20 and r[20] else 0
+    coi_object_key = r[21] if len(r) > 21 and r[21] else ""
     return {
         "id": r[0],
         "license_number": r[1],
@@ -586,6 +591,10 @@ def _row_to_contractor(r) -> dict:
         "bond_expires_at": bond_exp.isoformat() if bond_exp else "",
         "status": status,
         "notes": r[15],
+        "coi_filename": coi_filename,
+        "coi_content_type": coi_content_type,
+        "coi_size_bytes": coi_size_bytes,
+        "coi_on_file": bool(coi_object_key),
         "compliant": len(issues) == 0,
         "expiring_soon": expiring_soon,
         "compliance_issues": issues,

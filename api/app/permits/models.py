@@ -438,7 +438,7 @@ class PermitUseIn(BaseModel):
     description: str = ""
     fee_amount: str = ""
     requires_plans: bool = False
-    requires_coi: bool = True
+    requires_coi: bool = False
     requires_survey: bool = False
     sort_order: int = 0
     is_active: bool = True

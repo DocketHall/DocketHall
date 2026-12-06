@@ -36,6 +36,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [contractorName, setContractorName] = useState('');
   const [contractorLicense, setContractorLicense] = useState('');
   const [contractorCheck, setContractorCheck] = useState(null);
+  const [registeredContractors, setRegisteredContractors] = useState([]);
   const [projectDesc, setProjectDesc] = useState('');
   const [estValue, setEstValue] = useState('');
   const [projectName, setProjectName] = useState('');
@@ -73,6 +74,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       .catch(e => showToast(e.message, 'error'));
     api('/api/permits/link-candidates')
       .then((rows) => setLinkCandidates(Array.isArray(rows) ? rows : []))
+      .catch(() => {});
+    api('/api/permits/contractors/registered')
+      .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
       .catch(() => {});
     try {
       const raw = sessionStorage.getItem('civicdesk_permit_prefill');
@@ -416,12 +420,16 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                   <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' *' : ''}</label>
                   <input
                     id="perm-license"
+                    list="registered-contractors-list"
                     required={isReq('contractor_license')}
                     placeholder="e.g. MN-GC-40821"
                     value={contractorLicense}
                     onChange={(e) => {
-                      setContractorLicense(e.target.value);
-                      if (!e.target.value.trim()) setContractorCheck(null);
+                      const val = e.target.value;
+                      setContractorLicense(val);
+                      if (!val.trim()) setContractorCheck(null);
+                      const match = registeredContractors.find((c) => c.license_number.toLowerCase() === val.trim().toLowerCase());
+                      if (match && !contractorName.trim()) setContractorName(match.business_name);
                     }}
                     onBlur={async () => {
                       const lic = contractorLicense.trim();
@@ -437,9 +445,18 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                       }
                     }}
                   />
+                  {registeredContractors.length > 0 && (
+                    <datalist id="registered-contractors-list">
+                      {registeredContractors.map((c) => (
+                        <option key={c.id} value={c.license_number}>
+                          {c.business_name}{c.coi_on_file ? ' (COI on File)' : ''}
+                        </option>
+                      ))}
+                    </datalist>
+                  )}
                   {contractorCheck?.matched && contractorCheck.compliant && (
                     <div style={{ fontSize: '.8rem', color: '#15803d', marginTop: 4 }}>
-                      Verified Active: {contractorCheck.contractor?.business_name} (COI Exp: {contractorCheck.contractor?.insurance_expires_at || 'On file'})
+                      Verified Active: {contractorCheck.contractor?.business_name} (COI Exp: {contractorCheck.contractor?.insurance_expires_at || 'On file'}{contractorCheck.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
                     </div>
                   )}
                   {contractorCheck?.matched && !contractorCheck.compliant && (

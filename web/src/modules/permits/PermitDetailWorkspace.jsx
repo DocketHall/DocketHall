@@ -623,13 +623,27 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         <div>
                           <strong>Contractor:</strong> {permit.contractor_name || '—'} (Lic: {permit.contractor_license || '—'})
                           {contractorCheck?.matched && (
-                            <span
-                              className={`badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
-                              style={{ marginLeft: '.45rem' }}
-                              title={contractorCheck.issues?.join('; ') || 'Compliant'}
-                            >
-                              {contractorCheck.compliant ? 'Licensed & Insured' : `Compliance Blocked: ${contractorCheck.issues.join('; ')}`}
-                            </span>
+                            <>
+                              <span
+                                className={`badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
+                                style={{ marginLeft: '.45rem' }}
+                                title={contractorCheck.issues?.join('; ') || 'Compliant'}
+                              >
+                                {contractorCheck.compliant ? 'Licensed & Insured' : `Compliance Blocked: ${contractorCheck.issues.join('; ')}`}
+                              </span>
+                              {contractorCheck.contractor?.coi_on_file && (
+                                <a
+                                  className="badge"
+                                  style={{ marginLeft: '.35rem', background: '#eff6ff', color: '#1d4ed8', textDecoration: 'none' }}
+                                  href={`/api/permits/contractors/${contractorCheck.contractor.id}/coi/download`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  title="View Certificate of Insurance linked from contractor registration"
+                                >
+                                  COI on File ({contractorCheck.contractor.coi_filename || 'View'})
+                                </a>
+                              )}
+                            </>
                           )}
                         </div>
                         <div><strong>Est. Value:</strong> {permit.estimated_value || '—'}</div>
