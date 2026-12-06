@@ -342,6 +342,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                 {staffUsers.map((u) => {
                   const checked = sendUserIds.includes(u.id);
                   const lbl = u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`;
+                  const lacksPerm = u.can_manage_permits === false;
                   return (
                     <label key={u.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.86rem', cursor: 'pointer' }}>
                       <input
@@ -353,12 +354,37 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                         ))}
                       />
                       <span>{lbl}</span>
+                      {lacksPerm && <span className="muted" style={{ fontSize: '.76rem' }}>(no permit access)</span>}
                     </label>
                   );
                 })}
               </div>
             )}
           </div>
+          {(() => {
+            const missingPermUsers = staffUsers.filter((u) => sendUserIds.includes(u.id) && u.can_manage_permits === false);
+            if (!missingPermUsers.length) return null;
+            return (
+              <div
+                role="alert"
+                style={{
+                  background: '#fffbeb',
+                  border: '1px solid #f59e0b',
+                  color: '#92400e',
+                  borderRadius: '6px',
+                  padding: '.5rem .75rem',
+                  fontSize: '.84rem',
+                  marginBottom: '.65rem',
+                }}
+              >
+                <strong>Missing Permit Permission:</strong>{' '}
+                {missingPermUsers.map((u) => u.username).join(', ')}{' '}
+                {missingPermUsers.length === 1 ? 'does' : 'do'} not have{' '}
+                <strong>Building &amp; Zoning Permits (permits.manage)</strong> permission and will not be able to open or update this permit until an admin grants it in{' '}
+                <a href="/app/users" style={{ color: '#92400e', textDecoration: 'underline' }}>Users</a>.
+              </div>
+            );
+          })()}
           <div className="row" style={{ alignItems: 'flex-end', gap: '.65rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
               <label htmlFor="send-review-msg">Optional Message (logged &amp; emailed with permit link)</label>

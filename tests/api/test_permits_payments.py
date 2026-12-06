@@ -402,7 +402,9 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
 
     staff_res = admin_client.get("/api/permits/staff-users")
     assert staff_res.status_code == 200, staff_res.text
-    assert any(u["username"] == "eng_rev_test" and u["title"] == "City Engineer" for u in staff_res.json())
+    eng_entry = next(u for u in staff_res.json() if u["username"] == "eng_rev_test")
+    assert eng_entry["title"] == "City Engineer"
+    assert eng_entry["can_manage_permits"] is False
 
     cat = admin_client.get("/api/permits/catalog").json()
     ptype_id = cat["types"][0]["id"]
