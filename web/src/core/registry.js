@@ -33,6 +33,7 @@ const MODULE_LOADERS = {
   communications: () => import('../modules/communications/index.jsx'),
   utilities: () => import('../modules/utilities/index.jsx'),
   citations: () => import('../modules/citations/index.jsx'),
+  gallery: () => import('../modules/gallery/index.jsx'),
 };
 
 export async function loadEnabledFrontendModules(enabledModuleIds) {
