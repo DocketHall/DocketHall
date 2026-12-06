@@ -509,6 +509,7 @@ class PermitPatchIn(BaseModel):
     custom_data: dict[str, Any] | None = None
     planning_data: dict[str, Any] | None = None
     override_compliance: bool = False
+    override_gates: bool = False
 
 
 CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired")

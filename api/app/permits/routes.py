@@ -263,9 +263,32 @@ def create_permit(
             "VALUES (%s, 'Submitted', %s, %s)",
             (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
         )
+        initial_reviewer_emails: list[tuple[str, str]] = []
+        wf_in_prog = conn.execute(
+            "SELECT assigned_to, department, step_name FROM permit_workflow_steps "
+            "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> ''",
+            (permit_id,),
+        ).fetchall()
+        for uname, dept, sname in wf_in_prog:
+            u_email_row = conn.execute(
+                "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE",
+                (uname,),
+            ).fetchone()
+            if u_email_row and (u_email_row[0] or "").strip():
+                initial_reviewer_emails.append(
+                    ((u_email_row[0] or "").strip(), (dept or "").strip() or (u_email_row[1] or "").strip() or sname)
+                )
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
+    for r_email, r_dept in initial_reviewer_emails:
+        send_direct_email(
+            [r_email],
+            f"[DocketHall] Permit {final_num} — Review Requested",
+            f"New permit {final_num} ({body.property_address.strip()}) was assigned to you ({r_dept}) for review.",
+            link_path=f"/app#permits-review/{permit_id}",
+            request=request,
+        )
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Permit Application {final_num}",
@@ -364,6 +387,12 @@ def update_permit(
             if body.contractor_license is not None
             else (cur.get("contractor_license") or "").strip()
         )
+        if next_status == "issued" and cur.get("unmet_prerequisites") and not body.override_gates:
+            prereq_list = ", ".join(p["permit_number"] for p in cur["unmet_prerequisites"])
+            raise HTTPException(
+                status_code=400,
+                detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
+            )
         if next_status == "issued" and eff_license and not body.override_compliance:
             comp = _check_contractor_compliance(conn, eff_license)
             if comp["matched"] and not comp["compliant"]:

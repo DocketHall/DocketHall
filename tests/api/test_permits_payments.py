@@ -451,4 +451,48 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
     )
 
 
+def test_issuance_blocked_by_unmet_prerequisite_unless_overridden(admin_client, applicant_client):
+    cat = admin_client.get("/api/permits/catalog").json()
+    ptype_id = cat["types"][0]["id"]
+    puse_id = next(u["id"] for u in cat["uses"] if u["permit_type_id"] == ptype_id)
+
+    prereq = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Prereq Owner",
+            "property_address": "10 Main St",
+            "accepted_terms": True,
+        },
+    )
+    assert prereq.status_code == 201
+    prereq_id = prereq.json()["id"]
+
+    child = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Prereq Owner",
+            "property_address": "10 Main St",
+            "prerequisite_permit_id": prereq_id,
+            "accepted_terms": True,
+        },
+    )
+    assert child.status_code == 201
+    child_id = child.json()["id"]
+
+    blocked = admin_client.patch(f"/api/permits/{child_id}", json={"status": "issued"})
+    assert blocked.status_code == 400
+    assert "Prerequisite" in blocked.json()["detail"]
+
+    overridden = admin_client.patch(
+        f"/api/permits/{child_id}",
+        json={"status": "issued", "override_gates": True},
+    )
+    assert overridden.status_code == 200
+    assert overridden.json()["status"] == "issued"
+
+
 

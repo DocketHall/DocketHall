@@ -68,6 +68,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [sendUserIds, setSendUserIds] = useState([]);
   const [sendMsg, setSendMsg] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
+  const [overrideChecks, setOverrideChecks] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [aiState, setAiState] = useState({ enabled: false, configured: false, reviews: [], up_to_date: { completeness: false, code_check: false } });
@@ -118,6 +119,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
     setPayStatus(permit.payment_status || 'unpaid');
     setExpiresAt(permit.expires_at || '');
     setNotes(permit.review_notes || '');
+    setOverrideChecks(false);
     setWatcherIds((permit.watchers || []).map((w) => w.user_id));
     if (isManager) {
       api('/api/permits/staff-users')
@@ -204,6 +206,37 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const messages = permit.messages || [];
   const docs = permit.documents || [];
   const outstandingTags = outstandingReviewTags(permit);
+
+  const readyForCloseout = (
+    isManager
+    && permit.status === 'issued'
+    && inspections.length > 0
+    && inspections.every((i) => i.result === 'passed')
+  );
+
+  const escrowBalance = (permit.fee_entries || []).reduce((acc, fe) => {
+    const amt = Number(fe.amount || 0);
+    if (fe.entry_type === 'escrow_deposit') return acc + amt;
+    if (fe.entry_type === 'escrow_draw' || fe.entry_type === 'escrow_refund') return acc - amt;
+    return acc;
+  }, 0);
+
+  const issuanceIssues = [];
+  if (status === 'issued' && permit.status !== 'issued') {
+    if ((permit.unmet_prerequisites || []).length > 0) {
+      issuanceIssues.push(`Unmet prerequisite permit(s): ${permit.unmet_prerequisites.map((p) => p.permit_number).join(', ')}`);
+    }
+    if (contractorCheck?.matched && !contractorCheck.compliant) {
+      issuanceIssues.push(`Contractor compliance blocked: ${(contractorCheck.issues || []).join('; ')}`);
+    }
+    if (payStatus === 'unpaid' && hasPayableFee(fee)) {
+      issuanceIssues.push(`Assessed fee (${fee}) is still unpaid`);
+    }
+    const openSteps = workflow.filter((w) => ['pending', 'in_progress', 'revisions_required'].includes(w.status));
+    if (openSteps.length > 0) {
+      issuanceIssues.push(`${openSteps.length} workflow step(s) not yet approved`);
+    }
+  }
 
   return (
     <div>
@@ -359,6 +392,55 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
           <strong>Prerequisite Permit Pending:</strong>{' '}
           {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${p.status})`).join(', ')}.
           {' '}This permit depends on prerequisite approval before final issuance.
+        </div>
+      )}
+
+      {readyForCloseout && (
+        <div
+          style={{
+            background: '#f0fdf4',
+            border: '1px solid #86efac',
+            color: '#166534',
+            borderRadius: 8,
+            padding: '.65rem .85rem',
+            marginBottom: '.75rem',
+            fontSize: '.88rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '.5rem',
+          }}
+        >
+          <div>
+            <strong>All Inspections Passed — Ready for Closeout:</strong>{' '}
+            Download the Certificate of Occupancy PDF or close this permit.
+            {escrowBalance > 0 && (
+              <span> (Note: ${escrowBalance.toFixed(2)} remaining in escrow.)</span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const updated = await api(`/api/permits/${permit.id}`, {
+                  method: 'PATCH',
+                  body: JSON.stringify({ status: 'closed' }),
+                });
+                onUpdated(updated);
+                showToast(`Closed ${permit.permit_number}`, 'ok');
+              } catch (err) {
+                showToast(err.message, 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Mark Permit Closed
+          </button>
         </div>
       )}
 
@@ -557,6 +639,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                           payment_status: payStatus,
                           expires_at: expiresAt,
                           review_notes: notes.trim(),
+                          override_compliance: overrideChecks,
+                          override_gates: overrideChecks,
                         }),
                       });
                       showToast(`Updated ${permit.permit_number}`, 'ok');
@@ -627,7 +711,35 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                     <label>Review Notes (visible to applicant)</label>
                     <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
                   </div>
-                  <button type="submit" className="btn primary" disabled={busy}>Save Review</button>
+                  {issuanceIssues.length > 0 && (
+                    <div
+                      role="alert"
+                      style={{
+                        background: '#fffbeb',
+                        border: '1px solid #f59e0b',
+                        color: '#92400e',
+                        borderRadius: '6px',
+                        padding: '.55rem .75rem',
+                        fontSize: '.84rem',
+                        marginBottom: '.65rem',
+                      }}
+                    >
+                      <strong>Issuance Readiness Check:</strong>
+                      <ul style={{ margin: '.3rem 0 .45rem 1.1rem', padding: 0 }}>
+                        {issuanceIssues.map((iss, idx) => <li key={idx}>{iss}</li>)}
+                      </ul>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontWeight: 600 }}>
+                        <input
+                          type="checkbox"
+                          style={{ width: 'auto' }}
+                          checked={overrideChecks}
+                          onChange={(e) => setOverrideChecks(e.target.checked)}
+                        />
+                        <span>Override readiness &amp; compliance checks and issue anyway</span>
+                      </label>
+                    </div>
+                  )}
+                  <button type="submit" className="btn primary" disabled={busy || (issuanceIssues.length > 0 && !overrideChecks)}>Save Review</button>
                 </form>
                 <details open={watcherIds.length > 0} style={{ marginTop: '.9rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
                   <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem', marginBottom: '.25rem' }}>
