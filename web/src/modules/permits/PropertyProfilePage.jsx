@@ -326,7 +326,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           const googleOpenUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
 
           return (
-            <div className="card">
+            <div className="card" style={{ overflow: 'visible' }}>
               <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0 }}>Interactive Parcel &amp; GIS Map</h2>
@@ -510,7 +510,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           );
         })()}
 
-      <div className="card">
+      <div className="card" style={{ overflow: 'visible' }}>
         <form
           className="row"
           style={{ alignItems: 'flex-end' }}
@@ -714,7 +714,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 )}
               </div>
               {showTable && (
-                <div style={{ marginTop: '.55rem', maxHeight: 240, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                <div style={{ marginTop: '.55rem', maxHeight: 240, overflow: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
                   {filtered.length === 0 ? (
                     <div className="muted" style={{ padding: '.6rem .75rem', fontSize: '.85rem' }}>
                       No saved parcels match &ldquo;{q}&rdquo;.
@@ -823,7 +823,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
       {profile && (
         <>
-          <div className="card">
+          <div className="card" style={{ overflow: 'visible' }}>
             <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
               <div>
                 <h2 style={{ margin: 0 }}>{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
@@ -865,7 +865,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             </div>
           </div>
 
-          <div className="card">
+          <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Permits ({profile.permits.length})</h2>
             {!profile.permits.length ? (
               <p className="muted">No permits linked to this property.</p>
@@ -892,7 +892,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             )}
           </div>
 
-          <div className="card">
+          <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Field Inspections ({profile.inspections.length})</h2>
             {!profile.inspections.length ? (
               <p className="muted">No permit inspections recorded for this property.</p>
@@ -917,7 +917,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             )}
           </div>
 
-          <div className="card">
+          <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Recurring Compliance Programs ({profile.compliance_programs.length})</h2>
             {!profile.compliance_programs.length ? (
               <p className="muted">No Rental / STR / Fire recurring compliance programs on this property.</p>
@@ -941,7 +941,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             )}
           </div>
 
-          <div className="card">
+          <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Code Enforcement Cases ({profile.code_enforcement.length})</h2>
             {!profile.code_enforcement.length ? (
               <p className="muted">No code enforcement cases on record for this address.</p>
