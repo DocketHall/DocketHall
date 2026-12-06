@@ -287,11 +287,9 @@ def _gemini_payload_to_openai(model: str, payload: dict) -> dict:
                     "parameters": _lowercase_schema_types(fd.get("parameters") or {"type": "object", "properties": {}}),
                 },
             })
-    if tool_decls:
+    fc_mode = ((payload.get("toolConfig") or {}).get("functionCallingConfig") or {}).get("mode")
+    if tool_decls and fc_mode != "NONE":
         oa_payload["tools"] = tool_decls
-        fc_mode = ((payload.get("toolConfig") or {}).get("functionCallingConfig") or {}).get("mode")
-        if fc_mode == "NONE":
-            oa_payload["tool_choice"] = "none"
     return oa_payload
 
 

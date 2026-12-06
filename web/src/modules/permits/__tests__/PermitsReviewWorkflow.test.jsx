@@ -204,10 +204,10 @@ describe('PermitsReviewPage full staff workflow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Send for Review' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Request Review' })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send for Review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request Review' }));
     fireEvent.click(screen.getByLabelText(/City Engineer \(jsmith\)/));
     expect(screen.getByText(/Missing Permit Permission:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('City Planner (mlee)'));

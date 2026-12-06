@@ -567,6 +567,17 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         assert oa_req["tools"][0]["function"]["parameters"]["type"] == "object"
         assert oa_req["tools"][0]["function"]["parameters"]["properties"]["q"]["type"] == "string"
 
+        oa_none = ai_assistant._gemini_payload_to_openai(
+            "muse-spark-1.2-contributor",
+            {
+                "contents": [{"role": "user", "parts": [{"text": "Summarize"}]}],
+                "tools": [{"functionDeclarations": [{"name": "list_forms", "description": "List forms"}]}],
+                "toolConfig": {"functionCallingConfig": {"mode": "NONE"}},
+            },
+        )
+        assert "tools" not in oa_none
+        assert "tool_choice" not in oa_none
+
         gem_resp = ai_assistant._openai_response_to_gemini(
             {
                 "choices": [
