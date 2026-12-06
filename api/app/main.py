@@ -221,6 +221,23 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
 
     dur_ms = round((time.monotonic() - t0) * 1000, 1)
     response.headers["X-Request-ID"] = req_id
+    if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
+        p = request.url.path
+        if p == "/api/branding/logo":
+            response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
+        elif not request.cookies.get("session") and p in (
+            "/api/branding",
+            "/api/modules/public",
+            "/api/codification/public",
+            "/api/agendas/public",
+            "/api/records/public",
+            "/api/public/transparency",
+            "/api/blog/public",
+            "/api/subscriptions/topics",
+            "/api/ai/public/status",
+        ):
+            response.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=60"
+            response.headers["Vary"] = "Host, Cookie"
     if response.status_code >= 500:
         observability.send_error_alert(f"HTTP_{response.status_code}", "Server error response", request.url.path, req_id)
     logger.info(
