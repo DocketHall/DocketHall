@@ -99,10 +99,23 @@ def bootstrap() -> None:
         conn.execute("SELECT pg_advisory_xact_lock(424246)")
         conn.execute(SCHEMA)
         if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
+            hall_rules = (
+                "Hall Rental Policy & Rental Agreement: (1) Reservations are confirmed upon receipt of rental fee "
+                "and refundable damage deposit ($100.00). (2) Pick up and return keys per City Hall instructions. "
+                "(3) Leave the hall clean, sweep/wipe surfaces, and remove all trash after your event. "
+                "(4) No smoking inside Village Hall; comply with capacity, parking, and quiet-hours ordinances. "
+                "(5) Submitting a reservation constitutes agreement to indemnify the City for event-related damages."
+            )
             conn.execute(
                 "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, sort_order) "
-                "VALUES ('Village Hall', 'Main municipal meeting hall available for community and private events.', '$75.00', '$25.00', '$100.00', '', 'Please leave hall clean and remove all trash after your event.', 1) "
-                "ON CONFLICT (name) DO NOTHING"
+                "VALUES ('Village Hall', 'Main municipal meeting hall available for community and private events (includes City Hall Rental Agreement & Hall Rental Policy).', '$75.00', '$25.00', '$100.00', '', %s, 1) "
+                "ON CONFLICT (name) DO NOTHING",
+                (hall_rules,),
+            )
+            conn.execute(
+                "UPDATE reservable_facilities SET rules = %s "
+                "WHERE name = 'Village Hall' AND rules = 'Please leave hall clean and remove all trash after your event.'",
+                (hall_rules,),
             )
 
 
