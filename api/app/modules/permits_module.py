@@ -30,8 +30,8 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     ),
     (
         "permit_types",
-        ["id", "name", "description", "kind", "expiration_rule", "required_fields", "custom_fields", "sort_order", "is_active"],
-        {"required_fields", "custom_fields"},
+        ["id", "name", "description", "kind", "expiration_rule", "required_fields", "custom_fields", "workflow_template", "sort_order", "is_active"],
+        {"required_fields", "custom_fields", "workflow_template"},
         True,
     ),
     (

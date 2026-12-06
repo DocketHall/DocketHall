@@ -241,6 +241,133 @@ function CustomFieldsEditor({ permitType, onSave }) {
   );
 }
 
+const DEFAULT_WORKFLOW_STEPS = [
+  { step_name: 'Zoning Tech Completeness Check', department: 'Zoning', assigned_to: '' },
+  { step_name: 'Planner / Engineer Review', department: 'Planning & Engineering', assigned_to: '' },
+  { step_name: 'Final Staff Approval', department: 'Permits', assigned_to: '' },
+];
+
+function WorkflowTemplateEditor({ permitType, onSave }) {
+  const steps = Array.isArray(permitType.workflow_template) ? permitType.workflow_template : [];
+  const [stepName, setStepName] = useState('');
+  const [dept, setDept] = useState('');
+  const [assignee, setAssignee] = useState('');
+
+  const addStep = () => {
+    if (!stepName.trim()) return;
+    const next = [
+      ...steps,
+      { step_name: stepName.trim(), department: dept.trim(), assigned_to: assignee.trim() },
+    ];
+    onSave(next);
+    setStepName('');
+    setDept('');
+    setAssignee('');
+  };
+
+  const moveStep = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= steps.length) return;
+    const next = [...steps];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    onSave(next);
+  };
+
+  return (
+    <div style={{ marginTop: '.6rem', paddingTop: '.6rem', borderTop: '1px dashed #cbd5e1' }}>
+      <div className="between" style={{ marginBottom: '.35rem', gap: '.5rem', flexWrap: 'wrap' }}>
+        <div style={{ fontWeight: 600, fontSize: '.82rem' }}>Review Workflow Template</div>
+        <button
+          type="button"
+          className="btn sm"
+          style={{ fontSize: '.72rem', padding: '1px 6px' }}
+          onClick={() => onSave(DEFAULT_WORKFLOW_STEPS)}
+        >
+          Reset to Default
+        </button>
+      </div>
+      {steps.length > 0 && (
+        <div style={{ display: 'grid', gap: '.25rem', marginBottom: '.45rem' }}>
+          {steps.map((s, idx) => (
+            <div
+              key={`${s.step_name}-${idx}`}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: '.8rem',
+                background: '#f8fafc',
+                padding: '.28rem .5rem',
+                borderRadius: 4,
+                gap: '.4rem',
+              }}
+            >
+              <div>
+                <strong>{idx + 1}. {s.step_name}</strong>
+                {s.department ? <span className="muted"> · {s.department}</span> : null}
+                {s.assigned_to ? <span className="muted"> · Assignee: {s.assigned_to}</span> : null}
+              </div>
+              <div style={{ display: 'flex', gap: '.2rem', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className="btn sm"
+                  style={{ fontSize: '.72rem', padding: '1px 5px' }}
+                  disabled={idx === 0}
+                  onClick={() => moveStep(idx, -1)}
+                  title="Move up"
+                >
+                  &uarr;
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  style={{ fontSize: '.72rem', padding: '1px 5px' }}
+                  disabled={idx === steps.length - 1}
+                  onClick={() => moveStep(idx, 1)}
+                  title="Move down"
+                >
+                  &darr;
+                </button>
+                <button
+                  type="button"
+                  className="btn sm danger"
+                  style={{ fontSize: '.72rem', padding: '1px 6px' }}
+                  onClick={() => onSave(steps.filter((_, i) => i !== idx))}
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '.3rem' }}>
+        <input
+          placeholder="Step (e.g. Zoning Tech Check)"
+          value={stepName}
+          onChange={(e) => setStepName(e.target.value)}
+          style={{ fontSize: '.76rem', padding: '3px 6px' }}
+        />
+        <input
+          placeholder="Department (e.g. Zoning)"
+          value={dept}
+          onChange={(e) => setDept(e.target.value)}
+          style={{ fontSize: '.76rem', padding: '3px 6px' }}
+        />
+        <input
+          placeholder="Default Assignee (optional)"
+          value={assignee}
+          onChange={(e) => setAssignee(e.target.value)}
+          style={{ fontSize: '.76rem', padding: '3px 6px' }}
+        />
+        <button type="button" className="btn sm primary" style={{ fontSize: '.75rem', padding: '2px 8px' }} onClick={addStep}>
+          + Add Step
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSignal }) {
   const [expanded, setExpanded] = useState(false);
   const [editingCat, setEditingCat] = useState(false);
@@ -324,7 +451,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             </span>
           )}
           <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.82rem' }}>
-            {(permitType.required_fields || []).length} required · {(permitType.custom_fields || []).length} custom
+            {(permitType.required_fields || []).length} required · {(permitType.custom_fields || []).length} custom · {(permitType.workflow_template || []).length} steps
           </span>
           {permitType.description && <div className="muted" style={{ fontSize: '.84rem', marginTop: 2, marginLeft: '1.1rem' }}>{permitType.description}</div>}
         </div>
@@ -410,6 +537,16 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               await api(`/api/permits/admin/types/${permitType.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ custom_fields: next }),
+              });
+              await onReload();
+            }}
+          />
+          <WorkflowTemplateEditor
+            permitType={permitType}
+            onSave={async (next) => {
+              await api(`/api/permits/admin/types/${permitType.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ workflow_template: next }),
               });
               await onReload();
             }}

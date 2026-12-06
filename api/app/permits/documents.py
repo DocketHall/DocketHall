@@ -45,6 +45,7 @@ from .helpers import (
     _check_permit_access,
     _get_permit_or_404,
     _notify_permit_staff,
+    _reopen_on_applicant_resubmission,
 )
 
 router = APIRouter()
@@ -122,6 +123,8 @@ async def upload_permit_document(
             "VALUES (%s, 'Document Uploaded', %s, %s)",
             (permit_id, user["username"], f"{clean_cat}: {orig_name}"),
         )
+        if not has_permission(user, "permits.manage"):
+            _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     _notify_permit_staff(
         "permits_documents",

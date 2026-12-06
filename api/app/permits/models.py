@@ -148,6 +148,24 @@ VARIANCE_CUSTOM_FIELDS: list[dict[str, Any]] = [
     },
 ]
 
+def _clean_workflow_template(steps: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    if steps is None:
+        return None
+    out: list[dict[str, Any]] = []
+    for raw in steps:
+        if not isinstance(raw, dict):
+            continue
+        step_name = str(raw.get("step_name") or "").strip()[:120]
+        if not step_name:
+            continue
+        out.append({
+            "step_name": step_name,
+            "department": str(raw.get("department") or "").strip()[:80],
+            "assigned_to": str(raw.get("assigned_to") or "").strip()[:120],
+        })
+    return out
+
+
 _VALID_CUSTOM_FIELD_TYPES = {"text", "textarea", "number", "date", "yes_no_explain", "impervious_table"}
 
 
@@ -261,6 +279,7 @@ class PermitTypeIn(BaseModel):
     expiration_rule: Literal["none", "calendar_year", "one_year"] = "none"
     required_fields: list[str] = ["property_address"]
     custom_fields: list[dict[str, Any]] = []
+    workflow_template: list[dict[str, Any]] = []
 
 
 class PermitTypePatch(BaseModel):
@@ -272,6 +291,7 @@ class PermitTypePatch(BaseModel):
     expiration_rule: Literal["none", "calendar_year", "one_year"] | None = None
     required_fields: list[str] | None = None
     custom_fields: list[dict[str, Any]] | None = None
+    workflow_template: list[dict[str, Any]] | None = None
 
 
 class PermitUseIn(BaseModel):

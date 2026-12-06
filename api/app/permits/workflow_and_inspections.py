@@ -48,6 +48,7 @@ from .helpers import (
     _check_permit_access,
     _get_permit_or_404,
     _notify_permit_staff,
+    _reopen_on_applicant_resubmission,
     _resolve_applicant_email,
 )
 
@@ -133,7 +134,9 @@ def update_workflow_step(
 ):
     if body.status is not None and body.status not in WORKFLOW_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid workflow status")
-    with pool.connection() as conn:
+    applicant_email = ""
+    moved_to_needs_info = False
+    with pool.connection() as conn, conn.transaction():
         comp_clause = sql.SQL("")
         if body.status in ("approved", "na"):
             comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
@@ -162,6 +165,32 @@ def update_workflow_step(
             "VALUES (%s, 'Workflow Updated', %s, %s)",
             (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
         )
+        cur_permit = _get_permit_or_404(conn, permit_id)
+        if body.status in ("approved", "na"):
+            next_row = conn.execute(
+                "SELECT id, assigned_to FROM permit_workflow_steps "
+                "WHERE permit_id = %s AND id > %s AND status = 'pending' "
+                "ORDER BY id ASC LIMIT 1",
+                (permit_id, step_id),
+            ).fetchone()
+            if next_row:
+                conn.execute(
+                    "UPDATE permit_workflow_steps SET status = 'in_progress' WHERE id = %s",
+                    (next_row[0],),
+                )
+                if next_row[1]:
+                    conn.execute("UPDATE permits SET assigned_to = %s WHERE id = %s", (next_row[1], permit_id))
+            if cur_permit["status"] == "submitted":
+                conn.execute("UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s", (permit_id,))
+        elif body.status == "revisions_required" and cur_permit["status"] in ("submitted", "under_review"):
+            conn.execute("UPDATE permits SET status = 'needs_info', updated_at = now() WHERE id = %s", (permit_id,))
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'Revisions Required', %s, %s)",
+                (permit_id, user["username"], f"Step '{row[0]}' requested revisions"),
+            )
+            applicant_email = _resolve_applicant_email(conn, cur_permit)
+            moved_to_needs_info = True
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     _notify_permit_staff(
         "permits_activity",
@@ -171,6 +200,15 @@ def update_workflow_step(
         user["username"],
         request=request,
     )
+    if moved_to_needs_info and applicant_email:
+        pnum = updated.get("permit_number") or f"#{updated.get('id')}"
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] Permit {pnum} — Revisions Required",
+            f"Permit {pnum} requires revisions on step '{row[0]}' before review can continue.",
+            link_path=f"/portal#permits/{updated['id']}",
+            request=request,
+        )
     return updated
 
 
@@ -434,6 +472,8 @@ def post_permit_message(
             "VALUES (%s, %s, %s, %s)",
             (permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120]),
         )
+        if not is_mgr:
+            _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
     _notify_permit_staff(
         "permits_activity",

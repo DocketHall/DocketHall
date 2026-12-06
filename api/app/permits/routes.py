@@ -39,6 +39,7 @@ from .models import (
     _clean_custom_data,
     _clean_custom_fields,
     _clean_required_fields,
+    _clean_workflow_template,
     _validate_custom_data,
 )
 from .schema import (
@@ -55,12 +56,14 @@ from .helpers import (
     _build_payment_context,
     _check_contractor_compliance,
     _check_permit_access,
+    _effective_workflow_template,
     _get_permit_or_404,
     _hydrate_permits,
     _load_catalog,
     _load_settings,
     _notify_permit_staff,
     _resolve_applicant_email,
+    _seed_permit_workflow_steps,
     _send_permit_payment_request,
 )
 
@@ -138,7 +141,7 @@ def create_permit(
 
     with pool.connection() as conn, conn.transaction():
         t_row = conn.execute(
-            "SELECT id, name, kind, required_fields, custom_fields FROM permit_types WHERE id = %s AND is_active = TRUE",
+            "SELECT id, name, kind, required_fields, custom_fields, workflow_template FROM permit_types WHERE id = %s AND is_active = TRUE",
             (body.permit_type_id,),
         ).fetchone()
         if not t_row:
@@ -227,6 +230,7 @@ def create_permit(
             "UPDATE permits SET permit_number = %s WHERE id = %s",
             (final_num, permit_id),
         )
+        _seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
         if body.prerequisite_permit_id is not None and body.prerequisite_permit_id != permit_id:
             conn.execute(
                 "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) "
@@ -629,12 +633,13 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
         raise HTTPException(status_code=400, detail="Permit type name is required")
     req_fields = _clean_required_fields(body.required_fields) or []
     c_fields = _clean_custom_fields(body.custom_fields) or []
+    wf_steps = _clean_workflow_template(body.workflow_template) or []
     with pool.connection() as conn:
         row = conn.execute(
-            "INSERT INTO permit_types (name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb) "
-            "RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields",
-            (name, body.description.strip(), body.sort_order, body.is_active, body.kind, body.expiration_rule, json.dumps(req_fields), json.dumps(c_fields)),
+            "INSERT INTO permit_types (name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb) "
+            "RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template",
+            (name, body.description.strip(), body.sort_order, body.is_active, body.kind, body.expiration_rule, json.dumps(req_fields), json.dumps(c_fields), json.dumps(wf_steps)),
         ).fetchone()
     return {
         "id": row[0],
@@ -646,6 +651,7 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
         "expiration_rule": row[6],
         "required_fields": list(row[7]) if isinstance(row[7], list) else [],
         "custom_fields": list(row[8]) if isinstance(row[8], list) else [],
+        "workflow_template": _effective_workflow_template(row[9], row[5] or "construction"),
     }
 
 
@@ -653,6 +659,7 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
 def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(require_permission("permits.manage"))):
     clean_req = _clean_required_fields(body.required_fields)
     clean_custom = _clean_custom_fields(body.custom_fields)
+    clean_wf = _clean_workflow_template(body.workflow_template)
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE permit_types SET "
@@ -663,8 +670,9 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
             "kind = COALESCE(%s, kind), "
             "expiration_rule = COALESCE(%s, expiration_rule), "
             "required_fields = COALESCE(%s::jsonb, required_fields), "
-            "custom_fields = COALESCE(%s::jsonb, custom_fields) "
-            "WHERE id = %s RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields",
+            "custom_fields = COALESCE(%s::jsonb, custom_fields), "
+            "workflow_template = COALESCE(%s::jsonb, workflow_template) "
+            "WHERE id = %s RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template",
             (
                 body.name.strip() if body.name is not None else None,
                 body.description.strip() if body.description is not None else None,
@@ -674,6 +682,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
                 body.expiration_rule,
                 json.dumps(clean_req) if clean_req is not None else None,
                 json.dumps(clean_custom) if clean_custom is not None else None,
+                json.dumps(clean_wf) if clean_wf is not None else None,
                 type_id,
             ),
         ).fetchone()
@@ -689,6 +698,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
         "expiration_rule": row[6],
         "required_fields": list(row[7]) if isinstance(row[7], list) else [],
         "custom_fields": list(row[8]) if isinstance(row[8], list) else [],
+        "workflow_template": _effective_workflow_template(row[9], row[5] or "construction"),
     }
 
 
