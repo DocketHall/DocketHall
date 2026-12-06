@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { permitStatusBadge } from './MyPermitsPage.jsx';
+import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 
 const TILE_SIZE = 256;
 
@@ -133,8 +134,6 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [savingParcel, setSavingParcel] = useState(false);
   const [showSavedList, setShowSavedList] = useState(false);
   const [parcelFilter, setParcelFilter] = useState('');
-  const [addrOpen, setAddrOpen] = useState(false);
-  const [addrActiveIdx, setAddrActiveIdx] = useState(-1);
   const showToast = useToast();
 
   async function saveParcel(e) {
@@ -521,138 +520,35 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
         >
           <div className="field" style={{ flex: 1, minWidth: 160 }}>
             <label htmlFor="prop-pid">Parcel ID</label>
-            <input id="prop-pid" placeholder="e.g. 12-030-21-01" value={parcelId} onChange={(e) => setParcelId(e.target.value)} />
-          </div>
-          <div className="field" style={{ flex: 2, minWidth: 220, position: 'relative' }}>
-            <label htmlFor="prop-addr">Street Address</label>
-            {(() => {
-              const allParcels = mapParcels.length > 0 ? mapParcels : parcels;
-              const q = address.trim().toLowerCase();
-              const addrMatches = q
-                ? allParcels
-                    .filter((pr) => (
-                      (pr.address || '').toLowerCase().includes(q)
-                      || (pr.parcel_id || '').toLowerCase().includes(q)
-                      || (pr.owner_name || '').toLowerCase().includes(q)
-                    ))
-                    .sort((a, b) => {
-                      const aStarts = (a.address || '').toLowerCase().startsWith(q) ? 0 : 1;
-                      const bStarts = (b.address || '').toLowerCase().startsWith(q) ? 0 : 1;
-                      if (aStarts !== bStarts) return aStarts - bStarts;
-                      return (a.address || '').localeCompare(b.address || '');
-                    })
-                    .slice(0, 12)
-                : [];
-
-              const selectMatch = (pr) => {
+            <ParcelAutocompleteInput
+              id="prop-pid"
+              placeholder="e.g. 12-030-21-01"
+              value={parcelId}
+              onChange={setParcelId}
+              parcels={mapParcels.length > 0 ? mapParcels : parcels}
+              listboxLabel="Matching parcels by ID"
+              onSelect={(pr) => {
                 setParcelId(pr.parcel_id || '');
                 setAddress(pr.address || '');
-                setAddrOpen(false);
-                setAddrActiveIdx(-1);
                 loadProfile(pr.parcel_id || '', pr.address || '');
-              };
-
-              return (
-                <>
-                  <input
-                    id="prop-addr"
-                    autoComplete="off"
-                    role="combobox"
-                    aria-expanded={addrOpen && addrMatches.length > 0}
-                    aria-controls="prop-addr-listbox"
-                    aria-autocomplete="list"
-                    placeholder="e.g. 312 Cedar Lane"
-                    value={address}
-                    onFocus={() => {
-                      if (address.trim()) setAddrOpen(true);
-                    }}
-                    onBlur={() => {
-                      setTimeout(() => {
-                        setAddrOpen(false);
-                        setAddrActiveIdx(-1);
-                      }, 120);
-                    }}
-                    onChange={(e) => {
-                      setAddress(e.target.value);
-                      setAddrOpen(true);
-                      setAddrActiveIdx(-1);
-                    }}
-                    onKeyDown={(e) => {
-                      if (!addrOpen || addrMatches.length === 0) return;
-                      if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        setAddrActiveIdx((i) => (i + 1) % addrMatches.length);
-                      } else if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        setAddrActiveIdx((i) => (i <= 0 ? addrMatches.length - 1 : i - 1));
-                      } else if (e.key === 'Enter' && addrActiveIdx >= 0 && addrMatches[addrActiveIdx]) {
-                        e.preventDefault();
-                        selectMatch(addrMatches[addrActiveIdx]);
-                      } else if (e.key === 'Escape') {
-                        setAddrOpen(false);
-                        setAddrActiveIdx(-1);
-                      }
-                    }}
-                  />
-                  {addrOpen && q && addrMatches.length > 0 && (
-                    <div
-                      id="prop-addr-listbox"
-                      role="listbox"
-                      aria-label="Matching properties"
-                      style={{
-                        position: 'absolute',
-                        top: '100%',
-                        left: 0,
-                        right: 0,
-                        zIndex: 30,
-                        marginTop: 4,
-                        maxHeight: 260,
-                        overflowY: 'auto',
-                        background: 'var(--cd-surface, #fff)',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: 8,
-                        boxShadow: '0 8px 24px rgba(15, 23, 42, .12)',
-                      }}
-                    >
-                      {addrMatches.map((pr, idx) => (
-                        <button
-                          key={pr.id || pr.parcel_id}
-                          type="button"
-                          role="option"
-                          aria-selected={idx === addrActiveIdx}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            selectMatch(pr);
-                          }}
-                          style={{
-                            display: 'flex',
-                            width: '100%',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: '.6rem',
-                            padding: '.5rem .75rem',
-                            border: 'none',
-                            borderBottom: idx < addrMatches.length - 1 ? '1px solid #f1f5f9' : 'none',
-                            background: idx === addrActiveIdx ? 'var(--cd-tint, #eff6ff)' : 'transparent',
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                            color: 'inherit',
-                          }}
-                        >
-                          <span>
-                            <strong style={{ display: 'block', fontSize: '.9rem' }}>{pr.address || pr.parcel_id}</strong>
-                            {pr.owner_name && (
-                              <span className="muted" style={{ fontSize: '.78rem' }}>{pr.owner_name}</span>
-                            )}
-                          </span>
-                          <code style={{ fontSize: '.78rem', flexShrink: 0 }}>{pr.parcel_id}</code>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
-              );
-            })()}
+              }}
+            />
+          </div>
+          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+            <label htmlFor="prop-addr">Street Address</label>
+            <ParcelAutocompleteInput
+              id="prop-addr"
+              placeholder="e.g. 312 Cedar Lane"
+              value={address}
+              onChange={setAddress}
+              parcels={mapParcels.length > 0 ? mapParcels : parcels}
+              listboxLabel="Matching properties"
+              onSelect={(pr) => {
+                setParcelId(pr.parcel_id || '');
+                setAddress(pr.address || '');
+                loadProfile(pr.parcel_id || '', pr.address || '');
+              }}
+            />
           </div>
           <button type="submit" className="btn primary" disabled={loading || (!parcelId.trim() && !address.trim())}>
             {loading ? 'Loading…' : 'Open Property Profile'}

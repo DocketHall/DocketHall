@@ -19,6 +19,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
+import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 
 export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate }) {
   const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
@@ -47,7 +48,6 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [queuedDocs, setQueuedDocs] = useState([]); // { file, category }
   const [dropActive, setDropActive] = useState(false);
   const [parcelSearch, setParcelSearch] = useState('');
-  const [parcelResults, setParcelResults] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
   const [projectGoal, setProjectGoal] = useState('');
@@ -177,7 +177,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         </div>
       )}
 
-      <div className="card">
+      <div className="card" style={{ overflow: 'visible' }}>
         <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
           <h2 style={{ margin: '0 0 .35rem', fontSize: '1.05rem' }}>What Are You Trying to Do?</h2>
           <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.86rem' }}>
@@ -332,49 +332,23 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
               <div className="field" style={{ flex: 2, minWidth: '220px' }}>
                 <label htmlFor="perm-parcel-lookup">Parcel Lookup (optional — search saved parcels)</label>
-                <input
+                <ParcelAutocompleteInput
                   id="perm-parcel-lookup"
                   type="search"
                   placeholder="Search by Parcel ID, Address, or Owner..."
                   value={parcelSearch}
-                  onChange={async (e) => {
-                    const q = e.target.value;
-                    setParcelSearch(q);
-                    if (q.trim().length >= 2) {
-                      const list = await api(`/api/permits/parcels?q=${encodeURIComponent(q)}`).catch(() => []);
-                      setParcelResults(Array.isArray(list) ? list : []);
-                    } else {
-                      setParcelResults([]);
-                    }
+                  onChange={setParcelSearch}
+                  listboxLabel="Matching saved parcels"
+                  onSelect={(pr) => {
+                    if (pr.address) setPropertyAddress(pr.address);
+                    if (pr.building_name) setBuildingName(pr.building_name);
+                    if (pr.suite_name) setSuiteName(pr.suite_name);
+                    if (pr.parcel_id) setParcelId(pr.parcel_id);
+                    if (pr.owner_name) setOwnerName(pr.owner_name);
+                    setParcelSearch(pr.address || pr.parcel_id || '');
                   }}
                 />
               </div>
-              {parcelResults.length > 0 && (
-                <div className="field" style={{ flex: 2, minWidth: '240px' }}>
-                  <label>Select Matching Parcel</label>
-                  <select
-                    defaultValue=""
-                    onChange={(e) => {
-                      const pr = parcelResults.find(x => String(x.id) === e.target.value);
-                      if (pr) {
-                        if (pr.address) setPropertyAddress(pr.address);
-                        if (pr.building_name) setBuildingName(pr.building_name);
-                        if (pr.suite_name) setSuiteName(pr.suite_name);
-                        if (pr.parcel_id) setParcelId(pr.parcel_id);
-                        if (pr.owner_name) setOwnerName(pr.owner_name);
-                        setParcelResults([]);
-                      }
-                    }}
-                  >
-                    <option value="">Choose parcel to auto-fill…</option>
-                    {parcelResults.map(pr => (
-                      <option key={pr.id} value={pr.id}>
-                        {pr.parcel_id} — {pr.address || pr.owner_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
             </div>
           )}
 
