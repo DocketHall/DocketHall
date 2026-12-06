@@ -20,6 +20,7 @@ import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from './BlogSecondaryTabs.jsx';
 
@@ -110,6 +111,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   const [tab, setTab] = useUrlTab('blog-manage', BLOG_TABS, 'posts', initialTab);
   const [categories, setCategories] = useState([]);
   const [posts, setPosts] = useState([]);
+  const postsPg = usePagination(posts, 25);
   const [commentData, setCommentData] = useState({ items: [], counts: { pending: 0, approved: 0, rejected: 0 } });
 
   const [homeBlogEnabled, setHomeBlogEnabled] = useState(true);
@@ -713,6 +715,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
             {posts.length === 0 ? (
               <p className="muted">No matching blog posts yet.</p>
             ) : (
+              <>
               <table>
                 <thead>
                   <tr>
@@ -725,7 +728,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                   </tr>
                 </thead>
                 <tbody>
-                  {posts.map((p) => {
+                  {postsPg.pageItems.map((p) => {
                     const st = STATUS_BADGE[p.computed_status] || STATUS_BADGE.draft;
                     return (
                       <tr key={p.id}>
@@ -808,6 +811,15 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                   })}
                 </tbody>
               </table>
+              <Pagination
+                page={postsPg.page}
+                totalPages={postsPg.totalPages}
+                totalItems={postsPg.totalItems}
+                pageSize={postsPg.pageSize}
+                onPageChange={postsPg.setPage}
+                onPageSizeChange={postsPg.setPageSize}
+              />
+              </>
             )}
           </div>
         </>

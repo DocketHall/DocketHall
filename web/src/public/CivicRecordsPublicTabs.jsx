@@ -19,6 +19,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatSize } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import Pagination, { usePagination } from '../core/Pagination.jsx';
 import CodeLibraryViewer from '../modules/codification/CodeLibraryViewer.jsx';
 
 export function PermitsPublicTab({ me, onRequireAuth }) {
@@ -185,6 +186,7 @@ export function RecordsPublicTab({ features = {} }) {
     if (!year) return items;
     return items.filter((r) => (r.effective_date || r.created_at || '').startsWith(year));
   }, [items, year]);
+  const pg = usePagination(visibleItems, 25);
 
   return (
     <div className="card">
@@ -281,12 +283,13 @@ export function RecordsPublicTab({ features = {} }) {
       ) : !visibleItems.length ? (
         <p className="muted">No public repository documents match your search.</p>
       ) : (
+        <>
         <table>
           <thead>
             <tr><th>Doc #</th><th>Title</th><th>Category</th><th>Counterparty</th><th>Effective</th><th>Files</th></tr>
           </thead>
           <tbody>
-            {visibleItems.map((r) => (
+            {pg.pageItems.map((r) => (
               <tr key={r.id}>
                 <td style={{ whiteSpace: 'nowrap' }}>{r.doc_number || '—'}</td>
                 <td>
@@ -311,6 +314,15 @@ export function RecordsPublicTab({ features = {} }) {
             ))}
           </tbody>
         </table>
+        <Pagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          totalItems={pg.totalItems}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
+        </>
       )}
     </div>
   );

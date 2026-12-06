@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { buildPermitPaymentUrl, hasPayableFee } from './paymentUrl.js';
 
@@ -41,6 +42,7 @@ export function permitExpiryInfo(expiresAt) {
 
 export default function MyPermitsPage({ onNavigate, initialId = null }) {
   const [permits, setPermits] = useState([]);
+  const pg = usePagination(permits, 25);
   const [selectedId, setSelectedId] = useState(initialId || null);
   const [paymentInfo, setPaymentInfo] = useState({ instructions: '', url: '' });
   const showToast = useToast();
@@ -134,7 +136,7 @@ export default function MyPermitsPage({ onNavigate, initialId = null }) {
               </tr>
             </thead>
             <tbody>
-              {permits.map(p => (
+              {pg.pageItems.map(p => (
                 <tr key={p.id}>
                   <td>
                     <button type="button" className="link-btn" onClick={() => openPermit(p.id)}>
@@ -189,6 +191,14 @@ export default function MyPermitsPage({ onNavigate, initialId = null }) {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            totalItems={pg.totalItems}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
         </div>
       )}
     </section>

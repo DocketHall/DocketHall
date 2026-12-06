@@ -19,6 +19,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { formatDate } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import Pagination, { usePagination } from '../core/Pagination.jsx';
 import { COMPLAINT_STATUSES, ORDINANCE_PRESETS, StatusBadge } from '../modules/complaints/constants.jsx';
 
 export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, initialItemId = '', onItemChange }) {
@@ -28,6 +29,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   const [woLookupNum, setWoLookupNum] = useState('');
   const [woLookupRes, setWoLookupRes] = useState(null);
   const [items, setItems] = useState([]);
+  const pg = usePagination(items, 25);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState(null);
@@ -394,12 +396,13 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               ) : !items.length ? (
                 <p className="muted">No complaints in the public log match your filters.</p>
               ) : (
+                <>
                 <table>
                   <thead>
                     <tr><th>Complaint #</th><th>Received</th><th>Property / Subject</th><th>Ordinance</th><th>Status</th><th>Resolution</th></tr>
                   </thead>
                   <tbody>
-                    {items.map((c) => (
+                    {pg.pageItems.map((c) => (
                       <tr
                         key={c.id}
                         onClick={() => {
@@ -430,6 +433,15 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                     ))}
                   </tbody>
                 </table>
+                <Pagination
+                  page={pg.page}
+                  totalPages={pg.totalPages}
+                  totalItems={pg.totalItems}
+                  pageSize={pg.pageSize}
+                  onPageChange={pg.setPage}
+                  onPageSizeChange={pg.setPageSize}
+                />
+                </>
               )}
             </div>
             {selected && (

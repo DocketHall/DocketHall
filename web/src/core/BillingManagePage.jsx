@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
+import Pagination, { usePagination } from './Pagination.jsx';
 
 const BILLING_TABS = ['ledger', 'create', 'reconciliation'];
 
@@ -48,6 +49,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   const showToast = useToast();
   const [tab, setTab] = useUrlTab('billing', BILLING_TABS, 'ledger', initialTab);
   const [bills, setBills] = useState([]);
+  const pg = usePagination(bills, 25);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState(fixedBillType || '');
   const [statusFilter, setStatusFilter] = useState('');
@@ -487,6 +489,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
         ) : bills.length === 0 ? (
           <p className="muted">No utility bills, citations, or fees found.</p>
         ) : (
+          <>
           <div style={{ overflowX: 'auto' }}>
             <table>
               <thead>
@@ -502,7 +505,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                 </tr>
               </thead>
               <tbody>
-                {bills.map(b => (
+                {pg.pageItems.map(b => (
                   <tr key={b.id}>
                     <td>
                       <strong>{b.reference_number}</strong>
@@ -564,6 +567,15 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            totalItems={pg.totalItems}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
+          </>
         )}
       </div>
       )}

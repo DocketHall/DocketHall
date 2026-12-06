@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
 
@@ -34,6 +35,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const showToast = useToast();
   const canViewPrivate = hasPermission(me, 'complaints.view_private');
   const [items, setItems] = useState([]);
+  const pg = usePagination(items, 25);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -374,6 +376,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
           ) : items.length === 0 ? (
             <p className="muted">No complaints match the current filters.</p>
           ) : (
+            <>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -385,7 +388,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 </tr>
               </thead>
               <tbody>
-                {items.map((c) => (
+                {pg.pageItems.map((c) => (
                   <tr
                     key={c.id}
                     onClick={() => openCase(c)}
@@ -410,6 +413,15 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={pg.page}
+              totalPages={pg.totalPages}
+              totalItems={pg.totalItems}
+              pageSize={pg.pageSize}
+              onPageChange={pg.setPage}
+              onPageSizeChange={pg.setPageSize}
+            />
+            </>
           )}
         </div>
 

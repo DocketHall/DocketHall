@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
+import Pagination, { usePagination } from './Pagination.jsx';
 
 import { BulletinComposer, StripePaymentsCard } from './IntegrationsCards.jsx';
 
@@ -47,6 +48,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailMsg, setEmailMsg] = useState({ text: '', isError: false });
   const [subData, setSubData] = useState({ topics: [], counts: {}, subscribers: [] });
+  const subPg = usePagination(subData.subscribers || [], 25);
 
   // Gemini AI Assistant state
   const [geminiCfg, setGeminiCfg] = useState(null);
@@ -933,12 +935,13 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         {!(subData.subscribers || []).length ? (
           <p className="muted" style={{ margin: 0 }}>No public subscribers yet.</p>
         ) : (
+          <>
           <table>
             <thead>
               <tr><th>Email</th><th>Topic</th><th>Status</th><th>Subscribed</th><th>Action</th></tr>
             </thead>
             <tbody>
-              {subData.subscribers.map((s) => (
+              {subPg.pageItems.map((s) => (
                 <tr key={s.id}>
                   <td>{s.email}</td>
                   <td>{s.topic_label}</td>
@@ -968,6 +971,15 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={subPg.page}
+            totalPages={subPg.totalPages}
+            totalItems={subPg.totalItems}
+            pageSize={subPg.pageSize}
+            onPageChange={subPg.setPage}
+            onPageSizeChange={subPg.setPageSize}
+          />
+          </>
         )}
       </div>
       )}
