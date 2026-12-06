@@ -206,7 +206,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             color: '#334155',
           }}
         >
-          Email (SMTP), Google Cloud, and AI Assistant credentials are managed by your hosting provider. You can still send test emails, manage Subscribers &amp; Bulletins, and configure Stripe payments.
+          Email (SMTP), Google Cloud, and AI Assistant credentials are managed by your hosting provider. You can still send test emails, manage Subscribers &amp; Bulletins, and configure Stripe payments and Microsoft 365 SSO.
         </div>
       )}
       <div className="tabs">
@@ -219,6 +219,9 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         <button type="button" className={`btn sm${tab === 'payments' ? ' active' : ''}`} onClick={() => setTab('payments')}>
           Payments (Stripe)
         </button>
+        <button type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
+          Microsoft 365 SSO
+        </button>
         {!isManagedLocked && (
           <>
             <button type="button" className={`btn sm${tab === 'google' ? ' active' : ''}`} onClick={() => setTab('google')}>
@@ -227,14 +230,11 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             <button type="button" className={`btn sm${tab === 'gemini' ? ' active' : ''}`} onClick={() => setTab('gemini')}>
               AI Assistant
             </button>
-            <button type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
-              Microsoft 365 SSO
-            </button>
           </>
         )}
       </div>
 
-      {!isManagedLocked && tab === 'o365' && (
+      {tab === 'o365' && (
         <div className="card">
           <div className="between" style={{ marginBottom: '.75rem' }}>
             <div>

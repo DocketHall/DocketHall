@@ -27,7 +27,6 @@ from .auth import (
     _token_hash,
     hash_password,
     require_admin,
-    require_infra_admin,
 )
 from .db import pool
 from .integrations import get_app_base_url
@@ -111,7 +110,7 @@ def get_o365_config(request: Request, _: dict = Depends(require_admin)):
 
 
 @router.put("/api/integrations/o365")
-def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_infra_admin)):
+def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_admin)):
     tid = body.tenant_id.strip()
     cid = body.client_id.strip()
     if body.enabled and (not tid or not cid):
@@ -144,7 +143,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
 
 
 @router.delete("/api/integrations/o365")
-def delete_o365_config(admin: dict = Depends(require_infra_admin)):
+def delete_o365_config(admin: dict = Depends(require_admin)):
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = %s", (_PROVIDER_KEY,))
     record_audit(admin["username"], "integrations.o365_delete", "Removed Microsoft 365 SSO configuration")
