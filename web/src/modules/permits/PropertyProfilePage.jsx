@@ -129,7 +129,36 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [address, setAddress] = useState(initialAddress);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [editingParcel, setEditingParcel] = useState(null);
+  const [savingParcel, setSavingParcel] = useState(false);
   const showToast = useToast();
+
+  async function saveParcel(e) {
+    e.preventDefault();
+    if (!editingParcel) return;
+    const pid = (editingParcel.parcel_id || '').trim();
+    if (!pid) {
+      showToast('Parcel ID is required', 'error');
+      return;
+    }
+    setSavingParcel(true);
+    try {
+      const saved = await api('/api/permits/parcels', {
+        method: 'POST',
+        body: JSON.stringify(editingParcel),
+      });
+      showToast(`Saved parcel ${saved.parcel_id}`, 'ok');
+      setEditingParcel(null);
+      setParcelId(saved.parcel_id || '');
+      setAddress(saved.address || '');
+      loadParcels();
+      await loadProfile(saved.parcel_id || '', saved.address || '');
+    } catch (err) {
+      showToast(err.message || 'Failed to save parcel', 'error');
+    } finally {
+      setSavingParcel(false);
+    }
+  }
 
   const loadParcels = useCallback(() => {
     api('/api/permits/parcels')
@@ -497,6 +526,24 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           <button type="submit" className="btn primary" disabled={loading || (!parcelId.trim() && !address.trim())}>
             {loading ? 'Loading…' : 'Open Property Profile'}
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setEditingParcel({
+              parcel_id: parcelId.trim(),
+              address: address.trim(),
+              owner_name: '',
+              lot: '',
+              block: '',
+              section: '',
+              zoning_district: '',
+              building_name: '',
+              suite_name: '',
+              notes: '',
+            })}
+          >
+            + Add Property
+          </button>
         </form>
 
         {parcels.length > 0 && (
@@ -520,6 +567,77 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
         )}
       </div>
 
+      {editingParcel && (
+        <form className="card" onSubmit={saveParcel}>
+          <div className="between" style={{ marginBottom: '.65rem' }}>
+            <h2 style={{ margin: 0 }}>{profile?.parcel?.id ? 'Edit Property / Parcel' : 'Register Property / Parcel'}</h2>
+            <button type="button" className="btn sm" onClick={() => setEditingParcel(null)}>Cancel</button>
+          </div>
+          <div className="row" style={{ marginBottom: '.55rem' }}>
+            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <label>Parcel ID *</label>
+              <input
+                required
+                value={editingParcel.parcel_id}
+                onChange={(e) => setEditingParcel((p) => ({ ...p, parcel_id: e.target.value }))}
+                placeholder="e.g. 1903021330001"
+              />
+            </div>
+            <div className="field" style={{ flex: 2, minWidth: 220 }}>
+              <label>Street Address</label>
+              <input
+                value={editingParcel.address}
+                onChange={(e) => setEditingParcel((p) => ({ ...p, address: e.target.value }))}
+                placeholder="e.g. 127 WILDWOOD AVE"
+              />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <label>Owner Name</label>
+              <input
+                value={editingParcel.owner_name}
+                onChange={(e) => setEditingParcel((p) => ({ ...p, owner_name: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="row" style={{ marginBottom: '.55rem' }}>
+            <div className="field" style={{ flex: 1, minWidth: 110 }}>
+              <label>Zoning District</label>
+              <input
+                value={editingParcel.zoning_district}
+                onChange={(e) => setEditingParcel((p) => ({ ...p, zoning_district: e.target.value }))}
+                placeholder="e.g. R-1"
+              />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 90 }}>
+              <label>Lot</label>
+              <input value={editingParcel.lot} onChange={(e) => setEditingParcel((p) => ({ ...p, lot: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 90 }}>
+              <label>Block</label>
+              <input value={editingParcel.block} onChange={(e) => setEditingParcel((p) => ({ ...p, block: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 90 }}>
+              <label>Section</label>
+              <input value={editingParcel.section} onChange={(e) => setEditingParcel((p) => ({ ...p, section: e.target.value }))} />
+            </div>
+          </div>
+          <div className="field" style={{ marginBottom: '.65rem' }}>
+            <label>Notes</label>
+            <input
+              value={editingParcel.notes}
+              onChange={(e) => setEditingParcel((p) => ({ ...p, notes: e.target.value }))}
+              placeholder="Plat, acreage, easements, or property notes"
+            />
+          </div>
+          <div className="actions">
+            <button type="submit" className="btn primary sm" disabled={savingParcel}>
+              {savingParcel ? 'Saving…' : 'Save Property'}
+            </button>
+            <button type="button" className="btn sm" onClick={() => setEditingParcel(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
+
       {profile && (
         <>
           <div className="card">
@@ -529,12 +647,31 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 <div className="muted" style={{ fontSize: '.88rem', marginTop: 4 }}>
                   Parcel ID: <strong>{profile.parcel.parcel_id || '—'}</strong>
                   {profile.parcel.owner_name && <> · Owner: <strong>{profile.parcel.owner_name}</strong></>}
+                  {profile.parcel.zoning_district && <> · Zoning: <strong>{profile.parcel.zoning_district}</strong></>}
                   {(profile.parcel.lot || profile.parcel.block) && (
                     <> · Lot {profile.parcel.lot || '—'} / Block {profile.parcel.block || '—'}</>
                   )}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => setEditingParcel({
+                    parcel_id: profile.parcel.parcel_id || '',
+                    address: profile.parcel.address || '',
+                    owner_name: profile.parcel.owner_name || '',
+                    lot: profile.parcel.lot || '',
+                    block: profile.parcel.block || '',
+                    section: profile.parcel.section || '',
+                    zoning_district: profile.parcel.zoning_district || '',
+                    building_name: profile.parcel.building_name || '',
+                    suite_name: profile.parcel.suite_name || '',
+                    notes: profile.parcel.notes || '',
+                  })}
+                >
+                  Edit Property
+                </button>
                 <span className="badge draft">Permits: {profile.permits.length}</span>
                 <span className="badge draft">Inspections: {profile.inspections.length}</span>
                 <span className="badge draft">Compliance: {profile.compliance_programs.length}</span>
