@@ -17,6 +17,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
+import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 
 export function outstandingReviewTags(permit) {
@@ -209,7 +210,40 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                 <tr key={w.id}>
                   <td><strong>{w.step_name}</strong></td>
                   <td>{w.department || '—'}</td>
-                  <td>{w.assigned_to || '—'}</td>
+                  <td>
+                    {isManager && staffUsers.length > 0 ? (
+                      <select
+                        className="btn sm"
+                        style={{ width: 'auto' }}
+                        value={w.assigned_to || ''}
+                        disabled={busy}
+                        onChange={async (e) => {
+                          setBusy(true);
+                          try {
+                            const updated = await api(`/api/permits/${permit.id}/workflow/${w.id}`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ assigned_to: e.target.value }),
+                            });
+                            onUpdated(updated);
+                          } catch (err) {
+                            showToast(err.message || 'Failed to update assignee', 'error');
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        <option value="">Unassigned</option>
+                        {w.assigned_to && !staffUsers.some((u) => u.username === w.assigned_to) && (
+                          <option value={w.assigned_to}>{w.assigned_to}</option>
+                        )}
+                        {staffUsers.map((u) => (
+                          <option key={u.id} value={u.username}>
+                            {u.title ? `${u.title} (${u.username})` : u.username}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (w.assigned_to || '—')}
+                  </td>
                   <td>
                     {isManager ? (
                       <select
@@ -231,7 +265,22 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                       </span>
                     )}
                   </td>
-                  <td className="muted">{w.notes || '—'}</td>
+                  <td className="muted">
+                    {isManager ? (
+                      <InlineEditable
+                        value={w.notes || ''}
+                        placeholder="Add note…"
+                        title="Click to edit step notes"
+                        onSave={async (next) => {
+                          const updated = await api(`/api/permits/${permit.id}/workflow/${w.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ notes: next }),
+                          });
+                          onUpdated(updated);
+                        }}
+                      />
+                    ) : (w.notes || '—')}
+                  </td>
                   {isManager && (
                     <td>
                       <button

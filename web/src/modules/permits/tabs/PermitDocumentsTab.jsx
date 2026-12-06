@@ -15,15 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 
 export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
-  const [docCat, setDocCat] = useState('Other');
-  const [docRound, setDocRound] = useState(1);
-  const showToast = useToast();
   const docs = permit.documents || [];
+  const maxRound = docs.reduce((mx, d) => Math.max(mx, Number(d.revision_round || 1)), 1);
+  const [docCat, setDocCat] = useState('Other');
+  const [docRound, setDocRound] = useState(() => (permit.status === 'needs_info' ? Math.min(4, maxRound + 1) : maxRound));
+  const showToast = useToast();
+
+  useEffect(() => {
+    const mx = (permit.documents || []).reduce((m, d) => Math.max(m, Number(d.revision_round || 1)), 1);
+    setDocRound(permit.status === 'needs_info' ? Math.min(4, mx + 1) : mx);
+  }, [permit.id, permit.status, permit.documents]);
 
   return (
     <div className="card">
@@ -101,6 +107,11 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
           + Upload Document
         </button>
       </div>
+      {permit.status === 'needs_info' && (
+        <div className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
+          Revisions requested — uploads default to Round {docRound} (v{docRound}).
+        </div>
+      )}
     </div>
   );
 }
