@@ -79,13 +79,28 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       text: m.text,
     }));
 
-    setMessages((prev) => [...prev, { role: 'user', text }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', text },
+      { role: 'assistant', text: '', statusText: 'Searching public records…', streaming: true },
+    ]);
     setInput('');
     setError('');
     setLoading(true);
 
+    const updateLastAssistant = (updater) => {
+      setMessages((prev) => {
+        const next = [...prev];
+        const idx = next.length - 1;
+        if (idx >= 0 && next[idx]?.role === 'assistant') {
+          next[idx] = updater(next[idx]);
+        }
+        return next;
+      });
+    };
+
     try {
-      const res = await fetch('/api/ai/public/command', {
+      const res = await fetch('/api/ai/public/command/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -94,15 +109,72 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           page_context: { route: embedded ? '/assistant' : '/', title: activeTab || 'home' },
         }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.detail || `Request failed (${res.status})`);
       }
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', text: data.reply || 'No response returned.' },
-      ]);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let finalPayload = null;
+      let streamErr = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const blocks = buf.split('\n\n');
+        buf = blocks.pop() || '';
+        for (const block of blocks) {
+          let evName = 'message';
+          const dataLines = [];
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) evName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+          }
+          if (!dataLines.length) continue;
+          let payload = {};
+          try {
+            payload = JSON.parse(dataLines.join('\n'));
+          } catch {
+            continue;
+          }
+          if (evName === 'status') {
+            updateLastAssistant((m) => ({ ...m, statusText: payload.text || 'Searching public records…' }));
+          } else if (evName === 'reset') {
+            updateLastAssistant((m) => ({ ...m, text: '' }));
+          } else if (evName === 'delta') {
+            const chunk = payload.text || '';
+            if (chunk) {
+              updateLastAssistant((m) => ({ ...m, text: (m.text || '') + chunk, statusText: '' }));
+            }
+          } else if (evName === 'done') {
+            finalPayload = payload;
+          } else if (evName === 'error') {
+            streamErr = payload.detail || 'Unable to reach the assistant right now.';
+          }
+        }
+      }
+
+      if (streamErr) {
+        throw new Error(streamErr);
+      }
+      const data = finalPayload || {};
+      updateLastAssistant((m) => ({
+        ...m,
+        text: data.reply || m.text || 'No response returned.',
+        statusText: '',
+        streaming: false,
+      }));
     } catch (err) {
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant' && !last.text) {
+          return prev.slice(0, -1);
+        }
+        return prev.map((m, i) => (i === prev.length - 1 ? { ...m, streaming: false, statusText: '' } : m));
+      });
       setError(err.message || 'Unable to reach the assistant right now.');
     } finally {
       setLoading(false);
@@ -307,22 +379,23 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                     : { background: '#ffffff', border: '1px solid #e2e8f0', color: '#0f172a' }),
                 }}
               >
-                {m.role === 'user' ? m.text : <MarkdownMessage text={m.text} />}
+                {m.role === 'user' ? (
+                  m.text
+                ) : m.streaming && !m.text ? (
+                  <div className="ai-thinking-bubble" role="status" aria-live="polite" style={{ padding: 0, background: 'transparent', border: 'none' }}>
+                    <span className="ai-thinking-dots" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                    <span>{m.statusText || 'Searching public records…'}</span>
+                  </div>
+                ) : (
+                  <MarkdownMessage text={m.text} />
+                )}
               </div>
             </div>
           ))
-        )}
-        {loading && (
-          <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-            <div className="ai-thinking-bubble" role="status" aria-live="polite" style={{ borderRadius: '12px', padding: '.5rem .75rem' }}>
-              <span className="ai-thinking-dots" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </span>
-              <span>Searching public records…</span>
-            </div>
-          </div>
         )}
         {error && (
           <div

@@ -571,6 +571,16 @@ async def run_public_ai_command(body: AiCommandIn, request: Request):
     return await run_in_threadpool(lambda: _run_ai_command(body.prompt, history, _PUBLIC_USER, ctx, public_mode=True))
 
 
+@router.post("/public/command/stream")
+async def stream_public_ai_command(body: AiCommandIn, request: Request):
+    if not is_module_enabled("ai_assistant") or not is_feature_enabled("ai_assistant", "public_front_page"):
+        raise HTTPException(status_code=403, detail="Public AI Assistant is not enabled")
+    _check_public_ai_rate_limit(request)
+    history = [{"role": h.role, "text": h.text} for h in body.history]
+    ctx = body.page_context.model_dump() if body.page_context else None
+    return _sse_ai_stream(body.prompt.strip(), history, _PUBLIC_USER, ctx, public_mode=True)
+
+
 class AiPendingActionIn(BaseModel):
     tool: str
     args: dict = Field(default_factory=dict)
