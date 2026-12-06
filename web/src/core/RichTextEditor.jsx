@@ -16,6 +16,7 @@
  */
 
 import React, { useRef, useState } from 'react';
+import { api } from './api.js';
 import { getLinkTextWarnings } from './a11y.js';
 import RichTextContent from './RichTextContent.jsx';
 
@@ -30,6 +31,17 @@ export default function RichTextEditor({
   required = false,
 }) {
   const [mode, setMode] = useState('write');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [galleryPhotos, setGalleryPhotos] = useState([]);
+  const [galleryAlbums, setGalleryAlbums] = useState([]);
+  const [galleryQuery, setGalleryQuery] = useState('');
+  const [galleryUnavailable, setGalleryUnavailable] = useState(false);
+  const [quickUploadFile, setQuickUploadFile] = useState(null);
+  const [quickAlbumId, setQuickAlbumId] = useState('');
+  const [quickAlt, setQuickAlt] = useState('');
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickErr, setQuickErr] = useState('');
   const taRef = useRef(null);
   const current = String(value || '');
 
@@ -106,6 +118,73 @@ export default function RichTextEditor({
     });
   };
 
+  const insertImageMarkdown = (url, alt, caption = '') => {
+    const cleanAlt = (alt || 'Photo').replace(/[[\]]/g, '').trim() || 'Photo';
+    const capLine = caption && caption.trim() ? `\n*${caption.trim()}*` : '';
+    applyEdit((src, start, end) => {
+      const needBefore = start > 0 && src[start - 1] !== '\n' ? '\n\n' : '';
+      const snippet = `${needBefore}![${cleanAlt}](${url})${capLine}\n\n`;
+      const next = `${src.slice(0, start)}${snippet}${src.slice(end)}`;
+      const pos = start + snippet.length;
+      return { text: next, selStart: pos, selEnd: pos };
+    });
+  };
+
+  const openPhotoPicker = async () => {
+    setPickerOpen(true);
+    setPickerLoading(true);
+    setQuickErr('');
+    setGalleryUnavailable(false);
+    try {
+      const [photoList, albumList] = await Promise.all([
+        api('/api/gallery/photos'),
+        api('/api/gallery/albums').catch(() => []),
+      ]);
+      setGalleryPhotos(Array.isArray(photoList) ? photoList : []);
+      const albs = Array.isArray(albumList) ? albumList : [];
+      setGalleryAlbums(albs);
+      if (albs.length > 0 && !quickAlbumId) setQuickAlbumId(String(albs[0].id));
+    } catch {
+      setGalleryUnavailable(true);
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  const handleQuickUpload = async (e) => {
+    e.preventDefault();
+    if (!quickAlbumId || !quickUploadFile) {
+      setQuickErr('Select an album and an image file.');
+      return;
+    }
+    if (!quickAlt.trim()) {
+      setQuickErr('Alternative (Alt) Text is required.');
+      return;
+    }
+    setQuickBusy(true);
+    setQuickErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', quickUploadFile);
+      fd.append('alt_text', quickAlt.trim());
+      fd.append('title', quickAlt.trim().slice(0, 60));
+      const created = await api(`/api/gallery/albums/${quickAlbumId}/photos`, {
+        method: 'POST',
+        body: fd,
+      });
+      if (created?.image_url) {
+        insertImageMarkdown(created.image_url, created.alt_text, created.caption);
+        setQuickUploadFile(null);
+        setQuickAlt('');
+        setPickerOpen(false);
+      }
+    } catch (err) {
+      setQuickErr(err.message || 'Upload failed');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
   const warnings = getLinkTextWarnings(current);
 
   return (
@@ -141,6 +220,7 @@ export default function RichTextEditor({
             <button type="button" className="rte-btn" title="Numbered List" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
             <button type="button" className="rte-btn" title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
             <button type="button" className="rte-btn" title="Insert Link" onClick={insertLink}>Link</button>
+            <button type="button" className="rte-btn" title="Insert Photo from Gallery" onClick={openPhotoPicker}>Photo</button>
             <button type="button" className="rte-btn" title="Insert Divider" onClick={insertDivider}>Divider</button>
           </div>
           <textarea
@@ -170,6 +250,123 @@ export default function RichTextEditor({
           {w}
         </div>
       ))}
+
+      {pickerOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Insert Photo from Gallery">
+          <div className="modal-card" style={{ maxWidth: 680, width: '94vw', maxHeight: '85vh', overflowY: 'auto' }}>
+            <div className="between" style={{ marginBottom: '.65rem' }}>
+              <h3 style={{ margin: 0 }}>Insert Picture</h3>
+              <button type="button" className="btn sm" onClick={() => setPickerOpen(false)}>Close</button>
+            </div>
+
+            {galleryUnavailable ? (
+              <div>
+                <p className="muted">Photo Gallery module is not enabled or accessible. You can still insert an image by URL:</p>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    const url = window.prompt('Image URL (https://... or /...):', 'https://');
+                    if (!url || !url.trim()) return;
+                    const alt = window.prompt('Alternative (Alt) Text describing the image:', '') || 'Image';
+                    insertImageMarkdown(url.trim(), alt);
+                    setPickerOpen(false);
+                  }}
+                >
+                  Insert Image URL
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="field" style={{ marginBottom: '.65rem' }}>
+                  <label htmlFor={`${id}-gal-search`}>Search Photo Gallery</label>
+                  <input
+                    id={`${id}-gal-search`}
+                    placeholder="Filter by title, alt text, or album..."
+                    value={galleryQuery}
+                    onChange={(e) => setGalleryQuery(e.target.value)}
+                  />
+                </div>
+
+                {pickerLoading ? (
+                  <p className="muted">Loading gallery photos…</p>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '.5rem', marginBottom: '1rem' }}>
+                    {galleryPhotos
+                      .filter((p) => {
+                        const q = galleryQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          (p.title || '').toLowerCase().includes(q)
+                          || (p.alt_text || '').toLowerCase().includes(q)
+                          || (p.album_title || '').toLowerCase().includes(q)
+                        );
+                      })
+                      .map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="item-card"
+                          style={{ textAlign: 'left', padding: '.4rem', cursor: 'pointer' }}
+                          onClick={() => {
+                            insertImageMarkdown(p.image_url, p.alt_text, p.caption);
+                            setPickerOpen(false);
+                          }}
+                        >
+                          <img
+                            src={p.image_url}
+                            alt={p.alt_text}
+                            style={{ width: '100%', height: 90, objectFit: 'cover', borderRadius: 4 }}
+                          />
+                          <div style={{ fontWeight: 600, fontSize: '.82rem', marginTop: '.25rem' }}>{p.title}</div>
+                          <div className="muted" style={{ fontSize: '.74rem' }}>{p.album_title}</div>
+                        </button>
+                      ))}
+                  </div>
+                )}
+
+                {galleryAlbums.length > 0 && (
+                  <form onSubmit={handleQuickUpload} style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                    <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Upload a New Photo to Gallery</strong>
+                    <div className="row">
+                      <div className="field" style={{ flex: 1 }}>
+                        <label htmlFor={`${id}-gal-alb`}>Album</label>
+                        <select id={`${id}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
+                          {galleryAlbums.map((a) => (
+                            <option key={a.id} value={String(a.id)}>{a.title}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field" style={{ flex: 1 }}>
+                        <label htmlFor={`${id}-gal-file`}>Image File</label>
+                        <input
+                          id={`${id}-gal-file`}
+                          type="file"
+                          accept="image/png,image/jpeg,image/gif,image/webp"
+                          onChange={(e) => setQuickUploadFile(e.target.files?.[0] || null)}
+                        />
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`${id}-gal-alt`}>Alternative (Alt) Text *</label>
+                      <input
+                        id={`${id}-gal-alt`}
+                        placeholder="Describe the picture for screen readers..."
+                        value={quickAlt}
+                        onChange={(e) => setQuickAlt(e.target.value)}
+                      />
+                    </div>
+                    {quickErr && <div style={{ color: '#b91c1c', fontSize: '.82rem', marginBottom: '.4rem' }}>{quickErr}</div>}
+                    <button type="submit" className="btn sm primary" disabled={quickBusy}>
+                      {quickBusy ? 'Uploading…' : 'Upload & Insert'}
+                    </button>
+                  </form>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
