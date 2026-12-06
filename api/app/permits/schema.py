@@ -441,7 +441,11 @@ def bootstrap() -> None:
             (sc_id,),
         )
         # Seed Birchwood-specific permit types, checklists, and survey guidance
-        if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
+        is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
+        if not is_birchwood and conn.execute("SELECT to_regclass('app_settings')").fetchone()[0]:
+            ct_row = conn.execute("SELECT value FROM app_settings WHERE key = 'city_title'").fetchone()
+            is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
+        if is_birchwood:
             from .models import (
                 ESCROW_REFUND_CUSTOM_FIELDS,
                 HOME_OCCUPANCY_CUSTOM_FIELDS,

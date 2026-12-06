@@ -98,7 +98,11 @@ def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(424246)")
         conn.execute(SCHEMA)
-        if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
+        is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
+        if not is_birchwood and conn.execute("SELECT to_regclass('app_settings')").fetchone()[0]:
+            ct_row = conn.execute("SELECT value FROM app_settings WHERE key = 'city_title'").fetchone()
+            is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
+        if is_birchwood:
             hall_rules = (
                 "Hall Rental Policy & Rental Agreement: (1) Reservations are confirmed upon receipt of rental fee "
                 "and refundable damage deposit ($100.00). (2) Pick up and return keys per City Hall instructions. "
