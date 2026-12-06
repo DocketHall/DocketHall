@@ -576,15 +576,15 @@ async def _store_contractor_coi_doc(
     client.put_object(_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype)
     with pool.connection() as conn, conn.transaction():
         max_round = conn.execute(
-            "SELECT COALESCE(MAX(revision_round), 0) FROM contractor_documents WHERE contractor_id = %s",
-            (contractor_id,),
+            "SELECT COALESCE(MAX(revision_round), 0) FROM contractor_documents WHERE contractor_id = %s AND doc_category = %s",
+            (contractor_id, doc_category),
         ).fetchone()[0]
         next_round = int(max_round or 0) + 1
         if supersede_existing:
             conn.execute(
                 "UPDATE contractor_documents SET is_superseded = TRUE "
-                "WHERE contractor_id = %s AND COALESCE(is_superseded, FALSE) = FALSE",
-                (contractor_id,),
+                "WHERE contractor_id = %s AND doc_category = %s AND COALESCE(is_superseded, FALSE) = FALSE",
+                (contractor_id, doc_category),
             )
         conn.execute(
             "INSERT INTO contractor_documents "

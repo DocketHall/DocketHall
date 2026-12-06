@@ -666,7 +666,7 @@ def _sync_contractor_active_coi(conn, contractor_id: int) -> None:
     active = conn.execute(
         "SELECT filename, content_type, size_bytes, object_key "
         "FROM contractor_documents "
-        "WHERE contractor_id = %s AND COALESCE(is_superseded, FALSE) = FALSE "
+        "WHERE contractor_id = %s AND doc_category = 'Certificate of Insurance' AND COALESCE(is_superseded, FALSE) = FALSE "
         "ORDER BY id DESC LIMIT 1",
         (contractor_id,),
     ).fetchone()

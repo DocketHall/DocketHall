@@ -57,6 +57,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   const [tab, setTab] = useUrlTab('contractors', CONTRACTOR_TABS, 'directory', initialTab);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [editId, setEditId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -318,6 +319,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                             opacity: d.is_superseded ? 0.6 : 1,
                           }}
                         >
+                          <span className="badge text">{d.doc_category || 'Certificate of Insurance'}</span>
                           <span className="badge draft">v{d.revision_round || 1}</span>
                           {d.is_superseded && <span className="badge disabled">Superseded</span>}
                           <a
@@ -353,7 +355,19 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                           </button>
                         </div>
                       ))}
-                      <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexWrap: 'wrap' }}>
+                        <select
+                          aria-label={`Document category for ${c.business_name}`}
+                          value={docCategory}
+                          onChange={(e) => setDocCategory(e.target.value)}
+                          style={{ width: 'auto', padding: '.1rem .35rem', fontSize: '.74rem' }}
+                        >
+                          <option value="Certificate of Insurance">Certificate of Insurance</option>
+                          <option value="State License">State License</option>
+                          <option value="Surety Bond">Surety Bond</option>
+                          <option value="W-9 / Application">W-9 / Application</option>
+                          <option value="Other">Other</option>
+                        </select>
                         <input
                           id={`contractor-coi-${c.id}`}
                           type="file"
@@ -363,14 +377,14 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                             if (!file) return;
                             const fd = new FormData();
                             fd.append('file', file);
-                            fd.append('doc_category', 'Certificate of Insurance');
+                            fd.append('doc_category', docCategory);
                             fd.append('supersede_existing', 'true');
                             try {
                               await api(`/api/permits/contractors/${c.id}/documents`, { method: 'POST', body: fd });
-                              showToast('COI uploaded (prior active COI superseded)', 'ok');
+                              showToast(`${docCategory} uploaded`, 'ok');
                               await load();
                             } catch (err) {
-                              showToast(err.message || 'COI upload failed', 'error');
+                              showToast(err.message || 'Document upload failed', 'error');
                             } finally {
                               e.target.value = '';
                             }
@@ -382,7 +396,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                           style={{ padding: '.1rem .45rem', fontSize: '.74rem' }}
                           onClick={() => document.getElementById(`contractor-coi-${c.id}`)?.click()}
                         >
-                          {(c.documents || []).some((d) => !d.is_superseded) ? '+ Replace COI PDF' : '+ Upload COI PDF'}
+                          + Upload / Replace Doc
                         </button>
                       </div>
                     </div>
