@@ -222,10 +222,10 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             />
           </div>
           <div className="field">
-            <label htmlFor="new-title">Title (optional)</label>
+            <label htmlFor="new-title">Department / Title (optional)</label>
             <input
               id="new-title"
-              placeholder="e.g. City Engineer, City Planner"
+              placeholder="e.g. City Engineer, Planning"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
@@ -308,7 +308,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
           <thead>
             <tr>
               <th>Username</th>
-              <th>Title</th>
+              <th>Department / Title</th>
               <th>Email</th>
               <th>User Type</th>
               <th>Module Grants</th>
@@ -329,8 +329,8 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                   <td>
                     <InlineEditable
                       value={u.title || ''}
-                      placeholder="Add title…"
-                      title="Click to edit title"
+                      placeholder="Add department / title…"
+                      title="Click to edit department / title"
                       onSave={async (next) => {
                         await api(`/api/users/${u.id}`, {
                           method: 'PATCH',
