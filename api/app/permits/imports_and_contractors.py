@@ -23,7 +23,7 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -44,9 +44,11 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _CONTRACTOR_COLS,
+    _attach_contractor_documents,
     _check_contractor_compliance,
     _parse_optional_date,
     _row_to_contractor,
+    _sync_contractor_active_coi,
 )
 
 router = APIRouter()
@@ -390,7 +392,9 @@ def list_contractors(
             ).format(sql.SQL(_CONTRACTOR_COLS)),
             (st, st, ql, ql, ql, ql, ql),
         ).fetchall()
-    return [_row_to_contractor(r) for r in rows]
+        items = [_row_to_contractor(r) for r in rows]
+        _attach_contractor_documents(conn, items)
+    return items
 
 
 @router.get("/contractors/registered")
@@ -546,12 +550,13 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
     return {"deleted": True, "id": contractor_id}
 
 
-@router.post("/contractors/{contractor_id}/coi", status_code=201)
-async def upload_contractor_coi(
+async def _store_contractor_coi_doc(
     contractor_id: int,
-    file: UploadFile = File(...),
-    user: dict = Depends(require_permission("permits.manage")),
-):
+    file: UploadFile,
+    doc_category: str,
+    supersede_existing: bool,
+    user: dict,
+) -> dict:
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Empty file")
@@ -563,29 +568,140 @@ async def upload_contractor_coi(
     obj_key = tenant_object_key(f"contractors/{contractor_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
 
     with pool.connection() as conn:
-        old = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
-            (contractor_id,),
-        ).fetchone()
-        if not old:
+        exists = conn.execute("SELECT id FROM contractor_licenses WHERE id = %s", (contractor_id,)).fetchone()
+        if not exists:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-        old_key = old[0] or ""
 
     client = _storage()
     client.put_object(_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype)
+    with pool.connection() as conn, conn.transaction():
+        max_round = conn.execute(
+            "SELECT COALESCE(MAX(revision_round), 0) FROM contractor_documents WHERE contractor_id = %s",
+            (contractor_id,),
+        ).fetchone()[0]
+        next_round = int(max_round or 0) + 1
+        if supersede_existing:
+            conn.execute(
+                "UPDATE contractor_documents SET is_superseded = TRUE "
+                "WHERE contractor_id = %s AND COALESCE(is_superseded, FALSE) = FALSE",
+                (contractor_id,),
+            )
+        conn.execute(
+            "INSERT INTO contractor_documents "
+            "(contractor_id, doc_category, title, filename, content_type, size_bytes, object_key, uploaded_by, revision_round, is_superseded) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)",
+            (contractor_id, doc_category, orig_name, orig_name, ctype, len(data), obj_key, user["username"], next_round),
+        )
+        _sync_contractor_active_coi(conn, contractor_id)
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
+            (contractor_id,),
+        ).fetchone()
+        c = _row_to_contractor(row)
+        _attach_contractor_documents(conn, [c])
+    record_audit(user["username"], "permits.contractor_coi_upload", f"Contractor #{contractor_id}: {orig_name} (v{next_round})")
+    return c
+
+
+@router.post("/contractors/{contractor_id}/coi", status_code=201)
+async def upload_contractor_coi(
+    contractor_id: int,
+    file: UploadFile = File(...),
+    supersede_existing: bool = Form(True),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    return await _store_contractor_coi_doc(contractor_id, file, "Certificate of Insurance", supersede_existing, user)
+
+
+@router.post("/contractors/{contractor_id}/documents", status_code=201)
+async def upload_contractor_document(
+    contractor_id: int,
+    file: UploadFile = File(...),
+    doc_category: str = Form("Certificate of Insurance"),
+    supersede_existing: bool = Form(True),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    return await _store_contractor_coi_doc(
+        contractor_id, file, doc_category.strip() or "Certificate of Insurance", supersede_existing, user
+    )
+
+
+@router.get("/contractors/{contractor_id}/documents/{doc_id}/download")
+def download_contractor_document(
+    contractor_id: int,
+    doc_id: int,
+    _: dict = Depends(require_permission("permits.manage")),
+):
     with pool.connection() as conn:
         row = conn.execute(
-            sql.SQL(
-                "UPDATE contractor_licenses SET "
-                "coi_filename = %s, coi_content_type = %s, coi_size_bytes = %s, coi_object_key = %s, updated_at = now() "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (orig_name, ctype, len(data), obj_key, contractor_id),
+            "SELECT filename, content_type, object_key FROM contractor_documents WHERE id = %s AND contractor_id = %s",
+            (doc_id, contractor_id),
         ).fetchone()
-    if old_key and old_key != obj_key:
-        _remove_storage_objects([old_key])
-    record_audit(user["username"], "permits.contractor_coi_upload", f"Contractor #{contractor_id}: {orig_name}")
-    return _row_to_contractor(row)
+    if not row or not row[2]:
+        raise HTTPException(status_code=404, detail="Contractor document not found")
+    obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
+    try:
+        content = obj.read()
+    finally:
+        obj.close()
+        obj.release_conn()
+    safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
+    return Response(
+        content=content,
+        media_type=row[1] or "application/octet-stream",
+        headers={"Content-Disposition": f'inline; filename="{safe}"'},
+    )
+
+
+@router.patch("/contractors/{contractor_id}/documents/{doc_id}/supersede")
+def toggle_contractor_document_superseded(
+    contractor_id: int,
+    doc_id: int,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "UPDATE contractor_documents SET is_superseded = NOT is_superseded "
+            "WHERE id = %s AND contractor_id = %s RETURNING id, filename, is_superseded",
+            (doc_id, contractor_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Contractor document not found")
+        _sync_contractor_active_coi(conn, contractor_id)
+        crow = conn.execute(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
+            (contractor_id,),
+        ).fetchone()
+        c = _row_to_contractor(crow)
+        _attach_contractor_documents(conn, [c])
+    record_audit(user["username"], "permits.contractor_coi_supersede", f"Contractor #{contractor_id} {row[1]} -> superseded={row[2]}")
+    return c
+
+
+@router.delete("/contractors/{contractor_id}/documents/{doc_id}")
+def delete_contractor_document(
+    contractor_id: int,
+    doc_id: int,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "DELETE FROM contractor_documents WHERE id = %s AND contractor_id = %s RETURNING object_key, filename",
+            (doc_id, contractor_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Contractor document not found")
+        _sync_contractor_active_coi(conn, contractor_id)
+        crow = conn.execute(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
+            (contractor_id,),
+        ).fetchone()
+        c = _row_to_contractor(crow)
+        _attach_contractor_documents(conn, [c])
+    if row[0]:
+        _remove_storage_objects([row[0]])
+    record_audit(user["username"], "permits.contractor_coi_delete", f"Deleted {row[1]} from contractor #{contractor_id}")
+    return c
 
 
 @router.get("/contractors/{contractor_id}/coi/download")

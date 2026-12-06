@@ -595,6 +595,7 @@ def _row_to_contractor(r) -> dict:
         "coi_content_type": coi_content_type,
         "coi_size_bytes": coi_size_bytes,
         "coi_on_file": bool(coi_object_key),
+        "documents": [],
         "compliant": len(issues) == 0,
         "expiring_soon": expiring_soon,
         "compliance_issues": issues,
@@ -622,12 +623,67 @@ def _check_contractor_compliance(conn, license_number: str) -> dict:
             "contractor": None,
         }
     c = _row_to_contractor(row)
+    _attach_contractor_documents(conn, [c])
     return {
         "matched": True,
         "compliant": c["compliant"],
         "issues": c["compliance_issues"],
         "contractor": c,
     }
+
+
+def _attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
+    if not contractors:
+        return contractors
+    cids = [c["id"] for c in contractors]
+    rows = conn.execute(
+        "SELECT id, contractor_id, doc_category, title, filename, content_type, size_bytes, "
+        "uploaded_by, revision_round, is_superseded, created_at "
+        "FROM contractor_documents WHERE contractor_id = ANY(%s) ORDER BY id ASC",
+        (cids,),
+    ).fetchall()
+    by_cid: dict[int, list[dict]] = {}
+    for d in rows:
+        by_cid.setdefault(d[1], []).append({
+            "id": d[0],
+            "contractor_id": d[1],
+            "doc_category": d[2],
+            "title": d[3],
+            "filename": d[4],
+            "content_type": d[5],
+            "size_bytes": d[6],
+            "uploaded_by": d[7],
+            "revision_round": d[8] if d[8] is not None else 1,
+            "is_superseded": bool(d[9]),
+            "created_at": d[10].isoformat() if d[10] else None,
+        })
+    for c in contractors:
+        c["documents"] = by_cid.get(c["id"], [])
+    return contractors
+
+
+def _sync_contractor_active_coi(conn, contractor_id: int) -> None:
+    active = conn.execute(
+        "SELECT filename, content_type, size_bytes, object_key "
+        "FROM contractor_documents "
+        "WHERE contractor_id = %s AND COALESCE(is_superseded, FALSE) = FALSE "
+        "ORDER BY id DESC LIMIT 1",
+        (contractor_id,),
+    ).fetchone()
+    if active:
+        conn.execute(
+            "UPDATE contractor_licenses SET "
+            "coi_filename = %s, coi_content_type = %s, coi_size_bytes = %s, coi_object_key = %s, updated_at = now() "
+            "WHERE id = %s",
+            (active[0], active[1], active[2], active[3], contractor_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE contractor_licenses SET "
+            "coi_filename = '', coi_content_type = '', coi_size_bytes = 0, coi_object_key = '', updated_at = now() "
+            "WHERE id = %s",
+            (contractor_id,),
+        )
 
 
 # ------------------------------------------------------------------ itemized fee ledger, escrow & receipts

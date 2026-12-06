@@ -306,65 +306,85 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                   <td style={{ fontSize: '.82rem' }}>
                     <div>License Exp: {c.license_expires_at || '—'}</div>
                     <div>COI Exp: {c.insurance_expires_at || '—'} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
-                    <div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap' }}>
-                      {c.coi_on_file ? (
-                        <>
+                    <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+                      {(c.documents || []).map((d) => (
+                        <div
+                          key={d.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '.3rem',
+                            flexWrap: 'wrap',
+                            opacity: d.is_superseded ? 0.6 : 1,
+                          }}
+                        >
+                          <span className="badge draft">v{d.revision_round || 1}</span>
+                          {d.is_superseded && <span className="badge disabled">Superseded</span>}
                           <a
-                            className="badge active"
-                            href={`/api/permits/contractors/${c.id}/coi/download`}
+                            href={`/api/permits/contractors/${c.id}/documents/${d.id}/download`}
                             target="_blank"
                             rel="noreferrer"
-                            title="View uploaded Certificate of Insurance"
-                            style={{ textDecoration: 'none' }}
+                            style={{ textDecoration: d.is_superseded ? 'line-through' : 'underline', fontSize: '.78rem' }}
                           >
-                            COI: {c.coi_filename || 'View'}
+                            {d.filename || d.title || 'COI'}
                           </a>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
+                            onClick={async () => {
+                              await api(`/api/permits/contractors/${c.id}/documents/${d.id}/supersede`, { method: 'PATCH' });
+                              await load();
+                            }}
+                          >
+                            {d.is_superseded ? 'Restore' : 'Supersede'}
+                          </button>
                           <button
                             type="button"
                             className="btn sm danger"
                             style={{ padding: '0 .35rem', fontSize: '.72rem' }}
-                            title="Remove COI file"
                             onClick={async () => {
-                              await api(`/api/permits/contractors/${c.id}/coi`, { method: 'DELETE' });
-                              showToast('COI removed', 'ok');
+                              await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
+                              showToast('COI document removed', 'ok');
                               await load();
                             }}
                           >
                             ×
                           </button>
-                        </>
-                      ) : (
-                        <>
-                          <input
-                            id={`contractor-coi-${c.id}`}
-                            type="file"
-                            hidden
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const fd = new FormData();
-                              fd.append('file', file);
-                              try {
-                                await api(`/api/permits/contractors/${c.id}/coi`, { method: 'POST', body: fd });
-                                showToast('COI uploaded to contractor registration', 'ok');
-                                await load();
-                              } catch (err) {
-                                showToast(err.message || 'COI upload failed', 'error');
-                              } finally {
-                                e.target.value = '';
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="btn sm"
-                            style={{ padding: '.1rem .45rem', fontSize: '.74rem' }}
-                            onClick={() => document.getElementById(`contractor-coi-${c.id}`)?.click()}
-                          >
-                            + Upload COI
-                          </button>
-                        </>
-                      )}
+                        </div>
+                      ))}
+                      <div>
+                        <input
+                          id={`contractor-coi-${c.id}`}
+                          type="file"
+                          hidden
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const fd = new FormData();
+                            fd.append('file', file);
+                            fd.append('doc_category', 'Certificate of Insurance');
+                            fd.append('supersede_existing', 'true');
+                            try {
+                              await api(`/api/permits/contractors/${c.id}/documents`, { method: 'POST', body: fd });
+                              showToast('COI uploaded (prior active COI superseded)', 'ok');
+                              await load();
+                            } catch (err) {
+                              showToast(err.message || 'COI upload failed', 'error');
+                            } finally {
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn sm"
+                          style={{ padding: '.1rem .45rem', fontSize: '.74rem' }}
+                          onClick={() => document.getElementById(`contractor-coi-${c.id}`)?.click()}
+                        >
+                          {(c.documents || []).some((d) => !d.is_superseded) ? '+ Replace COI PDF' : '+ Upload COI PDF'}
+                        </button>
+                      </div>
                     </div>
                     {c.bond_expires_at && <div>Bond Exp: {c.bond_expires_at} {c.bond_amount ? `(${c.bond_amount})` : ''}</div>}
                   </td>
