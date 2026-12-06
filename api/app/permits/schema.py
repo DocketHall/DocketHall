@@ -537,3 +537,30 @@ def bootstrap() -> None:
             ],),
         )
 
+        # Backfill workflow steps for existing open permits that have none yet
+        open_no_wf = conn.execute(
+            "SELECT p.id, p.status, p.permit_kind, pt.workflow_template "
+            "FROM permits p "
+            "LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
+            "WHERE p.status IN ('submitted', 'under_review', 'needs_info') "
+            "  AND NOT EXISTS (SELECT 1 FROM permit_workflow_steps w WHERE w.permit_id = p.id)"
+        ).fetchall()
+        for p_id, p_status, p_kind, raw_tpl in open_no_wf:
+            steps = (
+                [s for s in raw_tpl if isinstance(s, dict) and str(s.get("step_name") or "").strip()]
+                if isinstance(raw_tpl, list) and len(raw_tpl) > 0
+                else (DEFAULT_LICENSE_WORKFLOW_TEMPLATE if p_kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
+            )
+            for idx, st in enumerate(steps):
+                st_status = ("revisions_required" if p_status == "needs_info" else "in_progress") if idx == 0 else "pending"
+                conn.execute(
+                    "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (p_id, str(st.get("step_name") or "").strip(), str(st.get("department") or "").strip(), str(st.get("assigned_to") or "").strip(), st_status),
+                )
+            if steps and str(steps[0].get("assigned_to") or "").strip():
+                conn.execute(
+                    "UPDATE permits SET assigned_to = %s WHERE id = %s AND assigned_to = ''",
+                    (str(steps[0]["assigned_to"]).strip(), p_id),
+                )
+
