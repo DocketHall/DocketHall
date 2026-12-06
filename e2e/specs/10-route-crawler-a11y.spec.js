@@ -49,6 +49,7 @@ const MODULE_ROUTE_MAP = {
   licensing: ['/app/contractors', '/app/compliance-programs', '/app/renewals'],
   citations: ['/app/citations-manage'],
   utilities: ['/app/utilities-manage'],
+  gallery: ['/app/gallery-manage'],
 };
 
 test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {

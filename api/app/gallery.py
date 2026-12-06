@@ -1,0 +1,552 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Photo Gallery module: albums, captions/credits, alt text, display schedules, likes, and slideshow."""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+import io
+import os
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from .agendas import _bucket, _storage
+from .audit import record_audit
+from .auth import require_not_demo_mode, require_permission
+from .blog_utils import detect_safe_image_type
+from .db import pool
+from .registry import require_public_card_enabled
+from .storage import get_object_or_404
+from .tenancy import tenant_object_key
+
+router = APIRouter(prefix="/api/gallery", tags=["gallery"])
+
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+_SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS photo_albums (
+    id              BIGSERIAL PRIMARY KEY,
+    slug            TEXT NOT NULL UNIQUE,
+    title           TEXT NOT NULL,
+    description     TEXT NOT NULL DEFAULT '',
+    cover_photo_id  BIGINT,
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    is_public       BOOLEAN NOT NULL DEFAULT TRUE,
+    allow_likes     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by      TEXT NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS photo_albums_public_idx ON photo_albums(is_public, sort_order, id);
+
+CREATE TABLE IF NOT EXISTS photo_items (
+    id              BIGSERIAL PRIMARY KEY,
+    album_id        BIGINT NOT NULL REFERENCES photo_albums(id) ON DELETE CASCADE,
+    title           TEXT NOT NULL,
+    alt_text        TEXT NOT NULL,
+    caption         TEXT NOT NULL DEFAULT '',
+    credit          TEXT NOT NULL DEFAULT '',
+    object_key      TEXT NOT NULL,
+    filename        TEXT NOT NULL DEFAULT '',
+    content_type    TEXT NOT NULL DEFAULT 'image/jpeg',
+    size_bytes      INTEGER NOT NULL DEFAULT 0,
+    is_published    BOOLEAN NOT NULL DEFAULT TRUE,
+    publish_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at      DATE,
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    likes_count     INTEGER NOT NULL DEFAULT 0,
+    uploaded_by     TEXT NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS photo_items_album_idx ON photo_items(album_id, sort_order, id);
+"""
+
+
+def bootstrap() -> None:
+    with pool.connection() as conn:
+        conn.execute(SCHEMA)
+
+
+def _slugify(text: str) -> str:
+    base = _SLUG_RE.sub("-", (text or "").lower()).strip("-")
+    return base[:64] or f"album-{uuid.uuid4().hex[:6]}"
+
+
+def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
+    base = _slugify(title)
+    candidate = base
+    suffix = 2
+    while True:
+        row = conn.execute(
+            "SELECT id FROM photo_albums WHERE slug = %s",
+            (candidate,),
+        ).fetchone()
+        if not row or (exclude_id is not None and row[0] == exclude_id):
+            return candidate
+        candidate = f"{base[:58]}-{suffix}"
+        suffix += 1
+
+
+def _parse_optional_ts(val: str | None) -> datetime | None:
+    if val is None or not str(val).strip():
+        return None
+    s = str(val).strip()
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid datetime format '{s}'") from exc
+
+
+def _parse_optional_date(val: str | None) -> date | None:
+    if val is None or not str(val).strip():
+        return None
+    s = str(val).strip()
+    try:
+        return date.fromisoformat(s)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD") from exc
+
+
+def _photo_dict(r, album_title: str = "") -> dict:
+    pid = r[0]
+    return {
+        "id": pid,
+        "album_id": r[1],
+        "album_title": album_title,
+        "title": r[2],
+        "alt_text": r[3],
+        "caption": r[4],
+        "credit": r[5],
+        "filename": r[6],
+        "content_type": r[7],
+        "size_bytes": r[8],
+        "is_published": bool(r[9]),
+        "publish_at": r[10].isoformat() if r[10] else None,
+        "expires_at": r[11].isoformat() if r[11] else None,
+        "sort_order": r[12],
+        "likes_count": r[13],
+        "uploaded_by": r[14],
+        "created_at": r[15].isoformat() if r[15] else None,
+        "updated_at": r[16].isoformat() if r[16] else None,
+        "image_url": f"/api/gallery/public/photos/{pid}/image",
+    }
+
+
+_PHOTO_COLS = (
+    "id, album_id, title, alt_text, caption, credit, filename, content_type, "
+    "size_bytes, is_published, publish_at, expires_at, sort_order, likes_count, "
+    "uploaded_by, created_at, updated_at"
+)
+
+
+class AlbumIn(BaseModel):
+    title: str
+    description: str = ""
+    sort_order: int = 0
+    is_public: bool = True
+    allow_likes: bool = True
+
+
+class AlbumPatch(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    cover_photo_id: int | None = None
+    sort_order: int | None = None
+    is_public: bool | None = None
+    allow_likes: bool | None = None
+
+
+class PhotoPatch(BaseModel):
+    title: str | None = None
+    alt_text: str | None = None
+    caption: str | None = None
+    credit: str | None = None
+    is_published: bool | None = None
+    publish_at: str | None = None
+    expires_at: str | None = None
+    sort_order: int | None = None
+
+
+def _album_dict(conn, r, *, public_only: bool = False) -> dict:
+    aid = r[0]
+    cover_id = r[4]
+    if public_only:
+        count_row = conn.execute(
+            "SELECT COUNT(*), MIN(id) FROM photo_items "
+            "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
+            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
+            (aid,),
+        ).fetchone()
+    else:
+        count_row = conn.execute(
+            "SELECT COUNT(*), MIN(id) FROM photo_items WHERE album_id = %s",
+            (aid,),
+        ).fetchone()
+    photo_count = int(count_row[0] or 0) if count_row else 0
+    effective_cover = cover_id or (count_row[1] if count_row else None)
+    return {
+        "id": aid,
+        "slug": r[1],
+        "title": r[2],
+        "description": r[3],
+        "cover_photo_id": cover_id,
+        "cover_image_url": f"/api/gallery/public/photos/{effective_cover}/image" if effective_cover else "",
+        "sort_order": r[5],
+        "is_public": bool(r[6]),
+        "allow_likes": bool(r[7]),
+        "created_by": r[8],
+        "created_at": r[9].isoformat() if r[9] else None,
+        "updated_at": r[10].isoformat() if r[10] else None,
+        "photo_count": photo_count,
+    }
+
+
+_ALBUM_COLS = (
+    "id, slug, title, description, cover_photo_id, sort_order, "
+    "is_public, allow_likes, created_by, created_at, updated_at"
+)
+
+
+# ------------------------------------------------------------------ Public API
+@router.get("/public/albums", dependencies=[Depends(require_public_card_enabled("gallery"))])
+def list_public_albums():
+    with pool.connection() as conn:
+        rows = conn.execute(
+            f"SELECT {_ALBUM_COLS} FROM photo_albums WHERE is_public = TRUE ORDER BY sort_order ASC, id DESC"
+        ).fetchall()
+        return [_album_dict(conn, r, public_only=True) for r in rows]
+
+
+@router.get("/public/albums/{album_ref}", dependencies=[Depends(require_public_card_enabled("gallery"))])
+def get_public_album(album_ref: str):
+    ref = album_ref.strip()
+    with pool.connection() as conn:
+        if ref.isdigit():
+            row = conn.execute(
+                f"SELECT {_ALBUM_COLS} FROM photo_albums WHERE id = %s AND is_public = TRUE",
+                (int(ref),),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                f"SELECT {_ALBUM_COLS} FROM photo_albums WHERE slug = %s AND is_public = TRUE",
+                (ref,),
+            ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Photo album not found")
+        album = _album_dict(conn, row, public_only=True)
+        photos = conn.execute(
+            f"SELECT {_PHOTO_COLS} FROM photo_items "
+            "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
+            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
+            "ORDER BY sort_order ASC, id ASC",
+            (row[0],),
+        ).fetchall()
+        album["photos"] = [_photo_dict(p, album["title"]) for p in photos]
+        return album
+
+
+@router.get("/public/photos/{photo_id}/image")
+def get_photo_image(photo_id: int):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT p.object_key, p.content_type, p.filename "
+            "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
+            "WHERE p.id = %s",
+            (photo_id,),
+        ).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    obj = get_object_or_404(_bucket(), row[0], detail="Photo file not found in storage")
+    try:
+        raw = obj.read()
+    finally:
+        obj.close()
+        obj.release_conn()
+    safe_fn = _SAFE_FILE_RE.sub("_", row[2] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"
+    return Response(
+        content=raw,
+        media_type=row[1] or "image/jpeg",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_fn}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
+        },
+    )
+
+
+@router.post("/public/photos/{photo_id}/like", dependencies=[Depends(require_public_card_enabled("gallery"))])
+def like_public_photo(photo_id: int):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE photo_items p SET likes_count = p.likes_count + 1 "
+            "FROM photo_albums a "
+            "WHERE p.id = %s AND p.album_id = a.id AND a.is_public = TRUE AND a.allow_likes = TRUE "
+            "AND p.is_published = TRUE AND p.publish_at <= now() "
+            "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+            "RETURNING p.id, p.likes_count",
+            (photo_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Photo not found or likes disabled")
+    return {"id": row[0], "likes_count": row[1]}
+
+
+# ------------------------------------------------------------------ Staff API
+@router.get("/albums")
+def list_albums(_: dict = Depends(require_permission("gallery.manage"))):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            f"SELECT {_ALBUM_COLS} FROM photo_albums ORDER BY sort_order ASC, id DESC"
+        ).fetchall()
+        return [_album_dict(conn, r) for r in rows]
+
+
+@router.post("/albums", status_code=201)
+def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery.manage"))):
+    require_not_demo_mode("Creating photo albums")
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Album title is required")
+    with pool.connection() as conn:
+        slug = _unique_album_slug(conn, title)
+        row = conn.execute(
+            f"INSERT INTO photo_albums (slug, title, description, sort_order, is_public, allow_likes, created_by) "
+            f"VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING {_ALBUM_COLS}",
+            (slug, title, body.description.strip(), int(body.sort_order), bool(body.is_public), bool(body.allow_likes), user["username"]),
+        ).fetchone()
+        album = _album_dict(conn, row)
+    record_audit(user["username"], "gallery.album_created", "photo_albums", row[0], f"Created album '{title}'")
+    return album
+
+
+@router.patch("/albums/{album_id}")
+def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_permission("gallery.manage"))):
+    require_not_demo_mode("Updating photo albums")
+    with pool.connection() as conn:
+        existing = conn.execute("SELECT id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Album not found")
+        if body.cover_photo_id is not None:
+            p_ok = conn.execute(
+                "SELECT 1 FROM photo_items WHERE id = %s AND album_id = %s",
+                (body.cover_photo_id, album_id),
+            ).fetchone()
+            if not p_ok:
+                raise HTTPException(status_code=400, detail="Cover photo must belong to this album")
+        row = conn.execute(
+            f"UPDATE photo_albums SET "
+            f"title = COALESCE(%s, title), "
+            f"description = COALESCE(%s, description), "
+            f"cover_photo_id = COALESCE(%s, cover_photo_id), "
+            f"sort_order = COALESCE(%s, sort_order), "
+            f"is_public = COALESCE(%s, is_public), "
+            f"allow_likes = COALESCE(%s, allow_likes), "
+            f"updated_at = now() "
+            f"WHERE id = %s RETURNING {_ALBUM_COLS}",
+            (
+                body.title.strip() if body.title is not None else None,
+                body.description.strip() if body.description is not None else None,
+                body.cover_photo_id,
+                body.sort_order,
+                body.is_public,
+                body.allow_likes,
+                album_id,
+            ),
+        ).fetchone()
+        album = _album_dict(conn, row)
+    record_audit(user["username"], "gallery.album_updated", "photo_albums", album_id, f"Updated album '{album['title']}'")
+    return album
+
+
+@router.delete("/albums/{album_id}")
+def delete_album(album_id: int, user: dict = Depends(require_permission("gallery.manage"))):
+    require_not_demo_mode("Deleting photo albums")
+    with pool.connection() as conn:
+        keys = [r[0] for r in conn.execute("SELECT object_key FROM photo_items WHERE album_id = %s", (album_id,)).fetchall()]
+        row = conn.execute("DELETE FROM photo_albums WHERE id = %s RETURNING title", (album_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Album not found")
+    for k in keys:
+        try:
+            _storage().remove_object(_bucket(), k)
+        except Exception:
+            pass
+    record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'")
+    return {"deleted": True, "id": album_id}
+
+
+@router.get("/photos")
+def list_photos(
+    album_id: int | None = Query(None),
+    q: str = Query(""),
+    _: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage", "notices.manage")),
+):
+    """List gallery photos for management and for picking images inside Blog Posts / City Pages."""
+    clauses = ["1=1"]
+    params: list = []
+    if album_id is not None:
+        clauses.append("p.album_id = %s")
+        params.append(album_id)
+    if q.strip():
+        clauses.append("(p.title ILIKE %s OR p.alt_text ILIKE %s OR p.caption ILIKE %s OR a.title ILIKE %s)")
+        pat = f"%{q.strip()}%"
+        params.extend([pat, pat, pat, pat])
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT p.id, p.album_id, p.title, p.alt_text, p.caption, p.credit, p.filename, p.content_type, "
+            "p.size_bytes, p.is_published, p.publish_at, p.expires_at, p.sort_order, p.likes_count, "
+            "p.uploaded_by, p.created_at, p.updated_at, a.title "
+            "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
+            f"WHERE {' AND '.join(clauses)} "
+            "ORDER BY p.sort_order ASC, p.id DESC LIMIT 200",
+            tuple(params),
+        ).fetchall()
+        return [_photo_dict(r[:17], r[17]) for r in rows]
+
+
+@router.post("/albums/{album_id}/photos", status_code=201)
+async def upload_photo(
+    album_id: int,
+    file: UploadFile = File(...),
+    title: str = Form(""),
+    alt_text: str = Form(""),
+    caption: str = Form(""),
+    credit: str = Form(""),
+    is_published: bool = Form(True),
+    publish_at: str = Form(""),
+    expires_at: str = Form(""),
+    set_as_cover: bool = Form(False),
+    user: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage")),
+):
+    require_not_demo_mode("Uploading gallery photos")
+    clean_alt = alt_text.strip()
+    if not clean_alt:
+        raise HTTPException(status_code=400, detail="Alternative (Alt) Text is required for accessibility compliance")
+    raw = await file.read(_MAX_IMAGE_BYTES + 1)
+    if not raw or len(raw) > _MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
+    detected = detect_safe_image_type(raw)
+    if not detected:
+        raise HTTPException(status_code=400, detail="Unsupported image format (use PNG, JPEG, GIF, or WebP)")
+    ctype, ext = detected
+    pub_ts = _parse_optional_ts(publish_at) or datetime.now(timezone.utc)
+    exp_dt = _parse_optional_date(expires_at)
+
+    with pool.connection() as conn:
+        alb = conn.execute("SELECT id, title, cover_photo_id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
+        if not alb:
+            raise HTTPException(status_code=404, detail="Album not found")
+
+    orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
+    clean_title = title.strip() or os.path.splitext(orig)[0]
+    obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
+    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            f"INSERT INTO photo_items "
+            f"(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
+            f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_PHOTO_COLS}",
+            (
+                album_id,
+                clean_title,
+                clean_alt,
+                caption.strip(),
+                credit.strip(),
+                obj_key,
+                orig,
+                ctype,
+                len(raw),
+                bool(is_published),
+                pub_ts,
+                exp_dt,
+                user["username"],
+            ),
+        ).fetchone()
+        if set_as_cover or alb[2] is None:
+            conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
+
+    record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
+    return _photo_dict(row, alb[1])
+
+
+@router.patch("/photos/{photo_id}")
+def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_permission("gallery.manage"))):
+    require_not_demo_mode("Updating gallery photos")
+    if body.alt_text is not None and not body.alt_text.strip():
+        raise HTTPException(status_code=400, detail="Alternative (Alt) Text cannot be empty")
+    pub_ts = _parse_optional_ts(body.publish_at) if body.publish_at is not None else None
+    exp_dt = _parse_optional_date(body.expires_at) if body.expires_at is not None else None
+    clear_exp = body.expires_at is not None and not body.expires_at.strip()
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            f"UPDATE photo_items SET "
+            f"title = COALESCE(%s, title), "
+            f"alt_text = COALESCE(%s, alt_text), "
+            f"caption = COALESCE(%s, caption), "
+            f"credit = COALESCE(%s, credit), "
+            f"is_published = COALESCE(%s, is_published), "
+            f"publish_at = COALESCE(%s, publish_at), "
+            f"expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
+            f"sort_order = COALESCE(%s, sort_order), "
+            f"updated_at = now() "
+            f"WHERE id = %s RETURNING {_PHOTO_COLS}",
+            (
+                body.title.strip() if body.title is not None else None,
+                body.alt_text.strip() if body.alt_text is not None else None,
+                body.caption.strip() if body.caption is not None else None,
+                body.credit.strip() if body.credit is not None else None,
+                body.is_published,
+                pub_ts,
+                clear_exp,
+                exp_dt,
+                body.sort_order,
+                photo_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        alb = conn.execute("SELECT title FROM photo_albums WHERE id = %s", (row[1],)).fetchone()
+    record_audit(user["username"], "gallery.photo_updated", "photo_items", photo_id, f"Updated photo '{row[2]}'")
+    return _photo_dict(row, alb[0] if alb else "")
+
+
+@router.delete("/photos/{photo_id}")
+def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery.manage"))):
+    require_not_demo_mode("Deleting gallery photos")
+    with pool.connection() as conn:
+        row = conn.execute("DELETE FROM photo_items WHERE id = %s RETURNING object_key, title, album_id", (photo_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        conn.execute(
+            "UPDATE photo_albums SET cover_photo_id = NULL WHERE id = %s AND cover_photo_id = %s",
+            (row[2], photo_id),
+        )
+    if row[0]:
+        try:
+            _storage().remove_object(_bucket(), row[0])
+        except Exception:
+            pass
+    record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row[1]}'")
+    return {"deleted": True, "id": photo_id}

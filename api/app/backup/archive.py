@@ -422,6 +422,9 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
             object_keys.extend(
                 bp["image_key"] for bp in table_data.get("blog_posts", []) if bp.get("image_key")
             )
+            object_keys.extend(
+                pi["object_key"] for pi in table_data.get("photo_items", []) if pi.get("object_key")
+            )
             for pref in table_data.get("agenda_preferences", []):
                 if pref.get("city_logo_key"):
                     object_keys.append(pref["city_logo_key"])

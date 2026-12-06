@@ -29,6 +29,7 @@ import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnaps
 const RichTextEditor = lazy(() => import('./core/RichTextEditor.jsx'));
 const PublicAiAssistant = lazy(() => import('./core/PublicAiAssistant.jsx'));
 const BlogPublicTab = lazy(() => import('./modules/blog/BlogPublicTab.jsx'));
+const GalleryPublicTab = lazy(() => import('./modules/gallery/GalleryPublicTab.jsx'));
 const AgendasPublicTab = lazy(() => import('./public/AgendasPublicTab.jsx'));
 const ComplaintsPublicTab = lazy(() => import('./public/ComplaintsPublicTab.jsx'));
 const CalendarPublicTab = lazy(() => import('./public/CalendarPublicTab.jsx'));
@@ -90,6 +91,12 @@ const TAB_DEFS = [
     label: 'Blog & Community Updates',
     description: 'Read city articles, community stories, RSS feeds, and share moderated comments.',
     actionLabel: 'Read Blog →',
+  },
+  {
+    id: 'gallery',
+    label: 'Photo Gallery',
+    description: 'Browse municipal event albums, parks, facilities, and community photo slideshows.',
+    actionLabel: 'View Photos →',
   },
   {
     id: 'directory',
@@ -706,6 +713,13 @@ function PublicHomePage() {
                 me={me}
                 initialPostSlug={activeItemSlug}
                 onSlugChange={(slug) => selectTab('blog', slug)}
+              />
+            )}
+            {activeTab === 'gallery' && (
+              <GalleryPublicTab
+                me={me}
+                initialAlbumSlug={activeItemSlug}
+                onSlugChange={(slug) => selectTab('gallery', slug)}
               />
             )}
             {activeTab === 'directory' && <DirectoryPublicTab features={publicFeatures.directory || {}} />}

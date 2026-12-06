@@ -21,6 +21,7 @@ from .citations_module import MODULE as CITATIONS_MODULE
 from .codification_module import MODULE as CODIFICATION_MODULE
 from .communications_module import MODULE as COMMUNICATIONS_MODULE
 from .complaints_module import MODULE as COMPLAINTS_MODULE
+from .gallery_module import MODULE as GALLERY_MODULE
 from .licensing_module import MODULE as LICENSING_MODULE
 from .permits_module import MODULE as PERMITS_MODULE
 from .records_module import MODULE as RECORDS_MODULE
@@ -40,3 +41,4 @@ def register_builtin_modules() -> None:
     register_module(UTILITIES_MODULE)
     register_module(CITATIONS_MODULE)
     register_module(AI_ASSISTANT_MODULE)
+    register_module(GALLERY_MODULE)
