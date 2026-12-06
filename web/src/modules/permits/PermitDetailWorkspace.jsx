@@ -263,7 +263,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
               className="btn sm primary"
               onClick={() => setSendReviewOpen((v) => !v)}
             >
-              {sendReviewOpen ? 'Close Send' : 'Send for Review'}
+              {sendReviewOpen ? 'Close' : 'Request Review'}
             </button>
           )}
           <button
@@ -708,7 +708,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                           className="btn sm"
                           onClick={() => setSendReviewOpen(true)}
                         >
-                          + Send
+                          + Add Reviewer
                         </button>
                       </div>
                     </div>
