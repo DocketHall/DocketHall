@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
+import Pagination, { usePagination } from './Pagination.jsx';
 
 export default function AuditLogPage() {
   const showToast = useToast();
@@ -26,6 +27,7 @@ export default function AuditLogPage() {
   const [q, setQ] = useState('');
   const [targetType, setTargetType] = useState('');
   const [loading, setLoading] = useState(true);
+  const pg = usePagination(items, 25);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,6 +93,7 @@ export default function AuditLogPage() {
         ) : !items.length ? (
           <p className="muted">No audit events recorded yet.</p>
         ) : (
+          <>
           <table>
             <thead>
               <tr>
@@ -102,7 +105,7 @@ export default function AuditLogPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((ev) => (
+              {pg.pageItems.map((ev) => (
                 <tr key={ev.id}>
                   <td className="muted" style={{ whiteSpace: 'nowrap' }}>{formatDate(ev.created_at)}</td>
                   <td><strong>{ev.actor_username || 'system'}</strong></td>
@@ -113,6 +116,15 @@ export default function AuditLogPage() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            totalItems={pg.totalItems}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
+          </>
         )}
       </div>
     </section>

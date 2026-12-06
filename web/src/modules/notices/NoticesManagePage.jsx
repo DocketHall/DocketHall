@@ -21,6 +21,7 @@ import { checkPdfFileBeforeUpload, getLinkTextWarnings } from '../../core/a11y.j
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 const NOTICE_TABS = ['list', 'create', 'notifications'];
 
@@ -57,6 +58,7 @@ const NOTICE_NOTIFICATION_EVENTS = [
 
 export default function NoticesManagePage({ initialTab = '', initialNoticeId = null }) {
   const [items, setItems] = useState([]);
+  const pg = usePagination(items, 25);
   const [catFilter, setCatFilter] = useState('');
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
@@ -383,6 +385,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         {items.length === 0 ? (
           <p className="muted">No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</p>
         ) : (
+          <>
           <table>
             <thead>
               <tr>
@@ -394,7 +397,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               </tr>
             </thead>
             <tbody>
-              {items.map((n) => (
+              {pg.pageItems.map((n) => (
                 <tr key={n.id}>
                   <td>
                     <strong>{n.title}</strong>
@@ -461,6 +464,15 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            totalItems={pg.totalItems}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
+          </>
         )}
       </div>
 

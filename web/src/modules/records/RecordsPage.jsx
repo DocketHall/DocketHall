@@ -21,6 +21,7 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import FoiaRequestsTab from './FoiaRequestsTab.jsx';
 
@@ -90,6 +91,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const canManage = hasPermission(me, 'records.manage');
 
   const [items, setItems] = useState([]);
+  const pg = usePagination(items, 25);
   const [expiringCount, setExpiringCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -549,6 +551,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
           ) : items.length === 0 ? (
             <p className="muted">No repository records match the current filters.</p>
           ) : (
+            <>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -562,7 +565,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((rec) => {
+                {pg.pageItems.map((rec) => {
                   const isSel = selected?.id === rec.id;
                   return (
                     <tr
@@ -600,6 +603,15 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 })}
               </tbody>
             </table>
+            <Pagination
+              page={pg.page}
+              totalPages={pg.totalPages}
+              totalItems={pg.totalItems}
+              pageSize={pg.pageSize}
+              onPageChange={pg.setPage}
+              onPageSizeChange={pg.setPageSize}
+            />
+            </>
           )}
         </div>
 

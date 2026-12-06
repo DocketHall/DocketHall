@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDate, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { COMPLAINT_STATUSES, StatusBadge } from './constants.jsx';
 
 export default function ComplaintLogPage({ initialId = null }) {
@@ -27,6 +28,7 @@ export default function ComplaintLogPage({ initialId = null }) {
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState(null);
+  const pg = usePagination(items, 25);
 
   const selectCase = useCallback((c, pushUrl = true) => {
     setSelected(c);
@@ -105,6 +107,7 @@ export default function ComplaintLogPage({ initialId = null }) {
           ) : items.length === 0 ? (
             <p className="muted">No complaints in the log book match the current filters.</p>
           ) : (
+            <>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -118,7 +121,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((c) => (
+                {pg.pageItems.map((c) => (
                   <tr
                     key={c.id}
                     onClick={() => selectCase(c)}
@@ -157,6 +160,15 @@ export default function ComplaintLogPage({ initialId = null }) {
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={pg.page}
+              totalPages={pg.totalPages}
+              totalItems={pg.totalItems}
+              pageSize={pg.pageSize}
+              onPageChange={pg.setPage}
+              onPageSizeChange={pg.setPageSize}
+            />
+            </>
           )}
         </div>
 

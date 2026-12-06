@@ -20,6 +20,7 @@ import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 const COMMENT_POLICY_LABELS = {
   disabled: 'Comments Closed',
@@ -46,6 +47,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   const [liveEdit, setLiveEdit] = useState(false);
   const [categories, setCategories] = useState([]);
   const [posts, setPosts] = useState([]);
+  const postsPg = usePagination(posts, 12);
   const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -686,8 +688,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       ) : posts.length === 0 ? (
         <div className="card"><p className="muted" style={{ margin: 0 }}>No published blog posts match your filters yet.</p></div>
       ) : (
+        <>
         <div className="blog-card-grid">
-          {posts.map((p) => (
+          {postsPg.pageItems.map((p) => (
             <div key={p.id} className="card" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 {p.has_image && (
@@ -740,6 +743,18 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             </div>
           ))}
         </div>
+        <div className="card" style={{ marginBottom: 0 }}>
+          <Pagination
+            page={postsPg.page}
+            totalPages={postsPg.totalPages}
+            totalItems={postsPg.totalItems}
+            pageSize={postsPg.pageSize}
+            onPageChange={postsPg.setPage}
+            onPageSizeChange={postsPg.setPageSize}
+            pageSizeOptions={[12, 24, 48]}
+          />
+        </div>
+        </>
       )}
 
       {postModal && (

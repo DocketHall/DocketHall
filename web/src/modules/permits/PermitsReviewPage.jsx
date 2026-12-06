@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlItemId } from '../../core/useUrlTab.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 
@@ -89,6 +90,7 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
       return true;
     });
   }, [permits, statusFilter, search]);
+  const pg = usePagination(filtered, 25);
 
   const feeTotals = useMemo(() => {
     let total = 0;
@@ -315,6 +317,7 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
         {!filtered.length ? (
           <p className="muted">No matching permit applications.</p>
         ) : (
+          <>
           <table>
             <thead>
               <tr>
@@ -328,7 +331,7 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(p => (
+              {pg.pageItems.map(p => (
                 <tr key={p.id}>
                   <td>
                     <button type="button" className="link-btn" onClick={() => setSelectedId(p.id)}>
@@ -393,6 +396,15 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            totalItems={pg.totalItems}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
+          </>
         )}
       </div>
     </section>

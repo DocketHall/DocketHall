@@ -20,6 +20,7 @@ import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 const FORM_TABS = ['list', 'create', 'notifications'];
 
@@ -70,6 +71,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
   // Submissions viewer
   const [selectedForm, setSelectedForm] = useState(null);
   const [submissions, setSubmissions] = useState([]);
+  const subPg = usePagination(submissions, 25);
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
 
@@ -515,12 +517,13 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           {submissions.length === 0 ? (
             <p className="muted">No submissions yet.</p>
           ) : (
+            <>
             <table>
               <thead>
                 <tr><th>Submitted</th><th>Submitter</th><th>Responses</th><th>Status</th></tr>
               </thead>
               <tbody>
-                {submissions.map((s) => (
+                {subPg.pageItems.map((s) => (
                   <tr key={s.id}>
                     <td className="muted" style={{ fontSize: '.82rem' }}>{formatDate(s.created_at)}</td>
                     <td style={{ fontSize: '.85rem' }}>
@@ -580,6 +583,15 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={subPg.page}
+              totalPages={subPg.totalPages}
+              totalItems={subPg.totalItems}
+              pageSize={subPg.pageSize}
+              onPageChange={subPg.setPage}
+              onPageSizeChange={subPg.setPageSize}
+            />
+            </>
           )}
         </div>
       )}

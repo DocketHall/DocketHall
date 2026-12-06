@@ -18,8 +18,10 @@
 
 import React from 'react';
 import { api } from '../../core/api.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, setEditingFoia, showToast }) {
+  const pg = usePagination(foiaItems, 25);
   return (
         <div className="card">
           <div className="between" style={{ marginBottom: '.65rem' }}>
@@ -45,6 +47,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
           {!foiaItems.length ? (
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
+            <>
             <table className="border-collapse">
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -57,7 +60,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                 </tr>
               </thead>
               <tbody>
-                {foiaItems.map((fr) => (
+                {pg.pageItems.map((fr) => (
                   <tr key={fr.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                     <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
                     <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: 11 }}>{fr.requester_email || fr.requester_phone}</div></td>
@@ -144,6 +147,15 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={pg.page}
+              totalPages={pg.totalPages}
+              totalItems={pg.totalItems}
+              pageSize={pg.pageSize}
+              onPageChange={pg.setPage}
+              onPageSizeChange={pg.setPageSize}
+            />
+            </>
           )}
         </div>
   );

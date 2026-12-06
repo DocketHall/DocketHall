@@ -19,6 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate, formatTime12h } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import Pagination, { usePagination } from '../core/Pagination.jsx';
 
 function parseTimestampSeconds(raw) {
   const s = String(raw || '').trim();
@@ -159,6 +160,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       return true;
     });
   }, [agendas, q, bodyFilter, yearFilter]);
+  const pg = usePagination(filtered, 25);
 
   return (
     <div className="card">
@@ -194,12 +196,13 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           ) : !filtered.length ? (
             <p className="muted">No finalized agendas are currently published.</p>
           ) : (
+            <>
             <table>
               <thead>
                 <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Documents</th></tr>
               </thead>
               <tbody>
-                {filtered.map((a) => (
+                {pg.pageItems.map((a) => (
               <tr key={a.id}>
                 <td>
                   <strong>{a.title}</strong>
@@ -252,6 +255,15 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             ))}
           </tbody>
         </table>
+        <Pagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          totalItems={pg.totalItems}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
+        </>
           )}
         </>
       )}

@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { permitStatusBadge } from './MyPermitsPage.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 
@@ -134,6 +135,18 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [savingParcel, setSavingParcel] = useState(false);
   const [showSavedList, setShowSavedList] = useState(false);
   const [parcelFilter, setParcelFilter] = useState('');
+  const allParcels = useMemo(() => (mapParcels.length > 0 ? mapParcels : parcels), [mapParcels, parcels]);
+  const parcelQueryNorm = (parcelFilter || parcelId || address).trim().toLowerCase();
+  const filteredParcels = useMemo(() => (
+    parcelQueryNorm
+      ? allParcels.filter((pr) => (
+        (pr.parcel_id || '').toLowerCase().includes(parcelQueryNorm)
+        || (pr.address || '').toLowerCase().includes(parcelQueryNorm)
+        || (pr.owner_name || '').toLowerCase().includes(parcelQueryNorm)
+      ))
+      : allParcels
+  ), [allParcels, parcelQueryNorm]);
+  const parcelPg = usePagination(filteredParcels, 25);
   const showToast = useToast();
 
   async function saveParcel(e) {
@@ -573,16 +586,9 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           </button>
         </form>
 
-        {(mapParcels.length > 0 || parcels.length > 0) && (() => {
-          const allParcels = mapParcels.length > 0 ? mapParcels : parcels;
-          const q = (parcelFilter || parcelId || address).trim().toLowerCase();
-          const filtered = q
-            ? allParcels.filter((pr) => (
-              (pr.parcel_id || '').toLowerCase().includes(q)
-              || (pr.address || '').toLowerCase().includes(q)
-              || (pr.owner_name || '').toLowerCase().includes(q)
-            ))
-            : allParcels;
+        {allParcels.length > 0 && (() => {
+          const q = parcelQueryNorm;
+          const filtered = filteredParcels;
           const showTable = showSavedList || Boolean(parcelFilter.trim());
           return (
             <div style={{ marginTop: '.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '.65rem' }}>
@@ -605,41 +611,51 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 </div>
                 {showTable && (
                   <span className="muted" style={{ fontSize: '.8rem' }}>
-                    {filtered.length} matching{filtered.length > 50 ? ' (showing first 50)' : ''}
+                    {filtered.length} matching
                   </span>
                 )}
               </div>
               {showTable && (
-                <div style={{ marginTop: '.55rem', maxHeight: 240, overflow: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-                  {filtered.length === 0 ? (
-                    <div className="muted" style={{ padding: '.6rem .75rem', fontSize: '.85rem' }}>
-                      No saved parcels match &ldquo;{q}&rdquo;.
-                    </div>
-                  ) : (
-                    <table style={{ margin: 0 }}>
-                      <thead>
-                        <tr><th>Address</th><th>Parcel ID</th><th>Owner</th></tr>
-                      </thead>
-                      <tbody>
-                        {filtered.slice(0, 50).map((pr) => (
-                          <tr
-                            key={pr.id}
-                            onClick={() => {
-                              setParcelId(pr.parcel_id || '');
-                              setAddress(pr.address || '');
-                              loadProfile(pr.parcel_id || '', pr.address || '');
-                            }}
-                            style={{ cursor: 'pointer' }}
-                          >
-                            <td><strong>{pr.address || '—'}</strong></td>
-                            <td><code>{pr.parcel_id}</code></td>
-                            <td className="muted">{pr.owner_name || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
+                <>
+                  <div style={{ marginTop: '.55rem', maxHeight: 280, overflow: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                    {filtered.length === 0 ? (
+                      <div className="muted" style={{ padding: '.6rem .75rem', fontSize: '.85rem' }}>
+                        No saved parcels match &ldquo;{q}&rdquo;.
+                      </div>
+                    ) : (
+                      <table style={{ margin: 0 }}>
+                        <thead>
+                          <tr><th>Address</th><th>Parcel ID</th><th>Owner</th></tr>
+                        </thead>
+                        <tbody>
+                          {parcelPg.pageItems.map((pr) => (
+                            <tr
+                              key={pr.id}
+                              onClick={() => {
+                                setParcelId(pr.parcel_id || '');
+                                setAddress(pr.address || '');
+                                loadProfile(pr.parcel_id || '', pr.address || '');
+                              }}
+                              style={{ cursor: 'pointer' }}
+                            >
+                              <td><strong>{pr.address || '—'}</strong></td>
+                              <td><code>{pr.parcel_id}</code></td>
+                              <td className="muted">{pr.owner_name || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                  <Pagination
+                    page={parcelPg.page}
+                    totalPages={parcelPg.totalPages}
+                    totalItems={parcelPg.totalItems}
+                    pageSize={parcelPg.pageSize}
+                    onPageChange={parcelPg.setPage}
+                    onPageSizeChange={parcelPg.setPageSize}
+                  />
+                </>
               )}
             </div>
           );

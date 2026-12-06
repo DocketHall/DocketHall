@@ -21,8 +21,98 @@ import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage, { isAgendaFinalized } from './BacklogPage.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
+
+function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, onReloadAll, showToast }) {
+  const pg = usePagination(sec.rows, 25);
+  return (
+    <div style={{ marginBottom: '1.25rem' }}>
+      <h2 style={{ marginBottom: '.5rem' }}>{sec.name} ({sec.rows.length})</h2>
+      {!sec.rows.length ? (
+        <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
+      ) : (
+        <>
+          <table>
+            <thead>
+              <tr><th>Title</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Updated</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              {pg.pageItems.map(a => {
+                const catNames = categories.map(c => c.name);
+                if (a.status && !catNames.includes(a.status)) catNames.unshift(a.status);
+                return (
+                  <tr key={a.id}>
+                    <td>
+                      <button type="button" className="link-btn" onClick={() => onNavigate(`#agendas/${a.id}`)}>
+                        {a.title}
+                      </button>
+                    </td>
+                    <td>{a.body || '—'}</td>
+                    <td>{a.meeting_date || '—'}</td>
+                    <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
+                    <td>{a.item_count}</td>
+                    <td className="muted">{formatDate(a.updated_at)}</td>
+                    <td>
+                      <div className="actions">
+                        <button type="button" className="btn sm primary" onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
+                        <select
+                          className="btn sm"
+                          style={{ width: 'auto' }}
+                          aria-label={`Category for ${a.title}`}
+                          value={a.status || ''}
+                          onChange={(e) => onStatusChange(a, e.target.value)}
+                        >
+                          <option value="">(No Category)</option>
+                          {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
+                        </select>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={async () => {
+                            const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
+                            onNavigate(`#agendas/${cloned.id}`);
+                          }}
+                        >
+                          Clone
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm danger"
+                          onClick={async () => {
+                            if (!confirm(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`)) return;
+                            const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
+                            if (res?.moved_to_backlog > 0) {
+                              showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
+                            } else {
+                              showToast('Agenda removed', 'ok');
+                            }
+                            await onReloadAll();
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <Pagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            totalItems={pg.totalItems}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+          />
+        </>
+      )}
+    </div>
+  );
+}
 
 function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSubs }) {
   const showToast = useToast();
@@ -577,79 +667,15 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         </div>
 
         {groupedSections.map(sec => (
-          <div key={sec.name} style={{ marginBottom: '1.25rem' }}>
-            <h2 style={{ marginBottom: '.5rem' }}>{sec.name} ({sec.rows.length})</h2>
-            {!sec.rows.length ? (
-              <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
-            ) : (
-              <table>
-                <thead>
-                  <tr><th>Title</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Updated</th><th>Actions</th></tr>
-                </thead>
-                <tbody>
-                  {sec.rows.map(a => {
-                    const catNames = categories.map(c => c.name);
-                    if (a.status && !catNames.includes(a.status)) catNames.unshift(a.status);
-                    return (
-                      <tr key={a.id}>
-                        <td>
-                          <button type="button" className="link-btn" onClick={() => onNavigate(`#agendas/${a.id}`)}>
-                            {a.title}
-                          </button>
-                        </td>
-                        <td>{a.body || '—'}</td>
-                        <td>{a.meeting_date || '—'}</td>
-                        <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
-                        <td>{a.item_count}</td>
-                        <td className="muted">{formatDate(a.updated_at)}</td>
-                        <td>
-                          <div className="actions">
-                            <button type="button" className="btn sm primary" onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
-                            <select
-                              className="btn sm"
-                              style={{ width: 'auto' }}
-                              aria-label={`Category for ${a.title}`}
-                              value={a.status || ''}
-                              onChange={(e) => handleStatusChange(a, e.target.value)}
-                            >
-                              <option value="">(No Category)</option>
-                              {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
-                            </select>
-                            <button
-                              type="button"
-                              className="btn sm"
-                              onClick={async () => {
-                                const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
-                                onNavigate(`#agendas/${cloned.id}`);
-                              }}
-                            >
-                              Clone
-                            </button>
-                            <button
-                              type="button"
-                              className="btn sm danger"
-                              onClick={async () => {
-                                if (!confirm(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`)) return;
-                                const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
-                                if (res?.moved_to_backlog > 0) {
-                                  showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
-                                } else {
-                                  showToast('Agenda removed', 'ok');
-                                }
-                                await loadAll();
-                              }}
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
+          <PaginatedAgendaSection
+            key={sec.name}
+            sec={sec}
+            categories={categories}
+            onNavigate={onNavigate}
+            onStatusChange={handleStatusChange}
+            onReloadAll={loadAll}
+            showToast={showToast}
+          />
         ))}
       </div>
       )}
