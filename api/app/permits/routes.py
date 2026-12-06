@@ -125,6 +125,21 @@ def list_my_permits(user: dict = Depends(require_permission("permits.submit", "p
         return _hydrate_permits(conn, rows, include_internal=has_permission(user, "permits.manage"))
 
 
+@router.get("/staff-users")
+def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage"))):
+    """Return active staff users (with title, role, and email) for permit review routing."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT id, username, role, title, email FROM users "
+            "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') "
+            "ORDER BY username"
+        ).fetchall()
+    return [
+        {"id": r[0], "username": r[1], "role": r[2], "title": r[3] or "", "email": r[4] or ""}
+        for r in rows
+    ]
+
+
 # ------------------------------------------------------------------ parcel lookup
 
 

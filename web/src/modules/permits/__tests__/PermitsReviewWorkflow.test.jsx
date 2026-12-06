@@ -132,4 +132,90 @@ describe('PermitsReviewPage full staff workflow', () => {
       expect(screen.getByText('Framing')).toBeInTheDocument();
     });
   });
+
+  it('sends permit for review with optional message, shows Outstanding tag, and merges Workflow & Messages', async () => {
+    let currentPermit = {
+      ...samplePermit,
+      activity_log: [
+        { id: 1, action: 'Submitted', actor: 'jane', note: 'Initial application', created_at: '2026-12-01T10:00:00Z' },
+      ],
+    };
+    const staffList = [
+      { id: 10, username: 'jsmith', role: 'non_admin_staff', title: 'City Engineer', email: 'jsmith@city.gov' },
+    ];
+
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/permits') return [currentPermit];
+      if (path === '/api/permits/staff-users') return staffList;
+      if (path === '/api/permits/55/send-for-review' && opts?.method === 'POST') {
+        const body = JSON.parse(opts.body);
+        currentPermit = {
+          ...currentPermit,
+          status: 'under_review',
+          assigned_to: 'jsmith',
+          workflow_steps: [
+            {
+              id: 301,
+              permit_id: 55,
+              step_name: 'City Engineer Review',
+              department: 'City Engineer',
+              assigned_to: 'jsmith',
+              status: 'in_progress',
+              notes: body.message || '',
+            },
+          ],
+          messages: [
+            {
+              id: 401,
+              permit_id: 55,
+              sender_username: 'admin',
+              sender_role: 'admin',
+              is_internal: true,
+              body: `[Sent for review to City Engineer (jsmith)]\n${body.message}`,
+              created_at: '2026-12-01T10:05:00Z',
+            },
+          ],
+        };
+        return currentPermit;
+      }
+      if (path.includes('/api/permits/contractors/check')) return { registered: false };
+      if (path.includes('/api/permits/55/links') || path.includes('/api/permits/link-candidates')) return [];
+      return {};
+    });
+
+    render(<PermitsReviewPage me={{ id: 10, username: 'jsmith' }} onNavigate={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('PRM-2026-0055')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Send for Review' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send for Review' }));
+    fireEvent.change(screen.getByLabelText(/Staff Member/i), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/Optional Message/i), { target: { value: 'Check setback' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send & Notify' }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/permits/55/send-for-review',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(screen.getByText('Outstanding: City Engineer (jsmith)')).toBeInTheDocument();
+    });
+
+    // Merged Workflow & Messages tab shows both workflow step, message, and All Activity toggle
+    fireEvent.click(screen.getByRole('button', { name: /^Workflow & Messages/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText('City Engineer Review').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Check setback/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('button', { name: /^All Activity/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^All Activity/i }));
+    expect(screen.getByText(/Initial application/)).toBeInTheDocument();
+  });
 });

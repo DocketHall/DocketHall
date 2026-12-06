@@ -47,6 +47,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   const [users, setUsers] = useState([]);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [title, setTitle] = useState('');
   const [role, setRole] = useState('council_member');
   const [newPerms, setNewPerms] = useState([]);
   const [err, setErr] = useState('');
@@ -83,7 +84,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         return false;
       }
       if (!q) return true;
-      return `${u.username || ''} ${u.email || ''}`.toLowerCase().includes(q);
+      return `${u.username || ''} ${u.email || ''} ${u.title || ''}`.toLowerCase().includes(q);
     });
   }, [users, userSearch, roleFilter]);
 
@@ -112,10 +113,11 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
     try {
       const created = await api('/api/users', {
         method: 'POST',
-        body: JSON.stringify({ username: username.trim(), email: email.trim(), role, permissions: newPerms }),
+        body: JSON.stringify({ username: username.trim(), email: email.trim(), title: title.trim(), role, permissions: newPerms }),
       });
       setUsername('');
       setEmail('');
+      setTitle('');
       setRole('council_member');
       setNewPerms([]);
       setPwBanner({ username: created.username, password: created.generated_password });
@@ -220,6 +222,15 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             />
           </div>
           <div className="field">
+            <label htmlFor="new-title">Title (optional)</label>
+            <input
+              id="new-title"
+              placeholder="e.g. City Engineer, City Planner"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <div className="field">
             <label htmlFor="new-role">User Type</label>
             <select id="new-role" value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="council_member">Council Member</option>
@@ -297,6 +308,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
           <thead>
             <tr>
               <th>Username</th>
+              <th>Title</th>
               <th>Email</th>
               <th>User Type</th>
               <th>Module Grants</th>
@@ -307,13 +319,27 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
           </thead>
           <tbody>
             {filteredUsers.length === 0 ? (
-              <tr><td colSpan={7} className="muted">No users match your search or filter.</td></tr>
+              <tr><td colSpan={8} className="muted">No users match your search or filter.</td></tr>
             ) : filteredUsers.map(u => {
               const isSelf = me && u.id === me.id;
               const explicit = Array.isArray(u.permissions) ? u.permissions : [];
               return (
                 <tr key={u.id}>
                   <td>{u.username}</td>
+                  <td>
+                    <InlineEditable
+                      value={u.title || ''}
+                      placeholder="Add title…"
+                      title="Click to edit title"
+                      onSave={async (next) => {
+                        await api(`/api/users/${u.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ title: next }),
+                        });
+                        await loadUsers();
+                      }}
+                    />
+                  </td>
                   <td>
                     <InlineEditable
                       value={u.email || ''}

@@ -23,7 +23,7 @@ import { buildPermitPaymentUrl, hasPayableFee } from './paymentUrl.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import { MarkdownMessage } from '../../core/AiAssistantBar.jsx';
 import PermitFeesTab from './tabs/PermitFeesTab.jsx';
-import PermitWorkflowTab from './tabs/PermitWorkflowTab.jsx';
+import PermitWorkflowTab, { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import PermitDocumentsTab from './tabs/PermitDocumentsTab.jsx';
 import PermitPlanningTab from './tabs/PermitPlanningTab.jsx';
 import PermitInspectionsTab from './tabs/PermitInspectionsTab.jsx';
@@ -64,9 +64,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
   const [externalPayUrl, setExternalPayUrl] = useState('');
 
-  // Message form
-  const [msgText, setMsgText] = useState('');
-  const [msgInternal, setMsgInternal] = useState(false);
+  // Send for review popover state
+  const [sendReviewOpen, setSendReviewOpen] = useState(false);
+  const [sendUserId, setSendUserId] = useState('');
+  const [sendMsg, setSendMsg] = useState('');
+  const [sendBusy, setSendBusy] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [aiState, setAiState] = useState({ enabled: false, configured: false, reviews: [], up_to_date: { completeness: false, code_check: false } });
@@ -120,7 +122,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
     setNotes(permit.review_notes || '');
     setWatcherIds((permit.watchers || []).map((w) => w.user_id));
     if (isManager) {
-      api('/api/integrations/notification-users')
+      api('/api/permits/staff-users')
         .then((u) => setStaffUsers(Array.isArray(u) ? u : []))
         .catch(() => setStaffUsers([]));
       api(`/api/ai/permits/${permit.id}/reviews`)
@@ -203,7 +205,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
   const inspections = permit.inspections || [];
   const messages = permit.messages || [];
   const docs = permit.documents || [];
-  const logs = permit.activity_log || [];
+  const outstandingTags = outstandingReviewTags(permit);
 
   return (
     <div>
@@ -212,8 +214,27 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
           <button type="button" className="btn sm" onClick={onBack}>&larr; Back to List</button>
           <h2 style={{ margin: 0 }}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}</h2>
           <span className={permitStatusBadge(permit.status)}>{permit.status.replace('_', ' ')}</span>
+          {outstandingTags.map((t) => (
+            <span
+              key={t.id}
+              className="badge"
+              style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}
+              title={t.stepName}
+            >
+              {t.label}
+            </span>
+          ))}
         </div>
         <div className="actions">
+          {isManager && (
+            <button
+              type="button"
+              className="btn sm primary"
+              onClick={() => setSendReviewOpen((v) => !v)}
+            >
+              {sendReviewOpen ? 'Close Send' : 'Send for Review'}
+            </button>
+          )}
           <button
             type="button"
             className="btn sm"
@@ -252,6 +273,68 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
         </div>
       </div>
 
+      {isManager && sendReviewOpen && (
+        <form
+          className="card"
+          style={{ marginBottom: '.75rem', background: '#f8fafc', border: '1px solid #bfdbfe' }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!sendUserId) return;
+            setSendBusy(true);
+            try {
+              const updated = await api(`/api/permits/${permit.id}/send-for-review`, {
+                method: 'POST',
+                body: JSON.stringify({ user_id: Number(sendUserId), message: sendMsg.trim() }),
+              });
+              setSendMsg('');
+              setSendUserId('');
+              setSendReviewOpen(false);
+              onUpdated(updated);
+              showToast('Permit sent for review', 'ok');
+            } catch (err) {
+              showToast(err.message || 'Failed to send permit for review', 'error');
+            } finally {
+              setSendBusy(false);
+            }
+          }}
+        >
+          <div className="between" style={{ marginBottom: '.5rem' }}>
+            <strong style={{ fontSize: '.95rem' }}>Send Permit for Staff Review</strong>
+            <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
+          </div>
+          <div className="row" style={{ alignItems: 'flex-end', gap: '.65rem' }}>
+            <div className="field" style={{ flex: 1, minWidth: '210px' }}>
+              <label htmlFor="send-review-user">Staff Member *</label>
+              <select
+                id="send-review-user"
+                required
+                value={sendUserId}
+                onChange={(e) => setSendUserId(e.target.value)}
+              >
+                <option value="">Select staff member...</option>
+                {staffUsers.map((u) => (
+                  <option key={u.id} value={String(u.id)}>
+                    {u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field" style={{ flex: 2, minWidth: '240px' }}>
+              <label htmlFor="send-review-msg">Optional Message (logged &amp; emailed with permit link)</label>
+              <input
+                id="send-review-msg"
+                placeholder="e.g. Please review driveway setback on site plan"
+                value={sendMsg}
+                onChange={(e) => setSendMsg(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn sm primary" disabled={sendBusy || !sendUserId}>
+              {sendBusy ? 'Sending…' : 'Send & Notify'}
+            </button>
+          </div>
+        </form>
+      )}
+
       {(permit.unmet_prerequisites || []).length > 0 && (
         <div
           role="alert"
@@ -276,11 +359,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
           ['overview', 'Overview & Review'],
           ['planning', 'Planning & Zoning'],
           ['fees', `Fees & Escrow (${(permit.fee_entries || []).length})`],
-          ['workflow', `Workflow (${workflow.length})`],
+          ['workflow', isManager ? `Workflow & Messages (${workflow.length + messages.length})` : `Status & Messages (${messages.length})`],
           ['inspections', `Inspections (${inspections.length})`],
-          ['messages', `Messages (${messages.length})`],
           ['documents', `Documents (${docs.length})`],
-          ['activity', `Activity Log (${logs.length})`],
         ].map(([k, lbl]) => (
           <button key={k} type="button" className={`btn sm${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>
             {lbl}
@@ -495,7 +576,21 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label>Assigned Reviewer</label>
-                      <input placeholder="e.g. Building Official" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
+                      {staffUsers.length > 0 ? (
+                        <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
+                          <option value="">Unassigned</option>
+                          {assignedTo && !staffUsers.some((u) => u.username === assignedTo) && (
+                            <option value={assignedTo}>{assignedTo}</option>
+                          )}
+                          {staffUsers.map((u) => (
+                            <option key={u.id} value={u.username}>
+                              {u.title ? `${u.title} (${u.username})` : u.username}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input placeholder="e.g. Building Official" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
+                      )}
                     </div>
                   </div>
                   <div className="row" style={{ marginBottom: '.6rem' }}>
@@ -524,19 +619,19 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                   </div>
                   <button type="submit" className="btn primary" disabled={busy}>Save Review</button>
                 </form>
-                <div style={{ marginTop: '.9rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-                  <div style={{ fontWeight: 600, fontSize: '.9rem', marginBottom: '.25rem' }}>
-                    Watchers (Per-Permit Email Notifications)
-                  </div>
+                <details open={watcherIds.length > 0} style={{ marginTop: '.9rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem', marginBottom: '.25rem' }}>
+                    Watchers (Per-Permit Email Notifications{watcherIds.length > 0 ? ` · ${watcherIds.length}` : ''})
+                  </summary>
                   <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.5rem' }}>
                     Watched staff receive an email with what changed and a link to this permit on updates or document uploads.
                   </div>
-                  {staffUsers.length === 0 ? (
+                  {staffUsers.filter((u) => u.email).length === 0 ? (
                     <div className="muted" style={{ fontSize: '.82rem' }}>No active staff users with email addresses configured.</div>
                   ) : (
                     <>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem .85rem', marginBottom: '.55rem' }}>
-                        {staffUsers.map((u) => {
+                        {staffUsers.filter((u) => u.email).map((u) => {
                           const checked = watcherIds.includes(u.id);
                           return (
                             <label key={u.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.84rem', cursor: 'pointer' }}>
@@ -548,7 +643,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                                 ))}
                               />
                               <span>{u.username}</span>
-                              {u.role && <span className="muted" style={{ fontSize: '.76rem' }}>({u.role})</span>}
+                              {(u.title || u.role) && <span className="muted" style={{ fontSize: '.76rem' }}>({u.title || u.role})</span>}
                             </label>
                           );
                         })}
@@ -577,7 +672,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
                       </button>
                     </>
                   )}
-                </div>
+                </details>
                 </>
               ) : (
                 <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
@@ -905,91 +1000,18 @@ export default function PermitDetailWorkspace({ permit, isManager = false, onUpd
 
       {tab === 'fees' && <PermitFeesTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
-      {tab === 'workflow' && <PermitWorkflowTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
+      {tab === 'workflow' && (
+        <PermitWorkflowTab
+          permit={permit}
+          isManager={isManager}
+          staffUsers={staffUsers}
+          onUpdated={onUpdated}
+        />
+      )}
 
       {tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
-      {tab === 'messages' && (
-        <div className="card">
-          <h2>Communications</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: '1rem' }}>
-            {!messages.length ? (
-              <p className="muted">No messages yet.</p>
-            ) : messages.map(m => (
-              <div
-                key={m.id}
-                style={{
-                  padding: '.6rem .8rem',
-                  borderRadius: '6px',
-                  border: '1px solid #e2e8f0',
-                  background: m.is_internal ? '#fef3c7' : '#f8fafc',
-                }}
-              >
-                <div className="between" style={{ marginBottom: '.25rem', fontSize: '.82rem' }}>
-                  <span>
-                    <strong>{m.sender_username}</strong> ({m.sender_role})
-                    {m.is_internal && <span className="badge draft" style={{ marginLeft: '.4rem' }}>Internal Staff Note</span>}
-                  </span>
-                  <span className="muted">{formatDate(m.created_at)}</span>
-                </div>
-                <div style={{ fontSize: '.9rem', whiteSpace: 'pre-wrap' }}>{m.body}</div>
-              </div>
-            ))}
-          </div>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!msgText.trim()) return;
-              const updated = await api(`/api/permits/${permit.id}/messages`, {
-                method: 'POST',
-                body: JSON.stringify({ body: msgText.trim(), is_internal: isManager && msgInternal }),
-              });
-              setMsgText(''); setMsgInternal(false);
-              onUpdated(updated);
-            }}
-          >
-            <div className="field" style={{ marginBottom: '.55rem' }}>
-              <textarea rows={2} required placeholder="Write a message..." value={msgText} onChange={(e) => setMsgText(e.target.value)} />
-            </div>
-            <div className="between">
-              {isManager ? (
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', cursor: 'pointer' }}>
-                  <input type="checkbox" style={{ width: 'auto' }} checked={msgInternal} onChange={(e) => setMsgInternal(e.target.checked)} />
-                  <span>Internal staff-only note (hidden from applicant)</span>
-                </label>
-              ) : <span />}
-              <button type="submit" className="btn sm primary">Send Message</button>
-            </div>
-          </form>
-        </div>
-      )}
-
       {tab === 'documents' && <PermitDocumentsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
-
-      {tab === 'activity' && (
-        <div className="card">
-          <h2>Activity Log</h2>
-          {!logs.length ? (
-            <p className="muted">No activity recorded yet.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr><th>Time</th><th>Action</th><th>User</th><th>Details</th></tr>
-              </thead>
-              <tbody>
-                {logs.map(l => (
-                  <tr key={l.id}>
-                    <td className="muted">{formatDate(l.created_at)}</td>
-                    <td><strong>{l.action}</strong></td>
-                    <td>{l.actor || '—'}</td>
-                    <td className="muted">{l.note || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
     </div>
   );
 }
