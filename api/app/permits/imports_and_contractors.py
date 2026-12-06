@@ -27,9 +27,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
 
+from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import require_permission
 from ..db import pool
+from ..storage import get_object_or_404
+from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
     PERMIT_STATUSES,
@@ -390,6 +393,37 @@ def list_contractors(
     return [_row_to_contractor(r) for r in rows]
 
 
+@router.get("/contractors/registered")
+def list_registered_contractors(
+    q: str = "",
+    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    """Lightweight directory of active registered contractors (including whether COI is on file) for permit applications."""
+    ql = f"%{q.strip()}%"
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM contractor_licenses "
+                "WHERE status = 'active' "
+                "AND (%s = '%%' OR license_number ILIKE %s OR business_name ILIKE %s) "
+                "ORDER BY business_name ASC, id ASC LIMIT 200"
+            ).format(sql.SQL(_CONTRACTOR_COLS)),
+            (ql, ql, ql),
+        ).fetchall()
+    out = []
+    for r in rows:
+        c = _row_to_contractor(r)
+        out.append({
+            "id": c["id"],
+            "license_number": c["license_number"],
+            "business_name": c["business_name"],
+            "license_type": c["license_type"],
+            "coi_on_file": c["coi_on_file"],
+            "compliant": c["compliant"],
+        })
+    return out
+
+
 @router.post("/contractors", status_code=201)
 def create_contractor(body: ContractorIn, user: dict = Depends(require_permission("permits.manage"))):
     lic = body.license_number.strip()
@@ -510,6 +544,101 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
             raise HTTPException(status_code=404, detail="Contractor license not found")
     record_audit(user["username"], "permits.contractor_delete", f"Deleted {row[1]} ({row[2]})")
     return {"deleted": True, "id": contractor_id}
+
+
+@router.post("/contractors/{contractor_id}/coi", status_code=201)
+async def upload_contractor_coi(
+    contractor_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty file")
+    if len(data) > MAX_PERMIT_DOC_BYTES:
+        raise HTTPException(status_code=413, detail=f"File exceeds {MAX_PERMIT_DOC_BYTES // (1024 * 1024)} MB limit")
+    orig_name = os.path.basename(file.filename or "coi.pdf")
+    safe_name = _SAFE_FILENAME_RE.sub("_", orig_name) or "coi.pdf"
+    ctype = file.content_type or "application/octet-stream"
+    obj_key = tenant_object_key(f"contractors/{contractor_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+
+    with pool.connection() as conn:
+        old = conn.execute(
+            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
+            (contractor_id,),
+        ).fetchone()
+        if not old:
+            raise HTTPException(status_code=404, detail="Contractor license not found")
+        old_key = old[0] or ""
+
+    client = _storage()
+    client.put_object(_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype)
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE contractor_licenses SET "
+                "coi_filename = %s, coi_content_type = %s, coi_size_bytes = %s, coi_object_key = %s, updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_CONTRACTOR_COLS)),
+            (orig_name, ctype, len(data), obj_key, contractor_id),
+        ).fetchone()
+    if old_key and old_key != obj_key:
+        _remove_storage_objects([old_key])
+    record_audit(user["username"], "permits.contractor_coi_upload", f"Contractor #{contractor_id}: {orig_name}")
+    return _row_to_contractor(row)
+
+
+@router.get("/contractors/{contractor_id}/coi/download")
+def download_contractor_coi(
+    contractor_id: int,
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT coi_filename, coi_content_type, coi_object_key FROM contractor_licenses WHERE id = %s",
+            (contractor_id,),
+        ).fetchone()
+    if not row or not row[2]:
+        raise HTTPException(status_code=404, detail="Certificate of Insurance not on file for this contractor")
+    obj = get_object_or_404(_bucket(), row[2], detail="COI file not found in storage")
+    try:
+        content = obj.read()
+    finally:
+        obj.close()
+        obj.release_conn()
+    safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
+    return Response(
+        content=content,
+        media_type=row[1] or "application/octet-stream",
+        headers={"Content-Disposition": f'inline; filename="{safe}"'},
+    )
+
+
+@router.delete("/contractors/{contractor_id}/coi")
+def delete_contractor_coi(
+    contractor_id: int,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn:
+        cur = conn.execute(
+            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
+            (contractor_id,),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Contractor license not found")
+        old_key = cur[0] or ""
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE contractor_licenses SET "
+                "coi_filename = '', coi_content_type = '', coi_size_bytes = 0, coi_object_key = '', updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_CONTRACTOR_COLS)),
+            (contractor_id,),
+        ).fetchone()
+    if old_key:
+        _remove_storage_objects([old_key])
+    record_audit(user["username"], "permits.contractor_coi_delete", f"Removed COI for contractor #{contractor_id}")
+    return _row_to_contractor(row)
 
 
 

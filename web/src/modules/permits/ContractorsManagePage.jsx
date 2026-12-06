@@ -306,6 +306,66 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                   <td style={{ fontSize: '.82rem' }}>
                     <div>License Exp: {c.license_expires_at || '—'}</div>
                     <div>COI Exp: {c.insurance_expires_at || '—'} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
+                    <div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap' }}>
+                      {c.coi_on_file ? (
+                        <>
+                          <a
+                            className="badge active"
+                            href={`/api/permits/contractors/${c.id}/coi/download`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="View uploaded Certificate of Insurance"
+                            style={{ textDecoration: 'none' }}
+                          >
+                            COI: {c.coi_filename || 'View'}
+                          </a>
+                          <button
+                            type="button"
+                            className="btn sm danger"
+                            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
+                            title="Remove COI file"
+                            onClick={async () => {
+                              await api(`/api/permits/contractors/${c.id}/coi`, { method: 'DELETE' });
+                              showToast('COI removed', 'ok');
+                              await load();
+                            }}
+                          >
+                            ×
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <input
+                            id={`contractor-coi-${c.id}`}
+                            type="file"
+                            hidden
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const fd = new FormData();
+                              fd.append('file', file);
+                              try {
+                                await api(`/api/permits/contractors/${c.id}/coi`, { method: 'POST', body: fd });
+                                showToast('COI uploaded to contractor registration', 'ok');
+                                await load();
+                              } catch (err) {
+                                showToast(err.message || 'COI upload failed', 'error');
+                              } finally {
+                                e.target.value = '';
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="btn sm"
+                            style={{ padding: '.1rem .45rem', fontSize: '.74rem' }}
+                            onClick={() => document.getElementById(`contractor-coi-${c.id}`)?.click()}
+                          >
+                            + Upload COI
+                          </button>
+                        </>
+                      )}
+                    </div>
                     {c.bond_expires_at && <div>Bond Exp: {c.bond_expires_at} {c.bond_amount ? `(${c.bond_amount})` : ''}</div>}
                   </td>
                   <td>

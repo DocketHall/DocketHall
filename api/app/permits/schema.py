@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS permit_uses (
     description     TEXT NOT NULL DEFAULT '',
     fee_amount      TEXT NOT NULL DEFAULT '',
     requires_plans  BOOLEAN NOT NULL DEFAULT FALSE,
-    requires_coi    BOOLEAN NOT NULL DEFAULT TRUE,
+    requires_coi    BOOLEAN NOT NULL DEFAULT FALSE,
     requires_survey BOOLEAN NOT NULL DEFAULT FALSE,
     sort_order      INTEGER NOT NULL DEFAULT 0,
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
@@ -256,9 +256,17 @@ CREATE TABLE IF NOT EXISTS contractor_licenses (
     bond_expires_at      DATE,
     status               TEXT NOT NULL DEFAULT 'active',
     notes                TEXT NOT NULL DEFAULT '',
+    coi_filename         TEXT NOT NULL DEFAULT '',
+    coi_content_type     TEXT NOT NULL DEFAULT '',
+    coi_size_bytes       BIGINT NOT NULL DEFAULT 0,
+    coi_object_key       TEXT NOT NULL DEFAULT '',
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_filename TEXT NOT NULL DEFAULT '';
+ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_content_type TEXT NOT NULL DEFAULT '';
+ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_size_bytes BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_object_key TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS contractor_licenses_status_idx ON contractor_licenses(status, business_name);
 CREATE TABLE IF NOT EXISTS permit_fee_entries (
     id               BIGSERIAL PRIMARY KEY,
@@ -305,8 +313,8 @@ _DEFAULT_PORTAL_SETTINGS = {
         "Applications submitted without required documentation may delay review or be returned."
     ),
     "required_documents_note": (
-        "1. Certificate of Insurance from your Contractor (include the City as additionally insured; "
-        "all contractors must hold a valid state license).\n"
+        "1. Contractor Registration & COI: Contractors must be registered with the City with a current "
+        "Certificate of Insurance on file (include the City as additionally insured; all contractors must hold a valid state license).\n"
         "2. Design Plans: Provide before and after design plans when appropriate.\n"
         "3. Land surveys or photos may be needed for some permit types."
     ),
@@ -414,13 +422,13 @@ def bootstrap() -> None:
             t_id = conn.execute(
                 "SELECT id FROM permit_types WHERE name = %s", (t_name,)
             ).fetchone()[0]
-            for u_idx, (u_name, req_plans, req_coi, req_survey) in enumerate(uses):
+            for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(uses):
                 conn.execute(
                     "INSERT INTO permit_uses "
                     "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
-                    "VALUES (%s, %s, %s, %s, %s, %s) "
+                    "VALUES (%s, %s, %s, FALSE, %s, %s) "
                     "ON CONFLICT (permit_type_id, name) DO NOTHING",
-                    (t_id, u_name, req_plans, req_coi, req_survey, u_idx + 1),
+                    (t_id, u_name, req_plans, req_survey, u_idx + 1),
                 )
 
         # Seed an example annual non-zoning permit type if not already present
@@ -465,7 +473,7 @@ def bootstrap() -> None:
                 conn.execute(
                     "INSERT INTO permit_uses "
                     "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
-                    "VALUES (%s, 'ROW Franchisee Registration', TRUE, TRUE, FALSE, 2) "
+                    "VALUES (%s, 'ROW Franchisee Registration', TRUE, FALSE, FALSE, 2) "
                     "ON CONFLICT (permit_type_id, name) DO NOTHING",
                     (row_pt[0],),
                 )
@@ -516,29 +524,32 @@ def bootstrap() -> None:
                 pt_id = conn.execute(
                     "SELECT id FROM permit_types WHERE name = %s", (pt_name,)
                 ).fetchone()[0]
-                for u_idx, (u_name, req_plans, req_coi, req_survey) in enumerate(pt_uses):
+                for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(pt_uses):
                     conn.execute(
                         "INSERT INTO permit_uses "
                         "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
-                        "VALUES (%s, %s, %s, %s, %s, %s) "
+                        "VALUES (%s, %s, %s, FALSE, %s, %s) "
                         "ON CONFLICT (permit_type_id, name) DO NOTHING",
-                        (pt_id, u_name, req_plans, req_coi, req_survey, u_idx + 1),
+                        (pt_id, u_name, req_plans, req_survey, u_idx + 1),
                     )
 
             birchwood_survey_note = (
-                "1. Certificate of Insurance from your Contractor (include the City as additionally insured; "
-                "all contractors must hold a valid state license).\n"
+                "1. Contractor Registration & COI: Contractors must be registered with the City with a current "
+                "Certificate of Insurance on file (include the City as additionally insured; all contractors must hold a valid state license).\n"
                 "2. Design Plans: Provide before and after design plans when appropriate.\n"
                 "3. Survey Requirements: Permits marked as requiring a survey (new homes, additions, decks, "
                 "retaining walls, driveways/patios over 100 sq ft, sheds, fences, variances, and shoreline work) "
                 "must include a certified boundary/as-built survey showing lot lines, setbacks, structure dimensions, "
                 "impervious surface calculations, and existing/proposed elevations."
             )
-            conn.execute(
+            migrated_coi = conn.execute(
                 "UPDATE permit_portal_settings SET required_documents_note = %s "
-                "WHERE id = 1 AND required_documents_note = %s",
-                (birchwood_survey_note, _DEFAULT_PORTAL_SETTINGS["required_documents_note"]),
-            )
+                "WHERE id = 1 AND required_documents_note LIKE '1. Certificate of Insurance from your Contractor%%' "
+                "RETURNING id",
+                (birchwood_survey_note,),
+            ).fetchone()
+            if migrated_coi:
+                conn.execute("UPDATE permit_uses SET requires_coi = FALSE WHERE requires_coi = TRUE")
 
         if conn.execute("SELECT COUNT(*) FROM contractor_licenses").fetchone()[0] == 0:
             today = date.today()

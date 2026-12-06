@@ -497,4 +497,44 @@ def test_issuance_blocked_by_unmet_prerequisite_unless_overridden(admin_client, 
     assert overridden.json()["status"] == "issued"
 
 
+def test_contractor_registration_coi_upload_link_and_download(admin_client, applicant_client):
+    c_res = admin_client.post(
+        "/api/permits/contractors",
+        json={
+            "license_number": "MN-COI-999",
+            "business_name": "North Shore Builders",
+            "license_type": "General Contractor",
+            "status": "active",
+        },
+    )
+    assert c_res.status_code == 201, c_res.text
+    cid = c_res.json()["id"]
+    assert c_res.json()["coi_on_file"] is False
+
+    up = admin_client.post(
+        f"/api/permits/contractors/{cid}/coi",
+        files={"file": ("north_shore_coi.pdf", b"%PDF-1.4\nCOI", "application/pdf")},
+    )
+    assert up.status_code == 201, up.text
+    assert up.json()["coi_on_file"] is True
+    assert up.json()["coi_filename"] == "north_shore_coi.pdf"
+
+    reg = applicant_client.get("/api/permits/contractors/registered?q=MN-COI-999")
+    assert reg.status_code == 200, reg.text
+    assert any(r["license_number"] == "MN-COI-999" and r["coi_on_file"] is True for r in reg.json())
+
+    chk = applicant_client.get("/api/permits/contractors/check?license=MN-COI-999")
+    assert chk.status_code == 200, chk.text
+    assert chk.json()["matched"] is True
+    assert chk.json()["contractor"]["coi_on_file"] is True
+
+    dl = admin_client.get(f"/api/permits/contractors/{cid}/coi/download")
+    assert dl.status_code == 200
+    assert dl.content.startswith(b"%PDF-1.4")
+
+    rm = admin_client.delete(f"/api/permits/contractors/{cid}/coi")
+    assert rm.status_code == 200
+    assert rm.json()["coi_on_file"] is False
+
+
 
