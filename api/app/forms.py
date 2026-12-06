@@ -294,8 +294,8 @@ def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
 def _is_birchwood_city(conn: Any) -> bool:
     if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
         return True
-    if conn.execute("SELECT to_regclass('app_settings')").fetchone()[0]:
-        row = conn.execute("SELECT value FROM app_settings WHERE key = 'city_title'").fetchone()
+    if conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
+        row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
         if row and "birchwood" in str(row[0] or "").lower():
             return True
     return False

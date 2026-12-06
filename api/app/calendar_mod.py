@@ -99,8 +99,8 @@ def bootstrap() -> None:
         conn.execute("SELECT pg_advisory_xact_lock(424246)")
         conn.execute(SCHEMA)
         is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
-        if not is_birchwood and conn.execute("SELECT to_regclass('app_settings')").fetchone()[0]:
-            ct_row = conn.execute("SELECT value FROM app_settings WHERE key = 'city_title'").fetchone()
+        if not is_birchwood and conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
+            ct_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
             is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
         if is_birchwood:
             hall_rules = (
