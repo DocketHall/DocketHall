@@ -29,7 +29,7 @@ from psycopg import sql
 
 from ..agendas import _remove_storage_objects
 from ..audit import record_audit
-from ..auth import has_permission, require_permission
+from ..auth import effective_permissions, has_permission, require_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
@@ -127,15 +127,25 @@ def list_my_permits(user: dict = Depends(require_permission("permits.submit", "p
 
 @router.get("/staff-users")
 def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage"))):
-    """Return active staff users (with title, role, and email) for permit review routing."""
+    """Return active staff users (with title, role, email, and permit permission flag) for review routing."""
     with pool.connection() as conn:
         rows = conn.execute(
-            "SELECT id, username, role, title, email FROM users "
+            "SELECT id, username, role, title, email, permissions FROM users "
             "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') "
             "ORDER BY username"
         ).fetchall()
     return [
-        {"id": r[0], "username": r[1], "role": r[2], "title": r[3] or "", "email": r[4] or ""}
+        {
+            "id": r[0],
+            "username": r[1],
+            "role": r[2],
+            "title": r[3] or "",
+            "email": r[4] or "",
+            "can_manage_permits": (
+                "*" in effective_permissions(r[2], list(r[5]) if r[5] else [])
+                or "permits.manage" in effective_permissions(r[2], list(r[5]) if r[5] else [])
+            ),
+        }
         for r in rows
     ]
 
