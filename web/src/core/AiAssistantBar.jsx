@@ -39,7 +39,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
     available_models: DEFAULT_MODELS,
     loading: true,
   });
-  const [minimized, setMinimized] = useState(false);
+  const [minimized, setMinimized] = useState(true);
   const [pos, setPos] = useState(null);
   const [dragging, setDragging] = useState(false);
   const asideRef = useRef(null);
