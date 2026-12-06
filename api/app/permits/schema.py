@@ -26,6 +26,15 @@ PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required", "na")
 INSPECTION_RESULTS = ("scheduled", "passed", "failed", "partial", "cancelled")
 
+DEFAULT_WORKFLOW_TEMPLATE = [
+    {"step_name": "Zoning Tech Completeness Check", "department": "Zoning", "assigned_to": ""},
+    {"step_name": "Planner / Engineer Review", "department": "Planning & Engineering", "assigned_to": ""},
+    {"step_name": "Final Staff Approval", "department": "Permits", "assigned_to": ""},
+]
+DEFAULT_LICENSE_WORKFLOW_TEMPLATE = [
+    {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},
+]
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS permit_portal_settings (
     id                      INTEGER PRIMARY KEY CHECK (id = 1),
@@ -46,13 +55,15 @@ CREATE TABLE IF NOT EXISTS permit_types (
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     kind            TEXT NOT NULL DEFAULT 'construction',
     expiration_rule TEXT NOT NULL DEFAULT 'none',
-    required_fields JSONB NOT NULL DEFAULT '["property_address"]'::jsonb,
-    custom_fields   JSONB NOT NULL DEFAULT '[]'::jsonb
+    required_fields   JSONB NOT NULL DEFAULT '["property_address"]'::jsonb,
+    custom_fields     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    workflow_template JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'construction';
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS expiration_rule TEXT NOT NULL DEFAULT 'none';
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS required_fields JSONB NOT NULL DEFAULT '["property_address"]'::jsonb;
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS workflow_template JSONB NOT NULL DEFAULT '[]'::jsonb;
 CREATE TABLE IF NOT EXISTS permit_uses (
     id              BIGSERIAL PRIMARY KEY,
     permit_type_id  BIGINT NOT NULL REFERENCES permit_types(id) ON DELETE CASCADE,

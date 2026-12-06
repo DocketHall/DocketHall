@@ -295,3 +295,73 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
     finally:
         admin_client.put("/api/permits/admin/settings", json=orig_settings)
 
+
+def test_permit_configurable_workflow_and_revision_loop(admin_client, applicant_client):
+    """Permit types support configurable workflows with automatic handoffs and applicant revision loops."""
+    t_res = admin_client.post(
+        "/api/permits/admin/types",
+        json={
+            "name": "Custom Site Plan",
+            "kind": "construction",
+            "sort_order": 99,
+            "workflow_template": [
+                {"step_name": "Zoning Tech Check", "department": "Zoning", "assigned_to": "zoning_tech"},
+                {"step_name": "Planner / Engineer", "department": "Planning", "assigned_to": "city_engineer"},
+                {"step_name": "Final Approval", "department": "Permits", "assigned_to": "permit_clerk"},
+            ],
+        },
+    )
+    assert t_res.status_code == 201, t_res.text
+    ptype_id = t_res.json()["id"]
+    assert len(t_res.json()["workflow_template"]) == 3
+
+    u_res = admin_client.post(
+        "/api/permits/admin/uses",
+        json={"permit_type_id": ptype_id, "name": "Commercial Addition", "fee_amount": "$100", "sort_order": 1},
+    )
+    assert u_res.status_code == 201
+    puse_id = u_res.json()["id"]
+
+    # Applicant submits permit -> seeded with 3 steps, step 1 in_progress & assigned_to=zoning_tech
+    sub = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Pat Applicant",
+            "applicant_email": "pat@example.com",
+            "property_address": "500 Main St",
+            "accepted_terms": True,
+        },
+    )
+    assert sub.status_code == 201, sub.text
+    permit = sub.json()
+    pid = permit["id"]
+    steps = permit["workflow_steps"]
+    assert [s["step_name"] for s in steps] == ["Zoning Tech Check", "Planner / Engineer", "Final Approval"]
+    assert [s["status"] for s in steps] == ["in_progress", "pending", "pending"]
+    assert permit["assigned_to"] == "zoning_tech"
+
+    # Approving step 1 automatically advances step 2 -> in_progress, assigned_to -> city_engineer, permit -> under_review
+    s1 = admin_client.patch(f"/api/permits/{pid}/workflow/{steps[0]['id']}", json={"status": "approved"})
+    assert s1.status_code == 200, s1.text
+    p1 = s1.json()
+    assert p1["status"] == "under_review"
+    assert p1["assigned_to"] == "city_engineer"
+    assert [s["status"] for s in p1["workflow_steps"]] == ["approved", "in_progress", "pending"]
+
+    # Step 2 requests revisions -> permit automatically moves to needs_info
+    s2 = admin_client.patch(f"/api/permits/{pid}/workflow/{steps[1]['id']}", json={"status": "revisions_required", "notes": "Add drainage calcs"})
+    assert s2.status_code == 200, s2.text
+    p2 = s2.json()
+    assert p2["status"] == "needs_info"
+    assert p2["workflow_steps"][1]["status"] == "revisions_required"
+
+    # Applicant replies -> permit automatically moves back to under_review and step 2 resumes in_progress
+    msg = applicant_client.post(f"/api/permits/{pid}/messages", json={"body": "Uploaded drainage calcs."})
+    assert msg.status_code == 201, msg.text
+    p3 = msg.json()
+    assert p3["status"] == "under_review"
+    assert p3["workflow_steps"][1]["status"] == "in_progress"
+
+

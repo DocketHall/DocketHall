@@ -30,6 +30,8 @@ from ..integrations import send_direct_email, send_notification_email
 from ..payments.schema import _load_stripe_row, _parse_cents
 from .models import *  # noqa: F401,F403
 from .schema import (
+    DEFAULT_LICENSE_WORKFLOW_TEMPLATE,
+    DEFAULT_WORKFLOW_TEMPLATE,
     _DEFAULT_PORTAL_SETTINGS,
 )
 
@@ -56,11 +58,66 @@ def _load_settings(conn) -> dict:
     }
 
 
+def _effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
+    if isinstance(raw_template, list) and len(raw_template) > 0:
+        cleaned = [
+            {
+                "step_name": str(s.get("step_name") or "").strip(),
+                "department": str(s.get("department") or "").strip(),
+                "assigned_to": str(s.get("assigned_to") or "").strip(),
+            }
+            for s in raw_template
+            if isinstance(s, dict) and str(s.get("step_name") or "").strip()
+        ]
+        if cleaned:
+            return cleaned
+    return list(DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
+
+
+def _seed_permit_workflow_steps(conn, permit_id: int, raw_template: Any, kind: str) -> None:
+    steps = _effective_workflow_template(raw_template, kind)
+    for idx, step in enumerate(steps):
+        status = "in_progress" if idx == 0 else "pending"
+        conn.execute(
+            "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (permit_id, step["step_name"], step["department"], step["assigned_to"], status),
+        )
+    if steps and steps[0].get("assigned_to"):
+        conn.execute(
+            "UPDATE permits SET assigned_to = %s WHERE id = %s AND assigned_to = ''",
+            (steps[0]["assigned_to"], permit_id),
+        )
+
+
+def _reopen_on_applicant_resubmission(conn, permit_id: int, actor_username: str) -> bool:
+    """When an applicant responds while permit is needs_info, return it to under_review and resume any revisions_required step."""
+    cur_row = conn.execute("SELECT status FROM permits WHERE id = %s", (permit_id,)).fetchone()
+    if not cur_row or cur_row[0] != "needs_info":
+        return False
+    conn.execute("UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s", (permit_id,))
+    rev_rows = conn.execute(
+        "UPDATE permit_workflow_steps SET status = 'in_progress', completed_at = NULL "
+        "WHERE permit_id = %s AND status = 'revisions_required' "
+        "RETURNING assigned_to",
+        (permit_id,),
+    ).fetchall()
+    first_assignee = next((r[0] for r in rev_rows if r[0]), "")
+    if first_assignee:
+        conn.execute("UPDATE permits SET assigned_to = %s WHERE id = %s", (first_assignee, permit_id))
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Applicant Resubmitted', %s, 'needs_info -> under_review')",
+        (permit_id, actor_username),
+    )
+    return True
+
+
 def _load_catalog(conn, active_only: bool) -> dict:
     where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
         sql.SQL(
-            "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields "
+            "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template "
             "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()
@@ -82,6 +139,7 @@ def _load_catalog(conn, active_only: bool) -> dict:
             "expiration_rule": r[6] or "none",
             "required_fields": list(r[7]) if isinstance(r[7], list) else ["property_address"],
             "custom_fields": list(r[8]) if isinstance(r[8], list) else [],
+            "workflow_template": _effective_workflow_template(r[9], r[5] or "construction"),
         }
         for r in t_rows
     ]
