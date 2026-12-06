@@ -17,10 +17,15 @@
 from __future__ import annotations
 
 from datetime import date
+import json
+import queue
 import sys
+import threading
+from typing import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
@@ -34,6 +39,7 @@ from ..db import pool
 from ..external_search import normalize_external_urls
 from ..registry import is_feature_enabled, is_module_enabled
 from .declarations import *  # noqa: F401,F403
+from .providers import _stream_gemini_or_meta
 from .tool_helpers import *  # noqa: F401,F403
 from .executor import _execute_tool
 
@@ -324,6 +330,7 @@ def _run_ai_command(
     *,
     public_mode: bool = False,
     allowed_tools: set[str] | None = None,
+    on_event: Callable[[str, dict], None] | None = None,
 ) -> dict:
     username = user["username"]
     api_key, model, _ = _pkg_fn("_load_gemini_config", _load_gemini_config)()
@@ -417,16 +424,23 @@ def _run_ai_command(
     final_text = ""
     ended_on_tool_calls = False
 
+    def _invoke_model(model_payload: dict) -> dict:
+        if on_event is None:
+            return _pkg_fn("_call_gemini", _call_gemini)(api_key, model, model_payload)
+        resp_data: dict = {"candidates": []}
+        for ev in _pkg_fn("_stream_gemini_or_meta", _stream_gemini_or_meta)(api_key, model, model_payload):
+            if ev.get("type") == "text_delta":
+                on_event("delta", {"text": ev.get("text") or ""})
+            elif ev.get("type") == "response":
+                resp_data = ev.get("data") or resp_data
+        return resp_data
+
     for _ in range(8):
-        resp = _pkg_fn("_call_gemini", _call_gemini)(
-            api_key,
-            model,
-            {
-                "systemInstruction": {"parts": [{"text": sys_instruction}]},
-                "contents": contents,
-                "tools": tools,
-            },
-        )
+        resp = _invoke_model({
+            "systemInstruction": {"parts": [{"text": sys_instruction}]},
+            "contents": contents,
+            "tools": tools,
+        })
         cands = resp.get("candidates") or []
         if not cands:
             ended_on_tool_calls = False
@@ -443,11 +457,15 @@ def _run_ai_command(
             ended_on_tool_calls = False
             break
         ended_on_tool_calls = True
+        if on_event is not None and text_parts:
+            on_event("reset", {})
 
         fn_responses = []
         for fc in fn_calls:
             fname = fc.get("name", "")
             fargs = fc.get("args") or {}
+            if on_event is not None:
+                on_event("status", {"text": f"Running {fname.replace('_', ' ')}…"})
             used_tools.add(fname)
             if allowed_tools is not None and fname not in allowed_tools:
                 result_obj = {"ok": False, "error": f"Tool '{fname}' is not permitted in this context."}
@@ -500,16 +518,12 @@ def _run_ai_command(
             "role": "user",
             "parts": [{"text": "Based on the search results above, please answer the question directly. If the requested information was not found in the searched records or websites, state clearly what you searched and that it was not found."}],
         })
-        resp = _pkg_fn("_call_gemini", _call_gemini)(
-            api_key,
-            model,
-            {
-                "systemInstruction": {"parts": [{"text": sys_instruction}]},
-                "contents": contents,
-                "tools": tools,
-                "toolConfig": {"functionCallingConfig": {"mode": "NONE"}},
-            },
-        )
+        resp = _invoke_model({
+            "systemInstruction": {"parts": [{"text": sys_instruction}]},
+            "contents": contents,
+            "tools": tools,
+            "toolConfig": {"functionCallingConfig": {"mode": "NONE"}},
+        })
         cands = resp.get("candidates") or []
         if cands:
             parts = (cands[0].get("content") or {}).get("parts") or []
@@ -522,11 +536,14 @@ def _run_ai_command(
     elif not final_text and actions:
         final_text = "Done: " + "; ".join(a["summary"] for a in actions)
     if final_text and ("get_permit_details" in used_tools or "get_complaint_details" in used_tools):
-        final_text += (
+        advisory = (
             "\n\n*Note: This AI-generated analysis is advisory only and may contain errors or omissions. "
             "All findings and code interpretations must be independently verified by qualified municipal staff "
             "before making a determination.*"
         )
+        final_text += advisory
+        if on_event is not None:
+            on_event("delta", {"text": advisory})
     record_audit(username, "ai.command", f"Prompt: {prompt[:120]} | Proposed: {len(pending_actions)}")
     return {
         "reply": final_text or "I couldn't find an answer or propose an action for that request.",
@@ -584,12 +601,70 @@ def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> 
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}
 
 
+def _sse_ai_stream(
+    prompt: str,
+    hist: list[dict],
+    user: dict,
+    pctx: dict | None,
+    *,
+    public_mode: bool = False,
+    allowed_tools: set[str] | None = None,
+) -> StreamingResponse:
+    q: queue.Queue[tuple[str, dict] | None] = queue.Queue()
+
+    def _on_event(ev_name: str, data: dict) -> None:
+        q.put((ev_name, data))
+
+    def _worker() -> None:
+        try:
+            res = _run_ai_command(
+                prompt,
+                hist,
+                user,
+                pctx,
+                public_mode=public_mode,
+                allowed_tools=allowed_tools,
+                on_event=_on_event,
+            )
+            q.put(("done", res))
+        except HTTPException as exc:
+            q.put(("error", {"detail": exc.detail, "status_code": exc.status_code}))
+        except Exception as exc:
+            q.put(("error", {"detail": str(exc) or "AI request failed", "status_code": 500}))
+        finally:
+            q.put(None)
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+    async def _gen():
+        while True:
+            item = await run_in_threadpool(q.get)
+            if item is None:
+                break
+            ev_name, data = item
+            yield f"event: {ev_name}\ndata: {json.dumps(data)}\n\n"
+
+    return StreamingResponse(
+        _gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.post("/command")
 async def run_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_user)):
     _require_ai_module_enabled()
     hist = [{"role": m.role, "text": m.text} for m in body.history]
     pctx = body.page_context.model_dump() if body.page_context else None
     return await run_in_threadpool(_run_ai_command, body.prompt.strip(), hist, user, pctx)
+
+
+@router.post("/command/stream")
+async def stream_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_user)):
+    _require_ai_module_enabled()
+    hist = [{"role": m.role, "text": m.text} for m in body.history]
+    pctx = body.page_context.model_dump() if body.page_context else None
+    return _sse_ai_stream(body.prompt.strip(), hist, user, pctx)
 
 
 @router.post("/confirm")
