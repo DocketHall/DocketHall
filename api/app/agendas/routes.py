@@ -362,6 +362,8 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             link_path="/#agendas",
             request=request,
         )
+        from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
+        prewarm_finalized_agenda_pdfs_async(agenda_id)
     return loaded
 
 
@@ -392,6 +394,8 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             link_path="/#agendas",
             request=request,
         )
+        from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
+        prewarm_finalized_agenda_pdfs_async(r[0])
     return len(rows)
 
 
