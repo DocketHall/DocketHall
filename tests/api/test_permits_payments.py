@@ -512,12 +512,27 @@ def test_contractor_registration_coi_upload_link_and_download(admin_client, appl
     assert c_res.json()["coi_on_file"] is False
 
     up = admin_client.post(
-        f"/api/permits/contractors/{cid}/coi",
-        files={"file": ("north_shore_coi.pdf", b"%PDF-1.4\nCOI", "application/pdf")},
+        f"/api/permits/contractors/{cid}/documents",
+        files={"file": ("north_shore_coi_v1.pdf", b"%PDF-1.4\nCOI1", "application/pdf")},
     )
     assert up.status_code == 201, up.text
     assert up.json()["coi_on_file"] is True
-    assert up.json()["coi_filename"] == "north_shore_coi.pdf"
+    assert up.json()["coi_filename"] == "north_shore_coi_v1.pdf"
+    doc1_id = up.json()["documents"][0]["id"]
+
+    # Uploading a replacement COI supersedes v1 while preserving version history
+    up2 = admin_client.post(
+        f"/api/permits/contractors/{cid}/documents",
+        files={"file": ("north_shore_coi_v2.pdf", b"%PDF-1.4\nCOI2", "application/pdf")},
+        data={"supersede_existing": "true"},
+    )
+    assert up2.status_code == 201, up2.text
+    docs2 = up2.json()["documents"]
+    assert len(docs2) == 2
+    assert docs2[0]["is_superseded"] is True
+    assert docs2[1]["is_superseded"] is False
+    assert up2.json()["coi_filename"] == "north_shore_coi_v2.pdf"
+    doc2_id = docs2[1]["id"]
 
     reg = applicant_client.get("/api/permits/contractors/registered?q=MN-COI-999")
     assert reg.status_code == 200, reg.text
@@ -528,11 +543,22 @@ def test_contractor_registration_coi_upload_link_and_download(admin_client, appl
     assert chk.json()["matched"] is True
     assert chk.json()["contractor"]["coi_on_file"] is True
 
-    dl = admin_client.get(f"/api/permits/contractors/{cid}/coi/download")
+    dl = admin_client.get(f"/api/permits/contractors/{cid}/documents/{doc2_id}/download")
     assert dl.status_code == 200
     assert dl.content.startswith(b"%PDF-1.4")
 
-    rm = admin_client.delete(f"/api/permits/contractors/{cid}/coi")
+    # Toggle supersede on v2 -> no active COI left
+    sup = admin_client.patch(f"/api/permits/contractors/{cid}/documents/{doc2_id}/supersede")
+    assert sup.status_code == 200
+    assert sup.json()["coi_on_file"] is False
+
+    # Restore v1
+    rest = admin_client.patch(f"/api/permits/contractors/{cid}/documents/{doc1_id}/supersede")
+    assert rest.status_code == 200
+    assert rest.json()["coi_on_file"] is True
+    assert rest.json()["coi_filename"] == "north_shore_coi_v1.pdf"
+
+    rm = admin_client.delete(f"/api/permits/contractors/{cid}/documents/{doc1_id}")
     assert rm.status_code == 200
     assert rm.json()["coi_on_file"] is False
 

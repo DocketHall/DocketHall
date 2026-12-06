@@ -31,6 +31,16 @@ LICENSING_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         True,
     ),
     (
+        "contractor_documents",
+        [
+            "id", "contractor_id", "doc_category", "title", "filename",
+            "content_type", "size_bytes", "object_key", "uploaded_by",
+            "revision_round", "is_superseded", "created_at",
+        ],
+        set(),
+        True,
+    ),
+    (
         "recurring_compliance_programs",
         [
             "id", "program_type", "property_address", "parcel_id", "unit_count",

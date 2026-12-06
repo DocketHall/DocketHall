@@ -268,6 +268,21 @@ ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_content_type TEXT N
 ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_size_bytes BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_object_key TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS contractor_licenses_status_idx ON contractor_licenses(status, business_name);
+CREATE TABLE IF NOT EXISTS contractor_documents (
+    id             BIGSERIAL PRIMARY KEY,
+    contractor_id  BIGINT NOT NULL REFERENCES contractor_licenses(id) ON DELETE CASCADE,
+    doc_category   TEXT NOT NULL DEFAULT 'Certificate of Insurance',
+    title          TEXT NOT NULL DEFAULT '',
+    filename       TEXT NOT NULL,
+    content_type   TEXT NOT NULL DEFAULT '',
+    size_bytes     BIGINT NOT NULL DEFAULT 0,
+    object_key     TEXT NOT NULL,
+    uploaded_by    TEXT NOT NULL DEFAULT '',
+    revision_round INTEGER NOT NULL DEFAULT 1,
+    is_superseded  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS contractor_documents_cid_idx ON contractor_documents(contractor_id, id);
 CREATE TABLE IF NOT EXISTS permit_fee_entries (
     id               BIGSERIAL PRIMARY KEY,
     permit_id        BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
