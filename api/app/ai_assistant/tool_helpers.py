@@ -24,6 +24,7 @@ from psycopg import sql
 
 from ..auth import has_permission, is_demo_mode
 from ..registry import is_module_enabled
+from ..registry import is_feature_enabled
 
 
 from .providers import _load_external_search_urls, _slugify
@@ -52,6 +53,8 @@ def _check_tool_access(name: str, user: dict) -> str | None:
     mod_id, perms = policy
     if mod_id and not is_module_enabled(mod_id):
         return f"The '{mod_id}' module is currently disabled."
+    if name == "read_permit_document" and not is_feature_enabled("ai_assistant", "permit_document_reading"):
+        return "Permit attachment reading is disabled in Modules -> Ask City Hall (AI)."
     if user.get("role") == "public":
         if name not in _PUBLIC_TOOL_NAMES:
             return "This tool is not available on the public portal."

@@ -46,6 +46,12 @@ MODULE = CivicModule(
             "description": "Show a read-only AI assistant on the public homepage that answers questions using only published city code, finalized agendas, notices, directory, and FAQs.",
             "default": False,
         },
+        {
+            "key": "permit_document_reading",
+            "label": "Read Permit Attachments in AI Review",
+            "description": "Allow AI Permit Review and the staff AI assistant to extract and evaluate text from uploaded PDF, Word (.docx), and text permit documents.",
+            "default": False,
+        },
     ],
     nav_groups=[],
     backup_tables=AI_ASSISTANT_BACKUP_TABLES,

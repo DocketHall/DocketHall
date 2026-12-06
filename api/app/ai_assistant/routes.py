@@ -223,6 +223,7 @@ _READ_ONLY_TOOLS = {
     "list_backlog_todos",
     "list_permits",
     "get_permit_details",
+    "read_permit_document",
     "list_inspections",
     "list_complaints",
     "get_complaint_details",
@@ -790,24 +791,33 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
             }
     pnum, ptype, puse, addr = p[0], p[1] or "Permit", p[2] or "", p[3] or "no address"
     label = f"{ptype}{f' - {puse}' if puse else ''}, {addr}"
+    doc_reading_enabled = is_feature_enabled("ai_assistant", "permit_document_reading")
+    doc_clause = (
+        " If the permit has attached documents, call read_permit_document to inspect their extracted text."
+        if doc_reading_enabled
+        else ""
+    )
     if check_type == "completeness":
         prompt = (
             f"Evaluate permit {pnum} ({label}) for application completeness against the Municipal City Code: "
             "use get_permit_details and search_city_code to list every required item, document, fee, and form field, "
-            "what is currently provided, and what is missing."
+            "what is currently provided, and what is missing." + doc_clause
         )
     else:
         prompt = (
             f"Evaluate permit {pnum} ({label}) substantively against the Municipal City Code "
             "(regardless of whether the application is complete or incomplete): use get_permit_details and "
             "search_city_code to check zoning, setbacks, lot/impervious coverage, use rules, and approval standards, "
-            "and identify any compliance issues, required variances, or conditions."
+            "and identify any compliance issues, required variances, or conditions." + doc_clause
         )
+    allowed_eval_tools = {"get_permit_details", "search_city_code", "get_city_code_section"}
+    if doc_reading_enabled:
+        allowed_eval_tools.add("read_permit_document")
     res = _run_ai_command(
         prompt,
         [],
         user,
-        allowed_tools={"get_permit_details", "search_city_code", "get_city_code_section"},
+        allowed_tools=allowed_eval_tools,
     )
     report = (res.get("reply") or "").strip()
     if not report or report == "I couldn't find an answer or propose an action for that request.":

@@ -646,3 +646,62 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     assert matches[0]["description"] == "Elaborated pit rationale."
 
 
+def test_permit_document_reading_feature_toggle_and_extraction(admin_client, applicant_client):
+    """read_permit_document is gated by ai_assistant.permit_document_reading and extracts uploaded text/PDFs."""
+    from app import ai_assistant
+
+    admin_user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
+
+    # Disabled by default
+    tool_names_off = {t["name"] for t in ai_assistant._allowed_tools_for_user(admin_user)}
+    assert "read_permit_document" not in tool_names_off
+
+    cat = admin_client.get("/api/permits/catalog").json()
+    ptype_id = cat["types"][0]["id"]
+    puse_id = next(u["id"] for u in cat["uses"] if u["permit_type_id"] == ptype_id)
+    sub = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Doc Tester",
+            "property_address": "88 Pine St",
+            "accepted_terms": True,
+        },
+    )
+    assert sub.status_code == 201
+    permit = sub.json()
+    pid, pnum = permit["id"], permit["permit_number"]
+
+    up = admin_client.post(
+        f"/api/permits/{pid}/documents",
+        files={"file": ("site_notes.txt", b"Setback is 25 feet from north lot line.", "text/plain")},
+        data={"doc_category": "Design Plans"},
+    )
+    assert up.status_code == 201, up.text
+
+    blocked_res, _ = ai_assistant._execute_tool("read_permit_document", {"permit_number": pnum}, admin_user)
+    assert blocked_res["ok"] is False
+    assert "disabled" in blocked_res["error"].lower()
+
+    # Enable feature in Modules configuration
+    tog = admin_client.patch(
+        "/api/modules/admin/ai_assistant",
+        json={"enabled": True, "features": {"permit_document_reading": True}},
+    )
+    assert tog.status_code == 200, tog.text
+
+    try:
+        tool_names_on = {t["name"] for t in ai_assistant._allowed_tools_for_user(admin_user)}
+        assert "read_permit_document" in tool_names_on
+
+        read_res, _ = ai_assistant._execute_tool("read_permit_document", {"permit_number": pnum}, admin_user)
+        assert read_res["ok"] is True
+        assert any("Setback is 25 feet from north lot line." in d["text"] for d in read_res["documents"])
+    finally:
+        admin_client.patch(
+            "/api/modules/admin/ai_assistant",
+            json={"enabled": True, "features": {"permit_document_reading": False}},
+        )
+
+
