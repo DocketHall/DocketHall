@@ -44,6 +44,7 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _check_permit_access,
     _get_permit_or_404,
+    _notify_permit_staff,
 )
 
 router = APIRouter()
