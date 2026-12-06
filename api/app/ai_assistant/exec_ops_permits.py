@@ -22,8 +22,10 @@ import re
 from psycopg import sql
 
 from ..auth import has_permission
+from ..registry import is_feature_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
+from .tool_helpers import _extract_document_text
 
 
 def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
@@ -138,7 +140,8 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         if not row:
             return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
         docs = conn.execute(
-            "SELECT filename, doc_category, content_type, size_bytes FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
+            "SELECT id, filename, doc_category, content_type, size_bytes, is_superseded, revision_round "
+            "FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
             (row[0],),
         ).fetchall()
         return (
@@ -163,13 +166,74 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                     "custom_data": row[16] or {},
                     "planning_data": row[17] or {},
                     "documents": [
-                        {"filename": d[0], "doc_type": d[1], "content_type": d[2], "size_bytes": d[3]}
+                        {
+                            "id": d[0],
+                            "filename": d[1],
+                            "doc_type": d[2],
+                            "content_type": d[3],
+                            "size_bytes": d[4],
+                            "is_superseded": bool(d[5]),
+                            "revision_round": d[6] if d[6] is not None else 1,
+                        }
                         for d in docs
                     ],
                 },
             },
             None,
         )
+
+    if name == "read_permit_document":
+        if not is_feature_enabled("ai_assistant", "permit_document_reading"):
+            return ({"ok": False, "error": "Permit attachment reading is disabled in Modules -> Ask City Hall (AI)."}, None)
+        pnum = str(args.get("permit_number") or "").strip()
+        prow = conn.execute(
+            "SELECT id, permit_number FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
+            (pnum,),
+        ).fetchone()
+        if not prow:
+            return ({"ok": False, "error": f"Permit '{pnum}' not found"}, None)
+        permit_id, canonical_pnum = prow[0], prow[1]
+        doc_id = args.get("document_id")
+        if doc_id is not None:
+            doc_rows = conn.execute(
+                "SELECT id, filename, doc_category, content_type, object_key, is_superseded "
+                "FROM permit_documents WHERE permit_id = %s AND id = %s",
+                (permit_id, int(doc_id)),
+            ).fetchall()
+        else:
+            doc_rows = conn.execute(
+                "SELECT id, filename, doc_category, content_type, object_key, is_superseded "
+                "FROM permit_documents WHERE permit_id = %s AND COALESCE(is_superseded, FALSE) = FALSE "
+                "ORDER BY id ASC LIMIT 8",
+                (permit_id,),
+            ).fetchall()
+        if not doc_rows:
+            return ({"ok": True, "permit_number": canonical_pnum, "documents": []}, None)
+        from ..agendas import _bucket
+        from ..storage import get_storage_client
+        bucket = _bucket()
+        client = get_storage_client()
+        extracted: list[dict] = []
+        for did, fname_doc, dcat, ctype, obj_key, is_sup in doc_rows:
+            try:
+                obj = client.get_object(bucket, obj_key)
+                try:
+                    data = obj.read()
+                finally:
+                    obj.close()
+                    obj.release_conn()
+                text, truncated = _extract_document_text(fname_doc, ctype or "", data)
+            except Exception as exc:
+                text, truncated = f"[Unable to read {fname_doc}: {exc}]", False
+            extracted.append({
+                "id": did,
+                "filename": fname_doc,
+                "doc_type": dcat,
+                "is_superseded": bool(is_sup),
+                "text": text,
+                "truncated": truncated,
+            })
+        return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)
 
     if name == "list_complaints":
         q = str(args.get("query") or "").strip()

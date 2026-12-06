@@ -317,6 +317,18 @@ _TOOL_DECLARATIONS = [
         },
     },
     {
+        "name": "read_permit_document",
+        "description": "Extract and read the text contents of uploaded PDF, Word (.docx), or plain-text documents attached to a permit (when enabled in Modules -> Ask City Hall (AI)).",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "permit_number": {"type": "STRING", "description": "Permit number (e.g. 'PRM-2026-0001')"},
+                "document_id": {"type": "INTEGER", "description": "Optional specific document ID from get_permit_details; if omitted, reads all active (non-superseded) attachments"},
+            },
+            "required": ["permit_number"],
+        },
+    },
+    {
         "name": "list_complaints",
         "description": "List or search code-enforcement complaints by complaint number, property address, ordinance section, or description.",
         "parameters": {
@@ -803,6 +815,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "schedule_inspection": ("permits", ("permits.manage",)),
     "list_permits": ("permits", ("permits.manage",)),
     "get_permit_details": ("permits", ("permits.manage",)),
+    "read_permit_document": ("permits", ("permits.manage",)),
     "create_complaint": ("complaints", ("complaints.manage", "complaints.submit")),
     "list_complaints": ("complaints", ("complaints.manage", "complaints.log")),
     "get_complaint_details": ("complaints", ("complaints.manage", "complaints.log")),
