@@ -40,7 +40,6 @@ export function outstandingReviewTags(permit) {
 
 export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], onUpdated }) {
   const [wfName, setWfName] = useState('');
-  const [wfDept, setWfDept] = useState('');
   const [wfAssign, setWfAssign] = useState('');
   const [msgText, setMsgText] = useState('');
   const [msgInternal, setMsgInternal] = useState(false);
@@ -153,12 +152,16 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               if (!wfName.trim()) return;
               setBusy(true);
               try {
+                const match = staffUsers.find((u) => u.username === wfAssign.trim());
                 const updated = await api(`/api/permits/${permit.id}/workflow`, {
                   method: 'POST',
-                  body: JSON.stringify({ step_name: wfName.trim(), department: wfDept.trim(), assigned_to: wfAssign.trim() }),
+                  body: JSON.stringify({
+                    step_name: wfName.trim(),
+                    department: match?.title || '',
+                    assigned_to: wfAssign.trim(),
+                  }),
                 });
                 setWfName('');
-                setWfDept('');
                 setWfAssign('');
                 onUpdated(updated);
               } catch (err) {
@@ -172,21 +175,12 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               <label>Review Step</label>
               <input placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-              <label>Department / Title</label>
-              <input placeholder="e.g. City Engineer" value={wfDept} onChange={(e) => setWfDept(e.target.value)} />
-            </div>
-            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+            <div className="field" style={{ flex: 1, minWidth: '170px' }}>
               <label>Assignee</label>
               {staffUsers.length > 0 ? (
                 <select
                   value={wfAssign}
-                  onChange={(e) => {
-                    const uname = e.target.value;
-                    setWfAssign(uname);
-                    const match = staffUsers.find((u) => u.username === uname);
-                    if (match?.title && !wfDept) setWfDept(match.title);
-                  }}
+                  onChange={(e) => setWfAssign(e.target.value)}
                 >
                   <option value="">Unassigned</option>
                   {staffUsers.map((u) => (
