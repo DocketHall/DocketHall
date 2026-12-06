@@ -15,105 +15,359 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
-import { api } from '../../../core/api.js';
+import React, { useMemo, useState } from 'react';
+import { api, formatDate } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
 
-export default function PermitWorkflowTab({ permit, isManager, onUpdated }) {
+export function outstandingReviewTags(permit) {
+  const steps = permit?.workflow_steps || [];
+  return steps
+    .filter((w) => w.status === 'in_progress' && (w.department || w.assigned_to))
+    .map((w) => {
+      const who = w.department && w.assigned_to
+        ? `${w.department} (${w.assigned_to})`
+        : (w.department || w.assigned_to);
+      return {
+        id: w.id,
+        label: `Outstanding: ${who}`,
+        stepName: w.step_name,
+        assignedTo: w.assigned_to,
+        department: w.department,
+        notes: w.notes,
+      };
+    });
+}
+
+export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], onUpdated }) {
   const [wfName, setWfName] = useState('');
   const [wfDept, setWfDept] = useState('');
   const [wfAssign, setWfAssign] = useState('');
+  const [msgText, setMsgText] = useState('');
+  const [msgInternal, setMsgInternal] = useState(false);
+  const [feedMode, setFeedMode] = useState('messages'); // 'messages' | 'all'
+  const [busy, setBusy] = useState(false);
+  const showToast = useToast();
+
   const workflow = permit.workflow_steps || [];
+  const messages = permit.messages || [];
+  const logs = permit.activity_log || [];
+  const activeReviews = workflow.filter((w) => w.status === 'in_progress');
+
+  const combinedFeed = useMemo(() => {
+    if (feedMode === 'messages' || !isManager) {
+      return messages.map((m) => ({ kind: 'message', key: `m-${m.id}`, created_at: m.created_at, item: m }));
+    }
+    const items = [
+      ...messages.map((m) => ({ kind: 'message', key: `m-${m.id}`, created_at: m.created_at, item: m })),
+      ...logs.map((l) => ({ kind: 'log', key: `l-${l.id}`, created_at: l.created_at, item: l })),
+    ];
+    items.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    return items;
+  }, [feedMode, isManager, messages, logs]);
+
+  async function patchStepStatus(stepId, nextStatus) {
+    setBusy(true);
+    try {
+      const updated = await api(`/api/permits/${permit.id}/workflow/${stepId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      onUpdated(updated);
+      showToast(`Workflow step updated to ${nextStatus.replace('_', ' ')}`, 'ok');
+    } catch (err) {
+      showToast(err.message || 'Failed to update workflow step', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <div className="card">
-      <h2>Department Review Workflow</h2>
-      {isManager && (
-        <form
-          className="row"
-          style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!wfName.trim()) return;
-            const updated = await api(`/api/permits/${permit.id}/workflow`, {
-              method: 'POST',
-              body: JSON.stringify({ step_name: wfName.trim(), department: wfDept.trim(), assigned_to: wfAssign.trim() }),
-            });
-            setWfName('');
-            setWfDept('');
-            setWfAssign('');
-            onUpdated(updated);
-          }}
-        >
-          <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-            <label>Review Step</label>
-            <input placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
-          </div>
-          <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-            <label>Department</label>
-            <input placeholder="e.g. Planning" value={wfDept} onChange={(e) => setWfDept(e.target.value)} />
-          </div>
-          <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-            <label>Assignee</label>
-            <input placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
-          </div>
-          <button type="submit" className="btn sm primary">Add Step</button>
-        </form>
-      )}
-      {!workflow.length ? (
-        <p className="muted">No workflow steps recorded yet.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr><th>Step</th><th>Department</th><th>Assignee</th><th>Status</th><th>Notes</th>{isManager && <th>Actions</th>}</tr>
-          </thead>
-          <tbody>
-            {workflow.map((w) => (
-              <tr key={w.id}>
-                <td><strong>{w.step_name}</strong></td>
-                <td>{w.department || '—'}</td>
-                <td>{w.assigned_to || '—'}</td>
-                <td>
-                  {isManager ? (
-                    <select
-                      className="btn sm"
-                      style={{ width: 'auto' }}
-                      value={w.status}
-                      onChange={async (e) => {
-                        onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ status: e.target.value }),
-                        }));
-                      }}
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="approved">Approved</option>
-                      <option value="revisions_required">Revisions Required</option>
-                      <option value="na">N/A</option>
-                    </select>
-                  ) : (
-                    <span className={`badge ${w.status === 'approved' ? 'active' : (w.status === 'revisions_required' ? 'disabled' : 'draft')}`}>
-                      {w.status.replace('_', ' ')}
-                    </span>
-                  )}
-                </td>
-                <td className="muted">{w.notes || '—'}</td>
-                {isManager && (
-                  <td>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div className="card">
+        <h2>{isManager ? 'Department Review Workflow' : 'Review Progress'}</h2>
+
+        {isManager && activeReviews.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: '1rem' }}>
+            {activeReviews.map((w) => {
+              const who = w.department && w.assigned_to
+                ? `${w.department} (${w.assigned_to})`
+                : (w.department || w.assigned_to || 'Unassigned');
+              return (
+                <div
+                  key={`active-${w.id}`}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '.6rem',
+                    padding: '.65rem .85rem',
+                    borderRadius: '8px',
+                    background: '#eff6ff',
+                    border: '1px solid #bfdbfe',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
+                      <span className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
+                        Outstanding: {who}
+                      </span>
+                      <strong>{w.step_name}</strong>
+                    </div>
+                    {w.notes && (
+                      <div className="muted" style={{ fontSize: '.84rem', marginTop: '.25rem' }}>
+                        {w.notes}
+                      </div>
+                    )}
+                  </div>
+                  <div className="actions">
                     <button
                       type="button"
-                      className="btn sm danger"
-                      onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }))}
+                      className="btn sm primary"
+                      disabled={busy}
+                      onClick={() => patchStepStatus(w.id, 'approved')}
                     >
-                      Remove
+                      Approve Step
                     </button>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busy}
+                      onClick={() => patchStepStatus(w.id, 'revisions_required')}
+                    >
+                      Revisions Required
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {isManager && (
+          <form
+            className="row"
+            style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!wfName.trim()) return;
+              setBusy(true);
+              try {
+                const updated = await api(`/api/permits/${permit.id}/workflow`, {
+                  method: 'POST',
+                  body: JSON.stringify({ step_name: wfName.trim(), department: wfDept.trim(), assigned_to: wfAssign.trim() }),
+                });
+                setWfName('');
+                setWfDept('');
+                setWfAssign('');
+                onUpdated(updated);
+              } catch (err) {
+                showToast(err.message || 'Failed to add step', 'error');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <div className="field" style={{ flex: 2, minWidth: '180px' }}>
+              <label>Review Step</label>
+              <input placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: '140px' }}>
+              <label>Department / Title</label>
+              <input placeholder="e.g. City Engineer" value={wfDept} onChange={(e) => setWfDept(e.target.value)} />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+              <label>Assignee</label>
+              {staffUsers.length > 0 ? (
+                <select
+                  value={wfAssign}
+                  onChange={(e) => {
+                    const uname = e.target.value;
+                    setWfAssign(uname);
+                    const match = staffUsers.find((u) => u.username === uname);
+                    if (match?.title && !wfDept) setWfDept(match.title);
+                  }}
+                >
+                  <option value="">Unassigned</option>
+                  {staffUsers.map((u) => (
+                    <option key={u.id} value={u.username}>
+                      {u.title ? `${u.title} (${u.username})` : u.username}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
+              )}
+            </div>
+            <button type="submit" className="btn sm primary" disabled={busy}>Add Step</button>
+          </form>
+        )}
+
+        {!workflow.length ? (
+          <p className="muted">No workflow steps recorded yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Step</th><th>Department / Title</th><th>Assignee</th><th>Status</th><th>Notes</th>{isManager && <th>Actions</th>}</tr>
+            </thead>
+            <tbody>
+              {workflow.map((w) => (
+                <tr key={w.id}>
+                  <td><strong>{w.step_name}</strong></td>
+                  <td>{w.department || '—'}</td>
+                  <td>{w.assigned_to || '—'}</td>
+                  <td>
+                    {isManager ? (
+                      <select
+                        className="btn sm"
+                        style={{ width: 'auto' }}
+                        value={w.status}
+                        disabled={busy}
+                        onChange={(e) => patchStepStatus(w.id, e.target.value)}
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="approved">Approved</option>
+                        <option value="revisions_required">Revisions Required</option>
+                        <option value="na">N/A</option>
+                      </select>
+                    ) : (
+                      <span className={`badge ${w.status === 'approved' ? 'active' : (w.status === 'revisions_required' ? 'disabled' : 'draft')}`}>
+                        {w.status.replace('_', ' ')}
+                      </span>
+                    )}
                   </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+                  <td className="muted">{w.notes || '—'}</td>
+                  {isManager && (
+                    <td>
+                      <button
+                        type="button"
+                        className="btn sm danger"
+                        disabled={busy}
+                        onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }))}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <h2 style={{ margin: 0 }}>Messages{isManager ? ' & Activity Log' : ''}</h2>
+          {isManager && (
+            <div className="actions">
+              <button
+                type="button"
+                className={`btn sm${feedMode === 'messages' ? ' active' : ''}`}
+                onClick={() => setFeedMode('messages')}
+              >
+                Messages ({messages.length})
+              </button>
+              <button
+                type="button"
+                className={`btn sm${feedMode === 'all' ? ' active' : ''}`}
+                onClick={() => setFeedMode('all')}
+              >
+                All Activity ({messages.length + logs.length})
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: '1rem' }}>
+          {!combinedFeed.length ? (
+            <p className="muted">No messages yet.</p>
+          ) : combinedFeed.map((entry) => {
+            if (entry.kind === 'log') {
+              const l = entry.item;
+              return (
+                <div
+                  key={entry.key}
+                  style={{
+                    padding: '.4rem .75rem',
+                    borderRadius: '6px',
+                    border: '1px dashed #cbd5e1',
+                    background: '#ffffff',
+                    fontSize: '.82rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: '.5rem',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span>
+                    <span className="badge draft" style={{ marginRight: '.4rem' }}>{l.action}</span>
+                    <strong>{l.actor || 'system'}</strong>
+                    {l.note && <span className="muted"> — {l.note}</span>}
+                  </span>
+                  <span className="muted">{formatDate(l.created_at)}</span>
+                </div>
+              );
+            }
+            const m = entry.item;
+            return (
+              <div
+                key={entry.key}
+                style={{
+                  padding: '.6rem .8rem',
+                  borderRadius: '6px',
+                  border: '1px solid #e2e8f0',
+                  background: m.is_internal ? '#fef3c7' : '#f8fafc',
+                }}
+              >
+                <div className="between" style={{ marginBottom: '.25rem', fontSize: '.82rem' }}>
+                  <span>
+                    <strong>{m.sender_username}</strong> ({m.sender_role})
+                    {m.is_internal && <span className="badge draft" style={{ marginLeft: '.4rem' }}>Internal Staff Note</span>}
+                  </span>
+                  <span className="muted">{formatDate(m.created_at)}</span>
+                </div>
+                <div style={{ fontSize: '.9rem', whiteSpace: 'pre-wrap' }}>{m.body}</div>
+              </div>
+            );
+          })}
+        </div>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!msgText.trim()) return;
+            setBusy(true);
+            try {
+              const updated = await api(`/api/permits/${permit.id}/messages`, {
+                method: 'POST',
+                body: JSON.stringify({ body: msgText.trim(), is_internal: isManager && msgInternal }),
+              });
+              setMsgText('');
+              setMsgInternal(false);
+              onUpdated(updated);
+            } catch (err) {
+              showToast(err.message || 'Failed to send message', 'error');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div className="field" style={{ marginBottom: '.55rem' }}>
+            <textarea rows={2} required placeholder="Write a message..." value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+          </div>
+          <div className="between">
+            {isManager ? (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', cursor: 'pointer' }}>
+                <input type="checkbox" style={{ width: 'auto' }} checked={msgInternal} onChange={(e) => setMsgInternal(e.target.checked)} />
+                <span>Internal staff-only note (hidden from applicant)</span>
+              </label>
+            ) : <span />}
+            <button type="submit" className="btn sm primary" disabled={busy}>Send Message</button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

@@ -60,6 +60,112 @@ class PermitWatchersIn(BaseModel):
     user_ids: list[int] = []
 
 
+class SendForReviewIn(BaseModel):
+    user_id: int
+    message: str = ""
+    step_name: str = ""
+    step_id: int | None = None
+
+
+_STAFF_ROLE_LABELS = {
+    "admin": "Admin",
+    "admin_staff": "Admin Staff",
+    "non_admin_staff": "Staff",
+    "council_member": "Council Member",
+}
+
+
+@router.post("/{permit_id}/send-for-review")
+def send_permit_for_review(
+    permit_id: int,
+    body: SendForReviewIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    """Route a permit to a staff member for review, log an internal message, and email a direct link."""
+    msg = body.message.strip()
+    target_email = ""
+    target_username = ""
+    dept_label = ""
+    pnum = ""
+    addr = ""
+    with pool.connection() as conn, conn.transaction():
+        permit = _get_permit_or_404(conn, permit_id)
+        target = conn.execute(
+            "SELECT id, username, role, title, email FROM users WHERE id = %s AND is_active = TRUE",
+            (body.user_id,),
+        ).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="Target staff user not found")
+        _, target_username, target_role, target_title, target_email = target
+        target_title = (target_title or "").strip()
+        target_email = (target_email or "").strip()
+        dept_label = target_title or _STAFF_ROLE_LABELS.get(target_role, target_role)
+        step_name = body.step_name.strip() or f"{dept_label} Review"
+
+        if body.step_id is not None:
+            step_row = conn.execute(
+                "UPDATE permit_workflow_steps SET "
+                "department = %s, assigned_to = %s, status = 'in_progress', "
+                "notes = CASE WHEN %s <> '' THEN %s ELSE notes END, completed_at = NULL "
+                "WHERE id = %s AND permit_id = %s RETURNING id",
+                (dept_label, target_username, msg, msg, body.step_id, permit_id),
+            ).fetchone()
+            if not step_row:
+                raise HTTPException(status_code=404, detail="Workflow step not found")
+        else:
+            conn.execute(
+                "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status, notes) "
+                "VALUES (%s, %s, %s, %s, 'in_progress', %s)",
+                (permit_id, step_name, dept_label, target_username, msg),
+            )
+
+        if permit["status"] == "submitted":
+            conn.execute(
+                "UPDATE permits SET assigned_to = %s, status = 'under_review', updated_at = now() WHERE id = %s",
+                (target_username, permit_id),
+            )
+        else:
+            conn.execute(
+                "UPDATE permits SET assigned_to = %s, updated_at = now() WHERE id = %s",
+                (target_username, permit_id),
+            )
+
+        msg_body = f"[Sent for review to {dept_label} ({target_username})]"
+        if msg:
+            msg_body = f"{msg_body}\n{msg}"
+        conn.execute(
+            "INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "
+            "VALUES (%s, %s, %s, TRUE, %s)",
+            (permit_id, user["username"], user["role"], msg_body),
+        )
+        act_note = f"To {dept_label} ({target_username})" + (f": {msg[:100]}" if msg else "")
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Sent for Review', %s, %s)",
+            (permit_id, user["username"], act_note),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+        pnum = updated.get("permit_number") or f"#{permit_id}"
+        addr = updated.get("property_address") or ""
+
+    if target_email:
+        header = f"Permit {pnum} ({addr})" if addr else f"Permit {pnum}"
+        lines = [
+            f"{user['username']} sent {header} to you ({dept_label}) for review.",
+        ]
+        if msg:
+            lines.append(f"\nMessage:\n{msg}")
+        send_direct_email(
+            [target_email],
+            f"[DocketHall] Permit {pnum} — Review Requested",
+            "\n".join(lines),
+            link_path=f"/app#permits-review/{permit_id}",
+            request=request,
+        )
+    return updated
+
+
 @router.put("/{permit_id}/watchers")
 def update_permit_watchers(
     permit_id: int,

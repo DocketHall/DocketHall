@@ -365,3 +365,70 @@ def test_permit_configurable_workflow_and_revision_loop(admin_client, applicant_
     assert p3["workflow_steps"][1]["status"] == "in_progress"
 
 
+def test_user_title_and_send_permit_for_review(admin_client, applicant_client, monkeypatch):
+    """Creating a staff user with a title and sending a permit for review logs message, workflow step, and emails link."""
+    sent_emails = []
+    monkeypatch.setattr(
+        "app.permits.workflow_and_inspections.send_direct_email",
+        lambda to, subject, body, link_path="", request=None: sent_emails.append(
+            {"to": to, "subject": subject, "body": body, "link_path": link_path}
+        ),
+    )
+
+    u_res = admin_client.post(
+        "/api/users",
+        json={
+            "username": "eng_rev_test",
+            "role": "non_admin_staff",
+            "email": "eng_rev_test@city.gov",
+            "title": "City Engineer",
+        },
+    )
+    assert u_res.status_code == 201, u_res.text
+    eng_user = u_res.json()
+    assert eng_user["title"] == "City Engineer"
+
+    staff_res = admin_client.get("/api/permits/staff-users")
+    assert staff_res.status_code == 200, staff_res.text
+    assert any(u["username"] == "eng_rev_test" and u["title"] == "City Engineer" for u in staff_res.json())
+
+    cat = admin_client.get("/api/permits/catalog").json()
+    ptype_id = cat["types"][0]["id"]
+    puse_id = next(u["id"] for u in cat["uses"] if u["permit_type_id"] == ptype_id)
+    sub = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Sam Builder",
+            "applicant_email": "sam@example.com",
+            "property_address": "123 Oak Ave",
+            "accepted_terms": True,
+        },
+    )
+    assert sub.status_code == 201, sub.text
+    pid = sub.json()["id"]
+
+    send_res = admin_client.post(
+        f"/api/permits/{pid}/send-for-review",
+        json={"user_id": eng_user["id"], "message": "Please check driveway setback."},
+    )
+    assert send_res.status_code == 200, send_res.text
+    updated = send_res.json()
+    assert updated["status"] == "under_review"
+    assert updated["assigned_to"] == "eng_rev_test"
+    assert any(
+        w["status"] == "in_progress" and w["department"] == "City Engineer" and w["assigned_to"] == "eng_rev_test"
+        for w in updated["workflow_steps"]
+    )
+    assert any(
+        m["is_internal"] and "City Engineer (eng_rev_test)" in m["body"] and "Please check driveway setback." in m["body"]
+        for m in updated["messages"]
+    )
+    assert any(
+        e["to"] == ["eng_rev_test@city.gov"] and f"/app#permits-review/{pid}" in e["link_path"] and "Please check driveway setback." in e["body"]
+        for e in sent_emails
+    )
+
+
+

@@ -22,8 +22,9 @@ import { useUrlItemId } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
+import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 
-export default function PermitsReviewPage({ onNavigate, initialId = null }) {
+export default function PermitsReviewPage({ me = null, onNavigate, initialId = null }) {
   const [permits, setPermits] = useState([]);
   const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -80,6 +81,14 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
         if (!p.statutory_clock?.started) return false;
       } else if (statusFilter === 'annual_license') {
         if (p.permit_kind !== 'annual_license') return false;
+      } else if (statusFilter === 'waiting_on_me') {
+        const uname = me?.username || '';
+        const tags = outstandingReviewTags(p);
+        const matchesStep = uname && tags.some((t) => t.assignedTo === uname);
+        const matchesAssigned = uname && p.assigned_to === uname && !['approved', 'issued', 'denied', 'closed'].includes(p.status);
+        if (!matchesStep && !matchesAssigned) return false;
+      } else if (statusFilter === 'outstanding_review') {
+        if (outstandingReviewTags(p).length === 0) return false;
       } else if (statusFilter !== 'all' && p.status !== statusFilter) {
         return false;
       }
@@ -89,7 +98,7 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
       }
       return true;
     });
-  }, [permits, statusFilter, search]);
+  }, [permits, statusFilter, search, me]);
   const pg = usePagination(filtered, 25);
 
   const feeTotals = useMemo(() => {
@@ -294,6 +303,8 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
             <label htmlFor="perm-rev-status">Status</label>
             <select id="perm-rev-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">All ({permits.length})</option>
+              {me?.username && <option value="waiting_on_me">Waiting on Me</option>}
+              <option value="outstanding_review">Has Outstanding Review</option>
               <option value="statutory_clock">Planning / Statutory Clocks</option>
               <option value="expiring">Expiring Soon / Expired</option>
               <option value="annual_license">Annual Licenses Only</option>
@@ -354,6 +365,13 @@ export default function PermitsReviewPage({ onNavigate, initialId = null }) {
                   </td>
                   <td>
                     <span className={permitStatusBadge(p.status)}>{p.status.replace('_', ' ')}</span>
+                    {outstandingReviewTags(p).map((t) => (
+                      <div key={t.id} style={{ marginTop: 4 }}>
+                        <span className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }} title={t.stepName}>
+                          {t.label}
+                        </span>
+                      </div>
+                    ))}
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'

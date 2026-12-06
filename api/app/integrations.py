@@ -685,11 +685,11 @@ def list_notification_users(
     """Return active users that have an email address configured for notification routing."""
     with pool.connection() as conn:
         rows = conn.execute(
-            "SELECT id, username, role, email FROM users "
+            "SELECT id, username, role, email, title FROM users "
             "WHERE is_active = TRUE AND email <> '' ORDER BY username"
         ).fetchall()
     return [
-        {"id": r[0], "username": r[1], "role": r[2], "email": r[3]}
+        {"id": r[0], "username": r[1], "role": r[2], "email": r[3], "title": r[4] or ""}
         for r in rows
     ]
 
