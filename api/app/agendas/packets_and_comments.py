@@ -15,9 +15,12 @@
 
 """Staff agenda management and supporting document object storage."""
 """Agendas sub-router module."""
+import hashlib
 import io
+import json
 import logging
 import os
+import threading
 import uuid
 from typing import Literal
 
@@ -32,7 +35,7 @@ from ..auth import current_user, has_permission
 from ..db import pool
 from ..pdf_check import check_pdf_compliance
 from ..registry import require_public_card_enabled
-from ..tenancy import tenant_object_key
+from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
     _SAFE_NAME_RE,
@@ -53,64 +56,201 @@ logger = logging.getLogger(__name__)
 
 
 
-def _build_packet_response(agenda: dict, prefs: dict, agenda_id: int, summary: bool, download: bool) -> Response:
-    def fetch_doc(object_key: str) -> bytes:
-        obj = _storage().get_object(_bucket(), object_key)
-        try:
-            return obj.read()
-        finally:
-            obj.close()
-            obj.release_conn()
+def _fetch_storage_bytes(object_key: str) -> bytes:
+    obj = _storage().get_object(_bucket(), object_key)
+    try:
+        return obj.read()
+    finally:
+        obj.close()
+        obj.release_conn()
 
+
+def _is_finalized_agenda(agenda: dict) -> bool:
+    return bool(agenda.get("finalized_at") or str(agenda.get("status") or "").lower().startswith("finalized"))
+
+
+def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
+    payload = {
+        "kind": kind,
+        "id": agenda.get("id"),
+        "title": agenda.get("title"),
+        "body": agenda.get("body"),
+        "meeting_date": agenda.get("meeting_date"),
+        "meeting_time": agenda.get("meeting_time"),
+        "status": agenda.get("status"),
+        "finalized_at": agenda.get("finalized_at"),
+        "minutes_status": agenda.get("minutes_status"),
+        "minutes_attendance": agenda.get("minutes_attendance"),
+        "minutes_notes": agenda.get("minutes_notes"),
+        "items": [
+            {
+                "id": it.get("id"),
+                "position": it.get("position"),
+                "section": it.get("section"),
+                "title": it.get("title"),
+                "description": it.get("description"),
+                "presenter": it.get("presenter"),
+                "recommended_motion": it.get("recommended_motion"),
+                "fiscal_impact": it.get("fiscal_impact"),
+                "motion_text": it.get("motion_text"),
+                "moved_by": it.get("moved_by"),
+                "seconded_by": it.get("seconded_by"),
+                "vote_tally": it.get("vote_tally"),
+                "action_taken": it.get("action_taken"),
+                "discussion_notes": it.get("discussion_notes"),
+                "revision_status": it.get("revision_status"),
+                "documents": [
+                    {
+                        "id": d.get("id"),
+                        "position": d.get("position"),
+                        "title": d.get("title"),
+                        "doc_type": d.get("doc_type"),
+                        "sha256": d.get("sha256"),
+                        "object_key": d.get("object_key"),
+                    }
+                    for d in (it.get("documents") or [])
+                ],
+            }
+            for it in (agenda.get("items") or [])
+        ],
+        "prefs": prefs,
+    }
+    fp = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:24]
+    return tenant_object_key(f"agendas/{agenda.get('id')}/pdf_cache/{kind}_{fp}.pdf")
+
+
+def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool) -> bytes:
     uploaded_key = (agenda.get("uploaded_packet_key") or "").strip()
     if not summary and uploaded_key:
-        pdf_bytes = fetch_doc(uploaded_key)
-    else:
-        pdf_bytes = build_agenda_packet_pdf(
-            agenda,
-            fetch_doc,
-            include_item_cover_sheets=prefs["include_item_cover_sheets"],
-            include_page_numbers=prefs["include_page_numbers"],
-            preferences=prefs,
-            summary_only=summary,
-        )
+        return _fetch_storage_bytes(uploaded_key)
+
+    finalized = _is_finalized_agenda(agenda)
+    cache_key = _agenda_pdf_cache_key(agenda, prefs, "summary" if summary else "packet") if finalized else ""
+    if cache_key:
+        try:
+            return _fetch_storage_bytes(cache_key)
+        except Exception:
+            pass
+
+    pdf_bytes = build_agenda_packet_pdf(
+        agenda,
+        _fetch_storage_bytes,
+        include_item_cover_sheets=prefs["include_item_cover_sheets"],
+        include_page_numbers=prefs["include_page_numbers"],
+        preferences=prefs,
+        summary_only=summary,
+    )
+    if cache_key:
+        try:
+            _storage().put_object(
+                _bucket(),
+                cache_key,
+                io.BytesIO(pdf_bytes),
+                length=len(pdf_bytes),
+                content_type="application/pdf",
+            )
+        except Exception:
+            logger.debug("Failed to cache agenda PDF %s", cache_key, exc_info=True)
+    return pdf_bytes
+
+
+def _get_or_render_minutes_bytes(agenda: dict, prefs: dict) -> bytes:
+    uploaded_key = (agenda.get("uploaded_minutes_key") or "").strip()
+    if uploaded_key:
+        return _fetch_storage_bytes(uploaded_key)
+
+    finalized = _is_finalized_agenda(agenda)
+    cache_key = _agenda_pdf_cache_key(agenda, prefs, "minutes") if finalized else ""
+    if cache_key:
+        try:
+            return _fetch_storage_bytes(cache_key)
+        except Exception:
+            pass
+
+    pdf_bytes = build_minutes_pdf(
+        agenda,
+        _fetch_storage_bytes,
+        include_page_numbers=prefs["include_page_numbers"],
+        preferences=prefs,
+        watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
+    )
+    if cache_key:
+        try:
+            _storage().put_object(
+                _bucket(),
+                cache_key,
+                io.BytesIO(pdf_bytes),
+                length=len(pdf_bytes),
+                content_type="application/pdf",
+            )
+        except Exception:
+            logger.debug("Failed to cache minutes PDF %s", cache_key, exc_info=True)
+    return pdf_bytes
+
+
+def prewarm_finalized_agenda_pdfs(agenda_id: int) -> None:
+    """Pre-render and cache summary, full packet, and minutes PDFs for a finalized agenda."""
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda or not _is_finalized_agenda(agenda):
+            return
+        prefs = _load_preferences(conn)
+    _get_or_render_packet_bytes(agenda, prefs, summary=True)
+    _get_or_render_packet_bytes(agenda, prefs, summary=False)
+    _get_or_render_minutes_bytes(agenda, prefs)
+
+
+def prewarm_finalized_agenda_pdfs_async(agenda_id: int) -> None:
+    """Fire-and-forget background pre-generation of finalized agenda & packet PDFs."""
+    if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+        return
+    tenant_slug = get_current_tenant_slug()
+    tenant_schema = get_current_tenant_schema()
+
+    def _run() -> None:
+        try:
+            with tenant_context(tenant_slug, tenant_schema):
+                prewarm_finalized_agenda_pdfs(agenda_id)
+        except Exception:
+            logger.debug("Background PDF prewarm failed for agenda %s", agenda_id, exc_info=True)
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
+def _build_packet_response(
+    agenda: dict,
+    prefs: dict,
+    agenda_id: int,
+    summary: bool,
+    download: bool,
+    *,
+    public_cache: bool = False,
+) -> Response:
+    pdf_bytes = _get_or_render_packet_bytes(agenda, prefs, summary=summary)
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     suffix = "_agenda_only" if summary else "_packet"
     disp = "attachment" if download else "inline"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'{disp}; filename="{safe_title}{suffix}.pdf"'},
-    )
+    headers = {"Content-Disposition": f'{disp}; filename="{safe_title}{suffix}.pdf"'}
+    if public_cache:
+        headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 
-def _build_minutes_response(agenda: dict, prefs: dict, agenda_id: int, download: bool) -> Response:
-    def fetch_doc(object_key: str) -> bytes:
-        obj = _storage().get_object(_bucket(), object_key)
-        try:
-            return obj.read()
-        finally:
-            obj.close()
-            obj.release_conn()
-
-    uploaded_key = (agenda.get("uploaded_minutes_key") or "").strip()
-    if uploaded_key:
-        pdf_bytes = fetch_doc(uploaded_key)
-    else:
-        pdf_bytes = build_minutes_pdf(
-            agenda,
-            fetch_doc,
-            include_page_numbers=prefs["include_page_numbers"],
-            preferences=prefs,
-            watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
-        )
+def _build_minutes_response(
+    agenda: dict,
+    prefs: dict,
+    agenda_id: int,
+    download: bool,
+    *,
+    public_cache: bool = False,
+) -> Response:
+    pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     disp = "attachment" if download else "inline"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'{disp}; filename="{safe_title}_minutes.pdf"'},
-    )
+    headers = {"Content-Disposition": f'{disp}; filename="{safe_title}_minutes.pdf"'}
+    if public_cache:
+        headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 
 _STANDALONE_PDF_KINDS = {
@@ -289,7 +429,7 @@ def generate_public_agenda_pdf(
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         prefs = _load_preferences(conn)
-    return _build_packet_response(agenda, prefs, agenda_id, summary, download)
+    return _build_packet_response(agenda, prefs, agenda_id, summary, download, public_cache=True)
 
 
 @router.get("/public/{agenda_id}/minutes.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
@@ -304,7 +444,7 @@ def generate_public_minutes_pdf(
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         prefs = _load_preferences(conn)
-    return _build_minutes_response(agenda, prefs, agenda_id, download)
+    return _build_minutes_response(agenda, prefs, agenda_id, download, public_cache=True)
 
 
 @router.get("/{agenda_id}/packet.pdf")

@@ -369,3 +369,70 @@ def test_agenda_pdf_preserves_item_description_line_breaks(admin_client):
     assert "First paragraph line.\n" in full_text
     assert "Second paragraph line." in full_text
     assert "First paragraph line. Second paragraph line." not in full_text
+
+
+def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client, monkeypatch):
+    import fitz
+    from app.agendas import packets_and_comments
+
+    ag = admin_client.post(
+        "/api/agendas",
+        json={"title": "Cached Packet Meeting", "body": "City Council", "meeting_date": "2026-12-23"},
+    )
+    assert ag.status_code == 201, ag.text
+    aid = ag.json()["id"]
+
+    it = admin_client.post(
+        f"/api/agendas/{aid}/items",
+        json={"title": "Original Cached Item", "section": "New Business"},
+    )
+    assert it.status_code == 201, it.text
+    item_id = it.json()["items"][-1]["id"]
+
+    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    assert fin.status_code == 200, fin.text
+
+    # Pre-generate & cache summary, full packet, and minutes PDFs
+    packets_and_comments.prewarm_finalized_agenda_pdfs(aid)
+
+    # Subsequent public requests must be served from storage cache without re-rendering
+    def _fail_if_rendered(*_a, **_kw):
+        raise AssertionError("Expected cached PDF hit, but PDF renderer was invoked")
+
+    monkeypatch.setattr(packets_and_comments, "build_agenda_packet_pdf", _fail_if_rendered)
+    monkeypatch.setattr(packets_and_comments, "build_minutes_pdf", _fail_if_rendered)
+
+    for url in (
+        f"/api/agendas/public/{aid}/packet.pdf",
+        f"/api/agendas/public/{aid}/packet.pdf?summary=1",
+        f"/api/agendas/public/{aid}/minutes.pdf",
+    ):
+        r = anon_client.get(url)
+        assert r.status_code == 200, url
+        assert r.content[:4] == b"%PDF"
+        assert "public, max-age=60" in (r.headers.get("cache-control") or "")
+
+    # Updating an item must invalidate the fingerprint and re-render with the new title
+    monkeypatch.undo()
+    upd = admin_client.patch(
+        f"/api/agendas/{aid}/items/{item_id}",
+        json={"title": "Updated Cached Item"},
+    )
+    assert upd.status_code == 200, upd.text
+
+    r2 = anon_client.get(f"/api/agendas/public/{aid}/packet.pdf?summary=1")
+    assert r2.status_code == 200
+    doc = fitz.open(stream=r2.content, filetype="pdf")
+    try:
+        txt = "\n".join(p.get_text("text") for p in doc)
+    finally:
+        doc.close()
+    assert "Updated Cached Item" in txt
+
+    # Cached agenda PDFs must NOT be included in backup archives
+    import io
+    import zipfile
+    exp = admin_client.get("/api/backup/export")
+    assert exp.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(exp.content), "r") as zf:
+        assert not any("pdf_cache" in name for name in zf.namelist())
