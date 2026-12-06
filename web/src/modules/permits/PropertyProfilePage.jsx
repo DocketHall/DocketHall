@@ -131,6 +131,8 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [loading, setLoading] = useState(false);
   const [editingParcel, setEditingParcel] = useState(null);
   const [savingParcel, setSavingParcel] = useState(false);
+  const [showSavedList, setShowSavedList] = useState(false);
+  const [parcelFilter, setParcelFilter] = useState('');
   const showToast = useToast();
 
   async function saveParcel(e) {
@@ -546,25 +548,77 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           </button>
         </form>
 
-        {parcels.length > 0 && (
-          <div style={{ marginTop: '.75rem', display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="muted" style={{ fontSize: '.82rem' }}>Saved Parcels:</span>
-            {parcels.slice(0, 10).map((pr) => (
-              <button
-                key={pr.id}
-                type="button"
-                className="btn sm"
-                onClick={() => {
-                  setParcelId(pr.parcel_id || '');
-                  setAddress(pr.address || '');
-                  loadProfile(pr.parcel_id || '', pr.address || '');
-                }}
-              >
-                {pr.parcel_id} {pr.address ? `— ${pr.address}` : ''}
-              </button>
-            ))}
-          </div>
-        )}
+        {(mapParcels.length > 0 || parcels.length > 0) && (() => {
+          const allParcels = mapParcels.length > 0 ? mapParcels : parcels;
+          const q = (parcelFilter || parcelId || address).trim().toLowerCase();
+          const filtered = q
+            ? allParcels.filter((pr) => (
+              (pr.parcel_id || '').toLowerCase().includes(q)
+              || (pr.address || '').toLowerCase().includes(q)
+              || (pr.owner_name || '').toLowerCase().includes(q)
+            ))
+            : allParcels;
+          const showTable = showSavedList || Boolean(parcelFilter.trim());
+          return (
+            <div style={{ marginTop: '.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '.65rem' }}>
+              <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => setShowSavedList((v) => !v)}
+                  >
+                    {showTable ? '▾ Hide Saved Parcels' : `▸ Browse Saved Parcels (${allParcels.length})`}
+                  </button>
+                  <input
+                    aria-label="Filter saved parcels"
+                    placeholder="Quick filter by address, PIN, or owner…"
+                    value={parcelFilter}
+                    onChange={(e) => setParcelFilter(e.target.value)}
+                    style={{ fontSize: '.82rem', padding: '.28rem .55rem', minWidth: 230, width: 'auto' }}
+                  />
+                </div>
+                {showTable && (
+                  <span className="muted" style={{ fontSize: '.8rem' }}>
+                    {filtered.length} matching{filtered.length > 50 ? ' (showing first 50)' : ''}
+                  </span>
+                )}
+              </div>
+              {showTable && (
+                <div style={{ marginTop: '.55rem', maxHeight: 240, overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                  {filtered.length === 0 ? (
+                    <div className="muted" style={{ padding: '.6rem .75rem', fontSize: '.85rem' }}>
+                      No saved parcels match &ldquo;{q}&rdquo;.
+                    </div>
+                  ) : (
+                    <table style={{ margin: 0 }}>
+                      <thead>
+                        <tr><th>Address</th><th>Parcel ID</th><th>Owner</th></tr>
+                      </thead>
+                      <tbody>
+                        {filtered.slice(0, 50).map((pr) => (
+                          <tr
+                            key={pr.id}
+                            onClick={() => {
+                              setParcelId(pr.parcel_id || '');
+                              setAddress(pr.address || '');
+                              loadProfile(pr.parcel_id || '', pr.address || '');
+                            }}
+                            style={{ cursor: 'pointer' }}
+                          >
+                            <td><strong>{pr.address || '—'}</strong></td>
+                            <td><code>{pr.parcel_id}</code></td>
+                            <td className="muted">{pr.owner_name || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {editingParcel && (
