@@ -119,6 +119,103 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   };
 
   const compliantCount = items.filter((i) => i.compliant).length;
+  const editingContractor = editId ? items.find((i) => i.id === editId) : null;
+
+  const renderContractorDocs = (c, inputPrefix) => (
+    <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+      {(c.documents || []).map((d) => (
+        <div
+          key={d.id}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '.3rem',
+            flexWrap: 'wrap',
+            opacity: d.is_superseded ? 0.6 : 1,
+          }}
+        >
+          <span className="badge text">{d.doc_category || 'Certificate of Insurance'}</span>
+          <span className="badge draft">v{d.revision_round || 1}</span>
+          {d.is_superseded && <span className="badge disabled">Superseded</span>}
+          <a
+            href={`/api/permits/contractors/${c.id}/documents/${d.id}/download`}
+            target="_blank"
+            rel="noreferrer"
+            style={{ textDecoration: d.is_superseded ? 'line-through' : 'underline', fontSize: '.78rem' }}
+          >
+            {d.filename || d.title || 'Document'}
+          </a>
+          <button
+            type="button"
+            className="btn sm"
+            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
+            onClick={async () => {
+              await api(`/api/permits/contractors/${c.id}/documents/${d.id}/supersede`, { method: 'PATCH' });
+              await load();
+            }}
+          >
+            {d.is_superseded ? 'Restore' : 'Supersede'}
+          </button>
+          <button
+            type="button"
+            className="btn sm danger"
+            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
+            onClick={async () => {
+              await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
+              showToast('Document removed', 'ok');
+              await load();
+            }}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexWrap: 'wrap' }}>
+        <select
+          aria-label={`Document category for ${c.business_name}`}
+          value={docCategory}
+          onChange={(e) => setDocCategory(e.target.value)}
+          style={{ width: 'auto', padding: '.1rem .35rem', fontSize: '.74rem' }}
+        >
+          <option value="Certificate of Insurance">Certificate of Insurance</option>
+          <option value="State License">State License</option>
+          <option value="Surety Bond">Surety Bond</option>
+          <option value="W-9 / Application">W-9 / Application</option>
+          <option value="Other">Other</option>
+        </select>
+        <input
+          id={`${inputPrefix}-${c.id}`}
+          type="file"
+          hidden
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('file', file);
+            fd.append('doc_category', docCategory);
+            fd.append('supersede_existing', 'true');
+            try {
+              await api(`/api/permits/contractors/${c.id}/documents`, { method: 'POST', body: fd });
+              showToast(`${docCategory} uploaded`, 'ok');
+              await load();
+            } catch (err) {
+              showToast(err.message || 'Document upload failed', 'error');
+            } finally {
+              e.target.value = '';
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="btn sm"
+          style={{ padding: '.1rem .45rem', fontSize: '.74rem' }}
+          onClick={() => document.getElementById(`${inputPrefix}-${c.id}`)?.click()}
+        >
+          + Upload / Replace Doc
+        </button>
+      </div>
+    </div>
+  );
   const nonCompliantCount = items.filter((i) => !i.compliant).length;
   const expiringCount = items.filter((i) => i.expiring_soon).length;
 
@@ -255,6 +352,15 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             )}
           </div>
         </form>
+        {editingContractor && (
+          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+            <h3 style={{ margin: '0 0 .45rem', fontSize: '.95rem' }}>Attached Documents &amp; Certificates</h3>
+            {!(editingContractor.documents || []).length && (
+              <p className="muted" style={{ margin: '0 0 .4rem', fontSize: '.84rem' }}>No documents uploaded yet.</p>
+            )}
+            {renderContractorDocs(editingContractor, 'edit-contractor-doc')}
+          </div>
+        )}
       </div>
       )}
 
@@ -307,99 +413,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                   <td style={{ fontSize: '.82rem' }}>
                     <div>License Exp: {c.license_expires_at || '—'}</div>
                     <div>COI Exp: {c.insurance_expires_at || '—'} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
-                    <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
-                      {(c.documents || []).map((d) => (
-                        <div
-                          key={d.id}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '.3rem',
-                            flexWrap: 'wrap',
-                            opacity: d.is_superseded ? 0.6 : 1,
-                          }}
-                        >
-                          <span className="badge text">{d.doc_category || 'Certificate of Insurance'}</span>
-                          <span className="badge draft">v{d.revision_round || 1}</span>
-                          {d.is_superseded && <span className="badge disabled">Superseded</span>}
-                          <a
-                            href={`/api/permits/contractors/${c.id}/documents/${d.id}/download`}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ textDecoration: d.is_superseded ? 'line-through' : 'underline', fontSize: '.78rem' }}
-                          >
-                            {d.filename || d.title || 'COI'}
-                          </a>
-                          <button
-                            type="button"
-                            className="btn sm"
-                            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
-                            onClick={async () => {
-                              await api(`/api/permits/contractors/${c.id}/documents/${d.id}/supersede`, { method: 'PATCH' });
-                              await load();
-                            }}
-                          >
-                            {d.is_superseded ? 'Restore' : 'Supersede'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm danger"
-                            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
-                            onClick={async () => {
-                              await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
-                              showToast('COI document removed', 'ok');
-                              await load();
-                            }}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexWrap: 'wrap' }}>
-                        <select
-                          aria-label={`Document category for ${c.business_name}`}
-                          value={docCategory}
-                          onChange={(e) => setDocCategory(e.target.value)}
-                          style={{ width: 'auto', padding: '.1rem .35rem', fontSize: '.74rem' }}
-                        >
-                          <option value="Certificate of Insurance">Certificate of Insurance</option>
-                          <option value="State License">State License</option>
-                          <option value="Surety Bond">Surety Bond</option>
-                          <option value="W-9 / Application">W-9 / Application</option>
-                          <option value="Other">Other</option>
-                        </select>
-                        <input
-                          id={`contractor-coi-${c.id}`}
-                          type="file"
-                          hidden
-                          onChange={async (e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            const fd = new FormData();
-                            fd.append('file', file);
-                            fd.append('doc_category', docCategory);
-                            fd.append('supersede_existing', 'true');
-                            try {
-                              await api(`/api/permits/contractors/${c.id}/documents`, { method: 'POST', body: fd });
-                              showToast(`${docCategory} uploaded`, 'ok');
-                              await load();
-                            } catch (err) {
-                              showToast(err.message || 'Document upload failed', 'error');
-                            } finally {
-                              e.target.value = '';
-                            }
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="btn sm"
-                          style={{ padding: '.1rem .45rem', fontSize: '.74rem' }}
-                          onClick={() => document.getElementById(`contractor-coi-${c.id}`)?.click()}
-                        >
-                          + Upload / Replace Doc
-                        </button>
-                      </div>
-                    </div>
+                    {renderContractorDocs(c, 'contractor-coi')}
                     {c.bond_expires_at && <div>Bond Exp: {c.bond_expires_at} {c.bond_amount ? `(${c.bond_amount})` : ''}</div>}
                   </td>
                   <td>
