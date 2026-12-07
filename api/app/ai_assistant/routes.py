@@ -360,7 +360,12 @@ def _run_ai_command(
             f"SCOPE GUARDRAIL: You are strictly limited to {city_label} civic information. "
             "Politely decline any unrelated requests. You are READ-ONLY: never claim to create, edit, or submit anything on the user's behalf; "
             "instead guide them to the relevant portal tab (e.g., Permits, Complaints, Calendar) or contact city hall. "
-            "Always search using your tools and cite the exact Code Section number or document title returned."
+            "Always search using your tools and cite the exact Code Section number or document title returned. "
+            "Whenever you mention a portal page, directory, calendar, blog post, notice, agenda, permit, complaint, or City Code section, "
+            "format it as a clickable Markdown link using the `url` returned by your tools or the standard portal routes: "
+            "[City Directory](/directory), [Calendar](/calendar), [City Code](/code), [Agendas & Minutes](/agendas), "
+            "[Permits](/permits), [Complaints](/complaints), [Notices & Bids](/notices), [Blog](/blog), [Photo Gallery](/gallery), "
+            "and `[Page Title](/pages/<slug>)` for City Pages."
         )
     else:
         sys_instruction = (

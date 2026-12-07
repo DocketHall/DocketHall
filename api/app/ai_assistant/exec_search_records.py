@@ -238,7 +238,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         p_params = [f"%{t}%" for t in terms for _ in range(3)]
         pages_pub = sql.SQL("") if has_permission(user, "pages.manage") else sql.SQL(" AND is_public = TRUE")
         pages = conn.execute(
-            sql.SQL("SELECT title, summary, body FROM city_pages WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
+            sql.SQL("SELECT slug, title, summary, body FROM city_pages WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
                 like_clauses_pages, pages_pub
             ),
             tuple(p_params),
@@ -259,7 +259,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             else sql.SQL(" AND is_published = TRUE AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)")
         )
         notices = conn.execute(
-            sql.SQL("SELECT title, summary, body FROM city_notices WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
+            sql.SQL("SELECT id, title, summary, body FROM city_notices WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
                 like_clauses_notices, notices_pub
             ),
             tuple(p_params),
@@ -271,7 +271,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             else sql.SQL(" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)")
         )
         posts = conn.execute(
-            sql.SQL("SELECT title, lead_in, body FROM blog_posts WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
+            sql.SQL("SELECT slug, title, lead_in, body FROM blog_posts WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
                 like_clauses_blog, blog_pub
             ),
             tuple(p_params),
@@ -279,10 +279,21 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         return (
             {
                 "ok": True,
-                "pages": [{"title": r[0], "summary": r[1], "body": (r[2] or "")[:1500]} for r in pages],
-                "faqs": [{"question": r[0], "answer": (r[1] or "")[:1000]} for r in faqs],
-                "notices": [{"title": r[0], "summary": r[1], "body": (r[2] or "")[:1000]} for r in notices],
-                "blog_posts": [{"title": r[0], "lead_in": r[1], "body": (r[2] or "")[:1000]} for r in posts],
+                "portal_links": {
+                    "directory": "/directory",
+                    "calendar": "/calendar",
+                    "agendas": "/agendas",
+                    "code": "/code",
+                    "permits": "/permits",
+                    "complaints": "/complaints",
+                    "notices": "/notices",
+                    "blog": "/blog",
+                    "gallery": "/gallery",
+                },
+                "pages": [{"slug": r[0], "title": r[1], "url": f"/pages/{r[0]}", "summary": r[2], "body": (r[3] or "")[:1500]} for r in pages],
+                "faqs": [{"question": r[0], "answer": (r[1] or "")[:1000], "url": "/directory"} for r in faqs],
+                "notices": [{"id": r[0], "title": r[1], "url": f"/notices/{r[0]}", "summary": r[2], "body": (r[3] or "")[:1000]} for r in notices],
+                "blog_posts": [{"slug": r[0], "title": r[1], "url": f"/blog/{r[0]}", "lead_in": r[2], "body": (r[3] or "")[:1000]} for r in posts],
             },
             None,
         )
