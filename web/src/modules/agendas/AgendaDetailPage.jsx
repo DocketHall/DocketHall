@@ -238,6 +238,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
   };
 
   const activeTab = (tab === 'contents' || tab === 'live' || tab === 'minutes') ? tab : 'edit';
+  const isMeetingStage = activeTab === 'live' || activeTab === 'minutes';
   const setTab = (nextTab) => {
     const suffix = nextTab === 'edit' ? '' : `/${nextTab}`;
     onNavigate(`#agendas/${agenda.id}${suffix}`);
@@ -617,18 +618,33 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
         </div>
       )}
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${activeTab === 'edit' ? ' active' : ''}`} onClick={() => setTab('edit')}>
-          Edit Items &amp; Documents
+      <div className="tabs" role="tablist" aria-label="Agenda workflow stages">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'edit'}
+          className={`btn sm${activeTab === 'edit' ? ' active' : ''}`}
+          onClick={() => setTab('edit')}
+        >
+          1. Build &amp; Items
         </button>
-        <button type="button" className={`btn sm${activeTab === 'contents' ? ' active' : ''}`} onClick={() => setTab('contents')}>
-          Contents Page &amp; Order
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'contents'}
+          className={`btn sm${activeTab === 'contents' ? ' active' : ''}`}
+          onClick={() => setTab('contents')}
+        >
+          2. Packet &amp; Publish
         </button>
-        <button type="button" className={`btn sm${activeTab === 'live' ? ' active' : ''}`} onClick={() => setTab('live')}>
-          Live Meeting Mode
-        </button>
-        <button type="button" className={`btn sm${activeTab === 'minutes' ? ' active' : ''}`} onClick={() => setTab('minutes')}>
-          Record Minutes
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isMeetingStage}
+          className={`btn sm${isMeetingStage ? ' active' : ''}`}
+          onClick={() => setTab(activeTab === 'minutes' ? 'minutes' : 'live')}
+        >
+          3. Meeting &amp; Minutes
         </button>
       </div>
 
@@ -644,16 +660,62 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
           onRefreshAgenda={loadAll}
         />
       )}
-      {activeTab === 'contents' && <AgendaContentsTab agenda={agenda} />}
-      {activeTab === 'live' && (
-        <LiveMeetingTab
-          agenda={agenda}
-          onAgendaUpdated={(updated) => applyAgendaState(updated)}
-          onSwitchTab={(t) => setTab(t)}
-        />
+      {activeTab === 'contents' && (
+        <>
+          <div className="card" style={{ marginBottom: '1rem' }}>
+            <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+              <div>
+                <h2 style={{ margin: '0 0 .2rem' }}>Packet &amp; Publishing</h2>
+                <p className="muted" style={{ margin: 0, fontSize: '.88rem' }}>
+                  Review the packet order, verify PDF accessibility, and switch the agenda category to <strong>Finalized</strong> when ready to publish.
+                </p>
+              </div>
+              <div className="actions" style={{ flexWrap: 'wrap' }}>
+                <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF</a>
+                <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF</a>
+                <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet</a>
+                <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
+              </div>
+            </div>
+          </div>
+          <AgendaContentsTab agenda={agenda} />
+        </>
       )}
-      {activeTab === 'minutes' && (
-        <AgendaMinutesTab agenda={agenda} onAgendaUpdated={(updated) => applyAgendaState(updated)} onReload={loadAll} />
+      {isMeetingStage && (
+        <>
+          <div className="card" style={{ padding: '.65rem 1rem', marginBottom: '1rem' }}>
+            <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+              <div className="actions" role="group" aria-label="Meeting and minutes mode">
+                <button
+                  type="button"
+                  className={`btn sm${activeTab === 'live' ? ' primary' : ''}`}
+                  onClick={() => setTab('live')}
+                >
+                  Live Clerk Console
+                </button>
+                <button
+                  type="button"
+                  className={`btn sm${activeTab === 'minutes' ? ' primary' : ''}`}
+                  onClick={() => setTab('minutes')}
+                >
+                  Full Minutes &amp; PDF
+                </button>
+              </div>
+              <span className="muted" style={{ fontSize: '.84rem' }}>
+                Motions, seconds, and roll-call votes captured in Live Console save directly to the meeting minutes.
+              </span>
+            </div>
+          </div>
+          {activeTab === 'live' ? (
+            <LiveMeetingTab
+              agenda={agenda}
+              onAgendaUpdated={(updated) => applyAgendaState(updated)}
+              onSwitchTab={(t) => setTab(t)}
+            />
+          ) : (
+            <AgendaMinutesTab agenda={agenda} onAgendaUpdated={(updated) => applyAgendaState(updated)} onReload={loadAll} />
+          )}
+        </>
       )}
 
       <AgendaCommentsPanel agendaId={agenda.id} />
