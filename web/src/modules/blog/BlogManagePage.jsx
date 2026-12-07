@@ -530,7 +530,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     placeholder="Write your article using headings, bullet lists, callouts, links, or dividers..."
                     value={postForm.body}
                     onChange={(next) => setPostForm((f) => ({ ...f, body: next }))}
-                    helpText="Supports headings (H2/H3), bold, italic, bullet/numbered lists, quote callouts, links, and horizontal dividers."
+                    helpText="Supports headings (H2/H3), bold, italic, text colors, bullet/numbered lists, quote callouts, links, and horizontal dividers."
                   />
                 </div>
 

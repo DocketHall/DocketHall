@@ -836,7 +836,7 @@ function PublicHomePage() {
                 <Suspense fallback={<p className="muted">Loading editor…</p>}>
                   <RichTextEditor
                     id="home-edit-intro"
-                    label="Custom Page Text (supports headings, bold, lists, callouts, and links)"
+                    label="Custom Page Text (supports headings, bold, text colors, lists, callouts, and links)"
                     rows={7}
                     placeholder="Add custom announcements, City Hall welcome text, office hours, or helpful links..."
                     value={homeIntroDraft}

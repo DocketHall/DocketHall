@@ -15,10 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { getLinkTextWarnings } from './a11y.js';
 import RichTextContent from './RichTextContent.jsx';
+
+const TEXT_COLOR_PRESETS = [
+  { label: 'Crimson', value: '#b91c1c' },
+  { label: 'Amber', value: '#b45309' },
+  { label: 'Forest', value: '#15803d' },
+  { label: 'Teal', value: '#0f766e' },
+  { label: 'Navy', value: '#1d4ed8' },
+  { label: 'Purple', value: '#6d28d9' },
+  { label: 'Slate', value: '#334155' },
+  { label: 'Muted', value: '#64748b' },
+];
 
 export default function RichTextEditor({
   id,
@@ -42,8 +53,29 @@ export default function RichTextEditor({
   const [quickAlt, setQuickAlt] = useState('');
   const [quickBusy, setQuickBusy] = useState(false);
   const [quickErr, setQuickErr] = useState('');
+  const [colorMenuOpen, setColorMenuOpen] = useState(false);
+  const [selectedColor, setSelectedColor] = useState('#1d4ed8');
   const taRef = useRef(null);
+  const colorWrapRef = useRef(null);
   const current = String(value || '');
+
+  useEffect(() => {
+    if (!colorMenuOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (colorWrapRef.current && !colorWrapRef.current.contains(e.target)) {
+        setColorMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setColorMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [colorMenuOpen]);
 
   const applyEdit = (buildNext) => {
     const el = taRef.current;
@@ -72,6 +104,14 @@ export default function RichTextEditor({
         selEnd: start + before.length + inner.length,
       };
     });
+  };
+
+  const applyTextColor = (color) => {
+    const clean = String(color || '').trim();
+    if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(clean) && !/^[a-z]{3,20}$/i.test(clean)) return;
+    setSelectedColor(clean);
+    setColorMenuOpen(false);
+    wrapSelection(`{color:${clean}}`, '{/color}', 'colored text');
   };
 
   const prefixLine = (prefix, fallback = 'Item') => {
@@ -202,7 +242,10 @@ export default function RichTextEditor({
           <button
             type="button"
             className={`btn sm${mode === 'preview' ? ' primary' : ''}`}
-            onClick={() => setMode('preview')}
+            onClick={() => {
+              setColorMenuOpen(false);
+              setMode('preview');
+            }}
           >
             Preview
           </button>
@@ -216,6 +259,47 @@ export default function RichTextEditor({
             <button type="button" className="rte-btn" title="Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
             <button type="button" className="rte-btn" title="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
             <button type="button" className="rte-btn" title="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
+            <div ref={colorWrapRef} className="rte-color-wrap">
+              <button
+                type="button"
+                className="rte-btn"
+                title="Text Color"
+                aria-label="Text Color"
+                aria-expanded={colorMenuOpen}
+                onClick={() => setColorMenuOpen((o) => !o)}
+              >
+                <span style={{ borderBottom: `3px solid ${selectedColor}`, paddingBottom: '1px' }}>A</span>
+                {' ▾'}
+              </button>
+              {colorMenuOpen && (
+                <div className="rte-color-popover" role="dialog" aria-label="Choose text color">
+                  <div className="rte-color-swatches">
+                    {TEXT_COLOR_PRESETS.map((c) => (
+                      <button
+                        key={c.value}
+                        type="button"
+                        className="rte-color-swatch"
+                        style={{ background: c.value }}
+                        title={`${c.label} (${c.value})`}
+                        aria-label={`${c.label} (${c.value})`}
+                        onClick={() => applyTextColor(c.value)}
+                      />
+                    ))}
+                  </div>
+                  <div className="rte-color-custom">
+                    <label htmlFor={`${id}-custom-color`} style={{ fontSize: '.76rem', color: '#334e68', fontWeight: 600 }}>Custom:</label>
+                    <input
+                      id={`${id}-custom-color`}
+                      type="color"
+                      value={selectedColor}
+                      onChange={(e) => setSelectedColor(e.target.value)}
+                      style={{ width: 28, height: 24, padding: 0, border: '1px solid #cbd5e1', borderRadius: 4, cursor: 'pointer' }}
+                    />
+                    <button type="button" className="rte-btn" onClick={() => applyTextColor(selectedColor)}>Apply</button>
+                  </div>
+                </div>
+              )}
+            </div>
             <button type="button" className="rte-btn" title="Bullet List" onClick={() => prefixLine('- ', 'List item')}>• List</button>
             <button type="button" className="rte-btn" title="Numbered List" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
             <button type="button" className="rte-btn" title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
