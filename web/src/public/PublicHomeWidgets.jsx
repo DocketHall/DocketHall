@@ -21,7 +21,7 @@ import { formatDate } from '../core/api.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 
-export function GlobalSearchBar({ onSelectTab }) {
+export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -44,8 +44,8 @@ export function GlobalSearchBar({ onSelectTab }) {
   };
 
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <form onSubmit={runSearch} className="row" style={{ alignItems: 'center', gap: '.5rem' }}>
+    <div className={heroMode ? '' : 'card'} style={{ marginBottom: 0 }}>
+      <form onSubmit={runSearch} className={heroMode ? 'hero-search' : 'row'} style={heroMode ? undefined : { alignItems: 'center', gap: '.5rem' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 240, display: 'flex', alignItems: 'center' }}>
           <svg
             aria-hidden="true"
@@ -99,7 +99,16 @@ export function GlobalSearchBar({ onSelectTab }) {
       </form>
 
       {Array.isArray(results) && (
-        <div style={{ marginTop: '.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '.65rem' }}>
+        <div
+          className={heroMode ? 'card' : ''}
+          style={{
+            marginTop: '.75rem',
+            borderTop: heroMode ? undefined : '1px solid #e2e8f0',
+            paddingTop: '.65rem',
+            textAlign: 'left',
+            color: '#0f172a',
+          }}
+        >
           {results.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No matching public items found for &ldquo;{q}&rdquo;.</p>
           ) : (
