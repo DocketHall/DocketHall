@@ -60,7 +60,8 @@ export async function api(path, opts = {}) {
 export function hasPermission(user, perm) {
   if (!user) return false;
   const perms = user.permissions || [];
-  return perms.includes('*') || perms.includes(perm);
+  if (perms.includes('*')) return true;
+  return Array.isArray(perm) ? perm.some((p) => perms.includes(p)) : perms.includes(perm);
 }
 
 /**

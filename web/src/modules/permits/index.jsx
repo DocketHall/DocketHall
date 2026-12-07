@@ -41,7 +41,7 @@ const permitsModule = {
           initialUseId: p.get('use') ? Number(p.get('use')) : null,
         };
       },
-      permission: 'permits.submit',
+      permission: ['permits.submit', 'permits.manage'],
       component: PermitApplyPage,
     },
     {
@@ -50,7 +50,7 @@ const permitsModule = {
         const m = hash.match(/^my-permits\/(\d+)$/);
         return m ? { initialId: Number(m[1]) } : null;
       },
-      permission: 'permits.submit',
+      permission: ['permits.submit', 'permits.manage'],
       component: MyPermitsPage,
     },
     {

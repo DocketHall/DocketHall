@@ -53,7 +53,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
   const s = catalog.settings || {};
 
   function handleApply(typeId, useId) {
-    const target = `/app#permits-apply?type=${typeId}&use=${useId}`;
+    const target = `/app/permits-apply?type=${typeId}&use=${useId}`;
     if (me) {
       location.href = target;
     } else {

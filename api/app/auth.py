@@ -115,7 +115,7 @@ def require_not_demo_mode(action: str = "This action") -> None:
 ROLE_PRESET_PERMISSIONS: dict[str, list[str]] = {
     "admin": ["*"],
     "admin_staff": [
-        "agendas.manage", "permits.manage", "codification.manage",
+        "agendas.manage", "permits.manage", "permits.submit", "codification.manage",
         "records.manage", "records.view",
         "complaints.manage", "complaints.submit", "complaints.log",
         "calendar.manage", "notices.manage", "directory.manage",
