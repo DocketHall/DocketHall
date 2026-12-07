@@ -649,3 +649,76 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   border: 1px solid #e2e8f0;
   border-radius: 6px;
 }
+
+/* Full-bleed public portal hero banner */
+.hero-banner {
+  position: relative;
+  width: 100%;
+  min-height: 380px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background-size: cover;
+  background-position: center 40%;
+  color: #ffffff;
+}
+.hero-content {
+  max-width: 760px;
+  width: 100%;
+}
+.hero-content h1 {
+  font-size: 2.25rem;
+  font-weight: 700;
+  margin: 0 0 .5rem;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.hero-subtitle {
+  font-size: 1.05rem;
+  color: #e2e8f0;
+  margin: 0 0 1.5rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.hero-subtitle p {
+  margin: 0;
+  color: #e2e8f0;
+}
+.hero-search {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+.hero-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: #ffffff;
+  padding: .7rem 1rem .7rem 2.25rem;
+  font-size: 1rem;
+  color: #0f172a;
+  outline: none;
+  margin: 0;
+}
+.hero-search .btn.primary {
+  background: var(--cd-primary, #1e4620);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: .7rem 1.35rem;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .hero-banner {
+    min-height: 290px;
+    padding: 2rem 1rem;
+  }
+  .hero-content h1 {
+    font-size: 1.75rem;
+  }
+}

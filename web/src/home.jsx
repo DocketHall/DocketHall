@@ -471,6 +471,52 @@ function PublicHomePage() {
         )}
       </PublicHeader>
 
+      {enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && branding.has_hero_image && (
+        <section
+          className="hero-banner"
+          aria-label="City welcome banner"
+          style={{
+            backgroundImage: `linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.72)), url('/api/branding/hero')`,
+          }}
+        >
+          <div className="hero-content">
+            <h1>
+              {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
+            </h1>
+            <div className="hero-subtitle">
+              {branding.home_intro_body ? (
+                <RichTextContent text={branding.home_intro_body} />
+              ) : (
+                <p>Your hub for city services, public records, and community updates</p>
+              )}
+            </div>
+            <GlobalSearchBar heroMode onSelectTab={selectTab} />
+            {canEditHomeText && (
+              <div style={{ marginTop: '.75rem' }}>
+                <button
+                  type="button"
+                  className="btn sm"
+                  style={{ background: 'rgba(255,255,255,0.9)', color: '#0f172a' }}
+                  onClick={() => {
+                    setHomeEditErr('');
+                    setHomeHeadingDraft(branding.home_heading || '');
+                    setHomeIntroDraft(branding.home_intro_body || '');
+                    setHomeBlogEnabledDraft(branding.home_blog_enabled !== false);
+                    setHomeBlogCountDraft(Number(branding.home_blog_count) || 3);
+                    setHomeBlogStyleDraft(branding.home_blog_style === 'full' ? 'full' : 'cards');
+                    setHomeBlogPositionDraft(branding.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
+                    setHomeBlogHeadingDraft(branding.home_blog_heading || '');
+                    setHomeEditOpen(true);
+                  }}
+                >
+                  Edit Page Text
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       <main id="main-content" style={{ maxWidth: 1180, margin: '0 auto', padding: '1.25rem' }}>
         {me?.is_default_password && (
           <div
@@ -492,39 +538,41 @@ function PublicHomePage() {
           </div>
         ) : activeTab === 'overview' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div className="card">
-              <div className="between" style={{ gap: '.5rem', marginBottom: '.35rem' }}>
-                <h1 style={{ margin: 0 }}>
-                  {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
-                </h1>
-                {canEditHomeText && (
-                  <button
-                    type="button"
-                    className="btn sm"
-                    onClick={() => {
-                      setHomeEditErr('');
-                      setHomeHeadingDraft(branding.home_heading || '');
-                      setHomeIntroDraft(branding.home_intro_body || '');
-                      setHomeBlogEnabledDraft(branding.home_blog_enabled !== false);
-                      setHomeBlogCountDraft(Number(branding.home_blog_count) || 3);
-                      setHomeBlogStyleDraft(branding.home_blog_style === 'full' ? 'full' : 'cards');
-                      setHomeBlogPositionDraft(branding.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
-                      setHomeBlogHeadingDraft(branding.home_blog_heading || '');
-                      setHomeEditOpen(true);
-                    }}
-                  >
-                    Edit Page Text
-                  </button>
+            {!branding.has_hero_image && (
+              <div className="card">
+                <div className="between" style={{ gap: '.5rem', marginBottom: '.35rem' }}>
+                  <h1 style={{ margin: 0 }}>
+                    {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
+                  </h1>
+                  {canEditHomeText && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => {
+                        setHomeEditErr('');
+                        setHomeHeadingDraft(branding.home_heading || '');
+                        setHomeIntroDraft(branding.home_intro_body || '');
+                        setHomeBlogEnabledDraft(branding.home_blog_enabled !== false);
+                        setHomeBlogCountDraft(Number(branding.home_blog_count) || 3);
+                        setHomeBlogStyleDraft(branding.home_blog_style === 'full' ? 'full' : 'cards');
+                        setHomeBlogPositionDraft(branding.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
+                        setHomeBlogHeadingDraft(branding.home_blog_heading || '');
+                        setHomeEditOpen(true);
+                      }}
+                    >
+                      Edit Page Text
+                    </button>
+                  )}
+                </div>
+                {branding.home_intro_body ? (
+                  <RichTextContent text={branding.home_intro_body} />
+                ) : (
+                  <p className="muted" style={{ margin: 0 }}>
+                    Read community updates, browse city information, view meeting agendas and City Code, and access online resident services — no account required for public information.
+                  </p>
                 )}
               </div>
-              {branding.home_intro_body ? (
-                <RichTextContent text={branding.home_intro_body} />
-              ) : (
-                <p className="muted" style={{ margin: 0 }}>
-                  Read community updates, browse city information, view meeting agendas and City Code, and access online resident services — no account required for public information.
-                </p>
-              )}
-            </div>
+            )}
 
             {branding.demo_mode && (
               <div
@@ -568,7 +616,7 @@ function PublicHomePage() {
               </div>
             )}
 
-            <GlobalSearchBar onSelectTab={selectTab} />
+            {!branding.has_hero_image && <GlobalSearchBar onSelectTab={selectTab} />}
 
             {branding.home_blog_position === 'above_services' && (
               <LatestBlogPreviewCard
