@@ -308,6 +308,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const [formErr, setFormErr] = useState('');
 
   const [tab, setTab] = useUrlTab('agendas', AGENDA_LIST_TABS, 'agendas', initialTab);
+  const [stageFilter, setStageFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedBodies, setSelectedBodies] = useState([]);
   const [selectedCats, setSelectedCats] = useState([]);
@@ -381,6 +382,8 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const filteredAgendas = useMemo(() => {
     const q = search.trim().toLowerCase();
     return agendas.filter(a => {
+      if (stageFilter === 'finalized' && !isAgendaFinalized(a, categories)) return false;
+      if (stageFilter === 'in_progress' && isAgendaFinalized(a, categories)) return false;
       if (q && !(a.title || '').toLowerCase().includes(q) && !(a.body || '').toLowerCase().includes(q)) return false;
       if (selectedBodies.length && !selectedBodies.includes(a.body || '')) return false;
       if (selectedCats.length && !selectedCats.includes(a.status || '')) return false;
@@ -388,7 +391,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       if (dateTo && (!a.meeting_date || a.meeting_date > dateTo)) return false;
       return true;
     });
-  }, [agendas, search, selectedBodies, selectedCats, dateFrom, dateTo]);
+  }, [agendas, categories, stageFilter, search, selectedBodies, selectedCats, dateFrom, dateTo]);
 
   const groupedSections = useMemo(() => {
     const catNames = categories.map(c => c.name);
@@ -452,9 +455,14 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
     <section id="section-agendas">
       <div className="between" style={{ marginBottom: '.75rem' }}>
         <h1 style={{ margin: 0 }}>Manage Agendas</h1>
-        <button type="button" className="btn sm" onClick={() => setGuideOpen(true)}>
-          Clerk &amp; Council Quick Guide
-        </button>
+        <div className="actions">
+          <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
+            Boards &amp; Templates
+          </button>
+          <button type="button" className="btn sm" onClick={() => setGuideOpen(true)}>
+            Clerk &amp; Council Quick Guide
+          </button>
+        </div>
       </div>
 
       {!quickStartDismissed && (
@@ -528,9 +536,14 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       {tab === 'queue' && (
         <>
           <div className="card">
-            <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h2 style={{ margin: 0 }}>Council &amp; Staff Proposals</h2>
-              <span className="badge draft">{submissions.length} pending</span>
+            <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                <h2 style={{ margin: 0 }}>Council &amp; Staff Proposals</h2>
+                <span className="badge draft">{submissions.length} pending</span>
+              </div>
+              <button type="button" className="btn sm" onClick={() => onNavigate('#council')}>
+                + Submit Proposal
+              </button>
             </div>
             {submissions.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>No pending council or staff proposals.</p>
@@ -553,7 +566,12 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       {tab === 'create' && (
       <div className="card">
-        <h2>New Agenda</h2>
+        <div className="between" style={{ marginBottom: '.65rem' }}>
+          <h2 style={{ margin: 0 }}>New Agenda</h2>
+          <button type="button" className="link-btn" style={{ fontSize: '.86rem' }} onClick={() => onNavigate('#preferences-agenda')}>
+            Manage Boards &amp; Templates &rarr;
+          </button>
+        </div>
         <form onSubmit={handleCreate}>
           <div className="row">
             <div className="field" style={{ flex: 2, minWidth: '200px' }}>
@@ -604,6 +622,25 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       {tab === 'agendas' && (
       <div className="card">
+        <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
+          <button type="button" className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
+            All ({agendas.length})
+          </button>
+          <button
+            type="button"
+            className={`btn sm${stageFilter === 'in_progress' ? ' primary' : ''}`}
+            onClick={() => setStageFilter('in_progress')}
+          >
+            In Progress ({agendas.filter(a => !isAgendaFinalized(a, categories)).length})
+          </button>
+          <button
+            type="button"
+            className={`btn sm${stageFilter === 'finalized' ? ' primary' : ''}`}
+            onClick={() => setStageFilter('finalized')}
+          >
+            Finalized ({agendas.filter(a => isAgendaFinalized(a, categories)).length})
+          </button>
+        </div>
         <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
           <div className="field" style={{ flex: 1, minWidth: '180px' }}>
             <label htmlFor="filter-agenda-search">Search</label>
@@ -660,7 +697,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
           <button
             type="button"
             className="btn sm"
-            onClick={() => { setSearch(''); setSelectedBodies([]); setSelectedCats([]); setDateFrom(''); setDateTo(''); }}
+            onClick={() => { setStageFilter('all'); setSearch(''); setSelectedBodies([]); setSelectedCats([]); setDateFrom(''); setDateTo(''); }}
           >
             Clear Filters
           </button>
