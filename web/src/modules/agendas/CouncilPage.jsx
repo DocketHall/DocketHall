@@ -20,7 +20,7 @@ import { api, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 
-export default function CouncilPage() {
+export default function CouncilPage({ onNavigate }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [targets, setTargets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
@@ -141,11 +141,18 @@ export default function CouncilPage() {
 
   return (
     <section id="section-council">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
+      <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <h1 style={{ margin: 0 }}>Propose Agenda Item</h1>
-        <button type="button" className="btn sm" onClick={() => setGuideOpen(true)}>
-          Clerk &amp; Council Quick Guide
-        </button>
+        <div className="actions">
+          {onNavigate && (
+            <button type="button" className="btn sm" onClick={() => onNavigate('#finalized-agendas')}>
+              View Finalized Agendas &rarr;
+            </button>
+          )}
+          <button type="button" className="btn sm" onClick={() => setGuideOpen(true)}>
+            Clerk &amp; Council Quick Guide
+          </button>
+        </div>
       </div>
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
 
