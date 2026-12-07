@@ -144,7 +144,8 @@ def validate_comment_input(author_name: str, author_email: str, body: str) -> tu
 
 
 def _strip_markdown_summary(text: str, max_len: int = 500) -> str:
-    plain = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", text or "")
+    plain = re.sub(r"\{/?color(?::[^}]*)?\}", "", text or "")
+    plain = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", plain)
     plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", plain)
     plain = re.sub(r"[#>*_`]+", " ", plain)
     plain = " ".join(plain.split())
