@@ -52,6 +52,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
   const [themeColors, setThemeColors] = useState(() => ({ ...DEFAULT_THEME }));
   const [hasLogo, setHasLogo] = useState(false);
   const [logoVer, setLogoVer] = useState(() => Date.now());
+  const [hasHero, setHasHero] = useState(false);
+  const [heroVer, setHeroVer] = useState(() => Date.now());
   const [dragOver, setDragOver] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
@@ -82,6 +84,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
           theme_header_bg: b.theme_header_bg || DEFAULT_THEME.theme_header_bg,
         });
         setHasLogo(!!b.has_city_logo);
+        setHasHero(!!b.has_hero_image);
       })
       .catch(() => {});
   }, []);
@@ -114,6 +117,40 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
       setLogoVer(ver);
       setMsg({ text: 'City logo uploaded.', isError: false });
       onBrandingChange?.({ cityTitle: data.city_title ?? cityTitle, hasLogo: !!data.has_city_logo, logoVer: ver });
+    } catch (err) {
+      setMsg({ text: err.message, isError: true });
+    }
+  };
+
+  const uploadHeroFile = async (file) => {
+    if (!file) return;
+    setMsg({ text: 'Uploading hero banner...', isError: false });
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/branding/hero', {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      const ver = Date.now();
+      setHasHero(!!data.has_hero_image);
+      setHeroVer(ver);
+      setMsg({ text: 'Hero banner image uploaded.', isError: false });
+    } catch (err) {
+      setMsg({ text: err.message, isError: true });
+    }
+  };
+
+  const handleRemoveHero = async () => {
+    setMsg({ text: '', isError: false });
+    try {
+      const saved = await api('/api/branding/hero', { method: 'DELETE' });
+      setHasHero(!!saved.has_hero_image);
+      setHeroVer(Date.now());
+      setMsg({ text: 'Hero banner image removed.', isError: false });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
     }
@@ -253,6 +290,38 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     }}
                   >
                     Drag &amp; drop a city logo image (PNG, JPG, GIF, WEBP) here
+                  </div>
+                </div>
+                <div className="field" style={{ marginBottom: '1.1rem' }}>
+                  <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+                    {hasHero && (
+                      <img
+                        id="pref-hero-preview"
+                        alt="Public Portal Hero Banner"
+                        src={`/api/branding/hero?t=${heroVer}`}
+                        style={{ maxHeight: '90px', maxWidth: '280px', objectFit: 'cover', border: '1px solid #cbd2d9', borderRadius: '6px' }}
+                      />
+                    )}
+                    <input
+                      id="pref-hero-file"
+                      type="file"
+                      accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+                      style={{ width: 'auto' }}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        await uploadHeroFile(f);
+                        e.target.value = '';
+                      }}
+                    />
+                    {hasHero && (
+                      <button type="button" id="pref-hero-remove" className="btn sm danger" onClick={handleRemoveHero}>
+                        Remove Banner
+                      </button>
+                    )}
+                  </div>
+                  <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>
+                    Recommended: wide landscape image (1600×500px or larger, WebP/JPEG/PNG, up to 10 MB).
                   </div>
                 </div>
 
