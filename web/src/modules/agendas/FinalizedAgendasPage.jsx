@@ -15,12 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatTime12h } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 
-export default function FinalizedAgendasPage() {
+export default function FinalizedAgendasPage({ onNavigate }) {
   const [agendas, setAgendas] = useState([]);
+  const [search, setSearch] = useState('');
+  const [bodyFilter, setBodyFilter] = useState('');
   const showToast = useToast();
 
   const loadData = useCallback(async () => {
@@ -38,22 +40,62 @@ export default function FinalizedAgendasPage() {
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadData]);
 
+  const bodies = useMemo(() => {
+    const s = new Set();
+    for (const a of agendas) if (a.body) s.add(a.body);
+    return Array.from(s);
+  }, [agendas]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return agendas.filter(a => {
+      if (bodyFilter && (a.body || '') !== bodyFilter) return false;
+      if (q && !(a.title || '').toLowerCase().includes(q) && !(a.body || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [agendas, search, bodyFilter]);
+
   return (
     <section id="section-finalized-agendas">
-      <h1>Finalized Agendas</h1>
+      <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <h1 style={{ margin: 0 }}>Finalized Agendas</h1>
+        {onNavigate && (
+          <button type="button" className="btn sm primary" onClick={() => onNavigate('#council')}>
+            Propose Agenda Item &rarr;
+          </button>
+        )}
+      </div>
 
       <div className="card">
-        <p className="muted" style={{ marginTop: 0 }}>
-          View finalized meeting agendas and packets.
-        </p>
+        <div className="row" style={{ marginBottom: '.85rem', alignItems: 'flex-end' }}>
+          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <label htmlFor="finalized-search">Search</label>
+            <input
+              id="finalized-search"
+              type="search"
+              placeholder="Filter by meeting or body…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          {bodies.length > 1 && (
+            <div className="field" style={{ minWidth: 170 }}>
+              <label htmlFor="finalized-body">Governing Body</label>
+              <select id="finalized-body" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)}>
+                <option value="">All Bodies</option>
+                {bodies.map(b => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
         <table>
           <thead>
-            <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Packet</th></tr>
+            <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Packet &amp; Minutes</th></tr>
           </thead>
           <tbody>
-            {!agendas.length ? (
-              <tr><td colSpan={6} className="muted">No finalized agendas yet.</td></tr>
-            ) : agendas.map(a => (
+            {!filtered.length ? (
+              <tr><td colSpan={6} className="muted">No finalized agendas match your filter.</td></tr>
+            ) : filtered.map(a => (
               <tr key={a.id}>
                 <td>
                   {a.title}
