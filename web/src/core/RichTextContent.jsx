@@ -29,10 +29,15 @@ function isSafeImageUrl(raw) {
   return /^(https?:\/\/|\/)/i.test(s);
 }
 
+function isSafeColor(raw) {
+  const s = String(raw || '').trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) || /^[a-z]{3,20}$/i.test(s);
+}
+
 function renderInline(text, keyPrefix = 'in') {
   const src = String(text || '');
   const nodes = [];
-  const tokenRe = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|`([^`\n]+)`/g;
+  const tokenRe = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\{color:([#a-zA-Z0-9]+)\}([^\n]+?)\{\/color\}|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|`([^`\n]+)`/g;
   let lastIdx = 0;
   let match;
   let idx = 0;
@@ -75,12 +80,20 @@ function renderInline(text, keyPrefix = 'in') {
       } else {
         nodes.push(label);
       }
-    } else if (match[5] !== undefined) {
-      nodes.push(<strong key={key}>{match[5]}</strong>);
-    } else if (match[6] !== undefined) {
-      nodes.push(<em key={key}>{match[6]}</em>);
+    } else if (match[5] !== undefined && match[6] !== undefined) {
+      const color = match[5].trim();
+      const inner = renderInline(match[6], `${key}-c`);
+      if (isSafeColor(color)) {
+        nodes.push(<span key={key} style={{ color }}>{inner}</span>);
+      } else {
+        nodes.push(<React.Fragment key={key}>{inner}</React.Fragment>);
+      }
     } else if (match[7] !== undefined) {
-      nodes.push(<code key={key}>{match[7]}</code>);
+      nodes.push(<strong key={key}>{renderInline(match[7], `${key}-b`)}</strong>);
+    } else if (match[8] !== undefined) {
+      nodes.push(<em key={key}>{renderInline(match[8], `${key}-i`)}</em>);
+    } else if (match[9] !== undefined) {
+      nodes.push(<code key={key}>{match[9]}</code>);
     }
     lastIdx = tokenRe.lastIndex;
   }
@@ -89,6 +102,18 @@ function renderInline(text, keyPrefix = 'in') {
     nodes.push(src.slice(lastIdx));
   }
   return nodes;
+}
+
+function parseHeadingLine(trimmed) {
+  const colored = trimmed.match(/^\{color:([#a-zA-Z0-9]+)\}(#{1,3})\s*(.+?)\{\/color\}$/);
+  if (colored && (colored[2].length > 1 || /^\s/.test(trimmed.slice(colored[1].length + 8 + colored[2].length)))) {
+    return { level: colored[2].length, text: `{color:${colored[1]}}${colored[3]}{/color}` };
+  }
+  const spaced = trimmed.match(/^(#{1,3})\s+(.+)$/);
+  if (spaced) return { level: spaced[1].length, text: spaced[2] };
+  const unspaced = trimmed.match(/^(#{2,3})([^\s#].*)$/);
+  if (unspaced) return { level: unspaced[1].length, text: unspaced[2] };
+  return null;
 }
 
 function renderLinesWithBreaks(lines, keyPrefix) {
@@ -123,10 +148,10 @@ export default function RichTextContent({ text, className = '', style = {} }) {
       continue;
     }
 
-    const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    const headingMatch = parseHeadingLine(trimmed);
     if (headingMatch) {
-      const level = headingMatch[1].length;
-      const content = renderInline(headingMatch[2], `hd-${i}`);
+      const { level, text: headingText } = headingMatch;
+      const content = renderInline(headingText, `hd-${i}`);
       if (level === 1) blocks.push(<h2 key={`h-${i}`}>{content}</h2>);
       else if (level === 2) blocks.push(<h3 key={`h-${i}`}>{content}</h3>);
       else blocks.push(<h4 key={`h-${i}`}>{content}</h4>);
@@ -184,7 +209,7 @@ export default function RichTextContent({ text, className = '', style = {} }) {
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
-      !/^#{1,3}\s+/.test(lines[i].trim()) &&
+      !parseHeadingLine(lines[i].trim()) &&
       !/^[-*•]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim()) &&
       !lines[i].trim().startsWith('>') &&
