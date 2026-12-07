@@ -116,7 +116,7 @@ AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         [
             "id", "include_item_cover_sheets", "include_page_numbers", "city_title", "city_name",
             "meeting_location", "meeting_time", "other_notes", "footer_disclosures",
-            "bodies", "sections", "categories", "city_logo_key",
+            "bodies", "sections", "categories", "city_logo_key", "hero_image_key",
             "backup_reminder_days", "last_backup_at", "posting_notice_hours",
             "alert_enabled", "alert_level", "alert_title", "alert_message",
             "alert_link_url", "alert_link_label", "footer_text",

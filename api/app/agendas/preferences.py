@@ -56,6 +56,7 @@ def get_preferences_branding():
     return {
         "city_title": prefs.get("city_title", ""),
         "has_city_logo": bool(prefs.get("has_city_logo", False)),
+        "has_hero_image": bool(prefs.get("has_hero_image", False)),
         "alert_enabled": bool(prefs.get("alert_enabled", False)),
         "alert_level": prefs.get("alert_level", "danger"),
         "alert_title": prefs.get("alert_title", ""),
@@ -345,6 +346,116 @@ def delete_preferences_logo(_: dict = Depends(get_staff_user)):
         old_key = old_row[0] if old_row else ""
         conn.execute(
             "UPDATE agenda_preferences SET city_logo_key = '', updated_at = now() WHERE id = 1"
+        )
+        prefs = _load_preferences(conn)
+
+    _remove_storage_objects([old_key] if old_key else [])
+    return prefs
+
+
+_HERO_MEDIA = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "webp": "image/webp",
+}
+
+
+async def upload_preferences_hero(
+    file: UploadFile = File(...),
+    _: dict = Depends(get_staff_user),
+):
+    raw = await _read_upload_limited(file, 10 * 1024 * 1024, "10 MB")
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded hero image file is empty")
+
+    def _process_and_store_hero() -> dict:
+        try:
+            with PILImage.open(io.BytesIO(raw)) as im:
+                fmt = (im.format or "").upper()
+                im.verify()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image")
+
+        if fmt == "JPEG":
+            ext, content_type, out_bytes = "jpg", "image/jpeg", raw
+        elif fmt == "PNG":
+            ext, content_type, out_bytes = "png", "image/png", raw
+        elif fmt == "WEBP":
+            ext, content_type, out_bytes = "webp", "image/webp", raw
+        elif fmt in ("GIF", "BMP", "TIFF"):
+            with PILImage.open(io.BytesIO(raw)) as im:
+                buf = io.BytesIO()
+                im.convert("RGBA").save(buf, format="PNG")
+                out_bytes = buf.getvalue()
+            ext, content_type = "png", "image/png"
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
+
+        new_key = tenant_object_key(f"preferences/hero_banner_{uuid.uuid4().hex[:12]}.{ext}")
+        _storage().put_object(
+            _bucket(),
+            new_key,
+            io.BytesIO(out_bytes),
+            length=len(out_bytes),
+            content_type=content_type,
+        )
+
+        with pool.connection() as conn:
+            old_row = conn.execute(
+                "SELECT hero_image_key FROM agenda_preferences WHERE id = 1"
+            ).fetchone()
+            old_key = old_row[0] if old_row else ""
+            conn.execute(
+                "UPDATE agenda_preferences SET hero_image_key = %s, updated_at = now() WHERE id = 1",
+                (new_key,),
+            )
+            prefs = _load_preferences(conn)
+
+        if old_key and old_key != new_key:
+            _remove_storage_objects([old_key])
+        return prefs
+
+    return await run_in_threadpool(_process_and_store_hero)
+
+
+def get_preferences_hero():
+    with pool.connection() as conn:
+        prefs = _load_preferences(conn)
+    key = prefs.get("hero_image_key") or ""
+    if not key:
+        raise HTTPException(status_code=404, detail="No hero banner configured")
+
+    ext = key.rsplit(".", 1)[-1].lower() if "." in key else "webp"
+    media_type = _HERO_MEDIA.get(ext, "image/webp")
+    try:
+        obj = _storage().get_object(_bucket(), key)
+        try:
+            data = obj.read()
+        finally:
+            obj.close()
+            obj.release_conn()
+    except Exception:
+        raise HTTPException(status_code=404, detail="Hero banner file not found")
+
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def delete_preferences_hero(_: dict = Depends(get_staff_user)):
+    with pool.connection() as conn:
+        old_row = conn.execute(
+            "SELECT hero_image_key FROM agenda_preferences WHERE id = 1"
+        ).fetchone()
+        old_key = old_row[0] if old_row else ""
+        conn.execute(
+            "UPDATE agenda_preferences SET hero_image_key = '', updated_at = now() WHERE id = 1"
         )
         prefs = _load_preferences(conn)
 

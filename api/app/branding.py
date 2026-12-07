@@ -82,3 +82,23 @@ def delete_branding_logo(
     user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
 ):
     return agendas.delete_preferences_logo(user)
+
+
+@router.get("/hero")
+def get_branding_hero():
+    return agendas.get_preferences_hero()
+
+
+@router.post("/hero")
+async def upload_branding_hero(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
+):
+    return await agendas.upload_preferences_hero(file=file, _=user)
+
+
+@router.delete("/hero")
+def delete_branding_hero(
+    user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
+):
+    return agendas.delete_preferences_hero(user)
