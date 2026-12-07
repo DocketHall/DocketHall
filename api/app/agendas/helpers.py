@@ -351,7 +351,7 @@ def _load_preferences(conn) -> dict:
         "       theme_primary, theme_secondary, theme_tint, theme_bg, theme_surface, theme_header_bg, "
         "       directory_url, directory_label, home_heading, home_intro_body, "
         "       home_blog_enabled, home_blog_count, home_blog_style, home_blog_position, home_blog_heading, "
-        "       home_hidden_cards "
+        "       home_hidden_cards, hero_image_key "
         "FROM agenda_preferences WHERE id = 1"
     ).fetchone()
     if not row:
@@ -390,8 +390,11 @@ def _load_preferences(conn) -> dict:
             **DEFAULT_THEME_COLORS,
             "city_logo_key": "",
             "has_city_logo": False,
+            "hero_image_key": "",
+            "has_hero_image": False,
         }
     logo_key = row[8] or ""
+    hero_key = row[38] or ""
     raw_cats = row[10] if row[10] else DEFAULT_CATEGORIES
     cats = [
         {"name": str(c.get("name", "")).strip(), "warn_on_leave": bool(c.get("warn_on_leave", False))}
@@ -443,6 +446,8 @@ def _load_preferences(conn) -> dict:
         "home_hidden_cards": list(row[37]) if row[37] else [],
         "city_logo_key": logo_key,
         "has_city_logo": bool(logo_key),
+        "hero_image_key": hero_key,
+        "has_hero_image": bool(hero_key),
     }
 
 
