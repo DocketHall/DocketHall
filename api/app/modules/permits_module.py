@@ -50,7 +50,7 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "permit_type_id", "permit_use_id", "permit_type_name", "permit_use_name",
             "applicant_name", "applicant_email", "applicant_phone",
             "property_address", "building_name", "suite_name", "parcel_id", "owner_name",
-            "contractor_name", "contractor_license",
+            "contractor_id", "contractor_name", "contractor_license",
             "project_description", "estimated_value", "accepted_terms",
             "status", "fee_amount", "payment_status", "review_notes", "reviewed_by",
             "assigned_to", "permit_kind", "expires_at", "renewed_from_id",

@@ -57,4 +57,52 @@ describe('PermitApplyPage resident submission workflow', () => {
       );
     });
   });
+
+  it('allows selecting a registered contractor and submitting contractor_id', async () => {
+    const onNavigate = vi.fn();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/permits/catalog') {
+        return {
+          types: [{ id: 1, name: 'Building Permit', kind: 'construction', terms_text: 'Terms' }],
+          uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_amount: '$75.00', custom_fields: [] }],
+          settings: { terms_text: 'Terms' },
+        };
+      }
+      if (path === '/api/permits/contractors/registered') {
+        return [
+          { id: 7, license_number: 'MN-GC-999', business_name: 'Northwood Builders', coi_on_file: true, compliant: true },
+        ];
+      }
+      if (path === '/api/permits/contractors/check?contractor_id=7') {
+        return { matched: true, compliant: true, issues: [], contractor: { id: 7, business_name: 'Northwood Builders', coi_on_file: true } };
+      }
+      if (path === '/api/permits' && opts?.method === 'POST') {
+        return { id: 89, permit_number: 'PRM-2026-0089', status: 'submitted' };
+      }
+      return [];
+    });
+
+    render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} />);
+
+    const select = await screen.findByLabelText(/Select Registered Contractor/i);
+    fireEvent.change(select, { target: { value: '7' } });
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Northwood Builders')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('MN-GC-999')).toBeInTheDocument();
+    });
+
+    const checkbox = screen.getByRole('checkbox');
+    if (!checkbox.checked) fireEvent.click(checkbox);
+    fireEvent.submit(document.querySelector('form'));
+
+    await waitFor(() => {
+      const postCall = mockApi.mock.calls.find(([p, o]) => p === '/api/permits' && o?.method === 'POST');
+      expect(postCall).toBeTruthy();
+      const payload = JSON.parse(postCall[1].body);
+      expect(payload.contractor_id).toBe(7);
+      expect(payload.contractor_name).toBe('Northwood Builders');
+      expect(payload.contractor_license).toBe('MN-GC-999');
+    });
+  });
 });

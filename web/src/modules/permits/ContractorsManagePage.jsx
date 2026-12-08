@@ -61,6 +61,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [editId, setEditId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [openPermitsId, setOpenPermitsId] = useState(null);
+  const [permitsByCid, setPermitsByCid] = useState({});
   const showToast = useToast();
 
   const load = useCallback(async () => {
@@ -400,7 +402,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             </thead>
             <tbody>
               {items.map((c) => (
-                <tr key={c.id}>
+                <React.Fragment key={c.id}>
+                <tr>
                   <td>
                     <div><code>{c.license_number}</code> <strong>{c.business_name}</strong></div>
                     {(c.contact_name || c.phone || c.email) && (
@@ -430,6 +433,27 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                   </td>
                   <td>
                     <div className="actions">
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={async () => {
+                          if (openPermitsId === c.id) {
+                            setOpenPermitsId(null);
+                            return;
+                          }
+                          setOpenPermitsId(c.id);
+                          if (!permitsByCid[c.id]) {
+                            try {
+                              const rows = await api(`/api/permits/contractors/${c.id}/permits`);
+                              setPermitsByCid(prev => ({ ...prev, [c.id]: Array.isArray(rows) ? rows : [] }));
+                            } catch (err) {
+                              showToast(err.message, 'error');
+                            }
+                          }
+                        }}
+                      >
+                        {openPermitsId === c.id ? 'Hide Permits' : 'Permits'}
+                      </button>
                       <button
                         type="button"
                         className="btn sm"
@@ -471,6 +495,34 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                     </div>
                   </td>
                 </tr>
+                {openPermitsId === c.id && (
+                  <tr>
+                    <td colSpan={5} style={{ background: '#f8fafc', padding: '.6rem .85rem' }}>
+                      <strong style={{ fontSize: '.84rem', display: 'block', marginBottom: '.35rem' }}>
+                        Linked Permits for {c.business_name}
+                      </strong>
+                      {!permitsByCid[c.id] ? (
+                        <span className="muted" style={{ fontSize: '.82rem' }}>Loading permits…</span>
+                      ) : permitsByCid[c.id].length === 0 ? (
+                        <span className="muted" style={{ fontSize: '.82rem' }}>No permits linked to this contractor registration yet.</span>
+                      ) : (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem' }}>
+                          {permitsByCid[c.id].map(p => (
+                            <a
+                              key={p.id}
+                              href={`/app/permits-review/${p.id}`}
+                              className="btn sm"
+                              style={{ fontSize: '.8rem' }}
+                            >
+                              {p.permit_number} · {p.property_address || p.permit_type_name} ({p.status})
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
