@@ -40,6 +40,55 @@ const SERVICE_STYLES = {
   assistant: { color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
   work_orders_plus: { color: '#0369a1', bg: '#f0f9ff', border: '#bae6fd' },
   assets: { color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4' },
+  settings: { color: '#475569', bg: '#f1f5f9', border: '#cbd5e1' },
+  contractors: { color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4' },
+  compliance: { color: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
+  renewals: { color: '#0369a1', bg: '#f0f9ff', border: '#bae6fd' },
+  inspector: { color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+  properties: { color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4' },
+  reports: { color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+  council: { color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+  users: { color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
+  modules: { color: '#6366f1', bg: '#eef2ff', border: '#c7d2fe' },
+  integrations: { color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+  audit: { color: '#475569', bg: '#f1f5f9', border: '#cbd5e1' },
+  sla: { color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
+  pdf_a11y: { color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+  backup: { color: '#334155', bg: '#f1f5f9', border: '#cbd5e1' },
+};
+
+const SECTION_TO_ICON = {
+  'preferences-agenda': 'settings',
+  'preferences-calendar': 'settings',
+  'preferences-permits': 'settings',
+  'preferences-complaints': 'settings',
+  'preferences-general': 'settings',
+  'finalized-agendas': 'agendas',
+  council: 'council',
+  'complaints-manage': 'complaints',
+  'complaints-file': 'complaints',
+  'my-complaints': 'complaints',
+  'complaints-log': 'complaints',
+  'complaints-manage/work_orders': 'work_orders_plus',
+  'complaints-manage/assets': 'assets',
+  'calendar-manage': 'calendar',
+  'blog-manage': 'blog',
+  'notices-manage': 'notices',
+  'directory-manage': 'directory',
+  'pages-manage': 'pages',
+  'forms-manage': 'forms',
+  'permits-review': 'permits',
+  'permits-apply': 'permits',
+  'my-permits': 'permits',
+  'field-inspector': 'inspector',
+  properties: 'properties',
+  'permits-reports': 'reports',
+  'compliance-programs': 'compliance',
+  renewals: 'renewals',
+  contractors: 'contractors',
+  'sla-rules': 'sla',
+  'pdf-accessibility': 'pdf_a11y',
+  'preferences-backup': 'backup',
 };
 
 function renderGlyph(id, size) {
@@ -226,15 +275,124 @@ function renderGlyph(id, size) {
           <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
         </svg>
       );
+    case 'settings':
+      return (
+        <svg {...props}>
+          <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+        </svg>
+      );
+    case 'contractors':
+      return (
+        <svg {...props}>
+          <rect x="2" y="7" width="20" height="14" rx="2" />
+          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+        </svg>
+      );
+    case 'compliance':
+      return (
+        <svg {...props}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      );
+    case 'renewals':
+      return (
+        <svg {...props}>
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+      );
+    case 'inspector':
+      return (
+        <svg {...props}>
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+      );
+    case 'properties':
+      return (
+        <svg {...props}>
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </svg>
+      );
+    case 'reports':
+      return (
+        <svg {...props}>
+          <path d="M3 3v18h18" />
+          <path d="M18 17V9M13 17V5M8 17v-3" />
+        </svg>
+      );
+    case 'council':
+      return (
+        <svg {...props}>
+          <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      );
+    case 'users':
+      return (
+        <svg {...props}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case 'modules':
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+        </svg>
+      );
+    case 'integrations':
+      return (
+        <svg {...props}>
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+      );
+    case 'audit':
+      return (
+        <svg {...props}>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6M8 13h8M8 17h5" />
+        </svg>
+      );
+    case 'sla':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      );
+    case 'pdf_a11y':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="10" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      );
+    case 'backup':
+      return (
+        <svg {...props}>
+          <ellipse cx="12" cy="5" rx="9" ry="3" />
+          <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+          <path d="M3 12a9 3 0 0 0 18 0" />
+        </svg>
+      );
     default:
       return null;
   }
 }
 
 export default function ServiceIcon({ id, size = 20, badge = false }) {
-  const theme = SERVICE_STYLES[id];
+  const resolvedId = SECTION_TO_ICON[id] || id;
+  const theme = SERVICE_STYLES[resolvedId];
   if (!theme) return null;
-  const glyph = renderGlyph(id, size);
+  const glyph = renderGlyph(resolvedId, size);
   if (!badge) {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', color: theme.color, flexShrink: 0 }}>
