@@ -1,0 +1,379 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+
+const ASSET_CATEGORIES = [
+  'Streets & Sidewalks',
+  'Water & Hydrants',
+  'Stormwater & Culverts',
+  'Streetlights & Signals',
+  'Parks & Facilities',
+  'Fleet & Equipment',
+];
+
+const EMPTY_ASSET = {
+  asset_tag: '',
+  name: '',
+  category: 'Streets & Sidewalks',
+  location: '',
+  status: 'operational',
+  condition: 'good',
+  manufacturer: '',
+  model_serial: '',
+  installed_date: '',
+  warranty_expires: '',
+  maintenance_interval_days: 0,
+  last_maintained_at: '',
+  notes: '',
+};
+
+export default function AssetsManageTab({ onWorkOrderCreated }) {
+  const showToast = useToast();
+  const [summary, setSummary] = useState(null);
+  const [assets, setAssets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [catFilter, setCatFilter] = useState('');
+  const [dueOnly, setDueOnly] = useState(false);
+
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_ASSET);
+  const [saving, setSaving] = useState(false);
+  const [generatingPm, setGeneratingPm] = useState(false);
+
+  const loadAssets = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (catFilter) qs.set('category', catFilter);
+      if (dueOnly) qs.set('due_only', 'true');
+      const res = await api(`/api/complaints/assets?${qs.toString()}`);
+      setSummary(res.summary || null);
+      setAssets(res.items || []);
+    } catch (err) {
+      showToast(err.message || 'Failed to load municipal assets', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [catFilter, dueOnly, showToast]);
+
+  useEffect(() => {
+    loadAssets();
+  }, [loadAssets]);
+
+  async function saveAsset(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        maintenance_interval_days: Number(form.maintenance_interval_days || 0),
+      };
+      if (editingId) {
+        await api(`/api/complaints/assets/${editingId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        showToast('Asset updated', 'ok');
+      } else {
+        await api('/api/complaints/assets', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('Asset added to inventory', 'ok');
+      }
+      setEditingId(null);
+      setForm(EMPTY_ASSET);
+      await loadAssets();
+    } catch (err) {
+      showToast(err.message || 'Failed to save asset', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function startEdit(a) {
+    setEditingId(a.id);
+    setForm({
+      asset_tag: a.asset_tag || '',
+      name: a.name || '',
+      category: a.category || 'Streets & Sidewalks',
+      location: a.location || '',
+      status: a.status || 'operational',
+      condition: a.condition || 'good',
+      manufacturer: a.manufacturer || '',
+      model_serial: a.model_serial || '',
+      installed_date: a.installed_date || '',
+      warranty_expires: a.warranty_expires || '',
+      maintenance_interval_days: a.maintenance_interval_days || 0,
+      last_maintained_at: a.last_maintained_at || '',
+      notes: a.notes || '',
+    });
+  }
+
+  async function deleteAsset(a) {
+    if (!confirm(`Delete asset ${a.asset_tag} (${a.name})?`)) return;
+    try {
+      await api(`/api/complaints/assets/${a.id}`, { method: 'DELETE' });
+      showToast('Asset deleted', 'ok');
+      await loadAssets();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  async function generateDuePm() {
+    setGeneratingPm(true);
+    try {
+      const res = await api('/api/complaints/assets/generate-pm-orders', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      showToast(`Generated ${res.created_count || 0} preventive maintenance work order(s)`, 'ok');
+      if (res.created_count > 0) {
+        onWorkOrderCreated?.();
+      }
+      await loadAssets();
+    } catch (err) {
+      showToast(err.message || 'Failed to generate PM work orders', 'error');
+    } finally {
+      setGeneratingPm(false);
+    }
+  }
+
+  async function createWoForAsset(a) {
+    try {
+      const wo = await api('/api/complaints/work-orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          category: a.category || 'Infrastructure',
+          asset_id: a.asset_tag,
+          asset_record_id: a.id,
+          location: a.location,
+          description: `Inspection / maintenance for ${a.name} (${a.asset_tag})`,
+          priority: a.condition === 'critical' || a.condition === 'poor' ? 'high' : 'normal',
+        }),
+      });
+      showToast(`Created work order ${wo.work_order_number} for ${a.asset_tag}`, 'ok');
+      onWorkOrderCreated?.(wo);
+      await loadAssets();
+    } catch (err) {
+      showToast(err.message || 'Failed to create work order', 'error');
+    }
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: '1rem' }}>
+      {summary && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
+            <div className="muted" style={{ fontSize: 12 }}>Total Assets</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{summary.total}</div>
+          </div>
+          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
+            <div className="muted" style={{ fontSize: 12 }}>Operational</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#166534' }}>{summary.operational}</div>
+          </div>
+          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
+            <div className="muted" style={{ fontSize: 12 }}>Needs Attention</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.needs_attention ? '#b45309' : 'inherit' }}>
+              {summary.needs_attention}
+            </div>
+          </div>
+          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
+            <div className="muted" style={{ fontSize: 12 }}>PM Due / Overdue</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.pm_due ? '#991b1b' : 'inherit' }}>
+              {summary.pm_due}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.65rem' }}>
+          <h2 style={{ margin: 0 }}>{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={generatingPm || !summary?.pm_due}
+            onClick={generateDuePm}
+          >
+            {generatingPm ? 'Generating…' : `Generate Due PM Work Orders (${summary?.pm_due ?? 0})`}
+          </button>
+        </div>
+        <form onSubmit={saveAsset} style={{ display: 'grid', gap: '.65rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.6rem' }}>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Tag (auto if blank)</label>
+              <input value={form.asset_tag} onChange={(e) => setForm((f) => ({ ...f, asset_tag: e.target.value }))} placeholder="e.g. HYD-014" />
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Name *</label>
+              <input required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Oak & Main Fire Hydrant" />
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Category</label>
+              <select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
+                {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Location</label>
+              <input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="Address or intersection" />
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Status</label>
+              <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+                <option value="operational">Operational</option>
+                <option value="needs_maintenance">Needs Maintenance</option>
+                <option value="out_of_service">Out of Service</option>
+                <option value="retired">Retired</option>
+              </select>
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Condition</label>
+              <select value={form.condition} onChange={(e) => setForm((f) => ({ ...f, condition: e.target.value }))}>
+                <option value="excellent">Excellent</option>
+                <option value="good">Good</option>
+                <option value="fair">Fair</option>
+                <option value="poor">Poor</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>PM Interval (Days, 0 = none)</label>
+              <input type="number" min={0} max={3650} value={form.maintenance_interval_days} onChange={(e) => setForm((f) => ({ ...f, maintenance_interval_days: e.target.value }))} />
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Last Maintained</label>
+              <input type="date" value={form.last_maintained_at} onChange={(e) => setForm((f) => ({ ...f, last_maintained_at: e.target.value }))} />
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Installed Date</label>
+              <input type="date" value={form.installed_date} onChange={(e) => setForm((f) => ({ ...f, installed_date: e.target.value }))} />
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Manufacturer</label>
+              <input value={form.manufacturer} onChange={(e) => setForm((f) => ({ ...f, manufacturer: e.target.value }))} />
+            </div>
+            <div>
+              <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Model / Serial #</label>
+              <input value={form.model_serial} onChange={(e) => setForm((f) => ({ ...f, model_serial: e.target.value }))} />
+            </div>
+          </div>
+          <div>
+            <label className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Notes</label>
+            <input value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Maintenance specifications or warranty notes" />
+          </div>
+          <div className="actions">
+            <button type="submit" className="btn sm primary" disabled={saving}>
+              {saving ? 'Saving…' : (editingId ? 'Save Asset' : 'Add Asset')}
+            </button>
+            {editingId && (
+              <button type="button" className="btn sm" onClick={() => { setEditingId(null); setForm(EMPTY_ASSET); }}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
+
+      <div className="card">
+        <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
+          <h2 style={{ margin: 0 }}>Asset Inventory ({assets.length})</h2>
+          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter assets by category" style={{ width: 'auto' }}>
+              <option value="">All Categories</option>
+              {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem' }}>
+              <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
+              PM Due Only
+            </label>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="muted">Loading assets…</p>
+        ) : assets.length === 0 ? (
+          <p className="muted">No municipal assets match the current filter.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table" style={{ width: '100%' }}>
+              <thead>
+                <tr>
+                  <th>Tag &amp; Asset</th>
+                  <th>Category &amp; Location</th>
+                  <th>Status / Condition</th>
+                  <th>Preventive Maintenance</th>
+                  <th>Work Orders</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {assets.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <strong style={{ fontFamily: 'monospace' }}>{a.asset_tag}</strong>
+                      <div>{a.name}</div>
+                    </td>
+                    <td style={{ fontSize: '.84rem' }}>
+                      <div>{a.category}</div>
+                      {a.location && <div className="muted">{a.location}</div>}
+                    </td>
+                    <td style={{ fontSize: '.82rem', whiteSpace: 'nowrap' }}>
+                      <span className={`badge ${a.status === 'operational' ? 'active' : 'draft'}`}>{a.status}</span>{' '}
+                      <span className="badge">{a.condition}</span>
+                    </td>
+                    <td style={{ fontSize: '.82rem' }}>
+                      {a.maintenance_interval_days > 0 ? (
+                        <div>
+                          Every {a.maintenance_interval_days}d
+                          {a.next_maintenance_due && (
+                            <div style={{ color: a.is_pm_due ? '#991b1b' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
+                              Due: {a.next_maintenance_due}{a.is_pm_due ? ' (OVERDUE)' : ''}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="muted">Ad-hoc</span>
+                      )}
+                    </td>
+                    <td style={{ fontSize: '.84rem', whiteSpace: 'nowrap' }}>
+                      <strong>{a.open_work_orders}</strong> open / {a.total_work_orders} total
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                        <button type="button" className="btn sm primary" onClick={() => createWoForAsset(a)}>
+                          + Work Order
+                        </button>
+                        <button type="button" className="btn sm" onClick={() => startEdit(a)}>Edit</button>
+                        <button type="button" className="btn sm danger" onClick={() => deleteAsset(a)}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

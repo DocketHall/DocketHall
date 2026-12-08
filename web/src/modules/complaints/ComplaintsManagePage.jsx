@@ -21,9 +21,10 @@ import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
+import AssetsManageTab from './AssetsManageTab.jsx';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
 
-const COMPLAINT_TABS = ['queue', 'reinspection', 'work_orders', 'intake'];
+const COMPLAINT_TABS = ['queue', 'reinspection', 'work_orders', 'assets', 'intake'];
 import {
   ASSISTING_AGENCIES,
   COMPLAINT_STATUSES,
@@ -308,6 +309,9 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         <button type="button" className={`btn sm${tab === 'work_orders' ? ' active' : ''}`} onClick={() => setTab('work_orders')}>
           311 / Work Orders
         </button>
+        <button type="button" className={`btn sm${tab === 'assets' ? ' active' : ''}`} onClick={() => setTab('assets')}>
+          Assets &amp; PM
+        </button>
         <button type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
           + Log Oral / Staff Complaint
         </button>
@@ -315,6 +319,13 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
 
       {tab === 'work_orders' && (
         <WorkOrdersTab woList={woList} setWoList={setWoList} setEditingWo={setEditingWo} showToast={showToast} />
+      )}
+      {tab === 'assets' && (
+        <AssetsManageTab
+          onWorkOrderCreated={() => {
+            api('/api/complaints/work-orders').then((d) => setWoList(d.items || [])).catch(() => {});
+          }}
+        />
       )}
       {tab === 'reinspection' && (
         <ReinspectionQueueTab reinspQueue={reinspQueue} items={items} openCase={openCase} setTab={setTab} />
