@@ -71,12 +71,24 @@ COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         True,
     ),
     (
+        "municipal_assets",
+        [
+            "id", "asset_tag", "name", "category", "location", "status", "condition",
+            "manufacturer", "model_serial", "installed_date", "warranty_expires",
+            "maintenance_interval_days", "last_maintained_at", "next_maintenance_due",
+            "notes", "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
+    (
         "public_works_orders",
         [
             "id", "work_order_number", "source_complaint_id", "category", "asset_id",
             "location", "description", "priority", "status", "assigned_crew",
             "estimated_cost", "reporter_name", "reporter_email", "completion_notes",
             "completed_at", "created_at", "updated_at", "latitude", "longitude",
+            "asset_record_id",
         ],
         set(),
         True,

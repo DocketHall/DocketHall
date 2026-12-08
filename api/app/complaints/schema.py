@@ -200,7 +200,28 @@ CREATE TABLE IF NOT EXISTS public_works_orders (
 );
 ALTER TABLE public_works_orders ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
 ALTER TABLE public_works_orders ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+CREATE TABLE IF NOT EXISTS municipal_assets (
+    id                          BIGSERIAL PRIMARY KEY,
+    asset_tag                   TEXT NOT NULL UNIQUE,
+    name                        TEXT NOT NULL,
+    category                    TEXT NOT NULL DEFAULT 'Streets & Sidewalks',
+    location                    TEXT NOT NULL DEFAULT '',
+    status                      TEXT NOT NULL DEFAULT 'operational',
+    condition                   TEXT NOT NULL DEFAULT 'good',
+    manufacturer                TEXT NOT NULL DEFAULT '',
+    model_serial                TEXT NOT NULL DEFAULT '',
+    installed_date              DATE,
+    warranty_expires            DATE,
+    maintenance_interval_days   INTEGER NOT NULL DEFAULT 0,
+    last_maintained_at          DATE,
+    next_maintenance_due        DATE,
+    notes                       TEXT NOT NULL DEFAULT '',
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public_works_orders ADD COLUMN IF NOT EXISTS asset_record_id BIGINT REFERENCES municipal_assets(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS pwo_status_idx ON public_works_orders(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_pwo_asset_record ON public_works_orders(asset_record_id);
 """
 
 _DEFAULT_ORDINANCE_PRESETS = [

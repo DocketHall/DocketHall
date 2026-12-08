@@ -21,6 +21,7 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """Administrative Complaints package."""
 from fastapi import APIRouter
 
+from .assets import router as assets_router
 from .enforcement import router as enforcement_router
 from .public import router as public_router
 from .routes import router as staff_router
@@ -30,5 +31,6 @@ router = APIRouter()
 router.include_router(public_router, prefix="/api/complaints", tags=["complaints"])
 router.include_router(staff_router, prefix="/api/complaints", tags=["complaints"])
 router.include_router(enforcement_router, prefix="/api/complaints", tags=["complaints"])
+router.include_router(assets_router, prefix="/api/complaints", tags=["complaints"])
 
 __all__ = ["SCHEMA", "VALID_STATUSES", "bootstrap", "router"]
