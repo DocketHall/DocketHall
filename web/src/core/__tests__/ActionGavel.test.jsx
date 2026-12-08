@@ -52,7 +52,7 @@ describe('ActionGavel', () => {
     const onNavigate = vi.fn();
     render(<ActionGavel me={{ id: 1, username: 'clerk', role: 'admin_staff' }} onNavigate={onNavigate} />);
 
-    const trigger = await screen.findByRole('button', { name: 'Action items (2 pending)' });
+    const trigger = await screen.findByRole('button', { name: /Action items, 2 pending/ });
     expect(trigger).toHaveClass('has-pending');
     expect(screen.getByText('2')).toBeInTheDocument();
 
@@ -71,7 +71,7 @@ describe('ActionGavel', () => {
     expect(onNavigate).toHaveBeenCalledWith('#agendas/queue');
 
     // Reopen, switch back to All, and resolve one item
-    fireEvent.click(screen.getByRole('button', { name: 'Action items (2 pending)' }));
+    fireEvent.click(screen.getByRole('button', { name: /Action items, 2 pending/ }));
     fireEvent.click(screen.getByRole('button', { name: 'All (2)' }));
     const resolveButtons = screen.getAllByRole('button', { name: /Resolve$/ });
     fireEvent.click(resolveButtons[0]);
@@ -91,7 +91,7 @@ describe('ActionGavel', () => {
   it('clears all pending items when Resolve All is clicked', async () => {
     render(<ActionGavel me={{ id: 1, username: 'clerk', role: 'admin_staff' }} />);
 
-    const trigger = await screen.findByRole('button', { name: 'Action items (2 pending)' });
+    const trigger = await screen.findByRole('button', { name: /Action items, 2 pending/ });
     fireEvent.click(trigger);
 
     fireEvent.click(screen.getByRole('button', { name: /Resolve All/ }));
