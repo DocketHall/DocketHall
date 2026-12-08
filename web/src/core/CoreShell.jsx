@@ -736,7 +736,7 @@ export default function CoreShell() {
                             onClick={() => navigate(`#${it.section}`)}
                             style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                           >
-                            {it.icon && <ServiceIcon id={it.icon} size={13} />}
+                            {<ServiceIcon id={it.icon || it.section} size={13} />}
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
                             {it.badge === 'backlog' && backlogDueCount > 0 && (
                               <> <span className="badge draft">{backlogDueCount}</span></>
@@ -791,8 +791,10 @@ export default function CoreShell() {
                           type="button"
                           className={activeSection === it.section ? 'active' : ''}
                           onClick={() => navigate(`#${it.section}`)}
+                          style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                         >
-                          {it.label}
+                          <ServiceIcon id={it.icon || it.section} size={13} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
                         </button>
                       ))}
                     </div>
