@@ -412,6 +412,52 @@ export default function CoreShell() {
   const ActiveComponent = resolved?.component;
   const activeSection = resolved?.activeSection || '';
 
+  const activeNavMeta = useMemo(() => {
+    const cleanHash = hash.split('?')[0];
+    for (const mod of moduleMenus) {
+      const exact = mod.items.find((it) => it.section === cleanHash);
+      if (exact) {
+        return {
+          groupLabel: mod.name,
+          itemLabel: exact.label,
+          iconId: exact.icon || exact.section || mod.id,
+        };
+      }
+      const bySection = mod.items.find((it) => it.section === activeSection);
+      if (bySection) {
+        return {
+          groupLabel: mod.name,
+          itemLabel: bySection.label,
+          iconId: bySection.icon || bySection.section || mod.id,
+        };
+      }
+    }
+    const adminMap = {
+      users: 'Manage Users',
+      modules: 'Manage Modules',
+      'preferences-general': 'General & Branding',
+      integrations: 'Email & Integrations',
+      audit: 'Audit Log',
+      'sla-rules': 'SLA & Escalations',
+      'pdf-accessibility': 'PDF Accessibility',
+      'preferences-backup': 'Backup & Restore',
+    };
+    if (adminMap[activeSection]) {
+      return {
+        groupLabel: 'Administration',
+        itemLabel: adminMap[activeSection],
+        iconId: activeSection,
+      };
+    }
+    if (activeSection === 'my-account') {
+      return { groupLabel: 'Account', itemLabel: 'My Civic Account', iconId: 'users' };
+    }
+    if (activeSection === 'help') {
+      return { groupLabel: 'Support', itemLabel: 'Help & Docs', iconId: 'audit' };
+    }
+    return null;
+  }, [hash, moduleMenus, activeSection]);
+
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -847,7 +893,7 @@ export default function CoreShell() {
 
           {me && me.role !== 'read_only' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
 
-          {me && effectiveNavView === 'staff' && (
+          {me && effectiveNavView === 'staff' && ['agendas', 'permits-review', 'complaints-manage'].includes(hash.split('?')[0]) && (
             <div className="actions" style={{ marginBottom: '.85rem' }} aria-label="Daily staff quick actions">
               {hasPermission(me, 'permits.manage') && (
                 <button type="button" className="btn sm" onClick={() => navigate('#permits-review')}>
@@ -864,6 +910,17 @@ export default function CoreShell() {
                   Post a Public Notice
                 </button>
               )}
+            </div>
+          )}
+
+          {activeNavMeta && (
+            <div className="page-breadcrumb" aria-label="Current section">
+              <ServiceIcon id={activeNavMeta.iconId} badge size={18} />
+              <div className="page-breadcrumb-trail">
+                <span>{activeNavMeta.groupLabel}</span>
+                <span aria-hidden="true">/</span>
+                <span className="page-breadcrumb-current">{activeNavMeta.itemLabel}</span>
+              </div>
             </div>
           )}
 
