@@ -179,7 +179,7 @@ export default function ActionGavel({ me, onNavigate }) {
       >
         <GavelIcon active={count > 0} />
         {count > 0 && (
-          <span className="gavel-badge">{count > 99 ? '99+' : count}</span>
+          <span className="gavel-badge" aria-hidden="true">{count > 99 ? '99+' : count}</span>
         )}
       </button>
 
