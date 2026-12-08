@@ -255,3 +255,8 @@ async def check_uploaded_pdf(
     if len(data) > _MAX_CHECK_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
     return check_pdf_compliance(data, file.filename or "uploaded.pdf")
+
+
+from .pdf_remediate import router as _remediate_router  # noqa: E402
+
+router.include_router(_remediate_router)
