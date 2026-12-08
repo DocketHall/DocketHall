@@ -1,0 +1,504 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""PDF WCAG 2.1 AA / ADA remediation, accessible HTML conversion, and site-wide audit."""
+
+import base64
+import html
+import io
+import logging
+import os
+from typing import Any
+
+import pymupdf as fitz
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
+
+from .agendas.schema import _bucket, _storage
+from .audit import record_audit
+from .auth import current_user, require_not_demo_mode, require_permission
+from .codification_parser.ocr_and_clean import extract_pdf_document
+from .db import pool
+from .tenancy import get_current_tenant_slug
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+_MAX_PDF_BYTES = 50 * 1024 * 1024
+
+
+def _require_authenticated(user: dict | None = Depends(current_user)) -> dict:
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+
+def _apply_ocr_text_layer(pdf_bytes: bytes) -> tuple[bytes, bool]:
+    """Overlay invisible selectable OCR text onto pages lacking extractable text."""
+    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True)
+    pages_data = extracted.get("pages_text") or []
+    if not pages_data:
+        return pdf_bytes, False
+
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    modified = False
+    try:
+        for idx, page in enumerate(doc):
+            existing_txt = (page.get_text("text") or "").strip()
+            if len(existing_txt) >= 20:
+                continue
+            page_txt = ""
+            if idx < len(pages_data):
+                page_txt = (pages_data[idx] or "").strip()
+            if not page_txt:
+                continue
+            # Insert invisible selectable text (render_mode=3) so visual layout stays intact
+            rect = fitz.Rect(24, 24, max(100, page.rect.width - 24), max(100, page.rect.height - 24))
+            page.insert_textbox(
+                rect,
+                page_txt,
+                fontsize=8,
+                fontname="helv",
+                render_mode=3,
+            )
+            modified = True
+        if not modified:
+            return pdf_bytes, False
+        out = doc.tobytes(deflate=True)
+        return out, True
+    finally:
+        doc.close()
+
+
+def remediate_pdf_bytes(
+    pdf_bytes: bytes,
+    title: str = "",
+    language: str = "en-US",
+    run_ocr: bool = True,
+    add_bookmarks: bool = True,
+) -> tuple[bytes, dict[str, Any], dict[str, Any], list[str]]:
+    """Remediate PDF accessibility metadata, optional OCR text layer, and page bookmarks."""
+    from .pdf_check import check_pdf_compliance
+
+    if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
+
+    reader_check = PdfReader(io.BytesIO(pdf_bytes))
+    if reader_check.is_encrypted:
+        raise HTTPException(status_code=400, detail="Encrypted PDFs cannot be remediated automatically")
+
+    before = check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
+    working_bytes = pdf_bytes
+    actions: list[str] = []
+
+    text_check = next((c for c in before.get("checks", []) if c.get("id") == "text"), None)
+    if run_ocr and text_check and text_check.get("status") in ("fail", "warn"):
+        try:
+            working_bytes, did_ocr = _apply_ocr_text_layer(working_bytes)
+            if did_ocr:
+                actions.append("Added searchable OCR text layer to scanned page(s)")
+        except Exception:
+            logger.warning("OCR text-layer remediation failed", exc_info=True)
+
+    reader = PdfReader(io.BytesIO(working_bytes))
+    writer = PdfWriter()
+    writer.append(reader)
+
+    existing_meta = reader.metadata or {}
+    clean_title = (title or "").strip() or str(existing_meta.get("/Title") or "").strip() or "Municipal Document"
+    clean_lang = (language or "").strip() or "en-US"
+
+    meta_updates: dict[str, str] = {"/Title": clean_title}
+    for key in ("/Author", "/Subject", "/Creator"):
+        val = str(existing_meta.get(key) or "").strip()
+        if val:
+            meta_updates[key] = val
+    writer.add_metadata(meta_updates)
+    if not str(existing_meta.get("/Title") or "").strip() or (title or "").strip():
+        actions.append(f'Set document /Title to "{clean_title}"')
+
+    root_obj = writer._root_object
+    if not str(root_obj.get("/Lang") or "").strip() or (language or "").strip():
+        root_obj[NameObject("/Lang")] = TextStringObject(clean_lang)
+        actions.append(f'Set document language /Lang to "{clean_lang}"')
+
+    vp = root_obj.get("/ViewerPreferences")
+    if isinstance(vp, DictionaryObject):
+        vp_dict = vp
+    else:
+        vp_dict = DictionaryObject()
+    if not vp_dict.get("/DisplayDocTitle"):
+        vp_dict[NameObject("/DisplayDocTitle")] = BooleanObject(True)
+        root_obj[NameObject("/ViewerPreferences")] = vp_dict
+        actions.append("Enabled DisplayDocTitle window preference")
+
+    raw_root = reader.trailer.get("/Root")
+    has_outlines = False
+    try:
+        resolved_root = raw_root.get_object() if hasattr(raw_root, "get_object") else raw_root
+        has_outlines = isinstance(resolved_root, dict) and ("/Outlines" in resolved_root)
+    except Exception:
+        has_outlines = False
+
+    if add_bookmarks and len(reader.pages) > 1 and not has_outlines:
+        cap = min(len(reader.pages), 200)
+        for idx in range(cap):
+            writer.add_outline_item(title=f"Page {idx + 1}", page_number=idx)
+        actions.append(f"Added {cap} page navigation bookmark(s)")
+
+    out_buf = io.BytesIO()
+    writer.write(out_buf)
+    remediated_bytes = out_buf.getvalue()
+    after = check_pdf_compliance(remediated_bytes, filename=clean_title)
+    return remediated_bytes, before, after, actions
+
+
+def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
+    """Convert a PDF (with OCR fallback for scanned pages) into semantic accessible HTML."""
+    if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
+
+    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True)
+    pages = extracted.get("pages_text") or []
+    doc_title = (title or "").strip() or "Accessible Document View"
+
+    sections: list[str] = []
+    for idx, page_txt in enumerate(pages):
+        pnum = idx + 1
+        raw_txt = (page_txt or "").strip()
+        if raw_txt:
+            paras = [
+                f"<p>{html.escape(para.strip()).replace(chr(10), '<br />')}</p>"
+                for para in raw_txt.split("\n\n")
+                if para.strip()
+            ]
+            body_html = "\n".join(paras) if paras else f"<p>{html.escape(raw_txt)}</p>"
+        else:
+            body_html = "<p><em>No extractable text on this page.</em></p>"
+        sections.append(
+            f'<section aria-label="Page {pnum}">\n'
+            f"  <h2>Page {pnum}</h2>\n"
+            f"  {body_html}\n"
+            f"</section>"
+        )
+
+    full_html = (
+        '<article class="accessible-pdf-doc">\n'
+        f"  <h1>{html.escape(doc_title)}</h1>\n"
+        + "\n".join(sections)
+        + "\n</article>"
+    )
+    return {
+        "title": doc_title,
+        "page_count": len(pages),
+        "used_ocr": bool(extracted.get("used_ocr")),
+        "html": full_html,
+    }
+
+
+def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -> list[dict[str, Any]]:
+    slug = get_current_tenant_slug() or "default"
+    specs: list[tuple[str, str, str]] = [
+        (
+            "agenda_document",
+            "Agendas",
+            "SELECT d.id, d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document'), "
+            "COALESCE(d.filename, 'document.pdf') "
+            "FROM agenda_documents d "
+            "WHERE d.object_key <> '' AND (LOWER(d.filename) LIKE '%.pdf' OR d.content_type = 'application/pdf') "
+            "ORDER BY d.id DESC",
+        ),
+        (
+            "agenda_packet",
+            "Agendas",
+            "SELECT id, uploaded_packet_key, title || ' — Packet', 'packet.pdf' "
+            "FROM agendas WHERE uploaded_packet_key <> '' ORDER BY id DESC",
+        ),
+        (
+            "agenda_minutes",
+            "Agendas",
+            "SELECT id, uploaded_minutes_key, title || ' — Minutes', 'minutes.pdf' "
+            "FROM agendas WHERE uploaded_minutes_key <> '' ORDER BY id DESC",
+        ),
+        (
+            "notice",
+            "City Notices",
+            "SELECT id, attachment_key, title, COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf') "
+            "FROM city_notices WHERE attachment_key <> '' AND LOWER(attachment_key) LIKE '%.pdf' ORDER BY id DESC",
+        ),
+        (
+            "codification",
+            "City Code",
+            "SELECT id, object_key, '§' || section_number || ' — ' || title, "
+            "COALESCE(NULLIF(section_number, ''), 'code') || '.pdf' "
+            "FROM code_sections WHERE object_key <> '' ORDER BY id DESC",
+        ),
+        (
+            "record",
+            "Records",
+            "SELECT id, object_key, COALESCE(NULLIF(title, ''), filename), filename "
+            "FROM repository_files WHERE object_key <> '' AND LOWER(filename) LIKE '%.pdf' ORDER BY id DESC",
+        ),
+    ]
+
+    targets: list[dict[str, Any]] = []
+    for source_type, mod_label, sql_query in specs:
+        if module_filter != "all" and module_filter.lower() != mod_label.lower():
+            continue
+        try:
+            rows = conn.execute(sql_query).fetchall()
+        except Exception:
+            logger.debug("Skipping PDF audit query %s", source_type, exc_info=True)
+            continue
+        for sid, key, label, fname in rows:
+            clean_key = (key or "").lstrip("/")
+            if not clean_key:
+                continue
+            if slug == "default" and clean_key.startswith("tenants/"):
+                continue
+            if slug != "default" and not clean_key.startswith(f"tenants/{slug}/"):
+                continue
+            targets.append({
+                "source_type": source_type,
+                "source_id": sid,
+                "module": mod_label,
+                "object_key": clean_key,
+                "title": label,
+                "filename": fname or os.path.basename(clean_key),
+            })
+            if len(targets) >= limit:
+                return targets
+    return targets
+
+
+def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, Any]:
+    queries = {
+        "agenda_document": (
+            "SELECT object_key, COALESCE(NULLIF(title, ''), NULLIF(filename, ''), 'Agenda Document') "
+            "FROM agenda_documents WHERE id = %s",
+            "agenda_documents",
+        ),
+        "agenda_packet": (
+            "SELECT uploaded_packet_key, title || ' — Packet' FROM agendas WHERE id = %s",
+            None,
+        ),
+        "agenda_minutes": (
+            "SELECT uploaded_minutes_key, title || ' — Minutes' FROM agendas WHERE id = %s",
+            None,
+        ),
+        "notice": (
+            "SELECT attachment_key, title FROM city_notices WHERE id = %s",
+            None,
+        ),
+        "codification": (
+            "SELECT object_key, '§' || section_number || ' — ' || title FROM code_sections WHERE id = %s",
+            None,
+        ),
+        "record": (
+            "SELECT object_key, COALESCE(NULLIF(title, ''), filename) FROM repository_files WHERE id = %s",
+            "repository_files",
+        ),
+    }
+    spec = queries.get(source_type)
+    if not spec:
+        raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+    row = conn.execute(spec[0], (source_id,)).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(status_code=404, detail="Stored PDF record not found")
+    return {"object_key": row[0], "default_title": row[1], "size_table": spec[1]}
+
+
+@router.post("/remediate")
+async def remediate_uploaded_pdf(
+    file: UploadFile = File(...),
+    title: str = Form(""),
+    language: str = Form("en-US"),
+    run_ocr: bool = Form(True),
+    _: dict = Depends(_require_authenticated),
+):
+    """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
+    data = await file.read(_MAX_PDF_BYTES + 1)
+    if len(data) > _MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+
+    base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+    remediated_bytes, before, after, actions = remediate_pdf_bytes(
+        data,
+        title=title.strip() or base_name,
+        language=language,
+        run_ocr=run_ocr,
+    )
+    return {
+        "filename": f"{base_name}_accessible.pdf",
+        "before": before,
+        "after": after,
+        "actions_taken": actions,
+        "pdf_base64": base64.b64encode(remediated_bytes).decode("ascii"),
+    }
+
+
+@router.post("/accessible-html")
+async def convert_uploaded_pdf_to_html(
+    file: UploadFile = File(...),
+    title: str = Form(""),
+    _: dict = Depends(_require_authenticated),
+):
+    """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
+    data = await file.read(_MAX_PDF_BYTES + 1)
+    if len(data) > _MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+    return pdf_to_accessible_html(data, title=title.strip() or base_name)
+
+
+@router.get("/audit")
+def audit_stored_pdfs(
+    module: str = Query("all"),
+    status: str = Query("all", pattern="^(all|non_compliant|needs_attention|compliant)$"),
+    limit: int = Query(100, ge=1, le=250),
+    _: dict = Depends(require_permission("settings.manage")),
+):
+    """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
+    from .pdf_check import check_pdf_compliance
+
+    with pool.connection() as conn:
+        targets = _collect_audit_targets(conn, module_filter=module, limit=limit)
+
+    client = _storage()
+    bucket = _bucket()
+    items: list[dict[str, Any]] = []
+    for t in targets:
+        try:
+            obj = client.get_object(bucket, t["object_key"])
+            try:
+                raw = obj.read()
+            finally:
+                obj.close()
+            rep = check_pdf_compliance(raw, filename=t["filename"])
+        except Exception as exc:
+            rep = {
+                "filename": t["filename"],
+                "page_count": 0,
+                "compliant": False,
+                "summary": "Non-Compliant",
+                "score": 0,
+                "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc)}],
+            }
+        items.append({**t, **rep})
+
+    total = len(items)
+    compliant_cnt = sum(1 for it in items if it["summary"] == "Compliant")
+    warn_cnt = sum(1 for it in items if it["summary"] == "Needs Attention")
+    fail_cnt = sum(1 for it in items if it["summary"] == "Non-Compliant")
+    avg_score = int(round(sum(it["score"] for it in items) / total)) if total else 100
+
+    if status == "compliant":
+        items = [it for it in items if it["summary"] == "Compliant"]
+    elif status == "needs_attention":
+        items = [it for it in items if it["summary"] == "Needs Attention"]
+    elif status == "non_compliant":
+        items = [it for it in items if it["summary"] == "Non-Compliant"]
+
+    items.sort(key=lambda it: (it["score"], it["title"]))
+    return {
+        "summary": {
+            "total": total,
+            "compliant": compliant_cnt,
+            "needs_attention": warn_cnt,
+            "non_compliant": fail_cnt,
+            "average_score": avg_score,
+        },
+        "items": items,
+    }
+
+
+class AuditRemediateIn(BaseModel):
+    source_type: str
+    source_id: int
+    title: str = Field("", max_length=240)
+    language: str = Field("en-US", max_length=24)
+    run_ocr: bool = True
+
+
+@router.post("/audit/remediate")
+def remediate_stored_pdf(
+    body: AuditRemediateIn,
+    user: dict = Depends(require_permission("settings.manage")),
+    _demo: None = Depends(require_not_demo_mode),
+):
+    """Remediate a stored PDF in-place in object storage and return before/after scores."""
+    with pool.connection() as conn:
+        target = _resolve_single_target(conn, body.source_type, body.source_id)
+
+    client = _storage()
+    bucket = _bucket()
+    obj = client.get_object(bucket, target["object_key"])
+    try:
+        raw = obj.read()
+    finally:
+        obj.close()
+
+    remediated_bytes, before, after, actions = remediate_pdf_bytes(
+        raw,
+        title=body.title.strip() or target["default_title"],
+        language=body.language,
+        run_ocr=body.run_ocr,
+    )
+    client.put_object(
+        bucket,
+        target["object_key"],
+        io.BytesIO(remediated_bytes),
+        length=len(remediated_bytes),
+        content_type="application/pdf",
+    )
+    if target["size_table"]:
+        with pool.connection() as conn:
+            conn.execute(
+                f"UPDATE {target['size_table']} SET size_bytes = %s WHERE id = %s",
+                (len(remediated_bytes), body.source_id),
+            )
+
+    record_audit(
+        user["username"],
+        "pdf.remediate",
+        f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%)",
+    )
+    return {
+        "source_type": body.source_type,
+        "source_id": body.source_id,
+        "object_key": target["object_key"],
+        "before": before,
+        "after": after,
+        "actions_taken": actions,
+    }
+
+
+@router.get("/audit/{source_type}/{source_id}/html")
+def stored_pdf_accessible_html(
+    source_type: str,
+    source_id: int,
+    _: dict = Depends(require_permission("settings.manage")),
+):
+    """Return an accessible semantic HTML companion view for a stored PDF."""
+    with pool.connection() as conn:
+        target = _resolve_single_target(conn, source_type, source_id)
+    obj = _storage().get_object(_bucket(), target["object_key"])
+    try:
+        raw = obj.read()
+    finally:
+        obj.close()
+    return pdf_to_accessible_html(raw, title=target["default_title"])

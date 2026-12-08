@@ -36,6 +36,7 @@ const HelpDocsPage = React.lazy(() => import('./HelpDocsPage.jsx'));
 const MyAccountPage = React.lazy(() => import('./MyAccountPage.jsx'));
 const BillingManagePage = React.lazy(() => import('./BillingManagePage.jsx'));
 const SlaEscalationPage = React.lazy(() => import('./SlaEscalationPage.jsx'));
+const PdfAccessibilityPage = React.lazy(() => import('./PdfAccessibilityPage.jsx'));
 const BlogManagePage = React.lazy(() => import('../modules/blog/BlogManagePage.jsx'));
 
 const ADVANCED_SECTIONS = new Set([
@@ -272,7 +273,7 @@ export default function CoreShell() {
     if (baseSec === 'calendar-manage' || routePath === 'preferences-calendar') {
       setOpenSubmenus(prev => (prev['calendar-staff'] ? prev : { ...prev, 'calendar-staff': true }));
     }
-    if (['users', 'modules', 'preferences-general', 'integrations', 'audit', 'preferences-backup', 'sla-rules'].includes(baseSec)) {
+    if (['users', 'modules', 'preferences-general', 'integrations', 'audit', 'preferences-backup', 'sla-rules', 'pdf-accessibility'].includes(baseSec)) {
       setOpenSubmenus(prev => (prev['admin-section'] ? prev : { ...prev, 'admin-section': true }));
     }
   }, [hash]);
@@ -330,6 +331,13 @@ export default function CoreShell() {
           },
         },
         activeSection: 'preferences-backup',
+      };
+    }
+    if (basePath === 'pdf-accessibility' && canManageSettings) {
+      return {
+        component: PdfAccessibilityPage,
+        props: {},
+        activeSection: 'pdf-accessibility',
       };
     }
     if (routePath === 'help' || routePath === 'docs') {
@@ -744,6 +752,7 @@ export default function CoreShell() {
                 isAdmin && { section: 'integrations', label: 'Email & Integrations' },
                 isAdmin && { section: 'audit', label: 'Audit Log' },
                 canManageSettings && { section: 'sla-rules', label: 'SLA & Escalations' },
+                canManageSettings && { section: 'pdf-accessibility', label: 'PDF Accessibility' },
                 canManageSettings && { section: 'preferences-backup', label: 'Backup & Restore' },
               ].filter(Boolean);
               const q = menuFilter.trim().toLowerCase();
