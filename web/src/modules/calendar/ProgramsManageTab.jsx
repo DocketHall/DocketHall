@@ -64,10 +64,10 @@ export default function ProgramsManageTab({ onCountChange }) {
     try {
       const payload = { ...form, capacity: Number(form.capacity || 0) };
       if (editingId) {
-        await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: payload });
+        await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
         showToast('Program updated', 'ok');
       } else {
-        await api('/api/calendar/programs', { method: 'POST', body: payload });
+        await api('/api/calendar/programs', { method: 'POST', body: JSON.stringify(payload) });
         showToast('Program created', 'ok');
       }
       setEditingId(null);
@@ -129,7 +129,7 @@ export default function ProgramsManageTab({ onCountChange }) {
     try {
       const res = await api(`/api/calendar/programs/registrations/${reg.id}`, {
         method: 'PATCH',
-        body: patch,
+        body: JSON.stringify(patch),
       });
       if (res.promoted_registration_number) {
         showToast(`Updated & auto-promoted ${res.promoted_registration_number} from waitlist`, 'ok');

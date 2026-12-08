@@ -84,13 +84,13 @@ export default function PdfAccessibilityPage() {
     try {
       const res = await api('/api/pdf/audit/remediate', {
         method: 'POST',
-        body: {
+        body: JSON.stringify({
           source_type: item.source_type,
           source_id: item.source_id,
           title: item.title,
           language: 'en-US',
           run_ocr: true,
-        },
+        }),
       });
       showToast(
         `Remediated "${item.title}": ${res.before?.score ?? 0}% → ${res.after?.score ?? 0}%`,

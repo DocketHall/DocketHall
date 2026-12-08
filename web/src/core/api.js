@@ -36,7 +36,10 @@ export async function api(path, opts = {}) {
   const headers = isForm
     ? (opts.headers || {})
     : { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-  const r = await fetch(path, { credentials: 'same-origin', headers, ...opts });
+  const body = (!isForm && opts.body !== undefined && opts.body !== null && typeof opts.body === 'object' && !(opts.body instanceof Blob))
+    ? JSON.stringify(opts.body)
+    : opts.body;
+  const r = await fetch(path, { credentials: 'same-origin', headers, ...opts, body });
   if (r.status === 401) {
     location.replace(`/?next=${encodeURIComponent('/app' + location.hash)}`);
     throw new Error('Session expired');

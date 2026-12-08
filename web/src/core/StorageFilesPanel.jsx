@@ -137,7 +137,7 @@ export default function StorageFilesPanel() {
     try {
       const preview = await api('/api/backup/storage/purge-orphans', {
         method: 'POST',
-        body: { grace_hours: Number(graceHours), dry_run: true },
+        body: JSON.stringify({ grace_hours: Number(graceHours), dry_run: true }),
       });
       if (!preview.count) {
         showToast('No orphaned files found to purge.', 'ok');
@@ -149,7 +149,7 @@ export default function StorageFilesPanel() {
       if (!ok) return;
       const res = await api('/api/backup/storage/purge-orphans', {
         method: 'POST',
-        body: { grace_hours: Number(graceHours), dry_run: false },
+        body: JSON.stringify({ grace_hours: Number(graceHours), dry_run: false }),
       });
       showToast(
         `Purged ${res.deleted_count} orphaned file(s) (${formatBytes(res.freed_bytes)} freed).`,
