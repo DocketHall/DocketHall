@@ -211,7 +211,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
   );
 }
 
-export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload }) {
+export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, onNavigate }) {
   const [attendance, setAttendance] = useState(agenda.minutes_attendance || '');
   const [notes, setNotes] = useState(agenda.minutes_notes || '');
   const [minutesStatus, setMinutesStatus] = useState(agenda.minutes_status || 'draft');
@@ -220,6 +220,15 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload }) 
   const [showOrdinances, setShowOrdinances] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [uploadingMinutes, setUploadingMinutes] = useState(false);
+  const [sendModalOpen, setSendModalOpen] = useState(false);
+  const [targetAgendas, setTargetAgendas] = useState([]);
+  const [targetAgendaId, setTargetAgendaId] = useState('');
+  const [sendSection, setSendSection] = useState('Consent Agenda');
+  const [sendTitle, setSendTitle] = useState('');
+  const [sendMotion, setSendMotion] = useState('');
+  const [sendSectionsList, setSendSectionsList] = useState([]);
+  const [sendingApproval, setSendingApproval] = useState(false);
+  const [sentTargetInfo, setSentTargetInfo] = useState(null);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
   useEffect(() => {
@@ -234,6 +243,61 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload }) 
     setMinutesStatus(agenda.minutes_status || 'draft');
     setMsg({ text: '', isError: false });
   }, [agenda]);
+
+  async function openSendForApprovalModal() {
+    setSendModalOpen(true);
+    const datePart = agenda.meeting_date ? ` (${agenda.meeting_date})` : '';
+    setSendTitle(`Approve Minutes — ${agenda.title}${datePart}`);
+    setSendMotion(`Approve the minutes of ${agenda.title}${datePart} as presented.`);
+    setMsg({ text: '', isError: false });
+    try {
+      const [ags, prefs] = await Promise.all([
+        api('/api/agendas'),
+        api('/api/agendas/preferences').catch(() => ({})),
+      ]);
+      const others = (Array.isArray(ags) ? ags : []).filter((a) => a.id !== agenda.id);
+      setTargetAgendas(others);
+      if (others.length > 0) {
+        const unfinalized = others.find((a) => !a.finalized_at) || others[0];
+        setTargetAgendaId(String(unfinalized.id));
+      } else {
+        setTargetAgendaId('');
+      }
+      const secs = Array.isArray(prefs?.sections) ? prefs.sections : [];
+      setSendSectionsList(secs);
+      if (secs.length > 0 && !secs.includes(sendSection)) {
+        const consent = secs.find((s) => /consent|minutes/i.test(s));
+        setSendSection(consent || secs[0]);
+      }
+    } catch (err) {
+      setMsg({ text: err.message || 'Could not load target agendas', isError: true });
+    }
+  }
+
+  async function handleSendForApproval(e) {
+    e.preventDefault();
+    if (!targetAgendaId) return;
+    setSendingApproval(true);
+    setMsg({ text: '', isError: false });
+    try {
+      const res = await api(`/api/agendas/${agenda.id}/minutes/send-for-approval`, {
+        method: 'POST',
+        body: JSON.stringify({
+          target_agenda_id: Number(targetAgendaId),
+          section: sendSection.trim() || 'Consent Agenda',
+          title: sendTitle.trim(),
+          recommended_motion: sendMotion.trim(),
+        }),
+      });
+      setSendModalOpen(false);
+      setSentTargetInfo(res);
+      setMsg({ text: `Added "${res.item_title}" to "${res.target_agenda_title}".`, isError: false });
+    } catch (err) {
+      setMsg({ text: err.message || 'Failed to send minutes to agenda', isError: true });
+    } finally {
+      setSendingApproval(false);
+    }
+  }
 
   async function handleGenerateDraft() {
     setGenerating(true);
@@ -382,6 +446,9 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload }) 
             <button type="button" className="btn sm" onClick={handleGenerateDraft} disabled={generating}>
               {generating ? 'Generating…' : 'Auto-Generate Draft Minutes'}
             </button>
+            <button type="button" className="btn sm" onClick={openSendForApprovalModal}>
+              Send to Agenda for Approval
+            </button>
             <button type="button" className="btn sm" onClick={toggleOrdinances}>
               {showOrdinances ? 'Hide Ordinance History' : 'Ordinance Passage History'}
             </button>
@@ -409,10 +476,104 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload }) 
                 Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
               </button>
             )}
-            {msg.text && <span className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{msg.text}</span>}
+            {msg.text && (
+              <span className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>
+                {msg.text}
+                {!msg.isError && sentTargetInfo?.target_agenda_id && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="link-btn"
+                      style={{ fontSize: '.84rem', fontWeight: 600 }}
+                      onClick={() => {
+                        if (onNavigate) onNavigate(`#agendas/${sentTargetInfo.target_agenda_id}`);
+                        else window.location.href = `/app#agendas/${sentTargetInfo.target_agenda_id}`;
+                      }}
+                    >
+                      Open Target Agenda &rarr;
+                    </button>
+                  </>
+                )}
+              </span>
+            )}
           </div>
         </form>
       </div>
+
+      {sendModalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Send Minutes to Agenda for Approval">
+          <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
+            <div className="between" style={{ marginBottom: '.65rem' }}>
+              <h3 style={{ margin: 0 }}>Send Minutes to Agenda for Approval</h3>
+              <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
+            </div>
+            <p className="muted" style={{ marginTop: 0, fontSize: '.86rem' }}>
+              Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
+            </p>
+            <form onSubmit={handleSendForApproval}>
+              <div className="field" style={{ marginBottom: '.65rem' }}>
+                <label htmlFor="send-minutes-target">Target Agenda *</label>
+                {targetAgendas.length === 0 ? (
+                  <p className="muted" style={{ margin: '.25rem 0', fontSize: '.85rem' }}>
+                    No other agendas found. Create a subsequent agenda first.
+                  </p>
+                ) : (
+                  <select
+                    id="send-minutes-target"
+                    required
+                    value={targetAgendaId}
+                    onChange={(e) => setTargetAgendaId(e.target.value)}
+                  >
+                    {targetAgendas.map((a) => (
+                      <option key={a.id} value={String(a.id)}>
+                        {a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}{a.status ? ` — ${a.status}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <div className="field" style={{ marginBottom: '.65rem' }}>
+                <label htmlFor="send-minutes-section">Agenda Section</label>
+                <input
+                  id="send-minutes-section"
+                  list="send-minutes-sections-list"
+                  value={sendSection}
+                  onChange={(e) => setSendSection(e.target.value)}
+                />
+                {sendSectionsList.length > 0 && (
+                  <datalist id="send-minutes-sections-list">
+                    {sendSectionsList.map((s) => <option key={s} value={s} />)}
+                  </datalist>
+                )}
+              </div>
+              <div className="field" style={{ marginBottom: '.65rem' }}>
+                <label htmlFor="send-minutes-title">Agenda Item Title *</label>
+                <input
+                  id="send-minutes-title"
+                  required
+                  value={sendTitle}
+                  onChange={(e) => setSendTitle(e.target.value)}
+                />
+              </div>
+              <div className="field" style={{ marginBottom: '.75rem' }}>
+                <label htmlFor="send-minutes-motion">Recommended Motion</label>
+                <input
+                  id="send-minutes-motion"
+                  value={sendMotion}
+                  onChange={(e) => setSendMotion(e.target.value)}
+                />
+              </div>
+              <div className="actions">
+                <button type="submit" className="btn sm primary" disabled={sendingApproval || !targetAgendaId}>
+                  {sendingApproval ? 'Sending…' : 'Add to Agenda'}
+                </button>
+                <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showOrdinances && (
         <div className="card">

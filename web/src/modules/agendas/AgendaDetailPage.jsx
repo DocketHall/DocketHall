@@ -713,7 +713,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
               onSwitchTab={(t) => setTab(t)}
             />
           ) : (
-            <AgendaMinutesTab agenda={agenda} onAgendaUpdated={(updated) => applyAgendaState(updated)} onReload={loadAll} />
+            <AgendaMinutesTab agenda={agenda} onAgendaUpdated={(updated) => applyAgendaState(updated)} onReload={loadAll} onNavigate={onNavigate} />
           )}
         </>
       )}

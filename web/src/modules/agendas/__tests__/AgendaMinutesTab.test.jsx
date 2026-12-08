@@ -148,4 +148,51 @@ describe('AgendaMinutesTab workflow', () => {
       expect(mockApi).toHaveBeenCalledWith('/api/agendas/10/minutes-pdf', { method: 'DELETE' });
     });
   });
+
+  it('sends draft minutes to a subsequent agenda for approval', async () => {
+    const onNavigate = vi.fn();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/agendas/council-members') return { members: [] };
+      if (path === '/api/agendas') {
+        return [
+          { id: 10, title: 'City Council Regular Meeting', meeting_date: '2026-08-12' },
+          { id: 11, title: 'Next Council Meeting', meeting_date: '2026-09-09', status: 'In-Progress Agendas' },
+        ];
+      }
+      if (path === '/api/agendas/preferences') return { sections: ['Call to Order', 'Consent Agenda'] };
+      if (path === '/api/agendas/10/minutes/send-for-approval' && opts?.method === 'POST') {
+        return {
+          ok: true,
+          target_agenda_id: 11,
+          target_agenda_title: 'Next Council Meeting',
+          item_id: 55,
+          item_title: 'Approve Minutes — City Council Regular Meeting (2026-08-12)',
+        };
+      }
+      return {};
+    });
+
+    render(
+      <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onReload={vi.fn()} onNavigate={onNavigate} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send to Agenda for Approval' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Send Minutes to Agenda for Approval' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Agenda' }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/agendas/10/minutes/send-for-approval',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    const openLink = await screen.findByRole('button', { name: /Open Target Agenda/i });
+    fireEvent.click(openLink);
+    expect(onNavigate).toHaveBeenCalledWith('#agendas/11');
+  });
 });
