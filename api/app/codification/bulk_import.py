@@ -21,7 +21,7 @@ import os
 from urllib.parse import unquote, urlparse
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
@@ -421,10 +421,15 @@ async def extract_section_pdf_text(
         raise HTTPException(status_code=400, detail=f"Could not extract PDF text: {exc}")
 
 
+class SectionBodyIn(BaseModel):
+    body: str | None = None
+
+
 @router.post("/sections/{section_id}/reformat")
 def reformat_section_body(
     section_id: int,
     apply: bool = False,
+    payload: SectionBodyIn | None = Body(default=None),
     user: dict = Depends(require_permission("codification.manage")),
 ):
     with pool.connection() as conn:
@@ -435,7 +440,8 @@ def reformat_section_body(
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
         cur_body, cur_ord, cur_eff = row[0] or "", row[1] or "", row[2] or ""
-        cleaned = clean_pdf_pages([cur_body])
+        source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
+        cleaned = clean_pdf_pages([source_body])
         meta = extract_ordinance_metadata(cleaned)
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
@@ -463,6 +469,7 @@ def reformat_section_body(
 def split_section_into_children_endpoint(
     section_id: int,
     apply: bool = False,
+    payload: SectionBodyIn | None = Body(default=None),
     user: dict = Depends(require_permission("codification.manage")),
 ):
     with pool.connection() as conn:
@@ -473,7 +480,8 @@ def split_section_into_children_endpoint(
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row[0], row[1], row[2] or "", row[3] or "", row[4] or ""
-        cleaned = clean_pdf_pages([cur_body])
+        source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
+        cleaned = clean_pdf_pages([source_body])
         preamble, children, scheme = split_section_body_into_children(cleaned, parent_number=sec_num)
 
         created = 0
