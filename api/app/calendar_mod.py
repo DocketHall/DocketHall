@@ -95,9 +95,12 @@ CREATE INDEX IF NOT EXISTS calendar_events_date_idx ON calendar_events(event_dat
 
 
 def bootstrap() -> None:
+    from .calendar_programs import PROGRAM_SCHEMA
+
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(424246)")
         conn.execute(SCHEMA)
+        conn.execute(PROGRAM_SCHEMA)
         is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
         if not is_birchwood and conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
             ct_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
@@ -895,3 +898,8 @@ def delete_calendar_event(ev_id: int, _: dict = Depends(require_permission("cale
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
     return {"deleted": True, "id": ev_id}
+
+
+from .calendar_programs import router as _programs_router  # noqa: E402
+
+router.include_router(_programs_router)

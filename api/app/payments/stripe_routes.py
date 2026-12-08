@@ -60,7 +60,7 @@ class StripeConfigIn(BaseModel):
 
 
 class CheckoutIn(BaseModel):
-    item_type: Literal["permit", "reservation", "bill"]
+    item_type: Literal["permit", "reservation", "bill", "program_registration"]
     item_id: int
 
 
@@ -166,6 +166,16 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
             raise HTTPException(status_code=404, detail="Bill not found")
         rem = max(0, _parse_cents(row[2]) - _parse_cents(row[3]))
         return row[0], row[1], row[4] or row[0], "#pay", rem
+    if item_type == "program_registration":
+        row = conn.execute(
+            "SELECT r.registration_number, r.payment_status, r.fee_amount, p.title "
+            "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
+            "WHERE r.id = %s",
+            (item_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Program registration not found")
+        return row[0], row[1], row[3] or row[0], "#calendar", _parse_cents(row[2])
     row = conn.execute(
         "SELECT reservation_number, payment_status, fee_amount, facility_name FROM facility_reservations WHERE id = %s",
         (item_id,),
@@ -193,6 +203,13 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
         row = conn.execute(
             "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
             "WHERE id = %s AND payment_status != 'paid' RETURNING reservation_number",
+            (item_id,),
+        ).fetchone()
+        return bool(row)
+    elif item_type == "program_registration":
+        row = conn.execute(
+            "UPDATE program_registrations SET payment_status = 'paid', updated_at = now() "
+            "WHERE id = %s AND payment_status != 'paid' RETURNING registration_number",
             (item_id,),
         ).fetchone()
         return bool(row)
@@ -265,6 +282,23 @@ def create_checkout_session(
             desc = f"{row[2].title()} {row[1]}" + (f" — {row[4]}" if row[4] else "")
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
             cancel_url = f"{base}/?payment=cancelled#pay"
+        elif body.item_type == "program_registration":
+            row = conn.execute(
+                "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status "
+                "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
+                "WHERE r.id = %s",
+                (body.item_id,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Program registration not found")
+            if row[5] == "paid":
+                raise HTTPException(status_code=400, detail="This program registration fee is already paid")
+            cents = _parse_cents(row[4])
+            if cents <= 0:
+                raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
+            desc = f"Program Registration {row[1]} — {row[2]}"
+            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
+            cancel_url = f"{base}/?payment=cancelled#calendar"
         else:
             row = conn.execute(
                 "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status "
@@ -320,7 +354,7 @@ def verify_checkout_session(body: VerifySessionIn):
         raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
     item_type = meta.get("item_type")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-    if paid and item_type in ("permit", "reservation", "bill") and item_id > 0:
+    if paid and item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
         with pool.connection() as conn:
             if session.get("amount_total") is not None:
                 _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
@@ -381,7 +415,7 @@ async def stripe_webhook(request: Request):
             if obj.get("payment_status") == "paid":
                 item_type = meta.get("item_type")
                 item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-                if item_type in ("permit", "reservation", "bill") and item_id > 0:
+                if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
                     with pool.connection() as conn:
                         changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"))
                     if changed:

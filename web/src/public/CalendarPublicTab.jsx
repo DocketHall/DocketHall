@@ -19,6 +19,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatTime12h } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 
 export default function CalendarPublicTab({ features = {} }) {
   const [month, setMonth] = useState(() => {
@@ -458,6 +459,8 @@ export default function CalendarPublicTab({ features = {} }) {
           </div>
         </div>
       )}
+
+      <ProgramsPublicSection stripeEnabled={Boolean(data.stripe_enabled)} />
     </div>
   );
 }

@@ -42,6 +42,28 @@ CALENDAR_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         set(),
         True,
     ),
+    (
+        "recreation_programs",
+        [
+            "id", "title", "category", "description", "instructor", "location",
+            "age_group", "schedule_summary", "start_date", "end_date",
+            "registration_deadline", "capacity", "fee_amount", "is_public",
+            "status", "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
+    (
+        "program_registrations",
+        [
+            "id", "registration_number", "program_id", "participant_name",
+            "participant_age", "guardian_name", "contact_email", "contact_phone",
+            "emergency_contact", "notes", "status", "fee_amount", "payment_status",
+            "staff_notes", "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
 ]
 
 MODULE = CivicModule(
