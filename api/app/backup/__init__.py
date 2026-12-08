@@ -23,10 +23,12 @@ from .offsite_and_demo import (
     run_retention_policies,
     run_scheduled_offsite_backup,
 )
+from .storage_admin import router as storage_admin_router
 
 router = APIRouter()
 router.include_router(archive_router, prefix="/api/backup", tags=["backup"])
 router.include_router(offsite_router, prefix="/api/backup", tags=["backup"])
+router.include_router(storage_admin_router, prefix="/api/backup", tags=["backup"])
 
 __all__ = [
     "BACKUP_FORMAT",

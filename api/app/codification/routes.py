@@ -16,9 +16,12 @@
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification core routes: tree, chapters, sections, PDF export."""
 import io
+import logging
 import re
 import uuid
 from xml.sax.saxutils import escape as _xml_escape
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
@@ -534,18 +537,36 @@ def update_chapter(chapter_id: int, body: ChapterPatch, _: dict = Depends(requir
     return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
 
 
+def _collect_section_image_keys(section_ids: list[int]) -> list[str]:
+    """List inline image object keys stored under codification/images/{section_id}/."""
+    if not section_ids:
+        return []
+    client = _storage()
+    bucket = _bucket()
+    out: list[str] = []
+    for sid in section_ids:
+        try:
+            for obj in client.list_objects(bucket, prefix=f"codification/images/{sid}/", recursive=True):
+                key = getattr(obj, "object_name", "")
+                if key:
+                    out.append(key)
+        except Exception:
+            logger.warning("Failed listing codification images for section %s", sid, exc_info=True)
+    return out
+
+
 @router.delete("/chapters/{chapter_id}")
 def delete_chapter(chapter_id: int, _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
-        keys = [
-            r[0]
-            for r in conn.execute(
-                "SELECT object_key FROM code_sections WHERE chapter_id = %s AND object_key <> ''", (chapter_id,)
-            ).fetchall()
-        ]
+        sec_rows = conn.execute(
+            "SELECT id, object_key FROM code_sections WHERE chapter_id = %s", (chapter_id,)
+        ).fetchall()
+        section_ids = [r[0] for r in sec_rows]
+        keys = [r[1] for r in sec_rows if r[1]]
         row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id", (chapter_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Chapter not found")
+    keys.extend(_collect_section_image_keys(section_ids))
     if keys:
         _remove_storage_objects(keys)
     return {"deleted": True, "id": chapter_id}
@@ -692,20 +713,20 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
 @router.delete("/sections/{section_id}")
 def delete_section(section_id: int, _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
-        keys = [
-            r[0]
-            for r in conn.execute(
-                "WITH RECURSIVE sub AS ("
-                "  SELECT id, object_key FROM code_sections WHERE id = %s "
-                "  UNION ALL "
-                "  SELECT cs.id, cs.object_key FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
-                ") SELECT object_key FROM sub WHERE object_key <> ''",
-                (section_id,),
-            ).fetchall()
-        ]
+        sec_rows = conn.execute(
+            "WITH RECURSIVE sub AS ("
+            "  SELECT id, object_key FROM code_sections WHERE id = %s "
+            "  UNION ALL "
+            "  SELECT cs.id, cs.object_key FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
+            ") SELECT id, object_key FROM sub",
+            (section_id,),
+        ).fetchall()
+        section_ids = [r[0] for r in sec_rows]
+        keys = [r[1] for r in sec_rows if r[1]]
         row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id", (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
+    keys.extend(_collect_section_image_keys(section_ids))
     if keys:
         _remove_storage_objects(keys)
     return {"deleted": True, "id": section_id}

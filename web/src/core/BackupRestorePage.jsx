@@ -17,10 +17,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, downloadBackupArchive, downloadOffsiteSnapshot } from './api.js';
+import StorageFilesPanel from './StorageFilesPanel.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 
-const BACKUP_TABS = ['manual', 'offsite', 'retention', 'onboarding'];
+const BACKUP_TABS = ['manual', 'offsite', 'retention', 'storage', 'onboarding'];
 
 export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null, initialTab = '' }) {
   const isManagedLocked = Boolean(user?.managed_hosting && !user?.is_platform_support);
@@ -220,6 +221,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
         )}
         <button type="button" className={`btn sm${tab === 'retention' ? ' active' : ''}`} onClick={() => setTab('retention')}>
           Record Retention
+        </button>
+        <button type="button" className={`btn sm${tab === 'storage' ? ' active' : ''}`} onClick={() => setTab('storage')}>
+          Storage &amp; Files
         </button>
         <button type="button" className={`btn sm${tab === 'onboarding' ? ' active' : ''}`} onClick={() => setTab('onboarding')}>
           Launch &amp; Demo Setup
@@ -547,6 +551,8 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
         </form>
       </div>
       )}
+
+      {tab === 'storage' && <StorageFilesPanel />}
     </section>
   );
 }
