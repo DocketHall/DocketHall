@@ -97,12 +97,12 @@ COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="complaints",
-    name="Administrative Complaints",
-    description="Zero-fee complaint intake, confidential complainant tracking, public Complaint Log Book, investigations, and Notices of Violation.",
+    name="311, Code & Public Works",
+    description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
     routers=[complaints.router],
     bootstrap=complaints.bootstrap,
     permissions=[
-        {"key": "complaints.manage", "label": "Investigate Complaints, Manage Log Book & Issue Notices"},
+        {"key": "complaints.manage", "label": "Investigate Complaints, Work Orders, Assets & Issue Notices"},
         {"key": "complaints.view_private", "label": "View Confidential Complainant Identity & Private Data"},
         {"key": "complaints.submit", "label": "File Complaints & Track My Complaints"},
         {"key": "complaints.log", "label": "View Public Complaint Log Book"},
@@ -114,12 +114,14 @@ MODULE = CivicModule(
     nav_groups=[
         {
             "id": "complaints-staff",
-            "label": "Complaints & Enforcement",
+            "label": "311, Code & Assets",
             "section_title": "Staff",
             "permission": "complaints.manage",
             "items": [
                 {"section": "complaints-manage", "label": "Complaint Queue & Investigations", "permission": "complaints.manage"},
-                {"section": "preferences-complaints", "label": "Complaint Preferences", "permission": "complaints.manage"},
+                {"section": "complaints-manage/work_orders", "label": "Work Orders & Assets", "permission": "complaints.manage", "icon": "work_orders_plus"},
+                {"section": "complaints-manage/assets", "label": "Assets & Preventive Maintenance", "permission": "complaints.manage", "icon": "assets"},
+                {"section": "preferences-complaints", "label": "311 & Code Preferences", "permission": "complaints.manage"},
             ],
         },
         {

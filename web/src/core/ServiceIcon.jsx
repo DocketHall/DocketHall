@@ -38,6 +38,8 @@ const SERVICE_STYLES = {
   alerts: { color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
   ai_assistant: { color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
   assistant: { color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+  work_orders_plus: { color: '#0369a1', bg: '#f0f9ff', border: '#bae6fd' },
+  assets: { color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4' },
 };
 
 function renderGlyph(id, size) {
@@ -207,6 +209,21 @@ function renderGlyph(id, size) {
         <svg {...props}>
           <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z" />
           <path d="M5 3v4M3 5h4M19 17v4M17 19h4" />
+        </svg>
+      );
+    case 'work_orders_plus':
+      // Plus-square for direct Work Orders & Assets action
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <path d="M12 8v8M8 12h8" />
+        </svg>
+      );
+    case 'assets':
+      // Wrench / infrastructure asset icon
+      return (
+        <svg {...props}>
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
         </svg>
       );
     default:

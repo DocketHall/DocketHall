@@ -293,9 +293,9 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0 }}>Complaint Queue &amp; Investigations</h2>
+        <h2 style={{ margin: 0 }}>311, Code Enforcement &amp; Assets</h2>
         <p className="muted" style={{ margin: '4px 0 0' }}>
-          Staff workbench for investigations, Notices of Violation, Council/Board referrals, and Log Book resolutions.
+          Staff workbench for 311 work orders, municipal assets &amp; preventive maintenance, code investigations, and Notices of Violation.
         </p>
       </div>
 
