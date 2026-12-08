@@ -148,7 +148,7 @@ export default function ActionGavel({ me, onNavigate }) {
   };
 
   const handleResolveAll = async () => {
-    const keys = visibleItems.map((it) => it.key);
+    const keys = items.map((it) => it.key);
     if (!keys.length) return;
     setBusyKey('__all__');
     try {
@@ -156,8 +156,8 @@ export default function ActionGavel({ me, onNavigate }) {
         method: 'POST',
         body: JSON.stringify({ item_keys: keys }),
       });
-      const keySet = new Set(keys);
-      setItems((prev) => prev.filter((it) => !keySet.has(it.key)));
+      setItems([]);
+      setFilter('all');
     } finally {
       setBusyKey('');
     }
@@ -199,14 +199,14 @@ export default function ActionGavel({ me, onNavigate }) {
               >
                 {loading ? '…' : 'Refresh'}
               </button>
-              {visibleItems.length > 0 && (
+              {items.length > 0 && (
                 <button
                   type="button"
                   className="btn sm"
                   disabled={busyKey === '__all__'}
                   onClick={handleResolveAll}
                 >
-                  Resolve All
+                  {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
                 </button>
               )}
             </div>
