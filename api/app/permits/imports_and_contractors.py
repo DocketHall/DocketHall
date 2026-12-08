@@ -575,12 +575,28 @@ def update_contractor(
 @router.delete("/contractors/{contractor_id}")
 def delete_contractor(contractor_id: int, user: dict = Depends(require_permission("permits.manage"))):
     with pool.connection() as conn:
+        lic_row = conn.execute(
+            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
+            (contractor_id,),
+        ).fetchone()
+        if not lic_row:
+            raise HTTPException(status_code=404, detail="Contractor license not found")
+        doc_keys = [
+            r[0]
+            for r in conn.execute(
+                "SELECT object_key FROM contractor_documents WHERE contractor_id = %s AND object_key <> ''",
+                (contractor_id,),
+            ).fetchall()
+        ]
+        keys = ([lic_row[0]] if lic_row[0] else []) + doc_keys
         row = conn.execute(
             "DELETE FROM contractor_licenses WHERE id = %s RETURNING id, license_number, business_name",
             (contractor_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
+    if keys:
+        _remove_storage_objects(keys)
     record_audit(user["username"], "permits.contractor_delete", f"Deleted {row[1]} ({row[2]})")
     return {"deleted": True, "id": contractor_id}
 
