@@ -725,19 +725,25 @@ export default function CoreShell() {
                   </button>
                   {isOpen && (
                     <div className="nav-submenu">
-                      {visibleItems.map(it => (
-                        <button
-                          key={it.section}
-                          type="button"
-                          className={activeSection === it.section ? 'active' : ''}
-                          onClick={() => navigate(`#${it.section}`)}
-                        >
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                          {it.badge === 'backlog' && backlogDueCount > 0 && (
-                            <> <span className="badge draft">{backlogDueCount}</span></>
-                          )}
-                        </button>
-                      ))}
+                      {visibleItems.map(it => {
+                        const cleanHash = hash.split('?')[0];
+                        const isItemActive = cleanHash === it.section || (activeSection === it.section && !mod.items.some((other) => other.section === cleanHash));
+                        return (
+                          <button
+                            key={it.section}
+                            type="button"
+                            className={isItemActive ? 'active' : ''}
+                            onClick={() => navigate(`#${it.section}`)}
+                            style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
+                          >
+                            {it.icon && <ServiceIcon id={it.icon} size={13} />}
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+                            {it.badge === 'backlog' && backlogDueCount > 0 && (
+                              <> <span className="badge draft">{backlogDueCount}</span></>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
