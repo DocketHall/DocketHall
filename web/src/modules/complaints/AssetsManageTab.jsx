@@ -312,7 +312,7 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
         {loading ? (
           <p className="muted">Loading assets…</p>
         ) : assets.length === 0 ? (
-          <p className="muted">No municipal assets match the current filter.</p>
+          <div className="empty-state">No municipal assets match the current filter.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="table" style={{ width: '100%' }}>
