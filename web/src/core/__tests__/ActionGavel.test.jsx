@@ -87,4 +87,24 @@ describe('ActionGavel', () => {
       expect(screen.queryByText('P-2026-041 · 123 Oak St')).not.toBeInTheDocument();
     });
   });
+
+  it('clears all pending items when Resolve All is clicked', async () => {
+    render(<ActionGavel me={{ id: 1, username: 'clerk', role: 'admin_staff' }} />);
+
+    const trigger = await screen.findByRole('button', { name: 'Action items (2 pending)' });
+    fireEvent.click(trigger);
+
+    fireEvent.click(screen.getByRole('button', { name: /Resolve All/ }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith('/api/notifications/resolve-all', {
+        method: 'POST',
+        body: JSON.stringify({ item_keys: ['permit-pay-41', 'agenda-proposal-7'] }),
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('All caught up! No pending action items.')).toBeInTheDocument();
+    });
+  });
 });
