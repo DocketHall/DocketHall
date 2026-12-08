@@ -753,7 +753,7 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   display: inline-flex;
   align-items: center;
   gap: .3rem;
-  padding: .3rem .55rem;
+  line-height: 1.2;
 }
 .gavel-btn.has-pending {
   border-color: #fca5a5;
@@ -764,13 +764,13 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
   border-radius: 999px;
   background: #dc2626;
   color: #fff;
-  font-size: .72rem;
+  font-size: .68rem;
   font-weight: 700;
   line-height: 1;
 }

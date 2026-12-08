@@ -35,8 +35,8 @@ function formatRelativeTime(iso) {
 function GavelIcon({ active }) {
   return (
     <svg
-      width="17"
-      height="17"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke={active ? '#dc2626' : 'currentColor'}
