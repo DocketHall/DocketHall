@@ -280,6 +280,7 @@ WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
 class WorkOrderIn(BaseModel):
     category: str = "Pothole / Street"
     asset_id: str = ""
+    asset_record_id: int | None = None
     location: str = ""
     description: str
     priority: str = "normal"
@@ -297,6 +298,7 @@ class WorkOrderPatch(BaseModel):
     priority: str | None = None
     assigned_crew: str | None = None
     asset_id: str | None = None
+    asset_record_id: int | None = None
     estimated_cost: str | None = None
     completion_notes: str | None = None
 
@@ -304,7 +306,7 @@ class WorkOrderPatch(BaseModel):
 _WO_COLS = (
     "id, work_order_number, source_complaint_id, category, asset_id, location, "
     "description, priority, status, assigned_crew, estimated_cost, reporter_name, "
-    "reporter_email, completion_notes, completed_at, created_at, updated_at, latitude, longitude"
+    "reporter_email, completion_notes, completed_at, created_at, updated_at, latitude, longitude, asset_record_id"
 )
 
 
@@ -329,6 +331,7 @@ def _row_to_wo(r) -> dict:
         "updated_at": _iso(r[16]),
         "latitude": r[17] if len(r) > 17 else None,
         "longitude": r[18] if len(r) > 18 else None,
+        "asset_record_id": r[19] if len(r) > 19 else None,
     }
 
 
@@ -341,16 +344,21 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
         prio = "normal"
     yr = date.today().year
     tmp = f"WO-{yr}-{secrets.token_hex(4).upper()}"
+    resolved_asset_id = body.asset_id.strip()
+    if body.asset_record_id is not None and not resolved_asset_id:
+        arow = conn.execute("SELECT asset_tag FROM municipal_assets WHERE id = %s", (body.asset_record_id,)).fetchone()
+        if arow:
+            resolved_asset_id = arow[0]
     row = conn.execute(
         "INSERT INTO public_works_orders "
         "(work_order_number, source_complaint_id, category, asset_id, location, description, "
-        " priority, assigned_crew, estimated_cost, reporter_name, reporter_email, latitude, longitude) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        " priority, assigned_crew, estimated_cost, reporter_name, reporter_email, latitude, longitude, asset_record_id) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (
             tmp,
             body.source_complaint_id,
             body.category.strip() or "Pothole / Street",
-            body.asset_id.strip(),
+            resolved_asset_id,
             body.location.strip(),
             desc,
             prio,
@@ -360,6 +368,7 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
             body.reporter_email.strip(),
             body.latitude,
             body.longitude,
+            body.asset_record_id,
         ),
     ).fetchone()
     final_num = f"WO-{yr}-{row[0]:04d}"
@@ -451,6 +460,7 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 "priority = COALESCE(%s, priority), "
                 "assigned_crew = COALESCE(%s, assigned_crew), "
                 "asset_id = COALESCE(%s, asset_id), "
+                "asset_record_id = COALESCE(%s, asset_record_id), "
                 "estimated_cost = COALESCE(%s, estimated_cost), "
                 "completion_notes = COALESCE(%s, completion_notes), "
                 "updated_at = now(){} "
@@ -461,6 +471,7 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 body.priority.strip().lower() if body.priority is not None else None,
                 body.assigned_crew.strip() if body.assigned_crew is not None else None,
                 body.asset_id.strip() if body.asset_id is not None else None,
+                body.asset_record_id,
                 body.estimated_cost.strip() if body.estimated_cost is not None else None,
                 body.completion_notes.strip() if body.completion_notes is not None else None,
                 wo_id,
@@ -468,6 +479,17 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Work order not found")
+        if body.status == "completed" and row[19]:
+            conn.execute(
+                "UPDATE municipal_assets SET "
+                "last_maintained_at = CURRENT_DATE, "
+                "next_maintenance_due = CASE WHEN maintenance_interval_days > 0 "
+                "  THEN CURRENT_DATE + (maintenance_interval_days * INTERVAL '1 day')::interval "
+                "  ELSE next_maintenance_due END, "
+                "updated_at = now() "
+                "WHERE id = %s",
+                (row[19],),
+            )
     record_audit(user["username"], "complaints.wo_update", f"Updated {row[1]} -> {row[8]}")
     if row[12] and "@" in row[12] and body.status in ("in_progress", "completed"):
         from ..integrations import send_direct_email
