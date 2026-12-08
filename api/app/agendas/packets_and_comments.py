@@ -760,3 +760,96 @@ def generate_minutes_draft(
         updated = _load_agenda(conn, agenda_id)
     record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Auto-generated draft minutes")
     return updated
+
+
+class SendMinutesForApprovalIn(BaseModel):
+    target_agenda_id: int
+    section: str = "Consent Agenda"
+    title: str = ""
+    recommended_motion: str = ""
+
+
+@router.post("/{agenda_id}/minutes/send-for-approval", status_code=201)
+def send_minutes_for_approval(
+    agenda_id: int,
+    body: SendMinutesForApprovalIn,
+    user: dict = Depends(get_staff_user),
+):
+    """Create an agenda item on a subsequent agenda with this meeting's minutes PDF attached for approval."""
+    if body.target_agenda_id == agenda_id:
+        raise HTTPException(status_code=400, detail="Select a different agenda to receive the minutes item.")
+
+    with pool.connection() as conn:
+        agenda = _load_agenda(conn, agenda_id)
+        if not agenda:
+            raise HTTPException(status_code=404, detail="Source agenda not found")
+        target = _load_agenda(conn, body.target_agenda_id)
+        if not target:
+            raise HTTPException(status_code=404, detail="Target agenda not found")
+        prefs = _load_preferences(conn)
+
+    pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)
+    date_part = f" ({agenda['meeting_date']})" if agenda.get("meeting_date") else ""
+    item_title = body.title.strip() or f"Approve Minutes — {agenda['title']}{date_part}"
+    rec_motion = (
+        body.recommended_motion.strip()
+        or f"Approve the minutes of {agenda['title']}{date_part} as presented."
+    )
+    section_name = body.section.strip() or "Consent Agenda"
+    safe_base = _SAFE_NAME_RE.sub("_", agenda["title"] or "minutes")[:48].strip("_") or "minutes"
+    filename = f"{safe_base}_minutes.pdf"
+    doc_title = f"Draft Minutes — {agenda['title']}{date_part}"
+    digest = hashlib.sha256(pdf_bytes).hexdigest()
+
+    with pool.connection() as conn:
+        pos_row = conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+            (body.target_agenda_id,),
+        ).fetchone()
+        next_pos = pos_row[0] if pos_row else 1
+        item_row = conn.execute(
+            "INSERT INTO agenda_items "
+            "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                body.target_agenda_id,
+                next_pos,
+                item_title,
+                f"Proposed meeting minutes from {agenda['title']}{date_part} submitted for approval.",
+                section_name,
+                rec_motion,
+                agenda_id,
+            ),
+        ).fetchone()
+        new_item_id = item_row[0]
+
+        obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/items/{new_item_id}/{uuid.uuid4().hex[:8]}_{filename}")
+        _storage().put_object(
+            _bucket(),
+            obj_key,
+            io.BytesIO(pdf_bytes),
+            length=len(pdf_bytes),
+            content_type="application/pdf",
+        )
+        conn.execute(
+            "INSERT INTO agenda_documents "
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+            "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
+            (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, user["id"]),
+        )
+        conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
+
+    record_audit(
+        user["username"],
+        "agenda.send_minutes_for_approval",
+        "agendas",
+        body.target_agenda_id,
+        f"Added minutes of agenda #{agenda_id} to agenda #{body.target_agenda_id} (item #{new_item_id})",
+    )
+    return {
+        "ok": True,
+        "target_agenda_id": body.target_agenda_id,
+        "target_agenda_title": target["title"],
+        "item_id": new_item_id,
+        "item_title": item_title,
+    }
