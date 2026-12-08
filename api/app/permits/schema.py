@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS permits (
     suite_name          TEXT NOT NULL DEFAULT '',
     parcel_id           TEXT NOT NULL DEFAULT '',
     owner_name          TEXT NOT NULL DEFAULT '',
+    contractor_id       BIGINT,
     contractor_name     TEXT NOT NULL DEFAULT '',
     contractor_license  TEXT NOT NULL DEFAULT '',
     project_description TEXT NOT NULL DEFAULT '',
@@ -123,8 +124,10 @@ ALTER TABLE permits ADD COLUMN IF NOT EXISTS renewed_from_id BIGINT REFERENCES p
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS project_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS custom_data JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS planning_data JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE permits ADD COLUMN IF NOT EXISTS contractor_id BIGINT;
 CREATE INDEX IF NOT EXISTS permits_user_idx ON permits(applicant_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS permits_status_idx ON permits(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS permits_contractor_idx ON permits(contractor_id);
 CREATE TABLE IF NOT EXISTS permit_documents (
     id            BIGSERIAL PRIMARY KEY,
     permit_id     BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,

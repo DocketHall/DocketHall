@@ -416,6 +416,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "project_name": r[34] or "",
             "custom_data": dict(r[35]) if isinstance(r[35], dict) else {},
             "planning_data": dict(r[36]) if len(r) > 36 and isinstance(r[36], dict) else {},
+            "contractor_id": r[37] if len(r) > 37 else None,
             "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21]),
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
@@ -505,7 +506,7 @@ _PERMIT_COLS = (
     "contractor_name, contractor_license, project_description, estimated_value, "
     "accepted_terms, status, fee_amount, payment_status, review_notes, reviewed_by, "
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
-    "permit_kind, renewed_from_id, project_name, custom_data, planning_data"
+    "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id"
 )
 
 
@@ -604,16 +605,24 @@ def _row_to_contractor(r) -> dict:
     }
 
 
-def _check_contractor_compliance(conn, license_number: str) -> dict:
-    lic = license_number.strip()
-    if not lic:
+def _check_contractor_compliance(conn, license_number: str = "", contractor_id: int | None = None) -> dict:
+    lic = (license_number or "").strip()
+    if contractor_id is not None:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(
+                sql.SQL(_CONTRACTOR_COLS)
+            ),
+            (contractor_id,),
+        ).fetchone()
+    elif lic:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)").format(
+                sql.SQL(_CONTRACTOR_COLS)
+            ),
+            (lic,),
+        ).fetchone()
+    else:
         return {"matched": False, "compliant": True, "issues": [], "contractor": None}
-    row = conn.execute(
-        sql.SQL("SELECT {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)").format(
-            sql.SQL(_CONTRACTOR_COLS)
-        ),
-        (lic,),
-    ).fetchone()
     if not row:
         return {
             "matched": False,
@@ -630,6 +639,33 @@ def _check_contractor_compliance(conn, license_number: str) -> dict:
         "issues": c["compliance_issues"],
         "contractor": c,
     }
+
+
+def _resolve_contractor_link(
+    conn,
+    contractor_id: int | None,
+    contractor_name: str,
+    contractor_license: str,
+) -> tuple[int | None, str, str]:
+    """Resolve contractor_id and auto-populate name/license from contractor_licenses when matched."""
+    name = (contractor_name or "").strip()
+    lic = (contractor_license or "").strip()
+    if contractor_id is not None:
+        row = conn.execute(
+            "SELECT id, business_name, license_number FROM contractor_licenses WHERE id = %s",
+            (contractor_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=400, detail="Selected contractor registration not found")
+        return row[0], name or (row[1] or "").strip(), lic or (row[2] or "").strip()
+    if lic:
+        row = conn.execute(
+            "SELECT id, business_name, license_number FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
+            (lic,),
+        ).fetchone()
+        if row:
+            return row[0], name or (row[1] or "").strip(), (row[2] or "").strip() or lic
+    return None, name, lic
 
 
 def _attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:

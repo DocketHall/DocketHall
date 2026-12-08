@@ -39,6 +39,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
   const [watcherIds, setWatcherIds] = useState(() => (permit.watchers || []).map((w) => w.user_id));
   const [watchersBusy, setWatchersBusy] = useState(false);
   const [contractorCheck, setContractorCheck] = useState(null);
+  const [registeredContractors, setRegisteredContractors] = useState([]);
   const [editingDetails, setEditingDetails] = useState(false);
   const [details, setDetails] = useState({
     applicant_name: permit.applicant_name || '',
@@ -49,6 +50,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     suite_name: permit.suite_name || '',
     parcel_id: permit.parcel_id || '',
     owner_name: permit.owner_name || '',
+    contractor_id: permit.contractor_id ? String(permit.contractor_id) : '',
     contractor_name: permit.contractor_name || '',
     contractor_license: permit.contractor_license || '',
     estimated_value: permit.estimated_value || '',
@@ -149,6 +151,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
       suite_name: permit.suite_name || '',
       parcel_id: permit.parcel_id || '',
       owner_name: permit.owner_name || '',
+      contractor_id: permit.contractor_id ? String(permit.contractor_id) : '',
       contractor_name: permit.contractor_name || '',
       contractor_license: permit.contractor_license || '',
       estimated_value: permit.estimated_value || '',
@@ -157,7 +160,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     });
     setCustomData(permit.custom_data || {});
     setEditingDetails(false);
-    if ((permit.contractor_license || '').trim()) {
+    if (permit.contractor_id) {
+      api(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(permit.contractor_id)}`)
+        .then(setContractorCheck)
+        .catch(() => setContractorCheck(null));
+    } else if ((permit.contractor_license || '').trim()) {
       api(`/api/permits/contractors/check?license=${encodeURIComponent(permit.contractor_license.trim())}`)
         .then(setContractorCheck)
         .catch(() => setContractorCheck(null));
@@ -165,6 +172,13 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
       setContractorCheck(null);
     }
   }, [permit]);
+
+  useEffect(() => {
+    if (!isManager) return;
+    api('/api/permits/contractors/registered')
+      .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
+      .catch(() => {});
+  }, [isManager]);
 
   useEffect(() => {
     api('/api/permits/public/catalog')
@@ -514,7 +528,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     try {
                       const updated = await api(`/api/permits/${permit.id}`, {
                         method: 'PATCH',
-                        body: JSON.stringify(details),
+                        body: JSON.stringify({
+                          ...details,
+                          contractor_id: details.contractor_id ? Number(details.contractor_id) : 0,
+                        }),
                       });
                       showToast(`Saved details for ${permit.permit_number}`, 'ok');
                       setEditingDetails(false);
@@ -566,6 +583,31 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                           <input value={details.owner_name} onChange={(e) => setDetails(d => ({ ...d, owner_name: e.target.value }))} />
                         </div>
                       </div>
+                      {registeredContractors.length > 0 && (
+                        <div className="field">
+                          <label>Registered Contractor</label>
+                          <select
+                            value={details.contractor_id}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const match = registeredContractors.find((c) => String(c.id) === val);
+                              setDetails((d) => ({
+                                ...d,
+                                contractor_id: val,
+                                contractor_name: match ? (match.business_name || d.contractor_name) : d.contractor_name,
+                                contractor_license: match ? (match.license_number || d.contractor_license) : d.contractor_license,
+                              }));
+                            }}
+                          >
+                            <option value="">— Manual / Unlinked —</option>
+                            {registeredContractors.map((c) => (
+                              <option key={c.id} value={String(c.id)}>
+                                {c.business_name} ({c.license_number})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                       <div className="row">
                         <div className="field" style={{ flex: 1 }}>
                           <label>Contractor Name</label>
@@ -641,6 +683,14 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                                   title="View Certificate of Insurance linked from contractor registration"
                                 >
                                   COI on File ({contractorCheck.contractor.coi_filename || 'View'})
+                                </a>
+                              )}
+                              {isManager && (
+                                <a
+                                  href="/app#preferences-permits/contractors"
+                                  style={{ marginLeft: '.45rem', fontSize: '.82rem' }}
+                                >
+                                  View Registration &rarr;
                                 </a>
                               )}
                             </>

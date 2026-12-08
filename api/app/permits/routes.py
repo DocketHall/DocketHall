@@ -63,6 +63,7 @@ from .helpers import (
     _load_settings,
     _notify_permit_staff,
     _resolve_applicant_email,
+    _resolve_contractor_link,
     _seed_permit_workflow_steps,
     _send_permit_payment_request,
 )
@@ -190,8 +191,11 @@ def create_permit(
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
         project_name = body.project_name.strip()
-        if body.contractor_license.strip():
-            comp = _check_contractor_compliance(conn, body.contractor_license.strip())
+        resolved_cid, resolved_cname, resolved_clicense = _resolve_contractor_link(
+            conn, body.contractor_id, body.contractor_name, body.contractor_license
+        )
+        if resolved_cid is not None or resolved_clicense:
+            comp = _check_contractor_compliance(conn, resolved_clicense, contractor_id=resolved_cid)
             if comp["matched"] and not comp["compliant"]:
                 raise HTTPException(
                     status_code=400,
@@ -219,9 +223,9 @@ def create_permit(
             " permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
             " applicant_name, applicant_email, applicant_phone, "
             " property_address, building_name, suite_name, parcel_id, owner_name, "
-            " contractor_name, contractor_license, project_description, estimated_value, "
+            " contractor_id, contractor_name, contractor_license, project_description, estimated_value, "
             " accepted_terms, status, fee_amount, permit_kind, project_name, custom_data) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'submitted', %s, %s, %s, %s::jsonb) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'submitted', %s, %s, %s, %s::jsonb) "
             "RETURNING id",
             (
                 temp_num,
@@ -239,8 +243,9 @@ def create_permit(
                 body.suite_name.strip(),
                 body.parcel_id.strip(),
                 body.owner_name.strip(),
-                body.contractor_name.strip(),
-                body.contractor_license.strip(),
+                resolved_cid,
+                resolved_cname,
+                resolved_clicense,
                 body.project_description.strip(),
                 body.estimated_value.strip(),
                 u_row[2] or "",
@@ -392,19 +397,29 @@ def update_permit(
         cur = _get_permit_or_404(conn, permit_id)
         applicant_email = _resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]
-        eff_license = (
-            body.contractor_license.strip()
-            if body.contractor_license is not None
-            else (cur.get("contractor_license") or "").strip()
-        )
+        if body.contractor_id == 0:
+            next_cid = None
+            next_cname = body.contractor_name.strip() if body.contractor_name is not None else ""
+            next_clicense = body.contractor_license.strip() if body.contractor_license is not None else ""
+        elif body.contractor_id is not None or body.contractor_license is not None or body.contractor_name is not None:
+            next_cid, next_cname, next_clicense = _resolve_contractor_link(
+                conn,
+                body.contractor_id if body.contractor_id is not None else cur.get("contractor_id"),
+                body.contractor_name if body.contractor_name is not None else (cur.get("contractor_name") or ""),
+                body.contractor_license if body.contractor_license is not None else (cur.get("contractor_license") or ""),
+            )
+        else:
+            next_cid = cur.get("contractor_id")
+            next_cname = cur.get("contractor_name") or ""
+            next_clicense = cur.get("contractor_license") or ""
         if next_status == "issued" and cur.get("unmet_prerequisites") and not body.override_gates:
             prereq_list = ", ".join(p["permit_number"] for p in cur["unmet_prerequisites"])
             raise HTTPException(
                 status_code=400,
                 detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
             )
-        if next_status == "issued" and eff_license and not body.override_compliance:
-            comp = _check_contractor_compliance(conn, eff_license)
+        if next_status == "issued" and (next_cid is not None or next_clicense) and not body.override_compliance:
+            comp = _check_contractor_compliance(conn, next_clicense, contractor_id=next_cid)
             if comp["matched"] and not comp["compliant"]:
                 raise HTTPException(
                     status_code=400,
@@ -453,8 +468,9 @@ def update_permit(
                 "suite_name = COALESCE(%s, suite_name), "
                 "parcel_id = COALESCE(%s, parcel_id), "
                 "owner_name = COALESCE(%s, owner_name), "
-                "contractor_name = COALESCE(%s, contractor_name), "
-                "contractor_license = COALESCE(%s, contractor_license), "
+                "contractor_id = %s, "
+                "contractor_name = %s, "
+                "contractor_license = %s, "
                 "project_description = COALESCE(%s, project_description), "
                 "estimated_value = COALESCE(%s, estimated_value), "
                 "project_name = COALESCE(%s, project_name), "
@@ -478,8 +494,9 @@ def update_permit(
                 body.suite_name.strip() if body.suite_name is not None else None,
                 body.parcel_id.strip() if body.parcel_id is not None else None,
                 body.owner_name.strip() if body.owner_name is not None else None,
-                body.contractor_name.strip() if body.contractor_name is not None else None,
-                body.contractor_license.strip() if body.contractor_license is not None else None,
+                next_cid,
+                next_cname,
+                next_clicense,
                 body.project_description.strip() if body.project_description is not None else None,
                 body.estimated_value.strip() if body.estimated_value is not None else None,
                 body.project_name.strip() if body.project_name is not None else None,

@@ -469,6 +469,7 @@ class PermitCreateIn(BaseModel):
     suite_name: str = ""
     parcel_id: str = ""
     owner_name: str = ""
+    contractor_id: int | None = None
     contractor_name: str = ""
     contractor_license: str = ""
     project_description: str = ""
@@ -501,6 +502,7 @@ class PermitPatchIn(BaseModel):
     suite_name: str | None = None
     parcel_id: str | None = None
     owner_name: str | None = None
+    contractor_id: int | None = None
     contractor_name: str | None = None
     contractor_license: str | None = None
     project_description: str | None = None

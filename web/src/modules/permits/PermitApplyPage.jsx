@@ -33,6 +33,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [suiteName, setSuiteName] = useState('');
   const [parcelId, setParcelId] = useState('');
   const [ownerName, setOwnerName] = useState('');
+  const [performedBy, setPerformedBy] = useState('contractor');
+  const [contractorId, setContractorId] = useState('');
   const [contractorName, setContractorName] = useState('');
   const [contractorLicense, setContractorLicense] = useState('');
   const [contractorCheck, setContractorCheck] = useState(null);
@@ -140,8 +142,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           suite_name: suiteName.trim(),
           parcel_id: parcelId.trim(),
           owner_name: ownerName.trim(),
-          contractor_name: contractorName.trim(),
-          contractor_license: contractorLicense.trim(),
+          contractor_id: performedBy === 'contractor' && contractorId ? Number(contractorId) : null,
+          contractor_name: performedBy === 'contractor' ? contractorName.trim() : '',
+          contractor_license: performedBy === 'contractor' ? contractorLicense.trim() : '',
           project_description: projectDesc.trim(),
           estimated_value: estValue.trim(),
           project_name: projectName.trim(),
@@ -411,61 +414,141 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 </div>
               </div>
 
-              <div className="row" style={{ marginBottom: '.75rem' }}>
-                <div className="field" style={{ flex: 1, minWidth: '200px' }}>
-                  <label htmlFor="perm-contractor">Contractor Name{isReq('contractor_name') ? ' *' : ' (if applicable)'}</label>
-                  <input id="perm-contractor" required={isReq('contractor_name')} value={contractorName} onChange={(e) => setContractorName(e.target.value)} />
+              {!isReq('contractor_name') && !isReq('contractor_license') && (
+                <div className="actions" role="group" aria-label="Work performed by" style={{ marginBottom: '.65rem' }}>
+                  <button
+                    type="button"
+                    className={`btn sm${performedBy === 'contractor' ? ' primary' : ''}`}
+                    onClick={() => setPerformedBy('contractor')}
+                  >
+                    Performed by Contractor
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn sm${performedBy === 'owner' ? ' primary' : ''}`}
+                    onClick={() => {
+                      setPerformedBy('owner');
+                      setContractorId('');
+                      setContractorName('');
+                      setContractorLicense('');
+                      setContractorCheck(null);
+                    }}
+                  >
+                    Owner / Self-Performed
+                  </button>
                 </div>
-                <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-                  <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' *' : ''}</label>
-                  <input
-                    id="perm-license"
-                    list="registered-contractors-list"
-                    required={isReq('contractor_license')}
-                    placeholder="e.g. MN-GC-40821"
-                    value={contractorLicense}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setContractorLicense(val);
-                      if (!val.trim()) setContractorCheck(null);
-                      const match = registeredContractors.find((c) => c.license_number.toLowerCase() === val.trim().toLowerCase());
-                      if (match && !contractorName.trim()) setContractorName(match.business_name);
-                    }}
-                    onBlur={async () => {
-                      const lic = contractorLicense.trim();
-                      if (!lic) { setContractorCheck(null); return; }
-                      try {
-                        const res = await api(`/api/permits/contractors/check?license=${encodeURIComponent(lic)}`);
-                        setContractorCheck(res);
-                        if (res?.matched && res.contractor?.business_name && !contractorName.trim()) {
-                          setContractorName(res.contractor.business_name);
-                        }
-                      } catch {
-                        setContractorCheck(null);
-                      }
-                    }}
-                  />
+              )}
+
+              {performedBy === 'contractor' && (
+                <>
                   {registeredContractors.length > 0 && (
-                    <datalist id="registered-contractors-list">
-                      {registeredContractors.map((c) => (
-                        <option key={c.id} value={c.license_number}>
-                          {c.business_name}{c.coi_on_file ? ' (COI on File)' : ''}
-                        </option>
-                      ))}
-                    </datalist>
-                  )}
-                  {contractorCheck?.matched && contractorCheck.compliant && (
-                    <div style={{ fontSize: '.8rem', color: '#15803d', marginTop: 4 }}>
-                      Verified Active: {contractorCheck.contractor?.business_name} (COI Exp: {contractorCheck.contractor?.insurance_expires_at || 'On file'}{contractorCheck.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
+                    <div className="field" style={{ marginBottom: '.65rem' }}>
+                      <label htmlFor="perm-contractor-select">Select Registered Contractor (optional)</label>
+                      <select
+                        id="perm-contractor-select"
+                        value={contractorId}
+                        onChange={async (e) => {
+                          const val = e.target.value;
+                          setContractorId(val);
+                          if (!val) {
+                            setContractorCheck(null);
+                            return;
+                          }
+                          const match = registeredContractors.find((c) => String(c.id) === val);
+                          if (match) {
+                            setContractorName(match.business_name || '');
+                            setContractorLicense(match.license_number || '');
+                          }
+                          try {
+                            const res = await api(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`);
+                            setContractorCheck(res);
+                          } catch {
+                            setContractorCheck(null);
+                          }
+                        }}
+                      >
+                        <option value="">— Enter manually or pick a registered contractor —</option>
+                        {registeredContractors.map((c) => (
+                          <option key={c.id} value={String(c.id)}>
+                            {c.business_name} ({c.license_number}){c.coi_on_file ? ' · COI on File' : ''}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
-                  {contractorCheck?.matched && !contractorCheck.compliant && (
-                    <div style={{ fontSize: '.8rem', color: '#b91c1c', marginTop: 4, fontWeight: 600 }}>
-                      Compliance Gate Blocked: {contractorCheck.issues.join('; ')}
+
+                  <div className="row" style={{ marginBottom: '.75rem' }}>
+                    <div className="field" style={{ flex: 1, minWidth: '200px' }}>
+                      <label htmlFor="perm-contractor">Contractor Name{isReq('contractor_name') ? ' *' : ' (if applicable)'}</label>
+                      <input id="perm-contractor" required={isReq('contractor_name')} value={contractorName} onChange={(e) => setContractorName(e.target.value)} />
                     </div>
-                  )}
-                </div>
-              </div>
+                    <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+                      <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' *' : ''}</label>
+                      <input
+                        id="perm-license"
+                        list="registered-contractors-list"
+                        required={isReq('contractor_license')}
+                        placeholder="e.g. MN-GC-40821"
+                        value={contractorLicense}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setContractorLicense(val);
+                          if (!val.trim()) {
+                            setContractorId('');
+                            setContractorCheck(null);
+                            return;
+                          }
+                          const match = registeredContractors.find((c) => c.license_number.toLowerCase() === val.trim().toLowerCase());
+                          if (match) {
+                            setContractorId(String(match.id));
+                            if (!contractorName.trim()) setContractorName(match.business_name);
+                          } else {
+                            setContractorId('');
+                          }
+                        }}
+                        onBlur={async () => {
+                          const lic = contractorLicense.trim();
+                          if (!lic && !contractorId) { setContractorCheck(null); return; }
+                          try {
+                            const qs = contractorId
+                              ? `contractor_id=${encodeURIComponent(contractorId)}`
+                              : `license=${encodeURIComponent(lic)}`;
+                            const res = await api(`/api/permits/contractors/check?${qs}`);
+                            setContractorCheck(res);
+                            if (res?.matched && res.contractor) {
+                              setContractorId(String(res.contractor.id));
+                              if (res.contractor.business_name && !contractorName.trim()) {
+                                setContractorName(res.contractor.business_name);
+                              }
+                            }
+                          } catch {
+                            setContractorCheck(null);
+                          }
+                        }}
+                      />
+                      {registeredContractors.length > 0 && (
+                        <datalist id="registered-contractors-list">
+                          {registeredContractors.map((c) => (
+                            <option key={c.id} value={c.license_number}>
+                              {c.business_name}{c.coi_on_file ? ' (COI on File)' : ''}
+                            </option>
+                          ))}
+                        </datalist>
+                      )}
+                      {contractorCheck?.matched && contractorCheck.compliant && (
+                        <div style={{ fontSize: '.8rem', color: '#15803d', marginTop: 4 }}>
+                          Verified Active: {contractorCheck.contractor?.business_name} (COI Exp: {contractorCheck.contractor?.insurance_expires_at || 'On file'}{contractorCheck.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
+                        </div>
+                      )}
+                      {contractorCheck?.matched && !contractorCheck.compliant && (
+                        <div style={{ fontSize: '.8rem', color: '#b91c1c', marginTop: 4, fontWeight: 600 }}>
+                          Compliance Gate Blocked: {contractorCheck.issues.join('; ')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </>
           )}
 

@@ -368,10 +368,11 @@ def import_historical_permits_csv(
 @router.get("/contractors/check")
 def check_contractor_license(
     license: str = "",
+    contractor_id: int | None = None,
     _: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        return _check_contractor_compliance(conn, license)
+        return _check_contractor_compliance(conn, license, contractor_id=contractor_id)
 
 
 @router.get("/contractors")
@@ -426,6 +427,40 @@ def list_registered_contractors(
             "compliant": c["compliant"],
         })
     return out
+
+
+@router.get("/contractors/{contractor_id}/permits")
+def list_contractor_permits(
+    contractor_id: int,
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    """Return permits linked to a contractor registration."""
+    with pool.connection() as conn:
+        c_row = conn.execute(
+            "SELECT id, license_number FROM contractor_licenses WHERE id = %s",
+            (contractor_id,),
+        ).fetchone()
+        if not c_row:
+            raise HTTPException(status_code=404, detail="Contractor not found")
+        lic = (c_row[1] or "").strip()
+        rows = conn.execute(
+            "SELECT id, permit_number, permit_type_name, property_address, status, created_at "
+            "FROM permits "
+            "WHERE contractor_id = %s OR (contractor_id IS NULL AND %s <> '' AND LOWER(contractor_license) = LOWER(%s)) "
+            "ORDER BY created_at DESC LIMIT 50",
+            (contractor_id, lic, lic),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "permit_number": r[1],
+            "permit_type_name": r[2],
+            "property_address": r[3],
+            "status": r[4],
+            "created_at": r[5].isoformat() if r[5] else None,
+        }
+        for r in rows
+    ]
 
 
 @router.post("/contractors", status_code=201)
