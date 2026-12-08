@@ -21,6 +21,7 @@ import '../app.css';
 import { ROLE_LABELS } from './core/api.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
+import ActionGavel from './core/ActionGavel.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import RichTextContent from './core/RichTextContent.jsx';
 import AuthModal from './public/AuthModal.jsx';
@@ -447,6 +448,7 @@ function PublicHomePage() {
         {me ? (
           <>
             <span>{me.username} ({ROLE_LABELS[me.role] || me.role})</span>
+            <ActionGavel me={me} />
             <a className="btn sm primary" href="/app">{t('Go to Workspace')}</a>
             <button
               type="button"

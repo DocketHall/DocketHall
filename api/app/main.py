@@ -24,7 +24,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import ai_assistant, audit, auth, backup, branding, docs, integrations, migrations, my_account, notices, observability, payments, pdf_check, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
+from . import ai_assistant, audit, auth, backup, branding, docs, integrations, migrations, my_account, notices, notifications, observability, payments, pdf_check, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
 from . import agendas as agendas_mod
 from .db import open_pool, pool, raw_connection
 from .modules import register_builtin_modules
@@ -43,6 +43,7 @@ def _bootstrap_tenant_schema(slug: str, schema: str) -> None:
         payments.bootstrap()
         subscriptions.bootstrap()
         docs.bootstrap()
+        notifications.bootstrap()
         registry.bootstrap()
         for mod in registry.get_all_registered_modules():
             mod.bootstrap()
@@ -281,6 +282,7 @@ app.include_router(sla.router)
 app.include_router(payments.router)
 app.include_router(pdf_check.router)
 app.include_router(my_account.router)
+app.include_router(notifications.router)
 app.include_router(subscriptions.router)
 app.include_router(docs.router)
 app.include_router(backup.router)
