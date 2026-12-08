@@ -168,7 +168,6 @@ export default function ActionGavel({ me, onNavigate }) {
       <button
         type="button"
         className={`btn sm gavel-btn${count > 0 ? ' has-pending' : ''}${hasUrgent ? ' is-urgent' : ''}`}
-        aria-label={`Action items (${count} pending)`}
         aria-expanded={open}
         title={count > 0 ? `${count} pending action item(s)` : 'Action items (all caught up)'}
         onClick={() => {
@@ -178,8 +177,14 @@ export default function ActionGavel({ me, onNavigate }) {
         }}
       >
         <GavelIcon active={count > 0} />
-        {count > 0 && (
-          <span className="gavel-badge" aria-hidden="true">{count > 99 ? '99+' : count}</span>
+        {count > 0 ? (
+          <>
+            <span className="sr-only">Action items, </span>
+            <span className="gavel-badge">{count > 99 ? '99+' : count}</span>
+            <span className="sr-only"> pending</span>
+          </>
+        ) : (
+          <span className="sr-only">Action items, 0 pending</span>
         )}
       </button>
 
