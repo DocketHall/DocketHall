@@ -202,25 +202,24 @@ tbody tr:hover { background: #f8fafc; }
 .page-breadcrumb {
   display: flex;
   align-items: center;
-  gap: .65rem;
-  margin-bottom: .85rem;
-  padding: .55rem .85rem;
-  background: #fff;
-  border: 1px solid var(--cd-border);
-  border-radius: 10px;
+  gap: .4rem;
+  margin-bottom: .35rem;
+  padding: 0;
+  background: transparent;
+  border: none;
 }
 .page-breadcrumb-trail {
   display: flex;
   align-items: center;
   gap: .35rem;
-  font-size: .82rem;
+  font-size: .8rem;
   color: #64748b;
   flex-wrap: wrap;
 }
 .page-breadcrumb-current {
-  color: #0f172a;
-  font-weight: 700;
-  font-size: .92rem;
+  color: #475569;
+  font-weight: 500;
+  font-size: .8rem;
 }
 .empty-state {
   padding: 1.5rem 1rem;
