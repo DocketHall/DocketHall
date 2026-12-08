@@ -92,6 +92,8 @@ ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_key TEXT NOT NULL 
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_minutes_text TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS scheduled_publish_at TIMESTAMPTZ;
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS live_item_id BIGINT;
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS live_board_active BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS agendas_pdf_fts_idx ON agendas USING GIN (
     to_tsvector(
         'english',
@@ -144,6 +146,23 @@ ALTER TABLE agenda_items ADD COLUMN IF NOT EXISTS minutes_notes TEXT NOT NULL DE
 ALTER TABLE agenda_items ADD COLUMN IF NOT EXISTS video_timestamp TEXT NOT NULL DEFAULT '';
 ALTER TABLE agenda_items ADD COLUMN IF NOT EXISTS minutes_roll_call JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE agenda_items ADD COLUMN IF NOT EXISTS ordinance_number TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS agenda_speakers (
+    id                  BIGSERIAL PRIMARY KEY,
+    agenda_id           BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+    agenda_item_id      BIGINT REFERENCES agenda_items(id) ON DELETE SET NULL,
+    speaker_name        TEXT NOT NULL,
+    organization        TEXT NOT NULL DEFAULT '',
+    email               TEXT NOT NULL DEFAULT '',
+    phone               TEXT NOT NULL DEFAULT '',
+    stance              TEXT NOT NULL DEFAULT 'neutral',
+    topic_note          TEXT NOT NULL DEFAULT '',
+    queue_order         INTEGER NOT NULL DEFAULT 1,
+    status              TEXT NOT NULL DEFAULT 'waiting',
+    speaking_seconds    INTEGER NOT NULL DEFAULT 180,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_agenda_speakers_agenda ON agenda_speakers(agenda_id, queue_order, id);
 CREATE TABLE IF NOT EXISTS agenda_public_comments (
     id              BIGSERIAL PRIMARY KEY,
     agenda_id       BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
