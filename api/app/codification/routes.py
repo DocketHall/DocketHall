@@ -16,20 +16,24 @@
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification core routes: tree, chapters, sections, PDF export."""
 import io
+import re
+import uuid
 from xml.sax.saxutils import escape as _xml_escape
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
+from reportlab.lib.units import inch
+from reportlab.platypus import Image as RLImage, PageBreak, Paragraph, SimpleDocTemplate, Spacer
 
 from ..agenda_pdf import apply_pdf_accessibility_metadata
 from ..agendas import _bucket, _remove_storage_objects, _storage
-from ..auth import require_permission
+from ..auth import current_user, has_permission, require_permission
+from ..blog_utils import detect_safe_image_type
 from ..db import pool
 from ..registry import require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
@@ -208,6 +212,42 @@ def get_public_code(q: str = ""):
         return {"chapters": _load_tree(conn, published_only=True, q=q)}
 
 
+_CODIF_IMAGE_EXT_MIME = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+}
+_SAFE_CODIF_IMAGE_RE = re.compile(r"^[a-f0-9]{12}\.(png|jpg|gif|webp)$")
+_MD_IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(([^)\s]+)\)$")
+_LOCAL_CODIF_IMG_URL_RE = re.compile(r"^/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))$")
+
+
+def _build_pdf_image_flowable(img_url: str, alt_text: str):
+    m = _LOCAL_CODIF_IMG_URL_RE.match(img_url)
+    if not m:
+        return None
+    sec_id, fname = m.group(1), m.group(2)
+    key = f"codification/images/{sec_id}/{fname}"
+    try:
+        data = _storage().get_object(_bucket(), key).read()
+        if not data:
+            return None
+        from PIL import Image as PILImage
+        with PILImage.open(io.BytesIO(data)) as im:
+            w, h = im.size
+        if w <= 0 or h <= 0:
+            return None
+        max_w = 6.2 * inch
+        max_h = 5.5 * inch
+        scale = min(max_w / w, max_h / h, 1.0)
+        flow = RLImage(io.BytesIO(data), width=w * scale, height=h * scale)
+        flow.hAlign = "CENTER"
+        return flow
+    except Exception:
+        return None
+
+
 def _append_pdf_toc_and_story(
     nodes: list[dict],
     depth: int,
@@ -249,8 +289,22 @@ def _append_pdf_toc_and_story(
         has_children = bool(sec.get("children"))
         if body_txt:
             for para in body_txt.splitlines():
-                if para.strip():
-                    body_story.append(Paragraph(_xml_escape(para.strip()), styles["Normal"]))
+                stripped = para.strip()
+                if not stripped:
+                    continue
+                img_m = _MD_IMAGE_LINE_RE.match(stripped)
+                if img_m:
+                    alt_txt, img_url = img_m.group(1).strip(), img_m.group(2).strip()
+                    flow = _build_pdf_image_flowable(img_url, alt_txt)
+                    if flow is not None:
+                        body_story.append(flow)
+                        body_story.append(Spacer(1, 6))
+                    else:
+                        label = alt_txt or "Diagram"
+                        body_story.append(Paragraph(f"<i>[Figure: {_xml_escape(label)}]</i>", styles["Normal"]))
+                        body_story.append(Spacer(1, 4))
+                else:
+                    body_story.append(Paragraph(_xml_escape(stripped), styles["Normal"]))
                     body_story.append(Spacer(1, 4))
         elif obj_key and not has_children:
             body_story.append(Paragraph("<i>(Full text attached in appended PDF pages.)</i>", styles["Normal"]))
@@ -655,4 +709,64 @@ def delete_section(section_id: int, _: dict = Depends(require_permission("codifi
     if keys:
         _remove_storage_objects(keys)
     return {"deleted": True, "id": section_id}
+
+
+@router.post("/sections/{section_id}/images")
+async def upload_section_image(
+    section_id: int,
+    file: UploadFile = File(...),
+    _: dict = Depends(require_permission("codification.manage")),
+):
+    """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
+    with pool.connection() as conn:
+        exists = conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Section not found")
+    data = await file.read()
+    if not data or len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image must be between 1 byte and 10 MB.")
+    detected = detect_safe_image_type(data)
+    if not detected:
+        raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
+    ext, mime = detected
+    fname = f"{uuid.uuid4().hex[:12]}.{ext}"
+    key = f"codification/images/{section_id}/{fname}"
+    _storage().put_object(_bucket(), key, io.BytesIO(data), length=len(data), content_type=mime)
+    return {
+        "url": f"/api/codification/images/{section_id}/{fname}",
+        "filename": fname,
+        "content_type": mime,
+    }
+
+
+@router.get("/images/{section_id}/{filename}")
+def serve_section_image(section_id: int, filename: str, request: Request):
+    """Serve an uploaded City Code section image (public if section is published, or for managers)."""
+    m = _SAFE_CODIF_IMAGE_RE.match(filename or "")
+    if not m:
+        raise HTTPException(status_code=404, detail="Image not found")
+    ext = m.group(1)
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT is_published FROM code_sections WHERE id = %s",
+            (section_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Image not found")
+    if not row[0]:
+        user = current_user(request)
+        if not user or not has_permission(user, "codification.manage"):
+            raise HTTPException(status_code=404, detail="Image not found")
+    key = f"codification/images/{section_id}/{filename}"
+    try:
+        data = _storage().get_object(_bucket(), key).read()
+    except Exception:
+        data = b""
+    if not data:
+        raise HTTPException(status_code=404, detail="Image not found")
+    return Response(
+        content=data,
+        media_type=_CODIF_IMAGE_EXT_MIME.get(ext, "application/octet-stream"),
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
