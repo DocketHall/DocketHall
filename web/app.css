@@ -797,6 +797,23 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   max-height: 380px;
   overflow-y: auto;
 }
+@media (max-width: 720px) {
+  .gavel-popover {
+    position: fixed;
+    top: 3.75rem;
+    left: .75rem;
+    right: .75rem;
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - 4.75rem);
+    display: flex;
+    flex-direction: column;
+  }
+  .gavel-list {
+    max-height: none;
+    flex: 1;
+  }
+}
 .gavel-item {
   padding: .65rem .75rem;
   border-bottom: 1px solid #f1f5f9;
