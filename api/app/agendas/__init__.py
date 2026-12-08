@@ -29,6 +29,7 @@ from .item_documents import create_text_document, router as item_documents_route
 from .items import router as items_router
 from .models import *  # noqa: F401,F403
 from .packets_and_comments import router as packets_router
+from .speakers_and_board import router as speakers_router
 from .preferences import (
     delete_preferences_hero,
     delete_preferences_logo,
@@ -61,3 +62,4 @@ router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(item_documents_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(packets_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(speakers_router, prefix="/api/agendas", tags=["agendas"])

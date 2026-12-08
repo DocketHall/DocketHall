@@ -20,6 +20,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate, formatTime12h } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
+import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
+import SpeakerSignupSection from './SpeakerSignupSection.jsx';
 
 function parseTimestampSeconds(raw) {
   const s = String(raw || '').trim();
@@ -60,6 +62,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [commentMsg, setCommentMsg] = useState('');
   const [commentErr, setCommentErr] = useState('');
+  const [liveBoardOpen, setLiveBoardOpen] = useState(false);
 
   const openAgendaDetail = useCallback(async (agendaId) => {
     setSelectedAgendaId(agendaId);
@@ -315,6 +318,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 )}
               </div>
             </div>
+            <button type="button" className="btn sm primary" onClick={() => setLiveBoardOpen(true)}>
+              Live Voting Board
+            </button>
           </div>
           {detailLoading ? (
             <p className="muted">Loading agenda items…</p>
@@ -419,11 +425,13 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                     </div>
                   </form>
                 )}
+                <SpeakerSignupSection agendaId={selectedAgendaId} items={agendaDetail.items || []} />
               </div>
             </div>
           )}
         </div>
       )}
+      <LiveVotingBoardModal agendaId={selectedAgendaId} open={liveBoardOpen} onClose={() => setLiveBoardOpen(false)} />
     </div>
   );
 }

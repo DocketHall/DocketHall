@@ -27,7 +27,7 @@ AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "media_url", "media_type", "amended_at",
             "uploaded_packet_key", "uploaded_packet_name", "uploaded_packet_text",
             "uploaded_minutes_key", "uploaded_minutes_name", "uploaded_minutes_text",
-            "scheduled_publish_at",
+            "scheduled_publish_at", "live_item_id", "live_board_active",
         ],
         set(),
         True,
@@ -61,6 +61,16 @@ AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         ["backlog_item_id", "agenda_id", "created_at"],
         set(),
         False,
+    ),
+    (
+        "agenda_speakers",
+        [
+            "id", "agenda_id", "agenda_item_id", "speaker_name", "organization",
+            "email", "phone", "stance", "topic_note", "queue_order", "status",
+            "speaking_seconds", "created_at", "updated_at",
+        ],
+        set(),
+        True,
     ),
     (
         "agenda_status_log",

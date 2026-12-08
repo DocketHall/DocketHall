@@ -1,0 +1,170 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useEffect, useState } from 'react';
+
+const STANCE_LABELS = {
+  in_favor: 'In Favor',
+  opposed: 'Opposed',
+  neutral: 'Neutral / Info',
+};
+
+export default function SpeakerSignupSection({ agendaId, items = [] }) {
+  const [speakers, setSpeakers] = useState([]);
+  const [speakerName, setSpeakerName] = useState('');
+  const [organization, setOrganization] = useState('');
+  const [email, setEmail] = useState('');
+  const [itemId, setItemId] = useState('');
+  const [stance, setStance] = useState('neutral');
+  const [topicNote, setTopicNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const loadSpeakers = useCallback(async () => {
+    if (!agendaId) return;
+    try {
+      const r = await fetch(`/api/agendas/public/${agendaId}/speakers`);
+      if (r.ok) {
+        const d = await r.json();
+        setSpeakers(Array.isArray(d) ? d : []);
+      }
+    } catch {
+      // ignore
+    }
+  }, [agendaId]);
+
+  useEffect(() => {
+    loadSpeakers();
+  }, [loadSpeakers]);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    setErr('');
+    setMsg('');
+    try {
+      const r = await fetch(`/api/agendas/public/${agendaId}/speakers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agenda_item_id: itemId ? Number(itemId) : null,
+          speaker_name: speakerName.trim(),
+          organization: organization.trim(),
+          email: email.trim(),
+          stance,
+          topic_note: topicNote.trim(),
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || 'Could not submit speaker sign-up');
+      setMsg(`Signed up! You are #${d.queue_order} in the speaker queue.`);
+      setSpeakerName('');
+      setOrganization('');
+      setEmail('');
+      setTopicNote('');
+      await loadSpeakers();
+    } catch (ex) {
+      setErr(ex.message || 'Sign-up failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+      <h4 style={{ margin: '0 0 .5rem' }}>Public Speaker Sign-Up ({speakers.length})</h4>
+      {speakers.length > 0 && (
+        <div style={{ display: 'grid', gap: '.35rem', marginBottom: '.75rem' }}>
+          {speakers.map((s) => (
+            <div
+              key={s.id}
+              style={{
+                padding: '.4rem .6rem',
+                borderRadius: '6px',
+                border: '1px solid #e2e8f0',
+                background: s.status === 'speaking' ? '#eff6ff' : '#fff',
+                fontSize: '.84rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: '.5rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>
+                <strong>#{s.queue_order} {s.speaker_name}</strong>
+                {s.organization ? ` (${s.organization})` : ''}
+                {s.item_title ? ` · ${s.item_title}` : ' · General Public Comment'}
+              </span>
+              <span>
+                <span className="badge">{STANCE_LABELS[s.stance] || s.stance}</span>{' '}
+                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'}`}>{s.status}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '.5rem', maxWidth: 680 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.5rem' }}>
+          <input
+            required
+            placeholder="Your Name *"
+            value={speakerName}
+            onChange={(e) => setSpeakerName(e.target.value)}
+          />
+          <input
+            placeholder="Organization / Neighborhood (optional)"
+            value={organization}
+            onChange={(e) => setOrganization(e.target.value)}
+          />
+          <input
+            type="email"
+            placeholder="Email (optional)"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.5rem' }}>
+          <select value={itemId} onChange={(e) => setItemId(e.target.value)} aria-label="Speaker agenda item">
+            <option value="">General Public Comment</option>
+            {items.map((it) => (
+              <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
+            ))}
+          </select>
+          <select value={stance} onChange={(e) => setStance(e.target.value)} aria-label="Speaker stance">
+            <option value="neutral">Neutral / Informational</option>
+            <option value="in_favor">In Favor</option>
+            <option value="opposed">Opposed</option>
+          </select>
+          <input
+            placeholder="Topic / Comment summary (optional)"
+            value={topicNote}
+            onChange={(e) => setTopicNote(e.target.value)}
+          />
+        </div>
+        {err && <div style={{ color: '#b91c1c', fontSize: '.85rem' }}>{err}</div>}
+        {msg && <div style={{ color: '#15803d', fontSize: '.85rem' }}>{msg}</div>}
+        <div>
+          <button type="submit" className="btn sm primary" disabled={submitting || !speakerName.trim()}>
+            {submitting ? 'Submitting…' : 'Sign Up to Speak'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
