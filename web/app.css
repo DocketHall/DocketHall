@@ -213,12 +213,12 @@ tbody tr:hover { background: #f8fafc; }
   align-items: center;
   gap: .35rem;
   font-size: .8rem;
-  color: #64748b;
+  color: #475569;
   flex-wrap: wrap;
 }
 .page-breadcrumb-current {
-  color: #475569;
-  font-weight: 500;
+  color: #334155;
+  font-weight: 600;
   font-size: .8rem;
 }
 .empty-state {
