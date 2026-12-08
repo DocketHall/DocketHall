@@ -47,10 +47,10 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
     try {
       await api(`/api/agendas/${agendaId}/speakers`, {
         method: 'POST',
-        body: {
+        body: JSON.stringify({
           speaker_name: walkinName.trim(),
           agenda_item_id: walkinItemId ? Number(walkinItemId) : null,
-        },
+        }),
       });
       setWalkinName('');
       await loadSpeakers();
@@ -65,7 +65,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
     try {
       await api(`/api/agendas/${agendaId}/speakers/${s.id}`, {
         method: 'PATCH',
-        body: { status },
+        body: JSON.stringify({ status }),
       });
       if (status === 'speaking') {
         onCallSpeaker?.(s);
