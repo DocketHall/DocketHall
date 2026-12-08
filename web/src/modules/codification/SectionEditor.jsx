@@ -16,7 +16,7 @@
  */
 
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { StructuredCodeBody } from './codeHelpers.jsx';
@@ -35,7 +35,69 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
   const [revisions, setRevisions] = useState([]);
   const [busy, setBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [imgModalOpen, setImgModalOpen] = useState(false);
+  const [imgFile, setImgFile] = useState(null);
+  const [imgUrlInput, setImgUrlInput] = useState('');
+  const [imgAlt, setImgAlt] = useState('');
+  const [imgCaption, setImgCaption] = useState('');
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgErr, setImgErr] = useState('');
+  const taRef = useRef(null);
   const showToast = useToast();
+
+  const insertImageMarkdown = (url, alt, caption = '') => {
+    const cleanAlt = (alt || 'City Code figure').replace(/[[\]]/g, '').trim() || 'City Code figure';
+    const capLine = caption && caption.trim() ? `\n*${caption.trim()}*` : '';
+    const el = taRef.current;
+    const src = String(body || '');
+    const start = el ? el.selectionStart : src.length;
+    const end = el ? el.selectionEnd : src.length;
+    const needBefore = start > 0 && src[start - 1] !== '\n' ? '\n\n' : (start > 1 && src[start - 2] !== '\n' ? '\n' : '');
+    const snippet = `${needBefore}![${cleanAlt}](${url})${capLine}\n\n`;
+    const next = `${src.slice(0, start)}${snippet}${src.slice(end)}`;
+    setBody(next);
+    setImgModalOpen(false);
+    setImgFile(null);
+    setImgUrlInput('');
+    setImgAlt('');
+    setImgCaption('');
+    setImgErr('');
+    requestAnimationFrame(() => {
+      if (!taRef.current) return;
+      taRef.current.focus();
+      const pos = start + snippet.length;
+      taRef.current.setSelectionRange(pos, pos);
+    });
+  };
+
+  const handleUploadImage = async () => {
+    if (!imgFile) {
+      setImgErr('Select an image file (PNG, JPEG, GIF, or WEBP).');
+      return;
+    }
+    if (!imgAlt.trim()) {
+      setImgErr('Alternative (Alt) Text is required for accessibility.');
+      return;
+    }
+    setImgBusy(true);
+    setImgErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', imgFile);
+      const res = await api(`/api/codification/sections/${section.id}/images`, {
+        method: 'POST',
+        body: fd,
+      });
+      if (res?.url) {
+        insertImageMarkdown(res.url, imgAlt, imgCaption);
+        showToast('Image uploaded and inserted into section text', 'ok');
+      }
+    } catch (err) {
+      setImgErr(err.message || 'Image upload failed');
+    } finally {
+      setImgBusy(false);
+    }
+  };
 
   const loadRevisions = useCallback(async () => {
     const list = await api(`/api/codification/sections/${section.id}/revisions`);
@@ -145,6 +207,18 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 <button
                   type="button"
                   className="btn sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setImgErr('');
+                    setPreviewMode(false);
+                    setImgModalOpen(true);
+                  }}
+                >
+                  Insert Image
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
                   disabled={busy || !body.trim()}
                   onClick={async () => {
                     setBusy(true);
@@ -207,9 +281,90 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 )}
               </div>
             ) : (
-              <textarea rows={12} placeholder="Enter full codified ordinance text here..." value={body} onChange={(e) => setBody(e.target.value)} />
+              <textarea
+                ref={taRef}
+                rows={12}
+                placeholder="Enter full codified ordinance text here..."
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
             )}
           </div>
+
+          {imgModalOpen && (
+            <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Insert Image into City Code">
+              <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
+                <div className="between" style={{ marginBottom: '.65rem' }}>
+                  <h3 style={{ margin: 0 }}>Insert Image / Diagram</h3>
+                  <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
+                </div>
+                <div className="field" style={{ marginBottom: '.65rem' }}>
+                  <label htmlFor="code-img-alt">Alternative (Alt) Text *</label>
+                  <input
+                    id="code-img-alt"
+                    placeholder="Describe the diagram, map, or table for screen readers..."
+                    value={imgAlt}
+                    onChange={(e) => setImgAlt(e.target.value)}
+                  />
+                </div>
+                <div className="field" style={{ marginBottom: '.75rem' }}>
+                  <label htmlFor="code-img-caption">Caption (optional)</label>
+                  <input
+                    id="code-img-caption"
+                    placeholder="e.g. Figure 1: R-1 Residential Setback Diagram"
+                    value={imgCaption}
+                    onChange={(e) => setImgCaption(e.target.value)}
+                  />
+                </div>
+                <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', marginBottom: '.75rem' }}>
+                  <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+                  <div className="row" style={{ alignItems: 'center' }}>
+                    <input
+                      aria-label="Upload image file"
+                      type="file"
+                      accept="image/png,image/jpeg,image/gif,image/webp"
+                      style={{ flex: 1, width: 'auto' }}
+                      onChange={(e) => setImgFile(e.target.files?.[0] || null)}
+                    />
+                    <button type="button" className="btn sm primary" disabled={imgBusy} onClick={handleUploadImage}>
+                      {imgBusy ? 'Uploading…' : 'Upload & Insert'}
+                    </button>
+                  </div>
+                </div>
+                <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                  <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Insert Image by URL</strong>
+                  <div className="row" style={{ alignItems: 'center' }}>
+                    <input
+                      aria-label="Image URL"
+                      placeholder="https://... or /api/gallery/..."
+                      style={{ flex: 1 }}
+                      value={imgUrlInput}
+                      onChange={(e) => setImgUrlInput(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => {
+                        const clean = imgUrlInput.trim();
+                        if (!/^(https?:\/\/|\/)/i.test(clean)) {
+                          setImgErr('Enter a valid URL starting with https://, http://, or /.');
+                          return;
+                        }
+                        if (!imgAlt.trim()) {
+                          setImgErr('Alternative (Alt) Text is required for accessibility.');
+                          return;
+                        }
+                        insertImageMarkdown(clean, imgAlt, imgCaption);
+                      }}
+                    >
+                      Insert URL
+                    </button>
+                  </div>
+                </div>
+                {imgErr && <div className="error-msg" role="alert" style={{ marginTop: '.5rem' }}>{imgErr}</div>}
+              </div>
+            </div>
+          )}
 
           <div className="row" style={{ marginBottom: '.85rem', alignItems: 'center' }}>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>

@@ -17,6 +17,14 @@
 
 import React from 'react';
 
+function isSafeImageUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return false;
+  return /^(https?:\/\/|\/)/i.test(s);
+}
+
+const IMAGE_BLOCK_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)(?:\r?\n\*([^*\r\n]+)\*)?$/;
+
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -258,6 +266,17 @@ export function parseStructuredCodeBody(body) {
       continue;
     }
 
+    const imgMatch = block.match(IMAGE_BLOCK_RE);
+    if (imgMatch && isSafeImageUrl(imgMatch[2])) {
+      out.push({
+        type: 'image',
+        alt: imgMatch[1].trim(),
+        url: imgMatch[2].trim(),
+        caption: (imgMatch[3] || '').trim(),
+      });
+      continue;
+    }
+
     out.push({ type: 'paragraph', text: block });
   }
   return out;
@@ -276,9 +295,7 @@ export function extractSubsectionsForToc(section) {
 
 const CROSS_REF_RE = /((?:§+|Sections?|Secs?\.?|Chapters?|Ch\.?)\s*([0-9]+[A-Za-z]?(?:[-.][0-9A-Za-z]+)*))/gi;
 
-export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSection, query }) {
-  const str = String(text || '');
-  if (!str) return null;
+function renderCrossRefSegment(str, sectionMap, currentSectionId, onSelectSection, query, keyPrefix) {
   const nodes = [];
   let lastIdx = 0;
   let match;
@@ -296,12 +313,12 @@ export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSec
     if (!target || (target.id === currentSectionId && !anchorId)) continue;
     if (match.index > lastIdx) {
       nodes.push(
-        <HighlightText key={`t-${lastIdx}`} text={str.slice(lastIdx, match.index)} query={query} />,
+        <HighlightText key={`${keyPrefix}-t-${lastIdx}`} text={str.slice(lastIdx, match.index)} query={query} />,
       );
     }
     nodes.push(
       <button
-        key={`r-${match.index}`}
+        key={`${keyPrefix}-r-${match.index}`}
         type="button"
         className="link-btn"
         style={{ display: 'inline', padding: 0, font: 'inherit', fontWeight: 600 }}
@@ -314,9 +331,41 @@ export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSec
     lastIdx = match.index + fullMatch.length;
   }
   if (lastIdx < str.length) {
-    nodes.push(<HighlightText key={`t-${lastIdx}`} text={str.slice(lastIdx)} query={query} />);
+    nodes.push(<HighlightText key={`${keyPrefix}-t-${lastIdx}`} text={str.slice(lastIdx)} query={query} />);
   }
-  return <>{nodes}</>;
+  return nodes;
+}
+
+export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSection, query }) {
+  const str = String(text || '');
+  if (!str) return null;
+  const imgSplitRe = /(!\[[^\]]*\]\([^)\s]+\))/g;
+  const parts = str.split(imgSplitRe);
+  if (parts.length === 1) {
+    return <>{renderCrossRefSegment(str, sectionMap, currentSectionId, onSelectSection, query, 'x')}</>;
+  }
+  return (
+    <>
+      {parts.map((part, idx) => {
+        const m = part.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+        if (m && isSafeImageUrl(m[2])) {
+          return (
+            <img
+              key={`img-${idx}`}
+              src={m[2].trim()}
+              alt={m[1].trim() || 'City Code figure'}
+              style={{ maxWidth: '100%', maxHeight: '480px', borderRadius: 6, border: '1px solid #cbd5e1', display: 'block', margin: '0.5rem 0' }}
+            />
+          );
+        }
+        return (
+          <React.Fragment key={`seg-${idx}`}>
+            {renderCrossRefSegment(part, sectionMap, currentSectionId, onSelectSection, query, `p${idx}`)}
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
 }
 
 export function StructuredCodeBody({
@@ -387,6 +436,22 @@ export function StructuredCodeBody({
                 </p>
               )}
             </div>
+          );
+        }
+        if (blk.type === 'image') {
+          return (
+            <figure key={idx} className="code-lib-figure" style={{ margin: '0.85rem 0', textAlign: 'center' }}>
+              <img
+                src={blk.url}
+                alt={blk.alt || 'City Code figure'}
+                style={{ maxWidth: '100%', maxHeight: '520px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+              />
+              {blk.caption && (
+                <figcaption style={{ fontSize: '.84rem', color: '#475569', fontStyle: 'italic', marginTop: '.35rem' }}>
+                  {blk.caption}
+                </figcaption>
+              )}
+            </figure>
           );
         }
         if (blk.type === 'table') {

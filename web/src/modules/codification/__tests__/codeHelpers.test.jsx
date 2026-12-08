@@ -59,4 +59,21 @@ describe('StructuredCodeBody table rendering', () => {
       ['(b)', 1],
     ]);
   });
+
+  it('parses and renders image figures with optional captions and blocks unsafe URLs', () => {
+    const withImg = [
+      '1. ZONING MAP:',
+      '',
+      '![R-1 Setback Diagram](/api/codification/images/5/abc123def456.png)',
+      '*Figure 1: R-1 Setback Diagram*',
+      '',
+      '![Bad](javascript:alert(1))',
+    ].join('\n');
+
+    render(<StructuredCodeBody text={withImg} sectionMap={new Map()} />);
+    const img = screen.getByRole('img', { name: 'R-1 Setback Diagram' });
+    expect(img).toHaveAttribute('src', '/api/codification/images/5/abc123def456.png');
+    expect(screen.getByText('Figure 1: R-1 Setback Diagram')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Bad' })).not.toBeInTheDocument();
+  });
 });
