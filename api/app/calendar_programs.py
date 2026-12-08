@@ -298,6 +298,11 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn):
     out["program_title"] = prog[1]
     out["schedule_summary"] = prog[7]
     out["start_date"] = prog[8].isoformat() if prog[8] else ""
+    try:
+        from .webhooks import dispatch_webhook_event
+        dispatch_webhook_event("program.registered", {"registration_number": reg_num, "program_id": program_id, "program_title": prog[1], "status": reg_status})
+    except Exception:
+        pass
 
     if body.contact_email.strip():
         try:
