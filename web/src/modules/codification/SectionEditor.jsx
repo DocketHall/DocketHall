@@ -223,7 +223,10 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                   onClick={async () => {
                     setBusy(true);
                     try {
-                      const res = await api(`/api/codification/sections/${section.id}/reformat`, { method: 'POST' });
+                      const res = await api(`/api/codification/sections/${section.id}/reformat`, {
+                        method: 'POST',
+                        body: JSON.stringify({ body }),
+                      });
                       if (res.body) {
                         setBody(res.body);
                         if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
@@ -247,14 +250,17 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                   onClick={async () => {
                     setBusy(true);
                     try {
-                      const res = await api(`/api/codification/sections/${section.id}/split?apply=true`, { method: 'POST' });
+                      const res = await api(`/api/codification/sections/${section.id}/split?apply=true`, {
+                        method: 'POST',
+                        body: JSON.stringify({ body }),
+                      });
                       if (res.applied) {
                         setBody(res.preamble || '');
                         showToast(`Split into ${res.children_count} child section(s) (${res.scheme})`, 'ok');
                         await loadRevisions();
                         await onSaved();
                       } else {
-                        showToast('Fewer than 2 child sections detected in current text', 'error');
+                        showToast('No sub-sections (e.g. 1., 2. or (a), (b)) detected to split', 'ok');
                       }
                     } catch (err) {
                       showToast(err.message, 'error');
