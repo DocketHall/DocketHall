@@ -83,6 +83,12 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         True,
     ),
     (
+        "user_notification_resolutions",
+        ["user_id", "item_key", "resolved_at"],
+        set(),
+        False,
+    ),
+    (
         "core_audit_log",
         ["id", "actor_username", "action", "target_type", "target_id", "summary", "created_at"],
         set(),
