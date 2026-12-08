@@ -54,10 +54,13 @@ ALTER TABLE core_integrations ADD COLUMN IF NOT EXISTS config JSONB NOT NULL DEF
 
 
 def bootstrap() -> None:
+    from .webhooks import WEBHOOK_SCHEMA
+
     with pool.connection() as conn:
         with conn.transaction():
             conn.execute("SELECT pg_advisory_xact_lock(424249)")
             conn.execute(SCHEMA)
+            conn.execute(WEBHOOK_SCHEMA)
             smtp_email = os.environ.get("SMTP_SENDER_EMAIL", "").strip()
             smtp_pass = os.environ.get("SMTP_PASSWORD", "").strip()
             smtp_user = os.environ.get("SMTP_USERNAME", "").strip()
@@ -763,3 +766,8 @@ def update_module_notifications(
                 (Jsonb(all_rules), user["username"]),
             )
     return get_module_notifications(module_id, user)
+
+
+from .webhooks import router as _webhooks_router  # noqa: E402
+
+router.include_router(_webhooks_router)

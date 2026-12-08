@@ -22,8 +22,9 @@ import { useUrlTab } from './useUrlTab.js';
 import Pagination, { usePagination } from './Pagination.jsx';
 
 import { BulletinComposer, StripePaymentsCard } from './IntegrationsCards.jsx';
+import WebhooksTab from './WebhooksTab.jsx';
 
-const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'google', 'gemini', 'o365'];
+const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'webhooks', 'google', 'gemini', 'o365'];
 
 export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const isManagedLocked = Boolean(user?.managed_hosting && !user?.is_platform_support);
@@ -218,6 +219,9 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         </button>
         <button type="button" className={`btn sm${tab === 'payments' ? ' active' : ''}`} onClick={() => setTab('payments')}>
           Payments (Stripe)
+        </button>
+        <button type="button" className={`btn sm${tab === 'webhooks' ? ' active' : ''}`} onClick={() => setTab('webhooks')}>
+          Webhooks
         </button>
         <button type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
           Microsoft 365 SSO
@@ -1001,6 +1005,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       )}
 
       {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}
+      {tab === 'webhooks' && <WebhooksTab />}
     </section>
   );
 }

@@ -77,6 +77,18 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         False,
     ),
     (
+        "outbound_webhooks",
+        ["id", "name", "target_url", "secret", "events", "enabled", "created_by", "created_at", "updated_at"],
+        {"events"},
+        True,
+    ),
+    (
+        "outbound_webhook_deliveries",
+        ["id", "webhook_id", "event_type", "payload", "status_code", "response_body", "success", "error_message", "delivered_at"],
+        {"payload"},
+        True,
+    ),
+    (
         "public_subscriptions",
         ["id", "email", "topic", "token", "is_active", "created_at", "phone", "sms_enabled"],
         set(),
