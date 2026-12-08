@@ -1,0 +1,350 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Outbound Webhooks & Integration Hub endpoints and event dispatcher."""
+
+import hashlib
+import hmac
+import json
+import logging
+import secrets
+import threading
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Depends, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field
+
+from .audit import record_audit
+from .auth import require_admin, require_not_demo_mode
+from .db import pool
+from .tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+WEBHOOK_SCHEMA = """
+CREATE TABLE IF NOT EXISTS outbound_webhooks (
+    id          SERIAL PRIMARY KEY,
+    name        TEXT NOT NULL,
+    target_url  TEXT NOT NULL,
+    secret      TEXT NOT NULL DEFAULT '',
+    events      JSONB NOT NULL DEFAULT '[]'::jsonb,
+    enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by  TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS outbound_webhook_deliveries (
+    id              SERIAL PRIMARY KEY,
+    webhook_id      INTEGER NOT NULL REFERENCES outbound_webhooks(id) ON DELETE CASCADE,
+    event_type      TEXT NOT NULL,
+    payload         JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status_code     INTEGER,
+    response_body   TEXT NOT NULL DEFAULT '',
+    success         BOOLEAN NOT NULL DEFAULT FALSE,
+    error_message   TEXT NOT NULL DEFAULT '',
+    delivered_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_hook
+    ON outbound_webhook_deliveries(webhook_id, delivered_at DESC);
+"""
+
+WEBHOOK_EVENTS: list[dict[str, str]] = [
+    {"key": "permit.created", "label": "Permit Application Submitted"},
+    {"key": "permit.status_changed", "label": "Permit Status Updated / Issued"},
+    {"key": "complaint.created", "label": "311 / Code Complaint Filed"},
+    {"key": "work_order.created", "label": "Public Works Order Created"},
+    {"key": "work_order.completed", "label": "Public Works Order Completed"},
+    {"key": "agenda.finalized", "label": "Agenda Finalized / Published"},
+    {"key": "program.registered", "label": "Parks & Rec Program Registration"},
+    {"key": "payment.succeeded", "label": "Online Payment Received"},
+]
+
+
+def _validate_target_url(raw: str) -> str:
+    url = (raw or "").strip()
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="Webhook URL must start with http:// or https://")
+    return url
+
+
+def _mask_secret(secret: str) -> str:
+    s = (secret or "").strip()
+    if not s:
+        return ""
+    if len(s) <= 10:
+        return "••••"
+    return f"{s[:6]}••••{s[-4:]}"
+
+
+def _row_to_webhook(r) -> dict:
+    return {
+        "id": r[0],
+        "name": r[1],
+        "target_url": r[2],
+        "has_secret": bool((r[3] or "").strip()),
+        "secret_preview": _mask_secret(r[3]),
+        "events": r[4] if isinstance(r[4], list) else [],
+        "enabled": bool(r[5]),
+        "created_by": r[6],
+        "created_at": r[7].isoformat() if r[7] else None,
+        "updated_at": r[8].isoformat() if r[8] else None,
+    }
+
+
+def _row_to_delivery(r) -> dict:
+    return {
+        "id": r[0],
+        "webhook_id": r[1],
+        "event_type": r[2],
+        "payload": r[3] if isinstance(r[3], dict) else {},
+        "status_code": r[4],
+        "response_body": r[5],
+        "success": bool(r[6]),
+        "error_message": r[7],
+        "delivered_at": r[8].isoformat() if r[8] else None,
+        "webhook_name": r[9] if len(r) > 9 else "",
+    }
+
+
+def _send_single_delivery(
+    webhook_id: int,
+    target_url: str,
+    secret: str,
+    event_type: str,
+    envelope: dict,
+) -> dict:
+    raw_body = json.dumps(envelope, default=str).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "DocketHall-Webhook/1.0",
+        "X-DocketHall-Event": event_type,
+    }
+    if secret:
+        sig = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+        headers["X-DocketHall-Signature"] = f"sha256={sig}"
+
+    status_code: int | None = None
+    resp_text = ""
+    success = False
+    err_msg = ""
+    req = urllib.request.Request(target_url, data=raw_body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            status_code = int(getattr(resp, "status", 200) or 200)
+            resp_text = resp.read(2048).decode("utf-8", errors="replace")
+            success = 200 <= status_code < 300
+    except urllib.error.HTTPError as exc:
+        status_code = int(exc.code)
+        try:
+            resp_text = exc.read(2048).decode("utf-8", errors="replace")
+        except Exception:
+            resp_text = ""
+        err_msg = f"HTTP {exc.code}"
+    except Exception as exc:
+        err_msg = str(exc)[:300]
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            "INSERT INTO outbound_webhook_deliveries "
+            "(webhook_id, event_type, payload, status_code, response_body, success, error_message) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+            "RETURNING id, webhook_id, event_type, payload, status_code, response_body, success, error_message, delivered_at",
+            (webhook_id, event_type, Jsonb(envelope), status_code, resp_text, success, err_msg),
+        ).fetchone()
+    return _row_to_delivery(row)
+
+
+def dispatch_webhook_event(event_type: str, data: dict) -> None:
+    """Best-effort asynchronous dispatch of an event to matching enabled outbound webhooks."""
+    slug = get_current_tenant_slug() or "default"
+    schema = get_current_tenant_schema() or "public"
+    try:
+        with pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT id, target_url, secret, events FROM outbound_webhooks WHERE enabled = TRUE"
+            ).fetchall()
+    except Exception:
+        logger.debug("Skipping webhook lookup for %s", event_type, exc_info=True)
+        return
+
+    matching = []
+    for wid, url, secret, evs in rows:
+        ev_list = evs if isinstance(evs, list) else []
+        if "*" in ev_list or event_type in ev_list:
+            matching.append((wid, url, secret))
+    if not matching:
+        return
+
+    envelope = {
+        "event": event_type,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "tenant": slug,
+        "data": data,
+    }
+
+    def _worker() -> None:
+        with tenant_context(slug, schema):
+            for wid, url, secret in matching:
+                try:
+                    _send_single_delivery(wid, url, secret, event_type, envelope)
+                except Exception:
+                    logger.warning("Webhook delivery failed for hook #%s", wid, exc_info=True)
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+class WebhookIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=160)
+    target_url: str = Field(..., min_length=8, max_length=500)
+    secret: str = Field("", max_length=200)
+    events: list[str] = Field(default_factory=lambda: ["*"])
+    enabled: bool = True
+
+
+class WebhookPatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=160)
+    target_url: str | None = Field(None, min_length=8, max_length=500)
+    secret: str | None = Field(None, max_length=200)
+    events: list[str] | None = None
+    enabled: bool | None = None
+
+
+@router.get("/webhooks")
+def list_webhooks(_: dict = Depends(require_admin)):
+    with pool.connection() as conn:
+        hooks = conn.execute(
+            "SELECT id, name, target_url, secret, events, enabled, created_by, created_at, updated_at "
+            "FROM outbound_webhooks ORDER BY id DESC"
+        ).fetchall()
+        deliveries = conn.execute(
+            "SELECT d.id, d.webhook_id, d.event_type, d.payload, d.status_code, d.response_body, "
+            "d.success, d.error_message, d.delivered_at, w.name "
+            "FROM outbound_webhook_deliveries d "
+            "JOIN outbound_webhooks w ON w.id = d.webhook_id "
+            "ORDER BY d.id DESC LIMIT 30"
+        ).fetchall()
+    return {
+        "events": WEBHOOK_EVENTS,
+        "webhooks": [_row_to_webhook(r) for r in hooks],
+        "recent_deliveries": [_row_to_delivery(r) for r in deliveries],
+    }
+
+
+@router.post("/webhooks", status_code=201)
+def create_webhook(
+    body: WebhookIn,
+    admin: dict = Depends(require_admin),
+    _demo: None = Depends(require_not_demo_mode),
+):
+    url = _validate_target_url(body.target_url)
+    secret = body.secret.strip() or f"whsec_{secrets.token_hex(16)}"
+    events = [e.strip() for e in (body.events or ["*"]) if e and e.strip()]
+    if not events:
+        events = ["*"]
+    with pool.connection() as conn:
+        row = conn.execute(
+            "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
+            "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
+            (body.name.strip(), url, secret, Jsonb(events), body.enabled, admin["username"]),
+        ).fetchone()
+    record_audit(admin["username"], "integrations.webhook_create", f"Created webhook {body.name.strip()}")
+    out = _row_to_webhook(row)
+    out["signing_secret"] = secret
+    return out
+
+
+@router.patch("/webhooks/{webhook_id}")
+def update_webhook(
+    webhook_id: int,
+    body: WebhookPatch,
+    admin: dict = Depends(require_admin),
+    _demo: None = Depends(require_not_demo_mode),
+):
+    url = _validate_target_url(body.target_url) if body.target_url is not None else None
+    events_json = Jsonb([e.strip() for e in body.events if e and e.strip()]) if body.events is not None else None
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE outbound_webhooks SET "
+            "name = COALESCE(%s, name), "
+            "target_url = COALESCE(%s, target_url), "
+            "secret = COALESCE(NULLIF(%s, ''), secret), "
+            "events = COALESCE(%s, events), "
+            "enabled = COALESCE(%s, enabled), "
+            "updated_at = now() "
+            "WHERE id = %s "
+            "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
+            (
+                body.name.strip() if body.name is not None else None,
+                url,
+                body.secret.strip() if body.secret is not None else None,
+                events_json,
+                body.enabled,
+                webhook_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Webhook not found")
+    record_audit(admin["username"], "integrations.webhook_update", f"Updated webhook #{webhook_id}")
+    return _row_to_webhook(row)
+
+
+@router.delete("/webhooks/{webhook_id}")
+def delete_webhook(
+    webhook_id: int,
+    admin: dict = Depends(require_admin),
+    _demo: None = Depends(require_not_demo_mode),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM outbound_webhooks WHERE id = %s RETURNING id, name",
+            (webhook_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Webhook not found")
+    record_audit(admin["username"], "integrations.webhook_delete", f"Deleted webhook {row[1]}")
+    return {"deleted": True, "id": webhook_id}
+
+
+@router.post("/webhooks/{webhook_id}/test")
+def test_webhook(
+    webhook_id: int,
+    admin: dict = Depends(require_admin),
+    _demo: None = Depends(require_not_demo_mode),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT id, name, target_url, secret FROM outbound_webhooks WHERE id = %s",
+            (webhook_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Webhook not found")
+    envelope = {
+        "event": "webhook.test",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "tenant": get_current_tenant_slug() or "default",
+        "data": {"webhook_id": row[0], "webhook_name": row[1], "message": "Test delivery from DocketHall"},
+    }
+    delivery = _send_single_delivery(row[0], row[2], row[3], "webhook.test", envelope)
+    record_audit(admin["username"], "integrations.webhook_test", f"Tested webhook #{webhook_id} (success={delivery['success']})")
+    return delivery

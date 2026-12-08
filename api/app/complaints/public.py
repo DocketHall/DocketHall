@@ -378,7 +378,13 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
         ),
         (final_num, row[0]),
     ).fetchone()
-    return _row_to_wo(full)
+    wo = _row_to_wo(full)
+    try:
+        from ..webhooks import dispatch_webhook_event
+        dispatch_webhook_event("work_order.created", {"id": wo["id"], "work_order_number": wo["work_order_number"], "category": wo["category"], "location": wo["location"]})
+    except Exception:
+        pass
+    return wo
 
 
 @router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])
@@ -491,6 +497,12 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 (row[19],),
             )
     record_audit(user["username"], "complaints.wo_update", f"Updated {row[1]} -> {row[8]}")
+    if body.status == "completed":
+        try:
+            from ..webhooks import dispatch_webhook_event
+            dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]})
+        except Exception:
+            pass
     if row[12] and "@" in row[12] and body.status in ("in_progress", "completed"):
         from ..integrations import send_direct_email
         send_direct_email(
