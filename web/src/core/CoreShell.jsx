@@ -915,7 +915,7 @@ export default function CoreShell() {
 
           {activeNavMeta && (
             <div className="page-breadcrumb" aria-label="Current section">
-              <ServiceIcon id={activeNavMeta.iconId} badge size={18} />
+              <ServiceIcon id={activeNavMeta.iconId} size={14} />
               <div className="page-breadcrumb-trail">
                 <span>{activeNavMeta.groupLabel}</span>
                 <span aria-hidden="true">/</span>
