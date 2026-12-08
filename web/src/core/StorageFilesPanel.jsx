@@ -28,55 +28,9 @@ function formatBytes(bytes) {
 }
 
 function StatusBadge({ status }) {
-  if (status === 'referenced') {
-    return (
-      <span
-        style={{
-          display: 'inline-block',
-          padding: '.15rem .45rem',
-          borderRadius: '999px',
-          fontSize: '.75rem',
-          fontWeight: 600,
-          background: '#dcfce7',
-          color: '#166534',
-        }}
-      >
-        Referenced
-      </span>
-    );
-  }
-  if (status === 'recent') {
-    return (
-      <span
-        style={{
-          display: 'inline-block',
-          padding: '.15rem .45rem',
-          borderRadius: '999px',
-          fontSize: '.75rem',
-          fontWeight: 600,
-          background: '#dbeafe',
-          color: '#1e40af',
-        }}
-      >
-        Recent
-      </span>
-    );
-  }
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        padding: '.15rem .45rem',
-        borderRadius: '999px',
-        fontSize: '.75rem',
-        fontWeight: 600,
-        background: '#fee2e2',
-        color: '#991b1b',
-      }}
-    >
-      Orphaned
-    </span>
-  );
+  if (status === 'referenced') return <span className="badge ok">Referenced</span>;
+  if (status === 'recent') return <span className="badge info">Recent</span>;
+  return <span className="badge danger">Orphaned</span>;
 }
 
 export default function StorageFilesPanel() {
@@ -263,7 +217,7 @@ export default function StorageFilesPanel() {
         )}
 
         {!loading && items.length === 0 ? (
-          <p className="muted" style={{ margin: 0 }}>No storage objects match the current filter.</p>
+          <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="table" style={{ width: '100%' }}>

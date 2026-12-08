@@ -293,7 +293,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0 }}>311, Code Enforcement &amp; Assets</h2>
+        <h1 style={{ margin: 0 }}>311, Code Enforcement &amp; Assets</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
           Staff workbench for 311 work orders, municipal assets &amp; preventive maintenance, code investigations, and Notices of Violation.
         </p>

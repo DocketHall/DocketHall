@@ -211,7 +211,7 @@ export default function WebhooksTab() {
           <button type="button" className="btn sm" onClick={loadWebhooks} disabled={loading}>Refresh</button>
         </div>
         {!webhooks.length ? (
-          <p className="muted">No outbound webhooks configured yet.</p>
+          <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="table" style={{ width: '100%' }}>
@@ -259,7 +259,7 @@ export default function WebhooksTab() {
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Recent Deliveries ({deliveries.length})</h2>
         {!deliveries.length ? (
-          <p className="muted">No webhook deliveries recorded yet.</p>
+          <div className="empty-state">No webhook deliveries recorded yet.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table className="table" style={{ width: '100%' }}>
