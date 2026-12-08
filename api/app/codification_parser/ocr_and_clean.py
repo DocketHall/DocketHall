@@ -491,6 +491,13 @@ def clean_pdf_pages(pages_text: list[str]) -> str:
             had_blank_line = True
             continue
 
+        if line.startswith("![") and "](" in line and line.endswith(")"):
+            flush()
+            paragraphs.append(line)
+            prev_non_empty = line
+            had_blank_line = True
+            continue
+
         cur_joined = " ".join(cur_parts).strip()
         if _is_boundary_line(line, prev_non_empty):
             flush()
