@@ -1,0 +1,156 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+
+export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker }) {
+  const showToast = useToast();
+  const [speakers, setSpeakers] = useState([]);
+  const [walkinName, setWalkinName] = useState('');
+  const [walkinItemId, setWalkinItemId] = useState('');
+  const [adding, setAdding] = useState(false);
+
+  const loadSpeakers = useCallback(async () => {
+    if (!agendaId) return;
+    try {
+      const list = await api(`/api/agendas/${agendaId}/speakers`);
+      setSpeakers(Array.isArray(list) ? list : []);
+    } catch {
+      // ignore
+    }
+  }, [agendaId]);
+
+  useEffect(() => {
+    loadSpeakers();
+  }, [loadSpeakers]);
+
+  async function addWalkin(e) {
+    e.preventDefault();
+    if (!walkinName.trim()) return;
+    setAdding(true);
+    try {
+      await api(`/api/agendas/${agendaId}/speakers`, {
+        method: 'POST',
+        body: {
+          speaker_name: walkinName.trim(),
+          agenda_item_id: walkinItemId ? Number(walkinItemId) : null,
+        },
+      });
+      setWalkinName('');
+      await loadSpeakers();
+    } catch (err) {
+      showToast(err.message || 'Failed to add speaker', 'error');
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function setSpeakerStatus(s, status) {
+    try {
+      await api(`/api/agendas/${agendaId}/speakers/${s.id}`, {
+        method: 'PATCH',
+        body: { status },
+      });
+      if (status === 'speaking') {
+        onCallSpeaker?.(s);
+      }
+      await loadSpeakers();
+    } catch (err) {
+      showToast(err.message || 'Failed to update speaker', 'error');
+    }
+  }
+
+  return (
+    <div style={{ marginTop: '.75rem', paddingTop: '.65rem', borderTop: '1px solid #e2e8f0' }}>
+      <div className="between" style={{ marginBottom: '.45rem' }}>
+        <strong style={{ fontSize: '.88rem' }}>Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
+        <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
+      </div>
+
+      {speakers.length > 0 && (
+        <div style={{ display: 'grid', gap: '.35rem', maxHeight: 200, overflowY: 'auto', marginBottom: '.55rem' }}>
+          {speakers.map((s) => (
+            <div
+              key={s.id}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '.5rem',
+                padding: '.35rem .55rem',
+                borderRadius: '6px',
+                border: '1px solid #e2e8f0',
+                background: s.status === 'speaking' ? '#eff6ff' : '#fff',
+                fontSize: '.82rem',
+              }}
+            >
+              <div>
+                <strong>#{s.queue_order} {s.speaker_name}</strong>
+                {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
+                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'}`} style={{ marginLeft: '.35rem' }}>
+                  {s.status}
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: '.25rem', flexShrink: 0 }}>
+                {s.status === 'waiting' && (
+                  <button type="button" className="btn sm primary" onClick={() => setSpeakerStatus(s, 'speaking')}>
+                    Call Up
+                  </button>
+                )}
+                {s.status === 'speaking' && (
+                  <button type="button" className="btn sm primary" onClick={() => setSpeakerStatus(s, 'completed')}>
+                    Done
+                  </button>
+                )}
+                {(s.status === 'waiting' || s.status === 'speaking') && (
+                  <button type="button" className="btn sm" onClick={() => setSpeakerStatus(s, 'skipped')}>
+                    Skip
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={addWalkin} className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
+        <input
+          placeholder="Add walk-in speaker…"
+          value={walkinName}
+          onChange={(e) => setWalkinName(e.target.value)}
+          style={{ flex: '1 1 160px' }}
+        />
+        <select
+          value={walkinItemId}
+          onChange={(e) => setWalkinItemId(e.target.value)}
+          aria-label="Walk-in agenda item"
+          style={{ width: 'auto', maxWidth: 180 }}
+        >
+          <option value="">General Comment</option>
+          {items.map((it) => (
+            <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
+          ))}
+        </select>
+        <button type="submit" className="btn sm" disabled={adding || !walkinName.trim()}>
+          Add
+        </button>
+      </form>
+    </div>
+  );
+}

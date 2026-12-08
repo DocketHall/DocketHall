@@ -1,0 +1,359 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Public speaker sign-up queue and Live Electronic Voting Board endpoints."""
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from ..audit import record_audit
+from ..db import pool
+from .helpers import _is_council_finalized, get_staff_user
+
+router = APIRouter()
+
+
+class PublicSpeakerIn(BaseModel):
+    agenda_item_id: int | None = None
+    speaker_name: str = Field(..., min_length=1, max_length=140)
+    organization: str = Field("", max_length=160)
+    email: str = Field("", max_length=200)
+    phone: str = Field("", max_length=60)
+    stance: Literal["in_favor", "opposed", "neutral"] = "neutral"
+    topic_note: str = Field("", max_length=500)
+
+
+class StaffSpeakerIn(PublicSpeakerIn):
+    speaking_seconds: int = Field(180, ge=30, le=1800)
+
+
+class SpeakerPatch(BaseModel):
+    status: Literal["waiting", "speaking", "completed", "skipped", "cancelled"] | None = None
+    queue_order: int | None = Field(None, ge=1, le=10000)
+    speaking_seconds: int | None = Field(None, ge=30, le=1800)
+
+
+class LiveBoardPatch(BaseModel):
+    live_item_id: int | None = None
+    live_board_active: bool = True
+
+
+def _row_to_speaker(r, include_contact: bool = False) -> dict:
+    out = {
+        "id": r[0],
+        "agenda_id": r[1],
+        "agenda_item_id": r[2],
+        "speaker_name": r[3],
+        "organization": r[4],
+        "stance": r[7],
+        "topic_note": r[8],
+        "queue_order": r[9],
+        "status": r[10],
+        "speaking_seconds": r[11],
+        "created_at": r[12].isoformat() if r[12] else None,
+        "item_title": r[13] if len(r) > 13 else "",
+        "item_position": r[14] if len(r) > 14 else None,
+    }
+    if include_contact:
+        out["email"] = r[5]
+        out["phone"] = r[6]
+    return out
+
+
+_SPEAKER_SELECT = (
+    "SELECT s.id, s.agenda_id, s.agenda_item_id, s.speaker_name, s.organization, "
+    "s.email, s.phone, s.stance, s.topic_note, s.queue_order, s.status, "
+    "s.speaking_seconds, s.created_at, COALESCE(i.title, ''), i.position "
+    "FROM agenda_speakers s "
+    "LEFT JOIN agenda_items i ON i.id = s.agenda_item_id "
+)
+
+
+def _tally_roll_call(roll_call: list) -> dict:
+    ayes = nays = abstains = 0
+    for entry in roll_call or []:
+        if not isinstance(entry, dict):
+            continue
+        v = str(entry.get("vote") or "").lower()
+        if v == "aye":
+            ayes += 1
+        elif v == "nay":
+            nays += 1
+        elif v == "abstain":
+            abstains += 1
+    return {"aye": ayes, "nay": nays, "abstain": abstains}
+
+
+@router.get("/public/{agenda_id}/speakers")
+def list_public_speakers(agenda_id: int):
+    """Publicly list the speaker sign-up queue for a published agenda."""
+    with pool.connection() as conn:
+        if not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        rows = conn.execute(
+            _SPEAKER_SELECT
+            + "WHERE s.agenda_id = %s AND s.status != 'cancelled' "
+            "ORDER BY CASE s.status WHEN 'speaking' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, s.queue_order ASC, s.id ASC",
+            (agenda_id,),
+        ).fetchall()
+    return [_row_to_speaker(r, include_contact=False) for r in rows]
+
+
+@router.post("/public/{agenda_id}/speakers", status_code=201)
+def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn):
+    """Allow a resident to sign up for public comment on a published agenda."""
+    name = body.speaker_name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Speaker name is required")
+    with pool.connection() as conn, conn.transaction():
+        if not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if body.agenda_item_id is not None:
+            it = conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (body.agenda_item_id, agenda_id),
+            ).fetchone()
+            if not it:
+                raise HTTPException(status_code=400, detail="Selected agenda item does not belong to this agenda")
+        next_ord = conn.execute(
+            "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
+            (agenda_id,),
+        ).fetchone()[0]
+        row = conn.execute(
+            "INSERT INTO agenda_speakers "
+            "(agenda_id, agenda_item_id, speaker_name, organization, email, phone, stance, topic_note, queue_order, status) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'waiting') RETURNING id",
+            (
+                agenda_id,
+                body.agenda_item_id,
+                name,
+                body.organization.strip(),
+                body.email.strip(),
+                body.phone.strip(),
+                body.stance,
+                body.topic_note.strip(),
+                next_ord,
+            ),
+        ).fetchone()
+        full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
+    return _row_to_speaker(full, include_contact=False)
+
+
+@router.get("/public/{agenda_id}/live-board")
+def get_public_live_board(agenda_id: int):
+    """Return live meeting item, roll-call vote tally, and speaker queue for the public Live Voting Board."""
+    with pool.connection() as conn:
+        if not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        ag = conn.execute(
+            "SELECT id, title, meeting_date, meeting_time, status, live_item_id, live_board_active "
+            "FROM agendas WHERE id = %s",
+            (agenda_id,),
+        ).fetchone()
+        if not ag:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+
+        item_rows = conn.execute(
+            "SELECT id, position, title, section, recommended_motion, minutes_action, "
+            "minutes_motion_by, minutes_second_by, minutes_vote, minutes_roll_call "
+            "FROM agenda_items WHERE agenda_id = %s ORDER BY position ASC, id ASC",
+            (agenda_id,),
+        ).fetchall()
+        speaker_rows = conn.execute(
+            _SPEAKER_SELECT
+            + "WHERE s.agenda_id = %s AND s.status IN ('speaking', 'waiting') "
+            "ORDER BY CASE s.status WHEN 'speaking' THEN 0 ELSE 1 END, s.queue_order ASC, s.id ASC",
+            (agenda_id,),
+        ).fetchall()
+
+    items_summary = []
+    active_item = None
+    live_item_id = ag[5]
+    for r in item_rows:
+        rc = r[9] if isinstance(r[9], list) else []
+        it_obj = {
+            "id": r[0],
+            "position": r[1],
+            "title": r[2],
+            "section": r[3] or "",
+            "recommended_motion": r[4] or "",
+            "minutes_action": r[5] or "",
+            "minutes_motion_by": r[6] or "",
+            "minutes_second_by": r[7] or "",
+            "minutes_vote": r[8] or "",
+            "minutes_roll_call": rc,
+            "tally": _tally_roll_call(rc),
+        }
+        items_summary.append({
+            "id": it_obj["id"],
+            "position": it_obj["position"],
+            "title": it_obj["title"],
+            "minutes_action": it_obj["minutes_action"],
+            "minutes_vote": it_obj["minutes_vote"],
+        })
+        if live_item_id and it_obj["id"] == live_item_id:
+            active_item = it_obj
+
+    if not active_item and item_rows:
+        r0 = item_rows[0]
+        rc0 = r0[9] if isinstance(r0[9], list) else []
+        active_item = {
+            "id": r0[0],
+            "position": r0[1],
+            "title": r0[2],
+            "section": r0[3] or "",
+            "recommended_motion": r0[4] or "",
+            "minutes_action": r0[5] or "",
+            "minutes_motion_by": r0[6] or "",
+            "minutes_second_by": r0[7] or "",
+            "minutes_vote": r0[8] or "",
+            "minutes_roll_call": rc0,
+            "tally": _tally_roll_call(rc0),
+        }
+
+    speakers = [_row_to_speaker(r, include_contact=False) for r in speaker_rows]
+    active_speaker = next((s for s in speakers if s["status"] == "speaking"), None)
+    waiting_speakers = [s for s in speakers if s["status"] == "waiting"]
+
+    return {
+        "agenda_id": ag[0],
+        "agenda_title": ag[1],
+        "meeting_date": ag[2] or "",
+        "meeting_time": ag[3] or "",
+        "live_board_active": bool(ag[6]),
+        "live_item_id": live_item_id,
+        "active_item": active_item,
+        "active_speaker": active_speaker,
+        "waiting_speakers": waiting_speakers,
+        "items_summary": items_summary,
+    }
+
+
+@router.get("/{agenda_id}/speakers")
+def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            _SPEAKER_SELECT
+            + "WHERE s.agenda_id = %s "
+            "ORDER BY CASE s.status WHEN 'speaking' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, s.queue_order ASC, s.id ASC",
+            (agenda_id,),
+        ).fetchall()
+    return [_row_to_speaker(r, include_contact=True) for r in rows]
+
+
+@router.post("/{agenda_id}/speakers", status_code=201)
+def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends(get_staff_user)):
+    name = body.speaker_name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Speaker name is required")
+    with pool.connection() as conn, conn.transaction():
+        if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (agenda_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        next_ord = conn.execute(
+            "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
+            (agenda_id,),
+        ).fetchone()[0]
+        row = conn.execute(
+            "INSERT INTO agenda_speakers "
+            "(agenda_id, agenda_item_id, speaker_name, organization, email, phone, stance, topic_note, queue_order, speaking_seconds, status) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'waiting') RETURNING id",
+            (
+                agenda_id,
+                body.agenda_item_id,
+                name,
+                body.organization.strip(),
+                body.email.strip(),
+                body.phone.strip(),
+                body.stance,
+                body.topic_note.strip(),
+                next_ord,
+                body.speaking_seconds,
+            ),
+        ).fetchone()
+        full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
+    record_audit(user["username"], "agenda.speaker_add", f"Added speaker {name} to agenda #{agenda_id}")
+    return _row_to_speaker(full, include_contact=True)
+
+
+@router.patch("/{agenda_id}/speakers/{speaker_id}")
+def update_staff_speaker(
+    agenda_id: int,
+    speaker_id: int,
+    body: SpeakerPatch,
+    user: dict = Depends(get_staff_user),
+):
+    with pool.connection() as conn, conn.transaction():
+        # Ensure only one speaker is 'speaking' at a time
+        if body.status == "speaking":
+            conn.execute(
+                "UPDATE agenda_speakers SET status = 'completed', updated_at = now() "
+                "WHERE agenda_id = %s AND status = 'speaking' AND id != %s",
+                (agenda_id, speaker_id),
+            )
+        row = conn.execute(
+            "UPDATE agenda_speakers SET "
+            "status = COALESCE(%s, status), "
+            "queue_order = COALESCE(%s, queue_order), "
+            "speaking_seconds = COALESCE(%s, speaking_seconds), "
+            "updated_at = now() "
+            "WHERE id = %s AND agenda_id = %s RETURNING id",
+            (body.status, body.queue_order, body.speaking_seconds, speaker_id, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Speaker not found")
+        full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (speaker_id,)).fetchone()
+    record_audit(user["username"], "agenda.speaker_update", f"Updated speaker #{speaker_id} ({body.status or 'edit'})")
+    return _row_to_speaker(full, include_contact=True)
+
+
+@router.delete("/{agenda_id}/speakers/{speaker_id}")
+def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(get_staff_user)):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM agenda_speakers WHERE id = %s AND agenda_id = %s RETURNING id",
+            (speaker_id, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Speaker not found")
+    record_audit(user["username"], "agenda.speaker_delete", f"Removed speaker #{speaker_id}")
+    return {"deleted": True, "id": speaker_id}
+
+
+@router.patch("/{agenda_id}/live-board")
+def update_live_board(
+    agenda_id: int,
+    body: LiveBoardPatch,
+    user: dict = Depends(get_staff_user),
+):
+    """Set the active agenda item and broadcast status for the Live Electronic Voting Board."""
+    with pool.connection() as conn:
+        if body.live_item_id is not None:
+            it = conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (body.live_item_id, agenda_id),
+            ).fetchone()
+            if not it:
+                raise HTTPException(status_code=400, detail="Item does not belong to this agenda")
+        row = conn.execute(
+            "UPDATE agendas SET live_item_id = %s, live_board_active = %s, updated_at = now() "
+            "WHERE id = %s RETURNING id, live_item_id, live_board_active",
+            (body.live_item_id, body.live_board_active, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+    record_audit(user["username"], "agenda.live_board", f"Updated live board for agenda #{agenda_id}")
+    return {"agenda_id": row[0], "live_item_id": row[1], "live_board_active": bool(row[2])}

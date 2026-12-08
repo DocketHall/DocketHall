@@ -1,0 +1,211 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+
+function voteStyle(vote) {
+  const v = String(vote || '').toLowerCase();
+  if (v === 'aye') return { bg: '#dcfce7', color: '#166534', border: '#16a34a', label: 'AYE' };
+  if (v === 'nay') return { bg: '#fee2e2', color: '#991b1b', border: '#dc2626', label: 'NAY' };
+  if (v === 'abstain') return { bg: '#fef3c7', color: '#92400e', border: '#d97706', label: 'ABSTAIN' };
+  return { bg: '#1e293b', color: '#cbd5e1', border: '#475569', label: 'PENDING' };
+}
+
+export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
+  const dlgRef = useRef(null);
+  const [board, setBoard] = useState(null);
+  const [error, setError] = useState('');
+
+  const loadBoard = useCallback(async () => {
+    if (!agendaId) return;
+    try {
+      const r = await fetch(`/api/agendas/public/${agendaId}/live-board`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || 'Live board unavailable');
+      setBoard(d);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Unable to load live voting board');
+    }
+  }, [agendaId]);
+
+  useEffect(() => {
+    const dlg = dlgRef.current;
+    if (!dlg) return;
+    if (open && !dlg.open) dlg.showModal();
+    if (!open && dlg.open) dlg.close();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !agendaId) return undefined;
+    loadBoard();
+    const timer = setInterval(loadBoard, 3000);
+    return () => clearInterval(timer);
+  }, [open, agendaId, loadBoard]);
+
+  const active = board?.active_item;
+  const tally = active?.tally || { aye: 0, nay: 0, abstain: 0 };
+  const rollCall = Array.isArray(active?.minutes_roll_call) ? active.minutes_roll_call : [];
+
+  return (
+    <dialog
+      ref={dlgRef}
+      onCancel={(e) => { e.preventDefault(); onClose?.(); }}
+      style={{
+        maxWidth: 960,
+        width: '94vw',
+        background: '#0f172a',
+        color: '#f8fafc',
+        border: '1px solid #334155',
+        borderRadius: '12px',
+        padding: '1.25rem',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+            <span
+              style={{
+                display: 'inline-block',
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                background: board?.live_board_active ? '#22c55e' : '#94a3b8',
+              }}
+            />
+            <span style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.06em', color: '#94a3b8' }}>
+              {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
+            </span>
+          </div>
+          <h2 style={{ margin: '.15rem 0 0', color: '#fff', fontSize: '1.35rem' }}>
+            {board?.agenda_title || 'Council Meeting'}
+          </h2>
+          {(board?.meeting_date || board?.meeting_time) && (
+            <div style={{ color: '#94a3b8', fontSize: '.86rem' }}>
+              {[board.meeting_date, board.meeting_time].filter(Boolean).join(' · ')}
+            </div>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: '.5rem' }}>
+          <button type="button" className="btn sm" onClick={loadBoard}>Refresh</button>
+          <button type="button" className="btn sm" onClick={onClose}>Close</button>
+        </div>
+      </div>
+
+      {error && (
+        <div style={{ padding: '.6rem .8rem', background: '#450a0a', color: '#fecaca', borderRadius: 8, marginBottom: '.85rem' }}>
+          {error}
+        </div>
+      )}
+
+      {active && (
+        <div style={{ background: '#1e293b', borderRadius: '10px', padding: '1rem', marginBottom: '1rem', border: '1px solid #334155' }}>
+          <div style={{ fontSize: '.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.05em' }}>
+            Item {active.position}{active.section ? ` · ${active.section}` : ''}
+          </div>
+          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', marginTop: '.2rem' }}>
+            {active.title}
+          </div>
+          {active.recommended_motion && (
+            <div style={{ color: '#cbd5e1', fontSize: '.9rem', marginTop: '.35rem' }}>
+              <strong>Motion:</strong> {active.recommended_motion}
+            </div>
+          )}
+
+          {/* Large Tally Counters */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(110px, 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
+            <div style={{ background: '#14532d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #22c55e' }}>
+              <div style={{ fontSize: '.75rem', color: '#bbf7d0', fontWeight: 600 }}>AYE</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.aye}</div>
+            </div>
+            <div style={{ background: '#7f1d1d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #ef4444' }}>
+              <div style={{ fontSize: '.75rem', color: '#fecaca', fontWeight: 600 }}>NAY</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.nay}</div>
+            </div>
+            <div style={{ background: '#78350f', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #f59e0b' }}>
+              <div style={{ fontSize: '.75rem', color: '#fde68a', fontWeight: 600 }}>ABSTAIN</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.abstain}</div>
+            </div>
+          </div>
+
+          {(active.minutes_action || active.minutes_vote || active.minutes_motion_by) && (
+            <div style={{ marginTop: '.75rem', fontSize: '.9rem', color: '#e2e8f0', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+              {active.minutes_action && <span><strong>Action:</strong> {active.minutes_action}</span>}
+              {active.minutes_vote && <span><strong>Vote:</strong> {active.minutes_vote}</span>}
+              {active.minutes_motion_by && <span><strong>Motion:</strong> {active.minutes_motion_by}</span>}
+              {active.minutes_second_by && <span><strong>Second:</strong> {active.minutes_second_by}</span>}
+            </div>
+          )}
+
+          {rollCall.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '.5rem', marginTop: '.85rem' }}>
+              {rollCall.map((rc, idx) => {
+                const st = voteStyle(rc.vote);
+                return (
+                  <div
+                    key={`${rc.member}-${idx}`}
+                    style={{
+                      background: st.bg,
+                      color: st.color,
+                      border: `1px solid ${st.border}`,
+                      borderRadius: '8px',
+                      padding: '.5rem .65rem',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontWeight: 600,
+                      fontSize: '.86rem',
+                    }}
+                  >
+                    <span>{rc.member}</span>
+                    <span>{st.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Public Speaker Floor */}
+      <div style={{ background: '#1e293b', borderRadius: '10px', padding: '.85rem 1rem', border: '1px solid #334155' }}>
+        <div style={{ fontSize: '.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '.45rem' }}>
+          Public Comment Speaker Queue
+        </div>
+        {board?.active_speaker ? (
+          <div style={{ padding: '.55rem .75rem', background: '#1d4ed8', borderRadius: '8px', color: '#fff', marginBottom: '.5rem' }}>
+            <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
+            {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
+            {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
+          </div>
+        ) : (
+          <div style={{ color: '#94a3b8', fontSize: '.86rem', marginBottom: '.4rem' }}>No speaker currently at the podium.</div>
+        )}
+        {(board?.waiting_speakers || []).length > 0 && (
+          <div style={{ display: 'flex', gap: '.45rem', flexWrap: 'wrap', fontSize: '.82rem', color: '#cbd5e1' }}>
+            <span style={{ color: '#94a3b8' }}>Up next:</span>
+            {board.waiting_speakers.slice(0, 6).map((s, i) => (
+              <span key={s.id} style={{ background: '#0f172a', padding: '.2rem .5rem', borderRadius: '999px', border: '1px solid #334155' }}>
+                {i + 1}. {s.speaker_name}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </dialog>
+  );
+}

@@ -18,6 +18,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import LiveVotingBoardModal from '../../public/LiveVotingBoardModal.jsx';
+import SpeakerQueuePanel from './SpeakerQueuePanel.jsx';
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -59,7 +61,20 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
   const [notes, setNotes] = useState('');
   const [rollCall, setRollCall] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const [broadcasting, setBroadcasting] = useState(Boolean(agenda.live_board_active));
   const showToast = useToast();
+
+  const syncLiveBoard = useCallback(async (nextItemId, activeFlag) => {
+    try {
+      await api(`/api/agendas/${agenda.id}/live-board`, {
+        method: 'PATCH',
+        body: { live_item_id: nextItemId ?? null, live_board_active: activeFlag },
+      });
+    } catch {
+      // ignore background live board sync failures
+    }
+  }, [agenda.id]);
 
   useEffect(() => {
     api('/api/agendas/council-members')
@@ -208,6 +223,21 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             </button>
             <button
               type="button"
+              className={`btn sm${broadcasting ? ' active' : ''}`}
+              onClick={() => {
+                const next = !broadcasting;
+                setBroadcasting(next);
+                syncLiveBoard(item?.id ?? null, next);
+                showToast(next ? 'Live Voting Board is broadcasting' : 'Live Voting Board paused', 'ok');
+              }}
+            >
+              {broadcasting ? '● Live Board On' : 'Broadcast Board'}
+            </button>
+            <button type="button" className="btn sm" onClick={() => setBoardOpen(true)}>
+              Open Voting Board
+            </button>
+            <button
+              type="button"
               className="btn sm primary"
               onClick={async () => {
                 const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
@@ -317,6 +347,17 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 </button>
               </div>
             </div>
+            <SpeakerQueuePanel
+              agendaId={agenda.id}
+              items={items}
+              onCallSpeaker={(sp) => {
+                setSpeakerName(sp.speaker_name);
+                const sec = sp.speaking_seconds || 180;
+                setDurationSec(sec);
+                setRemainingSec(sec);
+                setTimerRunning(true);
+              }}
+            />
           </div>
         </div>
 
@@ -402,6 +443,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
           </div>
         )}
       </div>
+      <LiveVotingBoardModal agendaId={agenda.id} open={boardOpen} onClose={() => setBoardOpen(false)} />
     </div>
   );
 }
