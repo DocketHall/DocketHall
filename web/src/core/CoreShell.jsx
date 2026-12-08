@@ -20,6 +20,7 @@ import { ROLE_LABELS, api, downloadBackupArchive, hasPermission, todayIso } from
 import { loadEnabledFrontendModules } from './registry.js';
 import ServiceIcon from './ServiceIcon.jsx';
 import { DemoBanner, DocketHallLogo, PoweredByDocketHall } from './PublicChrome.jsx';
+import ActionGavel from './ActionGavel.jsx';
 import AiAssistantBar from './AiAssistantBar.jsx';
 import GettingStartedCard from './GettingStartedCard.jsx';
 import { applyTheme } from './theme.js';
@@ -444,6 +445,7 @@ export default function CoreShell() {
           <span id="whoami">
             {me ? `${me.username} (${ROLE_LABELS[me.role] || me.role})` : ''}
           </span>
+          <ActionGavel me={me} onNavigate={navigate} />
           {me && (
             <button
               type="button"

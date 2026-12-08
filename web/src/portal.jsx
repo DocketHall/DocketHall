@@ -20,6 +20,7 @@ import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
+import ActionGavel from './core/ActionGavel.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 
 function PublicPermitsPortal() {
@@ -77,6 +78,7 @@ function PublicPermitsPortal() {
         {me ? (
           <>
             <span>Signed in as <strong>{me.username}</strong></span>
+            <ActionGavel me={me} />
             <a className="btn sm primary" href="/app/my-permits">My Permits</a>
           </>
         ) : (
