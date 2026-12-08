@@ -19,14 +19,16 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import ProgramsManageTab from './ProgramsManageTab.jsx';
 
-const CALENDAR_TABS = ['reservations', 'events'];
+const CALENDAR_TABS = ['reservations', 'events', 'programs'];
 
 export default function CalendarManagePage({ initialTab = '' }) {
   const showToast = useToast();
   const [tab, setTab] = useUrlTab('calendar-manage', CALENDAR_TABS, 'reservations', initialTab);
   const [reservations, setReservations] = useState([]);
   const [events, setEvents] = useState([]);
+  const [programCount, setProgramCount] = useState(0);
   const [statusFilter, setStatusFilter] = useState('all');
   const [editingEvId, setEditingEvId] = useState(null);
   const [editingRes, setEditingRes] = useState(null);
@@ -73,9 +75,14 @@ export default function CalendarManagePage({ initialTab = '' }) {
         <button type="button" className={`btn sm${tab === 'events' ? ' active' : ''}`} onClick={() => setTab('events')}>
           City Events &amp; Closures ({events.length})
         </button>
+        <button type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
+          Programs &amp; Activities ({programCount})
+        </button>
       </div>
 
-      {tab === 'reservations' ? (
+      {tab === 'programs' ? (
+        <ProgramsManageTab onCountChange={setProgramCount} />
+      ) : tab === 'reservations' ? (
         <div className="card">
           <div className="between" style={{ marginBottom: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Reservation Requests</h2>
