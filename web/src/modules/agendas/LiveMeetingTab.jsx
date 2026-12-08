@@ -69,7 +69,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
     try {
       await api(`/api/agendas/${agenda.id}/live-board`, {
         method: 'PATCH',
-        body: { live_item_id: nextItemId ?? null, live_board_active: activeFlag },
+        body: JSON.stringify({ live_item_id: nextItemId ?? null, live_board_active: activeFlag }),
       });
     } catch {
       // ignore background live board sync failures
