@@ -318,7 +318,7 @@ def delete_google_cloud_config(_: dict = Depends(require_infra_admin)):
 
 
 # ------------------------------------------------------------------ Outgoing SMTP & Per-Module Notification Routing
-_VALID_NOTIFICATION_MODULES = {"agendas", "permits", "complaints", "calendar", "notices", "forms", "records", "blog"}
+_VALID_NOTIFICATION_MODULES = {"agendas", "permits", "complaints", "calendar", "notices", "forms", "records", "blog", "citations"}
 
 
 def _load_email_state(conn) -> dict:
@@ -394,13 +394,31 @@ def _send_smtp_mail(
             smtp.send_message(msg)
 
 
-def _resolve_event_recipients(conn, event_key: str) -> list[str]:
-    r_row = conn.execute(
+def load_notification_routing(conn) -> dict:
+    row = conn.execute(
         "SELECT config FROM core_integrations WHERE provider = 'email_routing'"
     ).fetchone()
-    routing = (r_row[0] if (r_row and isinstance(r_row[0], dict)) else {})
+    return dict(row[0]) if (row and isinstance(row[0], dict)) else {}
+
+
+def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_default_perm: bool) -> bool:
+    rule = routing.get(event_key)
+    if not isinstance(rule, dict):
+        return has_default_perm
+    if rule.get("gavel_enabled") is False:
+        return False
+    user_ids = [int(uid) for uid in (rule.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
+    if user_ids:
+        return user_id in user_ids
+    return has_default_perm
+
+
+def _resolve_event_recipients(conn, event_key: str) -> list[str]:
+    routing = load_notification_routing(conn)
     ev = routing.get(event_key)
     if not isinstance(ev, dict):
+        return []
+    if ev.get("email_enabled") is False:
         return []
 
     recipients: list[str] = []
@@ -566,6 +584,8 @@ class EmailTestIn(BaseModel):
 class NotificationRuleIn(BaseModel):
     user_ids: list[int] = []
     extra_emails: str = ""
+    email_enabled: bool = True
+    gavel_enabled: bool = True
 
 
 class ModuleNotificationsIn(BaseModel):
@@ -683,16 +703,16 @@ def delete_email_config(_: dict = Depends(require_infra_admin)):
 
 @router.get("/notification-users")
 def list_notification_users(
-    _: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage")),
+    _: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
 ):
-    """Return active users that have an email address configured for notification routing."""
+    """Return active staff/admin users for gavel and email notification routing."""
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, username, role, email, title FROM users "
-            "WHERE is_active = TRUE AND email <> '' ORDER BY username"
+            "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') ORDER BY username"
         ).fetchall()
     return [
-        {"id": r[0], "username": r[1], "role": r[2], "email": r[3], "title": r[4] or ""}
+        {"id": r[0], "username": r[1], "role": r[2], "email": r[3] or "", "title": r[4] or ""}
         for r in rows
     ]
 
@@ -707,7 +727,7 @@ def _require_module_pref_access(module_id: str, user: dict) -> None:
 @router.get("/notifications/{module_id}")
 def get_module_notifications(
     module_id: str,
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage")),
+    user: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
 ):
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
@@ -720,6 +740,8 @@ def get_module_notifications(
         k: {
             "user_ids": list(v.get("user_ids") or []),
             "extra_emails": v.get("extra_emails") or "",
+            "email_enabled": v.get("email_enabled") is not False,
+            "gavel_enabled": v.get("gavel_enabled") is not False,
         }
         for k, v in all_rules.items()
         if k.startswith(prefix) and isinstance(v, dict)
@@ -731,7 +753,7 @@ def get_module_notifications(
 def update_module_notifications(
     module_id: str,
     body: ModuleNotificationsIn,
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage")),
+    user: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
 ):
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
@@ -756,6 +778,8 @@ def update_module_notifications(
                 all_rules[ev_key] = {
                     "user_ids": sorted({int(uid) for uid in rule.user_ids}),
                     "extra_emails": rule.extra_emails.strip(),
+                    "email_enabled": bool(rule.email_enabled),
+                    "gavel_enabled": bool(rule.gavel_enabled),
                 }
             conn.execute(
                 """
