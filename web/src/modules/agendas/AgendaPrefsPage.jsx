@@ -27,12 +27,22 @@ const AGENDA_NOTIFICATION_EVENTS = [
   {
     key: 'agendas_council_submission',
     label: 'New Council Submission',
-    description: 'Sent when a councilmember submits a proposed agenda item.',
+    description: 'Triggered when a councilmember submits a proposed agenda item.',
+  },
+  {
+    key: 'agendas_public_comment',
+    label: 'New Public Comment on Agenda',
+    description: 'Triggered when a resident submits an online public comment on a published agenda.',
+  },
+  {
+    key: 'agendas_speaker_signup',
+    label: 'New Public Speaker Sign-Up',
+    description: 'Triggered when a resident signs up to speak on a published agenda.',
   },
   {
     key: 'agendas_finalized',
     label: 'Agenda Finalized',
-    description: 'Sent when an agenda is moved to a finalized status.',
+    description: 'Triggered when an agenda is moved to a finalized status.',
   },
 ];
 

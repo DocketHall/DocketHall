@@ -764,7 +764,7 @@ class ContestCitationIn(BaseModel):
 
 
 @router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))])
-def contest_public_citation(body: ContestCitationIn):
+def contest_public_citation(body: ContestCitationIn, request: Request):
     ref = body.reference_number.strip().upper()
     reason = body.reason.strip()
     if not ref or not reason:
@@ -780,6 +780,14 @@ def contest_public_citation(body: ContestCitationIn):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Unpaid citation not found")
+    from ..integrations import send_notification_email
+    send_notification_email(
+        "citations_contested",
+        f"[DocketHall] Citation Contested: {ref}",
+        f"Citation {ref} was contested online.\nReason: {reason}",
+        link_path="/app#citations-manage",
+        request=request,
+    )
     return _row_to_bill(row, include_private=False)
 
 

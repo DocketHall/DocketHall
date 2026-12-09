@@ -505,10 +505,10 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
             ),
         ).fetchone()
     send_notification_email(
-        "notices_published",
+        "notices_responses",
         f"[DocketHall] New {'Job Application' if n[1] == 'job' else 'Bid Plan-Holder'}: {n[3]}",
         f"Submitted by {name} ({body.applicant_email.strip() or body.applicant_phone.strip() or 'no contact'}).",
-        link_path="/app#notices-manage",
+        link_path=f"/app#notices-manage/{notice_id}",
         request=request,
     )
     return {

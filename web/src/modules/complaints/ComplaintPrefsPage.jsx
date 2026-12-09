@@ -25,12 +25,17 @@ const COMPLAINT_NOTIFICATION_EVENTS = [
   {
     key: 'complaints_submitted',
     label: 'New Complaint Filed',
-    description: 'Sent when a resident or staff member submits a new complaint.',
+    description: 'Triggered when a resident or staff member submits a new complaint.',
+  },
+  {
+    key: 'complaints_work_order',
+    label: 'New 311 / Public Works Order Submitted',
+    description: 'Triggered when a resident submits a public 311 service request or work order.',
   },
   {
     key: 'complaints_escalated',
     label: 'Notice of Violation Issued',
-    description: 'Sent when staff issues a Notice of Violation for a complaint.',
+    description: 'Triggered when staff issues a Notice of Violation for a complaint.',
   },
 ];
 
