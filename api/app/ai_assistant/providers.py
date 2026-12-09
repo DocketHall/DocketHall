@@ -43,6 +43,7 @@ _ALLOWED_MODELS = (
     "gemini-3.8-pro",
     "muse-spark-1.2-contributor",
     "muse-spark-1.3-contributor",
+    "muse-ember-1.1",
 )
 # Conservative USD per 1M tokens: (input, output)
 _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
@@ -52,6 +53,7 @@ _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
     "gemini-3.8-pro": (1.25, 10.00),
     "muse-spark-1.2-contributor": (0.10, 0.20),
     "muse-spark-1.3-contributor": (0.10, 0.20),
+    "muse-ember-1.1": (0.10, 0.20),
 }
 
 
