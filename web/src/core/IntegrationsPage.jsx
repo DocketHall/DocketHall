@@ -445,7 +445,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               value={geminiModel}
               onChange={(e) => setGeminiModel(e.target.value)}
             >
-              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-spark-1.2-contributor', 'muse-spark-1.3-contributor']).map((m) => (
+              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-spark-1.2-contributor', 'muse-spark-1.3-contributor', 'muse-ember-1.1']).map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
