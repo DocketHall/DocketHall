@@ -854,6 +854,13 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   padding: .65rem .75rem;
   border-bottom: 1px solid #f1f5f9;
 }
+.gavel-item.is-clickable {
+  cursor: pointer;
+}
+.gavel-item.is-clickable:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
 .gavel-item:last-child {
   border-bottom: 0;
 }

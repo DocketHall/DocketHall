@@ -19,7 +19,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import auth
+from . import auth, integrations
 from .db import pool
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
@@ -90,9 +90,17 @@ def list_pending_notifications(request: Request):
     is_resident = role in ("applicant", "read_only")
     can_manage_permits = auth.has_permission(user, "permits.manage")
     can_manage_agendas = auth.has_permission(user, "agendas.manage")
+    can_manage_complaints = auth.has_permission(user, "complaints.manage")
+    can_manage_calendar = auth.has_permission(user, "calendar.manage")
+    can_manage_records = auth.has_permission(user, "records.manage")
+    can_manage_forms = auth.has_permission(user, "forms.manage")
+    can_manage_blog = auth.has_permission(user, "blog.manage")
+    can_manage_notices = auth.has_permission(user, "notices.manage")
+    can_manage_citations = auth.has_permission(user, "citations.manage")
 
     items: list[dict] = []
     with pool.connection() as conn:
+        routing = integrations.load_notification_routing(conn)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT item_key FROM user_notification_resolutions WHERE user_id = %s",
@@ -232,31 +240,32 @@ def list_pending_notifications(request: Request):
                     })
 
             # 3. Clerk / Admin permit queue & feedback
-            if can_manage_permits and has_permits:
-                cur.execute(
-                    """
-                    SELECT id, permit_number, property_address, permit_type_name,
-                           applicant_name, created_at
-                    FROM permits
-                    WHERE status = 'submitted'
-                    ORDER BY created_at DESC
-                    LIMIT 20
-                    """
-                )
-                for pid, pnum, addr, ptype, app_name, created_at in cur.fetchall():
-                    who = (app_name or "").strip() or "applicant"
-                    items.append({
-                        "key": f"permit-submitted-{pid}",
-                        "category": "permits",
-                        "badge": "New Permit",
-                        "severity": "action",
-                        "title": _permit_label(pnum, addr, ptype),
-                        "detail": f"Submitted by {who} — ready for intake.",
-                        "route": f"#permits-review/{pid}",
-                        "created_at": created_at.isoformat() if created_at else "",
-                    })
+            if not is_resident and has_permits:
+                if integrations.should_show_gavel_event(routing, "permits_submitted", uid, can_manage_permits):
+                    cur.execute(
+                        """
+                        SELECT id, permit_number, property_address, permit_type_name,
+                               applicant_name, created_at
+                        FROM permits
+                        WHERE status = 'submitted'
+                        ORDER BY created_at DESC
+                        LIMIT 20
+                        """
+                    )
+                    for pid, pnum, addr, ptype, app_name, created_at in cur.fetchall():
+                        who = (app_name or "").strip() or "applicant"
+                        items.append({
+                            "key": f"permit-submitted-{pid}",
+                            "category": "permits",
+                            "badge": "New Permit",
+                            "severity": "action",
+                            "title": _permit_label(pnum, addr, ptype),
+                            "detail": f"Submitted by {who} — ready for intake.",
+                            "route": f"#permits-review/{pid}",
+                            "created_at": created_at.isoformat() if created_at else "",
+                        })
 
-                if has_msgs:
+                if has_msgs and integrations.should_show_gavel_event(routing, "permits_updated", uid, can_manage_permits):
                     cur.execute(
                         """
                         SELECT DISTINCT ON (pm.permit_id)
@@ -285,8 +294,8 @@ def list_pending_notifications(request: Request):
                             "created_at": created_at.isoformat() if created_at else "",
                         })
 
-            # 4. Clerk: pending agenda item proposals
-            if can_manage_agendas and has_council_subs:
+            # 4. Clerk: pending agenda item proposals, public comments & speaker sign-ups
+            if not is_resident and has_council_subs and integrations.should_show_gavel_event(routing, "agendas_council_submission", uid, can_manage_agendas):
                 cur.execute(
                     """
                     SELECT id, title, submitted_username, target_date, created_at
@@ -307,6 +316,270 @@ def list_pending_notifications(request: Request):
                         "detail": f"Proposed by @{sub_user}{date_txt} — awaiting assignment.",
                         "route": "#agendas/queue",
                         "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            if not is_resident and _table_exists(cur, "agenda_public_comments") and integrations.should_show_gavel_event(routing, "agendas_public_comment", uid, can_manage_agendas):
+                cur.execute(
+                    """
+                    SELECT c.id, c.agenda_id, a.title, c.author_name, c.body, c.created_at
+                    FROM agenda_public_comments c
+                    JOIN agendas a ON a.id = c.agenda_id
+                    WHERE c.created_at > now() - interval '14 days'
+                    ORDER BY c.id DESC
+                    LIMIT 20
+                    """
+                )
+                for cid, aid, atitle, author, body, created_at in cur.fetchall():
+                    items.append({
+                        "key": f"agenda-comment-{cid}",
+                        "category": "agendas",
+                        "badge": "Public Comment",
+                        "severity": "action",
+                        "title": atitle or f"Agenda #{aid}",
+                        "detail": f"From {author}: {_snippet(body)}",
+                        "route": f"#agendas/{aid}",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            if not is_resident and _table_exists(cur, "agenda_speakers") and integrations.should_show_gavel_event(routing, "agendas_speaker_signup", uid, can_manage_agendas):
+                cur.execute(
+                    """
+                    SELECT s.id, s.agenda_id, a.title, s.speaker_name, s.stance, s.topic_note, s.created_at
+                    FROM agenda_speakers s
+                    JOIN agendas a ON a.id = s.agenda_id
+                    WHERE s.status = 'waiting'
+                    ORDER BY s.id DESC
+                    LIMIT 20
+                    """
+                )
+                for sid, aid, atitle, sname, stance, topic, created_at in cur.fetchall():
+                    items.append({
+                        "key": f"agenda-speaker-{sid}",
+                        "category": "agendas",
+                        "badge": "Speaker Sign-Up",
+                        "severity": "action",
+                        "title": f"{sname} · {atitle or f'Agenda #{aid}'}",
+                        "detail": f"Stance: {stance}" + (f" — {_snippet(topic)}" if topic else ""),
+                        "route": f"#agendas/{aid}/live",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            # 5. Complaints & 311 / Public Works Orders
+            if not is_resident and _table_exists(cur, "complaints") and integrations.should_show_gavel_event(routing, "complaints_submitted", uid, can_manage_complaints):
+                cur.execute(
+                    """
+                    SELECT id, complaint_number, subject_property_address, conduct_description,
+                           complainant_name, created_at
+                    FROM complaints
+                    WHERE status = 'submitted'
+                    ORDER BY id DESC
+                    LIMIT 20
+                    """
+                )
+                for cid, cnum, addr, desc, cname, created_at in cur.fetchall():
+                    title = f"{cnum} · {addr}" if (addr or "").strip() else cnum
+                    who = (cname or "").strip() or "resident"
+                    items.append({
+                        "key": f"complaint-{cid}",
+                        "category": "complaints",
+                        "badge": "New Complaint",
+                        "severity": "action",
+                        "title": title,
+                        "detail": f"Filed by {who}: {_snippet(desc)}",
+                        "route": f"#complaints-manage/{cid}",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            if not is_resident and _table_exists(cur, "public_works_orders") and integrations.should_show_gavel_event(routing, "complaints_work_order", uid, can_manage_complaints):
+                cur.execute(
+                    """
+                    SELECT id, work_order_number, category, location, description, priority, created_at
+                    FROM public_works_orders
+                    WHERE status = 'open'
+                    ORDER BY id DESC
+                    LIMIT 20
+                    """
+                )
+                for woid, wonum, cat, loc, desc, prio, created_at in cur.fetchall():
+                    title = f"{wonum} · {cat}" + (f" ({loc})" if (loc or "").strip() else "")
+                    items.append({
+                        "key": f"work-order-{woid}",
+                        "category": "complaints",
+                        "badge": "311 / Work Order",
+                        "severity": "urgent" if prio in ("urgent", "high", "emergency") else "action",
+                        "title": title,
+                        "detail": _snippet(desc),
+                        "route": "#complaints-manage/work_orders",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            # 6. Calendar: facility reservations & program registrations
+            if not is_resident and _table_exists(cur, "facility_reservations") and integrations.should_show_gavel_event(routing, "calendar_reservation_requested", uid, can_manage_calendar):
+                cur.execute(
+                    """
+                    SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at
+                    FROM facility_reservations
+                    WHERE status = 'pending'
+                    ORDER BY id DESC
+                    LIMIT 20
+                    """
+                )
+                for rid, rnum, fname, ev_date, req_name, ev_title, created_at in cur.fetchall():
+                    date_str = ev_date.isoformat() if ev_date else ""
+                    items.append({
+                        "key": f"reservation-{rid}",
+                        "category": "calendar",
+                        "badge": "Reservation",
+                        "severity": "action",
+                        "title": f"{rnum} · {fname or 'Facility'} ({date_str})",
+                        "detail": f"Requested by {req_name}" + (f" for {ev_title}" if ev_title else ""),
+                        "route": "#calendar-manage/reservations",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            if not is_resident and _table_exists(cur, "program_registrations") and integrations.should_show_gavel_event(routing, "calendar_program_registration", uid, can_manage_calendar):
+                cur.execute(
+                    """
+                    SELECT r.id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
+                    FROM program_registrations r
+                    JOIN recreation_programs p ON p.id = r.program_id
+                    WHERE r.created_at > now() - interval '14 days'
+                    ORDER BY r.id DESC
+                    LIMIT 20
+                    """
+                )
+                for reg_id, reg_num, ptitle, pname, st, created_at in cur.fetchall():
+                    items.append({
+                        "key": f"program-reg-{reg_id}",
+                        "category": "calendar",
+                        "badge": "Program Reg",
+                        "severity": "action",
+                        "title": f"{reg_num} · {ptitle}",
+                        "detail": f"{pname} ({st})",
+                        "route": "#calendar-manage/programs",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            # 7. Records / FOIA requests
+            if not is_resident and _table_exists(cur, "public_records_requests") and integrations.should_show_gavel_event(routing, "records_foia", uid, can_manage_records):
+                cur.execute(
+                    """
+                    SELECT id, request_number, subject, requester_name, created_at
+                    FROM public_records_requests
+                    WHERE status = 'submitted'
+                    ORDER BY id DESC
+                    LIMIT 20
+                    """
+                )
+                for req_id, req_num, subj, req_name, created_at in cur.fetchall():
+                    items.append({
+                        "key": f"foia-{req_id}",
+                        "category": "records",
+                        "badge": "FOIA Request",
+                        "severity": "urgent",
+                        "title": f"{req_num} · {_snippet(subj, 60)}",
+                        "detail": f"Submitted by {req_name} — awaiting review.",
+                        "route": "#records-repo/foia",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            # 8. Custom Forms & Polls submissions
+            if not is_resident and _table_exists(cur, "city_form_submissions") and integrations.should_show_gavel_event(routing, "forms_submitted", uid, can_manage_forms):
+                cur.execute(
+                    """
+                    SELECT s.id, s.form_id, f.title, s.submitter_name, s.submitter_email, s.created_at
+                    FROM city_form_submissions s
+                    JOIN city_forms f ON f.id = s.form_id
+                    WHERE s.status = 'new'
+                    ORDER BY s.id DESC
+                    LIMIT 20
+                    """
+                )
+                for sub_id, fid, ftitle, sname, semail, created_at in cur.fetchall():
+                    who = (sname or "").strip() or (semail or "").strip() or "resident"
+                    items.append({
+                        "key": f"form-sub-{sub_id}",
+                        "category": "forms",
+                        "badge": "Form Submission",
+                        "severity": "action",
+                        "title": ftitle,
+                        "detail": f"Submitted by {who} — ready for review.",
+                        "route": f"#forms-manage/{fid}/submissions",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            # 9. Blog comments awaiting moderation
+            if not is_resident and _table_exists(cur, "blog_comments") and integrations.should_show_gavel_event(routing, "blog_comment_pending", uid, can_manage_blog):
+                cur.execute(
+                    """
+                    SELECT c.id, p.title, c.author_name, c.body, c.created_at
+                    FROM blog_comments c
+                    JOIN blog_posts p ON p.id = c.post_id
+                    WHERE c.status = 'pending'
+                    ORDER BY c.id DESC
+                    LIMIT 20
+                    """
+                )
+                for cid, ptitle, author, body, created_at in cur.fetchall():
+                    items.append({
+                        "key": f"blog-comment-{cid}",
+                        "category": "blog",
+                        "badge": "Blog Comment",
+                        "severity": "action",
+                        "title": ptitle,
+                        "detail": f"From {author}: {_snippet(body)}",
+                        "route": "#blog-manage/comments",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            # 10. Notices / Bids / Jobs public responses
+            if not is_resident and _table_exists(cur, "city_notice_responses") and integrations.should_show_gavel_event(routing, "notices_responses", uid, can_manage_notices):
+                cur.execute(
+                    """
+                    SELECT r.id, r.notice_id, n.title, r.response_type, r.applicant_name, r.created_at
+                    FROM city_notice_responses r
+                    JOIN city_notices n ON n.id = r.notice_id
+                    WHERE r.created_at > now() - interval '14 days'
+                    ORDER BY r.id DESC
+                    LIMIT 20
+                    """
+                )
+                for rid, nid, ntitle, rtype, aname, created_at in cur.fetchall():
+                    kind = "Job Application" if rtype == "job_application" else "Bid Plan-Holder"
+                    items.append({
+                        "key": f"notice-resp-{rid}",
+                        "category": "notices",
+                        "badge": kind,
+                        "severity": "action",
+                        "title": ntitle,
+                        "detail": f"Submitted by {aname}.",
+                        "route": f"#notices-manage/{nid}",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
+            # 11. Contested citations
+            if not is_resident and _table_exists(cur, "municipal_bills") and integrations.should_show_gavel_event(routing, "citations_contested", uid, can_manage_citations):
+                cur.execute(
+                    """
+                    SELECT id, reference_number, description, dispute_notes, updated_at
+                    FROM municipal_bills
+                    WHERE bill_type = 'citation'
+                      AND dispute_status = 'contested'
+                      AND payment_status = 'unpaid'
+                    ORDER BY updated_at DESC
+                    LIMIT 20
+                    """
+                )
+                for bid, ref_num, bdesc, notes, updated_at in cur.fetchall():
+                    items.append({
+                        "key": f"citation-contested-{bid}",
+                        "category": "citations",
+                        "badge": "Citation Contested",
+                        "severity": "urgent",
+                        "title": f"{ref_num} · {_snippet(bdesc, 50)}" if (bdesc or "").strip() else ref_num,
+                        "detail": _snippet(notes) or "Contested online — hearing/review requested.",
+                        "route": "#citations-manage",
+                        "created_at": updated_at.isoformat() if updated_at else "",
                     })
 
     visible = [it for it in items if it["key"] not in resolved_keys]

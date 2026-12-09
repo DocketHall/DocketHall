@@ -17,14 +17,30 @@
 
 import React from 'react';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
+import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+
+const CITATION_NOTIFICATION_EVENTS = [
+  {
+    key: 'citations_contested',
+    label: 'Citation Contested / Hearing Requested',
+    description: 'Triggered when a resident contests a citation or requests a hearing online.',
+  },
+];
 
 function CitationsManageWrapper() {
   return (
-    <BillingManagePage
-      fixedBillType="citation"
-      pageTitle="Municipal & Parking Citations"
-      pageSubtitle="Issue parking and code citations, review online contest/hearing requests, and track payments."
-    />
+    <>
+      <BillingManagePage
+        fixedBillType="citation"
+        pageTitle="Municipal & Parking Citations"
+        pageSubtitle="Issue parking and code citations, review online contest/hearing requests, and track payments."
+      />
+      <ModuleNotificationsCard
+        moduleId="citations"
+        title="Citation Notifications"
+        events={CITATION_NOTIFICATION_EVENTS}
+      />
+    </>
   );
 }
 

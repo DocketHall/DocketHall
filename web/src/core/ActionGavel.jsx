@@ -18,6 +18,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
 
+const CATEGORY_LABELS = {
+  permits: 'Permits',
+  agendas: 'Agendas',
+  complaints: '311 & Complaints',
+  calendar: 'Calendar',
+  records: 'Records / FOIA',
+  forms: 'Forms',
+  blog: 'Blog',
+  notices: 'Notices',
+  citations: 'Citations',
+};
+
 function formatRelativeTime(iso) {
   if (!iso) return '';
   const ts = Date.parse(iso);
@@ -218,20 +230,23 @@ export default function ActionGavel({ me, onNavigate }) {
           </div>
 
           {categories.length > 1 && (
-            <div className="actions" style={{ padding: '.45rem .75rem', borderBottom: '1px solid #f1f5f9', gap: '.3rem' }}>
+            <div
+              className="actions"
+              style={{ padding: '.45rem .75rem', borderBottom: '1px solid #f1f5f9', gap: '.3rem', flexWrap: 'wrap' }}
+            >
               <button type="button" className={`btn sm${filter === 'all' ? ' primary' : ''}`} onClick={() => setFilter('all')}>
                 All ({items.length})
               </button>
-              {categories.includes('permits') && (
-                <button type="button" className={`btn sm${filter === 'permits' ? ' primary' : ''}`} onClick={() => setFilter('permits')}>
-                  Permits
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`btn sm${filter === cat ? ' primary' : ''}`}
+                  onClick={() => setFilter(cat)}
+                >
+                  {CATEGORY_LABELS[cat] || cat}
                 </button>
-              )}
-              {categories.includes('agendas') && (
-                <button type="button" className={`btn sm${filter === 'agendas' ? ' primary' : ''}`} onClick={() => setFilter('agendas')}>
-                  Agendas
-                </button>
-              )}
+              ))}
             </div>
           )}
 
@@ -242,7 +257,18 @@ export default function ActionGavel({ me, onNavigate }) {
               </div>
             ) : (
               visibleItems.map((it) => (
-                <div key={it.key} className="gavel-item">
+                <div
+                  key={it.key}
+                  className="gavel-item is-clickable"
+                  tabIndex={0}
+                  onClick={() => handleOpenRoute(it.route)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenRoute(it.route);
+                    }
+                  }}
+                >
                   <div className="between" style={{ gap: '.4rem', marginBottom: '.2rem' }}>
                     <span
                       className="badge"
@@ -266,7 +292,10 @@ export default function ActionGavel({ me, onNavigate }) {
                     <button
                       type="button"
                       className="btn sm primary"
-                      onClick={() => handleOpenRoute(it.route)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenRoute(it.route);
+                      }}
                     >
                       Open &rarr;
                     </button>
@@ -274,7 +303,10 @@ export default function ActionGavel({ me, onNavigate }) {
                       type="button"
                       className="btn sm"
                       disabled={busyKey === it.key}
-                      onClick={() => handleResolveOne(it.key)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleResolveOne(it.key);
+                      }}
                     >
                       {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
                     </button>

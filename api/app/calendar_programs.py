@@ -22,14 +22,14 @@ import re
 from datetime import date, datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import require_permission
 from .db import pool
-from .integrations import send_direct_email
+from .integrations import send_direct_email, send_notification_email
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -234,7 +234,7 @@ def list_public_programs(category: str = ""):
 
 
 @router.post("/programs/{program_id}/register", status_code=201)
-def register_for_program(program_id: int, body: PublicProgramRegisterIn):
+def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):
     """Register a participant for a public program (automatically waitlists if full)."""
     participant_name = body.participant_name.strip()
     if not participant_name:
@@ -327,6 +327,13 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn):
             )
         except Exception:
             logger.debug("Program confirmation email failed", exc_info=True)
+    send_notification_email(
+        "calendar_program_registration",
+        f"[DocketHall] New Program Registration: {reg_num} — {prog[1]}",
+        f"Participant: {participant_name}\nStatus: {reg_status.title()}\nContact: {body.contact_email.strip() or body.contact_phone.strip()}",
+        link_path="/app#calendar-manage/programs",
+        request=request,
+    )
 
     return out
 

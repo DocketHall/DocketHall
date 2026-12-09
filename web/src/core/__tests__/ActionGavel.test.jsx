@@ -107,4 +107,50 @@ describe('ActionGavel', () => {
       expect(screen.getByText('All caught up! No pending action items.')).toBeInTheDocument();
     });
   });
+
+  it('opens item when clicking anywhere on the notification card, without opening on Resolve', async () => {
+    const onNavigate = vi.fn();
+    mockApi.mockImplementation((path) => {
+      if (path === '/api/notifications/pending') {
+        return Promise.resolve({
+          items: [
+            ...sampleItems,
+            {
+              key: 'work-order-9',
+              category: 'complaints',
+              badge: '311 / Work Order',
+              severity: 'urgent',
+              title: 'WO-2026-009 · Pothole',
+              detail: '200 Elm St pothole',
+              route: '#complaints-manage/work_orders',
+              created_at: new Date().toISOString(),
+            },
+          ],
+          count: 3,
+        });
+      }
+      return Promise.resolve({ ok: true });
+    });
+
+    render(<ActionGavel me={{ id: 1, username: 'clerk', role: 'admin_staff' }} onNavigate={onNavigate} />);
+    const trigger = await screen.findByRole('button', { name: /Action items, 3 pending/ });
+    fireEvent.click(trigger);
+
+    // Dynamic category pill for 311 & Complaints appears
+    fireEvent.click(screen.getByRole('button', { name: '311 & Complaints' }));
+    expect(screen.getByText('WO-2026-009 · Pothole')).toBeInTheDocument();
+    expect(screen.queryByText('P-2026-041 · 123 Oak St')).not.toBeInTheDocument();
+
+    // Clicking Resolve must NOT navigate
+    fireEvent.click(screen.getByRole('button', { name: /Resolve$/ }));
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    // Reopen / switch to All and click on the notification text itself
+    await waitFor(() => {
+      expect(screen.queryByText('WO-2026-009 · Pothole')).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /All \(2\)/ }));
+    fireEvent.click(screen.getByText('Park Trail Grant Resolution'));
+    expect(onNavigate).toHaveBeenCalledWith('#agendas/queue');
+  });
 });

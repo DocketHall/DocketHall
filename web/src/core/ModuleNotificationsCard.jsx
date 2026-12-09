@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 
-export default function ModuleNotificationsCard({ moduleId, title = 'Email Notifications', events = [] }) {
+export default function ModuleNotificationsCard({ moduleId, title = 'Notifications & Routing', events = [] }) {
   const showToast = useToast();
   const [users, setUsers] = useState([]);
   const [rules, setRules] = useState({});
@@ -41,6 +41,8 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
         initial[ev.key] = {
           user_ids: Array.isArray(existing.user_ids) ? existing.user_ids : [],
           extra_emails: existing.extra_emails || '',
+          email_enabled: existing.email_enabled !== false,
+          gavel_enabled: existing.gavel_enabled !== false,
         };
       }
       setRules(initial);
@@ -55,7 +57,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
 
   function toggleUser(eventKey, userId) {
     setRules((prev) => {
-      const cur = prev[eventKey] || { user_ids: [], extra_emails: '' };
+      const cur = prev[eventKey] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
       const exists = cur.user_ids.includes(userId);
       const nextIds = exists
         ? cur.user_ids.filter((id) => id !== userId)
@@ -67,9 +69,19 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
     });
   }
 
+  function toggleChannel(eventKey, field) {
+    setRules((prev) => {
+      const cur = prev[eventKey] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
+      return {
+        ...prev,
+        [eventKey]: { ...cur, [field]: cur[field] === false },
+      };
+    });
+  }
+
   function setExtraEmails(eventKey, value) {
     setRules((prev) => {
-      const cur = prev[eventKey] || { user_ids: [], extra_emails: '' };
+      const cur = prev[eventKey] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
       return {
         ...prev,
         [eventKey]: { ...cur, extra_emails: value },
@@ -102,8 +114,9 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
         <div>
           <h2 style={{ margin: 0 }}>{title}</h2>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '.88rem' }}>
-            Choose which DocketHall users and additional email addresses receive each notification type.
-            Outgoing SMTP server settings are configured under Admin → Integrations.
+            Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
+            and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
+            and additional email addresses receive it. Outgoing SMTP is configured under Admin → Integrations.
           </p>
         </div>
       </div>
@@ -113,7 +126,16 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
       ) : (
         <form onSubmit={handleSave} style={{ display: 'grid', gap: '1rem' }}>
           {events.map((ev) => {
-            const rule = rules[ev.key] || { user_ids: [], extra_emails: '' };
+            const rule = rules[ev.key] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
+            const gavelOn = rule.gavel_enabled !== false;
+            const emailOn = rule.email_enabled !== false;
+            const channelSummary = gavelOn && emailOn
+              ? 'Gavel + Email'
+              : gavelOn
+                ? 'Gavel only'
+                : emailOn
+                  ? 'Email only'
+                  : 'Disabled (neither)';
             return (
               <div
                 key={ev.key}
@@ -126,13 +148,39 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
                   gap: '.65rem',
                 }}
               >
-                <div>
-                  <strong style={{ fontSize: '.95rem' }}>{ev.label}</strong>
-                  {ev.description && (
-                    <div className="muted" style={{ fontSize: '.82rem', marginTop: 2 }}>
-                      {ev.description}
-                    </div>
-                  )}
+                <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+                  <div>
+                    <strong style={{ fontSize: '.95rem' }}>{ev.label}</strong>
+                    {ev.description && (
+                      <div className="muted" style={{ fontSize: '.82rem', marginTop: 2 }}>
+                        {ev.description}
+                      </div>
+                    )}
+                  </div>
+                  <span className="badge" style={{ background: gavelOn || emailOn ? '#eff6ff' : '#f1f5f9', color: gavelOn || emailOn ? '#1d4ed8' : '#64748b' }}>
+                    {channelSummary}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', fontWeight: 500 }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: 'auto' }}
+                      checked={gavelOn}
+                      onChange={() => toggleChannel(ev.key, 'gavel_enabled')}
+                    />
+                    <span>In-app Gavel notification</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', fontWeight: 500 }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: 'auto' }}
+                      checked={emailOn}
+                      onChange={() => toggleChannel(ev.key, 'email_enabled')}
+                    />
+                    <span>Email notification</span>
+                  </label>
                 </div>
 
                 <div>
@@ -141,7 +189,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
                   </div>
                   {users.length === 0 ? (
                     <div className="muted" style={{ fontSize: '.82rem' }}>
-                      No active users currently have an email address configured in User Management.
+                      No active staff users found in User Management.
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem 1.1rem' }}>
@@ -157,7 +205,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
                             onChange={() => toggleUser(ev.key, u.id)}
                           />
                           <span>
-                            {u.username} <span className="muted">({u.email})</span>
+                            {u.username} <span className="muted">{u.email ? `(${u.email})` : '(no email — gavel only)'}</span>
                           </span>
                         </label>
                       ))}
@@ -173,6 +221,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Email Notif
                     id={`extra-${moduleId}-${ev.key}`}
                     placeholder="e.g. clerk@city.gov, inspector@city.gov"
                     value={rule.extra_emails}
+                    disabled={!emailOn}
                     onChange={(e) => setExtraEmails(ev.key, e.target.value)}
                   />
                 </div>

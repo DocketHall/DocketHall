@@ -50,6 +50,11 @@ const EMPTY_FORM = {
 
 const NOTICE_NOTIFICATION_EVENTS = [
   {
+    key: 'notices_responses',
+    label: 'New Job Application or Bid Plan-Holder Response',
+    description: 'Triggered when a resident or vendor submits an application or bid plan-holder registration.',
+  },
+  {
     key: 'notices_published',
     label: 'New Public Notice / News / Bid Published',
     description: 'Sent to configured staff recipients whenever a published notice, news post, bid, or job is created.',

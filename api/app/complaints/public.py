@@ -392,10 +392,10 @@ def submit_public_311_request(body: WorkOrderIn, request: Request):
     with pool.connection() as conn:
         wo = _create_work_order_row(conn, body)
     send_notification_email(
-        "complaints_submitted",
+        "complaints_work_order",
         f"[DocketHall] New 311 Request: {wo['work_order_number']}",
         f"Category: {wo['category']}\nLocation: {wo['location']}\nDescription: {wo['description']}",
-        link_path="/app#complaints-manage",
+        link_path="/app#complaints-manage/work_orders",
         request=request,
     )
     return wo

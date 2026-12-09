@@ -17,11 +17,12 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
 from ..db import pool
+from ..integrations import send_notification_email
 from .helpers import _is_council_finalized, get_staff_user
 
 router = APIRouter()
@@ -114,7 +115,7 @@ def list_public_speakers(agenda_id: int):
 
 
 @router.post("/public/{agenda_id}/speakers", status_code=201)
-def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn):
+def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
     name = body.speaker_name.strip()
     if not name:
@@ -150,6 +151,13 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn):
             ),
         ).fetchone()
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
+    send_notification_email(
+        "agendas_speaker_signup",
+        f"[DocketHall] New Speaker Sign-up: {name}",
+        f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {body.stance}\nTopic: {body.topic_note.strip() or 'General'}",
+        link_path=f"/app#agendas/{agenda_id}/live",
+        request=request,
+    )
     return _row_to_speaker(full, include_contact=False)
 
 

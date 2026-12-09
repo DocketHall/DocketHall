@@ -24,7 +24,12 @@ const CALENDAR_NOTIFICATION_EVENTS = [
   {
     key: 'calendar_reservation_requested',
     label: 'New Facility Reservation Request',
-    description: 'Sent when a resident submits a request to reserve a municipal facility.',
+    description: 'Triggered when a resident submits a request to reserve a municipal facility.',
+  },
+  {
+    key: 'calendar_program_registration',
+    label: 'New Program Registration',
+    description: 'Triggered when a resident registers for a recreation program or activity.',
   },
 ];
 
