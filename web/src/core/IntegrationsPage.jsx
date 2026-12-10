@@ -21,7 +21,7 @@ import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import Pagination, { usePagination } from './Pagination.jsx';
 
-import { BulletinComposer, StripePaymentsCard } from './IntegrationsCards.jsx';
+import { BulletinComposer, PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
 
 const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'webhooks', 'google', 'gemini', 'o365'];
@@ -1004,7 +1004,12 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       </div>
       )}
 
-      {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}
+      {tab === 'payments' && (
+        <>
+          <StripePaymentsCard showToast={showToast} />
+          <PrintMailCard showToast={showToast} />
+        </>
+      )}
       {tab === 'webhooks' && <WebhooksTab />}
     </section>
   );

@@ -148,6 +148,35 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
     }
   };
 
+  const [mailingBatchId, setMailingBatchId] = useState('');
+
+  const handleMailBatch = async (batchId) => {
+    setMailingBatchId(batchId);
+    try {
+      const prev = await api(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail-preview`);
+      if (!prev.configured) {
+        showToast('Print & Mail is not configured. Configure it under Admin -> Integrations -> Payments.', 'error');
+        return;
+      }
+      if (!prev.mailable_count) {
+        showToast(`No mailable statements in batch ${batchId} (${prev.skipped_already_mailed} already mailed, ${prev.skipped_paperless} paperless, ${prev.skipped_missing_address} missing address).`, 'error');
+        return;
+      }
+      const ok = window.confirm(
+        `Send ${prev.mailable_count} utility statement(s) from batch ${batchId} via ${prev.vendor}?\n`
+        + `(Skipped: ${prev.skipped_already_mailed} already mailed, ${prev.skipped_paperless} paperless, ${prev.skipped_missing_address} missing address)`,
+      );
+      if (!ok) return;
+      const res = await api(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail`, { method: 'POST' });
+      showToast(`Mailed ${res.sent_count} statement(s) via ${res.vendor}${res.failed_count ? ` (${res.failed_count} failed)` : ''}`, res.failed_count ? 'error' : 'ok');
+      await loadBatchesAndBills();
+    } catch (err) {
+      showToast(err.message || 'Mail dispatch failed', 'error');
+    } finally {
+      setMailingBatchId('');
+    }
+  };
+
   const handleRecordPayment = async (e) => {
     e.preventDefault();
     if (!paymentBill) return;
@@ -343,9 +372,19 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated
                   {batchResult.errors?.length ? ` (${batchResult.errors.length} row errors)` : ''}.
                 </div>
-                <a className="btn btn-sm btn-primary" href={batchResult.pdf_url} target="_blank" rel="noreferrer">
-                  Download Combined Statements PDF ({batchResult.created_count} pages)
-                </a>
+                <div className="actions" style={{ gap: '.4rem' }}>
+                  <a className="btn btn-sm btn-primary" href={batchResult.pdf_url} target="_blank" rel="noreferrer">
+                    Download Combined Statements PDF ({batchResult.created_count} pages)
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-secondary"
+                    disabled={mailingBatchId === batchResult.batch_id}
+                    onClick={() => handleMailBatch(batchResult.batch_id)}
+                  >
+                    {mailingBatchId === batchResult.batch_id ? 'Mailing…' : 'Send via Mail Service'}
+                  </button>
+                </div>
               </div>
             )}
           </form>
@@ -371,10 +410,18 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{b.billing_date || '—'}</td>
                         <td>{b.bill_count}</td>
                         <td>{b.paid_count} / {b.bill_count}</td>
-                        <td>
+                        <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                           <a className="btn btn-sm btn-secondary" href={b.pdf_url} target="_blank" rel="noreferrer">
                             Download All Statements PDF
                           </a>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            disabled={mailingBatchId === b.batch_id}
+                            onClick={() => handleMailBatch(b.batch_id)}
+                          >
+                            {mailingBatchId === b.batch_id ? 'Mailing…' : 'Send via Mail Service'}
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -400,6 +447,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                       <th>Due Date</th>
                       <th>Amount Due</th>
                       <th>Status</th>
+                      <th>Mail Status</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -413,6 +461,13 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{b.due_date || '—'}</td>
                         <td><strong>{b.amount_due}</strong></td>
                         <td>{b.payment_status}</td>
+                        <td>
+                          {b.mail_status ? (
+                            <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (b.mail_status === 'failed' || b.mail_status === 'returned' ? 'danger' : 'review')}`}>
+                              {b.mail_status}
+                            </span>
+                          ) : '—'}
+                        </td>
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                           <a
                             className="btn btn-sm btn-secondary"

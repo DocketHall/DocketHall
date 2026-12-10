@@ -272,6 +272,11 @@ def _render_utility_statement_pdf(bill: dict) -> bytes:
     return buf.getvalue()
 
 
+def _render_utility_statement_pdf(bill: dict) -> bytes:
+    """Render a single-page utility statement PDF for print-and-mail dispatch."""
+    return _render_utility_batch_pdf([bill])
+
+
 def _render_utility_batch_pdf(bills: list[dict]) -> bytes:
     """Render a combined multi-page PDF containing one utility statement per page."""
     import io

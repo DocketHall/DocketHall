@@ -43,6 +43,114 @@ def test_utility_account_bill_generation_and_pdf(admin_client):
     assert any(b["id"] == b_data["id"] for b in bills.json())
 
 
+def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, monkeypatch):
+    """Configure Print & Mail -> import utility batch -> preview -> mail -> webhook delivery update."""
+    from app import utilities as util_mod
+
+    # 1. Configure Print & Mail integration
+    pm_res = admin_client.put(
+        "/api/integrations/print-mail",
+        json={
+            "enabled": True,
+            "vendor": "lob",
+            "api_key": "test_lob_key_12345",
+            "from_name": "City Utility Billing",
+            "from_address_line1": "100 City Hall Plaza",
+            "from_city": "Oakdale",
+            "from_state": "MN",
+            "from_zip": "55110",
+            "address_placement": "insert_blank_page",
+        },
+    )
+    assert pm_res.status_code == 200, pm_res.text
+    assert pm_res.json()["enabled"] is True
+
+    # 2. Create two accounts: one physical mail, one paperless_only
+    a1 = f"MAIL-{uuid.uuid4().hex[:5].upper()}"
+    a2 = f"PAPER-{uuid.uuid4().hex[:5].upper()}"
+    assert admin_client.post(
+        "/api/utilities/accounts",
+        json={
+            "account_number": a1,
+            "customer_name": "Mail Customer",
+            "mailing_address_line1": "101 Oak St",
+            "mailing_city": "Oakdale",
+            "mailing_state": "MN",
+            "mailing_zip": "55110",
+            "service_address": "101 Oak St",
+        },
+    ).status_code == 201
+    assert admin_client.post(
+        "/api/utilities/accounts",
+        json={
+            "account_number": a2,
+            "customer_name": "Paperless Customer",
+            "customer_email": "paperless@example.com",
+            "mailing_address_line1": "102 Oak St",
+            "mailing_city": "Oakdale",
+            "mailing_state": "MN",
+            "mailing_zip": "55110",
+            "paperless_only": True,
+            "service_address": "102 Oak St",
+        },
+    ).status_code == 201
+
+    # 3. Import batch CSV for both accounts
+    csv_body = (
+        "account_number,customer_name,prev_read,cur_read,total_consumption\n"
+        f"{a1},Mailable Resident,1000,5000,4000\n"
+        f"{a2},Paperless Resident,2000,5000,3000\n"
+    )
+    imp = admin_client.post(
+        "/api/utilities/import-csv",
+        files={"file": ("reads.csv", csv_body.encode("utf-8"), "text/csv")},
+    )
+    assert imp.status_code == 201, imp.text
+    assert imp.json()["created_count"] == 2, imp.json()
+    batch_id = imp.json()["batch_id"]
+
+    # 4. Mail preview: 1 mailable, 1 paperless
+    prev = admin_client.get(f"/api/utilities/batches/{batch_id}/mail-preview")
+    assert prev.status_code == 200, prev.text
+    assert prev.json()["mailable_count"] == 1
+    assert prev.json()["skipped_paperless"] == 1
+
+    # 5. Dispatch mail batch (mock external HTTP call)
+    sent_calls = []
+
+    def _fake_send(vendor, api_key, cfg, to_addr, pdf_bytes, desc, ref):
+        sent_calls.append((vendor, to_addr, len(pdf_bytes), pdf_bytes[:5]))
+        return "ltr_test_999"
+
+    monkeypatch.setattr(util_mod, "_send_letter_to_print_mail_api", _fake_send)
+    mail_res = admin_client.post(f"/api/utilities/batches/{batch_id}/mail")
+    assert mail_res.status_code == 200, mail_res.text
+    assert mail_res.json()["sent_count"] == 1
+    assert mail_res.json()["skipped_count"] == 1
+    assert len(sent_calls) == 1
+    assert sent_calls[0][0] == "lob"
+    assert sent_calls[0][3] == b"%PDF-"
+
+    # Second preview skips the already-mailed bill
+    prev2 = admin_client.get(f"/api/utilities/batches/{batch_id}/mail-preview")
+    assert prev2.json()["mailable_count"] == 0
+    assert prev2.json()["skipped_already_mailed"] == 1
+
+    # 6. Webhook delivery update -> delivered
+    wh = anon_client.post(
+        "/api/utilities/mail-webhook",
+        json={"event_type": {"id": "letter.delivered"}, "body": {"id": "ltr_test_999"}},
+    )
+    assert wh.status_code == 200, wh.text
+    assert wh.json()["updated"] is True
+    assert wh.json()["mail_status"] == "delivered"
+
+    bills_after = admin_client.get("/api/payments/bills").json()
+    mailed_bill = next(b for b in bills_after if b["account_number"] == a1)
+    assert mailed_bill["mail_status"] == "delivered"
+    assert mailed_bill["mail_job_id"] == "ltr_test_999"
+
+
 def test_custom_form_submission_export_and_close_lifecycle(admin_client, anon_client):
     """Staff creates form -> resident submits -> staff exports CSV -> closing form blocks new submissions."""
     slug = f"park-feedback-{uuid.uuid4().hex[:6]}"
