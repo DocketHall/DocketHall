@@ -19,13 +19,13 @@
 #
 # Example:
 #   DOMAIN=portal.cityofbirchwood.com \
-#   curl -fsSL https://raw.githubusercontent.com/ryanhankins/DocketHall/main/scripts/install-vps.sh | sudo -E bash
+#   curl -fsSL https://raw.githubusercontent.com/DocketHall/DocketHall/main/scripts/install-vps.sh | sudo -E bash
 #
 # Optional env:
 #   DOMAIN                 Public domain for automatic Caddy HTTPS (recommended)
 #   INSTALL_DIR            Install path (default: /opt/civicdesk)
-#   REPO_URL               Git repo URL (default: https://github.com/ryanhankins/DocketHall.git)
-#   CIVICDESK_REGISTRY     Container registry prefix (default: ghcr.io/ryanhankins/)
+#   REPO_URL               Git repo URL (default: https://github.com/DocketHall/DocketHall.git)
+#   CIVICDESK_REGISTRY     Container registry prefix (default: ghcr.io/dockethall/)
 #   CIVICDESK_PULL_ONLY    Pull prebuilt images without Node/Docker build (default: true)
 #   STORAGE_BACKEND        local (default on VPS) or s3
 #   S3_REPLICAS            0 (default when STORAGE_BACKEND=local) or 1
@@ -42,8 +42,8 @@ fi
 
 DOMAIN="${DOMAIN:-}"
 INSTALL_DIR="${INSTALL_DIR:-/opt/civicdesk}"
-REPO_URL="${REPO_URL:-https://github.com/ryanhankins/DocketHall.git}"
-export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-ghcr.io/ryanhankins/}"
+REPO_URL="${REPO_URL:-https://github.com/DocketHall/DocketHall.git}"
+export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}"
 export CIVICDESK_PULL_ONLY="${CIVICDESK_PULL_ONLY:-true}"
 export STORAGE_BACKEND="${STORAGE_BACKEND:-local}"
 S3_REPLICAS="${S3_REPLICAS:-}"
@@ -157,7 +157,7 @@ SEED_CITY_PROFILE=${SEED_CITY_PROFILE:-}
 MULTI_TENANT=${MULTI_TENANT:-false}
 TENANT_BASE_DOMAIN=${TENANT_BASE_DOMAIN:-}
 CIVICDESK_PULL_ONLY=${CIVICDESK_PULL_ONLY:-true}
-CIVICDESK_REGISTRY=${CIVICDESK_REGISTRY:-ghcr.io/ryanhankins/}
+CIVICDESK_REGISTRY=${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}
 CIVICDESK_TAG=${CIVICDESK_TAG:-latest}
 CIVICDESK_UPGRADE_SOURCE=${UPGRADE_DIR}
 COOKIE_SECURE=${COOKIE_SECURE:-false}

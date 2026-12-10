@@ -12,7 +12,7 @@ On a fresh Ubuntu 22.04/24.04 or Debian 12 server with DNS pointed at the server
 
 ```bash
 DOMAIN=portal.yourcity.gov \
-  curl -fsSL https://raw.githubusercontent.com/ryanhankins/DocketHall/main/scripts/install-vps.sh | sudo -E bash
+  curl -fsSL https://raw.githubusercontent.com/DocketHall/DocketHall/main/scripts/install-vps.sh | sudo -E bash
 ```
 
 What `scripts/install-vps.sh` configures automatically:
@@ -31,7 +31,7 @@ What `scripts/install-vps.sh` configures automatically:
 ### 1. Clone and deploy
 
 ```bash
-git clone https://github.com/ryanhankins/DocketHall.git
+git clone https://github.com/DocketHall/DocketHall.git
 cd DocketHall
 ./scripts/deploy.sh
 ```
@@ -90,7 +90,7 @@ Stop and remove the stack **and** delete all volumes, secrets, and configs:
 | --- | --- | --- |
 | `STACK_NAME` | `civicdesk` | Docker Swarm stack name |
 | `CIVICDESK_TAG` | `latest` | Image tag for built services |
-| `CIVICDESK_REGISTRY` | *(empty)* | Optional registry prefix (e.g. `ghcr.io/ryanhankins/`); pushes images if set |
+| `CIVICDESK_REGISTRY` | *(empty)* | Optional registry prefix (e.g. `ghcr.io/dockethall/`); pushes images if set |
 | `CIVICDESK_PULL_ONLY` | `false` | Set to `true` to pull prebuilt registry images without building locally |
 | `POSTGRES_PASSWORD` | *(random)* | Initial password for `postgres_password` Swarm secret |
 | `STORAGE_BACKEND` | `s3` | Object storage backend (`s3` for SeaweedFS or `local` for `/data/records`) |
