@@ -658,4 +658,84 @@ def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, app
     assert ok_close.json()["status"] == "closed"
 
 
+def test_as_built_requirement_and_signoff_workflow(admin_client, applicant_client):
+    pt_res = admin_client.post(
+        "/api/permits/admin/types",
+        json={
+            "name": "Shoreland Grading Test",
+            "requires_as_built": True,
+            "as_built_requirements_text": "Submit final grade elevations and impervious surface totals.",
+            "as_built_approver_role": "city_engineer",
+        },
+    )
+    assert pt_res.status_code == 201, pt_res.text
+    pt = pt_res.json()
+    assert pt["requires_as_built"] is True
+
+    pu_res = admin_client.post(
+        "/api/permits/admin/uses",
+        json={"permit_type_id": pt["id"], "name": "Shoreland Grading"},
+    )
+    assert pu_res.status_code == 201, pu_res.text
+
+    sub = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": pt["id"],
+            "permit_use_id": pu_res.json()["id"],
+            "applicant_name": "Pat Owner",
+            "applicant_email": "pat@example.com",
+            "property_address": "789 Lake Rd",
+            "accepted_terms": True,
+        },
+    )
+    assert sub.status_code == 201, sub.text
+    pid = sub.json()["id"]
+    assert sub.json()["as_built_status"] == "not_required"
+
+    # Issuing triggers as_built_status = pending_submission
+    issued = admin_client.patch(f"/api/permits/{pid}", json={"status": "issued"})
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["as_built_status"] == "pending_submission"
+
+    # Closing before As-Built approval is blocked
+    blocked = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
+    assert blocked.status_code == 400
+    assert "As-Built" in blocked.json()["detail"]
+
+    # Applicant uploads As-Built -> transitions to under_review
+    up = applicant_client.post(
+        f"/api/permits/{pid}/documents",
+        data={"doc_category": "As-Built", "title": "Final As-Built Survey"},
+        files={"file": ("as_built.pdf", b"%PDF-1.4\nasbuilt", "application/pdf")},
+    )
+    assert up.status_code == 201, up.text
+    assert up.json()["as_built_status"] == "under_review"
+
+    # Gavel surfaces As-Built Review
+    gavel = admin_client.get("/api/notifications/pending").json()["items"]
+    assert any(it["key"] == f"permit-as-built-{pid}" for it in gavel)
+
+    # Request revisions -> revision_requested
+    rev = admin_client.post(
+        f"/api/permits/{pid}/as-built/review",
+        json={"action": "request_revisions", "notes": "Missing culvert invert elevation"},
+    )
+    assert rev.status_code == 200, rev.text
+    assert rev.json()["as_built_status"] == "revision_requested"
+
+    # Approve As-Built -> approved; closing now succeeds
+    app = admin_client.post(
+        f"/api/permits/{pid}/as-built/review",
+        json={"action": "approve", "notes": "Verified elevations"},
+    )
+    assert app.status_code == 200, app.text
+    assert app.json()["as_built_status"] == "approved"
+    assert app.json()["as_built_approved_by"] != ""
+
+    closed = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["status"] == "closed"
+
+
 

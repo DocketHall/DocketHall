@@ -265,6 +265,28 @@ def list_pending_notifications(request: Request):
                             "created_at": created_at.isoformat() if created_at else "",
                         })
 
+                if integrations.should_show_gavel_event(routing, "permits_updated", uid, can_manage_permits):
+                    cur.execute(
+                        """
+                        SELECT id, permit_number, property_address, permit_type_name, updated_at
+                        FROM permits
+                        WHERE as_built_status = 'under_review'
+                        ORDER BY updated_at DESC
+                        LIMIT 20
+                        """
+                    )
+                    for pid, pnum, addr, ptype, updated_at in cur.fetchall():
+                        items.append({
+                            "key": f"permit-as-built-{pid}",
+                            "category": "permits",
+                            "badge": "As-Built Review",
+                            "severity": "urgent",
+                            "title": _permit_label(pnum, addr, ptype),
+                            "detail": "As-Built drawing submitted — awaiting sign-off before closing.",
+                            "route": f"#permits-review/{pid}",
+                            "created_at": updated_at.isoformat() if updated_at else "",
+                        })
+
                 if has_msgs and integrations.should_show_gavel_event(routing, "permits_updated", uid, can_manage_permits):
                     cur.execute(
                         """

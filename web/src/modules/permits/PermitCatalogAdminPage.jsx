@@ -384,6 +384,9 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
     permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
   );
   const [catAutoIssue, setCatAutoIssue] = useState(Boolean(permitType.auto_issue_on_payment));
+  const [catRequiresAsBuilt, setCatRequiresAsBuilt] = useState(Boolean(permitType.requires_as_built));
+  const [catAsBuiltReqText, setCatAsBuiltReqText] = useState(permitType.as_built_requirements_text || '');
+  const [catAsBuiltRole, setCatAsBuiltRole] = useState(permitType.as_built_approver_role || 'city_engineer');
 
   const [editingUseId, setEditingUseId] = useState(null);
   const [useDraft, setUseDraft] = useState(null);
@@ -415,6 +418,9 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
       permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
     );
     setCatAutoIssue(Boolean(permitType.auto_issue_on_payment));
+    setCatRequiresAsBuilt(Boolean(permitType.requires_as_built));
+    setCatAsBuiltReqText(permitType.as_built_requirements_text || '');
+    setCatAsBuiltRole(permitType.as_built_approver_role || 'city_engineer');
     setExpanded(true);
     setEditingCat(true);
   };
@@ -437,6 +443,9 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           base_fee_cents: Number.isNaN(parsedBase) ? null : parsedBase,
           state_surcharge_cents: Number.isNaN(parsedSurcharge) ? 0 : parsedSurcharge,
           auto_issue_on_payment: catAutoIssue,
+          requires_as_built: catRequiresAsBuilt,
+          as_built_requirements_text: catAsBuiltReqText.trim(),
+          as_built_approver_role: catAsBuiltRole,
         }),
       });
       setEditingCat(false);
@@ -476,6 +485,11 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             <span className="badge" style={{ marginLeft: '.35rem', background: '#ecfdf5', color: '#065f46' }}>
               {permitType.pricing_mode === 'fixed_instant' ? 'Fixed Instant' : 'Base + Review'}
               {permitType.base_fee_cents != null ? ` ($${(permitType.base_fee_cents / 100).toFixed(2)})` : ''}
+            </span>
+          )}
+          {permitType.requires_as_built && (
+            <span className="badge" style={{ marginLeft: '.35rem', background: '#fef3c7', color: '#92400e' }}>
+              As-Built Required
             </span>
           )}
           <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.82rem' }}>
@@ -556,6 +570,35 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               <input type="checkbox" style={{ width: 'auto' }} checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
               <span>Auto-issue on payment</span>
             </label>
+          </div>
+          <div style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '.55rem .65rem', background: '#fff', marginBottom: '.55rem' }}>
+            <div className="row" style={{ alignItems: 'center', marginBottom: catRequiresAsBuilt ? '.45rem' : 0 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.84rem', fontWeight: 600 }}>
+                <input type="checkbox" style={{ width: 'auto' }} checked={catRequiresAsBuilt} onChange={(e) => setCatRequiresAsBuilt(e.target.checked)} />
+                <span>Require approved As-Built drawing before closing</span>
+              </label>
+              {catRequiresAsBuilt && (
+                <div className="field" style={{ minWidth: 180, marginBottom: 0 }}>
+                  <label>Approver Role</label>
+                  <select value={catAsBuiltRole} onChange={(e) => setCatAsBuiltRole(e.target.value)}>
+                    <option value="city_engineer">City Engineer</option>
+                    <option value="building_inspector">Building Inspector</option>
+                    <option value="zoning_admin">Zoning Admin</option>
+                    <option value="clerk">Clerk</option>
+                  </select>
+                </div>
+              )}
+            </div>
+            {catRequiresAsBuilt && (
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>Applicant As-Built Checklist / Instructions</label>
+                <input
+                  placeholder="e.g. Submit final grade elevations, impervious surface totals, and culvert location"
+                  value={catAsBuiltReqText}
+                  onChange={(e) => setCatAsBuiltReqText(e.target.value)}
+                />
+              </div>
+            )}
           </div>
           <div className="field" style={{ marginBottom: '.55rem' }}>
             <label>Required Standard Fields</label>
