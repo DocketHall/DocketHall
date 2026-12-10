@@ -422,6 +422,9 @@ class PermitTypeIn(BaseModel):
     base_fee_cents: int | None = None
     state_surcharge_cents: int = 0
     auto_issue_on_payment: bool = False
+    requires_as_built: bool = False
+    as_built_requirements_text: str = ""
+    as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] = "city_engineer"
 
 
 class PermitTypePatch(BaseModel):
@@ -438,6 +441,9 @@ class PermitTypePatch(BaseModel):
     base_fee_cents: int | None = None
     state_surcharge_cents: int | None = None
     auto_issue_on_payment: bool | None = None
+    requires_as_built: bool | None = None
+    as_built_requirements_text: str | None = None
+    as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] | None = None
 
 
 class PermitUseIn(BaseModel):
@@ -708,6 +714,11 @@ class FeeEntryPatch(BaseModel):
 
 COMPLIANCE_PROGRAM_STATUSES = ("active", "non_compliant", "suspended", "inactive")
 COMPLIANCE_RESULTS = ("pending", "passed", "failed", "conditional")
+
+
+class AsBuiltReviewIn(BaseModel):
+    action: Literal["approve", "request_revisions"]
+    notes: str = ""
 
 
 class ComplianceProgramIn(BaseModel):

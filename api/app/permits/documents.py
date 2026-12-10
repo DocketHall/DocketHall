@@ -125,7 +125,34 @@ async def upload_permit_document(
         )
         if not has_permission(user, "permits.manage"):
             _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+        is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
+        approver_emails: list[str] = []
+        if is_as_built_doc and permit.get("requires_as_built"):
+            conn.execute(
+                "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
+                (permit_id,),
+            )
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'As-Built Submitted', %s, %s)",
+                (permit_id, user["username"], f"As-built drawing uploaded ({orig_name}); awaiting review."),
+            )
+            approver_role = (permit.get("as_built_approver_role") or "city_engineer").replace("_", " ").strip()
+            approver_rows = conn.execute(
+                "SELECT email FROM users WHERE is_active = TRUE AND email <> '' "
+                "AND (LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
+                (f"%{approver_role.lower()}%", (permit.get("as_built_approver_role") or "").lower()),
+            ).fetchall()
+            approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    if approver_emails:
+        send_direct_email(
+            approver_emails,
+            f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
+            f"An As-Built drawing ({orig_name}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
+            link_path=f"/app#permits-review/{permit_id}",
+            request=request,
+        )
     _notify_permit_staff(
         "permits_documents",
         updated,

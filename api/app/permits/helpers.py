@@ -119,7 +119,8 @@ def _load_catalog(conn, active_only: bool) -> dict:
         sql.SQL(
             "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, "
             "       required_fields, custom_fields, workflow_template, "
-            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
+            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
+            "       requires_as_built, as_built_requirements_text, as_built_approver_role "
             "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()
@@ -146,6 +147,9 @@ def _load_catalog(conn, active_only: bool) -> dict:
             "base_fee_cents": r[11],
             "state_surcharge_cents": int(r[12] or 0),
             "auto_issue_on_payment": bool(r[13]),
+            "requires_as_built": bool(r[14]),
+            "as_built_requirements_text": r[15] or "",
+            "as_built_approver_role": r[16] or "city_engineer",
         }
         for r in t_rows
     ]
@@ -366,8 +370,24 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
                 "email": w[4] or "",
             })
 
+    type_ids = list({r[4] for r in rows if r[4] is not None})
+    type_meta: dict[int, dict] = {}
+    if type_ids:
+        t_meta_rows = conn.execute(
+            "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role "
+            "FROM permit_types WHERE id = ANY(%s)",
+            (type_ids,),
+        ).fetchall()
+        for tm in t_meta_rows:
+            type_meta[tm[0]] = {
+                "requires_as_built": bool(tm[1]),
+                "as_built_requirements_text": tm[2] or "",
+                "as_built_approver_role": tm[3] or "city_engineer",
+            }
+
     out = []
     for r in rows:
+        t_info = type_meta.get(r[4], {})
         permit_links = links_by_permit.get(r[0], [])
         unmet_prereqs = [
             lp for lp in permit_links
@@ -432,6 +452,12 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "custom_data": dict(r[35]) if isinstance(r[35], dict) else {},
             "planning_data": dict(r[36]) if len(r) > 36 and isinstance(r[36], dict) else {},
             "contractor_id": r[37] if len(r) > 37 else None,
+            "as_built_status": (r[38] if len(r) > 38 and r[38] else "not_required"),
+            "as_built_approved_by": (r[39] if len(r) > 39 and r[39] else ""),
+            "as_built_approved_at": r[40].isoformat() if len(r) > 40 and r[40] else None,
+            "requires_as_built": bool(t_info.get("requires_as_built", False)),
+            "as_built_requirements_text": t_info.get("as_built_requirements_text", ""),
+            "as_built_approver_role": t_info.get("as_built_approver_role", "city_engineer"),
             "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21]),
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
@@ -521,7 +547,8 @@ _PERMIT_COLS = (
     "contractor_name, contractor_license, project_description, estimated_value, "
     "accepted_terms, status, fee_amount, payment_status, review_notes, reviewed_by, "
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
-    "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id"
+    "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
+    "as_built_status, as_built_approved_by, as_built_approved_at"
 )
 
 
@@ -957,6 +984,31 @@ def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Auto-Issued on Payment', %s, 'Fixed-fee permit automatically issued upon payment confirmation.')",
             (permit_id, actor_username),
+        )
+        _maybe_trigger_as_built_pending(conn, permit_id)
+        return True
+    return False
+
+
+def _maybe_trigger_as_built_pending(conn, permit_id: int) -> bool:
+    row = conn.execute(
+        "SELECT p.as_built_status, pt.requires_as_built "
+        "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
+        "WHERE p.id = %s",
+        (permit_id,),
+    ).fetchone()
+    if not row:
+        return False
+    cur_ab_status, req_ab = row
+    if bool(req_ab) and (cur_ab_status or "not_required") == "not_required":
+        conn.execute(
+            "UPDATE permits SET as_built_status = 'pending_submission', updated_at = now() WHERE id = %s",
+            (permit_id,),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'As-Built Required', 'system', 'As-built drawing submission is now required before closing.')",
+            (permit_id,),
         )
         return True
     return False

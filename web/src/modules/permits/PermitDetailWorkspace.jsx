@@ -72,6 +72,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
   const [sendBusy, setSendBusy] = useState(false);
   const [overrideChecks, setOverrideChecks] = useState(false);
   const [overrideUnpaidBalance, setOverrideUnpaidBalance] = useState(false);
+  const [asBuiltNote, setAsBuiltNote] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [aiState, setAiState] = useState({ enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } });
@@ -489,7 +490,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           <button
             type="button"
             className="btn sm primary"
-            disabled={busy}
+            disabled={busy || (permit.requires_as_built && permit.as_built_status !== 'approved')}
+            title={permit.requires_as_built && permit.as_built_status !== 'approved' ? 'Waiting on approved As-Built drawing.' : undefined}
             onClick={async () => {
               setBusy(true);
               try {
@@ -508,6 +510,128 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           >
             Mark Permit Closed
           </button>
+        </div>
+      )}
+
+      {(permit.requires_as_built || (permit.as_built_status && permit.as_built_status !== 'not_required')) && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '.75rem',
+            borderColor: permit.as_built_status === 'approved' ? '#86efac' : '#f59e0b',
+            background: permit.as_built_status === 'approved' ? '#f0fdf4' : '#fffbeb',
+          }}
+        >
+          <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+            <div>
+              <strong>As-Built Drawing Verification:</strong>{' '}
+              <span className={`badge ${permit.as_built_status === 'approved' ? 'ok' : (permit.as_built_status === 'under_review' ? 'review' : 'warn')}`}>
+                {(permit.as_built_status || 'pending_submission').replace('_', ' ')}
+              </span>
+              {permit.as_built_approved_by && (
+                <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.82rem' }}>
+                  Approved by @{permit.as_built_approved_by} on {formatDate(permit.as_built_approved_at)}
+                </span>
+              )}
+              {permit.as_built_requirements_text && (
+                <div className="muted" style={{ fontSize: '.84rem', marginTop: '.3rem' }}>
+                  <strong>Requirements:</strong> {permit.as_built_requirements_text}
+                </div>
+              )}
+            </div>
+            {!isManager && ['pending_submission', 'revision_requested'].includes(permit.as_built_status) && (
+              <div>
+                <input
+                  id={`as-built-upload-${permit.id}`}
+                  type="file"
+                  hidden
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setBusy(true);
+                    try {
+                      const fd = new FormData();
+                      fd.append('file', file);
+                      fd.append('doc_category', 'As-Built');
+                      fd.append('title', `As-Built Drawing — ${file.name}`);
+                      const updated = await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
+                      onUpdated(updated);
+                      showToast('As-Built drawing uploaded for review', 'ok');
+                    } catch (err) {
+                      showToast(err.message, 'error');
+                    } finally {
+                      setBusy(false);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  disabled={busy}
+                  onClick={() => document.getElementById(`as-built-upload-${permit.id}`)?.click()}
+                >
+                  Upload As-Built Drawing
+                </button>
+              </div>
+            )}
+            {isManager && permit.as_built_status !== 'approved' && (
+              <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
+                <input
+                  placeholder="Optional review note…"
+                  value={asBuiltNote}
+                  onChange={(e) => setAsBuiltNote(e.target.value)}
+                  style={{ minWidth: 160 }}
+                />
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const updated = await api(`/api/permits/${permit.id}/as-built/review`, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'approve', notes: asBuiltNote.trim() }),
+                      });
+                      setAsBuiltNote('');
+                      onUpdated(updated);
+                      showToast('As-Built approved', 'ok');
+                    } catch (err) {
+                      showToast(err.message, 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Approve As-Built
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const updated = await api(`/api/permits/${permit.id}/as-built/review`, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'request_revisions', notes: asBuiltNote.trim() }),
+                      });
+                      setAsBuiltNote('');
+                      onUpdated(updated);
+                      showToast('Revisions requested on As-Built', 'ok');
+                    } catch (err) {
+                      showToast(err.message, 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Request Revisions
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -888,10 +1012,12 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <button
                     type="submit"
                     className="btn primary"
+                    title={status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved' ? 'Waiting on approved As-Built drawing.' : undefined}
                     disabled={
                       busy
                       || (issuanceIssues.length > 0 && !overrideChecks)
                       || (status === 'closed' && Number((permit.fee_summary || {}).balance_due_cents || 0) > 0 && !overrideUnpaidBalance)
+                      || (status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved')
                     }
                   >
                     Save Review

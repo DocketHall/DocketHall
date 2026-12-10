@@ -59,6 +59,7 @@ from .helpers import (
     _effective_workflow_template,
     _get_permit_or_404,
     _maybe_auto_issue_permit,
+    _maybe_trigger_as_built_pending,
     _sync_permit_fee_totals,
     _hydrate_permits,
     _load_catalog,
@@ -435,6 +436,11 @@ def update_permit(
             next_cname = cur.get("contractor_name") or ""
             next_clicense = cur.get("contractor_license") or ""
         if next_status == "closed":
+            if cur.get("requires_as_built") and cur.get("as_built_status") != "approved":
+                raise HTTPException(
+                    status_code=400,
+                    detail="Waiting on approved As-Built drawing.",
+                )
             bal_cents = int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0)
             if bal_cents > 0 and not body.override_unpaid_balance:
                 raise HTTPException(
@@ -574,6 +580,8 @@ def update_permit(
         if next_status == "closed" and body.override_unpaid_balance and int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0) > 0:
             changes.append("Closed with Unpaid Balance Override")
             email_changes.append("Closed with unpaid balance override")
+        if next_status == "issued":
+            _maybe_trigger_as_built_pending(conn, permit_id)
         if body.payment_status == "paid":
             if _maybe_auto_issue_permit(conn, permit_id, user["username"]):
                 changes.append("Auto-Issued on Payment")
@@ -733,6 +741,56 @@ def delete_permit_link(
         return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
+@router.post("/{permit_id}/as-built/review")
+def review_as_built(
+    permit_id: int,
+    body: AsBuiltReviewIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn:
+        cur = _get_permit_or_404(conn, permit_id, include_internal=True)
+        notes_txt = body.notes.strip()
+        if body.action == "approve":
+            conn.execute(
+                "UPDATE permits SET as_built_status = 'approved', "
+                "as_built_approved_by = %s, as_built_approved_at = now(), updated_at = now() "
+                "WHERE id = %s",
+                (user["username"], permit_id),
+            )
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'As-Built Approved', %s, %s)",
+                (permit_id, user["username"], notes_txt or "As-built drawing approved."),
+            )
+            record_audit(user["username"], "permits.as_built_approve", "permits", permit_id, f"Approved As-Built for {cur['permit_number']}")
+        else:
+            conn.execute(
+                "UPDATE permits SET as_built_status = 'revision_requested', "
+                "as_built_approved_by = '', as_built_approved_at = NULL, updated_at = now() "
+                "WHERE id = %s",
+                (permit_id,),
+            )
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'As-Built Revisions Requested', %s, %s)",
+                (permit_id, user["username"], notes_txt or "Revisions requested on as-built drawing."),
+            )
+            record_audit(user["username"], "permits.as_built_revision", "permits", permit_id, f"Requested As-Built revisions for {cur['permit_number']}")
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+        applicant_email = _resolve_applicant_email(conn, updated)
+    if applicant_email:
+        subj_action = "As-Built Approved" if body.action == "approve" else "As-Built Revisions Requested"
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
+            f"Your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']}) status is now: {updated['as_built_status'].replace('_', ' ')}.\n\n{notes_txt}",
+            link_path=f"/app#my-permits/{permit_id}",
+            request=request,
+        )
+    return updated
+
+
 @router.post("/admin/types", status_code=201)
 def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission("permits.manage"))):
     name = body.name.strip()
@@ -745,10 +803,12 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
         row = conn.execute(
             "INSERT INTO permit_types "
             "(name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
-            " pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s, %s, %s) "
+            " pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
+            " requires_as_built, as_built_requirements_text, as_built_approver_role) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
             "RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
-            "          pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment",
+            "          pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
+            "          requires_as_built, as_built_requirements_text, as_built_approver_role",
             (
                 name,
                 body.description.strip(),
@@ -763,6 +823,9 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
                 body.base_fee_cents,
                 max(0, int(body.state_surcharge_cents or 0)),
                 bool(body.auto_issue_on_payment),
+                bool(body.requires_as_built),
+                body.as_built_requirements_text.strip(),
+                body.as_built_approver_role,
             ),
         ).fetchone()
     return {
@@ -780,6 +843,9 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
         "base_fee_cents": row[11],
         "state_surcharge_cents": int(row[12] or 0),
         "auto_issue_on_payment": bool(row[13]),
+        "requires_as_built": bool(row[14]),
+        "as_built_requirements_text": row[15] or "",
+        "as_built_approver_role": row[16] or "city_engineer",
     }
 
 
@@ -804,9 +870,13 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
             "pricing_mode = COALESCE(%s, pricing_mode), "
             "base_fee_cents = CASE WHEN %s THEN %s ELSE base_fee_cents END, "
             "state_surcharge_cents = COALESCE(%s, state_surcharge_cents), "
-            "auto_issue_on_payment = COALESCE(%s, auto_issue_on_payment) "
+            "auto_issue_on_payment = COALESCE(%s, auto_issue_on_payment), "
+            "requires_as_built = COALESCE(%s, requires_as_built), "
+            "as_built_requirements_text = COALESCE(%s, as_built_requirements_text), "
+            "as_built_approver_role = COALESCE(%s, as_built_approver_role) "
             "WHERE id = %s RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
-            "                        pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment",
+            "                        pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
+            "                        requires_as_built, as_built_requirements_text, as_built_approver_role",
             (
                 body.name.strip() if body.name is not None else None,
                 body.description.strip() if body.description is not None else None,
@@ -822,6 +892,9 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
                 body.base_fee_cents,
                 max(0, int(body.state_surcharge_cents)) if body.state_surcharge_cents is not None else None,
                 body.auto_issue_on_payment,
+                body.requires_as_built,
+                body.as_built_requirements_text.strip() if body.as_built_requirements_text is not None else None,
+                body.as_built_approver_role,
                 type_id,
             ),
         ).fetchone()
@@ -842,6 +915,9 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
         "base_fee_cents": row[11],
         "state_surcharge_cents": int(row[12] or 0),
         "auto_issue_on_payment": bool(row[13]),
+        "requires_as_built": bool(row[14]),
+        "as_built_requirements_text": row[15] or "",
+        "as_built_approver_role": row[16] or "city_engineer",
     }
 
 

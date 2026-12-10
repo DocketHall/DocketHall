@@ -77,6 +77,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
+          <option value="As-Built">As-Built Drawing</option>
           <option value="Inspection Report">Inspection Report</option>
           <option value="Other">Other</option>
         </select>

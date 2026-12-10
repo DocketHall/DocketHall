@@ -61,7 +61,10 @@ CREATE TABLE IF NOT EXISTS permit_types (
     pricing_mode      TEXT NOT NULL DEFAULT 'quote_required',
     base_fee_cents    INTEGER,
     state_surcharge_cents INTEGER NOT NULL DEFAULT 0,
-    auto_issue_on_payment BOOLEAN NOT NULL DEFAULT FALSE
+    auto_issue_on_payment BOOLEAN NOT NULL DEFAULT FALSE,
+    requires_as_built BOOLEAN NOT NULL DEFAULT FALSE,
+    as_built_requirements_text TEXT NOT NULL DEFAULT '',
+    as_built_approver_role TEXT NOT NULL DEFAULT 'city_engineer'
 );
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'construction';
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS expiration_rule TEXT NOT NULL DEFAULT 'none';
@@ -72,6 +75,9 @@ ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS pricing_mode TEXT NOT NULL DEF
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS base_fee_cents INTEGER;
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS state_surcharge_cents INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS auto_issue_on_payment BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS requires_as_built BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS as_built_requirements_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS as_built_approver_role TEXT NOT NULL DEFAULT 'city_engineer';
 CREATE TABLE IF NOT EXISTS permit_uses (
     id              BIGSERIAL PRIMARY KEY,
     permit_type_id  BIGINT NOT NULL REFERENCES permit_types(id) ON DELETE CASCADE,
@@ -124,7 +130,10 @@ CREATE TABLE IF NOT EXISTS permits (
     renewed_from_id     BIGINT REFERENCES permits(id) ON DELETE SET NULL,
     project_name        TEXT NOT NULL DEFAULT '',
     custom_data         JSONB NOT NULL DEFAULT '{}'::jsonb,
-    planning_data       JSONB NOT NULL DEFAULT '{}'::jsonb
+    planning_data       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    as_built_status     TEXT NOT NULL DEFAULT 'not_required',
+    as_built_approved_by TEXT NOT NULL DEFAULT '',
+    as_built_approved_at TIMESTAMPTZ
 );
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS expires_at DATE;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS permit_kind TEXT NOT NULL DEFAULT 'construction';
@@ -133,6 +142,9 @@ ALTER TABLE permits ADD COLUMN IF NOT EXISTS project_name TEXT NOT NULL DEFAULT 
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS custom_data JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS planning_data JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS contractor_id BIGINT;
+ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_status TEXT NOT NULL DEFAULT 'not_required';
+ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_approved_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_approved_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS permits_user_idx ON permits(applicant_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS permits_status_idx ON permits(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS permits_contractor_idx ON permits(contractor_id);
