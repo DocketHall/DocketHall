@@ -37,6 +37,7 @@ const MyAccountPage = React.lazy(() => import('./MyAccountPage.jsx'));
 const BillingManagePage = React.lazy(() => import('./BillingManagePage.jsx'));
 const SlaEscalationPage = React.lazy(() => import('./SlaEscalationPage.jsx'));
 const PdfAccessibilityPage = React.lazy(() => import('./PdfAccessibilityPage.jsx'));
+const ActionItemsPage = React.lazy(() => import('./ActionItemsPage.jsx'));
 const BlogManagePage = React.lazy(() => import('../modules/blog/BlogManagePage.jsx'));
 
 const ADVANCED_SECTIONS = new Set([
@@ -340,6 +341,13 @@ export default function CoreShell() {
         activeSection: 'pdf-accessibility',
       };
     }
+    if (basePath === 'action-items') {
+      return {
+        component: ActionItemsPage,
+        props: { me, onNavigate: navigate },
+        activeSection: 'action-items',
+      };
+    }
     if (routePath === 'help' || routePath === 'docs') {
       return {
         component: HelpDocsPage,
@@ -448,6 +456,9 @@ export default function CoreShell() {
         itemLabel: adminMap[activeSection],
         iconId: activeSection,
       };
+    }
+    if (activeSection === 'action-items') {
+      return { groupLabel: 'Workspace', itemLabel: 'Action Items', iconId: 'audit' };
     }
     if (activeSection === 'my-account') {
       return { groupLabel: 'Account', itemLabel: 'My Civic Account', iconId: 'users' };
