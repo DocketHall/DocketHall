@@ -235,3 +235,184 @@ export function StripePaymentsCard({ showToast }) {
     </div>
   );
 }
+
+export function PrintMailCard({ showToast }) {
+  const [cfg, setCfg] = useState(null);
+  const [enabled, setEnabled] = useState(false);
+  const [vendor, setVendor] = useState('lob');
+  const [apiUrl, setApiUrl] = useState('https://api.lob.com/v1/letters');
+  const [apiKey, setApiKey] = useState('');
+  const [fromName, setFromName] = useState('');
+  const [fromLine1, setFromLine1] = useState('');
+  const [fromCity, setFromCity] = useState('');
+  const [fromState, setFromState] = useState('');
+  const [fromZip, setFromZip] = useState('');
+  const [placement, setPlacement] = useState('insert_blank_page');
+  const [color, setColor] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api('/api/integrations/print-mail')
+      .then((d) => {
+        setCfg(d);
+        setEnabled(Boolean(d.enabled));
+        setVendor(d.vendor || 'lob');
+        setApiUrl(d.api_url || 'https://api.lob.com/v1/letters');
+        setFromName(d.from_name || '');
+        setFromLine1(d.from_address_line1 || '');
+        setFromCity(d.from_city || '');
+        setFromState(d.from_state || '');
+        setFromZip(d.from_zip || '');
+        setPlacement(d.address_placement || 'insert_blank_page');
+        setColor(Boolean(d.color));
+      })
+      .catch(() => {});
+  }, []);
+
+  return (
+    <div className="card" style={{ marginTop: '1rem' }}>
+      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div>
+          <h2 style={{ margin: 0 }}>Automated Print &amp; Mail (Utility Bills)</h2>
+          <p className="muted" style={{ margin: '4px 0 0', fontSize: '.88rem' }}>
+            Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
+          </p>
+        </div>
+        <span className={`badge ${cfg?.enabled ? 'ok' : 'draft'}`}>
+          {cfg?.enabled ? `Enabled (${cfg.vendor})` : 'Not Enabled'}
+        </span>
+      </div>
+
+      <form
+        style={{ display: 'grid', gap: '.75rem' }}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          try {
+            const updated = await api('/api/integrations/print-mail', {
+              method: 'PUT',
+              body: JSON.stringify({
+                enabled,
+                vendor,
+                api_url: apiUrl.trim(),
+                api_key: apiKey.trim() || undefined,
+                from_name: fromName.trim(),
+                from_address_line1: fromLine1.trim(),
+                from_city: fromCity.trim(),
+                from_state: fromState.trim(),
+                from_zip: fromZip.trim(),
+                address_placement: placement,
+                color,
+              }),
+            });
+            setCfg(updated);
+            setApiKey('');
+            showToast('Print & Mail settings saved', 'ok');
+          } catch (err) {
+            showToast(err.message, 'error');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="row">
+          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <label>Mail Vendor</label>
+            <select value={vendor} onChange={(e) => setVendor(e.target.value)}>
+              <option value="lob">Lob Letters API</option>
+              <option value="postgrid">PostGrid Letters API</option>
+              <option value="custom_webhook">Custom Print-Mail Webhook</option>
+            </select>
+          </div>
+          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+            <label>API Endpoint URL</label>
+            <input value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="row">
+          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+            <label>API Key {cfg?.has_api_key ? `(saved: ${cfg.api_key_masked})` : ''}</label>
+            <input
+              type="password"
+              placeholder={cfg?.has_api_key ? 'Leave blank to keep existing key' : 'live_... or test_...'}
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+            />
+          </div>
+          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <label>Address Placement</label>
+            <select value={placement} onChange={(e) => setPlacement(e.target.value)}>
+              <option value="insert_blank_page">Insert Blank Address Page (recommended)</option>
+              <option value="top_first_page">Top of First Page</option>
+            </select>
+          </div>
+          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+            <label>Delivery Webhook URL</label>
+            <input readOnly value={`${window.location.origin}/api/utilities/mail-webhook`} />
+          </div>
+        </div>
+
+        <div className="row">
+          <div className="field" style={{ flex: 2, minWidth: 180 }}>
+            <label>Return Name (City / Utility)</label>
+            <input placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
+          </div>
+          <div className="field" style={{ flex: 2, minWidth: 200 }}>
+            <label>Return Street Address *</label>
+            <input placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
+          </div>
+          <div className="field" style={{ flex: 1, minWidth: 120 }}>
+            <label>City *</label>
+            <input placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
+          </div>
+          <div className="field" style={{ width: 80 }}>
+            <label>State *</label>
+            <input maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
+          </div>
+          <div className="field" style={{ width: 110 }}>
+            <label>ZIP *</label>
+            <input placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: 'pointer' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+            <span>Enable automated Print &amp; Mail dispatch for utility batches</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: 'pointer' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={color} onChange={(e) => setColor(e.target.checked)} />
+            <span>Print in color</span>
+          </label>
+        </div>
+
+        <div className="actions">
+          <button type="submit" className="btn primary" disabled={busy}>
+            {busy ? 'Saving…' : 'Save Print & Mail Settings'}
+          </button>
+          {cfg?.has_api_key && (
+            <button
+              type="button"
+              className="btn danger"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const res = await api('/api/integrations/print-mail', { method: 'DELETE' });
+                  setCfg(res);
+                  setEnabled(false);
+                  showToast('Print & Mail configuration removed', 'ok');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}

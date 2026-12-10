@@ -99,6 +99,10 @@ def _row_to_bill(r, include_private: bool = True) -> dict:
             "payer_email": r[5],
             "payment_method": r[12],
             "payment_ref": r[13],
+            "mail_provider": (r[25] or "") if len(r) > 25 else "",
+            "mail_job_id": (r[26] or "") if len(r) > 26 else "",
+            "mail_status": (r[27] or "") if len(r) > 27 else "",
+            "mailed_at": r[28].isoformat() if len(r) > 28 and r[28] else None,
             "notes": r[14],
             "created_by": r[15],
             "updated_at": r[17].isoformat() if r[17] else None,
@@ -111,7 +115,8 @@ _BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
     "service_address, description, amount_due, due_date, payment_status, paid_at, "
     "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
-    "line_items, amount_paid, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta"
+    "line_items, amount_paid, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta, "
+    "mail_provider, mail_job_id, mail_status, mailed_at"
 )
 
 

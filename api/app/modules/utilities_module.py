@@ -36,7 +36,9 @@ UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         "utility_accounts",
         [
             "id", "account_number", "customer_name", "customer_email",
-            "mailing_address_line1", "mailing_address_line2", "service_address",
+            "mailing_address_line1", "mailing_address_line2",
+            "mailing_city", "mailing_state", "mailing_zip", "paperless_only",
+            "service_address",
             "billing_cycle", "meter_id", "last_read_date", "last_read_value",
             "previous_balance", "gl_account_code", "notes", "created_at", "updated_at",
         ],

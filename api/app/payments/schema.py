@@ -55,7 +55,11 @@ CREATE TABLE IF NOT EXISTS municipal_bills (
     dispute_status   TEXT NOT NULL DEFAULT '',
     dispute_notes    TEXT NOT NULL DEFAULT '',
     gl_account_code  TEXT NOT NULL DEFAULT '',
-    statement_meta   JSONB NOT NULL DEFAULT '{}'::jsonb
+    statement_meta   JSONB NOT NULL DEFAULT '{}'::jsonb,
+    mail_provider    TEXT NOT NULL DEFAULT '',
+    mail_job_id      TEXT NOT NULL DEFAULT '',
+    mail_status      TEXT NOT NULL DEFAULT '',
+    mailed_at        TIMESTAMPTZ
 );
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS line_items JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS amount_paid TEXT NOT NULL DEFAULT '';
@@ -64,6 +68,10 @@ ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_status TEXT NOT NUL
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_notes TEXT NOT NULL DEFAULT '';
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS gl_account_code TEXT NOT NULL DEFAULT '';
 ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS statement_meta JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mail_provider TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mail_job_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mail_status TEXT NOT NULL DEFAULT '';
+ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mailed_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS municipal_bills_ref_idx ON municipal_bills(reference_number);
 CREATE INDEX IF NOT EXISTS municipal_bills_acct_idx ON municipal_bills(account_number);
 CREATE INDEX IF NOT EXISTS municipal_bills_email_idx ON municipal_bills(LOWER(payer_email));
