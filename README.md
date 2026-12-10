@@ -45,7 +45,7 @@ Explore the full **[Feature Tour with Screenshots](docs/FEATURES.md)**, or jump 
 Run DocketHall locally or on your own server with Docker Swarm:
 
 ```bash
-git clone https://github.com/ryanhankins/DocketHall.git
+git clone https://github.com/DocketHall/DocketHall.git
 cd DocketHall
 ./scripts/deploy.sh
 ```
