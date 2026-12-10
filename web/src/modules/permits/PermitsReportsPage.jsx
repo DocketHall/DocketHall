@@ -43,6 +43,64 @@ export default function PermitsReportsPage({ onNavigate }) {
   const [doliData, setDoliData] = useState(null);
   const [doliLoading, setDoliLoading] = useState(false);
   const [ledgerCfg, setLedgerCfg] = useState(DEFAULT_LEDGER_CFG);
+  const [assessorDateField, setAssessorDateField] = useState('issued');
+  const [assessorStart, setAssessorStart] = useState('');
+  const [assessorEnd, setAssessorEnd] = useState('');
+  const [assessorStatus, setAssessorStatus] = useState('all');
+  const [assessorRows, setAssessorRows] = useState([]);
+  const [assessorLoading, setAssessorLoading] = useState(false);
+  const [inspFilter, setInspFilter] = useState('');
+  const [inspStatus, setInspStatus] = useState('all');
+  const [inspStart, setInspStart] = useState('');
+  const [inspEnd, setInspEnd] = useState('');
+  const [inspRows, setInspRows] = useState([]);
+  const [inspLoading, setInspLoading] = useState(false);
+
+  const assessorQs = new URLSearchParams({
+    date_field: assessorDateField,
+    start_date: assessorStart,
+    end_date: assessorEnd,
+    status: assessorStatus,
+  }).toString();
+
+  const inspectorQs = new URLSearchParams({
+    inspector: inspFilter,
+    status: inspStatus,
+    start_date: inspStart,
+    end_date: inspEnd,
+  }).toString();
+
+  const loadAssessor = useCallback(async () => {
+    setAssessorLoading(true);
+    try {
+      const res = await api(`/api/permits/reports/assessor?${assessorQs}`);
+      setAssessorRows(Array.isArray(res?.rows) ? res.rows : []);
+    } catch {
+      setAssessorRows([]);
+    } finally {
+      setAssessorLoading(false);
+    }
+  }, [assessorQs]);
+
+  const loadInspector = useCallback(async () => {
+    setInspLoading(true);
+    try {
+      const res = await api(`/api/permits/reports/inspector?${inspectorQs}`);
+      setInspRows(Array.isArray(res?.rows) ? res.rows : []);
+    } catch {
+      setInspRows([]);
+    } finally {
+      setInspLoading(false);
+    }
+  }, [inspectorQs]);
+
+  useEffect(() => {
+    loadAssessor();
+  }, [loadAssessor]);
+
+  useEffect(() => {
+    loadInspector();
+  }, [loadInspector]);
   const [showLedgerCfg, setShowLedgerCfg] = useState(false);
   const [savingLedgerCfg, setSavingLedgerCfg] = useState(false);
   const showToast = useToast();
@@ -451,6 +509,161 @@ export default function PermitsReportsPage({ onNavigate }) {
           </div>
           );
         })()}
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <div>
+            <h2 style={{ margin: 0 }}>Assessor Permit Summary</h2>
+            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.84rem' }}>
+              Issued and closed permits with Parcel ID (PID), owner, work type, and declared valuation.
+            </p>
+          </div>
+          <div className="actions">
+            <a className="btn sm primary" href={`/api/permits/reports/assessor.csv?${assessorQs}`} download="assessor-permit-summary.csv">
+              Export CSV
+            </a>
+            <a className="btn sm" href={`/api/permits/reports/assessor.pdf?${assessorQs}`} target="_blank" rel="noreferrer">
+              Export PDF
+            </a>
+          </div>
+        </div>
+        <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label>Date Field</label>
+            <select value={assessorDateField} onChange={(e) => setAssessorDateField(e.target.value)}>
+              <option value="issued">Issued Date</option>
+              <option value="closed">Closed Date</option>
+            </select>
+          </div>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label>From</label>
+            <input type="date" value={assessorStart} onChange={(e) => setAssessorStart(e.target.value)} />
+          </div>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label>To</label>
+            <input type="date" value={assessorEnd} onChange={(e) => setAssessorEnd(e.target.value)} />
+          </div>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label>Permit Status</label>
+            <select value={assessorStatus} onChange={(e) => setAssessorStatus(e.target.value)}>
+              <option value="all">Issued &amp; Closed</option>
+              <option value="issued">Issued Only</option>
+              <option value="closed">Closed Only</option>
+            </select>
+          </div>
+        </div>
+        {assessorLoading ? (
+          <p className="muted">Loading assessor report…</p>
+        ) : !assessorRows.length ? (
+          <p className="muted">No permits match the selected assessor filters.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Permit #</th><th>Parcel ID</th><th>Address</th><th>Owner</th>
+                  <th>Work Type</th><th>Valuation</th><th>Issued</th><th>Closed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {assessorRows.slice(0, 25).map((r) => (
+                  <tr key={r.permit_number}>
+                    <td><strong>{r.permit_number}</strong></td>
+                    <td>{r.parcel_id || '—'}</td>
+                    <td>{r.property_address || '—'}</td>
+                    <td>{r.owner_name || '—'}</td>
+                    <td>{r.work_type || '—'}</td>
+                    <td>{r.estimated_value || '—'}</td>
+                    <td>{r.issued_date || '—'}</td>
+                    <td>{r.closed_date || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {assessorRows.length > 25 && (
+              <p className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
+                Showing first 25 of {assessorRows.length} rows — use Export CSV or Export PDF for the full list.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <div>
+            <h2 style={{ margin: 0 }}>Active Building Inspection Summary</h2>
+            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.84rem' }}>
+              Field-ready active permits, pending inspections, As-Built status, and latest staff notes (grouped by status &amp; street in PDF).
+            </p>
+          </div>
+          <div className="actions">
+            <a className="btn sm primary" href={`/api/permits/reports/inspector.pdf?${inspectorQs}`} target="_blank" rel="noreferrer">
+              Export PDF
+            </a>
+            <a className="btn sm" href={`/api/permits/reports/inspector.csv?${inspectorQs}`} download="building-inspection-summary.csv">
+              Export CSV
+            </a>
+          </div>
+        </div>
+        <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
+          <div className="field" style={{ minWidth: 160 }}>
+            <label>Assigned Inspector</label>
+            <input placeholder="All inspectors" value={inspFilter} onChange={(e) => setInspFilter(e.target.value)} />
+          </div>
+          <div className="field" style={{ minWidth: 170 }}>
+            <label>Status Filter</label>
+            <select value={inspStatus} onChange={(e) => setInspStatus(e.target.value)}>
+              <option value="all">All Active</option>
+              <option value="issued">Issued</option>
+              <option value="inspection_requested">Inspection Requested</option>
+              <option value="as_built_pending">As-Built Pending</option>
+            </select>
+          </div>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label>From (Optional)</label>
+            <input type="date" value={inspStart} onChange={(e) => setInspStart(e.target.value)} />
+          </div>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label>To (Optional)</label>
+            <input type="date" value={inspEnd} onChange={(e) => setInspEnd(e.target.value)} />
+          </div>
+        </div>
+        {inspLoading ? (
+          <p className="muted">Loading inspection summary…</p>
+        ) : !inspRows.length ? (
+          <p className="muted">No active permits match the selected inspection filters.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Permit #</th><th>Address</th><th>Applicant / Contractor</th>
+                  <th>Permit Type</th><th>Issued</th><th>Pending Inspections</th><th>As-Built</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inspRows.slice(0, 25).map((r) => (
+                  <tr key={r.permit_number}>
+                    <td><strong>{r.permit_number}</strong></td>
+                    <td>{r.property_address || '—'}</td>
+                    <td>{r.contact || '—'}</td>
+                    <td>{r.permit_type || '—'}</td>
+                    <td>{r.issued_date || '—'}</td>
+                    <td>{r.pending_inspections || '—'}</td>
+                    <td><span className="badge draft">{r.as_built_status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {inspRows.length > 25 && (
+              <p className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
+                Showing first 25 of {inspRows.length} rows — use Export PDF or Export CSV for the full list.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

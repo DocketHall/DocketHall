@@ -21,9 +21,9 @@ import json
 import logging
 import os
 import re
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel
@@ -546,6 +546,367 @@ def export_doli_report_csv(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="doli-permits-{year}-{q_suffix}.csv"'},
+    )
+
+
+def _parse_optional_date(raw: str) -> date | None:
+    s = (raw or "").strip()
+    if not s:
+        return None
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)")
+
+
+def _build_assessor_rows(
+    conn,
+    date_field: str,
+    start_date: date | None,
+    end_date: date | None,
+    status: str,
+) -> list[dict]:
+    col_sql = sql.SQL("p.closed_at::date") if date_field == "closed" else sql.SQL("p.issued_at::date")
+    clauses = []
+    params: list = []
+    if status in ("issued", "closed"):
+        clauses.append(sql.SQL("p.status = %s"))
+        params.append(status)
+    else:
+        clauses.append(sql.SQL("p.status IN ('issued', 'closed')"))
+    if start_date is not None:
+        clauses.append(sql.SQL("{} >= %s").format(col_sql))
+        params.append(start_date)
+    if end_date is not None:
+        clauses.append(sql.SQL("{} <= %s").format(col_sql))
+        params.append(end_date)
+    where_sql = sql.SQL(" AND ").join(clauses)
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT p.permit_number, p.parcel_id, p.property_address, p.owner_name, "
+            "       p.permit_type_name, p.permit_use_name, p.project_description, "
+            "       p.estimated_value, p.issued_at, p.closed_at, p.status "
+            "FROM permits p WHERE {} "
+            "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC"
+        ).format(where_sql),
+        params,
+    ).fetchall()
+    return [
+        {
+            "permit_number": r[0],
+            "parcel_id": r[1] or "",
+            "property_address": r[2] or "",
+            "owner_name": r[3] or "",
+            "work_type": " — ".join(x for x in (r[4], r[5]) if x),
+            "project_description": r[6] or "",
+            "estimated_value": r[7] or "",
+            "issued_date": r[8].date().isoformat() if r[8] else "",
+            "closed_date": r[9].date().isoformat() if r[9] else "",
+            "status": r[10] or "",
+        }
+        for r in rows
+    ]
+
+
+@router.get("/reports/assessor")
+def get_assessor_report(
+    date_field: Literal["issued", "closed"] = "issued",
+    start_date: str = "",
+    end_date: str = "",
+    status: Literal["issued", "closed", "all"] = "all",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = _parse_optional_date(start_date)
+    ed = _parse_optional_date(end_date)
+    with pool.connection() as conn:
+        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    return {"rows": rows, "count": len(rows)}
+
+
+@router.get("/reports/assessor.csv")
+def export_assessor_report_csv(
+    date_field: Literal["issued", "closed"] = "issued",
+    start_date: str = "",
+    end_date: str = "",
+    status: Literal["issued", "closed", "all"] = "all",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = _parse_optional_date(start_date)
+    ed = _parse_optional_date(end_date)
+    with pool.connection() as conn:
+        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow([
+        "Permit #",
+        "Parcel ID (PID)",
+        "Property Address",
+        "Owner Name",
+        "Permit Category / Work Type",
+        "Project Description",
+        "Declared Project Valuation",
+        "Permit Issued Date",
+        "Final / Closed Date",
+    ])
+    for r in rows:
+        w.writerow([
+            r["permit_number"],
+            r["parcel_id"],
+            r["property_address"],
+            r["owner_name"],
+            r["work_type"],
+            r["project_description"],
+            r["estimated_value"],
+            r["issued_date"],
+            r["closed_date"],
+        ])
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="assessor-permit-summary.csv"'},
+    )
+
+
+def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], col_widths: list[int]) -> bytes:
+    from xml.sax.saxutils import escape as _xml_escape
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=landscape(letter), leftMargin=28, rightMargin=28, topMargin=32, bottomMargin=28)
+    styles = getSampleStyleSheet()
+    cell_style = styles["Normal"].clone("TblCell")
+    cell_style.fontSize = 7.5
+    cell_style.leading = 9.5
+    hdr_style = styles["Normal"].clone("TblHdr")
+    hdr_style.fontSize = 8
+    hdr_style.leading = 10
+    hdr_style.textColor = colors.white
+
+    story = [
+        Paragraph(f"<b>{_xml_escape(title)}</b>", styles["Title"]),
+        Paragraph(_xml_escape(subtitle), styles["Normal"]),
+        Spacer(1, 10),
+    ]
+    tbl_data = [[Paragraph(f"<b>{_xml_escape(h)}</b>", hdr_style) for h in headers]]
+    for row in data_rows:
+        tbl_data.append([Paragraph(_xml_escape(str(v or "")), cell_style) for v in row])
+    if len(tbl_data) == 1:
+        tbl_data.append([Paragraph("No matching permits.", cell_style)] + [""] * (len(headers) - 1))
+
+    tbl = Table(tbl_data, colWidths=col_widths, repeatRows=1)
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(tbl)
+    doc.build(story)
+    return buf.getvalue()
+
+
+@router.get("/reports/assessor.pdf")
+def export_assessor_report_pdf(
+    date_field: Literal["issued", "closed"] = "issued",
+    start_date: str = "",
+    end_date: str = "",
+    status: Literal["issued", "closed", "all"] = "all",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = _parse_optional_date(start_date)
+    ed = _parse_optional_date(end_date)
+    with pool.connection() as conn:
+        rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    subtitle = f"Filter: {date_field} date ({start_date or 'start'} to {end_date or 'present'}) · Status: {status} · Total: {len(rows)}"
+    pdf_bytes = _render_landscape_table_pdf(
+        "Assessor Permit Summary",
+        subtitle,
+        ["Permit #", "Parcel ID", "Address", "Owner", "Work Type", "Description", "Valuation", "Issued", "Closed"],
+        [
+            [
+                r["permit_number"], r["parcel_id"], r["property_address"], r["owner_name"],
+                r["work_type"], r["project_description"][:140], r["estimated_value"],
+                r["issued_date"], r["closed_date"],
+            ]
+            for r in rows
+        ],
+        [65, 65, 95, 75, 95, 145, 60, 62, 62],
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="assessor-permit-summary.pdf"'},
+    )
+
+
+def _build_inspector_rows(
+    conn,
+    inspector: str,
+    status: str,
+    start_date: date | None,
+    end_date: date | None,
+) -> list[dict]:
+    insp_filter = inspector.strip()
+    clauses = [sql.SQL("p.status IN ('submitted', 'in_review', 'approved', 'issued')")]
+    params: list = []
+    if status == "issued":
+        clauses.append(sql.SQL("p.status = 'issued'"))
+    elif status == "as_built_pending":
+        clauses.append(sql.SQL("p.as_built_status IN ('pending_submission', 'under_review', 'revision_requested')"))
+    elif status == "inspection_requested":
+        clauses.append(sql.SQL("EXISTS (SELECT 1 FROM permit_inspections pi WHERE pi.permit_id = p.id AND pi.result = 'scheduled')"))
+    if start_date is not None:
+        clauses.append(sql.SQL("COALESCE(p.issued_at, p.created_at)::date >= %s"))
+        params.append(start_date)
+    if end_date is not None:
+        clauses.append(sql.SQL("COALESCE(p.issued_at, p.created_at)::date <= %s"))
+        params.append(end_date)
+    where_sql = sql.SQL(" AND ").join(clauses)
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT p.id, p.permit_number, p.property_address, p.applicant_name, p.applicant_phone, "
+            "       p.contractor_name, p.permit_type_name, p.permit_use_name, p.project_description, "
+            "       p.issued_at, p.as_built_status, p.review_notes, p.status, p.assigned_to "
+            "FROM permits p WHERE {} "
+            "ORDER BY p.status ASC, p.property_address ASC, p.id DESC"
+        ).format(where_sql),
+        params,
+    ).fetchall()
+    pids = [r[0] for r in rows]
+    pending_insp_by_permit: dict[int, list[str]] = {}
+    if pids:
+        i_rows = conn.execute(
+            "SELECT permit_id, inspection_type, scheduled_date, inspector "
+            "FROM permit_inspections WHERE permit_id = ANY(%s) AND result = 'scheduled' ORDER BY id ASC",
+            (pids,),
+        ).fetchall()
+        for pid, itype, sdate, insp_name in i_rows:
+            if insp_filter and insp_name and insp_filter.lower() not in insp_name.lower():
+                continue
+            lbl = itype + (f" ({sdate})" if sdate else "") + (f" [{insp_name}]" if insp_name else "")
+            pending_insp_by_permit.setdefault(pid, []).append(lbl)
+
+    out = []
+    for r in rows:
+        pid = r[0]
+        if insp_filter:
+            has_matching_insp = pid in pending_insp_by_permit
+            assigned_match = insp_filter.lower() in (r[13] or "").lower()
+            if not (has_matching_insp or assigned_match):
+                continue
+        contact_parts = [x for x in (r[3], r[5], r[4]) if x]
+        out.append({
+            "permit_number": r[1],
+            "property_address": r[2] or "",
+            "contact": " / ".join(contact_parts),
+            "permit_type": " — ".join(x for x in (r[6], r[7]) if x),
+            "scope_summary": r[8] or "",
+            "issued_date": r[9].date().isoformat() if r[9] else "",
+            "pending_inspections": "; ".join(pending_insp_by_permit.get(pid, [])),
+            "as_built_status": (r[10] or "not_required").replace("_", " "),
+            "latest_note": r[11] or "",
+            "status": r[12] or "",
+        })
+    return out
+
+
+@router.get("/reports/inspector")
+def get_inspector_report(
+    inspector: str = "",
+    status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
+    start_date: str = "",
+    end_date: str = "",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = _parse_optional_date(start_date)
+    ed = _parse_optional_date(end_date)
+    with pool.connection() as conn:
+        rows = _build_inspector_rows(conn, inspector, status, sd, ed)
+    return {"rows": rows, "count": len(rows)}
+
+
+@router.get("/reports/inspector.csv")
+def export_inspector_report_csv(
+    inspector: str = "",
+    status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
+    start_date: str = "",
+    end_date: str = "",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = _parse_optional_date(start_date)
+    ed = _parse_optional_date(end_date)
+    with pool.connection() as conn:
+        rows = _build_inspector_rows(conn, inspector, status, sd, ed)
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow([
+        "Permit #",
+        "Property Address",
+        "Applicant / Contractor Name & Phone",
+        "Permit Type",
+        "Scope Summary",
+        "Issued Date",
+        "Open / Pending Inspections",
+        "As-Built Status",
+        "Latest Staff Note",
+    ])
+    for r in rows:
+        w.writerow([
+            r["permit_number"],
+            r["property_address"],
+            r["contact"],
+            r["permit_type"],
+            r["scope_summary"],
+            r["issued_date"],
+            r["pending_inspections"],
+            r["as_built_status"],
+            r["latest_note"],
+        ])
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="building-inspection-summary.csv"'},
+    )
+
+
+@router.get("/reports/inspector.pdf")
+def export_inspector_report_pdf(
+    inspector: str = "",
+    status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
+    start_date: str = "",
+    end_date: str = "",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    sd = _parse_optional_date(start_date)
+    ed = _parse_optional_date(end_date)
+    with pool.connection() as conn:
+        rows = _build_inspector_rows(conn, inspector, status, sd, ed)
+    subtitle = f"Inspector: {inspector or 'All'} · Filter: {status} · Total: {len(rows)} (grouped by status & street)"
+    pdf_bytes = _render_landscape_table_pdf(
+        "Active Building Inspection Summary",
+        subtitle,
+        ["Permit #", "Address", "Applicant / Contractor", "Permit Type", "Scope", "Issued", "Pending Inspections", "As-Built", "Staff Note"],
+        [
+            [
+                r["permit_number"], r["property_address"], r["contact"], r["permit_type"],
+                r["scope_summary"][:100], r["issued_date"], r["pending_inspections"],
+                r["as_built_status"], r["latest_note"][:100],
+            ]
+            for r in rows
+        ],
+        [62, 85, 85, 78, 100, 56, 105, 62, 91],
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="building-inspection-summary.pdf"'},
     )
 
 

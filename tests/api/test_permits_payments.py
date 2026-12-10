@@ -803,4 +803,62 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     assert hist.json()["surveyor_name"] == "Legacy Surveyors"
 
 
+def test_assessor_and_inspector_summary_reports(admin_client, applicant_client):
+    cat = admin_client.get("/api/permits/catalog").json()
+    ptype_id = cat["types"][0]["id"]
+    puse_id = next(u["id"] for u in cat["uses"] if u["permit_type_id"] == ptype_id)
+
+    sub = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Report Homeowner",
+            "applicant_email": "rep@example.com",
+            "property_address": "500 Lakeview Dr",
+            "parcel_id": "PID-REP-500",
+            "owner_name": "Report Owner",
+            "estimated_value": "$45,000",
+            "accepted_terms": True,
+        },
+    )
+    assert sub.status_code == 201, sub.text
+    pid = sub.json()["id"]
+    pnum = sub.json()["permit_number"]
+
+    assert admin_client.patch(f"/api/permits/{pid}", json={"status": "issued"}).status_code == 200
+    assert admin_client.post(
+        f"/api/permits/{pid}/inspections",
+        json={"inspection_type": "Framing", "scheduled_date": "2026-12-20", "inspector": "Building Inspector"},
+    ).status_code == 201
+
+    # Assessor JSON, CSV (UTF-8 BOM), and PDF
+    a_json = admin_client.get("/api/permits/reports/assessor?status=issued")
+    assert a_json.status_code == 200, a_json.text
+    assert any(r["permit_number"] == pnum and r["parcel_id"] == "PID-REP-500" for r in a_json.json()["rows"])
+
+    a_csv = admin_client.get("/api/permits/reports/assessor.csv?status=issued")
+    assert a_csv.status_code == 200
+    assert a_csv.content.startswith(b"\xef\xbb\xbf")
+    assert b"Parcel ID (PID)" in a_csv.content
+
+    a_pdf = admin_client.get("/api/permits/reports/assessor.pdf?status=issued")
+    assert a_pdf.status_code == 200
+    assert a_pdf.content.startswith(b"%PDF-")
+
+    # Inspector JSON, CSV (UTF-8 BOM), and PDF
+    i_json = admin_client.get("/api/permits/reports/inspector?status=inspection_requested&inspector=Building")
+    assert i_json.status_code == 200, i_json.text
+    assert any(r["permit_number"] == pnum and "Framing" in r["pending_inspections"] for r in i_json.json()["rows"])
+
+    i_csv = admin_client.get("/api/permits/reports/inspector.csv?status=issued")
+    assert i_csv.status_code == 200
+    assert i_csv.content.startswith(b"\xef\xbb\xbf")
+    assert b"Open / Pending Inspections" in i_csv.content
+
+    i_pdf = admin_client.get("/api/permits/reports/inspector.pdf?status=issued")
+    assert i_pdf.status_code == 200
+    assert i_pdf.content.startswith(b"%PDF-")
+
+
 
