@@ -117,7 +117,9 @@ def _load_catalog(conn, active_only: bool) -> dict:
     where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
         sql.SQL(
-            "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template "
+            "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, "
+            "       required_fields, custom_fields, workflow_template, "
+            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
             "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()
@@ -140,6 +142,10 @@ def _load_catalog(conn, active_only: bool) -> dict:
             "required_fields": list(r[7]) if isinstance(r[7], list) else ["property_address"],
             "custom_fields": list(r[8]) if isinstance(r[8], list) else [],
             "workflow_template": _effective_workflow_template(r[9], r[5] or "construction"),
+            "pricing_mode": r[10] or "quote_required",
+            "base_fee_cents": r[11],
+            "state_surcharge_cents": int(r[12] or 0),
+            "auto_issue_on_payment": bool(r[13]),
         }
         for r in t_rows
     ]
@@ -319,7 +325,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
 
     fee_rows = conn.execute(
         "SELECT id, permit_id, entry_type, description, amount_cents, payment_method, "
-        "       reference_number, recorded_by, notes, created_at "
+        "       reference_number, recorded_by, notes, category, status, invoice_ref, paid_at, created_at "
         "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
         (ids,),
     ).fetchall()
@@ -335,7 +341,11 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "reference_number": fe[6] or "",
             "recorded_by": fe[7] or "",
             "notes": fe[8] or "",
-            "created_at": fe[9].isoformat() if fe[9] else None,
+            "category": fe[9] or "other",
+            "status": fe[10] or "unpaid",
+            "invoice_ref": fe[11] or "",
+            "paid_at": fe[12].isoformat() if fe[12] else None,
+            "created_at": fe[13].isoformat() if fe[13] else None,
         })
 
     watchers_by_permit: dict[int, list[dict]] = {}
@@ -365,8 +375,13 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
         ]
         f_entries = fees_by_permit.get(r[0], [])
         fees_assessed = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "fee")
-        waivers = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "waiver")
-        payments = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "payment")
+        waivers = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "waiver") + sum(
+            e["amount_cents"] for e in f_entries if e["entry_type"] == "fee" and e.get("status") == "waived"
+        )
+        payments = max(
+            sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "payment"),
+            sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "fee" and e.get("status") == "paid"),
+        )
         escrow_dep = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "escrow_deposit")
         escrow_ref = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "escrow_refund")
         fee_summary = {
@@ -883,20 +898,67 @@ def _send_permit_payment_request(
 
 def _sync_permit_fee_totals(conn, permit_id: int) -> None:
     rows = conn.execute(
-        "SELECT entry_type, amount_cents FROM permit_fee_entries WHERE permit_id = %s",
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
         (permit_id,),
     ).fetchall()
     if not rows:
         return
     fees = sum(r[1] for r in rows if r[0] == "fee")
-    waivers = sum(r[1] for r in rows if r[0] == "waiver")
-    payments = sum(r[1] for r in rows if r[0] == "payment")
+    waivers = sum(r[1] for r in rows if r[0] == "waiver") + sum(
+        r[1] for r in rows if r[0] == "fee" and r[2] == "waived"
+    )
+    payments = max(
+        sum(r[1] for r in rows if r[0] == "payment"),
+        sum(r[1] for r in rows if r[0] == "fee" and r[2] == "paid"),
+    )
     bal = fees - waivers - payments
     if fees > 0:
         pay_status = "paid" if (bal <= 0 and payments > 0) else ("waived" if (bal <= 0 and waivers > 0) else "unpaid")
+        if pay_status == "paid":
+            conn.execute(
+                "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
+                "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
+                (permit_id,),
+            )
         conn.execute(
             "UPDATE permits SET fee_amount = %s, payment_status = %s, updated_at = now() WHERE id = %s",
             (f"${fees / 100:,.2f}", pay_status, permit_id),
         )
+
+
+def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
+    row = conn.execute(
+        "SELECT p.status, p.payment_status, p.expires_at, pt.pricing_mode, pt.auto_issue_on_payment, pt.expiration_rule "
+        "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
+        "WHERE p.id = %s",
+        (permit_id,),
+    ).fetchone()
+    if not row:
+        return False
+    cur_status, pay_status, expires_at, pricing_mode, auto_issue, exp_rule = row
+    if (
+        pricing_mode == "fixed_instant"
+        and bool(auto_issue)
+        and pay_status == "paid"
+        and cur_status in ("submitted", "in_review", "approved")
+    ):
+        new_exp = expires_at
+        if not new_exp:
+            if exp_rule == "calendar_year":
+                new_exp = date(date.today().year, 12, 31)
+            elif exp_rule == "one_year":
+                new_exp = date.today() + timedelta(days=365)
+        conn.execute(
+            "UPDATE permits SET status = 'issued', issued_at = COALESCE(issued_at, now()), "
+            "expires_at = COALESCE(expires_at, %s), updated_at = now() WHERE id = %s",
+            (new_exp, permit_id),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Auto-Issued on Payment', %s, 'Fixed-fee permit automatically issued upon payment confirmation.')",
+            (permit_id, actor_username),
+        )
+        return True
+    return False
 
 

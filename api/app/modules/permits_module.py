@@ -30,7 +30,11 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     ),
     (
         "permit_types",
-        ["id", "name", "description", "kind", "expiration_rule", "required_fields", "custom_fields", "workflow_template", "sort_order", "is_active"],
+        [
+            "id", "name", "description", "kind", "expiration_rule", "required_fields",
+            "custom_fields", "workflow_template", "sort_order", "is_active",
+            "pricing_mode", "base_fee_cents", "state_surcharge_cents", "auto_issue_on_payment",
+        ],
         {"required_fields", "custom_fields", "workflow_template"},
         True,
     ),
@@ -127,7 +131,8 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         "permit_fee_entries",
         [
             "id", "permit_id", "entry_type", "description", "amount_cents",
-            "payment_method", "reference_number", "recorded_by", "notes", "created_at",
+            "payment_method", "reference_number", "recorded_by", "notes",
+            "category", "status", "invoice_ref", "paid_at", "created_at",
         ],
         set(),
         True,

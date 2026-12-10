@@ -194,10 +194,17 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
         ).fetchone()
         if row:
             conn.execute(
+                "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
+                "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
+                (item_id,),
+            )
+            conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
                 "VALUES (%s, 'Payment Received', 'stripe', %s)",
                 (item_id, f"Paid online via Stripe ({session_id})"),
             )
+            from ..permits.helpers import _maybe_auto_issue_permit
+            _maybe_auto_issue_permit(conn, item_id, "stripe")
             return True
     elif item_type == "reservation":
         row = conn.execute(
