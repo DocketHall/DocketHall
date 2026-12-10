@@ -630,6 +630,9 @@ def update_inspection(
             "VALUES (%s, 'Inspection Updated', %s, %s)",
             (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
         )
+        if row[1] == "passed":
+            from .helpers import _maybe_trigger_as_built_pending
+            _maybe_trigger_as_built_pending(conn, permit_id)
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     _notify_permit_staff(
         "permits_activity",
