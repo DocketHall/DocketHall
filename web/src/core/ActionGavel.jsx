@@ -17,32 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
-
-const CATEGORY_LABELS = {
-  permits: 'Permits',
-  agendas: 'Agendas',
-  complaints: '311 & Complaints',
-  calendar: 'Calendar',
-  records: 'Records / FOIA',
-  forms: 'Forms',
-  blog: 'Blog',
-  notices: 'Notices',
-  citations: 'Citations',
-};
-
-function formatRelativeTime(iso) {
-  if (!iso) return '';
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return '';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'just now';
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
-}
+import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
 
 function GavelIcon({ active }) {
   return (
@@ -97,10 +72,12 @@ export default function ActionGavel({ me, onNavigate }) {
     const onFocus = () => loadPending();
     window.addEventListener('focus', onFocus);
     window.addEventListener('dockethall:ai-action', onFocus);
+    window.addEventListener('dockethall:action-items-changed', onFocus);
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('dockethall:ai-action', onFocus);
+      window.removeEventListener('dockethall:action-items-changed', onFocus);
     };
   }, [me, loadPending]);
 
@@ -207,6 +184,14 @@ export default function ActionGavel({ me, onNavigate }) {
               Action Items ({count})
             </strong>
             <div className="actions" style={{ gap: '.3rem' }}>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => handleOpenRoute('#action-items')}
+                title="Open full Action Items page"
+              >
+                View All ↗
+              </button>
               <button
                 type="button"
                 className="btn sm"
