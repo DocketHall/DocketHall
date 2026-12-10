@@ -97,6 +97,25 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     } catch {}
   }, [initialTypeId, initialUseId, showToast]);
 
+  const [surveyNotice, setSurveyNotice] = useState(null);
+  useEffect(() => {
+    const addr = propertyAddress.trim();
+    const pid = parcelId.trim();
+    if (addr.length < 4 && !pid) {
+      setSurveyNotice(null);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      const qs = new URLSearchParams();
+      if (addr) qs.set('address', addr);
+      if (pid) qs.set('parcel_id', pid);
+      api(`/api/permits/surveys/lookup?${qs.toString()}`)
+        .then((res) => setSurveyNotice(res?.count > 0 ? res.latest : null))
+        .catch(() => setSurveyNotice(null));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [propertyAddress, parcelId]);
+
   const selectedType = useMemo(
     () => (catalog.types || []).find(t => String(t.id) === String(typeId)) || null,
     [catalog.types, typeId],
@@ -396,6 +415,23 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               <input id="perm-suite" required={isReq('suite_name')} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
             </div>
           </div>
+
+          {surveyNotice && (
+            <div
+              role="status"
+              style={{
+                background: '#eff6ff',
+                border: '1px solid #93c5fd',
+                color: '#1e3a8a',
+                borderRadius: 6,
+                padding: '.55rem .75rem',
+                fontSize: '.86rem',
+                marginBottom: '.75rem',
+              }}
+            >
+              City Hall has a {surveyNotice.year || 'recent'} {(surveyNotice.survey_type || 'property').replace('_', ' ')} survey on file for this property—check with staff before ordering a new one.
+            </div>
+          )}
 
           {(!isAnnualLicense || isReq('parcel_id') || isReq('owner_name') || isReq('estimated_value') || isReq('contractor_name') || isReq('contractor_license')) && (
             <>

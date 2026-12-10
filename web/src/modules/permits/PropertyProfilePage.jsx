@@ -130,6 +130,13 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [parcelId, setParcelId] = useState(initialParcel);
   const [address, setAddress] = useState(initialAddress);
   const [profile, setProfile] = useState(null);
+  const [showSurveyForm, setShowSurveyForm] = useState(false);
+  const [surveyType, setSurveyType] = useState('boundary');
+  const [surveyDate, setSurveyDate] = useState('');
+  const [surveyorName, setSurveyorName] = useState('');
+  const [surveyNotes, setSurveyNotes] = useState('');
+  const [surveyFile, setSurveyFile] = useState(null);
+  const [surveyBusy, setSurveyBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [editingParcel, setEditingParcel] = useState(null);
   const [savingParcel, setSavingParcel] = useState(false);
@@ -796,6 +803,109 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       <td>{formatDate(p.created_at)}</td>
                       <td>
                         <button type="button" className="btn sm" onClick={() => onNavigate(`#permits-review/${p.id}`)}>Open</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <div className="card" style={{ overflow: 'visible' }}>
+            <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
+              <h2 style={{ margin: 0 }}>Surveys on File ({(profile.surveys || []).length})</h2>
+              {profile.parcel?.id && (
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  onClick={() => setShowSurveyForm((v) => !v)}
+                >
+                  {showSurveyForm ? 'Cancel' : '+ Upload Historical Survey'}
+                </button>
+              )}
+            </div>
+            {showSurveyForm && profile.parcel?.id && (
+              <form
+                style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.85rem' }}
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!surveyFile) return;
+                  setSurveyBusy(true);
+                  try {
+                    const fd = new FormData();
+                    fd.append('file', surveyFile);
+                    fd.append('survey_type', surveyType);
+                    fd.append('survey_date', surveyDate);
+                    fd.append('surveyor_name', surveyorName.trim());
+                    fd.append('notes', surveyNotes.trim());
+                    await api(`/api/permits/parcels/${profile.parcel.id}/surveys`, { method: 'POST', body: fd });
+                    setShowSurveyForm(false);
+                    setSurveyDate('');
+                    setSurveyorName('');
+                    setSurveyNotes('');
+                    setSurveyFile(null);
+                    await loadProfile(profile.parcel.parcel_id, profile.parcel.address);
+                    showToast('Historical survey uploaded', 'ok');
+                  } catch (err) {
+                    showToast(err.message, 'error');
+                  } finally {
+                    setSurveyBusy(false);
+                  }
+                }}
+              >
+                <div className="row" style={{ marginBottom: '.5rem' }}>
+                  <div className="field" style={{ flex: 1, minWidth: 150 }}>
+                    <label>Survey Type</label>
+                    <select value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
+                      <option value="boundary">Boundary</option>
+                      <option value="topographic">Topographic</option>
+                      <option value="as_built">As-Built</option>
+                      <option value="wetland_shoreland">Wetland / Shoreland</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div className="field" style={{ flex: 1, minWidth: 140 }}>
+                    <label>Survey Date</label>
+                    <input type="date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} />
+                  </div>
+                  <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                    <label>Surveyor / Firm</label>
+                    <input placeholder="e.g. Northwoods Surveying" value={surveyorName} onChange={(e) => setSurveyorName(e.target.value)} />
+                  </div>
+                </div>
+                <div className="row" style={{ alignItems: 'flex-end' }}>
+                  <div className="field" style={{ flex: 2, minWidth: 180 }}>
+                    <label>Notes (optional)</label>
+                    <input placeholder="e.g. 2019 lot line & impervious calc" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
+                  </div>
+                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                    <label>Survey PDF / File *</label>
+                    <input type="file" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
+                  </div>
+                  <button type="submit" className="btn sm primary" disabled={surveyBusy || !surveyFile}>
+                    {surveyBusy ? 'Uploading…' : 'Save Survey'}
+                  </button>
+                </div>
+              </form>
+            )}
+            {!(profile.surveys || []).length ? (
+              <p className="muted">No surveys on file for this property yet.</p>
+            ) : (
+              <table>
+                <thead>
+                  <tr><th>Survey Date</th><th>Type</th><th>Surveyor</th><th>Source Permit #</th><th>Download</th></tr>
+                </thead>
+                <tbody>
+                  {profile.surveys.map((s) => (
+                    <tr key={s.id}>
+                      <td>{s.survey_date || formatDate(s.created_at) || '—'}</td>
+                      <td><span className="badge draft">{(s.survey_type || 'other').replace('_', ' ')}</span></td>
+                      <td>{s.surveyor_name || '—'}</td>
+                      <td>{s.permit_number || 'Historical Upload'}</td>
+                      <td>
+                        <a className="btn sm" href={`/api/permits/surveys/${s.id}/download`} target="_blank" rel="noreferrer">
+                          Download PDF
+                        </a>
                       </td>
                     </tr>
                   ))}

@@ -126,6 +126,17 @@ async def upload_permit_document(
         if not has_permission(user, "permits.manage"):
             _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
+        is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
+        if is_survey_doc:
+            prop_id = _find_or_create_parcel_for_permit(conn, permit)
+            if prop_id is not None:
+                s_type = "as_built" if is_as_built_doc else "boundary"
+                conn.execute(
+                    "INSERT INTO property_surveys "
+                    "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+                    "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
+                    (prop_id, permit_id, s_type, date.today(), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
+                )
         approver_emails: list[str] = []
         if is_as_built_doc and permit.get("requires_as_built"):
             conn.execute(
@@ -162,6 +173,162 @@ async def upload_permit_document(
         request=request,
     )
     return updated
+
+
+def _find_or_create_parcel_for_permit(conn, permit: dict) -> int | None:
+    pid_str = (permit.get("parcel_id") or "").strip()
+    addr_str = (permit.get("property_address") or "").strip()
+    if not pid_str and not addr_str:
+        return None
+    if pid_str:
+        row = conn.execute(
+            "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+            (pid_str,),
+        ).fetchone()
+        if row:
+            return row[0]
+    if addr_str:
+        row = conn.execute(
+            "SELECT id FROM permit_parcels WHERE LOWER(address) = LOWER(%s) ORDER BY id ASC LIMIT 1",
+            (addr_str,),
+        ).fetchone()
+        if row:
+            return row[0]
+    gen_pid = pid_str or f"ADDR-{permit['id']}"
+    row = conn.execute(
+        "INSERT INTO permit_parcels (parcel_id, address, owner_name) "
+        "VALUES (%s, %s, %s) ON CONFLICT (parcel_id) DO UPDATE SET address = EXCLUDED.address RETURNING id",
+        (gen_pid, addr_str, (permit.get("owner_name") or "").strip()),
+    ).fetchone()
+    return row[0] if row else None
+
+
+_VALID_SURVEY_TYPES = ("boundary", "topographic", "as_built", "wetland_shoreland", "other")
+
+
+@router.get("/surveys/lookup")
+def lookup_property_surveys(
+    parcel_id: str = "",
+    address: str = "",
+    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    pid = parcel_id.strip()
+    addr = address.strip()
+    if not pid and not addr:
+        return {"count": 0, "latest": None}
+    with pool.connection() as conn:
+        clauses = []
+        params: list = []
+        if pid:
+            clauses.append("LOWER(pp.parcel_id) = LOWER(%s)")
+            params.append(pid)
+        if addr:
+            clauses.append("LOWER(pp.address) = LOWER(%s)")
+            params.append(addr)
+        rows = conn.execute(
+            "SELECT ps.id, ps.survey_type, ps.survey_date, ps.surveyor_name, ps.filename, "
+            "       ps.created_at, p.permit_number "
+            "FROM property_surveys ps "
+            "JOIN permit_parcels pp ON pp.id = ps.property_id "
+            "LEFT JOIN permits p ON p.id = ps.permit_id "
+            f"WHERE ({' OR '.join(clauses)}) "
+            "ORDER BY COALESCE(ps.survey_date, ps.created_at::date) DESC, ps.id DESC",
+            params,
+        ).fetchall()
+    if not rows:
+        return {"count": 0, "latest": None}
+    top = rows[0]
+    yr = top[2].year if top[2] else (top[5].year if top[5] else None)
+    return {
+        "count": len(rows),
+        "latest": {
+            "id": top[0],
+            "survey_type": top[1],
+            "survey_date": top[2].isoformat() if top[2] else None,
+            "year": yr,
+            "surveyor_name": top[3] or "",
+            "filename": top[4] or "",
+            "permit_number": top[6] or "",
+        },
+    }
+
+
+@router.post("/parcels/{parcel_db_id}/surveys", status_code=201)
+async def upload_historical_survey(
+    parcel_db_id: int,
+    file: UploadFile = File(...),
+    survey_type: str = Form("boundary"),
+    survey_date: str = Form(""),
+    surveyor_name: str = Form(""),
+    notes: str = Form(""),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    stype = survey_type.strip().lower()
+    if stype not in _VALID_SURVEY_TYPES:
+        stype = "other"
+    parsed_date = None
+    if survey_date.strip():
+        try:
+            parsed_date = date.fromisoformat(survey_date.strip())
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Survey date must be YYYY-MM-DD")
+    raw = await file.read()
+    if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
+        raise HTTPException(status_code=400, detail="File is empty or exceeds max size")
+    orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
+    ctype = file.content_type or "application/pdf"
+    obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
+    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
+    with pool.connection() as conn:
+        exists = conn.execute("SELECT id FROM permit_parcels WHERE id = %s", (parcel_db_id,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Parcel not found")
+        row = conn.execute(
+            "INSERT INTO property_surveys "
+            "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+            "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
+            (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
+        ).fetchone()
+    return {
+        "id": row[0],
+        "property_id": row[1],
+        "permit_id": row[2],
+        "permit_number": "",
+        "survey_type": row[3],
+        "survey_date": row[4].isoformat() if row[4] else None,
+        "surveyor_name": row[5] or "",
+        "filename": row[6] or "",
+        "notes": row[7] or "",
+        "uploaded_by": row[8] or "",
+        "created_at": row[9].isoformat() if row[9] else None,
+    }
+
+
+@router.get("/surveys/{survey_id}/download")
+def download_property_survey(
+    survey_id: int,
+    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT filename, content_type, object_key FROM property_surveys WHERE id = %s",
+            (survey_id,),
+        ).fetchone()
+    if not row or not row[2]:
+        raise HTTPException(status_code=404, detail="Survey file not found")
+    resp = _storage().get_object(_bucket(), row[2])
+    try:
+        data = resp.read()
+    finally:
+        resp.close()
+        resp.release_conn()
+    safe_name = (row[0] or "survey.pdf").replace('"', "_")
+    return Response(
+        content=data,
+        media_type=row[1] or "application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{safe_name}"'},
+    )
 
 
 @router.get("/{permit_id}/documents/{doc_id}/download")

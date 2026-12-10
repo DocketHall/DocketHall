@@ -738,4 +738,69 @@ def test_as_built_requirement_and_signoff_workflow(admin_client, applicant_clien
     assert closed.json()["status"] == "closed"
 
 
+def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
+    cat = admin_client.get("/api/permits/catalog").json()
+    ptype_id = cat["types"][0]["id"]
+    puse_id = next(u["id"] for u in cat["uses"] if u["permit_type_id"] == ptype_id)
+
+    # Create a parcel and submit a permit at that address
+    parcel_res = admin_client.post(
+        "/api/permits/parcels",
+        json={"parcel_id": "PID-SURV-101", "address": "101 Survey Ln", "owner_name": "Survey Owner"},
+    )
+    assert parcel_res.status_code == 201, parcel_res.text
+    parcel_db_id = parcel_res.json()["id"]
+
+    sub = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": ptype_id,
+            "permit_use_id": puse_id,
+            "applicant_name": "Survey Owner",
+            "applicant_email": "surv@example.com",
+            "property_address": "101 Survey Ln",
+            "parcel_id": "PID-SURV-101",
+            "accepted_terms": True,
+        },
+    )
+    assert sub.status_code == 201, sub.text
+    pid = sub.json()["id"]
+
+    # Upload a Survey document on Permit #1 -> auto-indexed into property_surveys
+    up = applicant_client.post(
+        f"/api/permits/{pid}/documents",
+        data={"doc_category": "Land Survey / Photos", "title": "2026 Boundary Survey"},
+        files={"file": ("survey.pdf", b"%PDF-1.4\nsurvey", "application/pdf")},
+    )
+    assert up.status_code == 201, up.text
+
+    # Property profile lists the survey, and lookup endpoint finds it for Permit #2
+    prof = admin_client.get("/api/permits/parcels/profile?parcel_id=PID-SURV-101")
+    assert prof.status_code == 200, prof.text
+    surveys = prof.json()["surveys"]
+    assert len(surveys) == 1
+    assert surveys[0]["survey_type"] == "boundary"
+
+    # Download survey PDF
+    dl = applicant_client.get(f"/api/permits/surveys/{surveys[0]['id']}/download")
+    assert dl.status_code == 200
+    assert dl.content.startswith(b"%PDF-1.4")
+
+    # Lookup by address returns latest survey
+    lk = applicant_client.get("/api/permits/surveys/lookup?address=101+Survey+Ln")
+    assert lk.status_code == 200, lk.text
+    assert lk.json()["count"] == 1
+    assert lk.json()["latest"]["survey_type"] == "boundary"
+
+    # Upload a historical survey directly to the parcel
+    hist = admin_client.post(
+        f"/api/permits/parcels/{parcel_db_id}/surveys",
+        data={"survey_type": "topographic", "survey_date": "2019-06-15", "surveyor_name": "Legacy Surveyors", "notes": "19-lot topo"},
+        files={"file": ("topo_2019.pdf", b"%PDF-1.4\ntopo", "application/pdf")},
+    )
+    assert hist.status_code == 201, hist.text
+    assert hist.json()["survey_type"] == "topographic"
+    assert hist.json()["surveyor_name"] == "Legacy Surveyors"
+
+
 

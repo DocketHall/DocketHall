@@ -77,6 +77,16 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         True,
     ),
     (
+        "property_surveys",
+        [
+            "id", "property_id", "permit_id", "survey_type", "survey_date",
+            "surveyor_name", "filename", "content_type", "size_bytes",
+            "object_key", "notes", "uploaded_by", "created_at",
+        ],
+        set(),
+        True,
+    ),
+    (
         "permit_workflow_steps",
         [
             "id", "permit_id", "step_name", "department", "assigned_to",

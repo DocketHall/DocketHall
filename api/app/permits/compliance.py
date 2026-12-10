@@ -468,6 +468,32 @@ def get_property_profile(
             except Exception:
                 pass
 
+        surveys_list: list[dict] = []
+        if parcel_row:
+            s_rows = conn.execute(
+                "SELECT ps.id, ps.property_id, ps.permit_id, p.permit_number, ps.survey_type, "
+                "       ps.survey_date, ps.surveyor_name, ps.filename, ps.notes, ps.uploaded_by, ps.created_at "
+                "FROM property_surveys ps "
+                "LEFT JOIN permits p ON p.id = ps.permit_id "
+                "WHERE ps.property_id = %s "
+                "ORDER BY COALESCE(ps.survey_date, ps.created_at::date) DESC, ps.id DESC",
+                (parcel_row[0],),
+            ).fetchall()
+            for sr in s_rows:
+                surveys_list.append({
+                    "id": sr[0],
+                    "property_id": sr[1],
+                    "permit_id": sr[2],
+                    "permit_number": sr[3] or "",
+                    "survey_type": sr[4] or "other",
+                    "survey_date": sr[5].isoformat() if sr[5] else None,
+                    "surveyor_name": sr[6] or "",
+                    "filename": sr[7] or "",
+                    "notes": sr[8] or "",
+                    "uploaded_by": sr[9] or "",
+                    "created_at": sr[10].isoformat() if sr[10] else None,
+                })
+
     return {
         "parcel": (
             {
@@ -516,6 +542,7 @@ def get_property_profile(
             }
             for r in permits_rows
         ],
+        "surveys": surveys_list,
         "inspections": [
             {
                 "id": r[0],

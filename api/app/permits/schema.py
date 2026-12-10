@@ -220,6 +220,22 @@ CREATE TABLE IF NOT EXISTS permit_parcels (
 ALTER TABLE permit_parcels ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
 ALTER TABLE permit_parcels ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
 ALTER TABLE permit_parcels ADD COLUMN IF NOT EXISTS zoning_district TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS property_surveys (
+    id            BIGSERIAL PRIMARY KEY,
+    property_id   BIGINT NOT NULL REFERENCES permit_parcels(id) ON DELETE CASCADE,
+    permit_id     BIGINT REFERENCES permits(id) ON DELETE SET NULL,
+    survey_type   TEXT NOT NULL DEFAULT 'other',
+    survey_date   DATE,
+    surveyor_name TEXT NOT NULL DEFAULT '',
+    filename      TEXT NOT NULL DEFAULT '',
+    content_type  TEXT NOT NULL DEFAULT 'application/octet-stream',
+    size_bytes    BIGINT NOT NULL DEFAULT 0,
+    object_key    TEXT NOT NULL DEFAULT '',
+    notes         TEXT NOT NULL DEFAULT '',
+    uploaded_by   TEXT NOT NULL DEFAULT '',
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS property_surveys_prop_idx ON property_surveys(property_id, id DESC);
 CREATE TABLE IF NOT EXISTS permit_workflow_steps (
     id           BIGSERIAL PRIMARY KEY,
     permit_id    BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
