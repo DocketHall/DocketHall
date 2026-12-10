@@ -76,7 +76,7 @@ services:
       S3_SECURE: "false"
       S3_BUCKET: records
       CIVICDESK_UPGRADE_DIR: /upgrade
-      CIVICDESK_GITHUB_REPO: "${CIVICDESK_GITHUB_REPO:-ryanhankins/DocketHall}"
+      CIVICDESK_GITHUB_REPO: "${CIVICDESK_GITHUB_REPO:-DocketHall/DocketHall}"
     secrets:
       - postgres_password
     volumes:
