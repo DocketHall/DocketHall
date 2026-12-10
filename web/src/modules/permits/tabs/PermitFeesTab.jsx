@@ -20,12 +20,26 @@ import { api, formatDate } from '../../../core/api.js';
 import TermTip from '../../../core/TermTip.jsx';
 import { useToast } from '../../../core/toast.jsx';
 
+const FEE_CATEGORY_LABELS = {
+  base_permit: 'Base Permit',
+  state_surcharge: 'State Surcharge',
+  admin: 'Admin',
+  planner: 'Planner',
+  engineer: 'Engineer',
+  consultant: 'Consultant',
+  other: 'Other',
+};
+
 export default function PermitFeesTab({ permit, isManager, onUpdated }) {
   const [feeType, setFeeType] = useState('fee');
+  const [feeCategory, setFeeCategory] = useState('consultant');
   const [feeDesc, setFeeDesc] = useState('');
   const [feeAmt, setFeeAmt] = useState('');
   const [feeMethod, setFeeMethod] = useState('');
   const [feeRef, setFeeRef] = useState('');
+  const [editingEntryId, setEditingEntryId] = useState(null);
+  const [editAmt, setEditAmt] = useState('');
+  const [editDesc, setEditDesc] = useState('');
   const [calcVal, setCalcVal] = useState('');
   const [calcSqft, setCalcSqft] = useState('');
   const [calcPlanPct, setCalcPlanPct] = useState('65');
@@ -123,6 +137,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                   method: 'POST',
                   body: JSON.stringify({
                     entry_type: feeType,
+                    category: feeType === 'fee' ? feeCategory : 'other',
                     description: feeDesc.trim(),
                     amount_dollars: amt,
                     payment_method: feeMethod.trim(),
@@ -152,9 +167,19 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 <option value="waiver">Fee Waiver / Credit</option>
               </select>
             </div>
+            {feeType === 'fee' && (
+              <div className="field" style={{ minWidth: 145 }}>
+                <label>Category</label>
+                <select value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
+                  {Object.entries(FEE_CATEGORY_LABELS).map(([k, lbl]) => (
+                    <option key={k} value={k}>{lbl}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="field" style={{ flex: 2, minWidth: 180 }}>
               <label>Description</label>
-              <input required placeholder="e.g. Application Fee, Escrow Deposit, Check Payment" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
+              <input required placeholder="e.g. Application Fee, Engineering Review, Check Payment" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
             </div>
             <div className="field" style={{ width: 110 }}>
               <label>Amount ($)</label>
@@ -168,7 +193,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               <label>Ref / Check #</label>
               <input placeholder="Ref #" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
             </div>
-            <button type="submit" className="btn sm primary" disabled={busy}>+ Add Entry</button>
+            <button type="submit" className="btn sm primary" disabled={busy}>+ Add Fee / Entry</button>
           </form>
         </>
       )}
@@ -180,8 +205,9 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
           <thead>
             <tr>
               <th>Date</th>
-              <th>Type</th>
+              <th>Type / Category</th>
               <th>Description</th>
+              <th>Status</th>
               <th>Method / Ref</th>
               <th style={{ textAlign: 'right' }}>Amount</th>
               {isManager && <th>Actions</th>}
@@ -191,19 +217,105 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             {entries.map((fe) => (
               <tr key={fe.id}>
                 <td>{formatDate(fe.created_at)}</td>
-                <td><span className="badge draft">{fe.entry_type.replace('_', ' ')}</span></td>
-                <td>{fe.description}</td>
+                <td>
+                  <span className="badge draft">{fe.entry_type.replace('_', ' ')}</span>
+                  {fe.entry_type === 'fee' && fe.category && (
+                    <span className="badge" style={{ marginLeft: 4 }}>
+                      {FEE_CATEGORY_LABELS[fe.category] || fe.category}
+                    </span>
+                  )}
+                </td>
+                <td>
+                  {editingEntryId === fe.id ? (
+                    <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
+                      <input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
+                      <input type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
+                      <button
+                        type="button"
+                        className="btn sm primary"
+                        disabled={busy}
+                        onClick={async () => {
+                          const parsed = parseFloat(editAmt);
+                          if (!editDesc.trim() || Number.isNaN(parsed) || parsed <= 0) return;
+                          setBusy(true);
+                          try {
+                            const updated = await api(`/api/permits/${permit.id}/fees/${fe.id}`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ description: editDesc.trim(), amount_dollars: parsed }),
+                            });
+                            setEditingEntryId(null);
+                            onUpdated(updated);
+                            showToast('Fee item updated', 'ok');
+                          } catch (err) {
+                            showToast(err.message, 'error');
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        Save
+                      </button>
+                      <button type="button" className="btn sm" onClick={() => setEditingEntryId(null)}>Cancel</button>
+                    </div>
+                  ) : (
+                    fe.description
+                  )}
+                </td>
+                <td>
+                  {fe.entry_type === 'fee' ? (
+                    <span className={`badge ${fe.status === 'paid' ? 'ok' : (fe.status === 'waived' ? 'draft' : 'warn')}`}>
+                      {fe.status || 'unpaid'}
+                    </span>
+                  ) : '—'}
+                </td>
                 <td className="muted">{[fe.payment_method, fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
                 <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmt(fe.amount_cents)}</td>
                 {isManager && (
                   <td>
-                    <button
-                      type="button"
-                      className="btn sm danger"
-                      onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }))}
-                    >
-                      Remove
-                    </button>
+                    <div className="actions" style={{ gap: '.3rem' }}>
+                      {fe.entry_type === 'fee' && fe.status === 'unpaid' && editingEntryId !== fe.id && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={() => {
+                              setEditingEntryId(fe.id);
+                              setEditDesc(fe.description);
+                              setEditAmt((fe.amount_cents / 100).toFixed(2));
+                            }}
+                          >
+                            Adjust
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              try {
+                                const updated = await api(`/api/permits/${permit.id}/fees/${fe.id}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ status: 'waived' }),
+                                });
+                                onUpdated(updated);
+                                showToast('Fee item waived', 'ok');
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            Waive
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="btn sm danger"
+                        onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }))}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </td>
                 )}
               </tr>
