@@ -563,4 +563,99 @@ def test_contractor_registration_coi_upload_link_and_download(admin_client, appl
     assert rm.json()["coi_on_file"] is False
 
 
+def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, applicant_client):
+    # Create a fixed_instant permit type with base fee ($150) + MN surcharge ($1) + auto-issue
+    pt_res = admin_client.post(
+        "/api/permits/admin/types",
+        json={
+            "name": "Mechanical Instant Test",
+            "pricing_mode": "fixed_instant",
+            "base_fee_cents": 15000,
+            "state_surcharge_cents": 100,
+            "auto_issue_on_payment": True,
+        },
+    )
+    assert pt_res.status_code == 201, pt_res.text
+    pt = pt_res.json()
+    assert pt["pricing_mode"] == "fixed_instant"
+    assert pt["base_fee_cents"] == 15000
+    assert pt["state_surcharge_cents"] == 100
+    assert pt["auto_issue_on_payment"] is True
+
+    pu_res = admin_client.post(
+        "/api/permits/admin/uses",
+        json={"permit_type_id": pt["id"], "name": "Furnace Replacement", "fee_amount": "$151.00"},
+    )
+    assert pu_res.status_code == 201, pu_res.text
+    puse_id = pu_res.json()["id"]
+
+    # 1. Applicant submits permit -> base_permit + state_surcharge are automatically seeded
+    sub = applicant_client.post(
+        "/api/permits",
+        json={
+            "permit_type_id": pt["id"],
+            "permit_use_id": puse_id,
+            "applicant_name": "Alex Homeowner",
+            "applicant_email": "alex@example.com",
+            "property_address": "456 Birch Ave",
+            "accepted_terms": True,
+        },
+    )
+    assert sub.status_code == 201, sub.text
+    p = sub.json()
+    pid = p["id"]
+    assert p["status"] == "submitted"
+    assert p["fee_summary"]["fees_assessed_cents"] == 15100
+    assert p["fee_summary"]["balance_due_cents"] == 15100
+    cats = {e["category"] for e in p["fee_entries"]}
+    assert {"base_permit", "state_surcharge"}.issubset(cats)
+
+    # 2. Recording full payment auto-issues the fixed_instant permit immediately
+    pay = admin_client.post(
+        f"/api/permits/{pid}/fees",
+        json={
+            "entry_type": "payment",
+            "description": "Online / Counter Payment",
+            "amount_dollars": 151.00,
+            "payment_method": "Card",
+        },
+    )
+    assert pay.status_code == 201, pay.text
+    assert pay.json()["status"] == "issued"
+    assert pay.json()["fee_summary"]["balance_due_cents"] == 0
+
+    # 3. Clerk adds a consultant fee -> balance due becomes $50.00; closing without override is blocked
+    cons = admin_client.post(
+        f"/api/permits/{pid}/fees",
+        json={
+            "entry_type": "fee",
+            "category": "consultant",
+            "description": "Engineering Plan Review",
+            "amount_dollars": 50.00,
+        },
+    )
+    assert cons.status_code == 201, cons.text
+    assert cons.json()["fee_summary"]["balance_due_cents"] == 5000
+    cons_id = next(e["id"] for e in cons.json()["fee_entries"] if e["category"] == "consultant")
+
+    blocked_close = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
+    assert blocked_close.status_code == 400
+    assert "Balance due" in blocked_close.json()["detail"]
+
+    # Adjust consultant fee amount via PATCH, then close with override_unpaid_balance=True
+    adj = admin_client.patch(
+        f"/api/permits/{pid}/fees/{cons_id}",
+        json={"amount_dollars": 75.00, "description": "Revised Engineering Review"},
+    )
+    assert adj.status_code == 200, adj.text
+    assert adj.json()["fee_summary"]["balance_due_cents"] == 7500
+
+    ok_close = admin_client.patch(
+        f"/api/permits/{pid}",
+        json={"status": "closed", "override_unpaid_balance": True},
+    )
+    assert ok_close.status_code == 200, ok_close.text
+    assert ok_close.json()["status"] == "closed"
+
+
 

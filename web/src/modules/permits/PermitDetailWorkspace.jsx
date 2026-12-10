@@ -71,6 +71,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
   const [sendMsg, setSendMsg] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
   const [overrideChecks, setOverrideChecks] = useState(false);
+  const [overrideUnpaidBalance, setOverrideUnpaidBalance] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [aiState, setAiState] = useState({ enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } });
@@ -122,6 +123,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     setExpiresAt(permit.expires_at || '');
     setNotes(permit.review_notes || '');
     setOverrideChecks(false);
+    setOverrideUnpaidBalance(false);
     setWatcherIds((permit.watchers || []).map((w) => w.user_id));
     if (isManager) {
       api('/api/permits/staff-users')
@@ -318,6 +320,30 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           )}
         </div>
       </div>
+
+      {(() => {
+        const fs = permit.fee_summary || {};
+        const assessed = Number(fs.fees_assessed_cents || 0);
+        const paid = Number(fs.payments_cents || 0) + Number(fs.waivers_cents || 0);
+        const balance = Number(fs.balance_due_cents || 0);
+        const fmtUsd = (c) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
+            <div style={{ padding: '.4rem .7rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc', fontSize: '.84rem' }}>
+              <span className="muted">Total Assessed: </span>
+              <strong>{assessed > 0 ? fmtUsd(assessed) : (permit.fee_amount || '$0.00')}</strong>
+            </div>
+            <div style={{ padding: '.4rem .7rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc', fontSize: '.84rem' }}>
+              <span className="muted">Total Paid: </span>
+              <strong>{fmtUsd(paid)}</strong>
+            </div>
+            <div style={{ padding: '.4rem .7rem', border: `1px solid ${balance > 0 ? '#f59e0b' : '#86efac'}`, borderRadius: 6, background: balance > 0 ? '#fffbeb' : '#f0fdf4', fontSize: '.84rem' }}>
+              <span className="muted">Balance Due: </span>
+              <strong style={{ color: balance > 0 ? '#92400e' : '#166534' }}>{fmtUsd(balance)}</strong>
+            </div>
+          </div>
+        );
+      })()}
 
       {isManager && sendReviewOpen && (
         <form
@@ -732,6 +758,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                           review_notes: notes.trim(),
                           override_compliance: overrideChecks,
                           override_gates: overrideChecks,
+                          override_unpaid_balance: overrideUnpaidBalance,
                         }),
                       });
                       showToast(`Updated ${permit.permit_number}`, 'ok');
@@ -830,7 +857,45 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       </label>
                     </div>
                   )}
-                  <button type="submit" className="btn primary" disabled={busy || (issuanceIssues.length > 0 && !overrideChecks)}>Save Review</button>
+                  {status === 'closed' && Number((permit.fee_summary || {}).balance_due_cents || 0) > 0 && (
+                    <div
+                      role="alert"
+                      style={{
+                        background: '#fffbeb',
+                        border: '1px solid #f59e0b',
+                        color: '#92400e',
+                        borderRadius: '6px',
+                        padding: '.55rem .75rem',
+                        fontSize: '.84rem',
+                        marginBottom: '.65rem',
+                      }}
+                    >
+                      <strong>Unpaid Balance Warning:</strong>{' '}
+                      Balance due of ${(Number((permit.fee_summary || {}).balance_due_cents || 0) / 100).toFixed(2)} remains unpaid.
+                      <div style={{ marginTop: '.35rem' }}>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontWeight: 600 }}>
+                          <input
+                            type="checkbox"
+                            style={{ width: 'auto' }}
+                            checked={overrideUnpaidBalance}
+                            onChange={(e) => setOverrideUnpaidBalance(e.target.checked)}
+                          />
+                          <span>Override unpaid balance and close permit anyway</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    className="btn primary"
+                    disabled={
+                      busy
+                      || (issuanceIssues.length > 0 && !overrideChecks)
+                      || (status === 'closed' && Number((permit.fee_summary || {}).balance_due_cents || 0) > 0 && !overrideUnpaidBalance)
+                    }
+                  >
+                    Save Review
+                  </button>
                 </form>
                 <details open={watcherIds.length > 0} style={{ marginTop: '.9rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
                   <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem', marginBottom: '.25rem' }}>

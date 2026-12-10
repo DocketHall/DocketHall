@@ -418,6 +418,10 @@ class PermitTypeIn(BaseModel):
     required_fields: list[str] = ["property_address"]
     custom_fields: list[dict[str, Any]] = []
     workflow_template: list[dict[str, Any]] = []
+    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] = "quote_required"
+    base_fee_cents: int | None = None
+    state_surcharge_cents: int = 0
+    auto_issue_on_payment: bool = False
 
 
 class PermitTypePatch(BaseModel):
@@ -430,6 +434,10 @@ class PermitTypePatch(BaseModel):
     required_fields: list[str] | None = None
     custom_fields: list[dict[str, Any]] | None = None
     workflow_template: list[dict[str, Any]] | None = None
+    pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] | None = None
+    base_fee_cents: int | None = None
+    state_surcharge_cents: int | None = None
+    auto_issue_on_payment: bool | None = None
 
 
 class PermitUseIn(BaseModel):
@@ -512,6 +520,7 @@ class PermitPatchIn(BaseModel):
     planning_data: dict[str, Any] | None = None
     override_compliance: bool = False
     override_gates: bool = False
+    override_unpaid_balance: bool = False
 
 
 CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired")
@@ -672,15 +681,29 @@ class PermitMessageIn(BaseModel):
 
 
 FEE_ENTRY_TYPES = ("fee", "payment", "waiver", "escrow_deposit", "escrow_refund")
+FEE_CATEGORIES = ("base_permit", "state_surcharge", "admin", "planner", "engineer", "consultant", "other")
+FEE_ITEM_STATUSES = ("unpaid", "paid", "waived")
 
 
 class FeeEntryIn(BaseModel):
     entry_type: str = "fee"
+    category: str = "other"
     description: str
     amount_dollars: float
+    status: str = "unpaid"
+    invoice_ref: str = ""
     payment_method: str = ""
     reference_number: str = ""
     notes: str = ""
+
+
+class FeeEntryPatch(BaseModel):
+    description: str | None = None
+    amount_dollars: float | None = None
+    category: str | None = None
+    status: str | None = None
+    invoice_ref: str | None = None
+    notes: str | None = None
 
 
 COMPLIANCE_PROGRAM_STATUSES = ("active", "non_compliant", "suspended", "inactive")

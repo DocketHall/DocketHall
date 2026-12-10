@@ -376,6 +376,14 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
   const [catKind, setCatKind] = useState(permitType.kind || 'construction');
   const [catExp, setCatExp] = useState(permitType.expiration_rule || 'none');
   const [catReqFields, setCatReqFields] = useState(Array.isArray(permitType.required_fields) ? permitType.required_fields : []);
+  const [catPricingMode, setCatPricingMode] = useState(permitType.pricing_mode || 'quote_required');
+  const [catBaseFee, setCatBaseFee] = useState(
+    permitType.base_fee_cents != null ? (Number(permitType.base_fee_cents) / 100).toFixed(2) : '',
+  );
+  const [catSurcharge, setCatSurcharge] = useState(
+    permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
+  );
+  const [catAutoIssue, setCatAutoIssue] = useState(Boolean(permitType.auto_issue_on_payment));
 
   const [editingUseId, setEditingUseId] = useState(null);
   const [useDraft, setUseDraft] = useState(null);
@@ -399,6 +407,14 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
     setCatKind(permitType.kind || 'construction');
     setCatExp(permitType.expiration_rule || 'none');
     setCatReqFields(Array.isArray(permitType.required_fields) ? permitType.required_fields : []);
+    setCatPricingMode(permitType.pricing_mode || 'quote_required');
+    setCatBaseFee(
+      permitType.base_fee_cents != null ? (Number(permitType.base_fee_cents) / 100).toFixed(2) : '',
+    );
+    setCatSurcharge(
+      permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
+    );
+    setCatAutoIssue(Boolean(permitType.auto_issue_on_payment));
     setExpanded(true);
     setEditingCat(true);
   };
@@ -407,6 +423,8 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
     e.preventDefault();
     if (!catName.trim()) return;
     try {
+      const parsedBase = catBaseFee.trim() === '' ? null : Math.max(0, Math.round(parseFloat(catBaseFee) * 100));
+      const parsedSurcharge = catSurcharge.trim() === '' ? 0 : Math.max(0, Math.round(parseFloat(catSurcharge) * 100));
       await api(`/api/permits/admin/types/${permitType.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -415,6 +433,10 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           kind: catKind,
           expiration_rule: catExp,
           required_fields: catReqFields,
+          pricing_mode: catPricingMode,
+          base_fee_cents: Number.isNaN(parsedBase) ? null : parsedBase,
+          state_surcharge_cents: Number.isNaN(parsedSurcharge) ? 0 : parsedSurcharge,
+          auto_issue_on_payment: catAutoIssue,
         }),
       });
       setEditingCat(false);
@@ -448,6 +470,12 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           {permitType.expiration_rule && permitType.expiration_rule !== 'none' && (
             <span className="badge" style={{ marginLeft: '.35rem' }}>
               {permitType.expiration_rule === 'calendar_year' ? 'Expires Dec 31' : 'Expires +365d'}
+            </span>
+          )}
+          {permitType.pricing_mode && permitType.pricing_mode !== 'quote_required' && (
+            <span className="badge" style={{ marginLeft: '.35rem', background: '#ecfdf5', color: '#065f46' }}>
+              {permitType.pricing_mode === 'fixed_instant' ? 'Fixed Instant' : 'Base + Review'}
+              {permitType.base_fee_cents != null ? ` ($${(permitType.base_fee_cents / 100).toFixed(2)})` : ''}
             </span>
           )}
           <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.82rem' }}>
@@ -506,6 +534,28 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           <div className="field" style={{ marginBottom: '.55rem' }}>
             <label>Description (optional)</label>
             <input value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
+          </div>
+          <div className="row" style={{ marginBottom: '.55rem', alignItems: 'flex-end' }}>
+            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <label>Pricing Mode</label>
+              <select value={catPricingMode} onChange={(e) => setCatPricingMode(e.target.value)}>
+                <option value="quote_required">Quote Required ($0 at submission)</option>
+                <option value="fixed_instant">Fixed Instant (seeded upfront)</option>
+                <option value="base_plus_review">Base + Review (base upfront, extras later)</option>
+              </select>
+            </div>
+            <div className="field" style={{ width: 140 }}>
+              <label>Base Fee ($)</label>
+              <input type="number" step="0.01" min="0" placeholder="150.00" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
+            </div>
+            <div className="field" style={{ width: 150 }}>
+              <label>State Surcharge ($)</label>
+              <input type="number" step="0.01" min="0" placeholder="1.00" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.84rem', paddingBottom: '.35rem' }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
+              <span>Auto-issue on payment</span>
+            </label>
           </div>
           <div className="field" style={{ marginBottom: '.55rem' }}>
             <label>Required Standard Fields</label>

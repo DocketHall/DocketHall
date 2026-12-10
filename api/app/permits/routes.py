@@ -58,6 +58,8 @@ from .helpers import (
     _check_permit_access,
     _effective_workflow_template,
     _get_permit_or_404,
+    _maybe_auto_issue_permit,
+    _sync_permit_fee_totals,
     _hydrate_permits,
     _load_catalog,
     _load_settings,
@@ -167,7 +169,9 @@ def create_permit(
 
     with pool.connection() as conn, conn.transaction():
         t_row = conn.execute(
-            "SELECT id, name, kind, required_fields, custom_fields, workflow_template FROM permit_types WHERE id = %s AND is_active = TRUE",
+            "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
+            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
+            "FROM permit_types WHERE id = %s AND is_active = TRUE",
             (body.permit_type_id,),
         ).fetchone()
         if not t_row:
@@ -261,6 +265,24 @@ def create_permit(
             (final_num, permit_id),
         )
         _seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
+        pricing_mode = t_row[6] or "quote_required"
+        base_fee_cents = t_row[7]
+        surcharge_cents = int(t_row[8] or 0)
+        if pricing_mode in ("fixed_instant", "base_plus_review") and base_fee_cents and base_fee_cents > 0:
+            conn.execute(
+                "INSERT INTO permit_fee_entries "
+                "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
+                "VALUES (%s, 'fee', 'base_permit', %s, %s, 'unpaid', %s)",
+                (permit_id, f"{t_row[1]} Base Fee", int(base_fee_cents), user["username"]),
+            )
+            if surcharge_cents > 0:
+                conn.execute(
+                    "INSERT INTO permit_fee_entries "
+                    "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
+                    "VALUES (%s, 'fee', 'state_surcharge', 'State Building Permit Surcharge', %s, 'unpaid', %s)",
+                    (permit_id, surcharge_cents, user["username"]),
+                )
+            _sync_permit_fee_totals(conn, permit_id)
         if body.prerequisite_permit_id is not None and body.prerequisite_permit_id != permit_id:
             conn.execute(
                 "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) "
@@ -412,6 +434,13 @@ def update_permit(
             next_cid = cur.get("contractor_id")
             next_cname = cur.get("contractor_name") or ""
             next_clicense = cur.get("contractor_license") or ""
+        if next_status == "closed":
+            bal_cents = int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0)
+            if bal_cents > 0 and not body.override_unpaid_balance:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
+                )
         if next_status == "issued" and cur.get("unmet_prerequisites") and not body.override_gates:
             prereq_list = ", ".join(p["permit_number"] for p in cur["unmet_prerequisites"])
             raise HTTPException(
@@ -542,6 +571,13 @@ def update_permit(
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")
+        if next_status == "closed" and body.override_unpaid_balance and int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0) > 0:
+            changes.append("Closed with Unpaid Balance Override")
+            email_changes.append("Closed with unpaid balance override")
+        if body.payment_status == "paid":
+            if _maybe_auto_issue_permit(conn, permit_id, user["username"]):
+                changes.append("Auto-Issued on Payment")
+                email_changes.append("Status: Auto-Issued upon payment confirmation")
         if changes or notes_changed:
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
@@ -707,10 +743,27 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
     wf_steps = _clean_workflow_template(body.workflow_template) or []
     with pool.connection() as conn:
         row = conn.execute(
-            "INSERT INTO permit_types (name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb) "
-            "RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template",
-            (name, body.description.strip(), body.sort_order, body.is_active, body.kind, body.expiration_rule, json.dumps(req_fields), json.dumps(c_fields), json.dumps(wf_steps)),
+            "INSERT INTO permit_types "
+            "(name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
+            " pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s, %s, %s) "
+            "RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
+            "          pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment",
+            (
+                name,
+                body.description.strip(),
+                body.sort_order,
+                body.is_active,
+                body.kind,
+                body.expiration_rule,
+                json.dumps(req_fields),
+                json.dumps(c_fields),
+                json.dumps(wf_steps),
+                body.pricing_mode,
+                body.base_fee_cents,
+                max(0, int(body.state_surcharge_cents or 0)),
+                bool(body.auto_issue_on_payment),
+            ),
         ).fetchone()
     return {
         "id": row[0],
@@ -723,6 +776,10 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
         "required_fields": list(row[7]) if isinstance(row[7], list) else [],
         "custom_fields": list(row[8]) if isinstance(row[8], list) else [],
         "workflow_template": _effective_workflow_template(row[9], row[5] or "construction"),
+        "pricing_mode": row[10] or "quote_required",
+        "base_fee_cents": row[11],
+        "state_surcharge_cents": int(row[12] or 0),
+        "auto_issue_on_payment": bool(row[13]),
     }
 
 
@@ -731,6 +788,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
     clean_req = _clean_required_fields(body.required_fields)
     clean_custom = _clean_custom_fields(body.custom_fields)
     clean_wf = _clean_workflow_template(body.workflow_template)
+    base_fee_set = "base_fee_cents" in body.model_fields_set
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE permit_types SET "
@@ -742,8 +800,13 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
             "expiration_rule = COALESCE(%s, expiration_rule), "
             "required_fields = COALESCE(%s::jsonb, required_fields), "
             "custom_fields = COALESCE(%s::jsonb, custom_fields), "
-            "workflow_template = COALESCE(%s::jsonb, workflow_template) "
-            "WHERE id = %s RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template",
+            "workflow_template = COALESCE(%s::jsonb, workflow_template), "
+            "pricing_mode = COALESCE(%s, pricing_mode), "
+            "base_fee_cents = CASE WHEN %s THEN %s ELSE base_fee_cents END, "
+            "state_surcharge_cents = COALESCE(%s, state_surcharge_cents), "
+            "auto_issue_on_payment = COALESCE(%s, auto_issue_on_payment) "
+            "WHERE id = %s RETURNING id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
+            "                        pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment",
             (
                 body.name.strip() if body.name is not None else None,
                 body.description.strip() if body.description is not None else None,
@@ -754,6 +817,11 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
                 json.dumps(clean_req) if clean_req is not None else None,
                 json.dumps(clean_custom) if clean_custom is not None else None,
                 json.dumps(clean_wf) if clean_wf is not None else None,
+                body.pricing_mode,
+                base_fee_set,
+                body.base_fee_cents,
+                max(0, int(body.state_surcharge_cents)) if body.state_surcharge_cents is not None else None,
+                body.auto_issue_on_payment,
                 type_id,
             ),
         ).fetchone()
@@ -770,6 +838,10 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
         "required_fields": list(row[7]) if isinstance(row[7], list) else [],
         "custom_fields": list(row[8]) if isinstance(row[8], list) else [],
         "workflow_template": _effective_workflow_template(row[9], row[5] or "construction"),
+        "pricing_mode": row[10] or "quote_required",
+        "base_fee_cents": row[11],
+        "state_surcharge_cents": int(row[12] or 0),
+        "auto_issue_on_payment": bool(row[13]),
     }
 
 

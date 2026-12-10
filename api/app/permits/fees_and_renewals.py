@@ -44,6 +44,7 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _build_payment_context,
     _get_permit_or_404,
+    _maybe_auto_issue_permit,
     _notify_permit_staff,
     _resolve_applicant_email,
     _send_permit_payment_request,
@@ -62,6 +63,12 @@ def add_fee_entry(
     etype = body.entry_type.strip().lower()
     if etype not in FEE_ENTRY_TYPES:
         raise HTTPException(status_code=400, detail="Invalid fee entry type")
+    cat = (body.category or "other").strip().lower()
+    if cat not in FEE_CATEGORIES:
+        raise HTTPException(status_code=400, detail="Invalid fee category")
+    item_status = (body.status or ("paid" if etype == "payment" else ("waived" if etype == "waiver" else "unpaid"))).strip().lower()
+    if item_status not in FEE_ITEM_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid fee item status")
     desc = body.description.strip()
     if not desc:
         raise HTTPException(status_code=400, detail="Description is required")
@@ -72,20 +79,27 @@ def add_fee_entry(
         _get_permit_or_404(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, notes) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
+            " payment_method, reference_number, recorded_by, notes, paid_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
             (
                 permit_id,
                 etype,
+                cat,
                 desc,
                 cents,
+                item_status,
+                body.invoice_ref.strip(),
                 body.payment_method.strip(),
                 body.reference_number.strip(),
                 user["username"],
                 body.notes.strip(),
+                item_status,
             ),
         )
         _sync_permit_fee_totals(conn, permit_id)
+        if etype in ("payment", "waiver") or item_status == "paid":
+            _maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, %s, %s, %s)",
@@ -115,6 +129,69 @@ def add_fee_entry(
             request=request,
             balance_due_text=f"${bal_cents / 100:,.2f}",
         )
+    return updated
+
+
+@router.patch("/{permit_id}/fees/{entry_id}")
+def update_fee_entry(
+    permit_id: int,
+    entry_id: int,
+    body: FeeEntryPatch,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    new_cat = body.category.strip().lower() if body.category is not None else None
+    if new_cat is not None and new_cat not in FEE_CATEGORIES:
+        raise HTTPException(status_code=400, detail="Invalid fee category")
+    new_status = body.status.strip().lower() if body.status is not None else None
+    if new_status is not None and new_status not in FEE_ITEM_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid fee item status")
+    new_cents = int(round(body.amount_dollars * 100)) if body.amount_dollars is not None else None
+    if new_cents is not None and new_cents <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE permit_fee_entries SET "
+            "description = COALESCE(%s, description), "
+            "amount_cents = COALESCE(%s, amount_cents), "
+            "category = COALESCE(%s, category), "
+            "status = COALESCE(%s, status), "
+            "invoice_ref = COALESCE(%s, invoice_ref), "
+            "notes = COALESCE(%s, notes), "
+            "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) WHEN %s IN ('unpaid', 'waived') THEN NULL ELSE paid_at END "
+            "WHERE id = %s AND permit_id = %s RETURNING description, amount_cents, status",
+            (
+                body.description.strip() if body.description is not None else None,
+                new_cents,
+                new_cat,
+                new_status,
+                body.invoice_ref.strip() if body.invoice_ref is not None else None,
+                body.notes.strip() if body.notes is not None else None,
+                new_status,
+                new_status,
+                entry_id,
+                permit_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+        _sync_permit_fee_totals(conn, permit_id)
+        if new_status == "paid":
+            _maybe_auto_issue_permit(conn, permit_id, user["username"])
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Ledger Entry Updated', %s, %s)",
+            (permit_id, user["username"], f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})"),
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+    _notify_permit_staff(
+        "permits_activity",
+        updated,
+        "Fee Ledger Entry Updated",
+        f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})",
+        user["username"],
+        request=request,
+    )
     return updated
 
 

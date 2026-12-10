@@ -57,13 +57,21 @@ CREATE TABLE IF NOT EXISTS permit_types (
     expiration_rule TEXT NOT NULL DEFAULT 'none',
     required_fields   JSONB NOT NULL DEFAULT '["property_address"]'::jsonb,
     custom_fields     JSONB NOT NULL DEFAULT '[]'::jsonb,
-    workflow_template JSONB NOT NULL DEFAULT '[]'::jsonb
+    workflow_template JSONB NOT NULL DEFAULT '[]'::jsonb,
+    pricing_mode      TEXT NOT NULL DEFAULT 'quote_required',
+    base_fee_cents    INTEGER,
+    state_surcharge_cents INTEGER NOT NULL DEFAULT 0,
+    auto_issue_on_payment BOOLEAN NOT NULL DEFAULT FALSE
 );
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'construction';
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS expiration_rule TEXT NOT NULL DEFAULT 'none';
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS required_fields JSONB NOT NULL DEFAULT '["property_address"]'::jsonb;
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS workflow_template JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS pricing_mode TEXT NOT NULL DEFAULT 'quote_required';
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS base_fee_cents INTEGER;
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS state_surcharge_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS auto_issue_on_payment BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE TABLE IF NOT EXISTS permit_uses (
     id              BIGSERIAL PRIMARY KEY,
     permit_type_id  BIGINT NOT NULL REFERENCES permit_types(id) ON DELETE CASCADE,
@@ -296,8 +304,16 @@ CREATE TABLE IF NOT EXISTS permit_fee_entries (
     reference_number TEXT NOT NULL DEFAULT '',
     recorded_by      TEXT NOT NULL DEFAULT '',
     notes            TEXT NOT NULL DEFAULT '',
+    category         TEXT NOT NULL DEFAULT 'other',
+    status           TEXT NOT NULL DEFAULT 'unpaid',
+    invoice_ref      TEXT NOT NULL DEFAULT '',
+    paid_at          TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'other';
+ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'unpaid';
+ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS invoice_ref TEXT NOT NULL DEFAULT '';
+ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS permit_fee_entries_permit_idx ON permit_fee_entries(permit_id, id);
 CREATE TABLE IF NOT EXISTS recurring_compliance_programs (
     id                   BIGSERIAL PRIMARY KEY,
