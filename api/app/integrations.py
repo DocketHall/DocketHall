@@ -701,6 +701,131 @@ def delete_email_config(_: dict = Depends(require_infra_admin)):
         return _load_email_state(conn)
 
 
+class PrintMailConfigIn(BaseModel):
+    enabled: bool | None = None
+    vendor: str | None = None
+    api_url: str | None = None
+    api_key: str | None = None
+    from_name: str | None = None
+    from_address_line1: str | None = None
+    from_city: str | None = None
+    from_state: str | None = None
+    from_zip: str | None = None
+    address_placement: str | None = None
+    color: bool | None = None
+
+
+def _load_print_mail_state(conn) -> dict:
+    row = conn.execute(
+        "SELECT enabled, api_key, config, last_status, updated_by, updated_at "
+        "FROM core_integrations WHERE provider = 'print_mail'"
+    ).fetchone()
+    if not row:
+        return {
+            "provider": "print_mail",
+            "enabled": False,
+            "vendor": "lob",
+            "api_url": "https://api.lob.com/v1/letters",
+            "has_api_key": False,
+            "api_key_masked": "",
+            "from_name": "",
+            "from_address_line1": "",
+            "from_city": "",
+            "from_state": "",
+            "from_zip": "",
+            "address_placement": "insert_blank_page",
+            "color": False,
+            "last_status": "",
+            "updated_by": "",
+            "updated_at": None,
+        }
+    cfg = row[2] if isinstance(row[2], dict) else {}
+    return {
+        "provider": "print_mail",
+        "enabled": bool(row[0]),
+        "vendor": (cfg.get("vendor") or "lob").strip(),
+        "api_url": (cfg.get("api_url") or "https://api.lob.com/v1/letters").strip(),
+        "has_api_key": bool((row[1] or "").strip()),
+        "api_key_masked": _mask_key(row[1] or ""),
+        "from_name": (cfg.get("from_name") or "").strip(),
+        "from_address_line1": (cfg.get("from_address_line1") or "").strip(),
+        "from_city": (cfg.get("from_city") or "").strip(),
+        "from_state": (cfg.get("from_state") or "").strip(),
+        "from_zip": (cfg.get("from_zip") or "").strip(),
+        "address_placement": (cfg.get("address_placement") or "insert_blank_page").strip(),
+        "color": bool(cfg.get("color", False)),
+        "last_status": row[3] or "",
+        "updated_by": row[4] or "",
+        "updated_at": row[5].isoformat() if row[5] else None,
+    }
+
+
+@router.get("/print-mail")
+def get_print_mail_config(_: dict = Depends(require_admin)):
+    with pool.connection() as conn:
+        return _load_print_mail_state(conn)
+
+
+@router.put("/print-mail")
+def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(require_infra_admin)):
+    with pool.connection() as conn:
+        existing = conn.execute(
+            "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
+        ).fetchone()
+    cur_enabled = bool(existing[0]) if existing else False
+    cur_key = (existing[1] or "") if existing else ""
+    cur_cfg = dict(existing[2]) if (existing and isinstance(existing[2], dict)) else {}
+
+    new_key = cur_key if (body.api_key is None or not body.api_key.strip()) else body.api_key.strip()
+    new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
+
+    if body.vendor is not None:
+        v = body.vendor.strip().lower()
+        cur_cfg["vendor"] = v if v in ("lob", "postgrid", "custom_webhook") else "lob"
+    if body.api_url is not None:
+        cur_cfg["api_url"] = body.api_url.strip() or "https://api.lob.com/v1/letters"
+    for fld in ("from_name", "from_address_line1", "from_city", "from_state", "from_zip"):
+        val = getattr(body, fld)
+        if val is not None:
+            cur_cfg[fld] = val.strip()
+    if body.address_placement is not None:
+        ap = body.address_placement.strip()
+        cur_cfg["address_placement"] = ap if ap in ("insert_blank_page", "top_first_page") else "insert_blank_page"
+    if body.color is not None:
+        cur_cfg["color"] = bool(body.color)
+
+    if new_enabled:
+        if not new_key:
+            raise HTTPException(status_code=400, detail="Print & Mail API key is required to enable automated mailing")
+        if not (cur_cfg.get("from_address_line1") and cur_cfg.get("from_city") and cur_cfg.get("from_state") and cur_cfg.get("from_zip")):
+            raise HTTPException(status_code=400, detail="Return street address, city, state, and ZIP are required")
+
+    with pool.connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO core_integrations
+                (provider, enabled, api_key, config, last_status, updated_by, updated_at)
+            VALUES ('print_mail', %s, %s, %s, 'Saved', %s, now())
+            ON CONFLICT (provider) DO UPDATE SET
+                enabled = EXCLUDED.enabled,
+                api_key = EXCLUDED.api_key,
+                config = EXCLUDED.config,
+                last_status = 'Saved',
+                updated_by = EXCLUDED.updated_by,
+                updated_at = now()
+            """,
+            (new_enabled, new_key, Jsonb(cur_cfg), admin["username"]),
+        )
+        return _load_print_mail_state(conn)
+
+
+@router.delete("/print-mail")
+def delete_print_mail_config(_: dict = Depends(require_infra_admin)):
+    with pool.connection() as conn:
+        conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
+        return _load_print_mail_state(conn)
+
+
 @router.get("/notification-users")
 def list_notification_users(
     _: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
