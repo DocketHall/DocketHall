@@ -24,7 +24,7 @@ import Pagination, { usePagination } from './Pagination.jsx';
 import { BulletinComposer, PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
 
-const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'webhooks', 'google', 'gemini', 'o365'];
+const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'print_mail', 'webhooks', 'google', 'gemini', 'o365'];
 
 export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const isManagedLocked = Boolean(user?.managed_hosting && !user?.is_platform_support);
@@ -219,6 +219,9 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         </button>
         <button type="button" className={`btn sm${tab === 'payments' ? ' active' : ''}`} onClick={() => setTab('payments')}>
           Payments (Stripe)
+        </button>
+        <button type="button" className={`btn sm${tab === 'print_mail' ? ' active' : ''}`} onClick={() => setTab('print_mail')}>
+          Print &amp; Mail
         </button>
         <button type="button" className={`btn sm${tab === 'webhooks' ? ' active' : ''}`} onClick={() => setTab('webhooks')}>
           Webhooks
@@ -1004,12 +1007,8 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       </div>
       )}
 
-      {tab === 'payments' && (
-        <>
-          <StripePaymentsCard showToast={showToast} />
-          <PrintMailCard showToast={showToast} />
-        </>
-      )}
+      {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}
+      {tab === 'print_mail' && <PrintMailCard showToast={showToast} />}
       {tab === 'webhooks' && <WebhooksTab />}
     </section>
   );
