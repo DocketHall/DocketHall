@@ -89,6 +89,18 @@ const SECTION_TO_ICON = {
   'sla-rules': 'sla',
   'pdf-accessibility': 'pdf_a11y',
   'preferences-backup': 'backup',
+  billing: 'pay',
+  'utilities-manage': 'utilities',
+  'utilities-manage/accounts': 'users',
+  'utilities-manage/batch': 'utilities',
+  'utilities-manage/delinquency': 'sla',
+  'utilities-manage/rates': 'settings',
+  'utilities-manage/ledger': 'reports',
+  'citations-manage': 'citations',
+  'citations-manage/create': 'forms',
+  'citations-manage/contests': 'council',
+  'citations-manage/tools': 'sla',
+  'citations-manage/reconciliation': 'reports',
 };
 
 function renderGlyph(id, size) {
