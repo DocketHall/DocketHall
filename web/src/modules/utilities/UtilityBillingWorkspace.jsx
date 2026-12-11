@@ -155,7 +155,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
     try {
       const prev = await api(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail-preview`);
       if (!prev.configured) {
-        showToast('Print & Mail is not configured. Configure it under Admin -> Integrations -> Payments.', 'error');
+        showToast('Print & Mail is not configured. Configure it under Admin -> Integrations -> Print & Mail.', 'error');
         return;
       }
       if (!prev.mailable_count) {
