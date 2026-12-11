@@ -160,7 +160,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     if (!targetId || selected?.id === targetId) return;
     const target = items.find((c) => c.id === targetId);
     if (target) openCase(target, false);
-  }, [initialId, items]);
+  }, [initialId, items, selected?.id]);
 
   function openCase(c, pushUrl = true) {
     setSelected(c);

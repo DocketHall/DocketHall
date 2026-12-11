@@ -206,12 +206,15 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
     }
   }
 
+  const runPromptRef = useRef(runPrompt);
+  runPromptRef.current = runPrompt;
+
   useEffect(() => {
     const onAiAsk = (ev) => {
       const p = ev?.detail?.prompt;
       if (!p) return;
       setMinimized(false);
-      runPrompt(p);
+      runPromptRef.current(p);
     };
     window.addEventListener('dockethall:ai-ask', onAiAsk);
     return () => window.removeEventListener('dockethall:ai-ask', onAiAsk);

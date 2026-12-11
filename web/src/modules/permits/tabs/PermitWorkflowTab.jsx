@@ -49,8 +49,8 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
   const showToast = useToast();
 
   const workflow = permit.workflow_steps || [];
-  const messages = permit.messages || [];
-  const logs = permit.activity_log || [];
+  const messages = useMemo(() => permit.messages || [], [permit.messages]);
+  const logs = useMemo(() => permit.activity_log || [], [permit.activity_log]);
   const activeReviews = workflow.filter((w) => w.status === 'in_progress');
 
   const combinedFeed = useMemo(() => {

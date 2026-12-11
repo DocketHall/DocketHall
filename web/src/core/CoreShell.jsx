@@ -401,7 +401,7 @@ export default function CoreShell() {
       }
     }
     return null;
-  }, [me, modulesMeta, hash, isAdmin, canManageSettings, permissionsCatalog, applyBranding, backupStatus.reminder_days, refreshBackupBanner, frontendMods, navigate, updateBacklogCount]);
+  }, [me, modulesMeta, hash, isAdmin, canManageSettings, canManageBlog, permissionsCatalog, applyBranding, backupStatus.reminder_days, refreshBackupBanner, reloadModules, frontendMods, navigate, updateBacklogCount]);
 
   // Fallback redirect if hash doesn't match any accessible route
   useEffect(() => {

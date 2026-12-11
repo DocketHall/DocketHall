@@ -55,7 +55,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
   const [saving, setSaving] = useState(false);
   const [uploadingCoi, setUploadingCoi] = useState(false);
 
-  const syncForm = (c) => {
+  const syncForm = useCallback((c) => {
     if (!c) {
       setForm({ ...EMPTY_PROFILE, email: userEmail || '' });
       return;
@@ -75,7 +75,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       bond_amount: c.bond_amount || '',
       bond_expires_at: c.bond_expires_at || '',
     });
-  };
+  }, [userEmail]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,7 +89,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     } finally {
       setLoading(false);
     }
-  }, [userEmail, showToast]);
+  }, [showToast, syncForm]);
 
   useEffect(() => {
     load();
