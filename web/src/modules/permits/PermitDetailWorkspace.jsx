@@ -80,6 +80,21 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
   const [aiError, setAiError] = useState('');
   const showToast = useToast();
 
+  async function startPermitCheckout() {
+    setBusy(true);
+    try {
+      const res = await api('/api/payments/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ item_type: 'permit', item_id: permit.id }),
+      });
+      if (res?.checkout_url) window.location.href = res.checkout_url;
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function runAiEvaluation(checkType) {
     const label = checkType === 'completeness' ? 'completeness check' : 'City Code check';
     setAiBusy(checkType);
@@ -142,7 +157,17 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     }
     if (!isManager) {
       api('/api/permits/public/catalog')
-        .then((cat) => setExternalPayUrl(cat?.settings?.payment_url || ''))
+        .then((cat) => {
+          if (cat?.settings?.payment_url) setExternalPayUrl(cat.settings.payment_url);
+        })
+        .catch(() => {});
+      api('/api/payments/config')
+        .then((cfg) => {
+          setPaymentsEnabled(Boolean(cfg?.enabled));
+          if (cfg?.external_payment_url) {
+            setExternalPayUrl((prev) => prev || cfg.external_payment_url);
+          }
+        })
         .catch(() => {});
     }
     setDetails({
@@ -338,10 +363,72 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               <span className="muted">Total Paid: </span>
               <strong>{fmtUsd(paid)}</strong>
             </div>
-            <div style={{ padding: '.4rem .7rem', border: `1px solid ${balance > 0 ? '#f59e0b' : '#86efac'}`, borderRadius: 6, background: balance > 0 ? '#fffbeb' : '#f0fdf4', fontSize: '.84rem' }}>
-              <span className="muted">Balance Due: </span>
-              <strong style={{ color: balance > 0 ? '#92400e' : '#166534' }}>{fmtUsd(balance)}</strong>
-            </div>
+            {balance > 0 && paymentsEnabled ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={startPermitCheckout}
+                style={{
+                  margin: 0,
+                  width: 'auto',
+                  padding: '.4rem .7rem',
+                  border: '1px solid #f59e0b',
+                  borderRadius: 6,
+                  background: '#fffbeb',
+                  fontSize: '.84rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <span className="muted">Balance Due: </span>
+                <strong style={{ color: '#92400e' }}>{fmtUsd(balance)}</strong>
+                <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>
+                  {busy ? 'Redirecting…' : '· Pay Now →'}
+                </span>
+              </button>
+            ) : balance > 0 && externalPayUrl ? (
+              <a
+                href={buildPermitPaymentUrl(externalPayUrl, { ...permit, fee_amount: fmtUsd(balance) })}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  padding: '.4rem .7rem',
+                  border: '1px solid #f59e0b',
+                  borderRadius: 6,
+                  background: '#fffbeb',
+                  fontSize: '.84rem',
+                  textDecoration: 'none',
+                  display: 'inline-block',
+                }}
+              >
+                <span className="muted">Balance Due: </span>
+                <strong style={{ color: '#92400e' }}>{fmtUsd(balance)}</strong>
+                <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>· Pay Online →</span>
+              </a>
+            ) : balance > 0 ? (
+              <button
+                type="button"
+                onClick={() => setTab('fees')}
+                style={{
+                  margin: 0,
+                  width: 'auto',
+                  padding: '.4rem .7rem',
+                  border: '1px solid #f59e0b',
+                  borderRadius: 6,
+                  background: '#fffbeb',
+                  fontSize: '.84rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <span className="muted">Balance Due: </span>
+                <strong style={{ color: '#92400e' }}>{fmtUsd(balance)}</strong>
+                <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>· View Fees →</span>
+              </button>
+            ) : (
+              <div style={{ padding: '.4rem .7rem', border: '1px solid #86efac', borderRadius: 6, background: '#f0fdf4', fontSize: '.84rem' }}>
+                <span className="muted">Balance Due: </span>
+                <strong style={{ color: '#166534' }}>{fmtUsd(balance)}</strong>
+              </div>
+            )}
           </div>
         );
       })()}
@@ -1088,20 +1175,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         type="button"
                         className="btn sm primary"
                         disabled={busy}
-                        onClick={async () => {
-                          setBusy(true);
-                          try {
-                            const res = await api('/api/payments/checkout', {
-                              method: 'POST',
-                              body: JSON.stringify({ item_type: 'permit', item_id: permit.id }),
-                            });
-                            if (res.checkout_url) window.location.href = res.checkout_url;
-                          } catch (err) {
-                            showToast(err.message, 'error');
-                          } finally {
-                            setBusy(false);
-                          }
-                        }}
+                        onClick={startPermitCheckout}
                       >
                         Pay Fee Online ({permit.fee_amount})
                       </button>
