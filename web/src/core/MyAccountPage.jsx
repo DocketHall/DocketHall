@@ -178,6 +178,20 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const subscriptions = data?.subscriptions || [];
   const bills = data?.bills || [];
 
+  if (tab === 'contractor' && enabled.has('permits')) {
+    return (
+      <div style={{ display: 'grid', gap: '1rem' }}>
+        <div>
+          <h1 style={{ margin: 0 }}>Contractor Registration &amp; Credentials</h1>
+          <p className="muted" style={{ margin: '.25rem 0 0' }}>
+            Register your business, upload insurance/COI and bond documents, and keep your municipal license up to date.
+          </p>
+        </div>
+        <ContractorProfileCard userEmail={user.email || ''} />
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
@@ -333,9 +347,6 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           <div className="tabs" style={{ marginBottom: 0 }}>
             {[
               ['all', 'All Activity'],
-              ...(enabled.has('permits') ? [['permits', `Permits & Inspections (${permits.length})`]] : []),
-              ...(enabled.has('permits') ? [['contractor', 'Contractor Registration']] : []),
-              ...(enabled.has('complaints') ? [['complaints', `311 & Complaints (${complaints.length})`]] : []),
               ...(enabled.has('calendar') ? [['reservations', `Reservations (${reservations.length})`]] : []),
               ...(enabled.has('records') ? [['records', `FOIA Requests (${recordsRequests.length})`]] : []),
               ['bills', `Bills & Citations (${bills.length})`],
@@ -352,14 +363,6 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             ))}
           </div>
           <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
-            {enabled.has('permits') && (
-              <button type="button" className="btn sm" onClick={() => onNavigate('permits-apply')}>
-                + Apply for Permit
-              </button>
-            )}
-            {enabled.has('complaints') && (
-              <a className="btn sm" href="/complaints">+ File 311 Request</a>
-            )}
             {enabled.has('calendar') && (
               <a className="btn sm" href="/calendar">Reserve Facility</a>
             )}

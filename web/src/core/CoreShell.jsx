@@ -467,6 +467,9 @@ export default function CoreShell() {
       return { groupLabel: 'Workspace', itemLabel: 'Action Items', iconId: 'audit' };
     }
     if (activeSection === 'my-account') {
+      if (hash.split('?')[0] === 'my-account/contractor') {
+        return { groupLabel: 'Licensing & Contractors', itemLabel: 'Contractor Registration', iconId: 'contractors' };
+      }
       return { groupLabel: 'Account', itemLabel: 'My Civic Account', iconId: 'users' };
     }
     if (activeSection === 'help') {
@@ -693,7 +696,7 @@ export default function CoreShell() {
               <div style={{ marginBottom: '.45rem', paddingBottom: '.45rem', borderBottom: '1px solid #e2e8f0' }}>
                 <button
                   type="button"
-                  className={activeSection === 'my-account' ? 'active' : ''}
+                  className={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'active' : ''}
                   onClick={() => navigate('#my-account')}
                   style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                 >
@@ -757,16 +760,19 @@ export default function CoreShell() {
 
               if (modeItems.length === 1) {
                 const it = visibleItems[0];
+                const cleanHash = hash.split('?')[0];
                 return (
                   <button
                     key={mod.id}
                     type="button"
-                    className={activeSection === it.section ? 'active' : ''}
+                    className={activeSection === it.section || cleanHash === it.section ? 'active' : ''}
                     onClick={() => navigate(`#${it.section}`)}
                     title={it.label}
                   >
-                    <ServiceIcon id={mod.id} size={15} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mod.name}</span>
+                    <ServiceIcon id={it.icon || mod.id} size={15} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {effectiveNavView === 'member' ? it.label : mod.name}
+                    </span>
                   </button>
                 );
               }
