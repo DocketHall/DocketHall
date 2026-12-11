@@ -174,7 +174,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     } else {
       setContractorCheck(null);
     }
-  }, [permit]);
+  }, [isManager, permit]);
 
   useEffect(() => {
     if (!isManager) return;
