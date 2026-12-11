@@ -77,10 +77,17 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
         assert received[1]["event"] == "work_order.created"
         assert received[1]["json"]["data"]["work_order_number"] == wo.json()["work_order_number"]
 
-        # Verify delivery log is recorded
-        listing = admin_client.get("/api/integrations/webhooks")
-        assert listing.status_code == 200
-        assert len(listing.json()["recent_deliveries"]) >= 2
+        # Verify delivery log is recorded (background dispatcher writes to DB right after HTTP 200)
+        deliveries = []
+        log_deadline = time.time() + 3.0
+        while time.time() < log_deadline:
+            listing = admin_client.get("/api/integrations/webhooks")
+            assert listing.status_code == 200
+            deliveries = listing.json()["recent_deliveries"]
+            if len(deliveries) >= 2:
+                break
+            time.sleep(0.05)
+        assert len(deliveries) >= 2
 
         # Delete webhook
         del_res = admin_client.delete(f"/api/integrations/webhooks/{hook['id']}")
