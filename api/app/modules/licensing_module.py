@@ -79,6 +79,15 @@ MODULE = CivicModule(
                 {"section": "renewals", "label": "Recurring Renewals", "permission": "licensing.manage"},
             ],
         },
+        {
+            "id": "licensing-resident",
+            "label": "Licensing & Contractors",
+            "section_title": "Applicant",
+            "permission": "permits.submit",
+            "items": [
+                {"section": "my-account/contractor", "label": "Contractor Registration", "permission": "permits.submit", "feature": "contractors", "icon": "contractors"},
+            ],
+        },
     ],
     backup_tables=LICENSING_BACKUP_TABLES,
 )
