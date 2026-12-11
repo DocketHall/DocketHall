@@ -75,6 +75,8 @@ const SECTION_TO_ICON = {
   'blog-manage': 'blog',
   'notices-manage': 'notices',
   'directory-manage': 'directory',
+  'directory-manage/boards': 'council',
+  'directory-manage/faqs': 'audit',
   'pages-manage': 'pages',
   'forms-manage': 'forms',
   'permits-review': 'permits',
