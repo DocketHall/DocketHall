@@ -595,7 +595,15 @@ export default function CoreShell() {
                   type="button"
                   role="tab"
                   aria-selected={effectiveNavView === 'staff'}
-                  onClick={() => setNavView('staff')}
+                  onClick={() => {
+                    setNavView('staff');
+                    const isMemberOnly = activeSection === 'my-account' || memberModuleMenus.some((m) => m.items.some((it) => it.section === activeSection));
+                    if (isMemberOnly) {
+                      if (activeSection === 'my-permits') navigate('#permits-review');
+                      else if (activeSection === 'my-complaints') navigate('#complaints-manage');
+                      else navigate('#action-items');
+                    }
+                  }}
                   style={{
                     margin: 0,
                     padding: '.35rem .4rem',
@@ -616,7 +624,17 @@ export default function CoreShell() {
                   type="button"
                   role="tab"
                   aria-selected={effectiveNavView === 'member'}
-                  onClick={() => setNavView('member')}
+                  onClick={() => {
+                    setNavView('member');
+                    const clean = hash.split('?')[0];
+                    const isMemberRoute = activeSection === 'my-account'
+                      || memberModuleMenus.some((m) => m.items.some((it) => it.section === activeSection || it.section === clean));
+                    if (!isMemberRoute) {
+                      if (activeSection === 'permits-review') navigate('#my-permits');
+                      else if (activeSection === 'complaints-manage') navigate('#my-complaints');
+                      else navigate('#my-account');
+                    }
+                  }}
                   style={{
                     margin: 0,
                     padding: '.35rem .4rem',
