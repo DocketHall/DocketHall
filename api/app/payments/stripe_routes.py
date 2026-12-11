@@ -222,11 +222,14 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
         return bool(row)
     elif item_type == "bill":
         row = conn.execute(
-            "UPDATE municipal_bills SET payment_status = 'paid', paid_at = now(), "
+            "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = amount_due, paid_at = now(), "
             "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
-            "WHERE id = %s AND payment_status != 'paid' RETURNING reference_number",
+            "WHERE id = %s AND payment_status != 'paid' RETURNING reference_number, bill_type, account_number",
             (session_id, item_id),
         ).fetchone()
+        if row and row[1] == "utility" and row[2]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, row[2])
         return bool(row)
     return False
 
