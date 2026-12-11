@@ -55,6 +55,7 @@ const ADVANCED_SECTIONS = new Set([
   'utilities-manage/rates',
   'citations-manage/tools',
   'citations-manage/reconciliation',
+  'directory-manage/boards',
   'integrations',
   'pdf-accessibility',
   'sla-rules',
