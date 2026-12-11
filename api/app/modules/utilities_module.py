@@ -70,7 +70,11 @@ MODULE = CivicModule(
             "section_title": "Staff",
             "permission": "utilities.manage",
             "items": [
-                {"section": "utilities-manage", "label": "Utility Accounts & Bills", "permission": "utilities.manage"},
+                {"section": "utilities-manage/accounts", "label": "Accounts & Transfers", "permission": "utilities.manage"},
+                {"section": "utilities-manage/batch", "label": "Meter Reader & Billing", "permission": "utilities.manage"},
+                {"section": "utilities-manage/delinquency", "label": "Late Fees & Tax Roll", "permission": "utilities.manage"},
+                {"section": "utilities-manage/rates", "label": "Rates & City Rules", "permission": "utilities.manage"},
+                {"section": "utilities-manage/ledger", "label": "Statements & Ledger", "permission": "utilities.manage"},
             ],
         },
     ],
