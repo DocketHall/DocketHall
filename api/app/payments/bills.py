@@ -483,6 +483,9 @@ def _apply_late_fees_impl(
             "UPDATE municipal_bills SET amount_due = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() WHERE id = %s",
             (new_amt, json.dumps(items), r[0]),
         )
+        if r[2] == "utility" and r[3]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, r[3])
         applied += 1
         if send_emails and r[5] and "@" in r[5]:
             send_direct_email(
@@ -704,6 +707,9 @@ def record_partial_or_full_payment(
             "VALUES (%s, 'payment', %s, %s, %s, %s)",
             (bill_id, pay_cents, method, ref, user["username"]),
         )
+        if row[2] == "utility" and row[3]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, row[3])
     record_audit(user["username"], "bill.payment_recorded", f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
     return _row_to_bill(row, include_private=True)
 

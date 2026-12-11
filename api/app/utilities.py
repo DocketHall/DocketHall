@@ -49,7 +49,14 @@ CREATE TABLE IF NOT EXISTS utility_billing_settings (
     remit_to_address_line1  TEXT NOT NULL DEFAULT '',
     remit_to_address_line2  TEXT NOT NULL DEFAULT '',
     promo_notice            TEXT NOT NULL DEFAULT '',
+    late_fee_mode           TEXT NOT NULL DEFAULT 'percent',
     late_penalty_pct        NUMERIC(6, 2) NOT NULL DEFAULT 5.00,
+    late_fee_flat           NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    late_fee_grace_days     INTEGER NOT NULL DEFAULT 0,
+    tax_cert_min_balance    NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    tax_cert_cutoff_month   INTEGER NOT NULL DEFAULT 11,
+    tax_cert_admin_fee      NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    tax_cert_county_name    TEXT NOT NULL DEFAULT '',
     water_rate_per_unit     NUMERIC(12, 6) NOT NULL DEFAULT 0,
     water_unit_divisor      NUMERIC(12, 4) NOT NULL DEFAULT 1000,
     water_min_charge        NUMERIC(12, 2) NOT NULL DEFAULT 0,
@@ -89,14 +96,31 @@ ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS mailing_city TEXT NOT NULL
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS mailing_state TEXT NOT NULL DEFAULT '';
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS mailing_zip TEXT NOT NULL DEFAULT '';
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS paperless_only BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
+ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS parcel_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS opened_at TIMESTAMPTZ;
+ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
+ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS transferred_from_account_id BIGINT REFERENCES utility_accounts(id) ON DELETE SET NULL;
+ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS tax_certified_year INTEGER;
+ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS tax_certified_at TIMESTAMPTZ;
+ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS late_fee_mode TEXT NOT NULL DEFAULT 'percent';
+ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS late_fee_flat NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS late_fee_grace_days INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_min_balance NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_cutoff_month INTEGER NOT NULL DEFAULT 11;
+ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_admin_fee NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_county_name TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS utility_accounts_acct_idx ON utility_accounts(account_number);
+CREATE INDEX IF NOT EXISTS utility_accounts_meter_idx ON utility_accounts(meter_id);
+CREATE INDEX IF NOT EXISTS utility_accounts_status_idx ON utility_accounts(status);
 """
 
 _SETTINGS_COLS = (
     "utility_name, utility_address_line1, utility_address_line2, "
     "billing_phone, water_emergency_phone, sewer_emergency_phone, "
     "payable_to, remit_to_name, remit_to_address_line1, remit_to_address_line2, "
-    "promo_notice, late_penalty_pct, "
+    "promo_notice, late_fee_mode, late_penalty_pct, late_fee_flat, late_fee_grace_days, "
+    "tax_cert_min_balance, tax_cert_cutoff_month, tax_cert_admin_fee, tax_cert_county_name, "
     "water_rate_per_unit, water_unit_divisor, water_min_charge, water_tiers, "
     "sewer_rate_per_unit, sewer_unit_divisor, sewer_min_charge, fixed_charges, gl_account_code"
 )
@@ -105,7 +129,9 @@ _ACCOUNT_COLS = (
     "id, account_number, customer_name, customer_email, "
     "mailing_address_line1, mailing_address_line2, mailing_city, mailing_state, mailing_zip, paperless_only, "
     "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
-    "previous_balance, gl_account_code, notes, created_at, updated_at"
+    "previous_balance, gl_account_code, notes, "
+    "status, parcel_id, opened_at, closed_at, transferred_from_account_id, "
+    "tax_certified_year, tax_certified_at, created_at, updated_at"
 )
 
 
@@ -144,16 +170,23 @@ def _row_to_settings(r) -> dict:
         "remit_to_address_line1": r[8] or "",
         "remit_to_address_line2": r[9] or "",
         "promo_notice": r[10] or "",
-        "late_penalty_pct": float(r[11] or 0),
-        "water_rate_per_unit": float(r[12] or 0),
-        "water_unit_divisor": float(r[13] or 1000),
-        "water_min_charge": float(r[14] or 0),
-        "water_tiers": r[15] if isinstance(r[15], list) else [],
-        "sewer_rate_per_unit": float(r[16] or 0),
-        "sewer_unit_divisor": float(r[17] or 1000),
-        "sewer_min_charge": float(r[18] or 0),
-        "fixed_charges": r[19] if isinstance(r[19], list) else [],
-        "gl_account_code": r[20] or "4000-UTIL",
+        "late_fee_mode": r[11] or "percent",
+        "late_penalty_pct": float(r[12] or 0),
+        "late_fee_flat": float(r[13] or 0),
+        "late_fee_grace_days": int(r[14] or 0),
+        "tax_cert_min_balance": float(r[15] or 0),
+        "tax_cert_cutoff_month": int(r[16] or 11),
+        "tax_cert_admin_fee": float(r[17] or 0),
+        "tax_cert_county_name": r[18] or "",
+        "water_rate_per_unit": float(r[19] or 0),
+        "water_unit_divisor": float(r[20] or 1000),
+        "water_min_charge": float(r[21] or 0),
+        "water_tiers": r[22] if isinstance(r[22], list) else [],
+        "sewer_rate_per_unit": float(r[23] or 0),
+        "sewer_unit_divisor": float(r[24] or 1000),
+        "sewer_min_charge": float(r[25] or 0),
+        "fixed_charges": r[26] if isinstance(r[26], list) else [],
+        "gl_account_code": r[27] or "4000-UTIL",
     }
 
 
@@ -177,9 +210,51 @@ def _row_to_account(r) -> dict:
         "previous_balance": float(r[15] or 0),
         "gl_account_code": r[16],
         "notes": r[17],
-        "created_at": r[18].isoformat() if r[18] else None,
-        "updated_at": r[19].isoformat() if r[19] else None,
+        "status": r[18] or "active",
+        "parcel_id": r[19] or "",
+        "opened_at": r[20].isoformat() if r[20] else None,
+        "closed_at": r[21].isoformat() if r[21] else None,
+        "transferred_from_account_id": r[22],
+        "tax_certified_year": r[23],
+        "tax_certified_at": r[24].isoformat() if r[24] else None,
+        "created_at": r[25].isoformat() if r[25] else None,
+        "updated_at": r[26].isoformat() if r[26] else None,
     }
+
+
+def _parse_money_cents(val: str | None) -> int:
+    s = re.sub(r"[^0-9.-]", "", str(val or "").strip())
+    if not s:
+        return 0
+    try:
+        return max(0, int((Decimal(s) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
+    except Exception:
+        return 0
+
+
+def sync_utility_account_balance(conn, account_number: str) -> float | None:
+    """Recompute utility_accounts.previous_balance from open unpaid/partial utility bills."""
+    acct = (account_number or "").strip()
+    if not acct:
+        return None
+    rows = conn.execute(
+        "SELECT amount_due, amount_paid FROM municipal_bills "
+        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+        "AND payment_status IN ('unpaid', 'partial')",
+        (acct,),
+    ).fetchall()
+    total_cents = 0
+    for due_str, paid_str in rows:
+        due_c = _parse_money_cents(due_str)
+        paid_c = _parse_money_cents(paid_str)
+        total_cents += max(0, due_c - paid_c)
+    bal = round(total_cents / 100.0, 2)
+    conn.execute(
+        "UPDATE utility_accounts SET previous_balance = %s, updated_at = now() "
+        "WHERE UPPER(account_number) = UPPER(%s)",
+        (bal, acct),
+    )
+    return bal
 
 
 def calculate_utility_charges(
@@ -284,7 +359,14 @@ class UtilitySettingsIn(BaseModel):
     remit_to_address_line1: str = ""
     remit_to_address_line2: str = ""
     promo_notice: str = ""
+    late_fee_mode: str = "percent"
     late_penalty_pct: float = Field(default=5.0, ge=0, le=100)
+    late_fee_flat: float = Field(default=0.0, ge=0)
+    late_fee_grace_days: int = Field(default=0, ge=0, le=90)
+    tax_cert_min_balance: float = Field(default=0.0, ge=0)
+    tax_cert_cutoff_month: int = Field(default=11, ge=1, le=12)
+    tax_cert_admin_fee: float = Field(default=0.0, ge=0)
+    tax_cert_county_name: str = ""
     water_rate_per_unit: float = Field(default=0.0, ge=0)
     water_unit_divisor: float = Field(default=1000.0, gt=0)
     water_min_charge: float = Field(default=0.0, ge=0)
@@ -314,7 +396,8 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_requi
                 "utility_name=%s, utility_address_line1=%s, utility_address_line2=%s, "
                 "billing_phone=%s, water_emergency_phone=%s, sewer_emergency_phone=%s, "
                 "payable_to=%s, remit_to_name=%s, remit_to_address_line1=%s, remit_to_address_line2=%s, "
-                "promo_notice=%s, late_penalty_pct=%s, "
+                "promo_notice=%s, late_fee_mode=%s, late_penalty_pct=%s, late_fee_flat=%s, late_fee_grace_days=%s, "
+                "tax_cert_min_balance=%s, tax_cert_cutoff_month=%s, tax_cert_admin_fee=%s, tax_cert_county_name=%s, "
                 "water_rate_per_unit=%s, water_unit_divisor=%s, water_min_charge=%s, water_tiers=%s::jsonb, "
                 "sewer_rate_per_unit=%s, sewer_unit_divisor=%s, sewer_min_charge=%s, fixed_charges=%s::jsonb, "
                 "gl_account_code=%s, updated_at=now() "
@@ -332,7 +415,14 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_requi
                 body.remit_to_address_line1.strip(),
                 body.remit_to_address_line2.strip(),
                 body.promo_notice.strip(),
+                body.late_fee_mode if body.late_fee_mode in ("percent", "flat") else "percent",
                 body.late_penalty_pct,
+                body.late_fee_flat,
+                body.late_fee_grace_days,
+                body.tax_cert_min_balance,
+                body.tax_cert_cutoff_month,
+                body.tax_cert_admin_fee,
+                body.tax_cert_county_name.strip(),
                 body.water_rate_per_unit,
                 body.water_unit_divisor,
                 body.water_min_charge,
@@ -366,6 +456,8 @@ class UtilityAccountIn(BaseModel):
     previous_balance: float = 0.0
     gl_account_code: str = ""
     notes: str = ""
+    status: str = "active"
+    parcel_id: str = ""
 
 
 class UtilityAccountPatchIn(BaseModel):
@@ -385,6 +477,38 @@ class UtilityAccountPatchIn(BaseModel):
     previous_balance: float | None = None
     gl_account_code: str | None = None
     notes: str | None = None
+    status: str | None = None
+    parcel_id: str | None = None
+
+
+class AccountTransferIn(BaseModel):
+    new_customer_name: str = Field(..., min_length=1, max_length=160)
+    new_customer_email: str = ""
+    new_mailing_address_line1: str = ""
+    new_mailing_address_line2: str = ""
+    new_mailing_city: str = ""
+    new_mailing_state: str = ""
+    new_mailing_zip: str = ""
+    new_account_number: str = ""
+    final_read_value: float | None = None
+    final_read_date: str = ""
+    paperless_only: bool = False
+    notes: str = ""
+
+
+class AccountApplicationIn(BaseModel):
+    customer_name: str = Field(..., min_length=1, max_length=160)
+    customer_email: str = ""
+    mailing_address_line1: str = ""
+    mailing_address_line2: str = ""
+    mailing_city: str = ""
+    mailing_state: str = ""
+    mailing_zip: str = ""
+    service_address: str = Field(..., min_length=1, max_length=240)
+    parcel_id: str = ""
+    meter_id: str = ""
+    paperless_only: bool = False
+    notes: str = ""
 
 
 @router.get("/accounts")
@@ -407,8 +531,8 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
                 "INSERT INTO utility_accounts "
                 "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
                 "mailing_city, mailing_state, mailing_zip, paperless_only, "
-                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {}"
+                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes, status, parcel_id, opened_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING {}"
             ).format(sql.SQL(_ACCOUNT_COLS)),
             (
                 acct,
@@ -428,6 +552,8 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
                 body.previous_balance,
                 body.gl_account_code.strip(),
                 body.notes.strip(),
+                body.status if body.status in ("active", "pending", "closed") else "active",
+                body.parcel_id.strip(),
             ),
         ).fetchone()
     record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}")
@@ -567,11 +693,16 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             })
 
         total_cons = float(body.total_consumption) if body.total_consumption is not None else float(sum_consumption)
+        eff_prev_bal = (
+            float(acct_row["previous_balance"])
+            if (acct_row is not None and body.previous_balance == 0.0 and acct_row.get("previous_balance", 0) > 0)
+            else body.previous_balance
+        )
         calc = calculate_utility_charges(
             settings,
             water_consumption=total_cons,
             sewer_consumption=body.sewer_consumption,
-            previous_balance=body.previous_balance,
+            previous_balance=eff_prev_bal,
             payments=body.payments,
             adjustments=body.adjustments,
         )
@@ -579,7 +710,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
         if body.line_items_override is not None:
             line_items = body.line_items_override
             cur_total = sum((_d(str(it.get("amount") or "0").replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
-            prev_bal = _d(body.previous_balance)
+            prev_bal = _d(eff_prev_bal)
             pmt = _d(body.payments)
             adj = _d(body.adjustments)
             total_due_dec = (prev_bal - pmt + adj + cur_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -662,8 +793,14 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
                 ),
             ).fetchone()
 
-            if acct_row and meter_rows:
-                last_mr = meter_rows[-1]
+            if acct_row:
+                conn.execute(
+                    "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
+                    "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+                    "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
+                    (account_number, br[0]),
+                )
+                last_mr = meter_rows[-1] if meter_rows else {}
                 conn.execute(
                     "UPDATE utility_accounts SET last_read_date=%s, last_read_value=%s, previous_balance=%s, updated_at=now() WHERE id=%s",
                     (
@@ -775,7 +912,15 @@ async def import_utility_csv(
                 total_cons_raw = row.get("total_consumption", "")
                 total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
 
-                prev_bal = _num_field(row, "previous_balance", 0.0)
+                prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
+                if prev_bal_raw:
+                    prev_bal = _num_field(row, "previous_balance", 0.0)
+                else:
+                    ex_acct = conn.execute(
+                        "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
+                        (account_number,),
+                    ).fetchone()
+                    prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
                 pmt = _num_field(row, "payments", 0.0)
                 adj = _num_field(row, "adjustments", 0.0)
 
@@ -870,6 +1015,12 @@ async def import_utility_csv(
                     ),
                 ).fetchone()
                 created_bills.append(_row_to_bill(br, include_private=True))
+                conn.execute(
+                    "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
+                    "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+                    "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
+                    (account_number, br[0]),
+                )
 
                 conn.execute(
                     "INSERT INTO utility_accounts "
@@ -1270,3 +1421,368 @@ async def print_mail_webhook(request: Request):
             (new_status, job_id),
         ).fetchone()
     return {"ok": True, "updated": bool(row), "mail_status": new_status}
+
+
+# ------------------------------------------------------------------ transfers, applications, late fees & tax certification
+@router.post("/accounts/{account_id}/transfer", status_code=201)
+def transfer_utility_account(
+    account_id: int,
+    body: AccountTransferIn,
+    user: dict = Depends(_require_utilities_staff),
+):
+    """Close an outgoing resident's utility account at a meter/address and open a new account for the incoming resident."""
+    with pool.connection() as conn, conn.transaction():
+        old_r = conn.execute(
+            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s").format(sql.SQL(_ACCOUNT_COLS)),
+            (account_id,),
+        ).fetchone()
+        if not old_r:
+            raise HTTPException(status_code=404, detail="Source utility account not found")
+        old_acct = _row_to_account(old_r)
+        if old_acct["status"] == "closed":
+            raise HTTPException(status_code=400, detail="Source account is already closed")
+
+        final_read = body.final_read_value if body.final_read_value is not None else old_acct["last_read_value"]
+        final_date = body.final_read_date.strip() or old_acct["last_read_date"]
+        conn.execute(
+            "UPDATE utility_accounts SET status = 'closed', closed_at = now(), "
+            "last_read_value = %s, last_read_date = %s, updated_at = now() WHERE id = %s",
+            (final_read, final_date, account_id),
+        )
+
+        new_acct_num = body.new_account_number.strip()
+        if not new_acct_num:
+            new_acct_num = f"{old_acct['account_number']}-{uuid.uuid4().hex[:4].upper()}"
+        if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (new_acct_num,)).fetchone():
+            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
+
+        new_r = conn.execute(
+            sql.SQL(
+                "INSERT INTO utility_accounts "
+                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                "mailing_city, mailing_state, mailing_zip, paperless_only, "
+                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
+                "previous_balance, gl_account_code, notes, status, parcel_id, opened_at, transferred_from_account_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, 'active', %s, now(), %s) "
+                "RETURNING {}"
+            ).format(sql.SQL(_ACCOUNT_COLS)),
+            (
+                new_acct_num,
+                body.new_customer_name.strip(),
+                body.new_customer_email.strip(),
+                body.new_mailing_address_line1.strip() or old_acct["service_address"],
+                body.new_mailing_address_line2.strip(),
+                body.new_mailing_city.strip() or old_acct["mailing_city"],
+                body.new_mailing_state.strip() or old_acct["mailing_state"],
+                body.new_mailing_zip.strip() or old_acct["mailing_zip"],
+                bool(body.paperless_only),
+                old_acct["service_address"],
+                old_acct["billing_cycle"],
+                old_acct["meter_id"],
+                final_date,
+                final_read,
+                old_acct["gl_account_code"],
+                body.notes.strip() or f"Transferred from {old_acct['account_number']}",
+                old_acct["parcel_id"],
+                account_id,
+            ),
+        ).fetchone()
+    record_audit(
+        user["username"],
+        "utilities.transfer_account",
+        "utility_account",
+        new_acct_num,
+        f"Transferred meter {old_acct['meter_id'] or old_acct['service_address']} from {old_acct['account_number']} to {new_acct_num}",
+    )
+    return {"closed_account_id": account_id, "new_account": _row_to_account(new_r)}
+
+
+@router.post("/accounts/apply", status_code=201)
+def apply_for_utility_account(
+    body: AccountApplicationIn,
+    user: dict = Depends(require_permission("permits.submit", "utilities.manage")),
+):
+    """Submit a new resident utility account / service transfer application (pending clerk approval)."""
+    acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
+    with pool.connection() as conn:
+        r = conn.execute(
+            sql.SQL(
+                "INSERT INTO utility_accounts "
+                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                "mailing_city, mailing_state, mailing_zip, paperless_only, "
+                "service_address, meter_id, parcel_id, status, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s) RETURNING {}"
+            ).format(sql.SQL(_ACCOUNT_COLS)),
+            (
+                acct_num,
+                body.customer_name.strip(),
+                (body.customer_email or user.get("email") or "").strip(),
+                body.mailing_address_line1.strip() or body.service_address.strip(),
+                body.mailing_address_line2.strip(),
+                body.mailing_city.strip(),
+                body.mailing_state.strip(),
+                body.mailing_zip.strip(),
+                bool(body.paperless_only),
+                body.service_address.strip(),
+                body.meter_id.strip(),
+                body.parcel_id.strip(),
+                body.notes.strip(),
+            ),
+        ).fetchone()
+    record_audit(user["username"], "utilities.apply_account", "utility_account", acct_num, f"Utility account application for {body.service_address.strip()}")
+    return _row_to_account(r)
+
+
+@router.post("/accounts/{account_id}/approve")
+def approve_utility_account(
+    account_id: int,
+    close_existing_at_address: bool = True,
+    user: dict = Depends(_require_utilities_staff),
+):
+    """Approve a pending utility account application, optionally closing any prior active account at the same meter/address."""
+    with pool.connection() as conn, conn.transaction():
+        r = conn.execute(
+            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s").format(sql.SQL(_ACCOUNT_COLS)),
+            (account_id,),
+        ).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Utility account not found")
+        acct = _row_to_account(r)
+        if acct["status"] != "pending":
+            raise HTTPException(status_code=400, detail="Only pending applications can be approved")
+
+        prev_id = None
+        if close_existing_at_address and (acct["meter_id"] or acct["service_address"]):
+            prior = conn.execute(
+                "SELECT id, last_read_value, last_read_date, meter_id FROM utility_accounts "
+                "WHERE id <> %s AND status = 'active' "
+                "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
+                "ORDER BY id DESC LIMIT 1",
+                (account_id, acct["meter_id"], acct["meter_id"], acct["service_address"], acct["service_address"]),
+            ).fetchone()
+            if prior:
+                prev_id = prior[0]
+                conn.execute(
+                    "UPDATE utility_accounts SET status = 'closed', closed_at = now(), updated_at = now() WHERE id = %s",
+                    (prev_id,),
+                )
+        updated = conn.execute(
+            sql.SQL(
+                "UPDATE utility_accounts SET status = 'active', opened_at = COALESCE(opened_at, now()), "
+                "transferred_from_account_id = COALESCE(transferred_from_account_id, %s), updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_ACCOUNT_COLS)),
+            (prev_id, account_id),
+        ).fetchone()
+    record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}")
+    return _row_to_account(updated)
+
+
+@router.post("/apply-late-fees")
+def apply_utility_late_fees(
+    request: Request,
+    send_emails: bool = True,
+    user: dict = Depends(_require_utilities_staff),
+):
+    """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
+    from .payments.bills import _apply_late_fees_impl
+
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+        settings = _row_to_settings(sr)
+        mode = settings.get("late_fee_mode", "percent")
+        flat_cents = int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode == "flat" else 0
+        pct = float(settings.get("late_penalty_pct") or 0) if mode == "percent" else 0.0
+        grace = int(settings.get("late_fee_grace_days") or 0)
+        applied, emailed = _apply_late_fees_impl(
+            conn,
+            flat_cents=flat_cents,
+            pct=pct,
+            grace_days=grace,
+            send_emails=send_emails,
+            actor=user["username"],
+            request=request,
+        )
+    return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
+
+
+def _load_tax_certification_rows(conn, year: int, include_certified: bool = False) -> tuple[dict, list[dict]]:
+    conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+    sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+    settings = _row_to_settings(sr)
+    min_bal = float(settings.get("tax_cert_min_balance") or 0)
+    admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
+
+    where_cert = "" if include_certified else "AND tax_certified_year IS NULL"
+    rows = conn.execute(
+        sql.SQL(
+            f"SELECT {{}} FROM utility_accounts "
+            f"WHERE previous_balance > %s {where_cert} "
+            f"ORDER BY parcel_id ASC, service_address ASC, account_number ASC"
+        ).format(sql.SQL(_ACCOUNT_COLS)),
+        (min_bal,),
+    ).fetchall()
+    items = []
+    for r in rows:
+        a = _row_to_account(r)
+        bal = round(float(a["previous_balance"]), 2)
+        total = round(bal + admin_fee, 2)
+        items.append({
+            "account_id": a["id"],
+            "account_number": a["account_number"],
+            "parcel_id": a["parcel_id"],
+            "service_address": a["service_address"],
+            "customer_name": a["customer_name"],
+            "status": a["status"],
+            "utility_balance": bal,
+            "admin_fee": admin_fee,
+            "total_certified": total,
+            "tax_certified_year": a["tax_certified_year"],
+        })
+    return settings, items
+
+
+@router.get("/tax-certification")
+def get_tax_certification_list(
+    year: int | None = None,
+    include_certified: bool = False,
+    _: dict = Depends(_require_utilities_staff),
+):
+    from datetime import date
+    yr = year or date.today().year
+    with pool.connection() as conn:
+        settings, items = _load_tax_certification_rows(conn, yr, include_certified=include_certified)
+    total_sum = round(sum(it["total_certified"] for it in items), 2)
+    return {
+        "year": yr,
+        "county_name": settings.get("tax_cert_county_name") or "",
+        "min_balance": settings.get("tax_cert_min_balance") or 0,
+        "admin_fee": settings.get("tax_cert_admin_fee") or 0,
+        "count": len(items),
+        "total_certified": total_sum,
+        "items": items,
+    }
+
+
+@router.get("/tax-certification.csv")
+def export_tax_certification_csv(
+    year: int | None = None,
+    _: dict = Depends(_require_utilities_staff),
+):
+    from datetime import date
+    yr = year or date.today().year
+    with pool.connection() as conn:
+        _, items = _load_tax_certification_rows(conn, yr)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"])
+    for it in items:
+        w.writerow([
+            yr,
+            it["parcel_id"],
+            it["service_address"],
+            it["account_number"],
+            it["customer_name"],
+            it["status"],
+            f"{it['utility_balance']:.2f}",
+            f"{it['admin_fee']:.2f}",
+            f"{it['total_certified']:.2f}",
+        ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="delinquent_utility_tax_roll_{yr}.csv"'},
+    )
+
+
+@router.get("/tax-certification.pdf")
+def export_tax_certification_pdf(
+    year: int | None = None,
+    _: dict = Depends(_require_utilities_staff),
+):
+    from datetime import date
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    yr = year or date.today().year
+    with pool.connection() as conn:
+        settings, items = _load_tax_certification_rows(conn, yr)
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=36, rightMargin=36, topMargin=40, bottomMargin=40)
+    styles = getSampleStyleSheet()
+    util_name = settings.get("utility_name") or "City Municipal Utility"
+    county = settings.get("tax_cert_county_name") or "County Auditor / Treasurer"
+    total_sum = sum(it["total_certified"] for it in items)
+
+    story = [
+        Paragraph(f"<b>{util_name}</b>", styles["Title"]),
+        Paragraph(f"Year-End Delinquent Utility Assessment Roll — Certified to Property Taxes ({yr})", styles["Heading2"]),
+        Paragraph(f"Submitted to: {county} &nbsp;&middot;&nbsp; Accounts Certified: {len(items)} &nbsp;&middot;&nbsp; Total Assessment: ${total_sum:,.2f}", styles["Normal"]),
+        Spacer(1, 12),
+    ]
+    rows = [["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]]
+    for it in items:
+        rows.append([
+            it["parcel_id"] or "—",
+            it["service_address"] or "—",
+            it["account_number"],
+            it["customer_name"],
+            f"${it['utility_balance']:,.2f}",
+            f"${it['admin_fee']:,.2f}",
+            f"${it['total_certified']:,.2f}",
+        ])
+    if not items:
+        rows.append(["—", "No delinquent accounts meeting certification threshold", "—", "—", "$0.00", "$0.00", "$0.00"])
+    tbl = Table(rows, repeatRows=1)
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+        ("ALIGN", (4, 1), (-1, -1), "RIGHT"),
+    ]))
+    story.extend([
+        tbl,
+        Spacer(1, 22),
+        Paragraph("I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.", styles["Normal"]),
+        Spacer(1, 24),
+        Paragraph("___________________________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ___________________", styles["Normal"]),
+        Paragraph("City Clerk / Utility Billing Officer", styles["Normal"]),
+    ])
+    doc.build(story)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="delinquent_utility_tax_roll_{yr}.pdf"'},
+    )
+
+
+@router.post("/tax-certification/certify")
+def mark_tax_certification_applied(
+    year: int | None = None,
+    user: dict = Depends(_require_utilities_staff),
+):
+    """Mark eligible delinquent utility balances as certified to property taxes for `year` and zero utility ledger balances."""
+    from datetime import date
+    yr = year or date.today().year
+    with pool.connection() as conn, conn.transaction():
+        _, items = _load_tax_certification_rows(conn, yr)
+        for it in items:
+            conn.execute(
+                "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
+                "previous_balance = 0, updated_at = now() WHERE id = %s",
+                (yr, it["account_id"]),
+            )
+            conn.execute(
+                "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() "
+                "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+                "AND payment_status IN ('unpaid', 'partial')",
+                (it["account_number"],),
+            )
+    record_audit(user["username"], "utilities.certify_tax_roll", "tax_year", str(yr), f"Certified {len(items)} delinquent utility account(s) to {yr} property taxes")
+    return {"year": yr, "certified_count": len(items)}
