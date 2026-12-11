@@ -33,7 +33,7 @@ describe('PropertyProfilePage address autocomplete', () => {
         return sampleParcels;
       }
       if (url === '/api/branding') {
-        return { city_title: 'Birchwood Village' };
+        return { city_title: 'Oakridge Village' };
       }
       if (url.startsWith('/api/permits/parcels/profile')) {
         return {

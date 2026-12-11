@@ -24,7 +24,7 @@ describe('branding cache and retry helpers', () => {
       .mockResolvedValueOnce({ ok: false, status: 503 })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ city_title: 'City of Birchwood', theme_primary: '#2d4a2d' }),
+        json: async () => ({ city_title: 'City of Oakridge', theme_primary: '#2d4a2d' }),
       });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -36,8 +36,8 @@ describe('branding cache and retry helpers', () => {
 
     await vi.advanceTimersByTimeAsync(100);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(onSuccess).toHaveBeenCalledWith({ city_title: 'City of Birchwood', theme_primary: '#2d4a2d' });
-    expect(loadCachedBranding().city_title).toBe('City of Birchwood');
+    expect(onSuccess).toHaveBeenCalledWith({ city_title: 'City of Oakridge', theme_primary: '#2d4a2d' });
+    expect(loadCachedBranding().city_title).toBe('City of Oakridge');
     cancel();
   });
 });

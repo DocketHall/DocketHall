@@ -143,13 +143,13 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
         json={
             "title": "Planner Consultation Test",
             "allow_anonymous": False,
-            "forward_emails": "planner@birchwood.gov, engineer@birchwood.gov",
+            "forward_emails": "planner@oakridge.gov, engineer@oakridge.gov",
             "fields": [{"key": "topic", "label": "Topic", "type": "text", "required": True}],
         },
     )
     assert f_res.status_code == 201
     fid = f_res.json()["id"]
-    assert f_res.json()["forward_emails"] == "planner@birchwood.gov, engineer@birchwood.gov"
+    assert f_res.json()["forward_emails"] == "planner@oakridge.gov, engineer@oakridge.gov"
     try:
         pub = admin_client.get("/api/forms/public").json()
         pub_match = next(f for f in pub if f["id"] == fid)
@@ -161,7 +161,7 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
         )
         assert sub.status_code == 201
         assert any(
-            recips == ["planner@birchwood.gov", "engineer@birchwood.gov"] and "Setback" in body
+            recips == ["planner@oakridge.gov", "engineer@oakridge.gov"] and "Setback" in body
             for recips, _subj, body in sent_calls
         )
 

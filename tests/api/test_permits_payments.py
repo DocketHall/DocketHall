@@ -101,7 +101,7 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
             "permit_use_id": puse_id,
             "applicant_name": "Test Resident",
             "applicant_email": "resident@example.com",
-            "property_address": "107 Birchwood Ave",
+            "property_address": "107 Oakridge Ave",
             "description": "Re-Roof",
             "estimated_value": "7875.00",
             "contractor_name": "Ringsak Roofing",
@@ -170,26 +170,26 @@ def test_build_external_payment_url_cpteller_prefill():
     import urllib.parse
     from app.permits import build_external_payment_url
 
-    base = "https://secure.cpteller.com/terminal/portal/?op=hC2VCz6fryXG"
+    base = "https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP"
     url = build_external_payment_url(
         base,
         {
             "permit_number": "PRM-2026-0042",
             "fee_amount": "$120.00",
             "applicant_name": "Jane Resident",
-            "property_address": "101 Birchwood Ln",
+            "property_address": "101 Oakridge Ln",
             "applicant_email": "jane@example.com",
             "applicant_phone": "651-555-0100",
         },
     )
     qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-    assert qs["op"] == ["hC2VCz6fryXG"]
+    assert qs["op"] == ["DEMO_PORTAL_OP"]
     assert qs["Account"] == ["~PRM-2026-0042"]
     assert qs["Comments"] == ["PRM-2026-0042"]
     assert qs["Amount"] == ["120.00"]
     assert qs["FirstName"] == ["Jane"]
     assert qs["LastName"] == ["Resident"]
-    assert qs["Address1"] == ["101 Birchwood Ln"]
+    assert qs["Address1"] == ["101 Oakridge Ln"]
     assert qs["Email"] == ["jane@example.com"]
     assert qs["Phone"] == ["651-555-0100"]
 

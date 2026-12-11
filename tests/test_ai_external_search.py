@@ -30,10 +30,10 @@ class ExternalSearchTests(unittest.TestCase):
 
     def test_normalize_deduplicates_and_prepends_https(self):
         urls = normalize_external_urls(
-            ["example.gov", "https://example.gov", "https://cityofbirchwood.com/", ""],
+            ["example.gov", "https://example.gov", "https://cityofoakridge.com/", ""],
             resolve_dns=False,
         )
-        self.assertEqual(urls, ["https://example.gov/", "https://cityofbirchwood.com/"])
+        self.assertEqual(urls, ["https://example.gov/", "https://cityofoakridge.com/"])
 
     def test_html_to_text_and_excerpt(self):
         raw = "<html><head><title>City Hall Hours</title><script>var x=1;</script></head><body><h1>Hours</h1><p>City Hall is open Monday through Friday 8 AM to 4 PM.</p></body></html>"

@@ -35,14 +35,14 @@ from app.codification_parser import (
 
 
 class CodificationParserTest(unittest.TestCase):
-    def test_clean_birchwood_section_pages_and_split_series(self):
+    def test_clean_oakridge_section_pages_and_split_series(self):
         page1 = (
             "Code 101 - page 1\n"
             "101.  ADOPTION OF CODE\n"
-            "The Council of the City of Birchwood Village does ordain:\n"
+            "The Council of the City of Oakridge Village does ordain:\n"
             "101.010.  ADOPTION OF CODE.  The substantive general ordinances of The City of\n"
-            "Birchwood Village, Minnesota, are hereby codified in book form entitled\n"
-            '"Municipal Code of The City of Birchwood Village, Minnesota".\n'
+            "Oakridge Village, Minnesota, are hereby codified in book form entitled\n"
+            '"Municipal Code of The City of Oakridge Village, Minnesota".\n'
             "101.090 SEPARABILITY.  If any chapter, section, sentence, clause or other part\n"
             "of this Code should be adjudged void, such decision shall not affect the validity.\n"
         )
@@ -69,8 +69,8 @@ class CodificationParserTest(unittest.TestCase):
     def test_sequence_aware_ocr_repair_and_inline_split(self):
         raw = (
             "103.010. CERTAIN TERMS DEFINED. As used herein.\n\n"
-            "103.020. CITY. The City of Birchwood Village.\n\n"
-            "103.030. CITY COUNCIL. The Council of the City of Birchwood Village. "
+            "103.020. CITY. The City of Oakridge Village.\n\n"
+            "103.030. CITY COUNCIL. The Council of the City of Oakridge Village. "
             "l03.040. COUNTY. The County of Washington, Minnesota.\n\n"
             "103.050. CODE. The Municipal Code."
         )
@@ -127,7 +127,7 @@ class CodificationParserTest(unittest.TestCase):
         code_hdr_page = (
             "Code 101 - page 1\n"
             "101. ADOPTION OF CODE\n"
-            "The substantive general ordinances of the City of Birchwood Village are codified."
+            "The substantive general ordinances of the City of Oakridge Village are codified."
         )
         self.assertEqual(page_needs_ocr(code_hdr_page), (False, ""))
 
@@ -237,7 +237,7 @@ class CodificationParserTest(unittest.TestCase):
         pdf_buf = io.BytesIO()
         img.save(pdf_buf, format="PDF", resolution=150.0)
 
-        parsed = parse_code_pdf(pdf_buf.getvalue(), "BirchwoodCityCode801.pdf", split_children=True, enable_ocr=True)
+        parsed = parse_code_pdf(pdf_buf.getvalue(), "OakridgeCityCode801.pdf", split_children=True, enable_ocr=True)
         self.assertTrue(parsed["used_ocr"])
         self.assertEqual(parsed["ocr_pages"], [1])
         sec = parsed["chapters"][0]["sections"][0]

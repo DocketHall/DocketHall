@@ -15,7 +15,6 @@
 
 """City Calendar & Configurable Facility Reservations module."""
 from datetime import date, datetime, timezone
-import os
 from typing import Literal
 import uuid
 
@@ -101,29 +100,6 @@ def bootstrap() -> None:
         conn.execute("SELECT pg_advisory_xact_lock(424246)")
         conn.execute(SCHEMA)
         conn.execute(PROGRAM_SCHEMA)
-        is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
-        if not is_birchwood and conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
-            ct_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-            is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
-        if is_birchwood:
-            hall_rules = (
-                "Hall Rental Policy & Rental Agreement: (1) Reservations are confirmed upon receipt of rental fee "
-                "and refundable damage deposit ($100.00). (2) Pick up and return keys per City Hall instructions. "
-                "(3) Leave the hall clean, sweep/wipe surfaces, and remove all trash after your event. "
-                "(4) No smoking inside Village Hall; comply with capacity, parking, and quiet-hours ordinances. "
-                "(5) Submitting a reservation constitutes agreement to indemnify the City for event-related damages."
-            )
-            conn.execute(
-                "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, sort_order) "
-                "VALUES ('Village Hall', 'Main municipal meeting hall available for community and private events (includes City Hall Rental Agreement & Hall Rental Policy).', '$75.00', '$25.00', '$100.00', '', %s, 1) "
-                "ON CONFLICT (name) DO NOTHING",
-                (hall_rules,),
-            )
-            conn.execute(
-                "UPDATE reservable_facilities SET rules = %s "
-                "WHERE name = 'Village Hall' AND rules = 'Please leave hall clean and remove all trash after your event.'",
-                (hall_rules,),
-            )
 
 
 def _row_to_facility(r) -> dict:

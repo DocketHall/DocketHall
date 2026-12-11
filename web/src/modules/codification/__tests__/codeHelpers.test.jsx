@@ -30,7 +30,7 @@ describe('StructuredCodeBody table rendering', () => {
   });
 
   it('nests a./b. under 1./2. and (1)/(i) under (a)', () => {
-    const birchwood = [
+    const oakridge = [
       '1. Limitation on number.',
       '',
       '2. Enforcement.',
@@ -41,7 +41,7 @@ describe('StructuredCodeBody table rendering', () => {
       '',
       '3. Exceptions.',
     ].join('\n');
-    const blocks = parseStructuredCodeBody(birchwood).filter((b) => b.type === 'clause');
+    const blocks = parseStructuredCodeBody(oakridge).filter((b) => b.type === 'clause');
     expect(blocks.map((b) => [b.marker, b.level])).toEqual([
       ['1.', 1],
       ['2.', 1],

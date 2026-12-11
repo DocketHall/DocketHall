@@ -17,7 +17,6 @@
 from datetime import date
 import io
 import json
-import os
 import re
 from typing import Any, Literal
 
@@ -212,67 +211,6 @@ _SEED_FORMS: list[dict[str, Any]] = [
     },
 ]
 
-_BIRCHWOOD_FORMS: list[dict[str, Any]] = [
-    {
-        "slug": "solicitor-registration",
-        "title": "Solicitor Registration Form",
-        "form_kind": "form",
-        "description": "Register to conduct door-to-door solicitation, peddling, or transient merchant activity within the City.",
-        "sort_order": 5,
-        "fields": [
-            {
-                "key": "organization_name",
-                "section": "Applicant & Organization",
-                "label": "Organization / Business Name",
-                "type": "text",
-                "required": True,
-            },
-            {
-                "key": "business_address",
-                "section": "Applicant & Organization",
-                "label": "Business Street Address, City, State & ZIP",
-                "type": "text",
-                "required": True,
-            },
-            {
-                "key": "solicitation_purpose",
-                "section": "Solicitation Details",
-                "label": "Nature of business, goods, or services to be offered",
-                "type": "textarea",
-                "required": True,
-            },
-            {
-                "key": "start_date",
-                "section": "Solicitation Details",
-                "label": "Requested Start Date",
-                "type": "date",
-                "required": True,
-            },
-            {
-                "key": "end_date",
-                "section": "Solicitation Details",
-                "label": "Requested End Date",
-                "type": "date",
-                "required": True,
-            },
-            {
-                "key": "vehicle_info",
-                "section": "Vehicle & Identification",
-                "label": "Vehicle Make, Model, Color & License Plate (if applicable)",
-                "type": "text",
-                "required": False,
-            },
-            {
-                "key": "criminal_conviction",
-                "section": "Vehicle & Identification",
-                "label": "Have any applicants been convicted of a felony, gross misdemeanor, or misdemeanor involving fraud/theft in the past 5 years?",
-                "type": "yes_no_explain",
-                "required": True,
-            },
-        ],
-    },
-]
-
 
 def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
     conn.execute(
@@ -291,16 +229,6 @@ def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
     )
 
 
-def _is_birchwood_city(conn: Any) -> bool:
-    if os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood":
-        return True
-    if conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
-        row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        if row and "birchwood" in str(row[0] or "").lower():
-            return True
-    return False
-
-
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(424250)")
@@ -308,9 +236,6 @@ def bootstrap() -> None:
         existing_cnt = conn.execute("SELECT COUNT(*) FROM city_forms").fetchone()[0]
         if existing_cnt == 0:
             for item in _SEED_FORMS:
-                _insert_seed_form(conn, item)
-        if _is_birchwood_city(conn):
-            for item in _BIRCHWOOD_FORMS:
                 _insert_seed_form(conn, item)
 
 
