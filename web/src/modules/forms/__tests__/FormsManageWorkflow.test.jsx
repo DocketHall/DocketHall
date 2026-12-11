@@ -79,7 +79,7 @@ describe('FormsManagePage workflow', () => {
     render(<FormsManagePage initialTab="create" />);
 
     fireEvent.change(screen.getByLabelText(/Title \*/i), {
-      target: { value: "choose Birchwood's mascot" },
+      target: { value: "choose Oakridge's mascot" },
     });
     fireEvent.change(screen.getByLabelText(/Type/i), {
       target: { value: 'poll' },
@@ -110,8 +110,8 @@ describe('FormsManagePage workflow', () => {
   it('allows editing an existing question and saving updated options', async () => {
     const existing = {
       id: 6,
-      title: "choose Birchwood's mascot",
-      slug: 'choose-birchwood-s-mascot',
+      title: "choose Oakridge's mascot",
+      slug: 'choose-oakridge-s-mascot',
       form_kind: 'poll',
       is_public: true,
       submission_count: 0,
@@ -134,7 +134,7 @@ describe('FormsManagePage workflow', () => {
 
     render(<FormsManagePage />);
     await waitFor(() => {
-      expect(screen.getByText("choose Birchwood's mascot")).toBeInTheDocument();
+      expect(screen.getByText("choose Oakridge's mascot")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));

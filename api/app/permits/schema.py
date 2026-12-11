@@ -16,7 +16,6 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Permits database schema, constants, and seed bootstrap."""
 from datetime import date, timedelta
-import json
 import os
 
 from ..db import pool
@@ -513,114 +512,6 @@ def bootstrap() -> None:
             "ON CONFLICT (permit_type_id, name) DO NOTHING",
             (sc_id,),
         )
-        # Seed Birchwood-specific permit types, checklists, and survey guidance
-        is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
-        if not is_birchwood and conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
-            ct_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-            is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
-        if is_birchwood:
-            conn.execute(
-                "UPDATE permit_portal_settings SET payment_url = %s, updated_at = now() "
-                "WHERE id = 1 AND COALESCE(payment_url, '') = ''",
-                ("https://secure.cpteller.com/terminal/portal/?op=hC2VCz6fryXG",),
-            )
-            from .models import (
-                ESCROW_REFUND_CUSTOM_FIELDS,
-                HOME_OCCUPANCY_CUSTOM_FIELDS,
-                ROW_FRANCHISEE_CUSTOM_FIELDS,
-                VACANT_BUILDING_CUSTOM_FIELDS,
-                VARIANCE_CUSTOM_FIELDS,
-            )
-            conn.execute(
-                "UPDATE permit_types SET custom_fields = %s::jsonb "
-                "WHERE name = 'Variance Application' AND (custom_fields IS NULL OR custom_fields = '[]'::jsonb)",
-                (json.dumps(VARIANCE_CUSTOM_FIELDS),),
-            )
-            row_pt = conn.execute(
-                "SELECT id FROM permit_types WHERE name = 'Right of Way Permit'"
-            ).fetchone()
-            if row_pt:
-                conn.execute(
-                    "INSERT INTO permit_uses "
-                    "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
-                    "VALUES (%s, 'ROW Franchisee Registration', TRUE, FALSE, FALSE, 2) "
-                    "ON CONFLICT (permit_type_id, name) DO NOTHING",
-                    (row_pt[0],),
-                )
-                conn.execute(
-                    "UPDATE permit_types SET custom_fields = %s::jsonb "
-                    "WHERE id = %s AND (custom_fields IS NULL OR custom_fields = '[]'::jsonb)",
-                    (json.dumps(ROW_FRANCHISEE_CUSTOM_FIELDS), row_pt[0]),
-                )
-
-            birchwood_extra_permits = [
-                (
-                    "Vacant Building Registration",
-                    "Annual registration and safety contact filing for vacant buildings.",
-                    "annual_license",
-                    "calendar_year",
-                    ["applicant_email", "applicant_phone", "property_address", "owner_name"],
-                    VACANT_BUILDING_CUSTOM_FIELDS,
-                    [("Vacant Building Registration (Annual)", False, False, False)],
-                ),
-                (
-                    "Home Occupancy Permit",
-                    "Home occupation compliance checklist and zoning review.",
-                    "construction",
-                    "none",
-                    ["applicant_email", "applicant_phone", "property_address", "owner_name"],
-                    HOME_OCCUPANCY_CUSTOM_FIELDS,
-                    [("Home Occupancy Checklist & Permit", False, False, False)],
-                ),
-                (
-                    "Escrow Refund Request",
-                    "Request release of a permit or zoning escrow deposit after final inspection.",
-                    "construction",
-                    "none",
-                    ["applicant_email", "applicant_phone", "property_address", "owner_name"],
-                    ESCROW_REFUND_CUSTOM_FIELDS,
-                    [("Permit Escrow Refund Request", False, False, False)],
-                ),
-            ]
-            base_order = len(_SEED_CATALOG) + 2
-            for idx, (pt_name, pt_desc, pt_kind, pt_exp, pt_req, pt_cf, pt_uses) in enumerate(birchwood_extra_permits):
-                conn.execute(
-                    "INSERT INTO permit_types "
-                    "(name, description, sort_order, kind, expiration_rule, required_fields, custom_fields) "
-                    "VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb) "
-                    "ON CONFLICT (name) DO NOTHING",
-                    (pt_name, pt_desc, base_order + idx, pt_kind, pt_exp, json.dumps(pt_req), json.dumps(pt_cf)),
-                )
-                pt_id = conn.execute(
-                    "SELECT id FROM permit_types WHERE name = %s", (pt_name,)
-                ).fetchone()[0]
-                for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(pt_uses):
-                    conn.execute(
-                        "INSERT INTO permit_uses "
-                        "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
-                        "VALUES (%s, %s, %s, FALSE, %s, %s) "
-                        "ON CONFLICT (permit_type_id, name) DO NOTHING",
-                        (pt_id, u_name, req_plans, req_survey, u_idx + 1),
-                    )
-
-            birchwood_survey_note = (
-                "1. Contractor Registration & COI: Contractors must be registered with the City with a current "
-                "Certificate of Insurance on file (include the City as additionally insured; all contractors must hold a valid state license).\n"
-                "2. Design Plans: Provide before and after design plans when appropriate.\n"
-                "3. Survey Requirements: Permits marked as requiring a survey (new homes, additions, decks, "
-                "retaining walls, driveways/patios over 100 sq ft, sheds, fences, variances, and shoreline work) "
-                "must include a certified boundary/as-built survey showing lot lines, setbacks, structure dimensions, "
-                "impervious surface calculations, and existing/proposed elevations."
-            )
-            migrated_coi = conn.execute(
-                "UPDATE permit_portal_settings SET required_documents_note = %s "
-                "WHERE id = 1 AND required_documents_note LIKE '1. Certificate of Insurance from your Contractor%%' "
-                "RETURNING id",
-                (birchwood_survey_note,),
-            ).fetchone()
-            if migrated_coi:
-                conn.execute("UPDATE permit_uses SET requires_coi = FALSE WHERE requires_coi = TRUE")
-
         if conn.execute("SELECT COUNT(*) FROM contractor_licenses").fetchone()[0] == 0:
             today = date.today()
             next_year = (today + timedelta(days=365)).isoformat()
@@ -635,8 +526,8 @@ def bootstrap() -> None:
                     "Preferred residential & shoreline general contractor.",
                 ),
                 (
-                    "MN-EL-21904", "Birchwood Electric Co.", "Electrical",
-                    "Samira Patel", "dispatch@birchwoodelectric.example", "(555) 234-5502",
+                    "MN-EL-21904", "Oakridge Electric Co.", "Electrical",
+                    "Samira Patel", "dispatch@oakridgeelectric.example", "(555) 234-5502",
                     "445 Commerce Blvd", six_mos,
                     "Civic Shield Insurance", "EL-441022", six_mos, "$25,000", six_mos, "active",
                     "Master electrical license on file.",

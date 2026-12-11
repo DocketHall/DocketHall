@@ -43,8 +43,8 @@ export const THEME_PRESETS = [
     },
   },
   {
-    id: 'birchwood',
-    label: 'Birchwood Forest',
+    id: 'forest',
+    label: 'Woodland Forest',
     colors: {
       theme_primary: '#2d4a2d',
       theme_secondary: '#4a7c59',
