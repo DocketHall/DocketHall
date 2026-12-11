@@ -179,7 +179,9 @@ MODULE = CivicModule(
             "items": [
                 {"section": "blog-manage", "label": "Blog & Articles", "permission": "blog.manage", "feature": "blog"},
                 {"section": "notices-manage", "label": "News, Notices, Bids & Jobs", "permission": "notices.manage"},
-                {"section": "directory-manage", "label": "Directory & FAQs", "permission": "directory.manage"},
+                {"section": "directory-manage", "label": "Directory & Locations", "permission": "directory.manage"},
+                {"section": "directory-manage/boards", "label": "Boards & Commissions", "permission": "directory.manage"},
+                {"section": "directory-manage/faqs", "label": "Public FAQs", "permission": "directory.manage"},
                 {"section": "pages-manage", "label": "City Pages & Quick Links", "permission": "pages.manage"},
                 {"section": "forms-manage", "label": "Forms & Opinion Polls", "permission": "forms.manage"},
             ],
