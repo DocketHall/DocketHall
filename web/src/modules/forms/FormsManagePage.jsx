@@ -130,7 +130,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       populateEditDraft(frm);
       setTab('create', { skipUrl: true });
     }
-  }, [editingId, forms, initialFormId, initialView, loadSubmissions, populateEditDraft]);
+  }, [editingId, forms, initialFormId, initialView, loadSubmissions, populateEditDraft, setTab]);
 
   useEffect(() => {
     syncFromUrl();

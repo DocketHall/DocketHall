@@ -324,7 +324,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [standalone, scrollToAnchor]);
+  }, [initialSection, standalone, scrollToAnchor]);
 
   // Debounced backend search when q changes
   useEffect(() => {
