@@ -1,0 +1,278 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+
+const EMPTY_ACCT = {
+  account_number: '',
+  customer_name: '',
+  customer_email: '',
+  service_address: '',
+  parcel_id: '',
+  meter_id: '',
+  mailing_address_line1: '',
+  mailing_city: '',
+  mailing_state: '',
+  mailing_zip: '',
+  last_read_value: '0',
+};
+
+export default function UtilityAccountsTab() {
+  const showToast = useToast();
+  const [accounts, setAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [q, setQ] = useState('');
+  const [showNew, setShowNew] = useState(false);
+  const [form, setForm] = useState(EMPTY_ACCT);
+  const [saving, setSaving] = useState(false);
+
+  const [transferSource, setTransferSource] = useState(null);
+  const [transferForm, setTransferForm] = useState({
+    new_customer_name: '',
+    new_customer_email: '',
+    new_account_number: '',
+    final_read_value: '',
+    final_read_date: '',
+    notes: '',
+  });
+  const [transferring, setTransferring] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await api('/api/utilities/accounts');
+      setAccounts(Array.isArray(list) ? list : []);
+    } catch (err) {
+      showToast(err.message || 'Could not load utility accounts', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    return accounts.filter((a) => {
+      if (statusFilter !== 'all' && (a.status || 'active') !== statusFilter) return false;
+      if (!ql) return true;
+      const hay = `${a.account_number} ${a.customer_name} ${a.service_address} ${a.parcel_id} ${a.meter_id}`.toLowerCase();
+      return hay.includes(ql);
+    });
+  }, [accounts, statusFilter, q]);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api('/api/utilities/accounts', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...form,
+          last_read_value: Number(form.last_read_value || 0),
+        }),
+      });
+      showToast('Utility account created', 'ok');
+      setForm(EMPTY_ACCT);
+      setShowNew(false);
+      await load();
+    } catch (err) {
+      showToast(err.message || 'Failed to create account', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleApprove = async (acct) => {
+    try {
+      await api(`/api/utilities/accounts/${acct.id}/approve`, { method: 'POST' });
+      showToast(`Approved ${acct.account_number}`, 'ok');
+      await load();
+    } catch (err) {
+      showToast(err.message || 'Failed to approve application', 'error');
+    }
+  };
+
+  const handleTransfer = async (e) => {
+    e.preventDefault();
+    if (!transferSource) return;
+    setTransferring(true);
+    try {
+      const res = await api(`/api/utilities/accounts/${transferSource.id}/transfer`, {
+        method: 'POST',
+        body: JSON.stringify({
+          new_customer_name: transferForm.new_customer_name.trim(),
+          new_customer_email: transferForm.new_customer_email.trim(),
+          new_account_number: transferForm.new_account_number.trim(),
+          final_read_value: transferForm.final_read_value !== '' ? Number(transferForm.final_read_value) : null,
+          final_read_date: transferForm.final_read_date.trim(),
+          notes: transferForm.notes.trim(),
+        }),
+      });
+      showToast(`Transferred meter to ${res.new_account.account_number}`, 'ok');
+      setTransferSource(null);
+      await load();
+    } catch (err) {
+      showToast(err.message || 'Transfer failed', 'error');
+    } finally {
+      setTransferring(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: '1rem' }}>
+      <div className="card" style={{ padding: '1rem' }}>
+        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <div>
+            <h3 style={{ margin: 0 }}>Utility Accounts &amp; Meter Transfers</h3>
+            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
+              Manage customer accounts tied to water meters and parcels, approve new resident applications, and transfer meters when properties change hands.
+            </p>
+          </div>
+          <button type="button" className="btn primary" onClick={() => setShowNew((v) => !v)}>
+            {showNew ? 'Cancel' : '+ New Utility Account'}
+          </button>
+        </div>
+
+        {showNew && (
+          <form onSubmit={handleCreate} style={{ padding: '.85rem', borderRadius: '8px', background: '#f8fafc', border: '1px solid var(--cd-border)', marginBottom: '1rem' }}>
+            <div className="row" style={{ marginBottom: '.55rem' }}>
+              <label className="field" style={{ flex: 1 }}><span>Account # *</span><input required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
+              <label className="field" style={{ flex: 1 }}><span>Customer / Resident Name *</span><input required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Email</span><input type="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
+            </div>
+            <div className="row" style={{ marginBottom: '.55rem' }}>
+              <label className="field" style={{ flex: 2 }}><span>Service Address *</span><input required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Water Meter ID</span><input value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Parcel ID</span><input value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Starting Meter Read</span><input type="number" step="0.01" value={form.last_read_value} onChange={(e) => setForm({ ...form, last_read_value: e.target.value })} /></label>
+            </div>
+            <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Creating…' : 'Create Account'}</button>
+          </form>
+        )}
+
+        <div className="row" style={{ marginBottom: '.75rem', gap: '.5rem', alignItems: 'center' }}>
+          <input
+            style={{ flex: 1, minWidth: '220px' }}
+            placeholder="Search account #, customer, meter ID, parcel, or address…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+            <option value="all">All Statuses ({accounts.length})</option>
+            <option value="active">Active</option>
+            <option value="pending">Pending Applications</option>
+            <option value="closed">Closed / Transferred</option>
+          </select>
+        </div>
+
+        {loading ? (
+          <p className="muted">Loading accounts…</p>
+        ) : !filtered.length ? (
+          <p className="muted">No utility accounts match your filter.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Account #</th>
+                  <th>Resident / Customer</th>
+                  <th>Service Address</th>
+                  <th>Meter ID</th>
+                  <th>Parcel ID</th>
+                  <th>Status</th>
+                  <th>Balance</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((a) => (
+                  <tr key={a.id}>
+                    <td><code>{a.account_number}</code></td>
+                    <td>
+                      <div>{a.customer_name}</div>
+                      {a.customer_email && <div className="muted" style={{ fontSize: '.78rem' }}>{a.customer_email}</div>}
+                    </td>
+                    <td>{a.service_address || '—'}</td>
+                    <td>{a.meter_id || '—'}</td>
+                    <td>{a.parcel_id || '—'}</td>
+                    <td>
+                      <span className={`badge ${a.status === 'active' ? 'active' : a.status === 'pending' ? 'draft' : 'disabled'}`}>
+                        {a.status || 'active'}
+                      </span>
+                    </td>
+                    <td><strong>${Number(a.previous_balance || 0).toFixed(2)}</strong></td>
+                    <td>
+                      <div className="actions">
+                        {a.status === 'pending' && (
+                          <button type="button" className="btn sm primary" onClick={() => handleApprove(a)}>
+                            Approve
+                          </button>
+                        )}
+                        {a.status === 'active' && (
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={() => {
+                              setTransferSource(a);
+                              setTransferForm({
+                                new_customer_name: '',
+                                new_customer_email: '',
+                                new_account_number: '',
+                                final_read_value: String(a.last_read_value ?? ''),
+                                final_read_date: '',
+                                notes: '',
+                              });
+                            }}
+                          >
+                            Transfer
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {transferSource && (
+        <form onSubmit={handleTransfer} className="card" style={{ padding: '1rem', borderLeft: '4px solid #2563eb' }}>
+          <h3 style={{ marginTop: 0 }}>
+            Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})
+          </h3>
+          <p className="muted" style={{ fontSize: '.85rem' }}>
+            Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance ${Number(transferSource.previous_balance || 0).toFixed(2)}) and opens a new active account for the incoming resident.
+          </p>
+          <div className="row" style={{ marginBottom: '.6rem' }}>
+            <label className="field" style={{ flex: 1 }}><span>New Resident Name *</span><input required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>New Resident Email</span><input type="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>New Account # (optional)</span><input value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
+          </div>
+          <div className="row" style={{ marginBottom: '.75rem' }}>
+            <label className="field" style={{ flex: 1 }}><span>Final Meter Read</span><input type="number" step="0.01" value={transferForm.final_read_value} onChange={(e) => setTransferForm({ ...transferForm, final_read_value: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>Final Read Date</span><input type="date" value={transferForm.final_read_date} onChange={(e) => setTransferForm({ ...transferForm, final_read_date: e.target.value })} /></label>
+            <label className="field" style={{ flex: 2 }}><span>Transfer Notes</span><input value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} /></label>
+          </div>
+          <div className="actions">
+            <button type="submit" className="btn primary" disabled={transferring}>{transferring ? 'Transferring…' : 'Complete Account Transfer'}</button>
+            <button type="button" className="btn" onClick={() => setTransferSource(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

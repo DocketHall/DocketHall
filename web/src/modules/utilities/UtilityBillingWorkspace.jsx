@@ -12,8 +12,10 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import UtilityAccountsTab from './UtilityAccountsTab.jsx';
+import UtilityDelinquencyTab from './UtilityDelinquencyTab.jsx';
 
-const UTILITY_TABS = ['batch', 'rates', 'ledger'];
+const UTILITY_TABS = ['accounts', 'batch', 'delinquency', 'rates', 'ledger'];
 
 const EMPTY_SETTINGS = {
   utility_name: '',
@@ -28,6 +30,13 @@ const EMPTY_SETTINGS = {
   remit_to_address_line2: '',
   promo_notice: '',
   late_penalty_pct: 5,
+  late_fee_mode: 'pct',
+  late_fee_flat: 15,
+  late_fee_grace_days: 5,
+  tax_cert_min_balance: 50,
+  tax_cert_cutoff_month: 11,
+  tax_cert_admin_fee: 25,
+  tax_cert_county_name: '',
   water_rate_per_unit: 0,
   water_unit_divisor: 1000,
   water_min_charge: 0,
@@ -221,26 +230,44 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       <div className="tabs">
         <button
           type="button"
+          className={`btn sm${section === 'accounts' ? ' active' : ''}`}
+          onClick={() => setSection('accounts')}
+        >
+          Accounts &amp; Transfers
+        </button>
+        <button
+          type="button"
           className={`btn sm${section === 'batch' ? ' active' : ''}`}
           onClick={() => setSection('batch')}
         >
-          CSV Batch Billing & Payments
+          Meter Reader &amp; Billing
+        </button>
+        <button
+          type="button"
+          className={`btn sm${section === 'delinquency' ? ' active' : ''}`}
+          onClick={() => setSection('delinquency')}
+        >
+          Late Fees &amp; Tax Roll
         </button>
         <button
           type="button"
           className={`btn sm${section === 'rates' ? ' active' : ''}`}
           onClick={() => setSection('rates')}
         >
-          Rates & Statement Settings
+          Rates &amp; City Rules
         </button>
         <button
           type="button"
           className={`btn sm${section === 'ledger' ? ' active' : ''}`}
           onClick={() => setSection('ledger')}
         >
-          Ledger, Late Fees & Reconciliation
+          Statements &amp; Ledger
         </button>
       </div>
+
+      {section === 'accounts' && <UtilityAccountsTab />}
+
+      {section === 'delinquency' && <UtilityDelinquencyTab settings={settings} />}
 
       {section === 'ledger' && (
         <BillingManagePage
@@ -321,6 +348,88 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   </button>
                 </div>
               ))}
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
+            <h3 style={{ margin: 0 }}>Late Fee &amp; Property Tax Certification Rules (City-Specific)</h3>
+            <p className="muted" style={{ margin: 0, fontSize: '.9rem' }}>
+              Configure how delinquent utility balances accrue late penalties and qualify for annual county property tax certification.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem' }}>
+              <label>
+                Late Fee Calculation Mode
+                <select
+                  value={settings.late_fee_mode || 'pct'}
+                  onChange={(e) => setSettings({ ...settings, late_fee_mode: e.target.value })}
+                >
+                  <option value="pct">Percentage of unpaid balance</option>
+                  <option value="flat">Flat dollar fee</option>
+                  <option value="both">Flat fee + percentage</option>
+                </select>
+              </label>
+              <label>
+                Late Penalty (%)
+                <input
+                  type="number"
+                  step="0.01"
+                  value={settings.late_penalty_pct ?? 5}
+                  onChange={(e) => setSettings({ ...settings, late_penalty_pct: e.target.value })}
+                />
+              </label>
+              <label>
+                Flat Late Fee ($)
+                <input
+                  type="number"
+                  step="0.01"
+                  value={settings.late_fee_flat ?? 15}
+                  onChange={(e) => setSettings({ ...settings, late_fee_flat: e.target.value })}
+                />
+              </label>
+              <label>
+                Grace Period (Days)
+                <input
+                  type="number"
+                  value={settings.late_fee_grace_days ?? 5}
+                  onChange={(e) => setSettings({ ...settings, late_fee_grace_days: e.target.value })}
+                />
+              </label>
+              <label>
+                Tax Cert Minimum Balance ($)
+                <input
+                  type="number"
+                  step="0.01"
+                  value={settings.tax_cert_min_balance ?? 50}
+                  onChange={(e) => setSettings({ ...settings, tax_cert_min_balance: e.target.value })}
+                />
+              </label>
+              <label>
+                Tax Cert Admin Fee ($)
+                <input
+                  type="number"
+                  step="0.01"
+                  value={settings.tax_cert_admin_fee ?? 25}
+                  onChange={(e) => setSettings({ ...settings, tax_cert_admin_fee: e.target.value })}
+                />
+              </label>
+              <label>
+                Certification Cutoff Month (1–12)
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  value={settings.tax_cert_cutoff_month ?? 11}
+                  onChange={(e) => setSettings({ ...settings, tax_cert_cutoff_month: e.target.value })}
+                />
+              </label>
+              <label>
+                County Auditor / Treasurer Name
+                <input
+                  value={settings.tax_cert_county_name || ''}
+                  onChange={(e) => setSettings({ ...settings, tax_cert_county_name: e.target.value })}
+                  placeholder="e.g. Boone County Auditor"
+                />
+              </label>
             </div>
           </div>
 
