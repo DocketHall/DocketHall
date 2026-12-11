@@ -101,14 +101,15 @@ export default function CitationsContestsTab() {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
+      <div>
+        <h1 style={{ margin: 0 }}>Contested Citations &amp; Hearings</h1>
+        <p className="muted" style={{ margin: '.25rem 0 0' }}>
+          Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
+        </p>
+      </div>
       <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem' }}>
-          <div>
-            <h3 style={{ margin: 0 }}>Contested Citations &amp; Hearing Queue</h3>
-            <p className="muted" style={{ margin: '.25rem 0 0', fontSize: '.9rem' }}>
-              Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
-            </p>
-          </div>
+          <h3 style={{ margin: 0 }}>Hearing Queue</h3>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter contested citations">
               <option value="contested">Pending Hearing / Contested</option>
