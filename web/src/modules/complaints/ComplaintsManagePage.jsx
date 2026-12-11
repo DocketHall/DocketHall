@@ -293,29 +293,35 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h1 style={{ margin: 0 }}>311, Code Enforcement &amp; Assets</h1>
+        <h1 style={{ margin: 0 }}>
+          {tab === 'work_orders'
+            ? '311 / Work Orders'
+            : tab === 'assets'
+              ? 'Municipal Assets & Preventive Maintenance'
+              : 'Complaint Queue & Investigations'}
+        </h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
-          Staff workbench for 311 work orders, municipal assets &amp; preventive maintenance, code investigations, and Notices of Violation.
+          {tab === 'work_orders'
+            ? 'Assign, schedule, and track 311 maintenance and field work orders.'
+            : tab === 'assets'
+              ? 'Manage municipal infrastructure assets, inspection schedules, and preventive maintenance.'
+              : 'Review resident complaints, schedule code reinspections, and issue Notices of Violation.'}
         </p>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
-          Complaint Queue ({items.length})
-        </button>
-        <button type="button" className={`btn sm${tab === 'reinspection' ? ' active' : ''}`} onClick={() => setTab('reinspection')}>
-          Reinspection &amp; Deadlines
-        </button>
-        <button type="button" className={`btn sm${tab === 'work_orders' ? ' active' : ''}`} onClick={() => setTab('work_orders')}>
-          311 / Work Orders
-        </button>
-        <button type="button" className={`btn sm${tab === 'assets' ? ' active' : ''}`} onClick={() => setTab('assets')}>
-          Assets &amp; PM
-        </button>
-        <button type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
-          + Log Oral / Staff Complaint
-        </button>
-      </div>
+      {tab !== 'work_orders' && tab !== 'assets' && (
+        <div className="tabs">
+          <button type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
+            Complaint Queue ({items.length})
+          </button>
+          <button type="button" className={`btn sm${tab === 'reinspection' ? ' active' : ''}`} onClick={() => setTab('reinspection')}>
+            Reinspection &amp; Deadlines
+          </button>
+          <button type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
+            + Log Oral / Staff Complaint
+          </button>
+        </div>
+      )}
 
       {tab === 'work_orders' && (
         <WorkOrdersTab woList={woList} setWoList={setWoList} setEditingWo={setEditingWo} showToast={showToast} />

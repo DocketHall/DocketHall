@@ -50,7 +50,7 @@ const EMPTY_SETTINGS = {
 
 export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const showToast = useToast();
-  const [section, setSection] = useUrlTab('utilities-manage', UTILITY_TABS, 'batch', initialTab);
+  const [section] = useUrlTab('utilities-manage', UTILITY_TABS, 'batch', initialTab);
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
 
@@ -227,44 +227,6 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <div className="tabs">
-        <button
-          type="button"
-          className={`btn sm${section === 'accounts' ? ' active' : ''}`}
-          onClick={() => setSection('accounts')}
-        >
-          Accounts &amp; Transfers
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'batch' ? ' active' : ''}`}
-          onClick={() => setSection('batch')}
-        >
-          Meter Reader &amp; Billing
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'delinquency' ? ' active' : ''}`}
-          onClick={() => setSection('delinquency')}
-        >
-          Late Fees &amp; Tax Roll
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'rates' ? ' active' : ''}`}
-          onClick={() => setSection('rates')}
-        >
-          Rates &amp; City Rules
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'ledger' ? ' active' : ''}`}
-          onClick={() => setSection('ledger')}
-        >
-          Statements &amp; Ledger
-        </button>
-      </div>
-
       {section === 'accounts' && <UtilityAccountsTab />}
 
       {section === 'delinquency' && <UtilityDelinquencyTab settings={settings} />}
@@ -272,8 +234,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       {section === 'ledger' && (
         <BillingManagePage
           fixedBillType="utility"
-          pageTitle="Utility Billing & Accounts"
+          pageTitle="Utility Statements & Ledger"
           pageSubtitle="Manage water, sewer, and trash utility statements, late fees, and GL reconciliation."
+          hideTabs
         />
       )}
 

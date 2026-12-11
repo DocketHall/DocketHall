@@ -101,6 +101,12 @@ const SECTION_TO_ICON = {
   'citations-manage/contests': 'council',
   'citations-manage/tools': 'sla',
   'citations-manage/reconciliation': 'reports',
+  agendas: 'agendas',
+  'agendas/queue': 'audit',
+  'records-repo': 'records',
+  'records-repo/foia': 'audit',
+  'codification-admin': 'codification',
+  'gallery-manage': 'gallery',
 };
 
 function renderGlyph(id, size) {

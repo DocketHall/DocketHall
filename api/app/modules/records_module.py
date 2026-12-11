@@ -72,6 +72,7 @@ MODULE = CivicModule(
             "permission": "records.view",
             "items": [
                 {"section": "records-repo", "label": "Contracts & Resolutions", "permission": "records.view"},
+                {"section": "records-repo/foia", "label": "FOIA / Public Records", "permission": "records.manage", "feature": "foia_requests"},
             ],
         },
     ],
