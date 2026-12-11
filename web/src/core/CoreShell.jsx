@@ -46,13 +46,19 @@ const ADVANCED_SECTIONS = new Set([
   'properties',
   'permits-reports',
   'preferences-permits',
+  'complaints-manage/assets',
   'preferences-complaints',
   'preferences-calendar',
   'compliance-programs',
   'renewals',
+  'utilities-manage/delinquency',
+  'utilities-manage/rates',
+  'citations-manage/tools',
+  'citations-manage/reconciliation',
   'integrations',
-  'audit',
+  'pdf-accessibility',
   'sla-rules',
+  'audit',
 ]);
 
 function getWorkspaceRoute() {
@@ -625,7 +631,7 @@ export default function CoreShell() {
                 </button>
               </div>
             )}
-            {hasStaffView && (
+            {effectiveNavView === 'staff' && (
               <div
                 style={{
                   display: 'flex',
@@ -689,8 +695,10 @@ export default function CoreShell() {
                   type="button"
                   className={activeSection === 'my-account' ? 'active' : ''}
                   onClick={() => navigate('#my-account')}
+                  style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                 >
-                  My Civic Account
+                  <ServiceIcon id="users" size={15} />
+                  <span>My Civic Account</span>
                 </button>
               </div>
             )}
@@ -763,7 +771,8 @@ export default function CoreShell() {
                 );
               }
 
-              const hasActiveChild = mod.items.some(it => it.section === activeSection);
+              const cleanHash = hash.split('?')[0];
+              const hasActiveChild = mod.items.some(it => it.section === cleanHash || it.section === activeSection);
               const isOpen = q ? true : (openSubmenus[mod.id] !== undefined ? !!openSubmenus[mod.id] : hasActiveChild);
               return (
                 <div key={mod.id} className="nav-group">
@@ -808,56 +817,76 @@ export default function CoreShell() {
             })}
 
             {effectiveNavView === 'staff' && (isAdmin || canManageSettings) && (() => {
-              const adminItems = [
-                isAdmin && { section: 'users', label: 'Manage Users' },
-                isAdmin && { section: 'modules', label: 'Manage Modules' },
-                canManageSettings && { section: 'preferences-general', label: 'General & Branding' },
-                isAdmin && { section: 'integrations', label: 'Email & Integrations' },
-                isAdmin && { section: 'audit', label: 'Audit Log' },
-                canManageSettings && { section: 'sla-rules', label: 'SLA & Escalations' },
-                canManageSettings && { section: 'pdf-accessibility', label: 'PDF Accessibility' },
-                canManageSettings && { section: 'preferences-backup', label: 'Backup & Restore' },
-              ].filter(Boolean);
+              const adminGroups = [
+                {
+                  id: 'admin-site-access',
+                  label: 'Site & Access',
+                  items: [
+                    canManageSettings && { section: 'preferences-general', label: 'General & Branding' },
+                    isAdmin && { section: 'users', label: 'Manage Users' },
+                    isAdmin && { section: 'modules', label: 'Manage Modules' },
+                    isAdmin && { section: 'integrations', label: 'Email & Integrations' },
+                  ].filter(Boolean),
+                },
+                {
+                  id: 'admin-compliance-system',
+                  label: 'Compliance & System',
+                  items: [
+                    canManageSettings && { section: 'pdf-accessibility', label: 'PDF Accessibility' },
+                    canManageSettings && { section: 'sla-rules', label: 'SLA & Escalations' },
+                    isAdmin && { section: 'audit', label: 'Audit Log' },
+                    canManageSettings && { section: 'preferences-backup', label: 'Backup & Restore' },
+                  ].filter(Boolean),
+                },
+              ];
               const q = menuFilter.trim().toLowerCase();
-              const modeAdmin = (uiMode === 'simple' && !q)
-                ? adminItems.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeSection)
-                : adminItems;
-              const visibleAdmin = q
-                ? ('administration'.includes(q) ? modeAdmin : modeAdmin.filter(it => it.label.toLowerCase().includes(q)))
-                : modeAdmin;
-              if (visibleAdmin.length === 0) return null;
-              const adminActive = adminItems.some(it => it.section === activeSection);
-              const adminOpen = q ? true : (openSubmenus['admin-section'] !== undefined ? !!openSubmenus['admin-section'] : adminActive);
-              return (
-                <div id="menu-admin" style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.55rem', marginTop: '.4rem' }}>
-                  <button
-                    type="button"
-                    className="nav-parent"
-                    aria-expanded={adminOpen}
-                    onClick={() => setOpenSubmenus(prev => ({ ...prev, 'admin-section': !adminOpen }))}
-                    style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569' }}
+              return adminGroups.map((grp, idx) => {
+                const modeItems = (uiMode === 'simple' && !q)
+                  ? grp.items.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeSection)
+                  : grp.items;
+                const visibleItems = q
+                  ? (grp.label.toLowerCase().includes(q) || 'administration'.includes(q)
+                    ? modeItems
+                    : modeItems.filter(it => it.label.toLowerCase().includes(q)))
+                  : modeItems;
+                if (visibleItems.length === 0) return null;
+                const grpActive = grp.items.some(it => it.section === activeSection);
+                const grpOpen = q ? true : (openSubmenus[grp.id] !== undefined ? !!openSubmenus[grp.id] : grpActive);
+                return (
+                  <div
+                    key={grp.id}
+                    id={idx === 0 ? 'menu-admin' : `menu-${grp.id}`}
+                    style={idx === 0 ? { borderTop: '1px solid #e2e8f0', paddingTop: '.55rem', marginTop: '.4rem' } : { marginTop: '.2rem' }}
                   >
-                    <span>Administration</span>
-                    <span className="nav-arrow" aria-hidden="true">{adminOpen ? '▾' : '▸'}</span>
-                  </button>
-                  {adminOpen && (
-                    <div className="nav-submenu">
-                      {visibleAdmin.map(it => (
-                        <button
-                          key={it.section}
-                          type="button"
-                          className={activeSection === it.section ? 'active' : ''}
-                          onClick={() => navigate(`#${it.section}`)}
-                          style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
-                        >
-                          <ServiceIcon id={it.icon || it.section} size={13} />
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
+                    <button
+                      type="button"
+                      className="nav-parent"
+                      aria-expanded={grpOpen}
+                      onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
+                      style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569' }}
+                    >
+                      <span>{grp.label}</span>
+                      <span className="nav-arrow" aria-hidden="true">{grpOpen ? '▾' : '▸'}</span>
+                    </button>
+                    {grpOpen && (
+                      <div className="nav-submenu">
+                        {visibleItems.map(it => (
+                          <button
+                            key={it.section}
+                            type="button"
+                            className={activeSection === it.section ? 'active' : ''}
+                            onClick={() => navigate(`#${it.section}`)}
+                            style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
+                          >
+                            <ServiceIcon id={it.icon || it.section} size={13} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              });
             })()}
           </nav>
         )}
