@@ -180,6 +180,7 @@ describe('AgendaMinutesTab workflow', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('dialog', { name: 'Send Minutes to Agenda for Approval' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add to Agenda' })).not.toBeDisabled();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to Agenda' }));
