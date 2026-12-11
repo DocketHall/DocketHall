@@ -475,7 +475,7 @@ class PermitUsePatch(BaseModel):
 class PermitCreateIn(BaseModel):
     permit_type_id: int
     permit_use_id: int
-    applicant_name: str
+    applicant_name: str = ""
     applicant_email: str = ""
     applicant_phone: str = ""
     property_address: str = ""
@@ -489,10 +489,32 @@ class PermitCreateIn(BaseModel):
     project_description: str = ""
     estimated_value: str = ""
     accepted_terms: bool = False
+    save_as_draft: bool = False
     project_name: str = ""
     custom_data: dict[str, Any] = {}
     prerequisite_permit_id: int | None = None
     related_permit_id: int | None = None
+
+
+class PermitDraftPatchIn(BaseModel):
+    permit_type_id: int | None = None
+    permit_use_id: int | None = None
+    applicant_name: str | None = None
+    applicant_email: str | None = None
+    applicant_phone: str | None = None
+    property_address: str | None = None
+    building_name: str | None = None
+    suite_name: str | None = None
+    parcel_id: str | None = None
+    owner_name: str | None = None
+    contractor_id: int | None = None
+    contractor_name: str | None = None
+    contractor_license: str | None = None
+    project_description: str | None = None
+    estimated_value: str | None = None
+    accepted_terms: bool | None = None
+    project_name: str | None = None
+    custom_data: dict[str, Any] | None = None
 
 
 class PermitLinkIn(BaseModel):
