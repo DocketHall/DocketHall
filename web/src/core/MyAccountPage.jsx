@@ -19,8 +19,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ROLE_LABELS, api, formatDate, formatTime12h } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
+import ContractorProfileCard from '../modules/permits/ContractorProfileCard.jsx';
 
-const ACCOUNT_TABS = ['all', 'permits', 'complaints', 'reservations', 'records', 'bills', 'forms'];
+const ACCOUNT_TABS = ['all', 'permits', 'contractor', 'complaints', 'reservations', 'records', 'bills', 'forms'];
 
 const TOPIC_LABELS = {
   agendas: 'Meeting Agendas & Minutes',
@@ -333,6 +334,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             {[
               ['all', 'All Activity'],
               ...(enabled.has('permits') ? [['permits', `Permits & Inspections (${permits.length})`]] : []),
+              ...(enabled.has('permits') ? [['contractor', 'Contractor Registration']] : []),
               ...(enabled.has('complaints') ? [['complaints', `311 & Complaints (${complaints.length})`]] : []),
               ...(enabled.has('calendar') ? [['reservations', `Reservations (${reservations.length})`]] : []),
               ...(enabled.has('records') ? [['records', `FOIA Requests (${recordsRequests.length})`]] : []),
@@ -364,6 +366,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           </div>
         </div>
       </div>
+
+      {tab === 'contractor' && enabled.has('permits') && (
+        <ContractorProfileCard userEmail={user.email || ''} />
+      )}
 
       {(tab === 'all' || tab === 'permits') && enabled.has('permits') && (
         <div className="card">

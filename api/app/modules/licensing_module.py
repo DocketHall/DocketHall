@@ -25,7 +25,7 @@ LICENSING_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "insurance_carrier", "insurance_policy_no", "insurance_expires_at",
             "bond_amount", "bond_expires_at", "status", "notes",
             "coi_filename", "coi_content_type", "coi_size_bytes", "coi_object_key",
-            "created_at", "updated_at",
+            "user_id", "created_at", "updated_at",
         ],
         set(),
         True,

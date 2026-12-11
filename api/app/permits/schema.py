@@ -299,6 +299,7 @@ CREATE TABLE IF NOT EXISTS contractor_licenses (
     coi_content_type     TEXT NOT NULL DEFAULT '',
     coi_size_bytes       BIGINT NOT NULL DEFAULT 0,
     coi_object_key       TEXT NOT NULL DEFAULT '',
+    user_id              BIGINT REFERENCES users(id) ON DELETE SET NULL,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -306,6 +307,8 @@ ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_filename TEXT NOT N
 ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_content_type TEXT NOT NULL DEFAULT '';
 ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_size_bytes BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_object_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS contractor_licenses_user_idx ON contractor_licenses(user_id);
 CREATE INDEX IF NOT EXISTS contractor_licenses_status_idx ON contractor_licenses(status, business_name);
 CREATE TABLE IF NOT EXISTS contractor_documents (
     id             BIGSERIAL PRIMARY KEY,

@@ -75,3 +75,55 @@ def test_permit_contractor_id_link_and_reverse_lookup(admin_client, applicant_cl
     linked_ids = {p["id"] for p in rev.json()}
     assert p1_data["id"] in linked_ids
     assert p2.json()["id"] in linked_ids
+
+
+def test_contractor_self_service_registration_and_coi_update(admin_client, applicant_client):
+    # 1. Applicant initially has no linked contractor registration
+    empty = applicant_client.get("/api/permits/contractors/mine")
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["contractor"] is None
+
+    # 2. Applicant self-registers -> created as 'pending'
+    reg = applicant_client.post(
+        "/api/permits/contractors/mine",
+        json={
+            "license_number": "MN-SELF-777",
+            "business_name": "Self-Service Electric LLC",
+            "license_type": "Electrical",
+            "contact_name": "Alex Spark",
+            "phone": "555-0199",
+            "insurance_expires_at": "2028-01-01",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    ctr = reg.json()["contractor"]
+    assert ctr["status"] == "pending"
+    assert ctr["license_number"] == "MN-SELF-777"
+
+    # 3. Staff approves contractor to 'active'
+    act = admin_client.patch(f"/api/permits/contractors/{ctr['id']}", json={"status": "active"})
+    assert act.status_code == 200, act.text
+    assert act.json()["status"] == "active"
+
+    # 4. Contact-only update keeps status 'active'
+    c_upd = applicant_client.patch("/api/permits/contractors/mine", json={"phone": "555-0200"})
+    assert c_upd.status_code == 200, c_upd.text
+    assert c_upd.json()["contractor"]["phone"] == "555-0200"
+    assert c_upd.json()["contractor"]["status"] == "active"
+
+    # 5. Compliance-field update moves status back to 'pending' for review
+    comp_upd = applicant_client.patch(
+        "/api/permits/contractors/mine",
+        json={"insurance_expires_at": "2029-01-01"},
+    )
+    assert comp_upd.status_code == 200, comp_upd.text
+    assert comp_upd.json()["contractor"]["status"] == "pending"
+
+    # 6. Upload COI via self-service endpoint
+    coi = applicant_client.post(
+        "/api/permits/contractors/mine/coi",
+        files={"file": ("coi-2029.pdf", b"%PDF-1.4 mock coi", "application/pdf")},
+    )
+    assert coi.status_code == 201, coi.text
+    assert coi.json()["contractor"]["coi_on_file"] is True
+    assert coi.json()["contractor"]["status"] == "pending"

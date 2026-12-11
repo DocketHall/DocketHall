@@ -572,6 +572,38 @@ class ContractorIn(BaseModel):
     notes: str = ""
 
 
+class ContractorSelfRegisterIn(BaseModel):
+    license_number: str
+    business_name: str
+    license_type: str = "General Contractor"
+    contact_name: str = ""
+    email: str = ""
+    phone: str = ""
+    address: str = ""
+    license_expires_at: str = ""
+    insurance_carrier: str = ""
+    insurance_policy_no: str = ""
+    insurance_expires_at: str = ""
+    bond_amount: str = ""
+    bond_expires_at: str = ""
+
+
+class ContractorSelfPatchIn(BaseModel):
+    license_number: str | None = None
+    business_name: str | None = None
+    license_type: str | None = None
+    contact_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    address: str | None = None
+    license_expires_at: str | None = None
+    insurance_carrier: str | None = None
+    insurance_policy_no: str | None = None
+    insurance_expires_at: str | None = None
+    bond_amount: str | None = None
+    bond_expires_at: str | None = None
+
+
 class ContractorPatch(BaseModel):
     license_number: str | None = None
     business_name: str | None = None

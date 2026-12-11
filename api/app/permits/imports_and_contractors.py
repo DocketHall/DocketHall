@@ -23,7 +23,7 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -31,6 +31,7 @@ from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import require_permission
 from ..db import pool
+from ..integrations import send_notification_email
 from ..storage import get_object_or_404
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -427,6 +428,215 @@ def list_registered_contractors(
             "compliant": c["compliant"],
         })
     return out
+
+
+def _find_user_contractor_row(conn, user: dict):
+    """Look up the contractor_licenses row linked to `user` (by user_id, or by verified email)."""
+    row = conn.execute(
+        sql.SQL("SELECT {} FROM contractor_licenses WHERE user_id = %s LIMIT 1").format(sql.SQL(_CONTRACTOR_COLS)),
+        (user["id"],),
+    ).fetchone()
+    if row:
+        return row
+    u_email = (user.get("email") or "").strip()
+    if u_email:
+        row = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM contractor_licenses "
+                "WHERE user_id IS NULL AND LOWER(email) = LOWER(%s) "
+                "ORDER BY id ASC LIMIT 1"
+            ).format(sql.SQL(_CONTRACTOR_COLS)),
+            (u_email,),
+        ).fetchone()
+        if row:
+            conn.execute(
+                "UPDATE contractor_licenses SET user_id = %s, updated_at = now() WHERE id = %s",
+                (user["id"], row[0]),
+            )
+            return row
+    return None
+
+
+@router.get("/contractors/mine")
+def get_my_contractor_profile(user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
+    """Return the signed-in user's linked contractor registration, if any."""
+    with pool.connection() as conn, conn.transaction():
+        row = _find_user_contractor_row(conn, user)
+        if not row:
+            return {"contractor": None}
+        c = _row_to_contractor(row)
+        _attach_contractor_documents(conn, [c])
+        return {"contractor": c}
+
+
+@router.post("/contractors/mine", status_code=201)
+def self_register_contractor(
+    body: ContractorSelfRegisterIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    """Allow a contractor account to submit a new contractor registration (pending staff approval)."""
+    lic = body.license_number.strip()
+    biz = body.business_name.strip()
+    if not lic or not biz:
+        raise HTTPException(status_code=400, detail="License number and business name are required")
+    lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date")
+    ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date")
+    bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date")
+
+    with pool.connection() as conn, conn.transaction():
+        existing = _find_user_contractor_row(conn, user)
+        if existing:
+            raise HTTPException(status_code=409, detail="Your account already has a contractor registration")
+        dup = conn.execute(
+            "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
+            (lic,),
+        ).fetchone()
+        if dup:
+            raise HTTPException(status_code=409, detail=f"Contractor license '{lic}' is already registered")
+        row = conn.execute(
+            sql.SQL(
+                "INSERT INTO contractor_licenses "
+                "(license_number, business_name, license_type, contact_name, email, phone, address, "
+                " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
+                " bond_amount, bond_expires_at, status, user_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s) "
+                "RETURNING {}"
+            ).format(sql.SQL(_CONTRACTOR_COLS)),
+            (
+                lic, biz, body.license_type.strip() or "General Contractor",
+                body.contact_name.strip(), (body.email or user.get("email") or "").strip(),
+                body.phone.strip(), body.address.strip(),
+                lic_exp, body.insurance_carrier.strip(), body.insurance_policy_no.strip(), ins_exp,
+                body.bond_amount.strip(), bond_exp, user["id"],
+            ),
+        ).fetchone()
+        c = _row_to_contractor(row)
+        _attach_contractor_documents(conn, [c])
+    record_audit(user["username"], "permits.contractor_self_register", f"{lic} ({biz})")
+    send_notification_email(
+        "permits_submitted",
+        f"[DocketHall] New Contractor Registration Pending Review: {biz}",
+        f"Contractor {biz} (License {lic}) was submitted by {user['username']} and is pending staff approval.",
+        link_path="/app#contractors",
+        request=request,
+    )
+    return {"contractor": c}
+
+
+@router.patch("/contractors/mine")
+def update_my_contractor_profile(
+    body: ContractorSelfPatchIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    """Allow a contractor to update their registration; compliance-sensitive changes move status to pending."""
+    with pool.connection() as conn, conn.transaction():
+        cur = _find_user_contractor_row(conn, user)
+        if not cur:
+            raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
+        lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date") if body.license_expires_at is not None else cur[8]
+        ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date") if body.insurance_expires_at is not None else cur[11]
+        bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date") if body.bond_expires_at is not None else cur[13]
+        compliance_changed = any([
+            body.license_number is not None and body.license_number.strip() != (cur[1] or ""),
+            body.license_type is not None and body.license_type.strip() != (cur[3] or ""),
+            body.license_expires_at is not None and lic_exp != cur[8],
+            body.insurance_carrier is not None and body.insurance_carrier.strip() != (cur[9] or ""),
+            body.insurance_policy_no is not None and body.insurance_policy_no.strip() != (cur[10] or ""),
+            body.insurance_expires_at is not None and ins_exp != cur[11],
+            body.bond_amount is not None and body.bond_amount.strip() != (cur[12] or ""),
+            body.bond_expires_at is not None and bond_exp != cur[13],
+        ])
+        next_status = "pending" if compliance_changed else cur[14]
+        try:
+            row = conn.execute(
+                sql.SQL(
+                    "UPDATE contractor_licenses SET "
+                    "license_number = COALESCE(%s, license_number), "
+                    "business_name = COALESCE(%s, business_name), "
+                    "license_type = COALESCE(%s, license_type), "
+                    "contact_name = COALESCE(%s, contact_name), "
+                    "email = COALESCE(%s, email), "
+                    "phone = COALESCE(%s, phone), "
+                    "address = COALESCE(%s, address), "
+                    "license_expires_at = %s, "
+                    "insurance_carrier = COALESCE(%s, insurance_carrier), "
+                    "insurance_policy_no = COALESCE(%s, insurance_policy_no), "
+                    "insurance_expires_at = %s, "
+                    "bond_amount = COALESCE(%s, bond_amount), "
+                    "bond_expires_at = %s, "
+                    "status = %s, "
+                    "updated_at = now() "
+                    "WHERE id = %s "
+                    "RETURNING {}"
+                ).format(sql.SQL(_CONTRACTOR_COLS)),
+                (
+                    body.license_number.strip() if body.license_number is not None else None,
+                    body.business_name.strip() if body.business_name is not None else None,
+                    body.license_type.strip() if body.license_type is not None else None,
+                    body.contact_name.strip() if body.contact_name is not None else None,
+                    body.email.strip() if body.email is not None else None,
+                    body.phone.strip() if body.phone is not None else None,
+                    body.address.strip() if body.address is not None else None,
+                    lic_exp,
+                    body.insurance_carrier.strip() if body.insurance_carrier is not None else None,
+                    body.insurance_policy_no.strip() if body.insurance_policy_no is not None else None,
+                    ins_exp,
+                    body.bond_amount.strip() if body.bond_amount is not None else None,
+                    bond_exp,
+                    next_status,
+                    cur[0],
+                ),
+            ).fetchone()
+        except Exception as exc:
+            if "unique" in str(exc).lower():
+                raise HTTPException(status_code=409, detail="That license number is already registered")
+            raise
+        c = _row_to_contractor(row)
+        _attach_contractor_documents(conn, [c])
+    record_audit(user["username"], "permits.contractor_self_update", f"{c['license_number']} (status={next_status})")
+    if compliance_changed:
+        send_notification_email(
+            "permits_submitted",
+            f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
+            f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
+            link_path="/app#contractors",
+            request=request,
+        )
+    return {"contractor": c}
+
+
+@router.post("/contractors/mine/coi", status_code=201)
+async def upload_my_contractor_coi(
+    request: Request,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    """Allow a contractor to upload an updated Certificate of Insurance (sets status to pending for verification)."""
+    with pool.connection() as conn, conn.transaction():
+        cur = _find_user_contractor_row(conn, user)
+        if not cur:
+            raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
+        cid = cur[0]
+    c = await _store_contractor_coi_doc(cid, file, "Certificate of Insurance", True, user)
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            sql.SQL("UPDATE contractor_licenses SET status = 'pending', updated_at = now() WHERE id = %s RETURNING {}").format(
+                sql.SQL(_CONTRACTOR_COLS)
+            ),
+            (cid,),
+        ).fetchone()
+        c = _row_to_contractor(row)
+        _attach_contractor_documents(conn, [c])
+    send_notification_email(
+        "permits_submitted",
+        f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
+        f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",
+        link_path="/app#contractors",
+        request=request,
+    )
+    return {"contractor": c}
 
 
 @router.get("/contractors/{contractor_id}/permits")
