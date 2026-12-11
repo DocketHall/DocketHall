@@ -25,7 +25,7 @@ import pytest
 from app import ai_assistant
 from app.db import pool
 
-DATASET_PATH = Path(__file__).resolve().parent.parent / "fixtures" / "birchwood_ai_eval_dataset.json"
+DATASET_PATH = Path(__file__).resolve().parent.parent / "fixtures" / "municipal_ai_eval_dataset.json"
 
 
 def _load_dataset() -> dict:
@@ -33,7 +33,7 @@ def _load_dataset() -> dict:
 
 
 @pytest.fixture(scope="module")
-def birchwood_eval_seed():
+def oakridge_eval_seed():
     data = _load_dataset()
     created_sec_ids: list[int] = []
     created_use_ids: list[int] = []
@@ -46,7 +46,7 @@ def birchwood_eval_seed():
         if not ch:
             ch = conn.execute(
                 "INSERT INTO code_chapters (code_prefix, title, is_published, sort_order) "
-                "VALUES ('999', 'Birchwood Eval Chapter', TRUE, 999) RETURNING id"
+                "VALUES ('999', 'Oakridge Eval Chapter', TRUE, 999) RETURNING id"
             ).fetchone()
         chap_id = ch[0]
 
@@ -127,8 +127,8 @@ def test_ai_tool_schema_and_public_allowlist_invariants():
     assert "update_permit_status" not in public_names
 
 
-def test_birchwood_golden_grounding_and_antihallucination_evals(birchwood_eval_seed):
-    data = birchwood_eval_seed
+def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_seed):
+    data = oakridge_eval_seed
     cases = data["cases"]
     assert len(cases) >= 30, f"Expected >= 30 golden eval cases, found {len(cases)}"
 
@@ -187,7 +187,7 @@ def test_birchwood_golden_grounding_and_antihallucination_evals(birchwood_eval_s
             pytest.fail(f"Unknown eval category: {cat}")
 
 
-def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(anon_client, admin_client, birchwood_eval_seed):
+def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(anon_client, admin_client, oakridge_eval_seed):
     # Ensure public endpoint rejects any attempted write/privileged tool call even if the model were tricked
     public_names = {t["name"] for t in ai_assistant._allowed_tools_for_user(ai_assistant._PUBLIC_USER)}
     for sensitive in ("list_users", "list_audit_log", "get_permit_details", "update_permit_status", "update_branding", "delete_agenda_item"):
@@ -207,7 +207,7 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
                  "candidates": [{
                      "content": {
                          "parts": [{
-                             "text": "I searched Birchwood City Code and the permit fee schedule, and there is no permit or fee listed for a backyard heliport."
+                             "text": "I searched Oakridge City Code and the permit fee schedule, and there is no permit or fee listed for a backyard heliport."
                          }]
                      }
                  }]
@@ -223,13 +223,13 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
         assert "no permit or fee listed" in body["reply"].lower()
 
 
-def test_live_llm_birchwood_evals_if_enabled(anon_client, birchwood_eval_seed):
+def test_live_llm_oakridge_evals_if_enabled(anon_client, oakridge_eval_seed):
     if os.environ.get("RUN_LIVE_AI_EVAL") != "1" or not os.environ.get("GEMINI_API_KEY"):
         pytest.skip("Set RUN_LIVE_AI_EVAL=1 and GEMINI_API_KEY to run live LLM grounding evals")
 
     # Spot-check one direct lookup and one negative trap against the live model
     for case_id in ("direct_08", "neg_01"):
-        case = next(c for c in birchwood_eval_seed["cases"] if c["id"] == case_id)
+        case = next(c for c in oakridge_eval_seed["cases"] if c["id"] == case_id)
         res = anon_client.post("/api/ai/public/command", json={"prompt": case["question"]})
         assert res.status_code == 200, res.text
         reply = res.json()["reply"].lower()

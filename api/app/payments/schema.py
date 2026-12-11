@@ -16,7 +16,6 @@
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import base64
 import json
-import os
 import re
 import urllib.error
 import urllib.parse
@@ -121,9 +120,6 @@ def _parse_cents(fee_text: str) -> int:
         return 0
 
 
-BIRCHWOOD_CPTELLER_URL = "https://secure.cpteller.com/terminal/portal/?op=hC2VCz6fryXG"
-
-
 def _get_external_payment_url(conn) -> str:
     row = conn.execute(
         "SELECT config FROM core_integrations WHERE provider = 'stripe'"
@@ -138,11 +134,7 @@ def _get_external_payment_url(conn) -> str:
         ).fetchone()
         if prow and str(prow[0] or "").strip():
             return str(prow[0]).strip()
-    is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
-    if not is_birchwood and conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
-        ct_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
-    return BIRCHWOOD_CPTELLER_URL if is_birchwood else ""
+    return ""
 
 
 def _load_stripe_row(conn) -> dict:

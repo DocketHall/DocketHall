@@ -61,7 +61,7 @@ describe('New admin panels & api() JSON serialization', () => {
             source_type: 'agenda_packet',
             source_id: 7,
             module: 'Agendas',
-            title: 'Birchwood Connections Committee — 2026-11-09 — Packet',
+            title: 'Oakridge Connections Committee — 2026-11-09 — Packet',
             filename: 'packet.pdf',
             page_count: 4,
             summary: 'Non-Compliant',

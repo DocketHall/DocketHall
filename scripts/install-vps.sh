@@ -18,7 +18,7 @@
 # Hetzner, Linode, Google Compute Engine).
 #
 # Example:
-#   DOMAIN=portal.cityofbirchwood.com \
+#   DOMAIN=portal.examplecity.gov \
 #   curl -fsSL https://raw.githubusercontent.com/DocketHall/DocketHall/main/scripts/install-vps.sh | sudo -E bash
 #
 # Optional env:

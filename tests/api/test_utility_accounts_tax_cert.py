@@ -64,7 +64,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
     cfg = admin_client.put(
         "/api/utilities/settings",
         json={
-            "utility_name": "City of Birchwood Water",
+            "utility_name": "City of Oakridge Water",
             "late_fee_mode": "percent",
             "late_penalty_pct": 10.0,
             "late_fee_grace_days": 0,
