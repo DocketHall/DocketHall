@@ -29,7 +29,10 @@ export function buildPermitPaymentUrl(baseUrl, permit) {
   if (!permit) return raw;
 
   const pnum = String(permit.permit_number || '').trim();
-  if (pnum) url.searchParams.set('Account', `~${pnum}`);
+  if (pnum) {
+    url.searchParams.set('Account', `~${pnum}`);
+    url.searchParams.set('Comments', pnum);
+  }
 
   const feeRaw = String(permit.fee_amount || '').trim();
   const amtMatch = feeRaw.match(/^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$/);
@@ -59,4 +62,20 @@ export function buildPermitPaymentUrl(baseUrl, permit) {
   if (phone) url.searchParams.set('Phone', phone);
 
   return url.toString();
+}
+
+/**
+ * Build an external payment portal URL (e.g., CPTeller) for any payable item
+ * (permit, municipal bill/citation, or facility reservation).
+ */
+export function buildItemPaymentUrl(baseUrl, item) {
+  if (!item) return String(baseUrl || '').trim();
+  return buildPermitPaymentUrl(baseUrl, {
+    permit_number: item.reference_number || item.permit_number || item.reservation_number || '',
+    fee_amount: item.fee_amount ?? item.amount_due ?? '',
+    applicant_name: item.applicant_name || item.payer_name || item.requester_name || '',
+    property_address: item.property_address || item.service_address || '',
+    applicant_email: item.applicant_email || item.payer_email || item.requester_email || '',
+    applicant_phone: item.applicant_phone || item.requester_phone || '',
+  });
 }

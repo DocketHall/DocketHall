@@ -519,6 +519,11 @@ def bootstrap() -> None:
             ct_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
             is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
         if is_birchwood:
+            conn.execute(
+                "UPDATE permit_portal_settings SET payment_url = %s, updated_at = now() "
+                "WHERE id = 1 AND COALESCE(payment_url, '') = ''",
+                ("https://secure.cpteller.com/terminal/portal/?op=hC2VCz6fryXG",),
+            )
             from .models import (
                 ESCROW_REFUND_CUSTOM_FIELDS,
                 HOME_OCCUPANCY_CUSTOM_FIELDS,
