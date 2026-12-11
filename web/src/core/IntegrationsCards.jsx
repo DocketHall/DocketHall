@@ -102,7 +102,8 @@ export function StripePaymentsCard({ showToast }) {
   const [pubKey, setPubKey] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [currency, setCurrency] = useState('usd');
-  const [enabled, setEnabled] = useState(true);
+  const [extUrl, setExtUrl] = useState('');
+  const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
@@ -112,7 +113,8 @@ export function StripePaymentsCard({ showToast }) {
         setCfg(d);
         setPubKey(d.publishable_key || '');
         setCurrency(d.currency || 'usd');
-        setEnabled(d.has_secret_key ? Boolean(d.enabled) : true);
+        setExtUrl(d.external_payment_url || '');
+        setEnabled(Boolean(d.has_secret_key && d.enabled));
       })
       .catch(() => {});
   }, []);
@@ -125,8 +127,9 @@ export function StripePaymentsCard({ showToast }) {
       const payload = {
         publishable_key: pubKey.trim(),
         currency: currency.trim() || 'usd',
+        external_payment_url: extUrl.trim(),
         enabled,
-        validate_key: true,
+        validate_key: Boolean(secretKey.trim()),
       };
       if (secretKey.trim()) payload.secret_key = secretKey.trim();
       if (webhookSecret.trim()) payload.webhook_secret = webhookSecret.trim();
@@ -211,6 +214,20 @@ export function StripePaymentsCard({ showToast }) {
             <label>Webhook Endpoint URL (for Stripe Dashboard)</label>
             <input readOnly value={`${window.location.origin}/api/payments/webhook`} />
           </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="stripe-ext-url">External Payment Portal URL (CPTeller / Hosted Checkout, optional)</label>
+          <input
+            id="stripe-ext-url"
+            type="url"
+            placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
+            value={extUrl}
+            onChange={(e) => setExtUrl(e.target.value)}
+          />
+          <span className="muted" style={{ fontSize: '.78rem' }}>
+            Used for permits, utility bills, citations, and reservations when Stripe Checkout is not enabled. CPTeller URLs are automatically pre-filled.
+          </span>
         </div>
 
         <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.9rem', cursor: 'pointer' }}>

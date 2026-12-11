@@ -20,6 +20,7 @@ import { ROLE_LABELS, api, formatDate, formatTime12h } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import ContractorProfileCard from '../modules/permits/ContractorProfileCard.jsx';
+import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 
 const ACCOUNT_TABS = ['all', 'permits', 'contractor', 'complaints', 'reservations', 'records', 'bills', 'forms'];
 
@@ -116,6 +117,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
           detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
           fee_amount: b.amount_due,
+          service_address: b.service_address || '',
         });
       }
     }
@@ -275,6 +277,21 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     >
                       {payingKey === item.key ? 'Redirecting…' : 'Pay Online'}
                     </button>
+                  ) : data?.external_payment_url ? (
+                    <a
+                      className="btn sm primary"
+                      href={buildItemPaymentUrl(data.external_payment_url, {
+                        reference_number: item.reference_number || (item.label.split(' ').slice(1).join(' ')),
+                        fee_amount: item.fee_amount,
+                        applicant_name: user.username,
+                        applicant_email: user.email,
+                        service_address: item.service_address || '',
+                      })}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Pay Online
+                    </a>
                   ) : (
                     <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                   )}

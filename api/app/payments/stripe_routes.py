@@ -36,7 +36,7 @@ from ..integrations import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, schema_for_slug, tenant_context, validate_tenant_slug
 
 
-from .schema import _load_stripe_row, _parse_cents
+from .schema import _get_external_payment_url, _load_stripe_row, _parse_cents
 
 
 def _get_active_stripe_secrets():
@@ -55,6 +55,7 @@ class StripeConfigIn(BaseModel):
     publishable_key: str | None = None
     webhook_secret: str | None = None
     currency: str | None = None
+    external_payment_url: str | None = None
     enabled: bool | None = None
     validate_key: bool = True
 
@@ -114,7 +115,8 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             cur_val_at = None
             new_status = "Saved without validation"
 
-    new_cfg = {"webhook_secret": new_wh, "currency": new_cur}
+    new_ext_url = (cur_cfg.get("external_payment_url") or "") if body.external_payment_url is None else body.external_payment_url.strip()
+    new_cfg = {"webhook_secret": new_wh, "currency": new_cur, "external_payment_url": new_ext_url}
     with pool.connection() as conn:
         if validated_now:
             conn.execute(
@@ -142,9 +144,11 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
 @router.get("/config")
 def get_public_payment_config():
     secrets = _get_active_stripe_secrets()
+    with pool.connection() as conn:
+        ext_url = _get_external_payment_url(conn)
     if not secrets:
-        return {"enabled": False, "currency": "usd"}
-    return {"enabled": True, "currency": secrets[2]}
+        return {"enabled": False, "currency": "usd", "external_payment_url": ext_url}
+    return {"enabled": True, "currency": secrets[2], "external_payment_url": ext_url}
 
 
 def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, str, str, int]:

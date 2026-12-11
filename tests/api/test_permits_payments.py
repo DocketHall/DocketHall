@@ -185,6 +185,7 @@ def test_build_external_payment_url_cpteller_prefill():
     qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
     assert qs["op"] == ["hC2VCz6fryXG"]
     assert qs["Account"] == ["~PRM-2026-0042"]
+    assert qs["Comments"] == ["PRM-2026-0042"]
     assert qs["Amount"] == ["120.00"]
     assert qs["FirstName"] == ["Jane"]
     assert qs["LastName"] == ["Resident"]
