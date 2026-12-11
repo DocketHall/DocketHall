@@ -36,6 +36,7 @@ from ..integrations import send_direct_email, send_notification_email
 from ..registry import require_public_card_enabled
 from .models import *  # noqa: F401,F403
 from .models import (
+    _REQUIRED_FIELD_LABELS,
     _clean_custom_data,
     _clean_custom_fields,
     _clean_required_fields,
@@ -56,6 +57,7 @@ from .helpers import (
     _build_payment_context,
     _check_contractor_compliance,
     _check_permit_access,
+    _clean_planning_data,
     _effective_workflow_template,
     _get_permit_or_404,
     _maybe_auto_issue_permit,
@@ -97,7 +99,7 @@ def public_permit_lookup(q: str = ""):
         rows = conn.execute(
             "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, created_at, issued_at "
             "FROM permits "
-            "WHERE permit_number ILIKE %s OR property_address ILIKE %s "
+            "WHERE status <> 'draft' AND (permit_number ILIKE %s OR property_address ILIKE %s) "
             "ORDER BY id DESC LIMIT 25",
             (like, like),
         ).fetchall()
@@ -157,16 +159,127 @@ def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage
 # ------------------------------------------------------------------ parcel lookup
 
 
+def _validate_submission_fields(t_row, payload: dict) -> dict:
+    """Validate required fields and custom_data for submitting a permit."""
+    if not payload.get("accepted_terms"):
+        raise HTTPException(status_code=400, detail="You must accept the application terms")
+    if not str(payload.get("applicant_name") or "").strip():
+        raise HTTPException(status_code=400, detail="Applicant name is required")
+    req_fields = list(t_row[3]) if isinstance(t_row[3], list) else ["property_address"]
+    for fld in req_fields:
+        val = str(payload.get(fld, "") or "").strip()
+        if not val:
+            lbl = _REQUIRED_FIELD_LABELS.get(fld, fld)
+            raise HTTPException(status_code=400, detail=f"{lbl} is required for {t_row[1]}")
+    custom_fields = list(t_row[4]) if isinstance(t_row[4], list) else []
+    custom_data = _clean_custom_data(payload.get("custom_data"))
+    _validate_custom_data(custom_fields, custom_data, t_row[1])
+    return custom_data
+
+
+def _finalize_permit_submission(conn, permit_id: int, t_row, u_row, user: dict) -> list[tuple[str, str]]:
+    """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
+    permit_kind = t_row[2] or "construction"
+    _seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
+    pricing_mode = t_row[6] or "quote_required"
+    base_fee_cents = t_row[7]
+    surcharge_cents = int(t_row[8] or 0)
+    if pricing_mode in ("fixed_instant", "base_plus_review") and base_fee_cents and base_fee_cents > 0:
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
+            "VALUES (%s, 'fee', 'base_permit', %s, %s, 'unpaid', %s)",
+            (permit_id, f"{t_row[1]} Base Fee", int(base_fee_cents), user["username"]),
+        )
+        if surcharge_cents > 0:
+            conn.execute(
+                "INSERT INTO permit_fee_entries "
+                "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
+                "VALUES (%s, 'fee', 'state_surcharge', 'State Building Permit Surcharge', %s, 'unpaid', %s)",
+                (permit_id, surcharge_cents, user["username"]),
+            )
+        _sync_permit_fee_totals(conn, permit_id)
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Submitted', %s, %s)",
+        (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
+    )
+    initial_reviewer_emails: list[tuple[str, str]] = []
+    wf_in_prog = conn.execute(
+        "SELECT assigned_to, department, step_name FROM permit_workflow_steps "
+        "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> ''",
+        (permit_id,),
+    ).fetchall()
+    for uname, dept, sname in wf_in_prog:
+        u_email_row = conn.execute(
+            "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE",
+            (uname,),
+        ).fetchone()
+        if u_email_row and (u_email_row[0] or "").strip():
+            initial_reviewer_emails.append(
+                ((u_email_row[0] or "").strip(), (dept or "").strip() or (u_email_row[1] or "").strip() or sname)
+            )
+    return initial_reviewer_emails
+
+
+def _send_submission_emails(
+    request: Request,
+    permit_id: int,
+    final_num: str,
+    type_name: str,
+    use_name: str,
+    property_address: str,
+    user: dict,
+    result: dict,
+    applicant_email: str,
+    pay_ctx: dict,
+    initial_reviewer_emails: list[tuple[str, str]],
+) -> None:
+    for r_email, r_dept in initial_reviewer_emails:
+        send_direct_email(
+            [r_email],
+            f"[DocketHall] Permit {final_num} — Review Requested",
+            f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.",
+            link_path=f"/app#permits-review/{permit_id}",
+            request=request,
+        )
+    send_notification_email(
+        "permits_submitted",
+        f"[DocketHall] New Permit Application {final_num}",
+        f"Permit {final_num} ({type_name} — {use_name}) was submitted by {user['username']} for {property_address}.",
+        link_path=f"/app#permits-review/{permit_id}",
+        request=request,
+    )
+    if applicant_email:
+        email_body = (
+            f"Your permit application {final_num} ({type_name} — {use_name}) for {property_address} "
+            f"has been received and is now in 'submitted' status."
+        )
+        if pay_ctx["payable"]:
+            email_body += f"\n\nFee Amount: {result['fee_amount']}"
+            if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
+                email_body += f"\nPay online: {pay_ctx['pay_url']}"
+        send_direct_email(
+            [applicant_email],
+            f"[DocketHall] Permit Application Received: {final_num}",
+            email_body,
+            link_path="/app#my-permits",
+            request=request,
+        )
+
+
 @router.post("", status_code=201)
 def create_permit(
     body: PermitCreateIn,
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
-    if not body.accepted_terms:
-        raise HTTPException(status_code=400, detail="You must accept the application terms")
-    if not body.applicant_name.strip():
-        raise HTTPException(status_code=400, detail="Applicant name is required")
+    is_draft = bool(body.save_as_draft)
+    if not is_draft:
+        if not body.accepted_terms:
+            raise HTTPException(status_code=400, detail="You must accept the application terms")
+        if not body.applicant_name.strip():
+            raise HTTPException(status_code=400, detail="Applicant name is required")
 
     with pool.connection() as conn, conn.transaction():
         t_row = conn.execute(
@@ -178,15 +291,11 @@ def create_permit(
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type not found")
         permit_kind = t_row[2] or "construction"
-        req_fields = list(t_row[3]) if isinstance(t_row[3], list) else ["property_address"]
-        for fld in req_fields:
-            val = str(getattr(body, fld, "") or "").strip()
-            if not val:
-                lbl = _REQUIRED_FIELD_LABELS.get(fld, fld)
-                raise HTTPException(status_code=400, detail=f"{lbl} is required for {t_row[1]}")
-        custom_fields = list(t_row[4]) if isinstance(t_row[4], list) else []
-        custom_data = _clean_custom_data(body.custom_data)
-        _validate_custom_data(custom_fields, custom_data, t_row[1])
+        if is_draft:
+            custom_data = _clean_custom_data(body.custom_data)
+        else:
+            custom_data = _validate_submission_fields(t_row, body.model_dump())
+
         u_row = conn.execute(
             "SELECT id, name, fee_amount FROM permit_uses "
             "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
@@ -199,7 +308,7 @@ def create_permit(
         resolved_cid, resolved_cname, resolved_clicense = _resolve_contractor_link(
             conn, body.contractor_id, body.contractor_name, body.contractor_license
         )
-        if resolved_cid is not None or resolved_clicense:
+        if not is_draft and (resolved_cid is not None or resolved_clicense):
             comp = _check_contractor_compliance(conn, resolved_clicense, contractor_id=resolved_cid)
             if comp["matched"] and not comp["compliant"]:
                 raise HTTPException(
@@ -222,6 +331,7 @@ def create_permit(
 
         year = datetime.now(timezone.utc).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
+        init_status = "draft" if is_draft else "submitted"
         row = conn.execute(
             "INSERT INTO permits "
             "(permit_number, applicant_user_id, applicant_username, "
@@ -230,7 +340,7 @@ def create_permit(
             " property_address, building_name, suite_name, parcel_id, owner_name, "
             " contractor_id, contractor_name, contractor_license, project_description, estimated_value, "
             " accepted_terms, status, fee_amount, permit_kind, project_name, custom_data) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'submitted', %s, %s, %s, %s::jsonb) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
             "RETURNING id",
             (
                 temp_num,
@@ -253,6 +363,8 @@ def create_permit(
                 resolved_clicense,
                 body.project_description.strip(),
                 body.estimated_value.strip(),
+                bool(body.accepted_terms),
+                init_status,
                 u_row[2] or "",
                 permit_kind,
                 project_name,
@@ -265,25 +377,6 @@ def create_permit(
             "UPDATE permits SET permit_number = %s WHERE id = %s",
             (final_num, permit_id),
         )
-        _seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
-        pricing_mode = t_row[6] or "quote_required"
-        base_fee_cents = t_row[7]
-        surcharge_cents = int(t_row[8] or 0)
-        if pricing_mode in ("fixed_instant", "base_plus_review") and base_fee_cents and base_fee_cents > 0:
-            conn.execute(
-                "INSERT INTO permit_fee_entries "
-                "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
-                "VALUES (%s, 'fee', 'base_permit', %s, %s, 'unpaid', %s)",
-                (permit_id, f"{t_row[1]} Base Fee", int(base_fee_cents), user["username"]),
-            )
-            if surcharge_cents > 0:
-                conn.execute(
-                    "INSERT INTO permit_fee_entries "
-                    "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
-                    "VALUES (%s, 'fee', 'state_surcharge', 'State Building Permit Surcharge', %s, 'unpaid', %s)",
-                    (permit_id, surcharge_cents, user["username"]),
-                )
-            _sync_permit_fee_totals(conn, permit_id)
         if body.prerequisite_permit_id is not None and body.prerequisite_permit_id != permit_id:
             conn.execute(
                 "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) "
@@ -296,60 +389,184 @@ def create_permit(
                 "VALUES (%s, %s, 'related') ON CONFLICT DO NOTHING",
                 (body.related_permit_id, permit_id),
             )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Submitted', %s, %s)",
-            (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
-        )
-        initial_reviewer_emails: list[tuple[str, str]] = []
-        wf_in_prog = conn.execute(
-            "SELECT assigned_to, department, step_name FROM permit_workflow_steps "
-            "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> ''",
-            (permit_id,),
-        ).fetchall()
-        for uname, dept, sname in wf_in_prog:
-            u_email_row = conn.execute(
-                "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE",
-                (uname,),
-            ).fetchone()
-            if u_email_row and (u_email_row[0] or "").strip():
-                initial_reviewer_emails.append(
-                    ((u_email_row[0] or "").strip(), (dept or "").strip() or (u_email_row[1] or "").strip() or sname)
-                )
-        result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+
+        if is_draft:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'Draft Saved', %s, %s)",
+                (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
+            )
+            return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+
+        initial_reviewer_emails = _finalize_permit_submission(conn, permit_id, t_row, u_row, user)
+        result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
-    for r_email, r_dept in initial_reviewer_emails:
-        send_direct_email(
-            [r_email],
-            f"[DocketHall] Permit {final_num} — Review Requested",
-            f"New permit {final_num} ({body.property_address.strip()}) was assigned to you ({r_dept}) for review.",
-            link_path=f"/app#permits-review/{permit_id}",
-            request=request,
-        )
-    send_notification_email(
-        "permits_submitted",
-        f"[DocketHall] New Permit Application {final_num}",
-        f"Permit {final_num} ({t_row[1]} — {u_row[1]}) was submitted by {user['username']} for {body.property_address.strip()}.",
-        link_path=f"/app#permits-review/{permit_id}",
-        request=request,
+    _send_submission_emails(
+        request,
+        permit_id,
+        final_num,
+        t_row[1],
+        u_row[1],
+        body.property_address.strip(),
+        user,
+        result,
+        applicant_email,
+        pay_ctx,
+        initial_reviewer_emails,
     )
-    if applicant_email:
-        email_body = (
-            f"Your permit application {final_num} ({t_row[1]} — {u_row[1]}) for {body.property_address.strip()} "
-            f"has been received and is now in 'submitted' status."
+    return result
+
+
+@router.patch("/{permit_id}/draft")
+def update_draft_permit(
+    permit_id: int,
+    body: PermitDraftPatchIn,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    with pool.connection() as conn, conn.transaction():
+        cur = _get_permit_or_404(conn, permit_id)
+        is_mgr = has_permission(user, "permits.manage")
+        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
+            raise HTTPException(status_code=403, detail="You can only edit your own draft permits")
+        if cur["status"] != "draft":
+            raise HTTPException(status_code=400, detail="Only draft permits can be edited by the applicant")
+
+        next_type_id = body.permit_type_id if body.permit_type_id is not None else cur.get("permit_type_id")
+        next_use_id = body.permit_use_id if body.permit_use_id is not None else cur.get("permit_use_id")
+        t_row = conn.execute(
+            "SELECT id, name, kind FROM permit_types WHERE id = %s AND is_active = TRUE",
+            (next_type_id,),
+        ).fetchone()
+        if not t_row:
+            raise HTTPException(status_code=400, detail="Selected permit type not found")
+        u_row = conn.execute(
+            "SELECT id, name, fee_amount FROM permit_uses WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
+            (next_use_id, next_type_id),
+        ).fetchone()
+        if not u_row:
+            raise HTTPException(status_code=400, detail="Selected permit use not found")
+
+        if body.contractor_id == 0:
+            next_cid = None
+            next_cname = body.contractor_name.strip() if body.contractor_name is not None else ""
+            next_clicense = body.contractor_license.strip() if body.contractor_license is not None else ""
+        elif body.contractor_id is not None or body.contractor_license is not None or body.contractor_name is not None:
+            next_cid, next_cname, next_clicense = _resolve_contractor_link(
+                conn,
+                body.contractor_id if body.contractor_id is not None else cur.get("contractor_id"),
+                body.contractor_name if body.contractor_name is not None else (cur.get("contractor_name") or ""),
+                body.contractor_license if body.contractor_license is not None else (cur.get("contractor_license") or ""),
+            )
+        else:
+            next_cid = cur.get("contractor_id")
+            next_cname = cur.get("contractor_name") or ""
+            next_clicense = cur.get("contractor_license") or ""
+
+        next_custom = _clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
+        conn.execute(
+            "UPDATE permits SET "
+            "permit_type_id = %s, permit_use_id = %s, permit_type_name = %s, permit_use_name = %s, "
+            "permit_kind = %s, fee_amount = %s, "
+            "applicant_name = COALESCE(%s, applicant_name), "
+            "applicant_email = COALESCE(%s, applicant_email), "
+            "applicant_phone = COALESCE(%s, applicant_phone), "
+            "property_address = COALESCE(%s, property_address), "
+            "building_name = COALESCE(%s, building_name), "
+            "suite_name = COALESCE(%s, suite_name), "
+            "parcel_id = COALESCE(%s, parcel_id), "
+            "owner_name = COALESCE(%s, owner_name), "
+            "contractor_id = %s, contractor_name = %s, contractor_license = %s, "
+            "project_description = COALESCE(%s, project_description), "
+            "estimated_value = COALESCE(%s, estimated_value), "
+            "project_name = COALESCE(%s, project_name), "
+            "accepted_terms = COALESCE(%s, accepted_terms), "
+            "custom_data = %s::jsonb, updated_at = now() "
+            "WHERE id = %s",
+            (
+                t_row[0], u_row[0], t_row[1], u_row[1], t_row[2] or "construction", u_row[2] or "",
+                body.applicant_name.strip() if body.applicant_name is not None else None,
+                body.applicant_email.strip() if body.applicant_email is not None else None,
+                body.applicant_phone.strip() if body.applicant_phone is not None else None,
+                body.property_address.strip() if body.property_address is not None else None,
+                body.building_name.strip() if body.building_name is not None else None,
+                body.suite_name.strip() if body.suite_name is not None else None,
+                body.parcel_id.strip() if body.parcel_id is not None else None,
+                body.owner_name.strip() if body.owner_name is not None else None,
+                next_cid, next_cname, next_clicense,
+                body.project_description.strip() if body.project_description is not None else None,
+                body.estimated_value.strip() if body.estimated_value is not None else None,
+                body.project_name.strip() if body.project_name is not None else None,
+                body.accepted_terms,
+                json.dumps(next_custom),
+                permit_id,
+            ),
         )
-        if pay_ctx["payable"]:
-            email_body += f"\n\nFee Amount: {result['fee_amount']}"
-            if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
-                email_body += f"\nPay online: {pay_ctx['pay_url']}"
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] Permit Application Received: {final_num}",
-            email_body,
-            link_path="/app#my-permits",
-            request=request,
+        return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+
+
+@router.post("/{permit_id}/submit")
+def submit_draft_permit(
+    permit_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    with pool.connection() as conn, conn.transaction():
+        cur = _get_permit_or_404(conn, permit_id)
+        is_mgr = has_permission(user, "permits.manage")
+        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
+            raise HTTPException(status_code=403, detail="You can only submit your own draft permits")
+        if cur["status"] != "draft":
+            raise HTTPException(status_code=400, detail="Only draft permits can be submitted")
+
+        t_row = conn.execute(
+            "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
+            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
+            "FROM permit_types WHERE id = %s AND is_active = TRUE",
+            (cur.get("permit_type_id"),),
+        ).fetchone()
+        if not t_row:
+            raise HTTPException(status_code=400, detail="Selected permit type not found")
+        u_row = conn.execute(
+            "SELECT id, name, fee_amount FROM permit_uses "
+            "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
+            (cur.get("permit_use_id"), cur.get("permit_type_id")),
+        ).fetchone()
+        if not u_row:
+            raise HTTPException(status_code=400, detail="Selected permit use not found")
+
+        _validate_submission_fields(t_row, cur)
+        cid = cur.get("contractor_id")
+        clicense = cur.get("contractor_license") or ""
+        if cid is not None or clicense:
+            comp = _check_contractor_compliance(conn, clicense, contractor_id=cid)
+            if comp["matched"] and not comp["compliant"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Contractor Compliance Gate failed: " + "; ".join(comp["issues"]),
+                )
+
+        conn.execute(
+            "UPDATE permits SET status = 'submitted', updated_at = now() WHERE id = %s",
+            (permit_id,),
         )
+        initial_reviewer_emails = _finalize_permit_submission(conn, permit_id, t_row, u_row, user)
+        result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+        applicant_email = _resolve_applicant_email(conn, result)
+        pay_ctx = _build_payment_context(conn, result)
+    _send_submission_emails(
+        request,
+        permit_id,
+        result["permit_number"],
+        t_row[1],
+        u_row[1],
+        (cur.get("property_address") or "").strip(),
+        user,
+        result,
+        applicant_email,
+        pay_ctx,
+        initial_reviewer_emails,
+    )
     return result
 
 
@@ -374,7 +591,10 @@ def export_permits_csv(
         "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Created At",
     ])
     for p in permits:
-        if status and status != "all" and p["status"] != status:
+        if status and status != "all":
+            if p["status"] != status:
+                continue
+        elif p["status"] == "draft":
             continue
         if ql:
             hay = f"{p['permit_number']} {p['permit_type_name']} {p['permit_use_name']} {p['applicant_name']} {p['property_address']} {p['parcel_id']}".lower()
@@ -399,7 +619,7 @@ def export_permits_csv(
 def list_all_permits(_: dict = Depends(require_permission("permits.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM permits ORDER BY created_at DESC, id DESC").format(sql.SQL(_PERMIT_COLS))
+            sql.SQL("SELECT {} FROM permits WHERE status <> 'draft' ORDER BY created_at DESC, id DESC").format(sql.SQL(_PERMIT_COLS))
         ).fetchall()
         return _hydrate_permits(conn, rows)
 
@@ -629,8 +849,17 @@ def update_permit(
 
 
 @router.delete("/{permit_id}")
-def delete_permit(permit_id: int, admin: dict = Depends(require_permission("permits.manage"))):
+def delete_permit(permit_id: int, user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     with pool.connection() as conn:
+        cur_row = conn.execute(
+            "SELECT id, applicant_user_id, status FROM permits WHERE id = %s",
+            (permit_id,),
+        ).fetchone()
+        if not cur_row:
+            raise HTTPException(status_code=404, detail="Permit not found")
+        if not has_permission(user, "permits.manage"):
+            if cur_row[1] != user["id"] or cur_row[2] != "draft":
+                raise HTTPException(status_code=403, detail="You can only delete your own draft permits")
         keys = [
             r[0]
             for r in conn.execute(
@@ -638,10 +867,8 @@ def delete_permit(permit_id: int, admin: dict = Depends(require_permission("perm
             ).fetchall()
         ]
         row = conn.execute("DELETE FROM permits WHERE id = %s RETURNING id, permit_number", (permit_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Permit not found")
     _remove_storage_objects(keys)
-    record_audit(admin["username"], "permit.deleted", "permits", row[1], f"Deleted permit {row[1]}")
+    record_audit(user["username"], "permit.deleted", "permits", row[1], f"Deleted permit {row[1]}")
     return {"deleted": True, "id": permit_id}
 
 

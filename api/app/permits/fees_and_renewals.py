@@ -43,6 +43,7 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _build_payment_context,
+    _check_permit_access,
     _get_permit_or_404,
     _maybe_auto_issue_permit,
     _notify_permit_staff,

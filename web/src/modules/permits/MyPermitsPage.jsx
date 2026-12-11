@@ -162,31 +162,66 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                   </td>
                   <td>
                     <div className="actions">
-                      <button type="button" className="btn sm primary" onClick={() => openPermit(p.id)}>Open</button>
-                      <a className="btn sm" href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
-                      {paymentInfo.url && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
-                        <a
-                          className="btn sm"
-                          href={buildPermitPaymentUrl(paymentInfo.url, p)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Pay
-                        </a>
-                      )}
-                      {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={async () => {
-                            const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
-                            showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
-                            await loadPermits();
-                            openPermit(renewed.id);
-                          }}
-                        >
-                          Renew
-                        </button>
+                      {p.status === 'draft' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn sm primary"
+                            onClick={() => {
+                              sessionStorage.setItem('civicdesk_permit_draft_id', String(p.id));
+                              onNavigate('#permits-apply');
+                            }}
+                          >
+                            Resume Draft
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={() => openPermit(p.id)}
+                          >
+                            Open
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm danger"
+                            onClick={async () => {
+                              await api(`/api/permits/${p.id}`, { method: 'DELETE' });
+                              showToast(`Draft ${p.permit_number} deleted`, 'ok');
+                              await loadPermits();
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" className="btn sm primary" onClick={() => openPermit(p.id)}>Open</button>
+                          <a className="btn sm" href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
+                          {paymentInfo.url && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
+                            <a
+                              className="btn sm"
+                              href={buildPermitPaymentUrl(paymentInfo.url, p)}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Pay
+                            </a>
+                          )}
+                          {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={async () => {
+                                const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
+                                showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
+                                await loadPermits();
+                                openPermit(renewed.id);
+                              }}
+                            >
+                              Renew
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </td>

@@ -638,6 +638,8 @@ def send_compliance_program_reminders(
 
 
 def run_daily_compliance_digest(request: Request | None = None) -> dict:
+    from .reports import _build_operational_report
+
     with pool.connection() as conn:
         rep = _build_operational_report(conn)
     lines = []

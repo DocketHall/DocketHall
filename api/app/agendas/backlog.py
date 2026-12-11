@@ -27,6 +27,7 @@ from fastapi.responses import Response, StreamingResponse
 from ..agenda_pdf import render_single_document_pdf
 from ..db import pool
 from ..tenancy import tenant_object_key
+from .items import _copy_item_to_agenda
 from .models import *  # noqa: F401,F403
 from .schema import (
     MAX_DOC_BYTES,
