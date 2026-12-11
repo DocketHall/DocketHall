@@ -17,30 +17,66 @@
 
 import React from 'react';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
-import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+import CitationsContestsTab from './CitationsContestsTab.jsx';
 
-const CITATION_NOTIFICATION_EVENTS = [
-  {
-    key: 'citations_contested',
-    label: 'Citation Contested / Hearing Requested',
-    description: 'Triggered when a resident contests a citation or requests a hearing online.',
-  },
-];
+const CITATION_TABS = ['ledger', 'create', 'contests', 'tools', 'reconciliation'];
 
-function CitationsManageWrapper() {
+function CitationsManageWrapper({ initialTab = 'ledger' }) {
+  const [section, setSection] = useUrlTab('citations-manage', CITATION_TABS, 'ledger', initialTab);
+
   return (
-    <>
-      <BillingManagePage
-        fixedBillType="citation"
-        pageTitle="Municipal & Parking Citations"
-        pageSubtitle="Issue parking and code citations, review online contest/hearing requests, and track payments."
-      />
-      <ModuleNotificationsCard
-        moduleId="citations"
-        title="Citation Notifications"
-        events={CITATION_NOTIFICATION_EVENTS}
-      />
-    </>
+    <div style={{ display: 'grid', gap: '1rem' }}>
+      <div className="tabs">
+        <button
+          type="button"
+          className={`btn sm${section === 'ledger' ? ' active' : ''}`}
+          onClick={() => setSection('ledger')}
+        >
+          Citations Ledger
+        </button>
+        <button
+          type="button"
+          className={`btn sm${section === 'create' ? ' active' : ''}`}
+          onClick={() => setSection('create')}
+        >
+          Issue Citation
+        </button>
+        <button
+          type="button"
+          className={`btn sm${section === 'contests' ? ' active' : ''}`}
+          onClick={() => setSection('contests')}
+        >
+          Contested &amp; Hearings
+        </button>
+        <button
+          type="button"
+          className={`btn sm${section === 'tools' ? ' active' : ''}`}
+          onClick={() => setSection('tools')}
+        >
+          CSV Import &amp; Late Fees
+        </button>
+        <button
+          type="button"
+          className={`btn sm${section === 'reconciliation' ? ' active' : ''}`}
+          onClick={() => setSection('reconciliation')}
+        >
+          GL Reconciliation
+        </button>
+      </div>
+
+      {section === 'contests' ? (
+        <CitationsContestsTab />
+      ) : (
+        <BillingManagePage
+          fixedBillType="citation"
+          pageTitle="Municipal & Parking Citations"
+          pageSubtitle="Issue parking and code citations, review online contest/hearing requests, apply late fees, and track payments."
+          initialTab={section}
+          hideTabs
+        />
+      )}
+    </div>
   );
 }
 
@@ -49,7 +85,13 @@ const citationsModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash) => (hash === 'citations-manage' ? {} : null),
+      match: (hash) => {
+        if (hash === 'citations-manage') return { initialTab: 'ledger' };
+        if (hash.startsWith('citations-manage/')) {
+          return { initialTab: hash.slice('citations-manage/'.length) };
+        }
+        return null;
+      },
       permission: 'citations.manage',
       component: CitationsManageWrapper,
     },

@@ -45,7 +45,7 @@ const EMPTY_FORM = {
   gl_account_code: '',
 };
 
-export default function BillingManagePage({ fixedBillType = '', pageTitle = '', pageSubtitle = '', initialTab = '' }) {
+export default function BillingManagePage({ fixedBillType = '', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false }) {
   const showToast = useToast();
   const [tab, setTab] = useUrlTab('billing', BILLING_TABS, 'ledger', initialTab);
   const [bills, setBills] = useState([]);
@@ -277,22 +277,24 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
         </p>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
-          Bills &amp; Ledger ({bills.length})
-        </button>
-        {fixedBillType !== 'utility' && (
-          <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
-            + Create Bill / Fee
+      {!hideTabs && (
+        <div className="tabs">
+          <button type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
+            Bills &amp; Ledger ({bills.length})
           </button>
-        )}
-        <button type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
-          {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
-        </button>
-        <button type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
-          GL &amp; Reconciliation
-        </button>
-      </div>
+          {fixedBillType !== 'utility' && (
+            <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+              + Create Bill / Fee
+            </button>
+          )}
+          <button type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
+            {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
+          </button>
+          <button type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
+            GL &amp; Reconciliation
+          </button>
+        </div>
+      )}
 
       {tab === 'reconciliation' && (
         <div className="card" style={{ display: 'grid', gap: '.85rem' }}>
