@@ -177,7 +177,15 @@ def _validate_submission_fields(t_row, payload: dict) -> dict:
     return custom_data
 
 
-def _finalize_permit_submission(conn, permit_id: int, t_row, u_row, user: dict) -> list[tuple[str, str]]:
+def _finalize_permit_submission(
+    conn,
+    permit_id: int,
+    t_row,
+    u_row,
+    user: dict,
+    contractor_id: int | None = None,
+    contractor_license: str = "",
+) -> list[tuple[str, str]]:
     """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
     permit_kind = t_row[2] or "construction"
     _seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
@@ -204,6 +212,14 @@ def _finalize_permit_submission(conn, permit_id: int, t_row, u_row, user: dict) 
         "VALUES (%s, 'Submitted', %s, %s)",
         (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
     )
+    if contractor_id is not None or contractor_license:
+        comp = _check_contractor_compliance(conn, contractor_license, contractor_id=contractor_id)
+        if comp["matched"] and not comp["compliant"]:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'Contractor Compliance Warning', %s, %s)",
+                (permit_id, user["username"], "; ".join(comp["issues"])),
+            )
     initial_reviewer_emails: list[tuple[str, str]] = []
     wf_in_prog = conn.execute(
         "SELECT assigned_to, department, step_name FROM permit_workflow_steps "
@@ -308,13 +324,6 @@ def create_permit(
         resolved_cid, resolved_cname, resolved_clicense = _resolve_contractor_link(
             conn, body.contractor_id, body.contractor_name, body.contractor_license
         )
-        if not is_draft and (resolved_cid is not None or resolved_clicense):
-            comp = _check_contractor_compliance(conn, resolved_clicense, contractor_id=resolved_cid)
-            if comp["matched"] and not comp["compliant"]:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Contractor Compliance Gate failed: " + "; ".join(comp["issues"]),
-                )
         is_mgr = has_permission(user, "permits.manage")
         for ref_id in (body.prerequisite_permit_id, body.related_permit_id):
             if ref_id is not None:
@@ -398,7 +407,9 @@ def create_permit(
             )
             return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
-        initial_reviewer_emails = _finalize_permit_submission(conn, permit_id, t_row, u_row, user)
+        initial_reviewer_emails = _finalize_permit_submission(
+            conn, permit_id, t_row, u_row, user, contractor_id=resolved_cid, contractor_license=resolved_clicense
+        )
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
@@ -538,19 +549,14 @@ def submit_draft_permit(
         _validate_submission_fields(t_row, cur)
         cid = cur.get("contractor_id")
         clicense = cur.get("contractor_license") or ""
-        if cid is not None or clicense:
-            comp = _check_contractor_compliance(conn, clicense, contractor_id=cid)
-            if comp["matched"] and not comp["compliant"]:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Contractor Compliance Gate failed: " + "; ".join(comp["issues"]),
-                )
 
         conn.execute(
             "UPDATE permits SET status = 'submitted', updated_at = now() WHERE id = %s",
             (permit_id,),
         )
-        initial_reviewer_emails = _finalize_permit_submission(conn, permit_id, t_row, u_row, user)
+        initial_reviewer_emails = _finalize_permit_submission(
+            conn, permit_id, t_row, u_row, user, contractor_id=cid, contractor_license=clicense
+        )
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
