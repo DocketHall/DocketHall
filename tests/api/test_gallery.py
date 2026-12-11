@@ -43,7 +43,7 @@ def test_gallery_album_photo_lifecycle_and_public_slideshow(admin_client, anon_c
         data={
             "title": "Pavilion Ribbon",
             "alt_text": "Mayor cutting a red ribbon at the new park pavilion",
-            "caption": "Opening day at Birchwood Park",
+            "caption": "Opening day at Oakridge Park",
             "credit": "City Communications",
             "set_as_cover": "true",
         },

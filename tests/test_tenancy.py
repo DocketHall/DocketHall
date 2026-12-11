@@ -33,9 +33,9 @@ except ImportError:
 @unittest.skipUnless(HAS_TENANCY_DEPS, "API dependencies (fastapi/psycopg) not installed")
 class TenancyUnitTest(unittest.TestCase):
     def test_slug_validation_and_schema_naming(self):
-        self.assertEqual(tenancy.validate_tenant_slug("birchwood-village"), "birchwood_village")
+        self.assertEqual(tenancy.validate_tenant_slug("oakridge-village"), "oakridge_village")
         self.assertEqual(tenancy.schema_for_slug("default"), "public")
-        self.assertEqual(tenancy.schema_for_slug("birchwood_village"), "tenant_birchwood_village")
+        self.assertEqual(tenancy.schema_for_slug("oakridge_village"), "tenant_oakridge_village")
         for bad in ("", "a", "default", "public", "1bad", "bad;drop"):
             with self.assertRaises(HTTPException):
                 tenancy.validate_tenant_slug(bad)

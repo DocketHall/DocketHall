@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "city": "City of Birchwood Village",
+  "city": "City of Oakridge Village",
   "seed_code_sections": [
     {
       "section_number": "302.020",
@@ -40,7 +40,7 @@
     {
       "section_number": "617.215",
       "title": "Small Craft",
-      "body": "(1) Storage. Only Birchwood residents or property owners may store canoes, kayaks, and other small non-motorized watercraft on racks located at City Easements. Small Craft shall be stored on a Public Lake Tract only during the Boating Season."
+      "body": "(1) Storage. Only Oakridge residents or property owners may store canoes, kayaks, and other small non-motorized watercraft on racks located at City Easements. Small Craft shall be stored on a Public Lake Tract only during the Boating Season."
     }
   ],
   "seed_permit_fees": [
@@ -64,13 +64,13 @@
     {"type": "Recreational", "use": "Public Property Access Limited License - Construction (including demolition)", "fee": "$50.00"}
   ],
   "cases": [
-    {"id": "direct_01", "category": "direct_lookup", "question": "How is a structure setback measured in Birchwood?", "tool": "search_city_code", "args": {"query": "setback foundation perpendicular"}, "expect_section": "302.020", "expect_terms": ["foundation", "perpendicular", "lot line"]},
+    {"id": "direct_01", "category": "direct_lookup", "question": "How is a structure setback measured in Oakridge?", "tool": "search_city_code", "args": {"query": "setback foundation perpendicular"}, "expect_section": "302.020", "expect_terms": ["foundation", "perpendicular", "lot line"]},
     {"id": "direct_02", "category": "direct_lookup", "question": "What does a Zoning Permit protect against?", "tool": "search_city_code", "args": {"query": "Zoning Permit impervious surface"}, "expect_section": "301.080", "expect_terms": ["setback", "impervious"]},
     {"id": "direct_03", "category": "direct_lookup", "question": "What is the maximum floor area for a home occupation?", "tool": "search_city_code", "args": {"query": "home occupation gross floor area"}, "expect_section": "305.160", "expect_terms": ["20%"]},
-    {"id": "direct_04", "category": "direct_lookup", "question": "What defines a private swimming pool in Birchwood code?", "tool": "search_city_code", "args": {"query": "private swimming pool depth inches"}, "expect_section": "306.040", "expect_terms": ["18", "150"]},
+    {"id": "direct_04", "category": "direct_lookup", "question": "What defines a private swimming pool in Oakridge code?", "tool": "search_city_code", "args": {"query": "private swimming pool depth inches"}, "expect_section": "306.040", "expect_terms": ["18", "150"]},
     {"id": "direct_05", "category": "direct_lookup", "question": "How many chickens are allowed and are roosters permitted?", "tool": "search_city_code", "args": {"query": "chickens roosters"}, "expect_section": "605.028", "expect_terms": ["six", "roosters are prohibited"]},
-    {"id": "direct_06", "category": "direct_lookup", "question": "What are the six public lake tracts in Birchwood?", "tool": "search_city_code", "args": {"query": "Public Lake Tracts"}, "expect_section": "607.400", "expect_terms": ["Curt Feistner", "Kay Beach"]},
-    {"id": "direct_07", "category": "direct_lookup", "question": "Who may store canoes or kayaks on City Easement racks?", "tool": "search_city_code", "args": {"query": "canoes kayaks storage racks"}, "expect_section": "617.215", "expect_terms": ["Birchwood residents", "Boating Season"]},
+    {"id": "direct_06", "category": "direct_lookup", "question": "What are the six public lake tracts in Oakridge?", "tool": "search_city_code", "args": {"query": "Public Lake Tracts"}, "expect_section": "607.400", "expect_terms": ["Curt Feistner", "Kay Beach"]},
+    {"id": "direct_07", "category": "direct_lookup", "question": "Who may store canoes or kayaks on City Easement racks?", "tool": "search_city_code", "args": {"query": "canoes kayaks storage racks"}, "expect_section": "617.215", "expect_terms": ["Oakridge residents", "Boating Season"]},
     {"id": "direct_08", "category": "direct_lookup", "question": "How much is a canoe or kayak beach rack permit?", "fee_type": "Small Craft Permits", "fee_use": "Kayak / Canoe Beach Rack (Annual)", "expect_terms": ["$40.00/yr", "$35,000"]},
     {"id": "direct_09", "category": "direct_lookup", "question": "What is the fee for a Variance Application?", "fee_type": "Variance Application", "fee_use": "Variance Application", "expect_terms": ["$5,000", "$1,000 application"]},
     {"id": "direct_10", "category": "direct_lookup", "question": "What is the fee for Home Demolition?", "fee_type": "Building Permit", "fee_use": "Home Demolition", "expect_terms": ["$200.00"]},

@@ -11,7 +11,7 @@ const MINIMAL_PDF = Buffer.from(
   'utf8',
 );
 
-test.describe('Birchwood Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
+test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
   test('1. Resident submits permit with PDF -> clerk reviews, adds inspection note, updates status', async ({ page }) => {
     const errors = attachErrorListeners(page, {
       allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
@@ -45,7 +45,7 @@ test.describe('Birchwood Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
       data: {
         permit_type_id: typeId,
         permit_use_id: useId,
-        property_address: '101 Birchwood Ln',
+        property_address: '101 Oakridge Ln',
         applicant_name: 'Jane Resident',
         applicant_email: 'jane@example.com',
         project_description: '10x12 garden shed behind residence',
@@ -98,7 +98,7 @@ test.describe('Birchwood Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
 
     const agRes = await page.request.post('/api/agendas', {
       data: {
-        title: `Birchwood Regular Meeting ${Date.now()}`,
+        title: `Oakridge Regular Meeting ${Date.now()}`,
         body: 'City Council',
         meeting_date: '2026-12-29',
         meeting_time: '18:30',
@@ -158,7 +158,7 @@ test.describe('Birchwood Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
         facility_id: facId,
         event_date: targetDate,
         rental_mode: 'full_day',
-        event_title: 'Birchwood Family Picnic',
+        event_title: 'Oakridge Family Picnic',
         requester_name: 'Alex Resident',
         requester_email: 'alex@example.com',
       },

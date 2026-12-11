@@ -30,13 +30,13 @@ describe('RichTextContent font colors', () => {
 
   it('renders headings wrapped in color tags and headings without a space after ##', () => {
     render(
-      <RichTextContent text={'{color:#b91c1c}## Colored Heading{/color}\n##welcome to Birchwood'} />
+      <RichTextContent text={'{color:#b91c1c}## Colored Heading{/color}\n##welcome to Oakridge'} />
     );
     const colored = screen.getByText('Colored Heading');
     expect(colored.closest('h3')).toBeInTheDocument();
     expect(colored).toHaveStyle({ color: '#b91c1c' });
 
-    const unspaced = screen.getByText('welcome to Birchwood');
+    const unspaced = screen.getByText('welcome to Oakridge');
     expect(unspaced.tagName).toBe('H3');
   });
 });

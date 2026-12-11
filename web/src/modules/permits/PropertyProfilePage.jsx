@@ -199,7 +199,6 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
         setMapRegion((prev) => {
           if (prev) return prev;
           const t = (b?.city_title || '').trim();
-          if (/birchwood/i.test(t)) return 'Birchwood Village, MN 55110';
           return t;
         });
       })
@@ -229,7 +228,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
     }
     const rawAddr = (activeMapParcel?.address || address || '').trim();
     const reg = mapRegion.trim();
-    if (!rawAddr) return reg || 'Birchwood Village, MN 55110';
+    if (!rawAddr) return reg;
     if (/\b\d{5}\b/.test(rawAddr) || /,\s*[A-Z]{2}\b/.test(rawAddr) || !reg) {
       return rawAddr;
     }
@@ -364,7 +363,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       <input
                         type="text"
                         aria-label="City, State, ZIP for map geocoding"
-                        placeholder="City, ST ZIP (e.g. Birchwood Village, MN 55110)"
+                        placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
                         value={mapRegion}
                         onChange={(e) => setMapRegion(e.target.value)}
                         style={{ width: '240px', padding: '.28rem .5rem', fontSize: '.82rem' }}
