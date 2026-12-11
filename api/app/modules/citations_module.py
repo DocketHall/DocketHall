@@ -37,7 +37,11 @@ MODULE = CivicModule(
             "section_title": "Staff",
             "permission": "citations.manage",
             "items": [
-                {"section": "citations-manage", "label": "Citations & Contests", "permission": "citations.manage"},
+                {"section": "citations-manage", "label": "Citations Ledger", "permission": "citations.manage"},
+                {"section": "citations-manage/create", "label": "Issue Citation", "permission": "citations.manage"},
+                {"section": "citations-manage/contests", "label": "Contested & Hearings", "permission": "citations.manage"},
+                {"section": "citations-manage/tools", "label": "CSV Import & Late Fees", "permission": "citations.manage"},
+                {"section": "citations-manage/reconciliation", "label": "GL Reconciliation", "permission": "citations.manage"},
             ],
         },
     ],
