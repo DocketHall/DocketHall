@@ -17,66 +17,40 @@
 
 import React from 'react';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
 import CitationsContestsTab from './CitationsContestsTab.jsx';
 
-const CITATION_TABS = ['ledger', 'create', 'contests', 'tools', 'reconciliation'];
+const CITATION_VIEW_META = {
+  ledger: {
+    title: 'Citations Ledger',
+    subtitle: 'Search municipal and parking citations, record payments, and print PDF notices.',
+  },
+  create: {
+    title: 'Issue Municipal Citation',
+    subtitle: 'Create a new parking or municipal code citation payable online.',
+  },
+  tools: {
+    title: 'Citation CSV Import & Late Fees',
+    subtitle: 'Bulk-import citations from CSV and apply overdue late-fee aging.',
+  },
+  reconciliation: {
+    title: 'Citation GL & Reconciliation',
+    subtitle: 'Review collected vs. outstanding citation revenue by GL account.',
+  },
+};
 
 function CitationsManageWrapper({ initialTab = 'ledger' }) {
-  const [section, setSection] = useUrlTab('citations-manage', CITATION_TABS, 'ledger', initialTab);
-
+  if (initialTab === 'contests') {
+    return <CitationsContestsTab />;
+  }
+  const meta = CITATION_VIEW_META[initialTab] || CITATION_VIEW_META.ledger;
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
-      <div className="tabs">
-        <button
-          type="button"
-          className={`btn sm${section === 'ledger' ? ' active' : ''}`}
-          onClick={() => setSection('ledger')}
-        >
-          Citations Ledger
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'create' ? ' active' : ''}`}
-          onClick={() => setSection('create')}
-        >
-          Issue Citation
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'contests' ? ' active' : ''}`}
-          onClick={() => setSection('contests')}
-        >
-          Contested &amp; Hearings
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'tools' ? ' active' : ''}`}
-          onClick={() => setSection('tools')}
-        >
-          CSV Import &amp; Late Fees
-        </button>
-        <button
-          type="button"
-          className={`btn sm${section === 'reconciliation' ? ' active' : ''}`}
-          onClick={() => setSection('reconciliation')}
-        >
-          GL Reconciliation
-        </button>
-      </div>
-
-      {section === 'contests' ? (
-        <CitationsContestsTab />
-      ) : (
-        <BillingManagePage
-          fixedBillType="citation"
-          pageTitle="Municipal & Parking Citations"
-          pageSubtitle="Issue parking and code citations, review online contest/hearing requests, apply late fees, and track payments."
-          initialTab={section}
-          hideTabs
-        />
-      )}
-    </div>
+    <BillingManagePage
+      fixedBillType="citation"
+      pageTitle={meta.title}
+      pageSubtitle={meta.subtitle}
+      initialTab={initialTab}
+      hideTabs
+    />
   );
 }
 
