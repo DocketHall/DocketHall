@@ -374,119 +374,31 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         <ContractorProfileCard userEmail={user.email || ''} />
       )}
 
-      {(tab === 'all' || tab === 'permits') && enabled.has('permits') && (
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ marginTop: 0 }}>My Permits ({permits.length})</h2>
-            <button type="button" className="btn sm" onClick={() => onNavigate('my-permits')}>
-              Open Full Permits View →
-            </button>
+      {tab === 'all' && (enabled.has('permits') || enabled.has('complaints')) && (
+        <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem' }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Permits, Licensing &amp; 311</h2>
+            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+              Manage permit applications, contractor credentials, and 311 requests from their dedicated workspace views.
+            </p>
           </div>
-          {permits.length === 0 ? (
-            <p className="muted">No permit applications found for your account.</p>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Permit #</th>
-                    <th>Type</th>
-                    <th>Address</th>
-                    <th>Status</th>
-                    <th>Fee</th>
-                    <th>Submitted</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {permits.map(p => (
-                    <tr key={p.id}>
-                      <td><strong>{p.permit_number}</strong></td>
-                      <td>{p.permit_type_name}{p.permit_use_name ? ` — ${p.permit_use_name}` : ''}</td>
-                      <td>{p.property_address || '—'}</td>
-                      <td>{statusBadge(p.status)}</td>
-                      <td>
-                        {p.fee_amount || '—'}{' '}
-                        {hasPayableFee(p.fee_amount) && statusBadge(p.payment_status)}
-                      </td>
-                      <td>{formatDate(p.created_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {inspections.length > 0 && (
-            <div style={{ marginTop: '1rem' }}>
-              <h3>Scheduled &amp; Recent Inspections ({inspections.length})</h3>
-              <div style={{ overflowX: 'auto' }}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Permit #</th>
-                      <th>Inspection</th>
-                      <th>Date / Time</th>
-                      <th>Inspector</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {inspections.map(ins => (
-                      <tr key={ins.id}>
-                        <td><strong>{ins.permit_number}</strong></td>
-                        <td>{ins.inspection_type}</td>
-                        <td>
-                          {ins.scheduled_date ? formatDate(ins.scheduled_date) : 'TBD'}
-                          {ins.scheduled_time ? ` (${ins.scheduled_time})` : ''}
-                        </td>
-                        <td>{ins.inspector_name || '—'}</td>
-                        <td>{statusBadge(ins.status)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {(tab === 'all' || tab === 'complaints') && enabled.has('complaints') && (
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ marginTop: 0 }}>My 311 &amp; Code Complaints ({complaints.length})</h2>
-            <button type="button" className="btn sm" onClick={() => onNavigate('my-complaints')}>
-              Open Full Complaints View →
-            </button>
+          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+            {enabled.has('permits') && (
+              <>
+                <button type="button" className="btn sm" onClick={() => onNavigate('my-permits')}>
+                  My Permits ({permits.length}) →
+                </button>
+                <button type="button" className="btn sm" onClick={() => onNavigate('my-account/contractor')}>
+                  Contractor Registration →
+                </button>
+              </>
+            )}
+            {enabled.has('complaints') && (
+              <button type="button" className="btn sm" onClick={() => onNavigate('my-complaints')}>
+                My Complaints ({complaints.length}) →
+              </button>
+            )}
           </div>
-          {complaints.length === 0 ? (
-            <p className="muted">No complaints submitted under your account.</p>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Ticket #</th>
-                    <th>Category</th>
-                    <th>Address</th>
-                    <th>Status</th>
-                    <th>Filed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {complaints.map(c => (
-                    <tr key={c.id}>
-                      <td><strong>{c.complaint_number}</strong></td>
-                      <td>{c.category || '—'}</td>
-                      <td>{c.property_address || '—'}</td>
-                      <td>{statusBadge(c.status)}</td>
-                      <td>{formatDate(c.created_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       )}
 
