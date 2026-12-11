@@ -88,8 +88,8 @@ describe('PermitApplyPage resident submission workflow', () => {
     fireEvent.change(select, { target: { value: '7' } });
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue('Northwood Builders')).toBeInTheDocument();
-      expect(screen.getByDisplayValue('MN-GC-999')).toBeInTheDocument();
+      expect(screen.getAllByText(/Northwood Builders/).length).toBeGreaterThan(0);
+      expect(screen.getByText('MN-GC-999')).toBeInTheDocument();
     });
 
     const checkbox = screen.getByRole('checkbox');
