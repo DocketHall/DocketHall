@@ -111,6 +111,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           key: `bill-${b.id}`,
           item_type: 'bill',
           item_id: b.id,
+          bill_type: b.bill_type,
+          reference_number: b.reference_number,
           label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
           detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
           fee_amount: b.amount_due,
@@ -262,7 +264,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 <div>
                   <strong>{item.label}</strong> &middot; <span className="muted">{item.detail}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
                   <strong>{item.fee_amount}</strong>
                   {data?.stripe_enabled ? (
                     <button
@@ -275,6 +277,32 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     </button>
                   ) : (
                     <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
+                  )}
+                  {item.item_type === 'permit' && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => onNavigate(`my-permits/${item.item_id}`)}
+                    >
+                      View Permit →
+                    </button>
+                  )}
+                  {item.item_type === 'reservation' && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => setTab('reservations')}
+                    >
+                      View Reservation →
+                    </button>
+                  )}
+                  {item.item_type === 'bill' && (
+                    <a
+                      className="btn sm"
+                      href={item.reference_number ? `/pay?ref=${encodeURIComponent(item.reference_number)}` : '/pay'}
+                    >
+                      View / Pay →
+                    </a>
                   )}
                 </div>
               </div>
