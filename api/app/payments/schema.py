@@ -16,6 +16,7 @@
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import base64
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
@@ -120,7 +121,32 @@ def _parse_cents(fee_text: str) -> int:
         return 0
 
 
+BIRCHWOOD_CPTELLER_URL = "https://secure.cpteller.com/terminal/portal/?op=hC2VCz6fryXG"
+
+
+def _get_external_payment_url(conn) -> str:
+    row = conn.execute(
+        "SELECT config FROM core_integrations WHERE provider = 'stripe'"
+    ).fetchone()
+    if row and isinstance(row[0], dict):
+        ext = str(row[0].get("external_payment_url") or "").strip()
+        if ext:
+            return ext
+    if conn.execute("SELECT to_regclass('permit_portal_settings')").fetchone()[0]:
+        prow = conn.execute(
+            "SELECT payment_url FROM permit_portal_settings WHERE id = 1"
+        ).fetchone()
+        if prow and str(prow[0] or "").strip():
+            return str(prow[0]).strip()
+    is_birchwood = os.environ.get("SEED_CITY_PROFILE", "").strip().lower() == "birchwood"
+    if not is_birchwood and conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
+        ct_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+        is_birchwood = bool(ct_row and "birchwood" in str(ct_row[0] or "").lower())
+    return BIRCHWOOD_CPTELLER_URL if is_birchwood else ""
+
+
 def _load_stripe_row(conn) -> dict:
+    ext_url = _get_external_payment_url(conn)
     row = conn.execute(
         "SELECT enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at "
         "FROM core_integrations WHERE provider = 'stripe'"
@@ -135,6 +161,7 @@ def _load_stripe_row(conn) -> dict:
             "has_webhook_secret": False,
             "webhook_secret_masked": "",
             "currency": "usd",
+            "external_payment_url": ext_url,
             "validated_at": None,
             "last_status": "",
             "updated_by": "",
@@ -152,6 +179,7 @@ def _load_stripe_row(conn) -> dict:
         "has_webhook_secret": bool(wh),
         "webhook_secret_masked": _mask_key(wh),
         "currency": (cfg.get("currency") or "usd").lower(),
+        "external_payment_url": ext_url,
         "validated_at": row[4].isoformat() if row[4] else None,
         "last_status": row[5] or "",
         "updated_by": row[6] or "",

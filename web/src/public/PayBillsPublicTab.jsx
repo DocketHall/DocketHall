@@ -19,6 +19,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatDate } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 
 export default function PayBillsPublicTab({ billType = '' }) {
   const [query, setQuery] = useState('');
@@ -26,6 +27,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [externalPaymentUrl, setExternalPaymentUrl] = useState('');
   const [payingId, setPayingId] = useState(null);
   const [payMsg, setPayMsg] = useState('');
   const [contestBill, setContestBill] = useState(null);
@@ -35,7 +37,10 @@ export default function PayBillsPublicTab({ billType = '' }) {
   useEffect(() => {
     fetch('/api/payments/config')
       .then((r) => (r.ok ? r.json() : {}))
-      .then((d) => setPaymentsEnabled(Boolean(d?.enabled)))
+      .then((d) => {
+        setPaymentsEnabled(Boolean(d?.enabled));
+        setExternalPaymentUrl(String(d?.external_payment_url || '').trim());
+      })
       .catch(() => {});
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('session_id');
@@ -183,6 +188,15 @@ export default function PayBillsPublicTab({ billType = '' }) {
                               <button type="button" className="btn sm primary" disabled={payingId === b.id} onClick={() => startPay(b)}>
                                 {payingId === b.id ? 'Redirecting…' : 'Pay Online'}
                               </button>
+                            ) : externalPaymentUrl ? (
+                              <a
+                                className="btn sm primary"
+                                href={buildItemPaymentUrl(externalPaymentUrl, b)}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Pay Online
+                              </a>
                             ) : (
                               <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                             )}

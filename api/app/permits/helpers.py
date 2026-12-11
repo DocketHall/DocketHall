@@ -845,6 +845,7 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:
     pnum = (permit.get("permit_number") or "").strip()
     if pnum:
         params["Account"] = [f"~{pnum}"]
+        params["Comments"] = [pnum]
     fee_raw = (permit.get("fee_amount") or "").strip()
     m_amt = re.match(r"^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$", fee_raw)
     if m_amt:

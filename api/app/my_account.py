@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from .audit import record_audit
 from .auth import current_user
 from .db import pool
+from .payments.schema import _get_external_payment_url
 from .registry import get_enabled_module_ids
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
@@ -78,12 +79,14 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
     subscriptions: list[dict] = []
     bills: list[dict] = []
     stripe_enabled = False
+    external_payment_url = ""
 
     with pool.connection() as conn:
         stripe_row = conn.execute(
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
         stripe_enabled = bool(stripe_row and stripe_row[0] and (stripe_row[1] or "").strip())
+        external_payment_url = _get_external_payment_url(conn)
 
         if "permits" in enabled:
             p_rows = conn.execute(
@@ -273,6 +276,7 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
         },
         "enabled_modules": sorted(enabled),
         "stripe_enabled": stripe_enabled,
+        "external_payment_url": external_payment_url,
         "counts": {
             "open_permits": open_permits,
             "total_permits": len(permits),

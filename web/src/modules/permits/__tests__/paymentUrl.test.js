@@ -15,6 +15,7 @@ describe('buildPermitPaymentUrl', () => {
     const parsed = new URL(out);
     expect(parsed.searchParams.get('op')).toBe('hC2VCz6fryXG');
     expect(parsed.searchParams.get('Account')).toBe('~PRM-2026-0042');
+    expect(parsed.searchParams.get('Comments')).toBe('PRM-2026-0042');
     expect(parsed.searchParams.get('Amount')).toBe('120.00');
     expect(parsed.searchParams.get('FirstName')).toBe('Jane');
     expect(parsed.searchParams.get('LastName')).toBe('Resident');
