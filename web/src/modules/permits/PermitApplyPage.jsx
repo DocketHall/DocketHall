@@ -52,6 +52,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [dropActive, setDropActive] = useState(false);
   const [parcelSearch, setParcelSearch] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [draftId, setDraftId] = useState(null);
+  const [draftNumber, setDraftNumber] = useState('');
   const [err, setErr] = useState('');
   const [projectGoal, setProjectGoal] = useState('');
   const [goalHint, setGoalHint] = useState('');
@@ -81,6 +83,41 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
       .catch(() => {});
     try {
+      const draftRaw = sessionStorage.getItem('civicdesk_permit_draft_id');
+      if (draftRaw) {
+        sessionStorage.removeItem('civicdesk_permit_draft_id');
+        api(`/api/permits/${Number(draftRaw)}`)
+          .then((d) => {
+            if (d && d.status === 'draft') {
+              setDraftId(d.id);
+              setDraftNumber(d.permit_number || '');
+              if (d.permit_type_id) setTypeId(String(d.permit_type_id));
+              if (d.permit_use_id) setUseId(String(d.permit_use_id));
+              setApplicantName(d.applicant_name || '');
+              setApplicantEmail(d.applicant_email || '');
+              setApplicantPhone(d.applicant_phone || '');
+              setPropertyAddress(d.property_address || '');
+              setBuildingName(d.building_name || '');
+              setSuiteName(d.suite_name || '');
+              setParcelId(d.parcel_id || '');
+              setOwnerName(d.owner_name || '');
+              if (d.contractor_id || d.contractor_name || d.contractor_license) {
+                setPerformedBy('contractor');
+                setContractorId(d.contractor_id ? String(d.contractor_id) : '');
+                setContractorName(d.contractor_name || '');
+                setContractorLicense(d.contractor_license || '');
+              } else {
+                setPerformedBy('owner');
+              }
+              setProjectDesc(d.project_description || '');
+              setEstValue(d.estimated_value || '');
+              setProjectName(d.project_name || '');
+              setCustomData(d.custom_data || {});
+              setAcceptedTerms(Boolean(d.accepted_terms));
+            }
+          })
+          .catch((e) => showToast(e.message, 'error'));
+      }
       const raw = sessionStorage.getItem('civicdesk_permit_prefill');
       if (raw) {
         sessionStorage.removeItem('civicdesk_permit_prefill');
@@ -143,42 +180,62 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     setQueuedDocs(prev => [...prev, ...list.map(file => ({ file, category: docCategory }))]);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const saveOrSubmit = async (asDraft) => {
     setErr('');
     setSubmitting(true);
     try {
-      const created = await api('/api/permits', {
-        method: 'POST',
-        body: JSON.stringify({
-          permit_type_id: Number(typeId),
-          permit_use_id: Number(useId),
-          applicant_name: applicantName.trim(),
-          applicant_email: applicantEmail.trim(),
-          applicant_phone: applicantPhone.trim(),
-          property_address: propertyAddress.trim(),
-          building_name: buildingName.trim(),
-          suite_name: suiteName.trim(),
-          parcel_id: parcelId.trim(),
-          owner_name: ownerName.trim(),
-          contractor_id: performedBy === 'contractor' && contractorId ? Number(contractorId) : null,
-          contractor_name: performedBy === 'contractor' ? contractorName.trim() : '',
-          contractor_license: performedBy === 'contractor' ? contractorLicense.trim() : '',
-          project_description: projectDesc.trim(),
-          estimated_value: estValue.trim(),
-          project_name: projectName.trim(),
-          custom_data: customData,
-          prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null,
-          accepted_terms: acceptedTerms,
-        }),
-      });
+      const payload = {
+        permit_type_id: Number(typeId),
+        permit_use_id: Number(useId),
+        applicant_name: applicantName.trim(),
+        applicant_email: applicantEmail.trim(),
+        applicant_phone: applicantPhone.trim(),
+        property_address: propertyAddress.trim(),
+        building_name: buildingName.trim(),
+        suite_name: suiteName.trim(),
+        parcel_id: parcelId.trim(),
+        owner_name: ownerName.trim(),
+        contractor_id: performedBy === 'contractor' && contractorId ? Number(contractorId) : null,
+        contractor_name: performedBy === 'contractor' ? contractorName.trim() : '',
+        contractor_license: performedBy === 'contractor' ? contractorLicense.trim() : '',
+        project_description: projectDesc.trim(),
+        estimated_value: estValue.trim(),
+        project_name: projectName.trim(),
+        custom_data: customData,
+        accepted_terms: acceptedTerms,
+      };
+      let saved;
+      if (draftId) {
+        saved = await api(`/api/permits/${draftId}/draft`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        saved = await api('/api/permits', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...payload,
+            prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null,
+            save_as_draft: asDraft,
+          }),
+        });
+      }
       for (const item of queuedDocs) {
         const fd = new FormData();
         fd.append('file', item.file);
         fd.append('doc_category', item.category);
-        await api(`/api/permits/${created.id}/documents`, { method: 'POST', body: fd });
+        await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
       }
-      showToast(`Permit ${created.permit_number} submitted`, 'ok');
+      setQueuedDocs([]);
+      if (draftId && !asDraft) {
+        saved = await api(`/api/permits/${saved.id}/submit`, { method: 'POST' });
+      }
+      showToast(
+        asDraft
+          ? `Draft ${saved.permit_number} saved`
+          : `Permit ${saved.permit_number} submitted`,
+        'ok',
+      );
       onNavigate('#my-permits');
     } catch (error) {
       setErr(error.message);
@@ -187,10 +244,17 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     }
   };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await saveOrSubmit(false);
+  };
+
   return (
     <section id="section-permits-apply">
       <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Apply for a Permit</h1>
+        <h1 style={{ margin: 0 }}>
+          {draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
+        </h1>
         <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Portal</a>
       </div>
 
@@ -688,9 +752,19 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             <span>I certify that the information and documents provided are accurate and that all contractors hold valid licenses.</span>
           </label>
 
-          <button type="submit" className="btn primary" disabled={submitting}>
-            {submitting ? 'Submitting…' : 'Submit Permit Application'}
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem' }}>
+            <button type="submit" className="btn primary" disabled={submitting}>
+              {submitting ? 'Submitting…' : 'Submit Permit Application'}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={submitting}
+              onClick={() => saveOrSubmit(true)}
+            >
+              {submitting ? 'Saving…' : 'Save Draft'}
+            </button>
+          </div>
           {err && <div className="error-msg" role="alert">{err}</div>}
         </form>
       </div>

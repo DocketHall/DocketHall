@@ -21,7 +21,7 @@ import os
 
 from ..db import pool
 
-PERMIT_STATUSES = ("submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
+PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required", "na")
 INSPECTION_RESULTS = ("scheduled", "passed", "failed", "partial", "cancelled")
