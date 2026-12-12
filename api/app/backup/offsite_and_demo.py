@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 
 from ..agendas import _bucket, _storage
 from ..audit import record_audit
-from ..auth import require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import require_admin, require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug
@@ -115,7 +115,7 @@ def get_backup_policy(_: dict = Depends(require_permission("settings.manage"))):
 @router.get("/snapshots/download")
 def download_offsite_snapshot(
     key: str = Query(..., min_length=1),
-    user: dict = Depends(require_permission("settings.manage")),
+    user: dict = Depends(require_admin),
 ):
     """Download an offsite backup snapshot .zip by object key."""
     with pool.connection() as conn:

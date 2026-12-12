@@ -210,12 +210,13 @@ _VALID_SURVEY_TYPES = ("boundary", "topographic", "as_built", "wetland_shoreland
 def lookup_property_surveys(
     parcel_id: str = "",
     address: str = "",
-    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     pid = parcel_id.strip()
     addr = address.strip()
     if not pid and not addr:
         return {"count": 0, "latest": None}
+    is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn:
         clauses = []
         params: list = []
@@ -225,13 +226,22 @@ def lookup_property_surveys(
         if addr:
             clauses.append("LOWER(pp.address) = LOWER(%s)")
             params.append(addr)
+        owner_filter = ""
+        if not is_mgr:
+            owner_filter = (
+                " AND EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
+                "AND (up.id = ps.permit_id "
+                "OR (pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
+                "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))"
+            )
+            params.append(user["id"])
         rows = conn.execute(
             "SELECT ps.id, ps.survey_type, ps.survey_date, ps.surveyor_name, ps.filename, "
             "       ps.created_at, p.permit_number "
             "FROM property_surveys ps "
             "JOIN permit_parcels pp ON pp.id = ps.property_id "
             "LEFT JOIN permits p ON p.id = ps.permit_id "
-            f"WHERE ({' OR '.join(clauses)}) "
+            f"WHERE ({' OR '.join(clauses)}){owner_filter} "
             "ORDER BY COALESCE(ps.survey_date, ps.created_at::date) DESC, ps.id DESC",
             params,
         ).fetchall()

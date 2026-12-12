@@ -238,7 +238,9 @@ def list_public_docs():
 
 
 @router.get("")
-def list_docs(user: dict = Depends(current_user)):
+def list_docs(user: dict | None = Depends(current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
     can_manage = has_permission(user, "settings.manage")
     audiences = _allowed_audiences_for_user(user)
     with pool.connection() as conn:

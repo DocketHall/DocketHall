@@ -619,6 +619,9 @@ def resolve_notification(body: ResolveOneIn, request: Request):
     key = (body.item_key or "").strip()
     if not key or len(key) > 120:
         raise HTTPException(status_code=400, detail="Valid item_key is required")
+    uid = int(user["id"])
+    if uid <= 0 or user.get("is_platform_support"):
+        return {"ok": True, "item_key": key}
     with pool.connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -627,7 +630,7 @@ def resolve_notification(body: ResolveOneIn, request: Request):
                 VALUES (%s, %s)
                 ON CONFLICT (user_id, item_key) DO UPDATE SET resolved_at = now()
                 """,
-                (int(user["id"]), key),
+                (uid, key),
             )
         conn.commit()
     return {"ok": True, "item_key": key}
@@ -640,6 +643,9 @@ def resolve_all_notifications(body: ResolveManyIn, request: Request):
     keys = [str(k).strip() for k in (body.item_keys or []) if str(k).strip() and len(str(k).strip()) <= 120]
     if not keys:
         return {"ok": True, "resolved": 0}
+    uid = int(user["id"])
+    if uid <= 0 or user.get("is_platform_support"):
+        return {"ok": True, "resolved": len(keys[:100])}
     with pool.connection() as conn:
         with conn.cursor() as cur:
             for key in keys[:100]:
@@ -649,7 +655,7 @@ def resolve_all_notifications(body: ResolveManyIn, request: Request):
                     VALUES (%s, %s)
                     ON CONFLICT (user_id, item_key) DO UPDATE SET resolved_at = now()
                     """,
-                    (int(user["id"]), key),
+                    (uid, key),
                 )
         conn.commit()
     return {"ok": True, "resolved": len(keys[:100])}
