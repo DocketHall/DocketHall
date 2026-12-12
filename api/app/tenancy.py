@@ -212,7 +212,9 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
 
 
 def _require_platform_token(x_platform_token: str = Header(default="")) -> None:
-    expected = os.environ.get("PLATFORM_ADMIN_TOKEN", "").strip()
+    from .auth import _read_env_or_file
+
+    expected = _read_env_or_file("PLATFORM_ADMIN_TOKEN")
     if not expected:
         raise HTTPException(status_code=503, detail="PLATFORM_ADMIN_TOKEN is not configured")
     if not x_platform_token or not hmac.compare_digest(x_platform_token, expected):

@@ -596,10 +596,11 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
             obj.close()
             obj.release_conn()
 
+    safe_fn = _SAFE_NAME_RE.sub("_", os.path.basename(filename or "document")).strip("._") or "document"
     return StreamingResponse(
         stream(),
         media_type=content_type,
-        headers={"Content-Disposition": f'{disp}; filename="{filename}"', "X-Content-Type-Options": "nosniff"},
+        headers={"Content-Disposition": f'{disp}; filename="{safe_fn}"', "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -633,7 +634,8 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
         raise HTTPException(status_code=404, detail="Document file not found")
 
     pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
-    base = os.path.splitext(target_doc["filename"])[0]
+    raw_base = os.path.splitext(os.path.basename(target_doc["filename"] or "document"))[0]
+    base = _SAFE_NAME_RE.sub("_", raw_base).strip("._") or "document"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

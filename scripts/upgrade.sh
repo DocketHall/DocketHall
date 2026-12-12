@@ -62,7 +62,8 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 git fetch --prune --tags
-if [ "${CIVICDESK_VERIFY_GIT_SIG:-false}" = "true" ]; then
+# Verify git commit signatures by default; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
+if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
   git verify-commit FETCH_HEAD
 fi
 git merge --ff-only FETCH_HEAD

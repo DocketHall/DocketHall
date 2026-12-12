@@ -102,10 +102,13 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     limit = _parse_daily_limit(cfg)
     demo = is_demo_mode()
 
+    from ..auth import _read_env_or_file
+
+    env_gemini_key = _read_env_or_file("GEMINI_API_KEY")
     if g_row and g_row[1] and (g_row[2] or "").strip():
         gemini_key, gemini_source = g_row[2].strip(), "integrations"
-    elif (os.environ.get("GEMINI_API_KEY") or "").strip():
-        gemini_key, gemini_source = os.environ["GEMINI_API_KEY"].strip(), "env"
+    elif env_gemini_key:
+        gemini_key, gemini_source = env_gemini_key, "env"
     else:
         gemini_key, gemini_source = "", "none"
 

@@ -619,9 +619,9 @@ def public_share_card(request: Request, path: str = "/"):
         except Exception:
             logger.debug("Optional search/metrics query skipped", exc_info=True)
 
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
-    host = request.headers.get("host") or "localhost:8080"
-    base = f"{proto}://{host}"
+    from .integrations import get_app_base_url
+
+    base = get_app_base_url(request).rstrip("/")
     canonical = f"{base}/{clean}" if clean else f"{base}/"
     og_image = f"{base}{image_path}"
     t_esc = _html_escape(title)

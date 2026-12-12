@@ -61,8 +61,10 @@ def bootstrap() -> None:
             conn.execute("SELECT pg_advisory_xact_lock(424249)")
             conn.execute(SCHEMA)
             conn.execute(WEBHOOK_SCHEMA)
+            from .auth import _read_env_or_file
+
             smtp_email = os.environ.get("SMTP_SENDER_EMAIL", "").strip()
-            smtp_pass = os.environ.get("SMTP_PASSWORD", "").strip()
+            smtp_pass = _read_env_or_file("SMTP_PASSWORD")
             smtp_user = os.environ.get("SMTP_USERNAME", "").strip()
             if smtp_email and smtp_pass:
                 smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
@@ -486,7 +488,8 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
             p = urlparse(referer)
             if p.scheme and p.netloc and _is_allowed_host(p.netloc):
                 return f"{p.scheme}://{p.netloc}"
-        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+        raw_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
+        proto = raw_proto if raw_proto in ("http", "https") else "http"
         host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
         if host and _is_allowed_host(host):
             return f"{proto}://{host}"

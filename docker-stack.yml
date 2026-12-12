@@ -64,8 +64,11 @@ services:
       MULTI_TENANT: "${MULTI_TENANT:-false}"
       TENANT_BASE_DOMAIN: "${TENANT_BASE_DOMAIN:-}"
       ALLOW_TENANT_HEADER: "${ALLOW_TENANT_HEADER:-false}"
+      # Prefer *_FILE (Docker secrets under /run/secrets/...) in production over plaintext env vars
       PLATFORM_ADMIN_TOKEN: "${PLATFORM_ADMIN_TOKEN:-}"
+      PLATFORM_ADMIN_TOKEN_FILE: "${PLATFORM_ADMIN_TOKEN_FILE:-}"
       SESSION_SECRET: "${SESSION_SECRET:-}"
+      SESSION_SECRET_FILE: "${SESSION_SECRET_FILE:-}"
       # Auth cookie security (auto-detected from APP_BASE_URL when unset)
       COOKIE_SECURE: "${COOKIE_SECURE:-}"
       APP_BASE_URL: "${APP_BASE_URL:-}"
@@ -77,11 +80,14 @@ services:
       SMTP_USERNAME: "${SMTP_USERNAME:-}"
       SMTP_SENDER_EMAIL: "${SMTP_SENDER_EMAIL:-}"
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_PASSWORD_FILE: "${SMTP_PASSWORD_FILE:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_API_KEY_FILE: "${GEMINI_API_KEY_FILE:-}"
       MANAGED_HOSTING: "${MANAGED_HOSTING:-false}"
       DAILY_DIGEST_ENABLED: "${DAILY_DIGEST_ENABLED:-true}"
       PLATFORM_SUPPORT_USERNAME: "${PLATFORM_SUPPORT_USERNAME:-}"
       PLATFORM_SUPPORT_PASSWORD: "${PLATFORM_SUPPORT_PASSWORD:-}"
+      PLATFORM_SUPPORT_PASSWORD_FILE: "${PLATFORM_SUPPORT_PASSWORD_FILE:-}"
       # Object storage: "s3" (SeaweedFS default) or "local" (uses LOCAL_RECORDS_DIR)
       STORAGE_BACKEND: "${STORAGE_BACKEND:-s3}"
       S3_ENDPOINT: seaweedfs:8333
