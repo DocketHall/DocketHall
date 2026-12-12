@@ -650,13 +650,15 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
             for to_list, subj, msg_body in pending_emails:
                 send_direct_email(to_list, subj, msg_body)
         else:
+            import contextvars
             import threading
 
             def _dispatch_reset_emails() -> None:
                 for to_list, subj, msg_body in pending_emails:
                     send_direct_email(to_list, subj, msg_body)
 
-            threading.Thread(target=_dispatch_reset_emails, daemon=True).start()
+            ctx = contextvars.copy_context()
+            threading.Thread(target=ctx.run, args=(_dispatch_reset_emails,), daemon=True).start()
     return generic
 
 

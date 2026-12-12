@@ -1261,8 +1261,10 @@ def _send_letter_to_print_mail_api(
             method="POST",
         )
 
+    from .external_search import ssrf_safe_urlopen
+
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with ssrf_safe_urlopen(req, timeout=20, max_redirects=0) as resp:
             raw_resp = resp.read().decode("utf-8", errors="replace")
             data = json.loads(raw_resp) if raw_resp else {}
             return str(data.get("id") or data.get("job_id") or f"mail_{uuid.uuid4().hex[:10]}")
@@ -1392,6 +1394,7 @@ async def print_mail_webhook(request: Request):
     import hmac
     import json
     import os
+    import time
 
     raw_body = await request.body()
     with pool.connection() as conn:
@@ -1405,14 +1408,29 @@ async def print_mail_webhook(request: Request):
     lob_ts = (request.headers.get("Lob-Signature-Timestamp") or "").strip()
     verified = bool(provided_secret and hmac.compare_digest(provided_secret, secret))
     if not verified and lob_sig_hdr:
-        sig_parts = dict(
-            item.split("=", 1) for item in lob_sig_hdr.split(",") if "=" in item
-        )
-        ts = lob_ts or sig_parts.get("t", "").strip()
-        v1 = (sig_parts.get("v1") or lob_sig_hdr).strip()
-        signed_payload = f"{ts}.{raw_body.decode('utf-8', errors='replace')}".encode("utf-8") if ts else raw_body
-        expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
-        verified = hmac.compare_digest(v1, expected)
+        ts = lob_ts
+        v1_sigs: list[str] = []
+        has_kv = False
+        for item in lob_sig_hdr.split(","):
+            if "=" in item:
+                has_kv = True
+                k, v = item.split("=", 1)
+                k = k.strip()
+                v = v.strip()
+                if k == "t" and not ts:
+                    ts = v
+                elif k == "v1" and v:
+                    v1_sigs.append(v)
+        if not has_kv and lob_sig_hdr:
+            v1_sigs.append(lob_sig_hdr)
+        if ts and v1_sigs:
+            try:
+                if abs(time.time() - int(ts)) <= 300:
+                    signed_payload = f"{ts}.".encode("utf-8") + raw_body
+                    expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+                    verified = any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
+            except ValueError:
+                verified = False
     if not verified:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 

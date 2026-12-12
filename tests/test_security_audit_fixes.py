@@ -90,6 +90,48 @@ class SecurityAuditStaticTests(unittest.TestCase):
             src = (ROOT / rel).read_text(encoding="utf-8")
             self.assertNotIn("csv.writer(", src, f"Raw csv.writer found in {rel}")
 
+    def test_followup_security_static_guards(self):
+        auth_src = (ROOT / "api" / "app" / "auth.py").read_text(encoding="utf-8")
+        self.assertIn("contextvars.copy_context()", auth_src)
+
+        main_src = (ROOT / "api" / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/utilities/mail-webhook"', main_src)
+        self.assertNotIn('request.cookies.get("session")', main_src)
+        self.assertIn("request.cookies.get(auth.SESSION_COOKIE)", main_src)
+
+        bills_src = (ROOT / "api" / "app" / "payments" / "bills.py").read_text(encoding="utf-8")
+        self.assertNotIn("meta = dict(r[23])", bills_src)
+        self.assertIn("meta = dict(r[24])", bills_src)
+
+        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
+        self.assertIn("cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]", stack)
+        self.assertIn("cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]", stack)
+
+        demo_headers = (ROOT / "web" / "security_headers.demo.conf").read_text(encoding="utf-8")
+        self.assertIn("Strict-Transport-Security $hsts_header", demo_headers)
+        self.assertIn("object-src 'none'", demo_headers)
+        self.assertIn("base-uri 'self'", demo_headers)
+        self.assertIn("form-action 'self'", demo_headers)
+
+        for rel in ("web/nginx.conf", "web/nginx.demo.conf"):
+            conf = (ROOT / rel).read_text(encoding="utf-8")
+            auth_block = conf.split("location = /_auth {", 1)[1].split("}", 1)[0]
+            self.assertIn("proxy_set_header Host", auth_block)
+            self.assertIn('proxy_set_header X-Tenant-Slug     "";', auth_block)
+
+    def test_ssrf_safe_redirect_handler_blocks_non_public_targets(self):
+        from app.external_search import _SSRFSafeRedirectHandler
+
+        handler = _SSRFSafeRedirectHandler(allowed_hosts={"example.gov"}, max_redirects=2)
+        with self.assertRaises(ValueError):
+            handler.redirect_request(None, None, 302, "Found", {}, "http://localhost/internal")
+        with self.assertRaises(ValueError):
+            handler.redirect_request(None, None, 302, "Found", {}, "http://host.internal/path")
+
+        no_redir = _SSRFSafeRedirectHandler(max_redirects=0)
+        with self.assertRaises(ValueError):
+            no_redir.redirect_request(None, None, 302, "Found", {}, "https://example.com/")
+
 
 @unittest.skipUnless(HAS_FASTAPI, "FastAPI not installed in host Python")
 class SecurityAuditRuntimeUnitTests(unittest.TestCase):

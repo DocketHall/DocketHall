@@ -154,7 +154,9 @@ def _send_single_delivery(
     err_msg = ""
     req = urllib.request.Request(target_url, data=raw_body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        from .external_search import ssrf_safe_urlopen
+
+        with ssrf_safe_urlopen(req, timeout=5, max_redirects=0) as resp:
             status_code = int(getattr(resp, "status", 200) or 200)
             resp_text = resp.read(2048).decode("utf-8", errors="replace")
             success = 200 <= status_code < 300
