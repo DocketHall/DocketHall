@@ -27,7 +27,7 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
     assert anon_client.get("/api/integrations/webhooks").status_code == 401
     assert applicant_client.get("/api/integrations/webhooks").status_code == 403
 
-    monkeypatch.setattr(ext_search, "validate_public_url", lambda url, resolve_dns=True: url)
+    monkeypatch.setattr(ext_search, "_is_public_ip", lambda ip_str: ip_str == "127.0.0.1")
 
     received: list[dict] = []
 

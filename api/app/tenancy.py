@@ -148,6 +148,22 @@ def list_active_tenants() -> list[tuple[str, str]]:
     return [(r[0], r[1]) for r in rows]
 
 
+def resolve_active_tenant_by_slug(slug: str) -> tuple[str, str] | None:
+    """Resolve an active tenant (slug, schema_name) by slug, or None if unknown/inactive."""
+    clean = (slug or "").strip().lower().replace("-", "_")
+    if clean == "default":
+        return ("default", "public")
+    if clean in _RESERVED_SLUGS or not _SLUG_RE.match(clean):
+        return None
+    with raw_connection() as conn:
+        row = conn.execute(
+            "SELECT slug, schema_name FROM public.platform_tenants "
+            "WHERE slug = %s AND status = 'active'",
+            (clean,),
+        ).fetchone()
+    return (row[0], row[1]) if row else None
+
+
 def _normalize_host(raw_host: str) -> str:
     host = (raw_host or "").split(",")[0].strip().lower()
     if ":" in host:

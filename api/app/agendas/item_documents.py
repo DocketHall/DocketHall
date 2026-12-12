@@ -28,6 +28,7 @@ from pydantic import BaseModel
 
 from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from ..audit import record_audit
+from ..auth import has_permission
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -271,6 +272,8 @@ def adopt_ordinance_to_code(
     user: dict = Depends(get_staff_user),
 ):
     """Adopt an ordinance agenda item and tag/update the corresponding City Code section."""
+    if not has_permission(user, "codification.manage"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions: codification.manage required")
     sec_num = body.section_number.strip()
     if not sec_num:
         raise HTTPException(status_code=400, detail="section_number is required")
@@ -372,6 +375,8 @@ def archive_agenda_item_to_records(
     user: dict = Depends(get_staff_user),
 ):
     """Archive an agenda item (contract, resolution, etc.) and its attached files into Public Records."""
+    if not has_permission(user, "records.manage"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions: records.manage required")
     from ..registry import is_module_enabled
     if not is_module_enabled("records"):
         raise HTTPException(status_code=404, detail='Module "records" is disabled')

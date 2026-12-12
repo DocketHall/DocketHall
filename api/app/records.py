@@ -360,7 +360,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
             ).fetchone()
-            final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(3).upper()}"
+            final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(6).upper()}"
             full = conn.execute(
                 sql.SQL("UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {}").format(
                     sql.SQL(_FOIA_COLS)

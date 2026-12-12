@@ -123,9 +123,9 @@ def notify_topic_subscribers(
     """Best-effort background email to active public subscribers for a topic."""
     if topic not in _VALID_TOPIC_IDS:
         return
-    base = get_app_base_url(request)
+    base = get_app_base_url(request, require_configured=True)
     path = link_path if (not link_path or link_path.startswith("/")) else f"/{link_path}"
-    view_line = f"\n\nView on the Public Portal: {base}{path}" if path else ""
+    view_line = f"\n\nView on the Public Portal: {base}{path}" if (base and path) else ""
     try:
         with pool.connection() as conn:
             smtp = _get_smtp_config(conn)
@@ -154,8 +154,12 @@ def notify_topic_subscribers(
         if smtp:
             smtp_host, smtp_port, sender, app_pw, smtp_user = smtp
             for email, token, _, _ in rows:
-                unsub_url = f"{base}/api/subscriptions/unsubscribe?token={token}"
-                full_body = f"{body}{view_line}\n\nUnsubscribe from {_TOPIC_LABELS.get(topic, topic)}: {unsub_url}"
+                unsub_line = (
+                    f"\n\nUnsubscribe from {_TOPIC_LABELS.get(topic, topic)}: {base}/api/subscriptions/unsubscribe?token={token}"
+                    if base
+                    else ""
+                )
+                full_body = f"{body}{view_line}{unsub_line}"
                 try:
                     _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, [email], subject, full_body, smtp_username=smtp_user)
                 except Exception:
@@ -231,14 +235,19 @@ def subscribe(body: SubscribeIn, request: Request):
         smtp = _get_smtp_config(conn)
 
     if smtp:
-        base = get_app_base_url(request)
+        base = get_app_base_url(request, require_configured=True)
         smtp_host, smtp_port, sender, app_pw, smtp_user = smtp
-        lines = [
-            f"You are now subscribed to DocketHall public email alerts ({base}):",
-            "",
-        ]
+        header_line = (
+            f"You are now subscribed to DocketHall public email alerts ({base}):"
+            if base
+            else "You are now subscribed to DocketHall public email alerts:"
+        )
+        lines = [header_line, ""]
         for t, tok in tokens_by_topic:
-            lines.append(f"- {_TOPIC_LABELS.get(t, t)} (Unsubscribe: {base}/api/subscriptions/unsubscribe?token={tok})")
+            if base:
+                lines.append(f"- {_TOPIC_LABELS.get(t, t)} (Unsubscribe: {base}/api/subscriptions/unsubscribe?token={tok})")
+            else:
+                lines.append(f"- {_TOPIC_LABELS.get(t, t)}")
         msg_body = "\n".join(lines)
 
         def _confirm():
@@ -348,20 +357,24 @@ def send_email_bulletin(
         raise HTTPException(status_code=400, detail="No active subscribers found for the selected topic")
 
     smtp_host, smtp_port, sender, app_pw, smtp_user = smtp_cfg
-    base = get_app_base_url(request)
+    base = get_app_base_url(request, require_configured=True)
     extra_link = ""
     if body.link_path.strip():
         lp = body.link_path.strip()
-        extra_link = lp if lp.startswith(("http://", "https://")) else f"{base}{lp}"
+        if lp.startswith(("http://", "https://")):
+            extra_link = lp
+        elif base:
+            extra_link = f"{base}{lp}"
 
     def _bg():
         for em, tok in rows:
             try:
-                unsub_url = f"{base}/api/subscriptions/unsubscribe?token={tok}"
                 parts = [msg_body]
                 if extra_link:
                     parts.append(f"More details: {extra_link}")
-                parts.append(f"---\nUnsubscribe: {unsub_url}")
+                if base:
+                    unsub_url = f"{base}/api/subscriptions/unsubscribe?token={tok}"
+                    parts.append(f"---\nUnsubscribe: {unsub_url}")
                 _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, [em], subj, "\n\n".join(parts), smtp_username=smtp_user)
             except Exception:
                 logger.warning("Subscriber confirmation email failed for %s", em, exc_info=True)
