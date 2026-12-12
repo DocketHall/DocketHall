@@ -63,12 +63,13 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         fee_amt = u_row[2] if u_row else ""
 
         year = datetime.now(timezone.utc).year
+        uid = user.get("id") if isinstance(user.get("id"), int) and user.get("id") > 0 else None
         row = conn.execute(
             "INSERT INTO permits "
-            "(permit_number, applicant_username, permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
+            "(permit_number, applicant_user_id, applicant_username, permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
             " applicant_name, applicant_email, applicant_phone, property_address, project_description, fee_amount, accepted_terms, permit_kind, status) "
-            "VALUES ('TEMP', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s, 'submitted') RETURNING id",
-            (username, t_id, u_id, t_name, u_name, app_name, app_email, app_phone, prop_addr, desc, fee_amt, t_kind or "construction"),
+            "VALUES ('TEMP', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s, 'submitted') RETURNING id",
+            (uid, username, t_id, u_id, t_name, u_name, app_name, app_email, app_phone, prop_addr, desc, fee_amt, t_kind or "construction"),
         ).fetchone()
         pid = row[0]
         pnum = f"PRM-{year}-{pid:04d}"
@@ -335,10 +336,13 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         cname = str(args.get("complainant_name") or "").strip()
         anon = bool(args.get("is_anonymous", not bool(cname)))
         year = datetime.now(timezone.utc).year
+        is_staff_logger = user.get("role") not in ("applicant", "read_only")
+        intake_channel = "staff_oral" if is_staff_logger else "portal"
+        complainant_uid = None if is_staff_logger else (user.get("id") if isinstance(user.get("id"), int) and user.get("id") > 0 else None)
         row = conn.execute(
-            "INSERT INTO complaints (complaint_number, intake_channel, is_anonymous, complainant_name, subject_property_address, ordinance_section, conduct_description) "
-            "VALUES ('TEMP', 'staff_oral', %s, %s, %s, %s, %s) RETURNING id",
-            (anon, cname, addr, ord_sec, desc),
+            "INSERT INTO complaints (complaint_number, intake_channel, is_anonymous, complainant_user_id, complainant_name, subject_property_address, ordinance_section, conduct_description) "
+            "VALUES ('TEMP', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (intake_channel, anon, complainant_uid, cname, addr, ord_sec, desc),
         ).fetchone()
         cid = row[0]
         cnum = f"CMP-{year}-{cid:04d}"

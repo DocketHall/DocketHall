@@ -214,7 +214,7 @@ class RegistrationPatch(BaseModel):
     staff_notes: str | None = None
 
 
-@router.get("/programs/public")
+@router.get("/programs/public", dependencies=[Depends(require_public_card_enabled("calendar"))])
 def list_public_programs(category: str = ""):
     """Publicly list active Parks & Recreation programs with live seat availability."""
     with pool.connection() as conn:
@@ -234,7 +234,7 @@ def list_public_programs(category: str = ""):
     return [_row_to_program(r) for r in rows]
 
 
-@router.post("/programs/{program_id}/register", status_code=201)
+@router.post("/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("calendar"))])
 def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):
     """Register a participant for a public program (automatically waitlists if full)."""
     participant_name = body.participant_name.strip()

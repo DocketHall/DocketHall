@@ -200,7 +200,17 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "record_bill_payment":
+        from ..auth import has_permission
         ref = str(args["reference_number"]).strip()
+        existing = conn.execute(
+            "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
+            (ref,),
+        ).fetchone()
+        if not existing:
+            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+        req_perm = "utilities.manage" if existing[1] == "utility" else "citations.manage"
+        if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
+            return {"ok": False, "error": f"Insufficient permissions to record payment on {existing[1]} bill {ref}"}, None
         amt = str(args["amount_paid"]).strip().lstrip("$")
         method = str(args.get("payment_method") or "check").strip().lower()
         pref = str(args.get("payment_ref") or "").strip()
@@ -208,8 +218,8 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         row = conn.execute(
             "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = %s, payment_method = %s, payment_ref = %s, "
             "paid_at = now(), notes = COALESCE(NULLIF(%s, ''), notes), updated_at = now() "
-            "WHERE reference_number = %s RETURNING id, reference_number, bill_type, payer_name",
-            (amt, method, pref, notes, ref),
+            "WHERE id = %s RETURNING id, reference_number, bill_type, payer_name",
+            (amt, method, pref, notes, existing[0]),
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
@@ -220,7 +230,17 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_bill":
+        from ..auth import has_permission
         ref = str(args["reference_number"]).strip()
+        existing = conn.execute(
+            "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
+            (ref,),
+        ).fetchone()
+        if not existing:
+            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+        req_perm = "utilities.manage" if existing[1] == "utility" else "citations.manage"
+        if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
+            return {"ok": False, "error": f"Insufficient permissions to update {existing[1]} bill {ref}"}, None
         sets = [sql.SQL("updated_at = now()")]
         params = []
         for k in ("amount_due", "dispute_status", "notes"):
@@ -230,9 +250,9 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if args.get("due_date"):
             sets.append(sql.SQL("due_date = %s"))
             params.append(str(args["due_date"]).strip())
-        params.append(ref)
+        params.append(existing[0])
         row = conn.execute(
-            sql.SQL("UPDATE municipal_bills SET {} WHERE reference_number = %s RETURNING id, reference_number, bill_type").format(
+            sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING id, reference_number, bill_type").format(
                 sql.SQL(", ").join(sets)
             ),
             tuple(params),
@@ -257,26 +277,66 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_user_role":
+        from ..audit import record_audit
+        from ..demo import is_demo_mode
+        if is_demo_mode():
+            return {"ok": False, "error": "User role changes are disabled in demo mode"}, None
         uname = str(args["username"]).strip()
+        target = conn.execute(
+            "SELECT id, username, role, is_active FROM users WHERE username = %s",
+            (uname,),
+        ).fetchone()
+        if not target:
+            return {"ok": False, "error": f"User '{uname}' not found"}, None
+        target_id, target_uname, cur_role, cur_active = target
+        new_role = str(args["role"]).strip() if args.get("role") else None
+        new_active = bool(args["is_active"]) if args.get("is_active") is not None else None
+        valid_roles = ("council_member", "admin_staff", "non_admin_staff", "applicant", "read_only")
+        if new_role is not None and new_role not in valid_roles:
+            return {"ok": False, "error": f"Invalid role '{new_role}'. Must be one of: {', '.join(valid_roles)}"}, None
+        if target_id == user.get("id"):
+            if (new_role is not None and new_role != cur_role) or new_active is False:
+                return {"ok": False, "error": "You cannot change your own role or disable your own account"}, None
+        if cur_role == "admin":
+            if new_role is not None and new_role != "admin":
+                return {"ok": False, "error": "Cannot change an administrator's role via the AI assistant"}, None
+            if new_active is False:
+                other_admins = conn.execute(
+                    "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = TRUE AND id != %s",
+                    (target_id,),
+                ).fetchone()[0]
+                if other_admins == 0:
+                    return {"ok": False, "error": "Cannot disable the last active administrator"}, None
         sets = []
         params = []
-        if args.get("role"):
+        if new_role is not None:
             sets.append(sql.SQL("role = %s"))
-            params.append(str(args["role"]).strip())
-        if args.get("is_active") is not None:
+            params.append(new_role)
+            if new_role != cur_role:
+                sets.append(sql.SQL("permissions = '[]'::jsonb"))
+        if new_active is not None:
             sets.append(sql.SQL("is_active = %s"))
-            params.append(bool(args["is_active"]))
+            params.append(new_active)
         if not sets:
             return {"ok": False, "error": "No fields provided"}, None
-        params.append(uname)
+        params.append(target_id)
         row = conn.execute(
-            sql.SQL("UPDATE users SET {} WHERE username = %s RETURNING id, username, role, is_active").format(
+            sql.SQL("UPDATE users SET {} WHERE id = %s RETURNING id, username, role, is_active").format(
                 sql.SQL(", ").join(sets)
             ),
             tuple(params),
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"User '{uname}' not found"}, None
+        if new_active is False:
+            conn.execute("DELETE FROM sessions WHERE user_id = %s", (target_id,))
+        record_audit(
+            username,
+            "user.update",
+            "users",
+            row[0],
+            f"Updated user '{row[1]}' (role={row[2]}, is_active={row[3]}) via AI assistant",
+        )
         return (
             {"ok": True, "user_id": row[0], "username": row[1], "role": row[2], "is_active": row[3]},
             {"tool": name, "summary": f"Updated user '{row[1]}' ({row[2]})", "route": "/app/users"},

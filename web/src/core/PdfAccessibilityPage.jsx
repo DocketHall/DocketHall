@@ -441,8 +441,23 @@ export default function PdfAccessibilityPage() {
                 background: '#fff',
                 lineHeight: 1.55,
               }}
-              dangerouslySetInnerHTML={{ __html: htmlPreview.html }}
-            />
+            >
+              <article className="accessible-pdf-doc">
+                <h1>{htmlPreview.title}</h1>
+                {(htmlPreview.pages || []).map((pg) => (
+                  <section key={pg.page} aria-label={`Page ${pg.page}`}>
+                    <h2>Page {pg.page}</h2>
+                    {pg.paragraphs && pg.paragraphs.length > 0 ? (
+                      pg.paragraphs.map((para, idx) => (
+                        <p key={idx} style={{ whiteSpace: 'pre-line' }}>{para}</p>
+                      ))
+                    ) : (
+                      <p><em>No extractable text on this page.</em></p>
+                    )}
+                  </section>
+                ))}
+              </article>
+            </div>
           </div>
         )}
       </dialog>

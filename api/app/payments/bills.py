@@ -76,6 +76,8 @@ class BillPatchIn(BaseModel):
 _PUBLIC_REDACT_META_KEYS = {
     "customer_name",
     "mailing_address",
+    "mailing_address_line1",
+    "mailing_address_line2",
     "mailing_city",
     "mailing_state",
     "mailing_zip",
