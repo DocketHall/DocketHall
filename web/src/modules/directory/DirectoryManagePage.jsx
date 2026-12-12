@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 
@@ -482,7 +483,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td style={{ fontSize: '.84rem' }}>
                         {r.phone && <div>{r.phone}</div>}
                         {r.email && <div>{r.email}</div>}
-                        {r.website_url && <div><a href={r.website_url} target="_blank" rel="noreferrer">Website</a></div>}
+                        {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website</a></div>}
                       </td>
                       <td><span className={`badge ${r.is_public ? 'active' : 'disabled'}`}>{r.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>

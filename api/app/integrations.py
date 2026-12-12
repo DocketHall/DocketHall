@@ -445,6 +445,23 @@ def _resolve_event_recipients(conn, event_key: str) -> list[str]:
     return recipients
 
 
+def _is_allowed_host(netloc: str) -> bool:
+    """Validate host header against ALLOWED_HOSTS env var when configured."""
+    raw = os.environ.get("ALLOWED_HOSTS", "").strip()
+    if not raw:
+        return True
+    host = (netloc or "").split(":")[0].strip().lower()
+    if not host:
+        return False
+    for pat in (p.strip().lower() for p in raw.split(",") if p.strip()):
+        if pat.startswith("*."):
+            if host == pat[2:] or host.endswith(pat[1:]):
+                return True
+        elif host == pat:
+            return True
+    return False
+
+
 def get_app_base_url(request: Request | None = None, *, require_configured: bool = False) -> str:
     """Resolve the public base URL for links in notification emails."""
     env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
@@ -460,15 +477,17 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
     if request is not None:
         origin = (request.headers.get("origin") or "").strip().rstrip("/")
         if origin.startswith(("http://", "https://")):
-            return origin
+            po = urlparse(origin)
+            if _is_allowed_host(po.netloc):
+                return origin
         referer = (request.headers.get("referer") or "").strip()
         if referer.startswith(("http://", "https://")):
             p = urlparse(referer)
-            if p.scheme and p.netloc:
+            if p.scheme and p.netloc and _is_allowed_host(p.netloc):
                 return f"{p.scheme}://{p.netloc}"
         proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
         host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
-        if host:
+        if host and _is_allowed_host(host):
             return f"{proto}://{host}"
     return "http://localhost:8080"
 

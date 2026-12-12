@@ -33,6 +33,7 @@ from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
 from ..agendas import _bucket, _storage, get_staff_user
+from ..auth import require_not_demo_mode
 from ..audit import record_audit
 from ..csv_utils import safe_csv_writer
 from ..auth import require_admin
@@ -535,6 +536,7 @@ async def import_archive(
     user: dict = Depends(require_admin),
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive."""
+    require_not_demo_mode("Backup import")
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
     tmp_path = tmp.name
     try:

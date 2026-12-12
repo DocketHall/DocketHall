@@ -28,7 +28,13 @@ from .db import pool
 
 SESSION_COOKIE = "cg_session"
 SESSION_TTL = timedelta(hours=int(os.environ.get("SESSION_TTL_HOURS", "8")))
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+_env_cookie_secure = os.environ.get("COOKIE_SECURE", "").strip().lower()
+if _env_cookie_secure in ("true", "1", "yes"):
+    COOKIE_SECURE = True
+elif _env_cookie_secure in ("false", "0", "no"):
+    COOKIE_SECURE = False
+else:
+    COOKIE_SECURE = os.environ.get("APP_BASE_URL", "").strip().lower().startswith("https://")
 PBKDF2_ITERATIONS = 600_000
 
 
@@ -232,6 +238,11 @@ def bootstrap() -> None:
                 "VALUES (%s, %s, 'admin', %s, TRUE)",
                 ("admin", hash_password(initial_pw), initial_pw == "admin"),
             )
+            if initial_pw == "admin":
+                import logging
+                logging.getLogger(__name__).warning(
+                    "Default 'admin' password seeded; set ADMIN_INITIAL_PASSWORD or change it immediately."
+                )
         else:
             if existing_admin[0] != "admin":
                 conn.execute("UPDATE users SET role = 'admin' WHERE username = 'admin'")
@@ -636,6 +647,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
 @router.post("/password-reset/confirm")
 def confirm_password_reset(body: PasswordResetConfirmIn):
     """Validate a reset token, update the user's password, and revoke active sessions."""
+    require_not_demo_mode("Password reset")
     raw_token = (body.token or "").strip()
     if not raw_token:
         raise HTTPException(status_code=400, detail="Reset token is required")
