@@ -26,7 +26,7 @@ from ..agendas import _bucket, _storage
 from ..audit import record_audit
 from ..auth import require_not_demo_mode, require_permission
 from ..db import pool
-from ..tenancy import get_current_tenant_slug
+from ..tenancy import get_current_tenant_slug, tenant_object_key
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -141,11 +141,10 @@ def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:
             "SELECT id, section_number, body FROM code_sections WHERE body LIKE '%/api/codification/images/%'"
         ).fetchall():
             for img_sec_id, fname in _CODIF_INLINE_IMG_RE.findall(body or ""):
-                _add_ref(
-                    refs,
-                    f"codification/images/{img_sec_id}/{fname}",
-                    f"City Code §{sec_num or sec_id} inline image",
-                )
+                raw_key = f"codification/images/{img_sec_id}/{fname}"
+                label = f"City Code §{sec_num or sec_id} inline image"
+                _add_ref(refs, tenant_object_key(raw_key), label)
+                _add_ref(refs, raw_key, label)
     except Exception:
         logger.debug("Skipping code_sections inline image scan", exc_info=True)
 
@@ -157,11 +156,10 @@ def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:
         ).fetchall():
             for txt in (prev_body or "", new_body or ""):
                 for img_sec_id, fname in _CODIF_INLINE_IMG_RE.findall(txt):
-                    _add_ref(
-                        refs,
-                        f"codification/images/{img_sec_id}/{fname}",
-                        f"City Code revision history (section #{sec_id})",
-                    )
+                    raw_key = f"codification/images/{img_sec_id}/{fname}"
+                    label = f"City Code revision history (section #{sec_id})"
+                    _add_ref(refs, tenant_object_key(raw_key), label)
+                    _add_ref(refs, raw_key, label)
     except Exception:
         logger.debug("Skipping code_revisions inline image scan", exc_info=True)
 

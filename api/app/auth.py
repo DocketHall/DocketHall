@@ -24,7 +24,7 @@ from datetime import timedelta
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from .db import pool
+from .db import pool, raw_connection
 
 SESSION_COOKIE = "cg_session"
 SESSION_TTL = timedelta(hours=int(os.environ.get("SESSION_TTL_HOURS", "8")))
@@ -103,9 +103,9 @@ def _verify_platform_token(token: str) -> bool:
     if not hmac.compare_digest(parts[3], expected):
         return False
     try:
-        with pool.connection() as conn:
+        with raw_connection() as conn:
             revoked = conn.execute(
-                "SELECT 1 FROM revoked_platform_tokens WHERE token_hash = %s",
+                "SELECT 1 FROM public.revoked_platform_tokens WHERE token_hash = %s",
                 (_token_hash(token),),
             ).fetchone()
             if revoked:
@@ -186,7 +186,10 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
     used_at     TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS password_reset_tokens_uid_idx ON password_reset_tokens(user_id);
-CREATE TABLE IF NOT EXISTS revoked_platform_tokens (
+"""
+
+PLATFORM_REVOCATION_SCHEMA = """
+CREATE TABLE IF NOT EXISTS public.revoked_platform_tokens (
     token_hash  TEXT PRIMARY KEY,
     expires_at  TIMESTAMPTZ NOT NULL
 );
@@ -266,7 +269,10 @@ def bootstrap() -> None:
             )
         conn.execute("UPDATE users SET role = 'admin_staff' WHERE role = 'staff_member'")
         conn.execute("DELETE FROM sessions WHERE expires_at < now()")
-        conn.execute("DELETE FROM revoked_platform_tokens WHERE expires_at < now()")
+    with raw_connection() as rconn:
+        rconn.execute("SELECT pg_advisory_xact_lock(424243)")
+        rconn.execute(PLATFORM_REVOCATION_SCHEMA)
+        rconn.execute("DELETE FROM public.revoked_platform_tokens WHERE expires_at < now()")
 
 
 # ------------------------------------------------------------------ routes
@@ -534,14 +540,15 @@ def register(body: RegisterIn, response: Response):
 def logout(request: Request, response: Response):
     token = request.cookies.get(SESSION_COOKIE)
     if token:
-        with pool.connection() as conn:
-            if token.startswith("ps."):
-                conn.execute(
-                    "INSERT INTO revoked_platform_tokens (token_hash, expires_at) "
+        if token.startswith("ps."):
+            with raw_connection() as rconn:
+                rconn.execute(
+                    "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
                     "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
                     (_token_hash(token), SESSION_TTL),
                 )
-            else:
+        else:
+            with pool.connection() as conn:
                 conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_token_hash(token),))
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True}
