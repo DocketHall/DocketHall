@@ -38,7 +38,7 @@ from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..auth import current_user, has_permission, require_permission
 from ..blog_utils import detect_safe_image_type
 from ..db import pool
-from ..registry import require_public_card_enabled
+from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
 from .schema import (
     _ALLOWED_NODE_TYPES,
@@ -399,7 +399,11 @@ def get_full_code_pdf(download: bool = False):
 
 
 @router.get("/sections/{section_id}/pdf")
-def get_section_pdf(section_id: int):
+def get_section_pdf(section_id: int, request: Request):
+    if not is_public_card_enabled("codification"):
+        user = current_user(request)
+        if not user or not has_permission(user, "codification.manage"):
+            raise HTTPException(status_code=404, detail="Code section not found")
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT s.section_number, s.title, s.body, s.ordinance_ref, s.effective_date, "
@@ -774,7 +778,7 @@ def serve_section_image(section_id: int, filename: str, request: Request):
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Image not found")
-    if not row[0]:
+    if not row[0] or not is_public_card_enabled("codification"):
         user = current_user(request)
         if not user or not has_permission(user, "codification.manage"):
             raise HTTPException(status_code=404, detail="Image not found")

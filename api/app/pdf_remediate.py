@@ -45,6 +45,8 @@ _MAX_PDF_BYTES = 50 * 1024 * 1024
 def _require_authenticated(user: dict | None = Depends(current_user)) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    if user.get("role") in ("applicant", "read_only"):
+        raise HTTPException(status_code=403, detail="Staff or administrator access required")
     return user
 
 
@@ -178,18 +180,21 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     doc_title = (title or "").strip() or "Accessible Document View"
 
     sections: list[str] = []
+    structured_pages: list[dict[str, Any]] = []
     for idx, page_txt in enumerate(pages):
         pnum = idx + 1
         raw_txt = (page_txt or "").strip()
         if raw_txt:
+            raw_paras = [para.strip() for para in raw_txt.split("\n\n") if para.strip()] or [raw_txt]
             paras = [
-                f"<p>{html.escape(para.strip()).replace(chr(10), '<br />')}</p>"
-                for para in raw_txt.split("\n\n")
-                if para.strip()
+                f"<p>{html.escape(para).replace(chr(10), '<br />')}</p>"
+                for para in raw_paras
             ]
-            body_html = "\n".join(paras) if paras else f"<p>{html.escape(raw_txt)}</p>"
+            body_html = "\n".join(paras)
         else:
+            raw_paras = []
             body_html = "<p><em>No extractable text on this page.</em></p>"
+        structured_pages.append({"page": pnum, "paragraphs": raw_paras})
         sections.append(
             f'<section aria-label="Page {pnum}">\n'
             f"  <h2>Page {pnum}</h2>\n"
@@ -208,6 +213,7 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
         "page_count": len(pages),
         "used_ocr": bool(extracted.get("used_ocr")),
         "html": full_html,
+        "pages": structured_pages,
     }
 
 

@@ -11,6 +11,20 @@ services:
       - ./web/demo-gtag.js:/usr/share/nginx/html/demo-gtag.js:ro
       - ./web/demo-sitemap.xml:/usr/share/nginx/html/sitemap.xml:ro
       - ./web/demo-robots.txt:/usr/share/nginx/html/robots.txt:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
     depends_on:
       - api
     restart: unless-stopped
@@ -34,6 +48,13 @@ services:
     volumes:
       - ./secrets/postgres_password:/run/secrets/postgres_password:ro
       - records_data:/data/records
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
     depends_on:
       db:
         condition: service_healthy
@@ -56,6 +77,16 @@ services:
       - ./secrets/postgres_password:/run/secrets/postgres_password:ro
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - pgdata:/var/lib/postgresql/data
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U civicdesk -d civicdesk"]
       interval: 10s

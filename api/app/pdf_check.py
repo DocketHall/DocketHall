@@ -31,6 +31,8 @@ def _require_authenticated(request: Request) -> dict:
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    if user.get("role") in ("applicant", "read_only"):
+        raise HTTPException(status_code=403, detail="Staff or administrator access required")
     return user
 
 
