@@ -1,0 +1,321 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Enforce that every FastAPI route either requires authentication or is on an explicit allowlist.
+
+Runs in two modes:
+1. Offline AST verification (always runs, including in pre-commit without Docker/FastAPI).
+2. Live ``app.routes`` FastAPI dependency-tree introspection (runs automatically whenever
+   FastAPI and backend dependencies are installed, e.g. in Docker / CI).
+"""
+
+from __future__ import annotations
+
+import ast
+import os
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+API_APP = ROOT / "api" / "app"
+
+HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
+
+# Auth dependency callables recognized on routers, route decorators, or endpoint parameters.
+AUTH_DEP_NAMES = {
+    "require_user",
+    "require_admin",
+    "require_infra_admin",
+    "require_permission",
+    "get_staff_user",
+    "get_council_or_staff_user",
+    "_require_ai_user",
+    "_require_authenticated",
+    "_require_billing_staff",
+    "_require_platform_token",
+    "_require_sla_viewer",
+    "_require_utilities_staff",
+}
+
+# Explicit, audited allowlist of routes that intentionally do not declare a FastAPI
+# auth dependency (either public portal/auth/webhook endpoints or endpoints that enforce
+# conditional auth inline via ``current_user(request)``).
+# Adding a new unauthenticated route MUST be consciously added here and reviewed.
+PUBLIC_AND_INLINE_AUTH_ROUTES: set[tuple[str, str]] = {
+    # Health / readiness
+    ("GET", "/api/health"),
+    ("GET", "/api/ready"),
+    # Auth / SSO / session lifecycle (change-password & me check current_user inline)
+    ("POST", "/api/login"),
+    ("POST", "/api/logout"),
+    ("POST", "/api/register"),
+    ("POST", "/api/demo-login"),
+    ("POST", "/api/change-password"),
+    ("GET", "/api/me"),
+    ("POST", "/api/password-reset/request"),
+    ("POST", "/api/password-reset/confirm"),
+    ("GET", "/api/auth/sso-providers"),
+    ("GET", "/api/auth/o365/login"),
+    ("GET", "/api/auth/o365/callback"),
+    # Branding, modules, help docs & notifications (list_docs, list_modules, notifications check current_user inline)
+    ("GET", "/api/branding"),
+    ("GET", "/api/branding/hero"),
+    ("GET", "/api/branding/logo"),
+    ("GET", "/api/modules"),
+    ("GET", "/api/modules/public"),
+    ("GET", "/api/docs"),
+    ("GET", "/api/docs/public"),
+    ("GET", "/api/notifications/pending"),
+    ("POST", "/api/notifications/resolve"),
+    ("POST", "/api/notifications/resolve-all"),
+    # Public portal search, transparency & OpenGraph share cards
+    ("GET", "/api/public/search"),
+    ("GET", "/api/public/share-card"),
+    ("GET", "/api/public/transparency"),
+    ("GET", "/api/public/performance"),
+    ("GET", "/api/public/performance.csv"),
+    # Public AI assistant
+    ("GET", "/api/ai/public/status"),
+    ("POST", "/api/ai/public/command"),
+    ("POST", "/api/ai/public/command/stream"),
+    # Public Agendas
+    ("GET", "/api/agendas/preferences/branding"),
+    ("GET", "/api/agendas/preferences/logo"),
+    ("GET", "/api/agendas/public"),
+    ("GET", "/api/agendas/public/{agenda_id}"),
+    ("POST", "/api/agendas/public/{agenda_id}/comments"),
+    ("GET", "/api/agendas/public/{agenda_id}/live-board"),
+    ("GET", "/api/agendas/public/{agenda_id}/minutes.pdf"),
+    ("GET", "/api/agendas/public/{agenda_id}/packet.pdf"),
+    ("GET", "/api/agendas/public/{agenda_id}/speakers"),
+    ("POST", "/api/agendas/public/{agenda_id}/speakers"),
+    # Public Blog & RSS
+    ("GET", "/api/blog/public"),
+    ("GET", "/api/blog/public/categories/{category_id}/image"),
+    ("POST", "/api/blog/public/posts/{post_id}/comments"),
+    ("GET", "/api/blog/public/posts/{post_id}/image"),
+    ("GET", "/api/blog/public/posts/{slug_or_id}"),
+    ("GET", "/api/blog/rss.xml"),
+    # Public Calendar, Facility Reservations & Programs
+    ("GET", "/api/calendar/public"),
+    ("GET", "/api/calendar/public/ics"),
+    ("POST", "/api/calendar/reservations/public"),
+    ("GET", "/api/calendar/reservations/public-lookup"),
+    ("GET", "/api/calendar/programs/public"),
+    ("GET", "/api/calendar/programs/registrations/public-lookup"),
+    ("POST", "/api/calendar/programs/{program_id}/register"),
+    # Public Codification (section PDF & images check card flag / inline codification.manage)
+    ("GET", "/api/codification/public"),
+    ("GET", "/api/codification/public/full.pdf"),
+    ("GET", "/api/codification/sections/{section_id}/pdf"),
+    ("GET", "/api/codification/images/{section_id}/{filename}"),
+    # Public Complaints & 311 (settings & document upload/download check card flag / inline auth)
+    ("GET", "/api/complaints/settings"),
+    ("POST", "/api/complaints/public"),
+    ("GET", "/api/complaints/public-log"),
+    ("GET", "/api/complaints/public-lookup"),
+    ("POST", "/api/complaints/work-orders/public"),
+    ("GET", "/api/complaints/work-orders/public-lookup"),
+    ("GET", "/api/complaints/documents/{doc_id}/download"),
+    ("POST", "/api/complaints/{complaint_id}/documents"),
+    # Public Directory, Forms, Gallery, Notices, Pages, Permits, Records, Subscriptions
+    ("GET", "/api/directory/public"),
+    ("GET", "/api/directory/locations/public"),
+    ("GET", "/api/forms/public"),
+    ("POST", "/api/forms/public/{form_id}/submit"),
+    ("GET", "/api/gallery/public/albums"),
+    ("GET", "/api/gallery/public/albums/{album_ref}"),
+    ("GET", "/api/gallery/public/photos/{photo_id}/image"),
+    ("POST", "/api/gallery/public/photos/{photo_id}/like"),
+    ("GET", "/api/notices/public"),
+    ("GET", "/api/notices/public/{notice_id}/attachment"),
+    ("POST", "/api/notices/public/{notice_id}/respond"),
+    ("GET", "/api/pages/public"),
+    ("GET", "/api/permits/public/catalog"),
+    ("GET", "/api/permits/public/lookup"),
+    ("GET", "/api/records/public"),
+    ("GET", "/api/records/public/files/{file_id}/download"),
+    ("POST", "/api/records/requests/public"),
+    ("GET", "/api/records/requests/public-download/{request_number}"),
+    ("GET", "/api/records/requests/public-lookup"),
+    ("GET", "/api/subscriptions/topics"),
+    ("POST", "/api/subscriptions/subscribe"),
+    ("GET", "/api/subscriptions/unsubscribe"),
+    # Public Payments & Signed Webhooks (checkout verifies reference_number or inline auth)
+    ("GET", "/api/payments/config"),
+    ("GET", "/api/payments/bills/public-lookup"),
+    ("POST", "/api/payments/public/bills/contest"),
+    ("GET", "/api/payments/public/bills/{reference_number}/receipt.pdf"),
+    ("POST", "/api/payments/checkout"),
+    ("POST", "/api/payments/verify-session"),
+    ("POST", "/api/payments/webhook"),
+    ("POST", "/api/utilities/mail-webhook"),
+}
+
+_MOUNT_PREFIX_BY_PKG = {
+    "agendas": "/api/agendas",
+    "backup": "/api/backup",
+    "blog": "/api/blog",
+    "complaints": "/api/complaints",
+    "payments": "/api/payments",
+    "permits": "/api/permits",
+    "codification": "/api/codification",
+}
+_FILE_PREFIX_OVERRIDE = {
+    "calendar_programs.py": "/api/calendar",
+    "pdf_remediate.py": "/api/pdf",
+}
+
+
+def _expr_has_auth(node: ast.AST) -> bool:
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Name) and sub.id in AUTH_DEP_NAMES:
+            return True
+        if isinstance(sub, ast.Attribute) and sub.attr in AUTH_DEP_NAMES:
+            return True
+    return False
+
+
+def _get_str_kw(call: ast.Call, key: str) -> str:
+    for kw in call.keywords:
+        if kw.arg == key and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+            return kw.value.value
+    return ""
+
+
+def _ast_unauthenticated_routes() -> set[tuple[str, str]]:
+    found: set[tuple[str, str]] = set()
+    for path in sorted(API_APP.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        router_prefix: dict[str, str] = {}
+        router_has_auth: dict[str, bool] = {}
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+                fn = node.value.func
+                fn_name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else "")
+                if fn_name == "APIRouter":
+                    for tgt in node.targets:
+                        if isinstance(tgt, ast.Name):
+                            router_prefix[tgt.id] = _get_str_kw(node.value, "prefix")
+                            router_has_auth[tgt.id] = _expr_has_auth(node.value)
+        rel = path.relative_to(API_APP).as_posix()
+        parent_pkg = path.parent.name if path.parent != API_APP else ""
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for dec in node.decorator_list:
+                if not isinstance(dec, ast.Call) or not isinstance(dec.func, ast.Attribute):
+                    continue
+                method = dec.func.attr.lower()
+                if method not in HTTP_METHODS:
+                    continue
+                rname = dec.func.value.id if isinstance(dec.func.value, ast.Name) else ""
+                if rname not in ("router", "app", "public_router") and rname not in router_prefix:
+                    continue
+                if dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
+                    route_path = dec.args[0].value
+                else:
+                    route_path = _get_str_kw(dec, "path")
+                has_auth = router_has_auth.get(rname, False) or _expr_has_auth(dec) or _expr_has_auth(node.args)
+                if not has_auth:
+                    local_prefix = router_prefix.get(rname, "")
+                    full_prefix = local_prefix or _FILE_PREFIX_OVERRIDE.get(rel, "") or _MOUNT_PREFIX_BY_PKG.get(parent_pkg, "")
+                    full_path = (full_prefix.rstrip("/") + "/" + route_path.lstrip("/")) if route_path else full_prefix
+                    full_path = full_path.rstrip("/") or "/"
+                    found.add((method.upper(), full_path))
+    return found
+
+
+def _collect_live_dep_names(dependant, seen: set[int] | None = None) -> set[str]:
+    if seen is None:
+        seen = set()
+    names: set[str] = set()
+    call = getattr(dependant, "call", None)
+    if call is not None and id(call) not in seen:
+        seen.add(id(call))
+        name = getattr(call, "__name__", "")
+        qual = getattr(call, "__qualname__", "")
+        if name:
+            names.add(name)
+        if qual:
+            names.add(qual)
+        # Inspect closure functions (e.g. require_permission(...) returns _dep)
+        if ".<locals>." in qual:
+            names.add(qual.split(".<locals>.", 1)[0])
+    for sub in getattr(dependant, "dependencies", []) or []:
+        names |= _collect_live_dep_names(sub, seen)
+    return names
+
+
+class RouteAuthAllowlistTests(unittest.TestCase):
+    def test_ast_all_routes_require_auth_or_are_allowlisted(self):
+        unauth = _ast_unauthenticated_routes()
+        unexpected = sorted(unauth - PUBLIC_AND_INLINE_AUTH_ROUTES)
+        stale = sorted(PUBLIC_AND_INLINE_AUTH_ROUTES - unauth)
+        self.assertEqual(
+            unexpected,
+            [],
+            "Unauthenticated route(s) not in PUBLIC_AND_INLINE_AUTH_ROUTES — add an auth "
+            f"dependency or explicitly audit and allowlist them: {unexpected}",
+        )
+        self.assertEqual(
+            stale,
+            [],
+            f"Stale entries in PUBLIC_AND_INLINE_AUTH_ROUTES (route removed or now requires auth): {stale}",
+        )
+
+    def test_live_app_routes_require_auth_or_are_allowlisted(self):
+        try:
+            from fastapi.routing import APIRoute
+        except ImportError:
+            self.skipTest("fastapi not installed in host Python (runs in Docker / CI)")
+
+        api_dir = str(ROOT / "api")
+        if api_dir not in sys.path:
+            sys.path.insert(0, api_dir)
+        os.environ.setdefault("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/postgres")
+        os.environ.setdefault("SESSION_SECRET", "test-secret-for-route-allowlist-introspection-32b")
+
+        from app.main import app
+
+        unauth: set[tuple[str, str]] = set()
+        for route in app.routes:
+            if not isinstance(route, APIRoute):
+                continue
+            dep_names = _collect_live_dep_names(route.dependant)
+            if dep_names & AUTH_DEP_NAMES:
+                continue
+            norm_path = route.path.rstrip("/") or "/"
+            for method in (route.methods or set()) - {"HEAD", "OPTIONS"}:
+                unauth.add((method.upper(), norm_path))
+
+        unexpected = sorted(unauth - PUBLIC_AND_INLINE_AUTH_ROUTES)
+        stale = sorted(PUBLIC_AND_INLINE_AUTH_ROUTES - unauth)
+        self.assertEqual(
+            unexpected,
+            [],
+            "Live app.routes found unauthenticated route(s) not in PUBLIC_AND_INLINE_AUTH_ROUTES: "
+            f"{unexpected}",
+        )
+        self.assertEqual(
+            stale,
+            [],
+            f"Stale entries in PUBLIC_AND_INLINE_AUTH_ROUTES not matched in live app.routes: {stale}",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

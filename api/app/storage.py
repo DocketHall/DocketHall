@@ -248,10 +248,112 @@ class BotoS3StorageClient:
         )
 
 
+class TenantStorage:
+    """Tenant-isolating wrapper around an object storage client.
+
+    Automatically prefixes object keys and listing prefixes with
+    ``tenants/<slug>/`` for non-default tenants (idempotently) and blocks
+    cross-tenant key/prefix access across ``put_object``, ``get_object``,
+    ``remove_object``, ``list_objects``, and ``copy_object``.
+    """
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    @property
+    def raw(self):
+        return self._inner
+
+    @staticmethod
+    def _scope_key(object_name: str) -> str:
+        from .tenancy import get_current_tenant_slug, tenant_object_key
+
+        clean = (object_name or "").lstrip("/")
+        if not clean:
+            raise ValueError("object_name is required")
+        slug = get_current_tenant_slug()
+        if clean.startswith("tenants/"):
+            parts = clean.split("/", 2)
+            target_slug = parts[1] if len(parts) > 1 else ""
+            if slug == "default" or target_slug != slug:
+                raise PermissionError(
+                    f"Cross-tenant storage access denied for key {object_name!r} in tenant {slug!r}"
+                )
+        return tenant_object_key(clean)
+
+    @staticmethod
+    def _scope_prefix(prefix: str) -> str:
+        from .tenancy import get_current_tenant_slug
+
+        clean = (prefix or "").lstrip("/")
+        slug = get_current_tenant_slug()
+        if slug == "default":
+            if clean.startswith("tenants/"):
+                raise PermissionError(
+                    f"Cross-tenant storage listing denied for prefix {prefix!r} in tenant 'default'"
+                )
+            return clean
+        expected = f"tenants/{slug}/"
+        if clean.startswith("tenants/"):
+            if not clean.startswith(expected):
+                raise PermissionError(
+                    f"Cross-tenant storage listing denied for prefix {prefix!r} in tenant {slug!r}"
+                )
+            return clean
+        return f"{expected}{clean}"
+
+    def bucket_exists(self, bucket_name: str) -> bool:
+        return self._inner.bucket_exists(bucket_name)
+
+    def make_bucket(self, bucket_name: str) -> None:
+        self._inner.make_bucket(bucket_name)
+
+    def list_objects(self, bucket_name: str, prefix: str = "", recursive: bool = True):
+        from .tenancy import get_current_tenant_slug
+
+        scoped_prefix = self._scope_prefix(prefix)
+        items = self._inner.list_objects(bucket_name, prefix=scoped_prefix, recursive=recursive)
+        if get_current_tenant_slug() == "default":
+            return [
+                obj for obj in items
+                if not (getattr(obj, "object_name", "") or "").lstrip("/").startswith("tenants/")
+            ]
+        return items
+
+    def put_object(
+        self,
+        bucket_name: str,
+        object_name: str,
+        data,
+        length: int = -1,
+        content_type: str = "application/octet-stream",
+    ):
+        scoped_key = self._scope_key(object_name)
+        return self._inner.put_object(
+            bucket_name, scoped_key, data, length=length, content_type=content_type
+        )
+
+    def get_object(self, bucket_name: str, object_name: str):
+        scoped_key = self._scope_key(object_name)
+        return self._inner.get_object(bucket_name, scoped_key)
+
+    def remove_object(self, bucket_name: str, object_name: str) -> None:
+        scoped_key = self._scope_key(object_name)
+        return self._inner.remove_object(bucket_name, scoped_key)
+
+    def copy_object(self, bucket_name: str, object_name: str, source) -> None:
+        src_bucket = getattr(source, "bucket_name", bucket_name)
+        src_key = self._scope_key(getattr(source, "object_name", ""))
+        dst_key = self._scope_key(object_name)
+        scoped_source = SimpleNamespace(bucket_name=src_bucket, object_name=src_key)
+        return self._inner.copy_object(bucket_name, dst_key, scoped_source)
+
+
 _storage_client = None
 
 
-def get_storage_client():
+def get_raw_storage_client():
+    """Return the underlying unwrapped storage backend client."""
     global _storage_client
     if _storage_client is None:
         backend = os.environ.get("STORAGE_BACKEND", "s3").strip().lower()
@@ -273,12 +375,19 @@ def get_storage_client():
     return _storage_client
 
 
+def get_storage_client() -> TenantStorage:
+    """Return a tenant-scoped object storage client."""
+    return TenantStorage(get_raw_storage_client())
+
+
 def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File not found in storage"):
     """Fetch an object from storage or raise HTTP 404 if the key is missing."""
     from fastapi import HTTPException
 
     try:
         return get_storage_client().get_object(bucket_name, object_name)
+    except PermissionError as exc:
+        raise HTTPException(status_code=404, detail=detail) from exc
     except Exception as exc:
         resp = getattr(exc, "response", None)
         err_code = ((resp or {}).get("Error") or {}).get("Code") if isinstance(resp, dict) else ""
