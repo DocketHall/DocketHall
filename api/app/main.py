@@ -152,7 +152,7 @@ app = FastAPI(title="DocketHall API", lifespan=lifespan)
 
 @app.middleware("http")
 async def origin_csrf_middleware(request: Request, call_next):
-    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path != "/api/payments/webhook":
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path not in ("/api/payments/webhook", "/api/utilities/mail-webhook"):
         from urllib.parse import urlparse
 
         req_host = (request.headers.get("host") or "").lower()
@@ -234,7 +234,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         if p == "/api/branding/logo":
             response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
             response.headers["Vary"] = "Host"
-        elif not request.cookies.get("session") and p in (
+        elif not request.cookies.get(auth.SESSION_COOKIE) and p in (
             "/api/branding",
             "/api/modules/public",
             "/api/codification/public",

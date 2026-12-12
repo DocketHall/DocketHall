@@ -626,7 +626,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                 (delinq_cutoff,),
             ).fetchall()
             for r in overdue:
-                meta = dict(r[23]) if len(r) > 23 and isinstance(r[23], dict) else {}
+                meta = dict(r[24]) if len(r) > 24 and isinstance(r[24], dict) else {}
                 if meta.get("last_delinquency_notice_date") == today_str:
                     continue
                 if r[5] and "@" in r[5]:

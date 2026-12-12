@@ -809,7 +809,7 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
             from .external_search import validate_public_url
 
             try:
-                raw_api_url = validate_public_url(raw_api_url, resolve_dns=False)
+                raw_api_url = validate_public_url(raw_api_url, resolve_dns=True)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
         cur_cfg["api_url"] = raw_api_url or "https://api.lob.com/v1/letters"

@@ -102,15 +102,54 @@ def normalize_external_urls(raw_urls: list[str] | None, *, resolve_dns: bool = T
     return out
 
 
+class _SSRFSafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Re-validate every HTTP redirect target against SSRF rules and optional host allowlist."""
+
+    def __init__(self, *, allowed_hosts: set[str] | None = None, max_redirects: int = 3) -> None:
+        self._allowed_hosts = allowed_hosts
+        self._max_redirects = max(0, int(max_redirects))
+        self._hops = 0
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if self._hops >= self._max_redirects:
+            raise ValueError("Too many HTTP redirects")
+        self._hops += 1
+        safe_url = validate_public_url(newurl, resolve_dns=True)
+        if self._allowed_hosts is not None:
+            host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
+            if host not in self._allowed_hosts:
+                raise ValueError(f"Redirect target host '{host}' is not allowed")
+        return super().redirect_request(req, fp, code, msg, headers, safe_url)
+
+
+def ssrf_safe_urlopen(
+    req_or_url,
+    *,
+    timeout: float = _FETCH_TIMEOUT_SEC,
+    allowed_hosts: set[str] | None = None,
+    max_redirects: int = 3,
+):
+    """Open an HTTP(S) request after validating target URL & every redirect hop against SSRF."""
+    raw_url = req_or_url.full_url if isinstance(req_or_url, urllib.request.Request) else str(req_or_url)
+    safe_url = validate_public_url(raw_url, resolve_dns=True)
+    if allowed_hosts is not None:
+        host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
+        if host not in allowed_hosts:
+            raise ValueError(f"Target host '{host}' is not allowed")
+    opener = urllib.request.build_opener(
+        _SSRFSafeRedirectHandler(allowed_hosts=allowed_hosts, max_redirects=max_redirects)
+    )
+    return opener.open(req_or_url, timeout=timeout)
+
+
 def _fetch_text(url: str, *, allowed_hosts: set[str]) -> tuple[str, str]:
     """Fetch URL if its host is in allowed_hosts and resolves to a public IP."""
     parsed = urllib.parse.urlparse(url)
     host = (parsed.hostname or "").lower()
     if parsed.scheme.lower() not in ("http", "https") or host not in allowed_hosts:
         return "", ""
-    validate_public_url(url, resolve_dns=True)
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT, "Accept": "text/html,application/json,application/xml;q=0.9,*/*;q=0.8"})
-    with urllib.request.urlopen(req, timeout=_FETCH_TIMEOUT_SEC) as resp:
+    with ssrf_safe_urlopen(req, timeout=_FETCH_TIMEOUT_SEC, allowed_hosts=allowed_hosts, max_redirects=3) as resp:
         final_host = (urllib.parse.urlparse(resp.geturl()).hostname or "").lower()
         if final_host not in allowed_hosts:
             return "", ""
