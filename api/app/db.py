@@ -71,6 +71,8 @@ class _TenantAwarePool:
             finally:
                 if schema != "public":
                     try:
+                        if not conn.autocommit and conn.info.transaction_status == psycopg.pq.TransactionStatus.INERROR:
+                            conn.rollback()
                         if conn.autocommit or conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE:
                             conn.execute("SET search_path TO public")
                             if not conn.autocommit:

@@ -628,20 +628,26 @@ def _sse_ai_stream(
 ) -> StreamingResponse:
     q: queue.Queue[tuple[str, dict] | None] = queue.Queue()
 
+    from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
+
+    tenant_slug = get_current_tenant_slug()
+    tenant_schema = get_current_tenant_schema()
+
     def _on_event(ev_name: str, data: dict) -> None:
         q.put((ev_name, data))
 
     def _worker() -> None:
         try:
-            res = _run_ai_command(
-                prompt,
-                hist,
-                user,
-                pctx,
-                public_mode=public_mode,
-                allowed_tools=allowed_tools,
-                on_event=_on_event,
-            )
+            with tenant_context(tenant_slug, tenant_schema):
+                res = _run_ai_command(
+                    prompt,
+                    hist,
+                    user,
+                    pctx,
+                    public_mode=public_mode,
+                    allowed_tools=allowed_tools,
+                    on_event=_on_event,
+                )
             q.put(("done", res))
         except HTTPException as exc:
             q.put(("error", {"detail": exc.detail, "status_code": exc.status_code}))

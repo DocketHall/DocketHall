@@ -332,7 +332,7 @@ async def discover_code_pdf_urls(
     body: DiscoverUrlsIn,
     _: dict = Depends(require_permission("codification.manage")),
 ):
-    from .auth import require_not_demo_mode
+    from ..auth import require_not_demo_mode
     require_not_demo_mode("External URL discovery")
     if not (body.page_url or "").strip() and not (body.urls_text or "").strip():
         raise HTTPException(status_code=400, detail="Enter a webpage URL or paste PDF URLs")
