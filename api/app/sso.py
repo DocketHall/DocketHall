@@ -9,7 +9,6 @@ import json
 import logging
 import re
 import secrets
-import threading
 import time
 from typing import Literal
 from urllib.parse import urlencode
@@ -59,8 +58,6 @@ def _subject_key(tenant_id: str, oid: str) -> str:
 _PROVIDER_KEY = "o365_sso"
 _STATE_COOKIE = "dockethall_oidc_state"
 _STATE_TTL_SEC = 600
-_STATE_LOCK = threading.Lock()
-_OIDC_STATES: dict[str, dict] = {}
 
 
 def _b64u_decode(data: str) -> bytes:
@@ -238,6 +235,8 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
         raise ValueError("Invalid token audience")
     if int(claims.get("exp", 0)) < now - 30:
         raise ValueError("Expired id_token")
+    if claims.get("nbf") is not None and int(claims["nbf"]) > now + 30:
+        raise ValueError("id_token not yet valid")
     if claims.get("nonce") != expected_nonce:
         raise ValueError("Invalid OIDC nonce")
     cfg_tid = cfg["tenant_id"].strip().lower()
@@ -324,7 +323,9 @@ def o365_login_callback(
     if error:
         from urllib.parse import quote
 
-        return RedirectResponse(url=f"/?sso_error={quote(error, safe='')}", status_code=302)
+        err_resp = RedirectResponse(url=f"/?sso_error={quote(error, safe='')}", status_code=302)
+        err_resp.delete_cookie(_STATE_COOKIE, path="/")
+        return err_resp
     cookie_state = request.cookies.get(_STATE_COOKIE, "")
     if not state or not code or not cookie_state or not secrets.compare_digest(state, cookie_state):
         raise HTTPException(status_code=400, detail="Invalid or missing OIDC state")
@@ -399,7 +400,9 @@ def o365_login_callback(
 
         if not row:
             if not cfg["auto_provision"]:
-                return RedirectResponse(url="/?sso_error=no_account", status_code=302)
+                no_acct_resp = RedirectResponse(url="/?sso_error=no_account", status_code=302)
+                no_acct_resp.delete_cookie(_STATE_COOKIE, path="/")
+                return no_acct_resp
             base_uname = email.split("@", 1)[0][:32]
             uname = base_uname
             suffix = 1

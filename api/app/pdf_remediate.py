@@ -24,6 +24,7 @@ from typing import Any
 
 import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from psycopg import sql
 from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
@@ -468,7 +469,9 @@ def remediate_stored_pdf(
     if target["size_table"]:
         with pool.connection() as conn:
             conn.execute(
-                f"UPDATE {target['size_table']} SET size_bytes = %s WHERE id = %s",
+                sql.SQL("UPDATE {} SET size_bytes = %s WHERE id = %s").format(
+                    sql.Identifier(target["size_table"])
+                ),
                 (len(remediated_bytes), body.source_id),
             )
 

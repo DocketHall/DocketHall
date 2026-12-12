@@ -187,6 +187,37 @@ class SecurityAuditStaticTests(unittest.TestCase):
         ):
             self.assertIn(var, stack_src)
 
+    def test_round3_security_audit_static_guards(self):
+        rtc_src = (ROOT / "web" / "src" / "core" / "RichTextContent.jsx").read_text(encoding="utf-8")
+        self.assertEqual(rtc_src.count("s.startsWith('//')"), 2)
+
+        notices_src = (ROOT / "api" / "app" / "notices.py").read_text(encoding="utf-8")
+        self.assertIn("raw_fname = os.path.basename(", notices_src)
+        self.assertIn('re.sub(r"[^A-Za-z0-9._-]+", "_", raw_fname).strip("._")', notices_src)
+
+        util_src = (ROOT / "api" / "app" / "utilities.py").read_text(encoding="utf-8")
+        self.assertIn('re.sub(r"[^A-Za-z0-9._-]+", "_", batch_id.strip()).strip("._") or "batch"', util_src)
+        self.assertIn('_read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")', util_src)
+
+        demo_nginx = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
+        for pat in (
+            "agendas/public/[0-9]+/(comments|speakers)",
+            "calendar/programs/[0-9]+/register",
+            "gallery/public/photos/[0-9]+/like",
+            "ai/public/command(/stream)?",
+        ):
+            self.assertIn(pat, demo_nginx)
+
+        pdf_rem = (ROOT / "api" / "app" / "pdf_remediate.py").read_text(encoding="utf-8")
+        self.assertNotIn("f\"UPDATE {target['size_table']}", pdf_rem)
+        self.assertIn('sql.SQL("UPDATE {} SET size_bytes = %s WHERE id = %s").format(', pdf_rem)
+
+        sso_src = (ROOT / "api" / "app" / "sso.py").read_text(encoding="utf-8")
+        self.assertNotIn("_OIDC_STATES", sso_src)
+        self.assertNotIn("_STATE_LOCK", sso_src)
+        self.assertIn('claims.get("nbf") is not None', sso_src)
+        self.assertGreaterEqual(sso_src.count("delete_cookie(_STATE_COOKIE"), 3)
+
     def test_ssrf_safe_redirect_handler_blocks_non_public_targets(self):
         from app.external_search import _SSRFSafeRedirectHandler
 

@@ -1111,10 +1111,11 @@ def download_utility_batch_pdf(batch_id: str, _: dict = Depends(_require_utiliti
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
     bills = [_row_to_bill(r, include_private=True) for r in rows]
     pdf = _render_utility_batch_pdf(bills)
+    safe_batch = re.sub(r"[^A-Za-z0-9._-]+", "_", batch_id.strip()).strip("._") or "batch"
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{batch_id}_statements.pdf"'},
+        headers={"Content-Disposition": f'inline; filename="{safe_batch}_statements.pdf"'},
     )
 
 
@@ -1393,13 +1394,13 @@ async def print_mail_webhook(request: Request):
     import hashlib
     import hmac
     import json
-    import os
     import time
+    from .auth import _read_env_or_file
 
     raw_body = await request.body()
     with pool.connection() as conn:
         _, _, _, cfg = _load_print_mail_runtime(conn)
-    secret = (cfg.get("webhook_secret") or "").strip() or os.environ.get("PRINT_MAIL_WEBHOOK_SECRET", "").strip()
+    secret = (cfg.get("webhook_secret") or "").strip() or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
     if not secret:
         raise HTTPException(status_code=403, detail="Print-and-mail webhook secret is not configured")
 
