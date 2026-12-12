@@ -308,26 +308,45 @@ async def upload_historical_survey(
 @router.get("/surveys/{survey_id}/download")
 def download_property_survey(
     survey_id: int,
-    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT filename, content_type, object_key FROM property_surveys WHERE id = %s",
+            "SELECT filename, content_type, object_key, property_id, permit_id FROM property_surveys WHERE id = %s",
             (survey_id,),
         ).fetchone()
-    if not row or not row[2]:
-        raise HTTPException(status_code=404, detail="Survey file not found")
+        if not row or not row[2]:
+            raise HTTPException(status_code=404, detail="Survey file not found")
+        if not has_permission(user, "permits.manage"):
+            owns = conn.execute(
+                "SELECT 1 FROM permits p "
+                "JOIN permit_parcels pp ON pp.id = %s "
+                "WHERE p.applicant_user_id = %s "
+                "  AND (p.id = %s "
+                "    OR (pp.parcel_id <> '' AND LOWER(p.parcel_id) = LOWER(pp.parcel_id)) "
+                "    OR (pp.address <> '' AND LOWER(p.property_address) = LOWER(pp.address))) "
+                "LIMIT 1",
+                (row[3], user["id"], row[4]),
+            ).fetchone()
+            if not owns:
+                raise HTTPException(status_code=403, detail="Access denied")
     resp = _storage().get_object(_bucket(), row[2])
     try:
         data = resp.read()
     finally:
         resp.close()
         resp.release_conn()
-    safe_name = (row[0] or "survey.pdf").replace('"', "_")
+    safe_name = _SAFE_FILENAME_RE.sub("_", row[0] or "survey.pdf").strip("._") or "survey.pdf"
+    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
+    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
+    disp = "inline" if safe_inline else "attachment"
     return Response(
         content=data,
-        media_type=row[1] or "application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{safe_name}"'},
+        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        headers={
+            "Content-Disposition": f'{disp}; filename="{safe_name}"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
