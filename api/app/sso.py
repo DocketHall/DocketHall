@@ -237,16 +237,17 @@ def o365_login_start(request: Request, next: str = "/app"):
     challenge = _b64u_encode(hashlib.sha256(verifier.encode("ascii")).digest())
     safe_next = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/app"
 
-    now = time.monotonic()
-    with _STATE_LOCK:
-        for k in [k for k, v in _OIDC_STATES.items() if now - v["created_at"] > _STATE_TTL_SEC]:
-            del _OIDC_STATES[k]
-        _OIDC_STATES[state] = {
-            "nonce": nonce,
-            "verifier": verifier,
-            "next": safe_next,
-            "created_at": now,
-        }
+    with pool.connection() as conn:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS oidc_states ("
+            "state TEXT PRIMARY KEY, nonce TEXT NOT NULL, verifier TEXT NOT NULL, "
+            "next_url TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+        )
+        conn.execute("DELETE FROM oidc_states WHERE created_at < now() - (%s || ' seconds')::interval", (str(_STATE_TTL_SEC),))
+        conn.execute(
+            "INSERT INTO oidc_states (state, nonce, verifier, next_url) VALUES (%s, %s, %s, %s)",
+            (state, nonce, verifier, safe_next),
+        )
 
     auth_url = f"https://login.microsoftonline.com/{cfg['tenant_id']}/oauth2/v2.0/authorize?" + urlencode({
         "client_id": cfg["client_id"],
@@ -280,15 +281,23 @@ def o365_login_callback(
     error: str = "",
 ):
     if error:
-        return RedirectResponse(url=f"/?sso_error={error}", status_code=302)
+        from urllib.parse import quote
+
+        return RedirectResponse(url=f"/?sso_error={quote(error, safe='')}", status_code=302)
     cookie_state = request.cookies.get(_STATE_COOKIE, "")
     if not state or not code or not cookie_state or not secrets.compare_digest(state, cookie_state):
         raise HTTPException(status_code=400, detail="Invalid or missing OIDC state")
 
-    with _STATE_LOCK:
-        entry = _OIDC_STATES.pop(state, None)
-    if not entry or (time.monotonic() - entry["created_at"] > _STATE_TTL_SEC):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM oidc_states WHERE state = %s "
+            "AND created_at >= now() - (%s || ' seconds')::interval "
+            "RETURNING nonce, verifier, next_url",
+            (state, str(_STATE_TTL_SEC)),
+        ).fetchone()
+    if not row:
         raise HTTPException(status_code=400, detail="Expired OIDC state")
+    entry = {"nonce": row[0], "verifier": row[1], "next": row[2]}
 
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
