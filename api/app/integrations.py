@@ -783,7 +783,15 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
         v = body.vendor.strip().lower()
         cur_cfg["vendor"] = v if v in ("lob", "postgrid", "custom_webhook") else "lob"
     if body.api_url is not None:
-        cur_cfg["api_url"] = body.api_url.strip() or "https://api.lob.com/v1/letters"
+        raw_api_url = body.api_url.strip()
+        if raw_api_url:
+            from .external_search import validate_public_url
+
+            try:
+                raw_api_url = validate_public_url(raw_api_url, resolve_dns=False)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+        cur_cfg["api_url"] = raw_api_url or "https://api.lob.com/v1/letters"
     for fld in ("from_name", "from_address_line1", "from_city", "from_state", "from_zip"):
         val = getattr(body, fld)
         if val is not None:

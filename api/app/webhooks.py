@@ -80,11 +80,16 @@ WEBHOOK_EVENTS: list[dict[str, str]] = [
 
 
 def _validate_target_url(raw: str) -> str:
+    from .external_search import validate_public_url
+
     url = (raw or "").strip()
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise HTTPException(status_code=400, detail="Webhook URL must start with http:// or https://")
-    return url
+    try:
+        return validate_public_url(url, resolve_dns=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 def _mask_secret(secret: str) -> str:

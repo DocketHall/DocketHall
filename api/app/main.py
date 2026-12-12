@@ -226,6 +226,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         p = request.url.path
         if p == "/api/branding/logo":
             response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
+            response.headers["Vary"] = "Host"
         elif not request.cookies.get("session") and p in (
             "/api/branding",
             "/api/modules/public",
