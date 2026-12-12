@@ -116,7 +116,7 @@ class O365ConfigIn(BaseModel):
 def get_o365_config(request: Request, _: dict = Depends(require_admin)):
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
-    base = get_app_base_url(request)
+    base = get_app_base_url(request, require_configured=True)
     return {
         "enabled": cfg["enabled"],
         "tenant_id": cfg["tenant_id"],
@@ -269,7 +269,9 @@ def o365_login_start(request: Request, next: str = "/app"):
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid Microsoft 365 Tenant ID configured")
 
-    base = get_app_base_url(request)
+    base = get_app_base_url(request, require_configured=True)
+    if not base:
+        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured for Microsoft 365 SSO")
     redirect_uri = f"{base}/api/auth/o365/callback"
     state = secrets.token_urlsafe(24)
     nonce = secrets.token_urlsafe(24)
@@ -346,7 +348,9 @@ def o365_login_callback(
         if not _is_o365_ready(cfg):
             raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
 
-        base = get_app_base_url(request)
+        base = get_app_base_url(request, require_configured=True)
+        if not base:
+            raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured for Microsoft 365 SSO")
         redirect_uri = f"{base}/api/auth/o365/callback"
         try:
             tok = _exchange_o365_code(

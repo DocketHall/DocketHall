@@ -361,6 +361,31 @@ def _load_email_state(conn) -> dict:
     }
 
 
+def _validate_smtp_host(raw_host: str, *, resolve_dns: bool = True) -> str:
+    host = (raw_host or "").strip()
+    if not host:
+        return "smtp.gmail.com"
+    if "://" in host or "/" in host or any(c.isspace() for c in host):
+        raise ValueError("Invalid SMTP host format")
+    allow_private = os.environ.get("ALLOW_PRIVATE_SMTP_HOST", "").strip().lower() in ("1", "true", "yes")
+    if allow_private:
+        import ipaddress
+        low = host.lower()
+        if low in ("localhost", "localhost.localdomain", "metadata.google.internal"):
+            raise ValueError("SMTP host cannot target localhost or metadata hosts")
+        try:
+            ip = ipaddress.ip_address(low)
+            if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+                raise ValueError("SMTP host cannot target loopback or link-local IPs")
+        except ValueError as exc:
+            if "cannot target" in str(exc):
+                raise
+        return host
+    from .external_search import validate_public_url
+    validate_public_url(f"https://{host}", resolve_dns=resolve_dns)
+    return host
+
+
 def _send_smtp_mail(
     smtp_host: str,
     smtp_port: int,
@@ -375,6 +400,7 @@ def _send_smtp_mail(
     from .auth import is_demo_mode
     if is_demo_mode():
         return
+    smtp_host = _validate_smtp_host(smtp_host, resolve_dns=True)
     msg = EmailMessage()
     msg["From"] = sender_email
     msg["To"] = ", ".join(to_emails)
@@ -405,15 +431,17 @@ def load_notification_routing(conn) -> dict:
 
 
 def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_default_perm: bool) -> bool:
+    if not has_default_perm:
+        return False
     rule = routing.get(event_key)
     if not isinstance(rule, dict):
-        return has_default_perm
+        return True
     if rule.get("gavel_enabled") is False:
         return False
     user_ids = [int(uid) for uid in (rule.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
     if user_ids:
         return user_id in user_ids
-    return has_default_perm
+    return True
 
 
 def _resolve_event_recipients(conn, event_key: str) -> list[str]:
@@ -471,10 +499,14 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
     if env_url:
         return env_url
     if require_configured:
-        # Only trust localhost when APP_BASE_URL is unset so Origin/Host cannot poison reset links.
+        # Only trust localhost when APP_BASE_URL is unset so Origin/Host cannot poison reset/SSO links.
+        # Allow FastAPI TestClient's synthetic "testserver" host strictly under CIVICDESK_TEST_PG=1.
         if request is not None:
             host = (request.headers.get("host") or "").split(":")[0].strip().lower()
-            if host in ("localhost", "127.0.0.1"):
+            allowed_local = ("localhost", "127.0.0.1")
+            if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+                allowed_local = ("localhost", "127.0.0.1", "testserver")
+            if host in allowed_local:
                 return f"http://{request.headers.get('host')}"
         return ""
     if request is not None:
@@ -638,7 +670,11 @@ def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_infra
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
 
     if body.smtp_host is not None:
-        cur_cfg["smtp_host"] = body.smtp_host.strip() or "smtp.gmail.com"
+        raw_host = body.smtp_host.strip() or "smtp.gmail.com"
+        try:
+            cur_cfg["smtp_host"] = _validate_smtp_host(raw_host, resolve_dns=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     if body.smtp_port is not None:
         cur_cfg["smtp_port"] = max(1, min(65535, int(body.smtp_port)))
     if body.smtp_username is not None:
@@ -668,7 +704,7 @@ def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_infra
 
 
 @router.post("/email/test")
-def test_email_config(body: EmailTestIn, admin: dict = Depends(require_admin)):
+def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_admin)):
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
