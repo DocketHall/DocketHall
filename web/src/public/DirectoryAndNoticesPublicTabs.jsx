@@ -18,6 +18,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import { safeHttpUrl } from '../core/safeUrl.js';
 
 export function DirectoryPublicTab({ features = {} }) {
   const [data, setData] = useState({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
@@ -197,7 +198,7 @@ export function DirectoryPublicTab({ features = {} }) {
                         <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', marginTop: '.4rem', fontSize: '.83rem' }}>
                           {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
                           {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
-                          {r.website_url && <a href={r.website_url} target="_blank" rel="noreferrer">Visit Website ↗</a>}
+                          {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website ↗</a>}
                         </div>
                       </div>
                     ))}
@@ -394,7 +395,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                       </button>
                       {n.attachment_url && (
                         <a
-                          href={n.attachment_url}
+                          href={safeHttpUrl(n.attachment_url) || '#'}
                           target="_blank"
                           rel="noreferrer"
                           className="btn sm"

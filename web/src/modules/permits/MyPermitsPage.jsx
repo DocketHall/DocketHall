@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
@@ -109,8 +110,8 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
               <strong>Payment Information:</strong>{' '}
               <span className="muted">{paymentInfo.instructions}</span>
             </div>
-            {paymentInfo.url && (
-              <a className="btn sm primary" href={paymentInfo.url} target="_blank" rel="noreferrer">
+            {safeHttpUrl(paymentInfo.url) && (
+              <a className="btn sm primary" href={safeHttpUrl(paymentInfo.url)} target="_blank" rel="noreferrer">
                 Pay Online
               </a>
             )}
@@ -197,7 +198,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                         <>
                           <button type="button" className="btn sm primary" onClick={() => openPermit(p.id)}>Open</button>
                           <a className="btn sm" href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
-                          {paymentInfo.url && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
+                          {safeHttpUrl(paymentInfo.url) && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
                             <a
                               className="btn sm"
                               href={buildPermitPaymentUrl(paymentInfo.url, p)}

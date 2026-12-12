@@ -1,3 +1,5 @@
+import { safeHttpUrl } from '../../core/safeUrl';
+
 /**
  * Return true when feeAmount contains a positive dollar amount.
  */
@@ -14,7 +16,7 @@ export function hasPayableFee(feeAmount) {
  * FirstName, LastName, Address1, Email, and Phone.
  */
 export function buildPermitPaymentUrl(baseUrl, permit) {
-  const raw = String(baseUrl || '').trim();
+  const raw = safeHttpUrl(baseUrl);
   if (!raw) return '';
   let url;
   try {
@@ -69,7 +71,7 @@ export function buildPermitPaymentUrl(baseUrl, permit) {
  * (permit, municipal bill/citation, or facility reservation).
  */
 export function buildItemPaymentUrl(baseUrl, item) {
-  if (!item) return String(baseUrl || '').trim();
+  if (!item) return safeHttpUrl(baseUrl);
   return buildPermitPaymentUrl(baseUrl, {
     permit_number: item.reference_number || item.permit_number || item.reservation_number || '',
     fee_amount: item.fee_amount ?? item.amount_due ?? '',
