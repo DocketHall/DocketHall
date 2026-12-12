@@ -31,6 +31,7 @@ from .items import _copy_item_to_agenda
 from .models import *  # noqa: F401,F403
 from .schema import (
     MAX_DOC_BYTES,
+    _SAFE_NAME_RE,
     _bucket,
     _read_upload_limited,
     _remove_storage_objects,
@@ -412,10 +413,11 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
             obj.close()
             obj.release_conn()
 
+    safe_fn = _SAFE_NAME_RE.sub("_", os.path.basename(filename or "document")).strip("._") or "document"
     return StreamingResponse(
         stream(),
         media_type=content_type,
-        headers={"Content-Disposition": f'{disp}; filename="{filename}"', "X-Content-Type-Options": "nosniff"},
+        headers={"Content-Disposition": f'{disp}; filename="{safe_fn}"', "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -444,7 +446,8 @@ def view_backlog_document_as_pdf(doc_id: int, _: dict = Depends(get_staff_user))
     except Exception:
         raise HTTPException(status_code=404, detail="Document file not found")
     pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
-    base = os.path.splitext(target_doc["filename"])[0]
+    raw_base = os.path.splitext(os.path.basename(target_doc["filename"] or "document"))[0]
+    base = _SAFE_NAME_RE.sub("_", raw_base).strip("._") or "document"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

@@ -134,6 +134,59 @@ class SecurityAuditStaticTests(unittest.TestCase):
         dockerfile = (ROOT / "api" / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("Acquire::http::Pipeline-Depth=0", dockerfile)
 
+    def test_round2_security_audit_static_guards(self):
+        search_src = (ROOT / "api" / "app" / "search.py").read_text(encoding="utf-8")
+        self.assertIn("get_app_base_url(request)", search_src)
+        self.assertNotIn('request.headers.get("x-forwarded-proto")', search_src)
+
+        integ_src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")
+        self.assertIn('raw_proto in ("http", "https")', integ_src)
+        self.assertIn('_read_env_or_file("SMTP_PASSWORD")', integ_src)
+
+        for rel in ("api/app/agendas/backlog.py", "api/app/agendas/item_documents.py"):
+            src = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn('_SAFE_NAME_RE.sub("_", raw_base)', src)
+            self.assertNotIn('headers={"Content-Disposition": f\'{disp}; filename="{filename}"\'', src)
+
+        civic_tabs = (ROOT / "web" / "src" / "public" / "CivicRecordsPublicTabs.jsx").read_text(encoding="utf-8")
+        self.assertIn("/^https?:\\/\\//i.test(s.payment_url)", civic_tabs)
+        self.assertIn("/^https?:\\/\\//i.test(s.fee_schedule_url)", civic_tabs)
+
+        ai_helpers = (ROOT / "api" / "app" / "ai_assistant" / "tool_helpers.py").read_text(encoding="utf-8")
+        self.assertIn("SlidingWindowLimiter()", ai_helpers)
+
+        nginx_conf = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
+        for pat in (
+            "agendas/public/[0-9]+/(comments|speakers)",
+            "calendar/programs/[0-9]+/register",
+            "gallery/public/photos/[0-9]+/like",
+            "ai/public/command(/stream)?",
+        ):
+            self.assertIn(pat, nginx_conf)
+
+        archive_src = (ROOT / "api" / "app" / "backup" / "archive.py").read_text(encoding="utf-8")
+        self.assertNotIn('f"TRUNCATE TABLE {', archive_src)
+        self.assertIn('sql.SQL("TRUNCATE TABLE {} RESTART IDENTITY CASCADE")', archive_src)
+
+        upgrade_src = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
+        self.assertIn("${CIVICDESK_VERIFY_GIT_SIG:-true}", upgrade_src)
+
+        ten_src = (ROOT / "api" / "app" / "tenancy.py").read_text(encoding="utf-8")
+        self.assertIn('_read_env_or_file("PLATFORM_ADMIN_TOKEN")', ten_src)
+
+        prov_src = (ROOT / "api" / "app" / "ai_assistant" / "providers.py").read_text(encoding="utf-8")
+        self.assertIn('_read_env_or_file("GEMINI_API_KEY")', prov_src)
+
+        stack_src = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
+        for var in (
+            "PLATFORM_ADMIN_TOKEN_FILE:",
+            "SESSION_SECRET_FILE:",
+            "SMTP_PASSWORD_FILE:",
+            "GEMINI_API_KEY_FILE:",
+            "PLATFORM_SUPPORT_PASSWORD_FILE:",
+        ):
+            self.assertIn(var, stack_src)
+
     def test_ssrf_safe_redirect_handler_blocks_non_public_targets(self):
         from app.external_search import _SSRFSafeRedirectHandler
 
@@ -170,7 +223,7 @@ class SecurityAuditRuntimeUnitTests(unittest.TestCase):
         self.assertGreater(tracker.is_locked("admin", "198.51.100.99"), 0)
 
     def test_rate_limit_rules_cover_public_and_payment_endpoints(self):
-        from app.rate_limit import _RULES
+        from app.rate_limit import _RULES, match_rate_limit_rule
 
         paths = {p for _, p, _, _ in _RULES}
         for expected in (
@@ -180,8 +233,13 @@ class SecurityAuditRuntimeUnitTests(unittest.TestCase):
             "/api/payments/checkout",
             "/api/payments/verify-session",
             "/api/payments/public/bill",
+            "/api/ai/public/command",
         ):
             self.assertIn(expected, paths)
+        self.assertIsNotNone(match_rate_limit_rule("POST", "/api/ai/public/command/stream"))
+        self.assertIsNotNone(match_rate_limit_rule("POST", "/api/agendas/public/42/speakers"))
+        self.assertIsNotNone(match_rate_limit_rule("POST", "/api/calendar/programs/7/register"))
+        self.assertIsNotNone(match_rate_limit_rule("POST", "/api/gallery/public/photos/9/like"))
 
     def test_stripe_sig_checks_all_v1_signatures(self):
         import hashlib

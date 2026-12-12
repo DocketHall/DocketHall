@@ -616,7 +616,11 @@ async def import_archive(
                     conn.execute("TRUNCATE TABLE sessions, password_reset_tokens CASCADE")
 
                 truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t != "users" or has_users)]
-                conn.execute(f"TRUNCATE TABLE {', '.join(truncate_targets)} RESTART IDENTITY CASCADE")
+                conn.execute(
+                    sql.SQL("TRUNCATE TABLE {} RESTART IDENTITY CASCADE").format(
+                        sql.SQL(", ").join(sql.Identifier(t) for t in truncate_targets)
+                    )
+                )
 
                 for tname, cols, jsonb_cols, has_serial in export_tables:
                     if tname not in table_rows:

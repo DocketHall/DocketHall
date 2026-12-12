@@ -890,6 +890,15 @@ def update_portal_settings(
     body: PortalSettingsIn,
     _: dict = Depends(require_permission("permits.manage")),
 ):
+    fee_url = body.fee_schedule_url.strip()
+    if fee_url and not (
+        fee_url.lower().startswith(("http://", "https://"))
+        or (fee_url.startswith("/") and not fee_url.startswith("//"))
+    ):
+        raise HTTPException(status_code=400, detail="Fee schedule URL must be an http(s) URL or relative path")
+    pay_url = body.payment_url.strip()
+    if pay_url and not pay_url.lower().startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Payment URL must start with http:// or https://")
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO permit_portal_settings "
@@ -907,10 +916,10 @@ def update_portal_settings(
             (
                 body.general_instructions.strip(),
                 body.required_documents_note.strip(),
-                body.fee_schedule_url.strip(),
+                fee_url,
                 body.fee_schedule_label.strip(),
                 body.payment_instructions.strip(),
-                body.payment_url.strip(),
+                pay_url,
             ),
         )
         return _load_settings(conn)

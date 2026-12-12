@@ -16,14 +16,11 @@
 """AI Assistant model config, provider helpers, and Gemini tool declarations."""
 from __future__ import annotations
 
-import threading
-import time
-
 from fastapi import HTTPException, Request
 from psycopg import sql
 
 from ..auth import has_permission, is_demo_mode
-from ..rate_limit import get_client_ip
+from ..rate_limit import SlidingWindowLimiter, get_client_ip
 from ..registry import is_module_enabled
 from ..registry import is_feature_enabled
 
@@ -31,19 +28,20 @@ from ..registry import is_feature_enabled
 from .providers import _load_external_search_urls, _slugify
 from .declarations import _PUBLIC_TOOL_NAMES, _TOOL_ACCESS, _TOOL_DECLARATIONS
 
-_PUBLIC_RATE_LOCK = threading.Lock()
-_PUBLIC_RATE_HITS: dict[str, list[float]] = {}
+_PUBLIC_AI_LIMITER = SlidingWindowLimiter()
+_PUBLIC_RATE_LOCK = _PUBLIC_AI_LIMITER._lock
+_PUBLIC_RATE_HITS = _PUBLIC_AI_LIMITER._hits
 
 
 def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
     ip = get_client_ip(request)
-    now = time.monotonic()
-    with _PUBLIC_RATE_LOCK:
-        hits = [t for t in _PUBLIC_RATE_HITS.get(ip, []) if now - t < window_sec]
-        if len(hits) >= limit:
-            raise HTTPException(status_code=429, detail="Too many requests. Please wait a few minutes and try again.")
-        hits.append(now)
-        _PUBLIC_RATE_HITS[ip] = hits
+    allowed, _, retry_after = _PUBLIC_AI_LIMITER.check("ai_public", ip, limit, window_sec)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a few minutes and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def _check_tool_access(name: str, user: dict) -> str | None:

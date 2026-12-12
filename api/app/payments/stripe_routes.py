@@ -116,6 +116,8 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             new_status = "Saved without validation"
 
     new_ext_url = (cur_cfg.get("external_payment_url") or "") if body.external_payment_url is None else body.external_payment_url.strip()
+    if new_ext_url and not new_ext_url.lower().startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
     new_cfg = {"webhook_secret": new_wh, "currency": new_cur, "external_payment_url": new_ext_url}
     with pool.connection() as conn:
         if validated_now:

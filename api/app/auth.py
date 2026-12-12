@@ -234,7 +234,16 @@ def bootstrap() -> None:
             "SELECT role, password_hash FROM users WHERE username = 'admin'"
         ).fetchone()
         if not existing_admin:
-            initial_pw = _read_env_or_file("ADMIN_INITIAL_PASSWORD") or "admin"
+            initial_pw = _read_env_or_file("ADMIN_INITIAL_PASSWORD")
+            if not initial_pw:
+                if is_managed_hosting() and not is_demo_mode() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1":
+                    initial_pw = secrets.token_urlsafe(24)
+                    import logging
+                    logging.getLogger(__name__).warning(
+                        "ADMIN_INITIAL_PASSWORD unset in managed hosting; generated random non-default admin password."
+                    )
+                else:
+                    initial_pw = "admin"
             conn.execute(
                 "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
                 "VALUES (%s, %s, 'admin', %s, TRUE)",
