@@ -269,6 +269,10 @@ def get_public_album(album_ref: str):
 def get_photo_image(photo_id: int, request: Request):
     user = current_user(request)
     is_mgr = bool(user and has_permission(user, "gallery.manage"))
+    if not is_mgr:
+        from .registry import is_public_card_enabled
+        if not any(is_public_card_enabled(card) for card in ("gallery", "blog", "pages")):
+            raise HTTPException(status_code=404, detail="Photo not found")
     with pool.connection() as conn:
         if is_mgr:
             row = conn.execute(

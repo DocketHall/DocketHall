@@ -162,19 +162,28 @@ def update_backup_policy(
     ttype = body.target_type if body.target_type in ("local_s3", "s3_compatible") else "local_s3"
     s3_ep = body.s3_endpoint.strip()
     if s3_ep:
-        import ipaddress
-        from urllib.parse import urlparse
+        allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+        if allow_private:
+            import ipaddress
+            from urllib.parse import urlparse
 
-        ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
-        ep_host = (ep_parsed.hostname or "").strip().lower()
-        if ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal"):
-            raise HTTPException(status_code=400, detail="S3 endpoint cannot target localhost or metadata hosts")
-        try:
-            ip = ipaddress.ip_address(ep_host)
-            if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-                raise HTTPException(status_code=400, detail="S3 endpoint cannot target loopback or link-local IPs")
-        except ValueError:
-            pass
+            ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
+            ep_host = (ep_parsed.hostname or "").strip().lower()
+            if ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal"):
+                raise HTTPException(status_code=400, detail="S3 endpoint cannot target localhost or metadata hosts")
+            try:
+                ip = ipaddress.ip_address(ep_host)
+                if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+                    raise HTTPException(status_code=400, detail="S3 endpoint cannot target loopback or link-local IPs")
+            except ValueError:
+                pass
+        else:
+            from ..external_search import validate_public_url
+
+            try:
+                validate_public_url(s3_ep, resolve_dns=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
     with pool.connection() as conn:
         cur_cfg, cur_secret = _load_backup_policy(conn)
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret

@@ -205,6 +205,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored: str) -> bool:
+    if not password or len(password) > 1024:
+        return False
     try:
         algo, iters, salt_b64, hash_b64 = stored.split("$")
         if algo != "pbkdf2_sha256":

@@ -5,7 +5,7 @@ ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
 echo "==> [pre-commit] Running fast static & schema checks..."
-python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py tests/test_route_auth_allowlist.py tests/test_tenant_storage.py tests/test_security_audit_round5.py
+python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py tests/test_route_auth_allowlist.py tests/test_tenant_storage.py tests/test_security_audit_round5.py tests/test_security_audit_round6.py
 if command -v ruff >/dev/null 2>&1; then
   ruff check api/app tests/
 fi
@@ -18,5 +18,5 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   ./scripts/test-docker.sh
 else
   echo "==> [pre-commit] Docker daemon not running; running static & unit checks..."
-  python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py tests/test_route_auth_allowlist.py tests/test_tenant_storage.py tests/test_security_audit_round5.py -v
+  python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py tests/test_route_auth_allowlist.py tests/test_tenant_storage.py tests/test_security_audit_round5.py tests/test_security_audit_round6.py -v
 fi
