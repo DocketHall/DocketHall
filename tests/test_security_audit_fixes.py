@@ -107,7 +107,7 @@ class SecurityAuditRuntimeUnitTests(unittest.TestCase):
     def test_login_tracker_per_account_lockout(self):
         from app.rate_limit import LoginAttemptTracker
 
-        tracker = LoginAttemptTracker(max_failures=5, window_sec=300, lockout_sec=60, account_max_failures=3)
+        tracker = LoginAttemptTracker(max_failures=5, account_max_failures=3, lockout_sec=60)
         for i in range(3):
             tracker.record_failure("admin", f"198.51.100.{i + 1}")
         self.assertGreater(tracker.is_locked("admin", "198.51.100.99"), 0)
@@ -115,7 +115,7 @@ class SecurityAuditRuntimeUnitTests(unittest.TestCase):
     def test_rate_limit_rules_cover_public_and_payment_endpoints(self):
         from app.rate_limit import _RULES
 
-        paths = {p for p, _ in _RULES}
+        paths = {p for _, p, _, _ in _RULES}
         for expected in (
             "/api/demo-login",
             "/api/auth/o365/login",
@@ -152,9 +152,13 @@ class SecurityAuditRuntimeUnitTests(unittest.TestCase):
                 _read_zip_xml(zf, "word/document.xml")
 
     def test_sso_tenant_id_validation_and_subject_keying(self):
-        from app.sso import _subject_key, _valid_tenant_id
+        from app.sso import _subject_key, _validate_o365_tenant_id
 
-        self.assertTrue(_valid_tenant_id("common"))
-        self.assertTrue(_valid_tenant_id("12345678-1234-1234-1234-1234567890ab"))
-        self.assertFalse(_valid_tenant_id("evil.com/path"))
+        self.assertEqual(_validate_o365_tenant_id("common"), "common")
+        self.assertEqual(
+            _validate_o365_tenant_id("12345678-1234-1234-1234-1234567890ab"),
+            "12345678-1234-1234-1234-1234567890ab",
+        )
+        with self.assertRaises(ValueError):
+            _validate_o365_tenant_id("evil.com/path")
         self.assertEqual(_subject_key("tid-1", "oid-2"), "tid-1:oid-2")

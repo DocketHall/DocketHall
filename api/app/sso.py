@@ -52,6 +52,10 @@ def _validate_o365_tenant_id(tid: str) -> str:
         return clean
     raise ValueError("Invalid Microsoft 365 Tenant ID format")
 
+
+def _subject_key(tenant_id: str, oid: str) -> str:
+    return f"{tenant_id.strip().lower()}:{oid.strip()}"
+
 _PROVIDER_KEY = "o365_sso"
 _STATE_COOKIE = "dockethall_oidc_state"
 _STATE_TTL_SEC = 600
@@ -358,7 +362,7 @@ def o365_login_callback(
         token_tid = str(claims.get("tid") or "").strip().lower()
         if not email or "@" not in email or not oid or not token_tid:
             raise HTTPException(status_code=401, detail="Microsoft 365 token missing email, subject, or tenant")
-        sso_key = f"{token_tid}:{oid}"
+        sso_key = _subject_key(token_tid, oid)
 
         allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
         is_multi_tenant_cfg = cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers")
