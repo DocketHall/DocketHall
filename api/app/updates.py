@@ -23,7 +23,7 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 
 from .audit import record_audit
-from .auth import require_admin
+from .auth import require_infra_admin, require_not_demo_mode
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -99,7 +99,7 @@ def _fetch_github_commits(repo: str) -> tuple[list[dict], str]:
 
 
 @router.get("/updates")
-def get_system_updates(_: dict = Depends(require_admin)):
+def get_system_updates(_: dict = Depends(require_infra_admin)):
     current = _current_commit()
     commits, gh_error = _fetch_github_commits(GITHUB_REPO)
     latest = commits[0]["sha"] if commits else ""
@@ -121,7 +121,8 @@ def get_system_updates(_: dict = Depends(require_admin)):
 
 
 @router.post("/upgrade")
-def trigger_system_upgrade(user: dict = Depends(require_admin)):
+def trigger_system_upgrade(user: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("System upgrade")
     supported, cur_status, _ = _read_upgrade_state()
     if not supported:
         raise HTTPException(
@@ -142,10 +143,20 @@ def trigger_system_upgrade(user: dict = Depends(require_admin)):
         "requested_at": now_iso,
         "message": "Upgrade queued for host updater...",
     }
-    with open(os.path.join(UPGRADE_DIR, "status.json"), "w", encoding="utf-8") as f:
-        json.dump(status_payload, f)
-    with open(os.path.join(UPGRADE_DIR, "request.json"), "w", encoding="utf-8") as f:
-        json.dump(req_payload, f)
+    req_path = os.path.join(UPGRADE_DIR, "request.json")
+    try:
+        fd = os.open(req_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(req_payload, f)
+        with open(os.path.join(UPGRADE_DIR, "status.json"), "w", encoding="utf-8") as f:
+            json.dump(status_payload, f)
+    except Exception:
+        if os.path.exists(req_path):
+            os.unlink(req_path)
+        raise
     try:
         record_audit(user.get("username", "admin"), "system.upgrade_requested", "Requested in-app DocketHall upgrade")
     except Exception:

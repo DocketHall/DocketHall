@@ -149,6 +149,7 @@ touch "${UPGRADE_DIR}/.host-watcher-enabled"
 export CIVICDESK_UPGRADE_SOURCE="$UPGRADE_DIR"
 
 mkdir -p /etc/civicdesk /var/log/civicdesk
+chmod 700 /var/log/civicdesk
 cat >/etc/civicdesk/upgrade.env <<EOF
 DOMAIN=${DOMAIN:-}
 STORAGE_BACKEND=${STORAGE_BACKEND:-local}

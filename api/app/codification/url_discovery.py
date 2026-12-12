@@ -340,7 +340,9 @@ async def discover_code_pdf_urls(
         return await run_in_threadpool(_discover_urls_worker, body)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Could not scan URL: {exc}")
+    except Exception:
+        import logging
+        logging.getLogger(__name__).warning("URL discovery scan failed", exc_info=True)
+        raise HTTPException(status_code=400, detail="Could not scan URL")
 
 

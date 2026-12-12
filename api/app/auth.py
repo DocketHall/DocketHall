@@ -70,6 +70,8 @@ def _platform_support_creds() -> tuple[str, str]:
 def _platform_signing_key() -> bytes:
     _, pw = _platform_support_creds()
     secret = _read_env_or_file("SESSION_SECRET") or _read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
+    if is_managed_hosting() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1" and len(secret) < 16:
+        raise RuntimeError("SESSION_SECRET must be set to at least 16 characters when MANAGED_HOSTING=true")
     return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode("utf-8")).digest()
 
 
@@ -603,6 +605,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
     if not ident:
         return generic
 
+    pending_emails: list[tuple[list[str], str, str]] = []
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, username, email FROM users "
@@ -631,7 +634,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
                 (_token_hash(raw_token), uid, PASSWORD_RESET_TTL),
             )
             reset_url = f"{base_url}/?reset={raw_token}"
-            send_direct_email(
+            pending_emails.append((
                 [uemail],
                 "[DocketHall] Password Reset Request",
                 (
@@ -640,7 +643,20 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
                     f"Open this link within 30 minutes to set a new password:\n{reset_url}\n\n"
                     "If you did not request this, you can safely ignore this email."
                 ),
-            )
+            ))
+
+    if pending_emails:
+        if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+            for to_list, subj, msg_body in pending_emails:
+                send_direct_email(to_list, subj, msg_body)
+        else:
+            import threading
+
+            def _dispatch_reset_emails() -> None:
+                for to_list, subj, msg_body in pending_emails:
+                    send_direct_email(to_list, subj, msg_body)
+
+            threading.Thread(target=_dispatch_reset_emails, daemon=True).start()
     return generic
 
 

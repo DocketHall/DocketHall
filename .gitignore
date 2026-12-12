@@ -1,7 +1,12 @@
 __pycache__/
 *.pyc
 .env
+managed.env
 secrets/
+*.zip
+*.pem
+*.key
+*.bak
 .DS_Store
 web/node_modules/
 web/dist/

@@ -109,7 +109,10 @@ def tenant_object_key(key: str) -> str:
 
 def strip_tenant_prefix(key: str) -> str:
     """Strip any leading tenants/<slug>/ prefixes so backups can be restored across tenants."""
-    clean = (key or "").lstrip("/")
+    raw = key or ""
+    if "\\" in raw or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        raise ValueError("Invalid object key path")
+    clean = raw.lstrip("/")
     while clean.startswith("tenants/"):
         parts = clean.split("/", 2)
         if len(parts) < 3:

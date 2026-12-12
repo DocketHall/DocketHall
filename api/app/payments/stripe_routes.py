@@ -391,10 +391,19 @@ def verify_checkout_session(body: VerifySessionIn):
 
 
 def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
-    parts = dict(item.split("=", 1) for item in sig_header.split(",") if "=" in item)
-    ts = parts.get("t", "")
-    v1 = parts.get("v1", "")
-    if not ts or not v1:
+    ts = ""
+    v1_sigs: list[str] = []
+    for item in sig_header.split(","):
+        if "=" not in item:
+            continue
+        k, v = item.split("=", 1)
+        k = k.strip()
+        v = v.strip()
+        if k == "t":
+            ts = v
+        elif k == "v1" and v:
+            v1_sigs.append(v)
+    if not ts or not v1_sigs:
         return False
     try:
         if abs(time.time() - int(ts)) > 300:
@@ -403,7 +412,7 @@ def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
         return False
     signed = f"{ts}.".encode("utf-8") + payload
     expected = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, v1)
+    return any(hmac.compare_digest(expected, v1) for v1 in v1_sigs)
 
 
 @router.post("/webhook")
@@ -428,7 +437,7 @@ async def stripe_webhook(request: Request):
         secrets = _get_active_stripe_secrets()
         if not secrets:
             raise HTTPException(status_code=400, detail="Stripe not configured")
-        _, wh_secret, _ = secrets
+        _, wh_secret, expected_currency = secrets
         if not wh_secret:
             raise HTTPException(status_code=400, detail="Stripe webhook secret is not configured")
         sig = request.headers.get("stripe-signature", "")
@@ -440,7 +449,14 @@ async def stripe_webhook(request: Request):
                 item_type = meta.get("item_type")
                 item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
                 if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
+                    obj_currency = (obj.get("currency") or "").strip().lower()
+                    if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
+                        raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
                     with pool.connection() as conn:
+                        if obj.get("amount_total") is not None:
+                            _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
+                            if int(obj["amount_total"]) < expected_cents:
+                                raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
                         changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"))
                     if changed:
                         record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via webhook")

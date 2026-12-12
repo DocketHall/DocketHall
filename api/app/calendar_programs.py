@@ -15,7 +15,6 @@
 
 """Parks & Recreation program catalog, capacity/waitlist registration, and rosters."""
 
-import csv
 import io
 import logging
 import re
@@ -28,6 +27,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import require_permission
+from .csv_utils import safe_csv_writer
 from .db import pool
 from .integrations import send_direct_email, send_notification_email
 from .registry import require_public_card_enabled
@@ -518,7 +518,7 @@ def export_program_roster_csv(
         ).fetchall()
 
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow([
         "Registration #", "Participant", "Age", "Guardian", "Email", "Phone",
         "Emergency Contact", "Status", "Fee", "Payment Status", "Notes", "Registered At",

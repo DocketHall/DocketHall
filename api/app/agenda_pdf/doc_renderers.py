@@ -18,8 +18,8 @@ import base64
 import csv
 import io
 import re
-import xml.etree.ElementTree as ET
 import zipfile
+from defusedxml import ElementTree as ET
 
 from openpyxl import load_workbook
 from PIL import Image as PILImage
@@ -32,13 +32,20 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 from reportlab.lib import colors
 
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MAX_XML_MEMBER_BYTES = 10 * 1024 * 1024
 
+
+def _read_zip_xml(zf: zipfile.ZipFile, name: str) -> bytes:
+    info = zf.getinfo(name)
+    if info.file_size > _MAX_XML_MEMBER_BYTES:
+        raise ValueError(f"XML member {name} exceeds maximum allowed size")
+    return zf.read(info)
 
 
 def _extract_docx_paragraphs(data: bytes) -> list[str]:
     """Extract plain text paragraphs from a .docx ZIP archive."""
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        xml_bytes = zf.read("word/document.xml")
+        xml_bytes = _read_zip_xml(zf, "word/document.xml")
     root = ET.fromstring(xml_bytes)
     paragraphs: list[str] = []
     for p in root.iter(f"{_W_NS}p"):
@@ -350,7 +357,7 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
                 flow.append(Paragraph("(No slides found)", styles["Normal"]))
             for idx, name in enumerate(slides, start=1):
                 flow.append(Paragraph(f"Slide {idx}", sl_h))
-                root = ET.fromstring(zf.read(name))
+                root = ET.fromstring(_read_zip_xml(zf, name))
                 lines = []
                 for p in root.iter(f"{_A_NS}p"):
                     txt = "".join(t.text for t in p.iter(f"{_A_NS}t") if t.text).strip()

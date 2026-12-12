@@ -1,0 +1,160 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Regression tests for consolidated security audit fixes."""
+
+import io
+import sys
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+API_ROOT = ROOT / "api"
+if str(API_ROOT) not in sys.path:
+    sys.path.insert(0, str(API_ROOT))
+
+try:
+    import fastapi  # noqa: F401
+    HAS_FASTAPI = True
+except ImportError:
+    HAS_FASTAPI = False
+
+
+class SecurityAuditStaticTests(unittest.TestCase):
+    def test_nginx_hardening(self):
+        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
+        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
+        headers = (ROOT / "web" / "security_headers.conf").read_text(encoding="utf-8")
+
+        # Global client_max_body_size is 10m, raised only on backup/upload routes
+        self.assertIn("client_max_body_size 10m;", prod)
+        self.assertNotIn("set_real_ip_from 10.0.0.0/8;", prod)
+        self.assertNotIn("set_real_ip_from 192.168.0.0/16;", prod)
+        self.assertIn('proxy_set_header X-Tenant-Slug     "";', prod)
+        self.assertIn("proxy_set_header X-Forwarded-For   $remote_addr;", prod)
+        self.assertNotIn("$proxy_add_x_forwarded_for", prod)
+        self.assertIn("location = /api/ready", prod)
+        self.assertIn("auth_request /_auth;", prod)
+
+        self.assertIn("real_ip_header X-Forwarded-For;", demo)
+        self.assertIn('proxy_set_header X-Tenant-Slug     "";', demo)
+        self.assertNotIn("$proxy_add_x_forwarded_for", demo)
+
+        self.assertIn("Strict-Transport-Security", headers)
+        self.assertIn("object-src 'none'", headers)
+        self.assertIn("base-uri 'self'", headers)
+        self.assertIn("form-action 'self'", headers)
+
+    def test_docker_and_scripts_hardening(self):
+        dockerfile = (ROOT / "api" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertNotIn("--forwarded-allow-ips=*", dockerfile)
+
+        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
+        self.assertNotIn('COOKIE_SECURE: "${COOKIE_SECURE:-false}"', stack)
+        self.assertNotIn("chrislusf/seaweedfs:latest", stack)
+        self.assertIn("attachable: false", stack)
+        self.assertIn("cap_drop: [ALL]", stack)
+        self.assertIn("SESSION_SECRET:", stack)
+
+        upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
+        self.assertIn("O_NOFOLLOW", upgrade)
+        self.assertIn("/var/log/civicdesk", upgrade)
+        self.assertIn("CIVICDESK_VERIFY_GIT_SIG", upgrade)
+
+        backup = (ROOT / "scripts" / "backup-offsite.sh").read_text(encoding="utf-8")
+        self.assertIn("umask 077", backup)
+        self.assertIn("chmod 700", backup)
+
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("permissions:\n  contents: read", ci)
+
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        for pat in ("managed.env", "*.zip", "*.pem", "*.key", "*.bak"):
+            self.assertIn(pat, gitignore)
+
+    def test_csv_writer_not_used_raw_in_utilities_or_calendar_programs(self):
+        for rel in ("api/app/utilities.py", "api/app/calendar_programs.py"):
+            src = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertNotIn("csv.writer(", src, f"Raw csv.writer found in {rel}")
+
+
+@unittest.skipUnless(HAS_FASTAPI, "FastAPI not installed in host Python")
+class SecurityAuditRuntimeUnitTests(unittest.TestCase):
+    def test_strip_tenant_prefix_rejects_backslash_and_control_chars(self):
+        from app.tenancy import strip_tenant_prefix
+
+        self.assertEqual(strip_tenant_prefix("tenants/acme/doc.pdf"), "doc.pdf")
+        with self.assertRaises(ValueError):
+            strip_tenant_prefix("tenants/acme\\doc.pdf")
+        with self.assertRaises(ValueError):
+            strip_tenant_prefix("tenants/acme/doc\x00.pdf")
+        with self.assertRaises(ValueError):
+            strip_tenant_prefix("tenants/acme/doc\n.pdf")
+
+    def test_login_tracker_per_account_lockout(self):
+        from app.rate_limit import LoginAttemptTracker
+
+        tracker = LoginAttemptTracker(max_failures=5, window_sec=300, lockout_sec=60, account_max_failures=3)
+        for i in range(3):
+            tracker.record_failure("admin", f"198.51.100.{i + 1}")
+        self.assertGreater(tracker.is_locked("admin", "198.51.100.99"), 0)
+
+    def test_rate_limit_rules_cover_public_and_payment_endpoints(self):
+        from app.rate_limit import _RULES
+
+        paths = {p for p, _ in _RULES}
+        for expected in (
+            "/api/demo-login",
+            "/api/auth/o365/login",
+            "/api/auth/o365/callback",
+            "/api/payments/checkout",
+            "/api/payments/verify-session",
+            "/api/payments/public/bill",
+        ):
+            self.assertIn(expected, paths)
+
+    def test_stripe_sig_checks_all_v1_signatures(self):
+        import hashlib
+        import hmac
+        import time
+        from app.payments.stripe_routes import _verify_stripe_sig
+
+        ts = str(int(time.time()))
+        payload = b'{"id":"evt_1"}'
+        secret = "whsec_test_123"
+        good_sig = hmac.new(secret.encode(), f"{ts}.".encode() + payload, hashlib.sha256).hexdigest()
+        header = f"t={ts},v1=0000deadbeef,v1={good_sig}"
+        self.assertTrue(_verify_stripe_sig(payload, header, secret))
+        self.assertFalse(_verify_stripe_sig(payload, f"t={ts},v1=0000deadbeef", secret))
+
+    def test_docx_xml_size_cap_and_defusedxml(self):
+        from app.agenda_pdf.doc_renderers import _MAX_XML_MEMBER_BYTES, _read_zip_xml
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("word/document.xml", b"a" * (_MAX_XML_MEMBER_BYTES + 1))
+        buf.seek(0)
+        with zipfile.ZipFile(buf, "r") as zf:
+            with self.assertRaises(ValueError):
+                _read_zip_xml(zf, "word/document.xml")
+
+    def test_sso_tenant_id_validation_and_subject_keying(self):
+        from app.sso import _subject_key, _valid_tenant_id
+
+        self.assertTrue(_valid_tenant_id("common"))
+        self.assertTrue(_valid_tenant_id("12345678-1234-1234-1234-1234567890ab"))
+        self.assertFalse(_valid_tenant_id("evil.com/path"))
+        self.assertEqual(_subject_key("tid-1", "oid-2"), "tid-1:oid-2")

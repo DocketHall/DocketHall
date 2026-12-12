@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import is_demo_mode, require_permission
+from .csv_utils import safe_csv_writer
 from .db import pool
 from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_statement_pdf, _row_to_bill
 
@@ -842,7 +843,7 @@ _CSV_HEADERS = [
 @router.get("/csv-template")
 def download_utility_csv_template(_: dict = Depends(_require_utilities_staff)):
     buf = io.StringIO()
-    writer = csv.writer(buf)
+    writer = safe_csv_writer(buf)
     writer.writerow(_CSV_HEADERS)
     writer.writerow([
         "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "OAKDALE, MN 55000",
@@ -1703,7 +1704,7 @@ def export_tax_certification_csv(
     with pool.connection() as conn:
         _, items = _load_tax_certification_rows(conn, yr)
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = safe_csv_writer(buf)
     w.writerow(["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"])
     for it in items:
         w.writerow([

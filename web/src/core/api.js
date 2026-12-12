@@ -34,8 +34,8 @@ export const ROLE_LABELS = {
 export async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
   const headers = isForm
-    ? (opts.headers || {})
-    : { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    ? { 'X-Requested-With': 'fetch', ...(opts.headers || {}) }
+    : { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(opts.headers || {}) };
   const body = (!isForm && opts.body !== undefined && opts.body !== null && typeof opts.body === 'object' && !(opts.body instanceof Blob))
     ? JSON.stringify(opts.body)
     : opts.body;

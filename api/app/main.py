@@ -158,14 +158,17 @@ async def origin_csrf_middleware(request: Request, call_next):
         req_host = (request.headers.get("host") or "").lower()
         app_url = (os.environ.get("APP_BASE_URL") or "").strip()
         app_host = (urlparse(app_url).netloc or "").lower() if app_url else ""
-        allowed = {h for h in (req_host, app_host) if h}
+        if app_host and not tenancy.is_multi_tenant():
+            allowed = {app_host}
+        else:
+            allowed = {h for h in (req_host, app_host) if h}
 
         origin = (request.headers.get("origin") or "").strip()
         if origin:
             if origin.lower() == "null":
                 return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
             orig_host = (urlparse(origin).netloc or "").lower()
-            if not orig_host or (allowed and orig_host not in allowed):
+            if not orig_host or not allowed or orig_host not in allowed:
                 return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
         else:
             sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
@@ -174,8 +177,12 @@ async def origin_csrf_middleware(request: Request, call_next):
             referer = (request.headers.get("referer") or "").strip()
             if referer:
                 ref_host = (urlparse(referer).netloc or "").lower()
-                if not ref_host or (allowed and ref_host not in allowed):
+                if not ref_host or not allowed or ref_host not in allowed:
                     return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
+            elif auth.SESSION_COOKIE in request.cookies:
+                has_custom_hdr = bool((request.headers.get("x-requested-with") or "").strip())
+                if sec_fetch_site != "same-origin" and not has_custom_hdr:
+                    return JSONResponse(status_code=403, content={"detail": "Missing Origin or CSRF header"})
     return await call_next(request)
 
 

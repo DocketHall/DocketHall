@@ -35,7 +35,7 @@ def test_backup_export_import_requires_admin_and_redacts_secrets(admin_client):
     try:
         from fastapi.testclient import TestClient
 
-        clerk = TestClient(admin_client.app)
+        clerk = TestClient(admin_client.app, headers={"X-Requested-With": "test"})
         assert clerk.post("/api/login", json={"username": uname, "password": pw}).status_code == 200
 
         # Non-admin staff must be rejected (403) from backup export & import

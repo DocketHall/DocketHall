@@ -491,8 +491,9 @@ def push_permit_to_agenda_backlog(
                 "RETURNING id",
                 (title, "\n".join(desc_parts), target_body, target_date),
             ).fetchone()
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Agenda backlog unavailable: {exc}")
+        except Exception:
+            logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
+            raise HTTPException(status_code=400, detail="Agenda backlog unavailable")
         pd["agenda_backlog_id"] = row[0]
         conn.execute(
             "UPDATE permits SET planning_data = %s::jsonb, updated_at = now() WHERE id = %s",

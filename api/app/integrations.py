@@ -148,8 +148,9 @@ def _validate_google_api_key(api_key: str) -> tuple[bool, str]:
         ):
             return True, "Valid Google Cloud API key (authenticated; restricted to selected Google Cloud APIs)."
         return False, f"Google Cloud rejected the API key: {msg}"
-    except Exception as exc:
-        return False, f"Unable to reach Google Cloud API for validation: {exc}"
+    except Exception:
+        logger.warning("Unable to reach Google Cloud API for validation", exc_info=True)
+        return False, "Unable to reach Google Cloud API for validation."
 
 
 def _load_google_cloud_state(conn) -> dict:
@@ -702,15 +703,16 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_admin)):
             )
             state = _load_email_state(conn)
         return {"ok": True, "message": msg, "config": state}
-    except Exception as exc:
-        err_msg = f"SMTP error: {exc}"
+    except Exception:
+        logger.warning("SMTP test email failed", exc_info=True)
+        err_msg = "SMTP test failed"
         with pool.connection() as conn:
             conn.execute(
                 "UPDATE core_integrations SET last_status = %s, updated_by = %s, updated_at = now() "
                 "WHERE provider = 'gmail_smtp'",
                 (err_msg, admin["username"]),
             )
-        raise HTTPException(status_code=400, detail=err_msg)
+        raise HTTPException(status_code=400, detail="SMTP test failed. Check server logs or SMTP settings.")
 
 
 @router.delete("/email")
