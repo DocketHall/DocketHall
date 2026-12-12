@@ -582,6 +582,15 @@ def bootstrap() -> None:
                     )
     if needs_pdf_backfill:
         import threading
-        threading.Thread(target=_backfill_uploaded_pdf_text, daemon=True).start()
+        from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
+
+        t_slug = get_current_tenant_slug()
+        t_schema = get_current_tenant_schema()
+
+        def _backfill_in_tenant() -> None:
+            with tenant_context(t_slug, t_schema):
+                _backfill_uploaded_pdf_text()
+
+        threading.Thread(target=_backfill_in_tenant, daemon=True).start()
 
 
