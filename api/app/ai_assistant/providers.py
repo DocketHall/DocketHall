@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sys
@@ -29,6 +30,8 @@ from fastapi import HTTPException
 
 from ..auth import is_demo_mode
 from ..db import pool
+
+logger = logging.getLogger(__name__)
 
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
@@ -342,9 +345,11 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
             detail = raw
-        raise HTTPException(status_code=502, detail=f"Meta AI API error ({exc.code}): {detail[:240]}")
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Meta AI API request failed: {exc}")
+        logger.warning("Meta AI API HTTP %s: %s", exc.code, detail[:240])
+        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})")
+    except Exception:
+        logger.warning("Meta AI API request failed", exc_info=True)
+        raise HTTPException(status_code=502, detail="AI provider request failed")
 
 
 def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True) -> dict:
@@ -373,9 +378,11 @@ def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: boo
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
             detail = raw
-        raise HTTPException(status_code=502, detail=f"Gemini API error ({exc.code}): {detail[:240]}")
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Gemini API request failed: {exc}")
+        logger.warning("Gemini API HTTP %s: %s", exc.code, detail[:240])
+        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})")
+    except Exception:
+        logger.warning("Gemini API request failed", exc_info=True)
+        raise HTTPException(status_code=502, detail="AI provider request failed")
 
 
 def _iter_sse_json(resp):
@@ -449,9 +456,11 @@ def _stream_meta(api_key: str, model: str, payload: dict):
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
             detail = raw
-        raise HTTPException(status_code=502, detail=f"Meta AI API error ({exc.code}): {detail[:240]}")
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Meta AI API request failed: {exc}")
+        logger.warning("Meta AI API stream HTTP %s: %s", exc.code, detail[:240])
+        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})")
+    except Exception:
+        logger.warning("Meta AI API stream request failed", exc_info=True)
+        raise HTTPException(status_code=502, detail="AI provider request failed")
 
     parts: list[dict[str, Any]] = []
     if text_chunks:
@@ -509,9 +518,11 @@ def _stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_b
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
             detail = raw
-        raise HTTPException(status_code=502, detail=f"Gemini API error ({exc.code}): {detail[:240]}")
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Gemini API request failed: {exc}")
+        logger.warning("Gemini API stream HTTP %s: %s", exc.code, detail[:240])
+        raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})")
+    except Exception:
+        logger.warning("Gemini API stream request failed", exc_info=True)
+        raise HTTPException(status_code=502, detail="AI provider request failed")
 
     if last_usage_chunk:
         _record_gemini_usage(model, last_usage_chunk)

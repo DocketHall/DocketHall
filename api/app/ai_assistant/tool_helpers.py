@@ -23,6 +23,7 @@ from fastapi import HTTPException, Request
 from psycopg import sql
 
 from ..auth import has_permission, is_demo_mode
+from ..rate_limit import get_client_ip
 from ..registry import is_module_enabled
 from ..registry import is_feature_enabled
 
@@ -35,7 +36,7 @@ _PUBLIC_RATE_HITS: dict[str, list[float]] = {}
 
 
 def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
-    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (request.client.host if request.client else "unknown")
+    ip = get_client_ip(request)
     now = time.monotonic()
     with _PUBLIC_RATE_LOCK:
         hits = [t for t in _PUBLIC_RATE_HITS.get(ip, []) if now - t < window_sec]
@@ -173,10 +174,13 @@ def _extract_document_text(filename: str, content_type: str, data: bytes, max_ch
             doc.close()
     elif lower.endswith(".docx") or "wordprocessingml" in ctype:
         import io
-        import xml.etree.ElementTree as ET
         import zipfile
+        from defusedxml import ElementTree as ET
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            xml_bytes = zf.read("word/document.xml")
+            info = zf.getinfo("word/document.xml")
+            if info.file_size > 10 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail="Document XML exceeds maximum allowed size")
+            xml_bytes = zf.read(info)
         root = ET.fromstring(xml_bytes)
         text = " ".join(t.strip() for t in root.itertext() if t and t.strip())
     elif lower.endswith((".txt", ".md", ".csv", ".json", ".html", ".xml")) or ctype.startswith("text/"):

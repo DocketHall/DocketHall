@@ -63,6 +63,9 @@ rand() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32; }
 
 echo "==> Secrets"
 create_secret "${CIVICDESK_SECRET_PREFIX}postgres_password"   "${POSTGRES_PASSWORD:-$(rand)}"
+if [ "${MANAGED_HOSTING:-false}" = "true" ] && [ -z "${SESSION_SECRET:-}" ]; then
+  export SESSION_SECRET="$(rand)"
+fi
 
 # 3. Images
 if [ "$CIVICDESK_PULL_ONLY" = "true" ]; then

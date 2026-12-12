@@ -57,8 +57,14 @@ def get_client_ip(request) -> str:
 
 _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/login", 20, 60),
+    ("POST", "/api/demo-login", 20, 60),
     ("POST", "/api/register", 10, 300),
     ("POST", "/api/password-reset", 5, 300),
+    ("GET", "/api/auth/o365/login", 30, 60),
+    ("GET", "/api/auth/o365/callback", 30, 60),
+    ("POST", "/api/payments/checkout", 20, 60),
+    ("POST", "/api/payments/verify-session", 30, 60),
+    ("GET", "/api/payments/public/bill", 60, 60),
     ("POST", "/api/complaints/public", 30, 60),
     ("POST", "/api/records/requests/public", 30, 60),
     ("POST", "/api/calendar/reservations/public", 30, 60),
@@ -126,24 +132,34 @@ class SlidingWindowLimiter:
 
 
 class LoginAttemptTracker:
-    """Lock out repeated failed login attempts for (username, client_ip)."""
+    """Lock out repeated failed login attempts per (username, client_ip) and per account."""
 
     MAX_KEYS = 10000
 
-    def __init__(self, max_failures: int = 8, lockout_sec: int = 300) -> None:
+    def __init__(self, max_failures: int = 8, account_max_failures: int = 20, lockout_sec: int = 300) -> None:
         self.max_failures = max_failures
+        self.account_max_failures = account_max_failures
         self.lockout_sec = lockout_sec
         self._lock = threading.Lock()
         self._failures: dict[tuple[str, str], list[float]] = {}
         self._locked_until: dict[tuple[str, str], float] = {}
+        self._account_failures: dict[str, list[float]] = {}
+        self._account_locked_until: dict[str, float] = {}
 
     def reset(self) -> None:
         with self._lock:
             self._failures.clear()
             self._locked_until.clear()
+            self._account_failures.clear()
+            self._account_locked_until.clear()
 
     def _evict_if_needed(self, now: float, cutoff: float) -> None:
-        if len(self._failures) < self.MAX_KEYS and len(self._locked_until) < self.MAX_KEYS:
+        if (
+            len(self._failures) < self.MAX_KEYS
+            and len(self._locked_until) < self.MAX_KEYS
+            and len(self._account_failures) < self.MAX_KEYS
+            and len(self._account_locked_until) < self.MAX_KEYS
+        ):
             return
         for key in [k for k, u in self._locked_until.items() if u <= now]:
             del self._locked_until[key]
@@ -152,20 +168,36 @@ class LoginAttemptTracker:
         if len(self._failures) >= self.MAX_KEYS:
             for key in list(self._failures.keys())[: len(self._failures) - self.MAX_KEYS + 1]:
                 del self._failures[key]
+        for acct in [k for k, u in self._account_locked_until.items() if u <= now]:
+            del self._account_locked_until[acct]
+        for acct in [k for k, ts in self._account_failures.items() if not ts or ts[-1] <= cutoff]:
+            del self._account_failures[acct]
+        if len(self._account_failures) >= self.MAX_KEYS:
+            for acct in list(self._account_failures.keys())[: len(self._account_failures) - self.MAX_KEYS + 1]:
+                del self._account_failures[acct]
 
     def is_locked(self, username: str, client_ip: str) -> int:
-        k = (username.lower().strip(), client_ip)
+        acct = username.lower().strip()
+        k = (acct, client_ip)
         now = time.monotonic()
         with self._lock:
+            rem = 0
             until = self._locked_until.get(k, 0.0)
             if until > now:
-                return max(1, int(until - now) + 1)
-            if k in self._locked_until:
+                rem = max(rem, max(1, int(until - now) + 1))
+            elif k in self._locked_until:
                 del self._locked_until[k]
-            return 0
+
+            acct_until = self._account_locked_until.get(acct, 0.0)
+            if acct_until > now:
+                rem = max(rem, max(1, int(acct_until - now) + 1))
+            elif acct in self._account_locked_until:
+                del self._account_locked_until[acct]
+            return rem
 
     def record_failure(self, username: str, client_ip: str) -> int:
-        k = (username.lower().strip(), client_ip)
+        acct = username.lower().strip()
+        k = (acct, client_ip)
         now = time.monotonic()
         cutoff = now - self.lockout_sec
         with self._lock:
@@ -173,16 +205,27 @@ class LoginAttemptTracker:
             fails = [t for t in self._failures.get(k, []) if t > cutoff]
             fails.append(now)
             self._failures[k] = fails
+            locked = False
             if len(fails) >= self.max_failures:
                 self._locked_until[k] = now + self.lockout_sec
-                return self.lockout_sec
-            return 0
+                locked = True
+
+            acct_fails = [t for t in self._account_failures.get(acct, []) if t > cutoff]
+            acct_fails.append(now)
+            self._account_failures[acct] = acct_fails
+            if len(acct_fails) >= self.account_max_failures:
+                self._account_locked_until[acct] = now + self.lockout_sec
+                locked = True
+            return self.lockout_sec if locked else 0
 
     def clear(self, username: str, client_ip: str) -> None:
-        k = (username.lower().strip(), client_ip)
+        acct = username.lower().strip()
+        k = (acct, client_ip)
         with self._lock:
             self._failures.pop(k, None)
             self._locked_until.pop(k, None)
+            self._account_failures.pop(acct, None)
+            self._account_locked_until.pop(acct, None)
 
 
 rate_limiter = SlidingWindowLimiter()

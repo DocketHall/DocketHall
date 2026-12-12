@@ -6,6 +6,8 @@
 import base64
 import hashlib
 import json
+import logging
+import re
 import secrets
 import threading
 import time
@@ -31,7 +33,24 @@ from .auth import (
 from .db import pool
 from .integrations import get_app_base_url
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sso"])
+
+_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_TENANT_DOMAIN_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$")
+_CONSUMERS_TENANT_ID = "9188040d-6c67-4c5b-b112-36a304b66dad"
+
+
+def _validate_o365_tenant_id(tid: str) -> str:
+    clean = (tid or "").strip()
+    if not clean:
+        return ""
+    low = clean.lower()
+    if low in ("common", "organizations", "consumers"):
+        return low
+    if _UUID_RE.match(clean) or _TENANT_DOMAIN_RE.match(clean):
+        return clean
+    raise ValueError("Invalid Microsoft 365 Tenant ID format")
 
 _PROVIDER_KEY = "o365_sso"
 _STATE_COOKIE = "dockethall_oidc_state"
@@ -111,7 +130,10 @@ def get_o365_config(request: Request, _: dict = Depends(require_admin)):
 
 @router.put("/api/integrations/o365")
 def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_admin)):
-    tid = body.tenant_id.strip()
+    try:
+        tid = _validate_o365_tenant_id(body.tenant_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     cid = body.client_id.strip()
     if body.enabled and (not tid or not cid):
         raise HTTPException(status_code=400, detail="Tenant ID and Client ID are required when enabling Microsoft 365 SSO")
@@ -158,7 +180,10 @@ def list_sso_providers():
 
 
 def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code: str, redirect_uri: str, code_verifier: str) -> dict:
-    token_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token"
+    tid = _validate_o365_tenant_id(tenant_id)
+    if not tid:
+        raise ValueError("Missing tenant_id")
+    token_url = f"https://login.microsoftonline.com/{tid}/oauth2/v2.0/token"
     body = urlencode({
         "client_id": client_id,
         "client_secret": client_secret,
@@ -174,7 +199,10 @@ def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code
 
 
 def _fetch_o365_jwks(tenant_id: str) -> dict:
-    jwks_url = f"https://login.microsoftonline.com/{tenant_id}/discovery/v2.0/keys"
+    tid = _validate_o365_tenant_id(tenant_id)
+    if not tid:
+        raise ValueError("Missing tenant_id")
+    jwks_url = f"https://login.microsoftonline.com/{tid}/discovery/v2.0/keys"
     with urllib.request.urlopen(jwks_url, timeout=10) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -208,10 +236,15 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
         raise ValueError("Expired id_token")
     if claims.get("nonce") != expected_nonce:
         raise ValueError("Invalid OIDC nonce")
-    if cfg["tenant_id"] not in ("common", "organizations", "consumers"):
-        if not claims.get("tid") or claims.get("tid") != cfg["tenant_id"]:
+    cfg_tid = cfg["tenant_id"].strip().lower()
+    token_tid = str(claims.get("tid") or "").strip().lower()
+    if not _UUID_RE.match(token_tid):
+        raise ValueError("Invalid or missing tenant ID in id_token")
+    if cfg_tid not in ("common", "organizations", "consumers"):
+        if _UUID_RE.match(cfg_tid) and token_tid != cfg_tid:
             raise ValueError("Tenant mismatch in id_token")
-    token_tid = str(claims.get("tid") or cfg["tenant_id"] or "").strip()
+    elif cfg_tid == "organizations" and token_tid == _CONSUMERS_TENANT_ID:
+        raise ValueError("Personal consumer accounts are not allowed for organizations tenant")
     iss = str(claims.get("iss") or "").strip()
     expected_issuers = {
         f"https://login.microsoftonline.com/{token_tid}/v2.0",
@@ -228,6 +261,10 @@ def o365_login_start(request: Request, next: str = "/app"):
         cfg = _load_o365_config(conn)
     if not _is_o365_ready(cfg):
         raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
+    try:
+        safe_tid = _validate_o365_tenant_id(cfg["tenant_id"])
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid Microsoft 365 Tenant ID configured")
 
     base = get_app_base_url(request)
     redirect_uri = f"{base}/api/auth/o365/callback"
@@ -249,7 +286,7 @@ def o365_login_start(request: Request, next: str = "/app"):
             (state, nonce, verifier, safe_next),
         )
 
-    auth_url = f"https://login.microsoftonline.com/{cfg['tenant_id']}/oauth2/v2.0/authorize?" + urlencode({
+    auth_url = f"https://login.microsoftonline.com/{safe_tid}/oauth2/v2.0/authorize?" + urlencode({
         "client_id": cfg["client_id"],
         "response_type": "code",
         "redirect_uri": redirect_uri,
@@ -312,15 +349,20 @@ def o365_login_callback(
             )
             claims = _verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
         except Exception as exc:
-            raise HTTPException(status_code=401, detail=f"Microsoft 365 verification failed: {exc}")
+            logger.warning("Microsoft 365 verification failed: %s", exc)
+            raise HTTPException(status_code=401, detail="Microsoft 365 verification failed")
 
-        email = str(claims.get("email") or claims.get("preferred_username") or "").strip().lower()
+        verified_email_claim = str(claims.get("email") or "").strip().lower()
+        email = (verified_email_claim or str(claims.get("preferred_username") or "")).strip().lower()
         oid = str(claims.get("oid") or claims.get("sub") or "").strip()
-        if not email or "@" not in email or not oid:
-            raise HTTPException(status_code=401, detail="Microsoft 365 token missing email or subject")
+        token_tid = str(claims.get("tid") or "").strip().lower()
+        if not email or "@" not in email or not oid or not token_tid:
+            raise HTTPException(status_code=401, detail="Microsoft 365 token missing email, subject, or tenant")
+        sso_key = f"{token_tid}:{oid}"
 
         allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
-        if cfg["tenant_id"] in ("common", "organizations", "consumers") and cfg["auto_provision"] and not allowed_raw:
+        is_multi_tenant_cfg = cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers")
+        if is_multi_tenant_cfg and cfg["auto_provision"] and not allowed_raw:
             raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
         domain = email.split("@", 1)[1]
         if allowed_raw and domain not in allowed_raw:
@@ -328,15 +370,28 @@ def o365_login_callback(
 
         row = conn.execute(
             "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
-            (oid,),
+            (sso_key,),
         ).fetchone()
-        if not row:
-            row = conn.execute(
-                "SELECT id, username, is_active FROM users WHERE LOWER(email) = %s AND email_verified = TRUE ORDER BY id ASC LIMIT 1",
-                (email,),
+        if not row and not is_multi_tenant_cfg:
+            legacy = conn.execute(
+                "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
+                (oid,),
             ).fetchone()
-            if row:
-                conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s", (oid, row[0]))
+            if legacy:
+                conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s", (sso_key, legacy[0]))
+                row = legacy
+        if not row:
+            claim_verified = (
+                claims.get("xms_edov") in (True, 1, "1", "true", "True")
+                or claims.get("email_verified") is True
+            )
+            if verified_email_claim and claim_verified and (not is_multi_tenant_cfg or bool(allowed_raw)):
+                row = conn.execute(
+                    "SELECT id, username, is_active FROM users WHERE LOWER(email) = %s AND email_verified = TRUE ORDER BY id ASC LIMIT 1",
+                    (verified_email_claim,),
+                ).fetchone()
+                if row:
+                    conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s", (sso_key, row[0]))
 
         if not row:
             if not cfg["auto_provision"]:
@@ -350,7 +405,7 @@ def o365_login_callback(
             row = conn.execute(
                 "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
                 "VALUES (%s, %s, %s, %s, %s, TRUE, TRUE) RETURNING id, username, is_active",
-                (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], oid),
+                (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], sso_key),
             ).fetchone()
 
         if not row[2]:

@@ -32,11 +32,10 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
-from ..agendas import _bucket, _storage, get_staff_user
-from ..auth import require_not_demo_mode
+from ..agendas import _bucket, _storage
+from ..auth import require_admin, require_infra_admin, require_not_demo_mode
 from ..audit import record_audit
 from ..csv_utils import safe_csv_writer
-from ..auth import require_admin
 from ..db import pool
 from ..registry import get_module_backup_tables
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
@@ -292,14 +291,14 @@ def _load_backup_status(conn) -> dict:
 
 
 @router.get("/status")
-def get_backup_status(_: dict = Depends(get_staff_user)):
+def get_backup_status(_: dict = Depends(require_admin)):
     """Return backup reminder settings and whether a backup is currently overdue."""
     with pool.connection() as conn:
         return _load_backup_status(conn)
 
 
 @router.put("/settings")
-def update_backup_settings(body: BackupSettingsIn, _: dict = Depends(get_staff_user)):
+def update_backup_settings(body: BackupSettingsIn, _: dict = Depends(require_admin)):
     """Update the backup reminder interval in days (0 disables the reminder)."""
     with pool.connection() as conn:
         conn.execute(
@@ -527,20 +526,34 @@ def export_archive(user: dict = Depends(require_admin)):
     )
 
 
+MAX_IMPORT_UPLOAD_BYTES = 512 * 1024 * 1024  # 512 MiB upload cap
 MAX_IMPORT_DECOMPRESSED_BYTES = 1024 * 1024 * 1024  # 1 GiB zip-bomb guard
+
+
+def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str) -> str:
+    h = hashlib.sha256()
+    with zf.open(arc_path, "r") as mf:
+        while chunk := mf.read(1024 * 1024):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 @router.post("/import")
 async def import_archive(
     file: UploadFile = File(...),
-    user: dict = Depends(require_admin),
+    user: dict = Depends(require_infra_admin),
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive."""
     require_not_demo_mode("Backup import")
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
     tmp_path = tmp.name
     try:
+        total_written = 0
         while chunk := await file.read(1024 * 1024):
+            total_written += len(chunk)
+            if total_written > MAX_IMPORT_UPLOAD_BYTES:
+                tmp.close()
+                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum upload size")
             tmp.write(chunk)
         tmp.close()
 
@@ -558,13 +571,24 @@ async def import_archive(
             if manifest.get("format") != BACKUP_FORMAT:
                 raise HTTPException(status_code=400, detail="Unsupported backup archive format")
 
-            # Verify binary checksums before modifying state
+            # Verify binary checksums before modifying state (streaming to avoid memory spikes)
+            file_keys_to_restore: list[tuple[str, str]] = []
             for arc_path, expected_sha in (manifest.get("file_checksums") or {}).items():
                 if arc_path not in names:
                     raise HTTPException(status_code=400, detail=f"Archive missing file: {arc_path}")
-                actual_sha = hashlib.sha256(zf.read(arc_path)).hexdigest()
+                actual_sha = _sha256_zip_member(zf, arc_path)
                 if actual_sha != expected_sha:
                     raise HTTPException(status_code=400, detail=f"Checksum mismatch for {arc_path}")
+                if arc_path.startswith("files/"):
+                    raw_key = arc_path[len("files/"):]
+                    try:
+                        stripped = strip_tenant_prefix(raw_key)
+                    except ValueError as exc:
+                        raise HTTPException(status_code=400, detail=str(exc)) from exc
+                    key = tenant_object_key(stripped)
+                    if not key:
+                        raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
+                    file_keys_to_restore.append((arc_path, key))
 
             table_rows: dict[str, list[dict]] = {}
             has_users = ("data/users.json" in names) and (user["role"] == "admin")
@@ -580,91 +604,81 @@ async def import_archive(
                     continue
                 table_rows[tname] = json.loads(zf.read(path).decode("utf-8"))
 
-            # Upload binary files to object storage
+            # Restore Postgres tables and upload binary files inside the same DB transaction
             storage_client = _storage()
             bucket = _bucket()
             restored_files = 0
-            for arc_path in manifest.get("file_checksums") or {}:
-                if not arc_path.startswith("files/"):
-                    continue
-                raw_key = arc_path[len("files/"):]
-                try:
-                    stripped = strip_tenant_prefix(raw_key)
-                except ValueError as exc:
-                    raise HTTPException(status_code=400, detail=str(exc)) from exc
-                key = tenant_object_key(stripped)
-                if not key:
-                    raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
-                raw = zf.read(arc_path)
-                ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
-                storage_client.put_object(bucket, key, io.BytesIO(raw), length=len(raw), content_type=ctype)
-                restored_files += 1
+            with pool.connection() as conn:
+                existing_user_ids: set[int] = set()
+                if not has_users:
+                    existing_user_ids = {r[0] for r in conn.execute("SELECT id FROM users").fetchall()}
+                else:
+                    conn.execute("TRUNCATE TABLE sessions, password_reset_tokens CASCADE")
 
-        # Restore Postgres tables in a single transaction
-        with pool.connection() as conn:
-            existing_user_ids: set[int] = set()
-            if not has_users:
-                existing_user_ids = {r[0] for r in conn.execute("SELECT id FROM users").fetchall()}
-            else:
-                conn.execute("TRUNCATE TABLE sessions, password_reset_tokens CASCADE")
+                truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t != "users" or has_users)]
+                conn.execute(f"TRUNCATE TABLE {', '.join(truncate_targets)} RESTART IDENTITY CASCADE")
 
-            truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t != "users" or has_users)]
-            conn.execute(f"TRUNCATE TABLE {', '.join(truncate_targets)} RESTART IDENTITY CASCADE")
-
-            for tname, cols, jsonb_cols, has_serial in export_tables:
-                if tname not in table_rows:
-                    continue
-                rows = table_rows[tname]
-                if not rows:
-                    continue
-                if "parent_id" in cols:
-                    rows = _toposort_self_ref_rows(rows)
-                col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
-                placeholders = sql.SQL(", ").join(sql.Placeholder() for _ in cols)
-                insert_sql = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
-                    sql.Identifier(tname), col_sql, placeholders
-                )
-
-                user_id_fk_cols = {
-                    "created_by", "uploaded_by", "submitted_by", "reviewed_by",
-                    "applicant_user_id", "complainant_user_id", "author_user_id",
-                }
-                object_key_cols = {
-                    "object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
-                    "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key",
-                }
-                for row in rows:
-                    if not has_users and tname == "permit_watchers" and row.get("user_id") not in existing_user_ids:
+                for tname, cols, jsonb_cols, has_serial in export_tables:
+                    if tname not in table_rows:
                         continue
-                    vals = []
-                    for c in cols:
-                        v = row.get(c)
-                        if not has_users and c in user_id_fk_cols and isinstance(v, int) and v not in existing_user_ids:
-                            v = None
-                        if c in object_key_cols and isinstance(v, str) and v:
-                            v = tenant_object_key(strip_tenant_prefix(v))
-                        if c == "email" and v is None:
-                            v = ""
-                        if c == "node_type" and not v:
-                            v = "section"
-                        if c in jsonb_cols:
-                            if v is None and c == "permissions":
-                                v = []
-                            if v is not None:
-                                v = Jsonb(v)
-                        vals.append(v)
-                    conn.execute(insert_sql, tuple(vals))
-
-                if has_serial:
-                    t_ident = sql.Identifier(tname)
-                    conn.execute(
-                        sql.SQL(
-                            "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
-                            "COALESCE((SELECT MAX(id) FROM {}), 1), "
-                            "(SELECT COUNT(*) > 0 FROM {}))"
-                        ).format(t_ident, t_ident),
-                        (tname,),
+                    rows = table_rows[tname]
+                    if not rows:
+                        continue
+                    if "parent_id" in cols:
+                        rows = _toposort_self_ref_rows(rows)
+                    col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+                    placeholders = sql.SQL(", ").join(sql.Placeholder() for _ in cols)
+                    insert_sql = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+                        sql.Identifier(tname), col_sql, placeholders
                     )
+
+                    user_id_fk_cols = {
+                        "created_by", "uploaded_by", "submitted_by", "reviewed_by",
+                        "applicant_user_id", "complainant_user_id", "author_user_id",
+                    }
+                    object_key_cols = {
+                        "object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
+                        "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key",
+                    }
+                    for row in rows:
+                        if not has_users and tname == "permit_watchers" and row.get("user_id") not in existing_user_ids:
+                            continue
+                        vals = []
+                        for c in cols:
+                            v = row.get(c)
+                            if not has_users and c in user_id_fk_cols and isinstance(v, int) and v not in existing_user_ids:
+                                v = None
+                            if c in object_key_cols and isinstance(v, str) and v:
+                                v = tenant_object_key(strip_tenant_prefix(v))
+                            if c == "email" and v is None:
+                                v = ""
+                            if c == "node_type" and not v:
+                                v = "section"
+                            if c in jsonb_cols:
+                                if v is None and c == "permissions":
+                                    v = []
+                                if v is not None:
+                                    v = Jsonb(v)
+                            vals.append(v)
+                        conn.execute(insert_sql, tuple(vals))
+
+                    if has_serial:
+                        t_ident = sql.Identifier(tname)
+                        conn.execute(
+                            sql.SQL(
+                                "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
+                                "COALESCE((SELECT MAX(id) FROM {}), 1), "
+                                "(SELECT COUNT(*) > 0 FROM {}))"
+                            ).format(t_ident, t_ident),
+                            (tname,),
+                        )
+
+                for arc_path, key in file_keys_to_restore:
+                    info = zf.getinfo(arc_path)
+                    ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
+                    with zf.open(info, "r") as mf:
+                        storage_client.put_object(bucket, key, mf, length=info.file_size, content_type=ctype)
+                    restored_files += 1
 
         return {
             "status": "restored",

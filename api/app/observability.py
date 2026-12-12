@@ -90,24 +90,27 @@ def check_readiness(pool, get_storage_fn, get_bucket_fn) -> tuple[bool, dict]:
     """Verify PostgreSQL and object storage connectivity for /api/ready."""
     checks: dict[str, dict] = {}
     all_ok = True
+    log = logging.getLogger(__name__)
 
     try:
         with pool.connection() as conn:
             conn.execute("SELECT 1").fetchone()
         checks["database"] = {"ok": True}
-    except Exception as exc:
+    except Exception:
         all_ok = False
-        checks["database"] = {"ok": False, "error": str(exc)[:200]}
+        log.warning("Readiness database check failed", exc_info=True)
+        checks["database"] = {"ok": False}
 
     try:
         st = get_storage_fn()
         bkt = get_bucket_fn()
         exists = bool(st.bucket_exists(bkt))
-        checks["storage"] = {"ok": exists, "bucket": bkt}
+        checks["storage"] = {"ok": exists}
         if not exists:
             all_ok = False
-    except Exception as exc:
+    except Exception:
         all_ok = False
-        checks["storage"] = {"ok": False, "error": str(exc)[:200]}
+        log.warning("Readiness storage check failed", exc_info=True)
+        checks["storage"] = {"ok": False}
 
     return all_ok, checks

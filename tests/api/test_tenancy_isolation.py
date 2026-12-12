@@ -56,7 +56,7 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         conn.execute(tenancy.SCHEMA)
 
     try:
-        plat = TestClient(main.app)
+        plat = TestClient(main.app, headers={"X-Requested-With": "test"})
         ra = plat.post(
             "/api/platform/tenants",
             headers={"X-Platform-Token": token},
@@ -80,9 +80,9 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         assert key_a != key_b
 
         # Separate clients for City A and City B
-        client_a = TestClient(main.app, headers={"X-Tenant-Slug": slug_a})
-        client_b = TestClient(main.app, headers={"X-Tenant-Slug": slug_b})
-        pub_a = TestClient(main.app, headers={"X-Tenant-Slug": slug_a})
+        client_a = TestClient(main.app, headers={"X-Tenant-Slug": slug_a, "X-Requested-With": "test"})
+        client_b = TestClient(main.app, headers={"X-Tenant-Slug": slug_b, "X-Requested-With": "test"})
+        pub_a = TestClient(main.app, headers={"X-Tenant-Slug": slug_a, "X-Requested-With": "test"})
 
         assert client_a.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200
         assert client_b.post("/api/login", json={"username": "admin", "password": "admin"}).status_code == 200

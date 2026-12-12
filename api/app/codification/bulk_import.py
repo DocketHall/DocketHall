@@ -417,8 +417,12 @@ async def extract_section_pdf_text(
 
     try:
         return await run_in_threadpool(_run_extract)
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Could not extract PDF text: {exc}")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        import logging
+        logging.getLogger(__name__).warning("Could not extract PDF text for section %s", section_id, exc_info=True)
+        raise HTTPException(status_code=400, detail="Could not extract PDF text")
 
 
 class SectionBodyIn(BaseModel):

@@ -59,7 +59,7 @@ def api_client(api_app):
     """Session-scoped FastAPI TestClient running app lifespan against test Postgres."""
     from fastapi.testclient import TestClient  # noqa: WPS433
 
-    with TestClient(api_app) as client:
+    with TestClient(api_app, headers={"X-Requested-With": "test"}) as client:
         yield client
 
 
@@ -70,7 +70,7 @@ def admin_client(api_client, api_app):
 
     username = os.environ.get("CIVICDESK_TEST_ADMIN_USER", "admin")
     password = os.environ.get("CIVICDESK_TEST_ADMIN_PASS", "admin")
-    client = TestClient(api_app)
+    client = TestClient(api_app, headers={"X-Requested-With": "test"})
     res = client.post("/api/login", json={"username": username, "password": password})
     assert res.status_code == 200, f"Admin login failed: {res.status_code} {res.text}"
     return client
@@ -81,7 +81,7 @@ def anon_client(api_client, api_app):
     """Fresh unauthenticated TestClient."""
     from fastapi.testclient import TestClient  # noqa: WPS433
 
-    return TestClient(api_app)
+    return TestClient(api_app, headers={"X-Requested-With": "test"})
 
 
 @pytest.fixture()
@@ -91,7 +91,7 @@ def applicant_client(api_client, api_app):
     from fastapi.testclient import TestClient  # noqa: WPS433
 
     uname = f"test_applicant_{uuid.uuid4().hex[:8]}"
-    client = TestClient(api_app)
+    client = TestClient(api_app, headers={"X-Requested-With": "test"})
     res = client.post(
         "/api/register",
         json={"username": uname, "email": f"{uname}@example.com", "password": "TestPassword123!"},

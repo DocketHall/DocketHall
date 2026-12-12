@@ -33,6 +33,7 @@
 #   RESTIC_PRUNE           Run restic forget --prune after backup (default: true)
 #   BACKUP_RCLONE_REMOTE   Optional rclone destination for snapshot mode
 set -euo pipefail
+umask 077
 
 STACK_NAME="${STACK_NAME:-civicdesk}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/civicdesk/${STACK_NAME}}"
@@ -97,7 +98,8 @@ fi
 
 STAMP="$(date -u +%Y%m%d_%H%M%SZ)"
 DEST="${BACKUP_DIR}/${STAMP}"
-mkdir -p "$DEST"
+mkdir -p "$BACKUP_DIR" "$DEST"
+chmod 700 "$BACKUP_DIR" "$DEST"
 
 echo "==> Dumping Postgres (${STACK_NAME}_db)"
 docker exec "$DB_CID" pg_dump -U civicdesk -d civicdesk -Fc > "${DEST}/postgres.dump"
