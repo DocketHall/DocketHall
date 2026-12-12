@@ -73,13 +73,16 @@ def send_error_alert(exc_type: str, message: str, path: str = "", request_id: st
 
     def _post() -> None:
         try:
+            from .external_search import ssrf_safe_urlopen
+
             req = urllib.request.Request(
                 webhook_url,
                 data=body,
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            urllib.request.urlopen(req, timeout=5)
+            with ssrf_safe_urlopen(req, timeout=5, max_redirects=0):
+                pass
         except Exception:
             pass
 
