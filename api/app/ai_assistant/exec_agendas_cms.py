@@ -503,7 +503,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
         lim = max(1, min(int(args.get("limit") or 6), 15))
         if not q:
             return ({"ok": False, "error": "query is required"}, None)
-        can_see_drafts = has_permission(user, "agendas.manage") or has_permission(user, "agendas.submit")
+        can_see_drafts = has_permission(user, "agendas.manage")
         vis_clause = sql.SQL("TRUE") if can_see_drafts else sql.SQL("(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))")
         terms = _extract_search_terms(q) or [q]
         like_q = f"%{q}%"

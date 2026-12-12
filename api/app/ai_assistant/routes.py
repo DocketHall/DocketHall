@@ -78,7 +78,7 @@ def _require_ai_user(request: Request) -> dict:
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    if user.get("role") == "read_only":
+    if user.get("role") in ("read_only", "applicant"):
         raise HTTPException(status_code=403, detail="Staff or administrator access required")
     return user
 

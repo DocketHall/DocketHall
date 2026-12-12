@@ -29,7 +29,7 @@ from psycopg import sql
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import require_permission
+from ..auth import has_permission, require_permission
 from ..db import pool
 from ..integrations import send_notification_email
 from ..storage import get_object_or_404
@@ -59,18 +59,28 @@ router = APIRouter()
 @router.get("/parcels")
 def list_parcels(
     q: str = "",
-    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    is_mgr = has_permission(user, "permits.manage")
     like = f"%{q.strip()}%"
     with pool.connection() as conn:
         if q.strip():
-            rows = conn.execute(
-                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
-                "FROM permit_parcels "
-                "WHERE parcel_id ILIKE %s OR address ILIKE %s OR owner_name ILIKE %s OR building_name ILIKE %s "
-                "ORDER BY parcel_id ASC LIMIT 100",
-                (like, like, like, like),
-            ).fetchall()
+            if is_mgr:
+                rows = conn.execute(
+                    "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
+                    "FROM permit_parcels "
+                    "WHERE parcel_id ILIKE %s OR address ILIKE %s OR owner_name ILIKE %s OR building_name ILIKE %s "
+                    "ORDER BY parcel_id ASC LIMIT 100",
+                    (like, like, like, like),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
+                    "FROM permit_parcels "
+                    "WHERE parcel_id ILIKE %s OR address ILIKE %s OR building_name ILIKE %s "
+                    "ORDER BY parcel_id ASC LIMIT 100",
+                    (like, like, like),
+                ).fetchall()
         else:
             rows = conn.execute(
                 "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
@@ -79,8 +89,8 @@ def list_parcels(
     return [
         {
             "id": r[0], "parcel_id": r[1], "address": r[2], "building_name": r[3],
-            "suite_name": r[4], "owner_name": r[5], "lot": r[6], "block": r[7],
-            "section": r[8], "notes": r[9], "zoning_district": r[10] or "",
+            "suite_name": r[4], "owner_name": r[5] if is_mgr else "", "lot": r[6], "block": r[7],
+            "section": r[8], "notes": r[9] if is_mgr else "", "zoning_district": r[10] or "",
             "latitude": r[11], "longitude": r[12],
         }
         for r in rows

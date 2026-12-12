@@ -114,14 +114,14 @@ def _load_rules_map(conn) -> dict[str, dict]:
     return {r[0]: _row_to_rule(r) for r in rows}
 
 
-def evaluate_sla_alerts(conn) -> dict:
+def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
     rules = _load_rules_map(conn)
     today = date.today()
     alerts: list[dict] = []
 
     # 1. FOIA / Public Records Requests
     r_foia = rules.get("foia_deadline")
-    if r_foia and r_foia["enabled"] and _table_exists(conn, "public_records_requests"):
+    if (allowed_modules is None or "records" in allowed_modules) and r_foia and r_foia["enabled"] and _table_exists(conn, "public_records_requests"):
         rows = conn.execute(
             "SELECT id, request_number, subject, department, status, due_date, assigned_to, created_at "
             "FROM public_records_requests "
@@ -155,7 +155,7 @@ def evaluate_sla_alerts(conn) -> dict:
 
     # 2. 311 / Complaints
     r_comp = rules.get("complaint_resolution")
-    if r_comp and r_comp["enabled"] and _table_exists(conn, "complaints"):
+    if (allowed_modules is None or "complaints" in allowed_modules) and r_comp and r_comp["enabled"] and _table_exists(conn, "complaints"):
         rows = conn.execute(
             "SELECT id, complaint_number, subject_property_address, ordinance_section, "
             "status, assigned_to, nov_compliance_deadline, reinspection_date, created_at "
@@ -194,7 +194,7 @@ def evaluate_sla_alerts(conn) -> dict:
 
     # 3. Stalled Permit Reviews
     r_perm = rules.get("permit_review")
-    if r_perm and r_perm["enabled"] and _table_exists(conn, "permits"):
+    if (allowed_modules is None or "permits" in allowed_modules) and r_perm and r_perm["enabled"] and _table_exists(conn, "permits"):
         rows = conn.execute(
             "SELECT id, permit_number, property_address, permit_type_name, status, "
             "COALESCE(updated_at, created_at) "
@@ -231,7 +231,9 @@ def evaluate_sla_alerts(conn) -> dict:
     overdue_count = sum(1 for a in alerts if a["severity"] == "overdue")
     warning_count = sum(1 for a in alerts if a["severity"] == "warning")
     by_rule = {}
-    for rk in rules:
+    for rk, rule in rules.items():
+        if allowed_modules is not None and rule["module_id"] not in allowed_modules:
+            continue
         by_rule[rk] = {
             "overdue": sum(1 for a in alerts if a["rule_key"] == rk and a["severity"] == "overdue"),
             "warning": sum(1 for a in alerts if a["rule_key"] == rk and a["severity"] == "warning"),
@@ -316,9 +318,19 @@ def update_sla_rule(
 
 
 @router.get("/alerts")
-def get_sla_alerts(_: dict = Depends(_require_sla_viewer)):
+def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
+    if has_permission(user, "settings.manage"):
+        allowed_modules = None
+    else:
+        allowed_modules = set()
+        if has_permission(user, "records.manage"):
+            allowed_modules.add("records")
+        if has_permission(user, "complaints.manage"):
+            allowed_modules.add("complaints")
+        if has_permission(user, "permits.manage"):
+            allowed_modules.add("permits")
     with pool.connection() as conn:
-        return evaluate_sla_alerts(conn)
+        return evaluate_sla_alerts(conn, allowed_modules=allowed_modules)
 
 
 def run_sla_escalation_digest(request: Request | None = None) -> dict:

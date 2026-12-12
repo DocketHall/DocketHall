@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from ..audit import record_audit
 from ..db import pool
 from ..integrations import send_notification_email
+from ..registry import require_public_card_enabled
 from .helpers import _is_council_finalized, get_staff_user
 
 router = APIRouter()
@@ -99,7 +100,7 @@ def _tally_roll_call(roll_call: list) -> dict:
     return {"aye": ayes, "nay": nays, "abstain": abstains}
 
 
-@router.get("/public/{agenda_id}/speakers")
+@router.get("/public/{agenda_id}/speakers", dependencies=[Depends(require_public_card_enabled("agendas"))])
 def list_public_speakers(agenda_id: int):
     """Publicly list the speaker sign-up queue for a published agenda."""
     with pool.connection() as conn:
@@ -114,7 +115,7 @@ def list_public_speakers(agenda_id: int):
     return [_row_to_speaker(r, include_contact=False) for r in rows]
 
 
-@router.post("/public/{agenda_id}/speakers", status_code=201)
+@router.post("/public/{agenda_id}/speakers", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))])
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
     name = body.speaker_name.strip()
@@ -161,7 +162,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
     return _row_to_speaker(full, include_contact=False)
 
 
-@router.get("/public/{agenda_id}/live-board")
+@router.get("/public/{agenda_id}/live-board", dependencies=[Depends(require_public_card_enabled("agendas"))])
 def get_public_live_board(agenda_id: int):
     """Return live meeting item, roll-call vote tally, and speaker queue for the public Live Voting Board."""
     with pool.connection() as conn:

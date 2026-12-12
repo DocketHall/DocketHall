@@ -956,7 +956,7 @@ export default function CoreShell() {
             </div>
           )}
 
-          {me && me.role !== 'read_only' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
+          {me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
 
           {me && effectiveNavView === 'staff' && ['agendas', 'permits-review', 'complaints-manage'].includes(hash.split('?')[0]) && (
             <div className="actions" style={{ marginBottom: '.85rem' }} aria-label="Daily staff quick actions">
