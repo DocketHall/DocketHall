@@ -9,9 +9,25 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 
-def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_client, anon_client):
+def test_outbound_webhooks_ssrf_blocked(admin_client):
+    for bad_url in (
+        "http://169.254.169.254/latest/meta-data",
+        "http://127.0.0.1:8080/api/me",
+        "http://localhost/admin",
+    ):
+        res = admin_client.post(
+            "/api/integrations/webhooks",
+            json={"name": "Bad SSRF", "target_url": bad_url, "events": ["webhook.test"], "enabled": True},
+        )
+        assert res.status_code == 400, f"Expected 400 for {bad_url}, got {res.status_code}: {res.text}"
+
+
+def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_client, anon_client, monkeypatch):
+    import app.external_search as ext_search
     assert anon_client.get("/api/integrations/webhooks").status_code == 401
     assert applicant_client.get("/api/integrations/webhooks").status_code == 403
+
+    monkeypatch.setattr(ext_search, "validate_public_url", lambda url, resolve_dns=True: url)
 
     received: list[dict] = []
 
