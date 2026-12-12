@@ -325,10 +325,20 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
 
     try:
         with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            # 1. Machine-reconstructible JSON tables (never export plaintext integration secrets)
+            # 1. Machine-reconstructible JSON tables (never export plaintext integration or webhook secrets)
             for tname, rows in table_data.items():
                 if tname == "core_integrations":
-                    rows = [{**r, "api_key": ""} if "api_key" in r else r for r in rows]
+                    sanitized = []
+                    for r in rows:
+                        nr = dict(r)
+                        if "api_key" in nr:
+                            nr["api_key"] = ""
+                        if isinstance(nr.get("config"), dict) and "webhook_secret" in nr["config"]:
+                            nr["config"] = {**nr["config"], "webhook_secret": ""}
+                        sanitized.append(nr)
+                    rows = sanitized
+                elif tname == "outbound_webhooks":
+                    rows = [{**r, "secret": ""} if "secret" in r else r for r in rows]
                 zf.writestr(f"data/{tname}.json", json.dumps(rows, indent=2))
 
             # 2. Human-readable agendas & attachments index
@@ -452,6 +462,17 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
             current_slug = get_current_tenant_slug()
             storage_client = _storage()
             bucket = _bucket()
+            for cs in table_data.get("code_sections", []):
+                sid = cs.get("id")
+                if sid is None:
+                    continue
+                try:
+                    for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(f"codification/images/{sid}/"), recursive=True):
+                        k = getattr(obj, "object_name", "")
+                        if k:
+                            object_keys.append(k)
+                except Exception:
+                    logger.debug("Failed listing codification images for backup section %s", sid, exc_info=True)
             for key in object_keys:
                 if key in seen_keys:
                     continue

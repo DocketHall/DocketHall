@@ -27,7 +27,7 @@ from pydantic import BaseModel
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_permission
 from ..db import pool
-from ..registry import require_public_card_enabled
+from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..integrations import send_notification_email
 
 
@@ -46,7 +46,11 @@ class ComplaintSettingsIn(BaseModel):
 
 
 @router.get("/settings")
-def get_complaint_settings():
+def get_complaint_settings(request: Request):
+    if not is_public_card_enabled("complaints"):
+        user = current_user(request)
+        if not user or not has_permission(user, "complaints.manage"):
+            raise HTTPException(status_code=404, detail="Not found")
     with pool.connection() as conn:
         return _load_complaint_settings(conn)
 

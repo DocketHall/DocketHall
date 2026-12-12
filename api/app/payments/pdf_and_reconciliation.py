@@ -259,20 +259,6 @@ def _draw_utility_statement_page(c, w: float, h: float, bill: dict) -> None:
 
 
 def _render_utility_statement_pdf(bill: dict) -> bytes:
-    """Render a single municipal utility billing statement PDF."""
-    import io
-    from reportlab.lib.pagesizes import letter
-    from reportlab.pdfgen import canvas
-
-    buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=letter)
-    w, h = letter
-    _draw_utility_statement_page(c, w, h, bill)
-    c.save()
-    return buf.getvalue()
-
-
-def _render_utility_statement_pdf(bill: dict) -> bytes:
     """Render a single-page utility statement PDF for print-and-mail dispatch."""
     return _render_utility_batch_pdf([bill])
 
@@ -416,30 +402,32 @@ def _query_reconciliation_rows(
         items.extend(_row_to_bill(r, include_private=True) for r in rows)
 
     if not bill_type.strip() or bill_type.strip() == "permit":
-        p_clauses = ["p.fee_amount != ''"]
+        p_clauses = [sql.SQL("p.fee_amount != ''")]
         p_params: list = []
         if payment_status.strip():
-            p_clauses.append("p.payment_status = %s")
+            p_clauses.append(sql.SQL("p.payment_status = %s"))
             p_params.append(payment_status.strip())
         if date_from.strip():
             p_clauses.append(
-                "COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) >= %s::date"
+                sql.SQL("COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) >= %s::date")
             )
             p_params.append(date_from.strip())
         if date_to.strip():
             p_clauses.append(
-                "COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) < (%s::date + INTERVAL '1 day')"
+                sql.SQL("COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) < (%s::date + INTERVAL '1 day')")
             )
             p_params.append(date_to.strip())
         try:
             with pool.connection() as conn:
                 prows = conn.execute(
-                    "SELECT p.permit_number, COALESCE(u.gl_account_code, ''), p.parcel_id, "
-                    "p.applicant_name, p.property_address, p.permit_type_name || ' - ' || p.permit_use_name, "
-                    "p.fee_amount, p.payment_status, "
-                    "CASE WHEN p.payment_status = 'paid' THEN p.updated_at ELSE NULL END "
-                    "FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id "
-                    f"WHERE {' AND '.join(p_clauses)} ORDER BY p.id DESC LIMIT 1000",
+                    sql.SQL(
+                        "SELECT p.permit_number, COALESCE(u.gl_account_code, ''), p.parcel_id, "
+                        "p.applicant_name, p.property_address, p.permit_type_name || ' - ' || p.permit_use_name, "
+                        "p.fee_amount, p.payment_status, "
+                        "CASE WHEN p.payment_status = 'paid' THEN p.updated_at ELSE NULL END "
+                        "FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id "
+                        "WHERE {} ORDER BY p.id DESC LIMIT 1000"
+                    ).format(sql.SQL(" AND ").join(p_clauses)),
                     tuple(p_params),
                 ).fetchall()
             for r in prows:

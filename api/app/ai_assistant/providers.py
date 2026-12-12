@@ -112,10 +112,11 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     else:
         gemini_key, gemini_source = "", "none"
 
+    env_meta_key = _read_env_or_file("META_API_KEY")
     if m_row and m_row[1] and (m_row[2] or "").strip():
         meta_key, meta_source = m_row[2].strip(), "integrations"
-    elif (os.environ.get("META_API_KEY") or "").strip():
-        meta_key, meta_source = os.environ["META_API_KEY"].strip(), "env"
+    elif env_meta_key:
+        meta_key, meta_source = env_meta_key, "env"
     else:
         meta_key, meta_source = "", "none"
 
