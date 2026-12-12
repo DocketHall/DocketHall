@@ -299,7 +299,7 @@ def get_post_image(post_id: int, request: Request):
     return _serve_blog_image(row[0], row[1], visible, request)
 
 
-@router.get("/rss.xml")
+@router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))])
 def get_blog_rss(request: Request, category: str = ""):
     """Serve an RSS 2.0 XML syndication feed for published municipal blog posts."""
     base = get_app_base_url(request).rstrip("/")
@@ -309,17 +309,17 @@ def get_blog_rss(request: Request, category: str = ""):
         city_title = (pref[0] or "").strip() if pref else ""
 
         clauses = [
-            "c.is_public = TRUE",
-            "p.is_published = TRUE",
-            "p.publish_at <= now()",
-            "(p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)",
-            "c.rss_policy <> 'exclude'",
-            "(c.rss_policy = 'include' OR p.include_in_rss = TRUE)",
+            sql.SQL("c.is_public = TRUE"),
+            sql.SQL("p.is_published = TRUE"),
+            sql.SQL("p.publish_at <= now()"),
+            sql.SQL("(p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)"),
+            sql.SQL("c.rss_policy <> 'exclude'"),
+            sql.SQL("(c.rss_policy = 'include' OR p.include_in_rss = TRUE)"),
         ]
         params: list = []
         cat_label = ""
         if cat_filter:
-            clauses.append("LOWER(c.slug) = %s")
+            clauses.append(sql.SQL("LOWER(c.slug) = %s"))
             params.append(cat_filter)
             c_row = conn.execute(
                 "SELECT name FROM blog_categories WHERE LOWER(slug) = %s AND is_public = TRUE",
@@ -328,11 +328,13 @@ def get_blog_rss(request: Request, category: str = ""):
             if c_row:
                 cat_label = c_row[0]
 
-        where = "WHERE " + " AND ".join(clauses)
+        where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
         rows = conn.execute(
-            "SELECT p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, p.publish_at, c.name "
-            "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
-            f"{where} ORDER BY p.publish_at DESC, p.id DESC LIMIT 50",
+            sql.SQL(
+                "SELECT p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, p.publish_at, c.name "
+                "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
+                "{} ORDER BY p.publish_at DESC, p.id DESC LIMIT 50"
+            ).format(where),
             tuple(params),
         ).fetchall()
 
