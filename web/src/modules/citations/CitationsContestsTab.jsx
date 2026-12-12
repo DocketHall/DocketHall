@@ -42,7 +42,7 @@ export default function CitationsContestsTab() {
     setLoading(true);
     try {
       const res = await api('/api/payments/bills?bill_type=citation&limit=250');
-      setCitations(res.bills || []);
+      setCitations(Array.isArray(res) ? res : (res?.bills || []));
     } catch (err) {
       showToast(err.message || 'Failed to load contested citations', 'error');
     } finally {
@@ -76,7 +76,7 @@ export default function CitationsContestsTab() {
         dispute_notes: resolutionNotes.trim(),
       };
       if (outcome === 'dismissed') {
-        payload.payment_status = 'void';
+        payload.payment_status = 'waived';
       } else if (outcome === 'upheld' && adjustedAmount !== '') {
         payload.amount_due = String(adjustedAmount);
       }
@@ -86,7 +86,7 @@ export default function CitationsContestsTab() {
       });
       showToast(
         outcome === 'dismissed'
-          ? `Citation ${reviewing.reference_number} dismissed & voided`
+          ? `Citation ${reviewing.reference_number} dismissed & waived`
           : `Citation ${reviewing.reference_number} upheld`,
         'ok',
       );
@@ -214,7 +214,7 @@ export default function CitationsContestsTab() {
               disabled={saving}
               onClick={() => resolveContest('dismissed')}
             >
-              Dismiss &amp; Void Citation
+              Dismiss &amp; Waive Citation
             </button>
           </div>
         </div>
