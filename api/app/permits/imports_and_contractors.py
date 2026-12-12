@@ -439,7 +439,7 @@ def _find_user_contractor_row(conn, user: dict):
     if row:
         return row
     u_email = (user.get("email") or "").strip()
-    if u_email:
+    if u_email and user.get("email_verified"):
         row = conn.execute(
             sql.SQL(
                 "SELECT {} FROM contractor_licenses "
@@ -907,10 +907,16 @@ def download_contractor_document(
         obj.close()
         obj.release_conn()
     safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
+    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
+    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
+    disp = "inline" if safe_inline else "attachment"
     return Response(
         content=content,
-        media_type=row[1] or "application/octet-stream",
-        headers={"Content-Disposition": f'inline; filename="{safe}"'},
+        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        headers={
+            "Content-Disposition": f'{disp}; filename="{safe}"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -984,10 +990,16 @@ def download_contractor_coi(
         obj.close()
         obj.release_conn()
     safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
+    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
+    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
+    disp = "inline" if safe_inline else "attachment"
     return Response(
         content=content,
-        media_type=row[1] or "application/octet-stream",
-        headers={"Content-Disposition": f'inline; filename="{safe}"'},
+        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        headers={
+            "Content-Disposition": f'{disp}; filename="{safe}"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
