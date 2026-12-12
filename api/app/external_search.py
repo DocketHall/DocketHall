@@ -17,10 +17,12 @@
 from __future__ import annotations
 
 import html
+import http.client
 import ipaddress
 import json
 import re
 import socket
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -38,7 +40,9 @@ def _is_public_ip(ip_str: str) -> bool:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return False
-    return not (
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return bool(ip.is_global) and not (
         ip.is_private
         or ip.is_loopback
         or ip.is_link_local
@@ -48,8 +52,8 @@ def _is_public_ip(ip_str: str) -> bool:
     )
 
 
-def validate_public_url(raw_url: str, *, resolve_dns: bool = True) -> str:
-    """Validate and normalize an external http(s) URL, rejecting private/local targets."""
+def _validate_and_resolve_public_url(raw_url: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:
+    """Validate an external http(s) URL and return (normalized_url, pinned_public_ip)."""
     url = str(raw_url or "").strip()
     if not url:
         raise ValueError("URL cannot be empty")
@@ -61,11 +65,13 @@ def validate_public_url(raw_url: str, *, resolve_dns: bool = True) -> str:
     host = (parsed.hostname or "").strip().lower()
     if not host or host in _BLOCKED_HOSTS or host.endswith((".local", ".internal", ".localhost")):
         raise ValueError(f"Blocked or invalid host: {host or url}")
+    pinned_ip: str | None = None
     # Direct IP literal check
     try:
         ipaddress.ip_address(host)
         if not _is_public_ip(host):
             raise ValueError(f"Private or non-public IP address is not allowed: {host}")
+        pinned_ip = host
     except ValueError as exc:
         if "not allowed" in str(exc):
             raise
@@ -73,16 +79,27 @@ def validate_public_url(raw_url: str, *, resolve_dns: bool = True) -> str:
             raise ValueError(f"Invalid public hostname: {host}")
         if resolve_dns:
             try:
-                infos = socket.getaddrinfo(host, None)
+                infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
             except socket.gaierror as gerr:
                 raise ValueError(f"Could not resolve hostname '{host}': {gerr}") from gerr
+            if not infos:
+                raise ValueError(f"Could not resolve hostname '{host}'")
             for info in infos:
                 addr = info[4][0]
                 if not _is_public_ip(addr):
                     raise ValueError(f"Hostname '{host}' resolves to non-public IP {addr}")
+                if pinned_ip is None:
+                    pinned_ip = addr
 
     clean_path = parsed.path or "/"
-    return urllib.parse.urlunparse((parsed.scheme.lower(), parsed.netloc, clean_path, "", "", ""))
+    norm = urllib.parse.urlunparse((parsed.scheme.lower(), parsed.netloc, clean_path, "", "", ""))
+    return norm, pinned_ip
+
+
+def validate_public_url(raw_url: str, *, resolve_dns: bool = True) -> str:
+    """Validate and normalize an external http(s) URL, rejecting private/local targets."""
+    norm, _ = _validate_and_resolve_public_url(raw_url, resolve_dns=resolve_dns)
+    return norm
 
 
 def normalize_external_urls(raw_urls: list[str] | None, *, resolve_dns: bool = True) -> list[str]:
@@ -103,23 +120,76 @@ def normalize_external_urls(raw_urls: list[str] | None, *, resolve_dns: bool = T
 
 
 class _SSRFSafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Re-validate every HTTP redirect target against SSRF rules and optional host allowlist."""
+    """Re-validate and IP-pin every HTTP redirect target against SSRF rules and optional host allowlist."""
 
-    def __init__(self, *, allowed_hosts: set[str] | None = None, max_redirects: int = 3) -> None:
+    def __init__(
+        self,
+        *,
+        allowed_hosts: set[str] | None = None,
+        max_redirects: int = 3,
+        pinned_ips: dict[str, str] | None = None,
+    ) -> None:
         self._allowed_hosts = allowed_hosts
         self._max_redirects = max(0, int(max_redirects))
+        self._pinned_ips = pinned_ips if pinned_ips is not None else {}
         self._hops = 0
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if self._hops >= self._max_redirects:
             raise ValueError("Too many HTTP redirects")
         self._hops += 1
-        safe_url = validate_public_url(newurl, resolve_dns=True)
-        if self._allowed_hosts is not None:
-            host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
-            if host not in self._allowed_hosts:
-                raise ValueError(f"Redirect target host '{host}' is not allowed")
-        return super().redirect_request(req, fp, code, msg, headers, safe_url)
+        abs_newurl = urllib.parse.urljoin(req.full_url, newurl) if req is not None else newurl
+        safe_url, pinned_ip = _validate_and_resolve_public_url(abs_newurl, resolve_dns=True)
+        host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
+        if self._allowed_hosts is not None and host not in self._allowed_hosts:
+            raise ValueError(f"Redirect target host '{host}' is not allowed")
+        if not pinned_ip:
+            raise ValueError(f"Could not resolve redirect host '{host}'")
+        self._pinned_ips[host] = pinned_ip
+        return super().redirect_request(req, fp, code, msg, headers, abs_newurl)
+
+
+def _build_pinned_opener(
+    pinned_ips: dict[str, str],
+    *,
+    allowed_hosts: set[str] | None = None,
+    max_redirects: int = 3,
+) -> urllib.request.OpenerDirector:
+    """Build an opener whose HTTP/HTTPS sockets connect strictly to validated pinned IPs."""
+
+    class _PinnedHTTP(http.client.HTTPConnection):
+        def connect(self):
+            target = pinned_ips.get((self.host or "").lower())
+            if not target:
+                raise ValueError(f"Unvalidated host connection blocked: {self.host}")
+            self.sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
+
+    class _PinnedHTTPS(http.client.HTTPSConnection):
+        def connect(self):
+            target = pinned_ips.get((self.host or "").lower())
+            if not target:
+                raise ValueError(f"Unvalidated host connection blocked: {self.host}")
+            raw_sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
+            ctx = self._context if hasattr(self, "_context") else ssl.create_default_context()
+            self.sock = ctx.wrap_socket(raw_sock, server_hostname=self.host)
+
+    class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+        def http_open(self, req):
+            return self.do_open(_PinnedHTTP, req)
+
+    class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+        def https_open(self, req):
+            return self.do_open(_PinnedHTTPS, req)
+
+    return urllib.request.build_opener(
+        _PinnedHTTPHandler(),
+        _PinnedHTTPSHandler(),
+        _SSRFSafeRedirectHandler(
+            allowed_hosts=allowed_hosts,
+            max_redirects=max_redirects,
+            pinned_ips=pinned_ips,
+        ),
+    )
 
 
 def ssrf_safe_urlopen(
@@ -129,15 +199,19 @@ def ssrf_safe_urlopen(
     allowed_hosts: set[str] | None = None,
     max_redirects: int = 3,
 ):
-    """Open an HTTP(S) request after validating target URL & every redirect hop against SSRF."""
+    """Open an HTTP(S) request after validating & IP-pinning target URL and every redirect hop."""
     raw_url = req_or_url.full_url if isinstance(req_or_url, urllib.request.Request) else str(req_or_url)
-    safe_url = validate_public_url(raw_url, resolve_dns=True)
-    if allowed_hosts is not None:
-        host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
-        if host not in allowed_hosts:
-            raise ValueError(f"Target host '{host}' is not allowed")
-    opener = urllib.request.build_opener(
-        _SSRFSafeRedirectHandler(allowed_hosts=allowed_hosts, max_redirects=max_redirects)
+    safe_url, pinned_ip = _validate_and_resolve_public_url(raw_url, resolve_dns=True)
+    host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
+    if allowed_hosts is not None and host not in allowed_hosts:
+        raise ValueError(f"Target host '{host}' is not allowed")
+    if not pinned_ip:
+        raise ValueError(f"Could not resolve target host '{host}'")
+    pinned_ips: dict[str, str] = {host: pinned_ip}
+    opener = _build_pinned_opener(
+        pinned_ips,
+        allowed_hosts=allowed_hosts,
+        max_redirects=max_redirects,
     )
     return opener.open(req_or_url, timeout=timeout)
 

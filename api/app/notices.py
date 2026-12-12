@@ -412,6 +412,18 @@ async def upload_notice_attachment(
     ext = os.path.splitext(orig)[1].lower()
     if ext not in _ALLOWED_NOTICE_EXTS:
         raise HTTPException(status_code=400, detail="Unsupported attachment file type")
+    if ext == ".pdf" and not raw.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="File is not a valid PDF")
+    if ext == ".png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise HTTPException(status_code=400, detail="File is not a valid PNG")
+    if ext in (".jpg", ".jpeg") and not raw.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(status_code=400, detail="File is not a valid JPEG")
+    if ext == ".webp" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+        raise HTTPException(status_code=400, detail="File is not a valid WebP image")
+    if ext in (".docx", ".xlsx") and not raw.startswith(b"PK\x03\x04"):
+        raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
+    if ext in (".txt", ".csv") and b"\x00" in raw[:4096]:
+        raise HTTPException(status_code=400, detail="File is not valid text")
     obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
     ctype = file.content_type or "application/octet-stream"
     _storage().put_object(_bucket(), obj_key, __import__("io").BytesIO(raw), length=len(raw), content_type=ctype)

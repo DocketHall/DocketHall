@@ -33,7 +33,7 @@ from ..auth import current_user, has_permission, require_admin, require_not_demo
 from ..db import pool
 from ..registry import is_public_card_enabled
 from ..integrations import get_app_base_url
-from ..tenancy import get_current_tenant_slug, is_multi_tenant, schema_for_slug, tenant_context, validate_tenant_slug
+from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
 
 
 from .schema import _get_external_payment_url, _load_stripe_row, _parse_cents
@@ -252,7 +252,12 @@ def create_checkout_session(
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not currently enabled")
     secret_key, _, currency = secrets
-    base = get_app_base_url(request)
+    base = get_app_base_url(request, require_configured=True)
+    if not base:
+        raise HTTPException(
+            status_code=400,
+            detail="APP_BASE_URL must be configured before creating online payment sessions",
+        )
     t_slug = get_current_tenant_slug() or "default"
 
     with pool.connection() as conn:
@@ -445,8 +450,10 @@ async def stripe_webhook(request: Request):
     meta = obj.get("metadata") or {}
     raw_slug = str(meta.get("tenant_slug") or "default").strip()
     if is_multi_tenant() and raw_slug.lower() != "default":
-        t_slug = validate_tenant_slug(raw_slug)
-        schema = schema_for_slug(t_slug)
+        resolved = resolve_active_tenant_by_slug(raw_slug)
+        if not resolved:
+            raise HTTPException(status_code=404, detail="Unknown or inactive tenant")
+        t_slug, schema = resolved
     else:
         t_slug = "default"
         schema = "public"
