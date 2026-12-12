@@ -87,13 +87,17 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
     }
   }
 
-  async function startPayment(regId) {
+  async function startPayment(reg) {
     setPaying(true);
     try {
       const r = await fetch('/api/payments/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item_type: 'program_registration', item_id: regId }),
+        body: JSON.stringify({
+          item_type: 'program_registration',
+          item_id: reg.id,
+          reference_number: reg.registration_number || '',
+        }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.checkout_url) throw new Error(d.detail || 'Unable to start payment');
@@ -131,7 +135,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
               className="btn sm primary"
               style={{ marginTop: '.5rem' }}
               disabled={paying}
-              onClick={() => startPayment(lastReg.id)}
+              onClick={() => startPayment(lastReg)}
             >
               {paying ? 'Redirecting…' : `Pay Registration Fee (${lastReg.fee_amount})`}
             </button>

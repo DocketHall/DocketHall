@@ -17,7 +17,9 @@
 """Municipal Codification core routes: tree, chapters, sections, PDF export."""
 import io
 import logging
+import os
 import re
+from urllib.parse import urlparse
 import uuid
 from xml.sax.saxutils import escape as _xml_escape
 
@@ -38,8 +40,10 @@ from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..auth import current_user, has_permission, require_permission
 from ..blog_utils import detect_safe_image_type
 from ..db import pool
+from ..integrations import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
+from ..tenancy import tenant_object_key
 from .schema import (
     _ALLOWED_NODE_TYPES,
     _SAFE_FILENAME_RE,
@@ -231,7 +235,7 @@ def _build_pdf_image_flowable(img_url: str, alt_text: str):
     if not m:
         return None
     sec_id, fname = m.group(1), m.group(2)
-    key = f"codification/images/{sec_id}/{fname}"
+    key = tenant_object_key(f"codification/images/{sec_id}/{fname}")
     try:
         data = _storage().get_object(_bucket(), key).read()
         if not data:
@@ -441,7 +445,17 @@ def get_section_pdf(section_id: int, request: Request):
 
     src_url = (row[5] or "").strip()
     if not (row[2] or "").strip() and not child_rows and src_url.lower().startswith(("http://", "https://")):
-        return RedirectResponse(url=src_url, status_code=302)
+        target_host = (urlparse(src_url).hostname or "").strip().lower()
+        app_host = (urlparse(get_app_base_url(request)).hostname or "").strip().lower()
+        allowed_hosts = {
+            h.strip().lower()
+            for h in os.environ.get("CODIFICATION_ALLOWED_PDF_HOSTS", "").split(",")
+            if h.strip()
+        }
+        if app_host:
+            allowed_hosts.add(app_host)
+        if target_host and target_host in allowed_hosts:
+            return RedirectResponse(url=src_url, status_code=302)
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
@@ -550,7 +564,7 @@ def _collect_section_image_keys(section_ids: list[int]) -> list[str]:
     out: list[str] = []
     for sid in section_ids:
         try:
-            for obj in client.list_objects(bucket, prefix=f"codification/images/{sid}/", recursive=True):
+            for obj in client.list_objects(bucket, prefix=tenant_object_key(f"codification/images/{sid}/"), recursive=True):
                 key = getattr(obj, "object_name", "")
                 if key:
                     out.append(key)
@@ -755,7 +769,7 @@ async def upload_section_image(
         raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
     ext, mime = detected
     fname = f"{uuid.uuid4().hex[:12]}.{ext}"
-    key = f"codification/images/{section_id}/{fname}"
+    key = tenant_object_key(f"codification/images/{section_id}/{fname}")
     _storage().put_object(_bucket(), key, io.BytesIO(data), length=len(data), content_type=mime)
     return {
         "url": f"/api/codification/images/{section_id}/{fname}",
@@ -782,7 +796,7 @@ def serve_section_image(section_id: int, filename: str, request: Request):
         user = current_user(request)
         if not user or not has_permission(user, "codification.manage"):
             raise HTTPException(status_code=404, detail="Image not found")
-    key = f"codification/images/{section_id}/{filename}"
+    key = tenant_object_key(f"codification/images/{section_id}/{filename}")
     try:
         data = _storage().get_object(_bucket(), key).read()
     except Exception:

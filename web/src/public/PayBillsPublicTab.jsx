@@ -91,7 +91,11 @@ export default function PayBillsPublicTab({ billType = '' }) {
       const r = await fetch('/api/payments/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item_type: 'bill', item_id: bill.id }),
+        body: JSON.stringify({
+          item_type: 'bill',
+          item_id: bill.id,
+          reference_number: bill.reference_number || '',
+        }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.checkout_url) {
