@@ -63,6 +63,7 @@ class StripeConfigIn(BaseModel):
 class CheckoutIn(BaseModel):
     item_type: Literal["permit", "reservation", "bill", "program_registration"]
     item_id: int
+    reference_number: str = ""
 
 
 class VerifySessionIn(BaseModel):
@@ -277,7 +278,7 @@ def create_checkout_session(
             cancel_url = f"{base}/app?payment=cancelled#my-permits"
         elif body.item_type == "bill":
             row = conn.execute(
-                "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status "
+                "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status, amount_paid "
                 "FROM municipal_bills WHERE id = %s",
                 (body.item_id,),
             ).fetchone()
@@ -294,11 +295,16 @@ def create_checkout_session(
                     if row[2] not in ("utility", "citation")
                     else "Public payment for this bill type is disabled",
                 )
+            if not user:
+                provided_ref = body.reference_number.strip().upper()
+                expected_ref = str(row[1] or "").strip().upper()
+                if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+                    raise HTTPException(status_code=404, detail="Bill or citation not found")
             if row[6] == "paid":
                 raise HTTPException(status_code=400, detail="This bill is already paid")
             if row[6] == "waived":
                 raise HTTPException(status_code=400, detail="This bill has been waived")
-            cents = _parse_cents(row[5])
+            cents = max(0, _parse_cents(row[5]) - _parse_cents(row[7]))
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
             desc = f"{row[2].title()} {row[1]}" + (f" — {row[4]}" if row[4] else "")
@@ -315,6 +321,11 @@ def create_checkout_session(
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Program registration not found")
+            if not user:
+                provided_ref = body.reference_number.strip().upper()
+                expected_ref = str(row[1] or "").strip().upper()
+                if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+                    raise HTTPException(status_code=404, detail="Program registration not found")
             if row[5] == "paid":
                 raise HTTPException(status_code=400, detail="This program registration fee is already paid")
             cents = _parse_cents(row[4])
@@ -333,6 +344,11 @@ def create_checkout_session(
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Reservation not found")
+            if not user:
+                provided_ref = body.reference_number.strip().upper()
+                expected_ref = str(row[1] or "").strip().upper()
+                if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+                    raise HTTPException(status_code=404, detail="Reservation not found")
             if row[5] == "paid":
                 raise HTTPException(status_code=400, detail="This reservation fee is already paid")
             cents = _parse_cents(row[4])

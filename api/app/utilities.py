@@ -1750,6 +1750,7 @@ def export_tax_certification_pdf(
     _: dict = Depends(_require_utilities_staff),
 ):
     from datetime import date
+    from xml.sax.saxutils import escape as _xml_escape
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import getSampleStyleSheet
@@ -1762,8 +1763,8 @@ def export_tax_certification_pdf(
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=36, rightMargin=36, topMargin=40, bottomMargin=40)
     styles = getSampleStyleSheet()
-    util_name = settings.get("utility_name") or "City Municipal Utility"
-    county = settings.get("tax_cert_county_name") or "County Auditor / Treasurer"
+    util_name = _xml_escape(str(settings.get("utility_name") or "City Municipal Utility"))
+    county = _xml_escape(str(settings.get("tax_cert_county_name") or "County Auditor / Treasurer"))
     total_sum = sum(it["total_certified"] for it in items)
 
     story = [

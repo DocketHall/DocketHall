@@ -402,7 +402,11 @@ export default function CalendarPublicTab({ features = {} }) {
                       const r = await fetch('/api/payments/checkout', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ item_type: 'reservation', item_id: lastReservation.id }),
+                        body: JSON.stringify({
+                          item_type: 'reservation',
+                          item_id: lastReservation.id,
+                          reference_number: lastReservation.reservation_number || '',
+                        }),
                       });
                       const data = await r.json().catch(() => ({}));
                       if (!r.ok) throw new Error(data.detail || 'Could not start checkout');
