@@ -18,6 +18,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate, formatTime12h } from '../core/api.js';
+import { safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
@@ -276,7 +277,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <strong>{activeMedia.title} — Meeting Recording</strong>
             <div className="actions">
-              <a className="btn sm" href={activeMedia.media_url} target="_blank" rel="noreferrer">Open in New Tab</a>
+              <a className="btn sm" href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">Open in New Tab</a>
               <button type="button" className="btn sm" onClick={() => setActiveMedia(null)}>Close</button>
             </div>
           </div>
@@ -297,7 +298,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
               </div>
             ) : (
               <p className="muted" style={{ margin: 0 }}>
-                External recording link: <a href={activeMedia.media_url} target="_blank" rel="noreferrer">{activeMedia.media_url}</a>
+                External recording link: <a href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">{activeMedia.media_url}</a>
               </p>
             );
           })()}
