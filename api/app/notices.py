@@ -455,7 +455,8 @@ def download_notice_attachment(notice_id: int):
     finally:
         resp.close()
         resp.release_conn()
-    fname = row[1] or f"notice-{notice_id}.pdf"
+    raw_fname = os.path.basename(row[1] or f"notice-{notice_id}.pdf")
+    fname = re.sub(r"[^A-Za-z0-9._-]+", "_", raw_fname).strip("._") or f"notice-{notice_id}.pdf"
     is_pdf = fname.lower().endswith(".pdf")
     media = "application/pdf" if is_pdf else "application/octet-stream"
     disp = "inline" if is_pdf else "attachment"

@@ -19,13 +19,13 @@ import React from 'react';
 
 function isSafeLinkUrl(raw) {
   const s = String(raw || '').trim();
-  if (!s) return false;
+  if (!s || s.startsWith('//')) return false;
   return /^(https?:\/\/|mailto:|\/|#)/i.test(s);
 }
 
 function isSafeImageUrl(raw) {
   const s = String(raw || '').trim();
-  if (!s) return false;
+  if (!s || s.startsWith('//')) return false;
   return /^(https?:\/\/|\/)/i.test(s);
 }
 
