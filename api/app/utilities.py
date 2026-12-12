@@ -1387,8 +1387,36 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
 @router.post("/mail-webhook")
 async def print_mail_webhook(request: Request):
     """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
+    import hashlib
+    import hmac
+    import json
+    import os
+
+    raw_body = await request.body()
+    with pool.connection() as conn:
+        _, _, _, cfg = _load_print_mail_runtime(conn)
+    secret = (cfg.get("webhook_secret") or "").strip() or os.environ.get("PRINT_MAIL_WEBHOOK_SECRET", "").strip()
+    if not secret:
+        raise HTTPException(status_code=403, detail="Print-and-mail webhook secret is not configured")
+
+    provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
+    lob_sig_hdr = (request.headers.get("Lob-Signature") or "").strip()
+    lob_ts = (request.headers.get("Lob-Signature-Timestamp") or "").strip()
+    verified = bool(provided_secret and hmac.compare_digest(provided_secret, secret))
+    if not verified and lob_sig_hdr:
+        sig_parts = dict(
+            item.split("=", 1) for item in lob_sig_hdr.split(",") if "=" in item
+        )
+        ts = lob_ts or sig_parts.get("t", "").strip()
+        v1 = (sig_parts.get("v1") or lob_sig_hdr).strip()
+        signed_payload = f"{ts}.{raw_body.decode('utf-8', errors='replace')}".encode("utf-8") if ts else raw_body
+        expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+        verified = hmac.compare_digest(v1, expected)
+    if not verified:
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+
     try:
-        payload = await request.json()
+        payload = json.loads(raw_body)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
     if not isinstance(payload, dict):

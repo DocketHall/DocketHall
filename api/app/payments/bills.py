@@ -73,7 +73,27 @@ class BillPatchIn(BaseModel):
     line_items: list[dict] | None = None
 
 
+_PUBLIC_REDACT_META_KEYS = {
+    "customer_name",
+    "mailing_address",
+    "mailing_city",
+    "mailing_state",
+    "mailing_zip",
+    "address_line1",
+    "address_line2",
+    "owner_name",
+    "email",
+    "phone",
+}
+
+
 def _row_to_bill(r, include_private: bool = True) -> dict:
+    raw_meta = r[24] if len(r) > 24 and isinstance(r[24], dict) else {}
+    stmt_meta = (
+        raw_meta
+        if include_private
+        else {k: v for k, v in raw_meta.items() if str(k).lower() not in _PUBLIC_REDACT_META_KEYS}
+    )
     out = {
         "id": r[0],
         "reference_number": r[1],
@@ -91,7 +111,7 @@ def _row_to_bill(r, include_private: bool = True) -> dict:
         "late_fee_applied": bool(r[20]) if len(r) > 20 else False,
         "dispute_status": (r[21] or "") if len(r) > 21 else "",
         "gl_account_code": (r[23] or "") if len(r) > 23 else "",
-        "statement_meta": r[24] if len(r) > 24 and isinstance(r[24], dict) else {},
+        "statement_meta": stmt_meta,
     }
     if include_private:
         out.update({
@@ -785,11 +805,19 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             sql.SQL(
                 "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, updated_at = now() "
                 "WHERE UPPER(reference_number) = %s AND bill_type = 'citation' AND payment_status = 'unpaid' "
+                "  AND COALESCE(dispute_status, '') = '' "
                 "RETURNING {}"
             ).format(sql.SQL(_BILL_COLS)),
             (reason, ref),
         ).fetchone()
         if not row:
+            already = conn.execute(
+                "SELECT 1 FROM municipal_bills "
+                "WHERE UPPER(reference_number) = %s AND bill_type = 'citation' AND COALESCE(dispute_status, '') <> ''",
+                (ref,),
+            ).fetchone()
+            if already:
+                raise HTTPException(status_code=409, detail="Citation has already been contested")
             raise HTTPException(status_code=404, detail="Unpaid citation not found")
     from ..integrations import send_notification_email
     send_notification_email(

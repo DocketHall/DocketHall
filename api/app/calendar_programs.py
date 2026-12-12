@@ -30,6 +30,7 @@ from .audit import record_audit
 from .auth import require_permission
 from .db import pool
 from .integrations import send_direct_email, send_notification_email
+from .registry import require_public_card_enabled
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -338,14 +339,13 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
     return out
 
 
-@router.get("/programs/registrations/public-lookup")
+@router.get("/programs/registrations/public-lookup", dependencies=[Depends(require_public_card_enabled("calendar"))])
 def lookup_public_registration(registration_number: str = Query(..., min_length=3)):
-    """Look up a program registration by registration number."""
+    """Look up a program registration by registration number (PII & staff notes redacted)."""
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT r.id, r.registration_number, r.program_id, r.participant_name, r.participant_age, "
-            "r.guardian_name, r.contact_email, r.contact_phone, r.emergency_contact, r.notes, "
-            "r.status, r.fee_amount, r.payment_status, r.staff_notes, r.created_at, r.updated_at, "
+            "SELECT r.id, r.registration_number, r.program_id, r.status, r.fee_amount, "
+            "r.payment_status, r.created_at, r.updated_at, "
             "p.title, p.schedule_summary, p.start_date "
             "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
             "WHERE UPPER(r.registration_number) = UPPER(%s)",
@@ -353,7 +353,19 @@ def lookup_public_registration(registration_number: str = Query(..., min_length=
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Registration not found")
-    return _row_to_registration(row)
+    return {
+        "id": row[0],
+        "registration_number": row[1],
+        "program_id": row[2],
+        "status": row[3],
+        "fee_amount": row[4] or "$0.00",
+        "payment_status": row[5] or "unpaid",
+        "created_at": row[6].isoformat() if row[6] else None,
+        "updated_at": row[7].isoformat() if row[7] else None,
+        "program_title": row[8] or "",
+        "schedule_summary": row[9] or "",
+        "start_date": row[10].isoformat() if row[10] else None,
+    }
 
 
 @router.get("/programs")
