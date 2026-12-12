@@ -278,7 +278,7 @@ def create_tenant(body: TenantCreateIn):
             ).fetchone()
             if dom_exists:
                 raise HTTPException(status_code=409, detail=f"Domain '{domain}' is already assigned")
-        conn.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+        conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
         conn.execute(
             "INSERT INTO public.platform_tenants (slug, schema_name, display_name, custom_domain, status) "
             "VALUES (%s, %s, %s, %s, 'active')",

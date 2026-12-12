@@ -119,6 +119,21 @@ class SecurityAuditStaticTests(unittest.TestCase):
             self.assertIn("proxy_set_header Host", auth_block)
             self.assertIn('proxy_set_header X-Tenant-Slug     "";', auth_block)
 
+        obs_src = (ROOT / "api" / "app" / "observability.py").read_text(encoding="utf-8")
+        self.assertIn("ssrf_safe_urlopen", obs_src)
+        self.assertNotIn("urllib.request.urlopen(", obs_src)
+
+        sub_src = (ROOT / "api" / "app" / "subscriptions.py").read_text(encoding="utf-8")
+        self.assertIn("ssrf_safe_urlopen", sub_src)
+        self.assertNotIn("_urlreq.urlopen(", sub_src)
+
+        ten_src = (ROOT / "api" / "app" / "tenancy.py").read_text(encoding="utf-8")
+        self.assertNotIn('f"CREATE SCHEMA IF NOT EXISTS {schema}"', ten_src)
+        self.assertIn('sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema))', ten_src)
+
+        dockerfile = (ROOT / "api" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("Acquire::http::Pipeline-Depth=0", dockerfile)
+
     def test_ssrf_safe_redirect_handler_blocks_non_public_targets(self):
         from app.external_search import _SSRFSafeRedirectHandler
 

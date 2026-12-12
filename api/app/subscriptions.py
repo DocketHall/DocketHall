@@ -168,13 +168,15 @@ def notify_topic_subscribers(
                     "subject": subject,
                     "message": f"{subject}: {body[:160]}",
                 }).encode("utf-8")
+                from .external_search import ssrf_safe_urlopen
+
                 req = _urlreq.Request(
                     sms_webhook,
                     data=payload,
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with _urlreq.urlopen(req, timeout=8):
+                with ssrf_safe_urlopen(req, timeout=8, max_redirects=0):
                     pass
             except Exception:
                 logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
@@ -364,7 +366,8 @@ def send_email_bulletin(
             except Exception:
                 logger.warning("Subscriber confirmation email failed for %s", em, exc_info=True)
 
-    threading.Thread(target=_bg, daemon=True).start()
+    ctx = contextvars.copy_context()
+    threading.Thread(target=ctx.run, args=(_bg,), daemon=True).start()
     record_audit(user["username"], "subscription.bulletin_sent", f"Topic={topic}, recipients={len(rows)}, subject={subj}")
     return {"queued": True, "recipient_count": len(rows)}
 
