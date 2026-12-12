@@ -388,19 +388,20 @@ def list_pending_notifications(request: Request):
 
             # 5. Complaints & 311 / Public Works Orders
             if not is_resident and _table_exists(cur, "complaints") and integrations.should_show_gavel_event(routing, "complaints_submitted", uid, can_manage_complaints):
+                can_view_private_complaints = auth.has_permission(user, "complaints.view_private")
                 cur.execute(
                     """
                     SELECT id, complaint_number, subject_property_address, conduct_description,
-                           complainant_name, created_at
+                           complainant_name, is_anonymous, created_at
                     FROM complaints
                     WHERE status = 'submitted'
                     ORDER BY id DESC
                     LIMIT 20
                     """
                 )
-                for cid, cnum, addr, desc, cname, created_at in cur.fetchall():
+                for cid, cnum, addr, desc, cname, is_anon, created_at in cur.fetchall():
                     title = f"{cnum} · {addr}" if (addr or "").strip() else cnum
-                    who = (cname or "").strip() or "resident"
+                    who = ((cname or "").strip() or "a resident") if (can_view_private_complaints and not is_anon) else "a resident"
                     items.append({
                         "key": f"complaint-{cid}",
                         "category": "complaints",

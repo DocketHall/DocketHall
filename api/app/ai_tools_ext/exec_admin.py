@@ -278,7 +278,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
 
     if name == "update_user_role":
         from ..audit import record_audit
-        from ..demo import is_demo_mode
+        from ..auth import is_demo_mode
         if is_demo_mode():
             return {"ok": False, "error": "User role changes are disabled in demo mode"}, None
         uname = str(args["username"]).strip()
