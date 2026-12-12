@@ -284,8 +284,14 @@ def create_checkout_session(
             if not user and (
                 (row[2] == "utility" and not is_public_card_enabled("utilities"))
                 or (row[2] == "citation" and not is_public_card_enabled("citations"))
+                or row[2] not in ("utility", "citation")
             ):
-                raise HTTPException(status_code=404, detail="Public payment for this bill type is disabled")
+                raise HTTPException(
+                    status_code=401 if row[2] not in ("utility", "citation") else 404,
+                    detail="Authentication required to pay this bill"
+                    if row[2] not in ("utility", "citation")
+                    else "Public payment for this bill type is disabled",
+                )
             if row[6] == "paid":
                 raise HTTPException(status_code=400, detail="This bill is already paid")
             if row[6] == "waived":
@@ -297,6 +303,8 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
             cancel_url = f"{base}/?payment=cancelled#pay"
         elif body.item_type == "program_registration":
+            if not user and not is_public_card_enabled("calendar"):
+                raise HTTPException(status_code=404, detail="Public payment for program registrations is disabled")
             row = conn.execute(
                 "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status "
                 "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
@@ -314,6 +322,8 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
             cancel_url = f"{base}/?payment=cancelled#calendar"
         else:
+            if not user and not is_public_card_enabled("calendar"):
+                raise HTTPException(status_code=404, detail="Public payment for facility reservations is disabled")
             row = conn.execute(
                 "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status "
                 "FROM facility_reservations WHERE id = %s",

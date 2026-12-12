@@ -23,7 +23,7 @@ import os
 import secrets
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -219,12 +219,12 @@ async def upload_complaint_document(
 
 
 @router.get("/documents/{doc_id}/download")
-def download_complaint_document(doc_id: int, request: Request):
+def download_complaint_document(doc_id: int, request: Request, complaint_number: str = Query("")):
     user = current_user(request)
     with pool.connection() as conn:
         row = conn.execute(
             """
-            SELECT d.object_key, d.filename, d.content_type, d.is_confidential, c.complainant_user_id
+            SELECT d.object_key, d.filename, d.content_type, d.is_confidential, c.complainant_user_id, c.complaint_number
             FROM complaint_documents d
             JOIN complaints c ON c.id = d.complaint_id
             WHERE d.id = %s
@@ -234,13 +234,15 @@ def download_complaint_document(doc_id: int, request: Request):
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    object_key, filename, ctype, is_conf, owner_uid = row
+    object_key, filename, ctype, is_conf, owner_uid, c_number = row
     is_staff = bool(user and (has_permission(user, "complaints.manage") or has_permission(user, "complaints.view_private")))
     is_owner = bool(user and owner_uid and user["id"] == owner_uid)
     if not (is_staff or is_owner):
         from ..registry import is_public_card_enabled
         if not is_public_card_enabled("complaints"):
             raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
+        if not complaint_number.strip() or complaint_number.strip().upper() != (c_number or "").upper():
+            raise HTTPException(status_code=403, detail="Complaint number or authorization required")
     if is_conf:
         can_view_private = bool(user and has_permission(user, "complaints.view_private"))
         if not (can_view_private or is_owner):

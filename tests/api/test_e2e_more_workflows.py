@@ -136,9 +136,16 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
     assert prev2.json()["mailable_count"] == 0
     assert prev2.json()["skipped_already_mailed"] == 1
 
-    # 6. Webhook delivery update -> delivered
+    # 6. Webhook delivery update -> delivered (requires configured webhook secret)
+    monkeypatch.setenv("PRINT_MAIL_WEBHOOK_SECRET", "test-mail-webhook-secret")
+    wh_unauth = anon_client.post(
+        "/api/utilities/mail-webhook",
+        json={"event_type": {"id": "letter.delivered"}, "body": {"id": "ltr_test_999"}},
+    )
+    assert wh_unauth.status_code == 401
     wh = anon_client.post(
         "/api/utilities/mail-webhook",
+        headers={"X-Webhook-Secret": "test-mail-webhook-secret"},
         json={"event_type": {"id": "letter.delivered"}, "body": {"id": "ltr_test_999"}},
     )
     assert wh.status_code == 200, wh.text

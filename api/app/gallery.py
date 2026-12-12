@@ -22,13 +22,13 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from .agendas import _bucket, _storage
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth import current_user, has_permission, require_not_demo_mode, require_permission
 from .blog_utils import detect_safe_image_type
 from .db import pool
 from .registry import require_public_card_enabled
@@ -266,14 +266,26 @@ def get_public_album(album_ref: str):
 
 
 @router.get("/public/photos/{photo_id}/image")
-def get_photo_image(photo_id: int):
+def get_photo_image(photo_id: int, request: Request):
+    user = current_user(request)
+    is_mgr = bool(user and has_permission(user, "gallery.manage"))
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT p.object_key, p.content_type, p.filename "
-            "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
-            "WHERE p.id = %s",
-            (photo_id,),
-        ).fetchone()
+        if is_mgr:
+            row = conn.execute(
+                "SELECT p.object_key, p.content_type, p.filename "
+                "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
+                "WHERE p.id = %s",
+                (photo_id,),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT p.object_key, p.content_type, p.filename "
+                "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
+                "WHERE p.id = %s AND a.is_public = TRUE AND p.is_published = TRUE "
+                "  AND (p.publish_at IS NULL OR p.publish_at <= now()) "
+                "  AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)",
+                (photo_id,),
+            ).fetchone()
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Photo not found")
     obj = get_object_or_404(_bucket(), row[0], detail="Photo file not found in storage")
