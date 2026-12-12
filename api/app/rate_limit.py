@@ -3,6 +3,8 @@
 
 """In-memory sliding-window rate limiting and login brute-force protection."""
 
+from __future__ import annotations
+
 from collections import defaultdict, deque
 import ipaddress
 import os
@@ -65,8 +67,12 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/payments/checkout", 20, 60),
     ("POST", "/api/payments/verify-session", 30, 60),
     ("GET", "/api/payments/public/bill", 60, 60),
+    ("GET", "/api/payments/bills/public-lookup", 60, 60),
+    ("POST", "/api/payments/public/bills/contest", 20, 60),
     ("POST", "/api/complaints/public", 30, 60),
+    ("POST", "/api/complaints/work-orders/public", 30, 60),
     ("POST", "/api/records/requests/public", 30, 60),
+    ("GET", "/api/records/requests/public-lookup", 60, 60),
     ("POST", "/api/calendar/reservations/public", 30, 60),
     ("POST", "/api/subscriptions/subscribe", 20, 60),
     ("POST", "/api/ai/public/command", 20, 300),
@@ -92,6 +98,12 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/forms/public/submit", 30, 60
         if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
             return "/api/agendas/public/speakers", 20, 60
+        if path.startswith("/api/agendas/public/") and path.endswith("/comments"):
+            return "/api/agendas/public/comments", 20, 60
+        if path.startswith("/api/blog/public/posts/") and path.endswith("/comments"):
+            return "/api/blog/public/posts/comments", 20, 60
+        if path.startswith("/api/notices/public/") and path.endswith("/respond"):
+            return "/api/notices/public/respond", 20, 60
         if path.startswith("/api/calendar/programs/") and path.endswith("/register"):
             return "/api/calendar/programs/register", 20, 60
         if path.startswith("/api/gallery/public/photos/") and path.endswith("/like"):
