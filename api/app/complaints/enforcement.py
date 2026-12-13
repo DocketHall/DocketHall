@@ -36,7 +36,7 @@ from ..integrations import send_notification_email
 
 
 from .schema import *
-from .schema import _SAFE_FILENAME_RE, _SAFE_INLINE_TYPES, _load_complaint_settings
+from .schema import _SAFE_FILENAME_RE, _load_complaint_settings
 from .helpers import *
 from .helpers import _SELECT_COLS, _complaint_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _serialize_private, _serialize_public
 
@@ -248,7 +248,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         if not (can_view_private or is_owner):
             raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
-    from ..storage import get_object_or_404
+    from ..storage import get_object_or_404, safe_inline_media_type
     obj = get_object_or_404(_bucket(), object_key, detail="Document file not found in storage")
     try:
         data = obj.read()
@@ -256,15 +256,14 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         obj.close()
         obj.release_conn()
     safe_fn = _SAFE_FILENAME_RE.sub("_", filename or "attachment").strip("._") or "attachment"
-    raw_ctype = (ctype or "application/octet-stream").split(";")[0].strip().lower()
-    safe_inline = raw_ctype in _SAFE_INLINE_TYPES
-    disp = "inline" if safe_inline else "attachment"
+    media_type, disp = safe_inline_media_type(data, ctype)
     return Response(
         content=data,
-        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
         },
     )
 

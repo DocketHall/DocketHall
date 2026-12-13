@@ -29,7 +29,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from .auth import has_permission, is_managed_hosting, require_admin, require_infra_admin, require_permission
+from .auth import (
+    has_permission,
+    is_managed_hosting,
+    require_admin,
+    require_infra_admin,
+    require_not_demo_mode,
+    require_permission,
+)
 from .db import pool
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
@@ -204,6 +211,7 @@ def get_google_cloud_config(_: dict = Depends(require_admin)):
 
 @router.put("/google-cloud")
 def update_google_cloud_config(body: GoogleCloudConfigIn, admin: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Modifying Google Cloud configuration")
     with pool.connection() as conn:
         existing = conn.execute(
             "SELECT enabled, api_key, project_id, validated_at, last_status "
@@ -315,6 +323,7 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
 
 @router.delete("/google-cloud")
 def delete_google_cloud_config(_: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Removing Google Cloud configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'google_cloud'")
         return _load_google_cloud_state(conn)
@@ -370,16 +379,36 @@ def _validate_smtp_host(raw_host: str, *, resolve_dns: bool = True) -> str:
     allow_private = os.environ.get("ALLOW_PRIVATE_SMTP_HOST", "").strip().lower() in ("1", "true", "yes")
     if allow_private:
         import ipaddress
-        low = host.lower()
-        if low in ("localhost", "localhost.localdomain", "metadata.google.internal"):
+        import socket
+
+        low = host.lower().strip("[]")
+        if low in ("localhost", "localhost.localdomain", "metadata.google.internal") or low.endswith(".localhost"):
             raise ValueError("SMTP host cannot target localhost or metadata hosts")
-        try:
-            ip = ipaddress.ip_address(low)
+
+        def _check_private_allowed_ip(addr_str: str) -> None:
+            ip = ipaddress.ip_address(addr_str)
+            if getattr(ip, "ipv4_mapped", None) is not None:
+                ip = ip.ipv4_mapped
             if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
                 raise ValueError("SMTP host cannot target loopback or link-local IPs")
+
+        try:
+            _check_private_allowed_ip(low)
+            return host
         except ValueError as exc:
             if "cannot target" in str(exc):
                 raise
+        if resolve_dns:
+            try:
+                infos = socket.getaddrinfo(low, None, type=socket.SOCK_STREAM)
+            except OSError as exc:
+                raise ValueError("SMTP host could not be resolved") from exc
+            if not infos:
+                raise ValueError("SMTP host could not be resolved")
+            for info in infos:
+                sockaddr = info[4]
+                if sockaddr:
+                    _check_private_allowed_ip(sockaddr[0])
         return host
     from .external_search import validate_public_url
     validate_public_url(f"https://{host}", resolve_dns=resolve_dns)
@@ -655,6 +684,7 @@ def get_email_config(_: dict = Depends(require_admin)):
 
 @router.put("/email")
 def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Modifying outgoing email configuration")
     with pool.connection() as conn:
         existing = conn.execute(
             "SELECT enabled, api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
@@ -705,6 +735,7 @@ def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_infra
 
 @router.post("/email/test")
 def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Testing outgoing email configuration")
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
@@ -756,6 +787,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
 
 @router.delete("/email")
 def delete_email_config(_: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Removing outgoing email configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
         return _load_email_state(conn)
@@ -828,6 +860,7 @@ def get_print_mail_config(_: dict = Depends(require_admin)):
 
 @router.put("/print-mail")
 def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Modifying Print & Mail configuration")
     with pool.connection() as conn:
         existing = conn.execute(
             "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
@@ -889,6 +922,7 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
 
 @router.delete("/print-mail")
 def delete_print_mail_config(_: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Removing Print & Mail configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
         return _load_print_mail_state(conn)

@@ -543,20 +543,37 @@ def export_archive(user: dict = Depends(require_admin)):
         tmp_path,
         media_type="application/zip",
         filename=f"civicdesk_backup_{stamp}.zip",
+        headers={"Cache-Control": "private, no-store"},
         background=BackgroundTask(os.unlink, tmp_path),
     )
 
 
 MAX_IMPORT_UPLOAD_BYTES = 512 * 1024 * 1024  # 512 MiB upload cap
 MAX_IMPORT_DECOMPRESSED_BYTES = 1024 * 1024 * 1024  # 1 GiB zip-bomb guard
+MAX_IMPORT_MANIFEST_BYTES = 16 * 1024 * 1024  # 16 MiB manifest.json cap
+MAX_IMPORT_TABLE_JSON_BYTES = 128 * 1024 * 1024  # 128 MiB per table JSON cap
 
 
-def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str) -> str:
+def _read_zip_member_bounded(zf: zipfile.ZipFile, arc_path: str, max_bytes: int) -> bytes:
+    buf = bytearray()
+    with zf.open(arc_path, "r") as mf:
+        while chunk := mf.read(64 * 1024):
+            buf.extend(chunk)
+            if len(buf) > max_bytes:
+                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum uncompressed size")
+    return bytes(buf)
+
+
+def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str, max_bytes: int = MAX_IMPORT_DECOMPRESSED_BYTES) -> tuple[str, int]:
     h = hashlib.sha256()
+    read_total = 0
     with zf.open(arc_path, "r") as mf:
         while chunk := mf.read(1024 * 1024):
+            read_total += len(chunk)
+            if read_total > max_bytes:
+                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum uncompressed size")
             h.update(chunk)
-    return h.hexdigest()
+    return h.hexdigest(), read_total
 
 
 @router.post("/import")
@@ -588,7 +605,9 @@ async def import_archive(
             names = set(zf.namelist())
             if "manifest.json" not in names:
                 raise HTTPException(status_code=400, detail="Archive is missing manifest.json")
-            manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+            manifest_bytes = _read_zip_member_bounded(zf, "manifest.json", MAX_IMPORT_MANIFEST_BYTES)
+            actual_decompressed = len(manifest_bytes)
+            manifest = json.loads(manifest_bytes.decode("utf-8"))
             if manifest.get("format") != BACKUP_FORMAT:
                 raise HTTPException(status_code=400, detail="Unsupported backup archive format")
 
@@ -597,7 +616,9 @@ async def import_archive(
             for arc_path, expected_sha in (manifest.get("file_checksums") or {}).items():
                 if arc_path not in names:
                     raise HTTPException(status_code=400, detail=f"Archive missing file: {arc_path}")
-                actual_sha = _sha256_zip_member(zf, arc_path)
+                remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
+                actual_sha, member_bytes = _sha256_zip_member(zf, arc_path, max_bytes=remaining_budget)
+                actual_decompressed += member_bytes
                 if actual_sha != expected_sha:
                     raise HTTPException(status_code=400, detail=f"Checksum mismatch for {arc_path}")
                 if arc_path.startswith("files/"):
@@ -623,7 +644,10 @@ async def import_archive(
                     if tname in core_names:
                         raise HTTPException(status_code=400, detail=f"Archive missing {path}")
                     continue
-                table_rows[tname] = json.loads(zf.read(path).decode("utf-8"))
+                remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
+                tbl_bytes = _read_zip_member_bounded(zf, path, min(MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget))
+                actual_decompressed += len(tbl_bytes)
+                table_rows[tname] = json.loads(tbl_bytes.decode("utf-8"))
 
             # Restore Postgres tables and upload binary files inside the same DB transaction
             storage_client = _storage()

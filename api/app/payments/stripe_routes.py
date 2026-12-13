@@ -78,6 +78,7 @@ def get_stripe_config(_: dict = Depends(require_admin)):
 
 @router.put("/admin/stripe")
 def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin)):
+    require_not_demo_mode("Modifying Stripe configuration")
     with pool.connection() as conn:
         existing = conn.execute(
             "SELECT enabled, api_key, project_id, config, validated_at, last_status "
@@ -388,7 +389,7 @@ def verify_checkout_session(body: VerifySessionIn):
     secrets = _get_active_stripe_secrets()
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not enabled")
-    secret_key = secrets[0]
+    secret_key, _, expected_currency = secrets
     sid = body.session_id.strip()
     if not sid or not re.fullmatch(r"cs_(test|live)_[A-Za-z0-9_]+", sid):
         raise HTTPException(status_code=400, detail="Invalid Stripe session_id")
@@ -402,6 +403,9 @@ def verify_checkout_session(body: VerifySessionIn):
     item_type = meta.get("item_type")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
     if paid and item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
+        sess_currency = (session.get("currency") or "").strip().lower()
+        if sess_currency and expected_currency and sess_currency != expected_currency.strip().lower():
+            raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
         with pool.connection() as conn:
             if session.get("amount_total") is not None:
                 _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)

@@ -26,7 +26,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from .audit import record_audit
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .db import pool
 from .integrations import _send_smtp_mail, get_app_base_url
 from .registry import get_enabled_module_ids
@@ -331,6 +331,7 @@ def send_email_bulletin(
     request: Request,
     user: dict = Depends(require_permission("settings.manage", "notices.manage", "agendas.manage", "blog.manage")),
 ):
+    require_not_demo_mode("Sending email bulletins")
     subj = body.subject.strip()
     msg_body = body.body.strip()
     if not subj or not msg_body:

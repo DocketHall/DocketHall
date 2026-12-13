@@ -248,6 +248,11 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         ):
             response.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=60"
             response.headers["Vary"] = "Host, Cookie"
+        elif request.cookies.get(auth.SESSION_COOKIE):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["Vary"] = "Host, Cookie"
+    elif "cache-control" not in response.headers and request.cookies.get(auth.SESSION_COOKIE):
+        response.headers["Cache-Control"] = "private, no-store"
     if response.status_code >= 500:
         observability.send_error_alert(f"HTTP_{response.status_code}", "Server error response", request.url.path, req_id)
     logger.info(

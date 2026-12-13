@@ -32,7 +32,7 @@ from ..audit import record_audit
 from ..auth import has_permission, require_permission
 from ..db import pool
 from ..integrations import send_notification_email
-from ..storage import get_object_or_404
+from ..storage import get_object_or_404, safe_inline_media_type
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
@@ -828,7 +828,7 @@ async def _store_contractor_coi_doc(
     supersede_existing: bool,
     user: dict,
 ) -> dict:
-    data = await file.read()
+    data = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if not data:
         raise HTTPException(status_code=400, detail="Empty file")
     if len(data) > MAX_PERMIT_DOC_BYTES:
@@ -917,15 +917,14 @@ def download_contractor_document(
         obj.close()
         obj.release_conn()
     safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
-    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
-    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
-    disp = "inline" if safe_inline else "attachment"
+    media_type, disp = safe_inline_media_type(content, row[1])
     return Response(
         content=content,
-        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
         },
     )
 
@@ -1000,15 +999,14 @@ def download_contractor_coi(
         obj.close()
         obj.release_conn()
     safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
-    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
-    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
-    disp = "inline" if safe_inline else "attachment"
+    media_type, disp = safe_inline_media_type(content, row[1])
     return Response(
         content=content,
-        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
         },
     )
 
