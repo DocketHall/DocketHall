@@ -643,12 +643,14 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
 
         from .integrations import get_app_base_url, send_direct_email
         from .rate_limit import rate_limiter
+        from .tenancy import get_current_tenant_slug
 
         base_url = get_app_base_url(request, require_configured=True)
         if not base_url:
             return generic
+        tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
         for uid, uname, uemail in rows:
-            allowed_acct, _, _ = rate_limiter.check("password_reset_account", str(uid), 3, 3600)
+            allowed_acct, _, _ = rate_limiter.check("password_reset_account", f"{tenant_slug}:{uid}", 3, 3600)
             if not allowed_acct:
                 continue
             raw_token = secrets.token_urlsafe(32)

@@ -306,22 +306,30 @@ def _parse_optional_date(val: str | None) -> date | None:
 
 
 def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
-    rows = conn.execute(
-        "SELECT responses FROM city_form_submissions WHERE form_id = %s",
-        (form_id,),
-    ).fetchall()
-    total = len(rows)
+    total = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM city_form_submissions WHERE form_id = %s",
+            (form_id,),
+        ).fetchone()[0]
+        or 0
+    )
     tallies: dict[str, dict[str, int]] = {}
     for f in fields:
         if f.get("type") in ("radio", "select") and isinstance(f.get("options"), list):
             tallies[f["key"]] = {opt: 0 for opt in f["options"]}
-    for (resp,) in rows:
-        if not isinstance(resp, dict):
-            continue
-        for k, counts in tallies.items():
-            ans = str(resp.get(k) or "").strip()
-            if ans in counts:
-                counts[ans] += 1
+    if total > 0 and tallies:
+        keys = list(tallies.keys())
+        agg_rows = conn.execute(
+            "SELECT kv.key, BTRIM(COALESCE(kv.value, '')), COUNT(*) "
+            "FROM city_form_submissions s, LATERAL jsonb_each_text(s.responses) AS kv(key, value) "
+            "WHERE s.form_id = %s AND jsonb_typeof(s.responses) = 'object' AND kv.key = ANY(%s) "
+            "GROUP BY kv.key, BTRIM(COALESCE(kv.value, ''))",
+            (form_id, keys),
+        ).fetchall()
+        for k, ans, cnt in agg_rows:
+            counts = tallies.get(k)
+            if counts is not None and ans in counts:
+                counts[ans] = int(cnt)
     return {"total_votes": total, "tallies": tallies}
 
 

@@ -108,6 +108,8 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
     if m == "GET":
         if path.startswith("/api/payments/public/bills/") and path.endswith("/receipt.pdf"):
             return "/api/payments/public/bills/receipt.pdf", 30, 60
+        if path.startswith("/api/complaints/documents/") and path.endswith("/download"):
+            return "/api/complaints/documents/download", 30, 60
     if m == "POST":
         if path.startswith("/api/forms/public/") and path.endswith("/submit"):
             return "/api/forms/public/submit", 30, 60
@@ -123,6 +125,10 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/calendar/programs/register", 20, 60
         if path.startswith("/api/gallery/public/photos/") and path.endswith("/like"):
             return "/api/gallery/public/photos/like", 60, 60
+        if path.startswith("/api/complaints/") and path.endswith("/documents"):
+            return "/api/complaints/documents", 15, 60
+        if path == "/api/permits/contractors/mine/coi":
+            return "/api/permits/contractors/mine/coi", 5, 600
     return None
 
 
