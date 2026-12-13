@@ -61,7 +61,7 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
             if isinstance(n, ast.FunctionDef) and n.name == "request_password_reset"
         )
         fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn('rate_limiter.check("password_reset_account", str(uid), 3, 3600)', fn_src)
+        self.assertIn('rate_limiter.check("password_reset_account", f"{tenant_slug}:{uid}", 3, 3600)', fn_src)
         self.assertLess(
             fn_src.index("password_reset_account"),
             fn_src.index("DELETE FROM password_reset_tokens"),

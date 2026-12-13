@@ -472,6 +472,12 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
             object_keys.extend(
                 pi["object_key"] for pi in table_data.get("photo_items", []) if pi.get("object_key")
             )
+            object_keys.extend(
+                cl["coi_object_key"] for cl in table_data.get("contractor_licenses", []) if cl.get("coi_object_key")
+            )
+            object_keys.extend(
+                cd["object_key"] for cd in table_data.get("contractor_documents", []) if cd.get("object_key")
+            )
             for pref in table_data.get("agenda_preferences", []):
                 if pref.get("city_logo_key"):
                     object_keys.append(pref["city_logo_key"])
@@ -705,7 +711,7 @@ async def import_archive(
                         "applicant_user_id", "complainant_user_id", "author_user_id",
                     }
                     object_key_cols = {
-                        "object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
+                        "object_key", "coi_object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
                         "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key",
                     }
                     for row in rows:

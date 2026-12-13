@@ -63,6 +63,20 @@ class S3ObjectResponse:
         pass
 
 
+def _validate_safe_object_path(raw: str, *, allow_empty: bool = False) -> str:
+    s = raw or ""
+    if any(ord(c) < 32 for c in s) or "\\" in s:
+        raise ValueError(f"Unsafe storage path: {raw!r}")
+    clean = s.lstrip("/")
+    if not clean:
+        if allow_empty:
+            return ""
+        raise ValueError("object_name is required")
+    if any(part == ".." for part in clean.split("/")):
+        raise ValueError(f"Unsafe storage path: {raw!r}")
+    return clean
+
+
 class LocalStorageClient:
     """Drop-in local filesystem replacement for S3 when external object storage is disabled."""
 
@@ -72,12 +86,22 @@ class LocalStorageClient:
 
     def _resolve(self, bucket: str, object_name: str) -> str:
         clean_bucket = (bucket or "records").strip().strip("/")
-        clean_key = (object_name or "").lstrip("/")
-        if not clean_bucket or not clean_key:
-            raise ValueError("Bucket and object_name are required")
-        target = os.path.realpath(os.path.join(self.base_dir, clean_bucket, clean_key))
-        root_prefix = self.base_dir.rstrip(os.sep) + os.sep
-        if not target.startswith(root_prefix):
+        if (
+            not clean_bucket
+            or "/" in clean_bucket
+            or "\\" in clean_bucket
+            or clean_bucket in (".", "..")
+            or any(ord(c) < 32 for c in clean_bucket)
+        ):
+            raise ValueError(f"Unsafe storage bucket: {bucket!r}")
+        clean_key = _validate_safe_object_path(object_name)
+        bucket_root = os.path.realpath(os.path.join(self.base_dir, clean_bucket))
+        base_prefix = self.base_dir.rstrip(os.sep) + os.sep
+        if not bucket_root.startswith(base_prefix):
+            raise ValueError(f"Unsafe storage bucket: {bucket!r}")
+        target = os.path.realpath(os.path.join(bucket_root, clean_key))
+        bucket_prefix = bucket_root.rstrip(os.sep) + os.sep
+        if not target.startswith(bucket_prefix):
             raise ValueError(f"Unsafe storage path: {object_name!r}")
         return target
 
@@ -266,11 +290,9 @@ class TenantStorage:
 
     @staticmethod
     def _scope_key(object_name: str) -> str:
+        clean = _validate_safe_object_path(object_name)
         from .tenancy import get_current_tenant_slug, tenant_object_key
 
-        clean = (object_name or "").lstrip("/")
-        if not clean:
-            raise ValueError("object_name is required")
         slug = get_current_tenant_slug()
         if clean.startswith("tenants/"):
             parts = clean.split("/", 2)
@@ -283,9 +305,8 @@ class TenantStorage:
 
     @staticmethod
     def _scope_prefix(prefix: str) -> str:
+        clean = _validate_safe_object_path(prefix, allow_empty=True)
         from .tenancy import get_current_tenant_slug
-
-        clean = (prefix or "").lstrip("/")
         slug = get_current_tenant_slug()
         if slug == "default":
             if clean.startswith("tenants/"):
@@ -386,7 +407,7 @@ def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File
 
     try:
         return get_storage_client().get_object(bucket_name, object_name)
-    except PermissionError as exc:
+    except (PermissionError, ValueError) as exc:
         raise HTTPException(status_code=404, detail=detail) from exc
     except Exception as exc:
         resp = getattr(exc, "response", None)
