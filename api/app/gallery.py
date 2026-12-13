@@ -421,7 +421,7 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
 @router.get("/photos")
 def list_photos(
     album_id: int | None = Query(None),
-    q: str = Query(""),
+    q: str = Query("", max_length=120),
     _: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage", "notices.manage")),
 ):
     """List gallery photos for management and for picking images inside Blog Posts / City Pages."""

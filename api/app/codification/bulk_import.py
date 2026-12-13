@@ -24,7 +24,7 @@ import uuid
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..auth import require_not_demo_mode, require_permission
@@ -395,10 +395,12 @@ async def extract_section_pdf_text(
         if obj_key:
             obj = _storage().get_object(_bucket(), obj_key)
             try:
-                pdf_bytes = obj.read()
+                pdf_bytes = obj.read(MAX_CODE_PDF_BYTES + 1)
             finally:
                 obj.close()
                 obj.release_conn()
+            if len(pdf_bytes) > MAX_CODE_PDF_BYTES:
+                raise ValueError("Stored PDF exceeds size limit")
         elif src_url.startswith(("https://", "http://")):
             pdf_bytes = _fetch_public_pdf_bytes(src_url)
         else:
@@ -666,13 +668,16 @@ async def import_code_pdfs(
         )
 
     if commit and override_tree_json:
+        if len(override_tree_json) > 2 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="override_tree_json exceeds maximum size")
         try:
             custom_chapters = json.loads(override_tree_json)
             if not isinstance(custom_chapters, list):
                 raise ValueError("override_tree_json must be a JSON array")
             merged_chapters = [ch for ch in custom_chapters if isinstance(ch, dict) and isinstance(ch.get("sections"), list)]
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid override_tree_json: {exc}")
+        except Exception:
+            logger.warning("Invalid override_tree_json payload during bulk PDF import", exc_info=True)
+            raise HTTPException(status_code=400, detail="Invalid override_tree_json")
 
     if not commit:
         return _build_preview_payload(merged_chapters, files_processed, ocr_files, ocr_pages_total, warnings)
@@ -701,7 +706,7 @@ async def import_code_pdfs(
 
 
 class ImportTreeIn(BaseModel):
-    chapters: list[dict]
+    chapters: list[dict] = Field(..., max_length=200)
     target_chapter_id: int | None = None
     overwrite_existing: bool = True
     publish_immediately: bool = True
@@ -712,6 +717,7 @@ def import_code_tree(
     body: ImportTreeIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    require_not_demo_mode("Importing code tree")
     if not body.chapters:
         raise HTTPException(status_code=400, detail="No chapters supplied for import")
     target_chap_info = _resolve_target_chapter(body.target_chapter_id)

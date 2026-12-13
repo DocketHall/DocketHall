@@ -231,8 +231,8 @@ def my_complaints(user: dict = Depends(require_permission("complaints.submit", "
 
 @router.get("")
 def list_complaints_staff(
-    q: str = Query(""),
-    status: str = Query(""),
+    q: str = Query("", max_length=120),
+    status: str = Query("", max_length=32),
     user: dict = Depends(require_permission("complaints.manage")),
 ):
     """Staff complaint queue; confidential complainant fields require complaints.view_private."""

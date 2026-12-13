@@ -16,9 +16,9 @@ import urllib.request
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import (
@@ -39,6 +39,7 @@ router = APIRouter(tags=["sso"])
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _TENANT_DOMAIN_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$")
 _CONSUMERS_TENANT_ID = "9188040d-6c67-4c5b-b112-36a304b66dad"
+_MAX_OIDC_RESP_BYTES = 1024 * 1024
 
 
 def _validate_o365_tenant_id(tid: str) -> str:
@@ -105,10 +106,10 @@ def _is_o365_ready(cfg: dict) -> bool:
 
 class O365ConfigIn(BaseModel):
     enabled: bool = False
-    tenant_id: str = ""
-    client_id: str = ""
-    client_secret: str = ""
-    allowed_domains: str = ""
+    tenant_id: str = Field("", max_length=128)
+    client_id: str = Field("", max_length=128)
+    client_secret: str = Field("", max_length=512)
+    allowed_domains: str = Field("", max_length=1000)
     auto_provision: bool = False
     default_role: Literal["read_only", "non_admin_staff", "admin_staff", "council_member", "applicant"] = "non_admin_staff"
 
@@ -199,7 +200,10 @@ def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code
     }).encode("utf-8")
     req = urllib.request.Request(token_url, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
     with urllib.request.urlopen(req, timeout=10) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
+        if len(raw) > _MAX_OIDC_RESP_BYTES:
+            raise ValueError("OIDC token response too large")
+        return json.loads(raw.decode("utf-8"))
 
 
 def _fetch_o365_jwks(tenant_id: str) -> dict:
@@ -208,7 +212,10 @@ def _fetch_o365_jwks(tenant_id: str) -> dict:
         raise ValueError("Missing tenant_id")
     jwks_url = f"https://login.microsoftonline.com/{tid}/discovery/v2.0/keys"
     with urllib.request.urlopen(jwks_url, timeout=10) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
+        if len(raw) > _MAX_OIDC_RESP_BYTES:
+            raise ValueError("OIDC JWKS response too large")
+        return json.loads(raw.decode("utf-8"))
 
 
 def _resolve_o365_tenant_guid(tenant_id: str) -> str:
@@ -220,7 +227,10 @@ def _resolve_o365_tenant_guid(tenant_id: str) -> str:
         return tid.lower()
     disc_url = f"https://login.microsoftonline.com/{tid}/v2.0/.well-known/openid-configuration"
     with urllib.request.urlopen(disc_url, timeout=10) as resp:
-        doc = json.loads(resp.read().decode("utf-8"))
+        raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
+        if len(raw) > _MAX_OIDC_RESP_BYTES:
+            raise ValueError("OIDC discovery response too large")
+        doc = json.loads(raw.decode("utf-8"))
     issuer = str(doc.get("issuer") or "").strip()
     m = re.match(r"^https://login\.microsoftonline\.com/([0-9a-fA-F-]{36})/v2\.0/?$", issuer)
     if not m or not _UUID_RE.match(m.group(1)):
@@ -296,7 +306,7 @@ def _sanitize_next_url(raw: str | None) -> str:
 
 
 @router.get("/api/auth/o365/login")
-def o365_login_start(request: Request, next: str = "/app"):
+def o365_login_start(request: Request, next: str = Query("/app", max_length=512)):
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
     if not _is_o365_ready(cfg):
@@ -355,9 +365,9 @@ def o365_login_start(request: Request, next: str = "/app"):
 @router.get("/api/auth/o365/callback")
 def o365_login_callback(
     request: Request,
-    code: str = "",
-    state: str = "",
-    error: str = "",
+    code: str = Query("", max_length=4096),
+    state: str = Query("", max_length=256),
+    error: str = Query("", max_length=128),
 ):
     if error:
         from urllib.parse import quote

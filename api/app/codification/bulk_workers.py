@@ -21,7 +21,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..auth import require_not_demo_mode, require_permission
@@ -32,6 +32,7 @@ from ..codification_parser import (
     split_section_body_into_children,
 )
 from ..db import pool
+from .schema import MAX_CODE_PDF_BYTES
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -53,10 +54,12 @@ def _reextract_single_section(
     if obj_key:
         obj = _storage().get_object(_bucket(), obj_key)
         try:
-            raw_bytes = obj.read()
+            raw_bytes = obj.read(MAX_CODE_PDF_BYTES + 1)
         finally:
             obj.close()
             obj.release_conn()
+        if len(raw_bytes) > MAX_CODE_PDF_BYTES:
+            raise ValueError("Stored PDF exceeds size limit")
         fname = obj_key.rsplit("/", 1)[-1]
     elif src.startswith(("http://", "https://")):
         require_not_demo_mode("External PDF fetching")
@@ -257,7 +260,7 @@ async def bulk_import_linked_pdfs(
 
 
 class BulkSectionActionIn(BaseModel):
-    section_ids: list[int]
+    section_ids: list[int] = Field(..., max_length=500)
     action: str
     include_descendants: bool = True
     target_chapter_id: int | None = None
@@ -437,6 +440,8 @@ async def bulk_section_action(
     action = (body.action or "").strip().lower()
     if action not in _ALLOWED_BULK_ACTIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {body.action}")
+    if action in ("delete", "move_chapter", "reextract"):
+        require_not_demo_mode("Bulk code section modification")
     try:
         return await run_in_threadpool(_bulk_section_action_worker, body, user)
     except ValueError as exc:

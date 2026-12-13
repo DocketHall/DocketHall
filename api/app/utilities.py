@@ -38,6 +38,19 @@ from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_sta
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_MAX_PRINT_MAIL_RESP_BYTES = 1024 * 1024
+_MAX_PRINT_MAIL_ERR_BYTES = 65536
+
+
+def _validate_optional_email(raw: str) -> str:
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    if len(val) > 254 or not _EMAIL_RE.match(val):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address")
+    return val
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS utility_billing_settings (
     id                      INTEGER PRIMARY KEY DEFAULT 1,
@@ -351,34 +364,34 @@ def calculate_utility_charges(
 
 
 class UtilitySettingsIn(BaseModel):
-    utility_name: str = ""
-    utility_address_line1: str = ""
-    utility_address_line2: str = ""
-    billing_phone: str = ""
-    water_emergency_phone: str = ""
-    sewer_emergency_phone: str = ""
-    payable_to: str = ""
-    remit_to_name: str = ""
-    remit_to_address_line1: str = ""
-    remit_to_address_line2: str = ""
-    promo_notice: str = ""
-    late_fee_mode: str = "percent"
+    utility_name: str = Field("", max_length=200)
+    utility_address_line1: str = Field("", max_length=200)
+    utility_address_line2: str = Field("", max_length=200)
+    billing_phone: str = Field("", max_length=40)
+    water_emergency_phone: str = Field("", max_length=40)
+    sewer_emergency_phone: str = Field("", max_length=40)
+    payable_to: str = Field("", max_length=200)
+    remit_to_name: str = Field("", max_length=200)
+    remit_to_address_line1: str = Field("", max_length=200)
+    remit_to_address_line2: str = Field("", max_length=200)
+    promo_notice: str = Field("", max_length=2000)
+    late_fee_mode: str = Field("percent", max_length=16)
     late_penalty_pct: float = Field(default=5.0, ge=0, le=100)
     late_fee_flat: float = Field(default=0.0, ge=0)
     late_fee_grace_days: int = Field(default=0, ge=0, le=90)
     tax_cert_min_balance: float = Field(default=0.0, ge=0)
     tax_cert_cutoff_month: int = Field(default=11, ge=1, le=12)
     tax_cert_admin_fee: float = Field(default=0.0, ge=0)
-    tax_cert_county_name: str = ""
+    tax_cert_county_name: str = Field("", max_length=160)
     water_rate_per_unit: float = Field(default=0.0, ge=0)
     water_unit_divisor: float = Field(default=1000.0, gt=0)
     water_min_charge: float = Field(default=0.0, ge=0)
-    water_tiers: list[dict] = Field(default_factory=list)
+    water_tiers: list[dict] = Field(default_factory=list, max_length=50)
     sewer_rate_per_unit: float = Field(default=0.0, ge=0)
     sewer_unit_divisor: float = Field(default=1000.0, gt=0)
     sewer_min_charge: float = Field(default=0.0, ge=0)
-    fixed_charges: list[dict] = Field(default_factory=list)
-    gl_account_code: str = "4000-UTIL"
+    fixed_charges: list[dict] = Field(default_factory=list, max_length=50)
+    gl_account_code: str = Field("4000-UTIL", max_length=64)
 
 
 @router.get("/settings")
@@ -444,59 +457,59 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_requi
 class UtilityAccountIn(BaseModel):
     account_number: str = Field(..., min_length=1, max_length=64)
     customer_name: str = Field(..., min_length=1, max_length=160)
-    customer_email: str = ""
-    mailing_address_line1: str = ""
-    mailing_address_line2: str = ""
-    mailing_city: str = ""
-    mailing_state: str = ""
-    mailing_zip: str = ""
+    customer_email: str = Field("", max_length=254)
+    mailing_address_line1: str = Field("", max_length=200)
+    mailing_address_line2: str = Field("", max_length=200)
+    mailing_city: str = Field("", max_length=100)
+    mailing_state: str = Field("", max_length=40)
+    mailing_zip: str = Field("", max_length=20)
     paperless_only: bool = False
-    service_address: str = ""
-    billing_cycle: str = "1"
-    meter_id: str = ""
-    last_read_date: str = ""
+    service_address: str = Field("", max_length=240)
+    billing_cycle: str = Field("1", max_length=32)
+    meter_id: str = Field("", max_length=64)
+    last_read_date: str = Field("", max_length=32)
     last_read_value: float = 0.0
     previous_balance: float = 0.0
-    gl_account_code: str = ""
-    notes: str = ""
-    status: str = "active"
-    parcel_id: str = ""
+    gl_account_code: str = Field("", max_length=64)
+    notes: str = Field("", max_length=2000)
+    status: str = Field("active", max_length=16)
+    parcel_id: str = Field("", max_length=64)
 
 
 class UtilityAccountPatchIn(BaseModel):
-    customer_name: str | None = None
-    customer_email: str | None = None
-    mailing_address_line1: str | None = None
-    mailing_address_line2: str | None = None
-    mailing_city: str | None = None
-    mailing_state: str | None = None
-    mailing_zip: str | None = None
+    customer_name: str | None = Field(None, max_length=160)
+    customer_email: str | None = Field(None, max_length=254)
+    mailing_address_line1: str | None = Field(None, max_length=200)
+    mailing_address_line2: str | None = Field(None, max_length=200)
+    mailing_city: str | None = Field(None, max_length=100)
+    mailing_state: str | None = Field(None, max_length=40)
+    mailing_zip: str | None = Field(None, max_length=20)
     paperless_only: bool | None = None
-    service_address: str | None = None
-    billing_cycle: str | None = None
-    meter_id: str | None = None
-    last_read_date: str | None = None
+    service_address: str | None = Field(None, max_length=240)
+    billing_cycle: str | None = Field(None, max_length=32)
+    meter_id: str | None = Field(None, max_length=64)
+    last_read_date: str | None = Field(None, max_length=32)
     last_read_value: float | None = None
     previous_balance: float | None = None
-    gl_account_code: str | None = None
-    notes: str | None = None
-    status: str | None = None
-    parcel_id: str | None = None
+    gl_account_code: str | None = Field(None, max_length=64)
+    notes: str | None = Field(None, max_length=2000)
+    status: str | None = Field(None, max_length=16)
+    parcel_id: str | None = Field(None, max_length=64)
 
 
 class AccountTransferIn(BaseModel):
     new_customer_name: str = Field(..., min_length=1, max_length=160)
-    new_customer_email: str = ""
-    new_mailing_address_line1: str = ""
-    new_mailing_address_line2: str = ""
-    new_mailing_city: str = ""
-    new_mailing_state: str = ""
-    new_mailing_zip: str = ""
-    new_account_number: str = ""
+    new_customer_email: str = Field("", max_length=254)
+    new_mailing_address_line1: str = Field("", max_length=200)
+    new_mailing_address_line2: str = Field("", max_length=200)
+    new_mailing_city: str = Field("", max_length=100)
+    new_mailing_state: str = Field("", max_length=40)
+    new_mailing_zip: str = Field("", max_length=20)
+    new_account_number: str = Field("", max_length=64)
     final_read_value: float | None = None
-    final_read_date: str = ""
+    final_read_date: str = Field("", max_length=32)
     paperless_only: bool = False
-    notes: str = ""
+    notes: str = Field("", max_length=2000)
 
 
 class AccountApplicationIn(BaseModel):
@@ -526,6 +539,7 @@ def list_utility_accounts(_: dict = Depends(_require_utilities_staff)):
 @router.post("/accounts", status_code=201)
 def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require_utilities_staff)):
     acct = body.account_number.strip()
+    clean_email = _validate_optional_email(body.customer_email)
     with pool.connection() as conn:
         if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (acct,)).fetchone():
             raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
@@ -540,7 +554,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
             (
                 acct,
                 body.customer_name.strip(),
-                body.customer_email.strip(),
+                clean_email,
                 body.mailing_address_line1.strip(),
                 body.mailing_address_line2.strip(),
                 body.mailing_city.strip(),
@@ -573,6 +587,8 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
         if clean_status not in ("active", "pending", "closed"):
             raise HTTPException(status_code=400, detail="Invalid account status")
         updates["status"] = clean_status
+    if "customer_email" in updates:
+        updates["customer_email"] = _validate_optional_email(str(updates["customer_email"] or ""))
     sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
     with pool.connection() as conn:
@@ -623,9 +639,9 @@ def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(_req
 
 
 class MeterReadingIn(BaseModel):
-    meter_id: str = ""
-    prev_date: str = ""
-    cur_date: str = ""
+    meter_id: str = Field("", max_length=64)
+    prev_date: str = Field("", max_length=32)
+    cur_date: str = Field("", max_length=32)
     prev_read: float = 0
     cur_read: float = 0
     consumption: float | None = None
@@ -633,25 +649,25 @@ class MeterReadingIn(BaseModel):
 
 class GenerateBillIn(BaseModel):
     account_id: int | None = None
-    account_number: str = ""
-    customer_name: str = ""
-    customer_email: str = ""
-    mailing_address_line1: str = ""
-    mailing_address_line2: str = ""
-    service_address: str = ""
-    billing_cycle: str = "1"
-    billing_date: str = ""
-    due_date: str = ""
-    service_period_from: str = ""
-    service_period_to: str = ""
+    account_number: str = Field("", max_length=64)
+    customer_name: str = Field("", max_length=160)
+    customer_email: str = Field("", max_length=254)
+    mailing_address_line1: str = Field("", max_length=200)
+    mailing_address_line2: str = Field("", max_length=200)
+    service_address: str = Field("", max_length=240)
+    billing_cycle: str = Field("1", max_length=32)
+    billing_date: str = Field("", max_length=32)
+    due_date: str = Field("", max_length=32)
+    service_period_from: str = Field("", max_length=32)
+    service_period_to: str = Field("", max_length=32)
     previous_balance: float = 0.0
     payments: float = 0.0
     adjustments: float = 0.0
-    meter_readings: list[MeterReadingIn] = Field(default_factory=list)
+    meter_readings: list[MeterReadingIn] = Field(default_factory=list, max_length=20)
     total_consumption: float | None = None
     sewer_consumption: float | None = None
-    line_items_override: list[dict] | None = None
-    gl_account_code: str = ""
+    line_items_override: list[dict] | None = Field(default=None, max_length=100)
+    gl_account_code: str = Field("", max_length=64)
 
 
 @router.post("/generate-bill", status_code=201)
@@ -673,7 +689,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
 
         account_number = body.account_number.strip() or (acct_row["account_number"] if acct_row else "")
         customer_name = body.customer_name.strip() or (acct_row["customer_name"] if acct_row else "")
-        customer_email = body.customer_email.strip() or (acct_row["customer_email"] if acct_row else "")
+        customer_email = _validate_optional_email(body.customer_email.strip() or (acct_row["customer_email"] if acct_row else ""))
         mailing1 = body.mailing_address_line1.strip() or (acct_row["mailing_address_line1"] if acct_row else "")
         mailing2 = body.mailing_address_line2.strip() or (acct_row["mailing_address_line2"] if acct_row else "")
         service_addr = body.service_address.strip() or (acct_row["service_address"] if acct_row else "")
@@ -1285,11 +1301,14 @@ def _send_letter_to_print_mail_api(
 
     try:
         with ssrf_safe_urlopen(req, timeout=20, max_redirects=0) as resp:
-            raw_resp = resp.read().decode("utf-8", errors="replace")
+            raw_bytes = resp.read(_MAX_PRINT_MAIL_RESP_BYTES + 1)
+            if len(raw_bytes) > _MAX_PRINT_MAIL_RESP_BYTES:
+                raise RuntimeError("Mail API response too large")
+            raw_resp = raw_bytes.decode("utf-8", errors="replace")
             data = json.loads(raw_resp) if raw_resp else {}
             return str(data.get("id") or data.get("job_id") or f"mail_{uuid.uuid4().hex[:10]}")
     except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")[:300]
+        err_body = exc.read(_MAX_PRINT_MAIL_ERR_BYTES).decode("utf-8", errors="replace")[:300]
         raise RuntimeError(f"Mail API HTTP {exc.code}: {err_body}") from exc
 
 
@@ -1556,7 +1575,7 @@ def transfer_utility_account(
             (
                 new_acct_num,
                 body.new_customer_name.strip(),
-                body.new_customer_email.strip(),
+                _validate_optional_email(body.new_customer_email),
                 body.new_mailing_address_line1.strip() or old_acct["service_address"],
                 body.new_mailing_address_line2.strip(),
                 body.new_mailing_city.strip() or old_acct["mailing_city"],
@@ -1603,7 +1622,7 @@ def apply_for_utility_account(
             (
                 acct_num,
                 body.customer_name.strip(),
-                (body.customer_email or user.get("email") or "").strip(),
+                _validate_optional_email(body.customer_email or user.get("email") or ""),
                 body.mailing_address_line1.strip() or body.service_address.strip(),
                 body.mailing_address_line2.strip(),
                 body.mailing_city.strip(),
