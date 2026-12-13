@@ -217,7 +217,7 @@ systemctl restart systemd-journald || true
 cat >/usr/local/sbin/dockethall-weekly-maintenance.sh <<'MAINT'
 #!/usr/bin/env bash
 set -euo pipefail
-for img in postgres:16-alpine chrislusf/seaweedfs:3.79 python:3.12-slim nginx:1.27-alpine; do
+for img in postgres:16-alpine chrislusf/seaweedfs:3.79 python:3.12-slim nginxinc/nginx-unprivileged:1.27-alpine; do
   docker pull -q "$img" || true
 done
 docker image prune -af --filter "until=168h" || true

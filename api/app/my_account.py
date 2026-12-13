@@ -67,7 +67,7 @@ def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authe
 def get_my_account_summary(user: dict = Depends(_require_authenticated)):
     enabled = set(get_enabled_module_ids())
     uid = user["id"]
-    can_match_email = bool(user.get("email_verified")) or user.get("role") in ("admin", "admin_staff", "non_admin_staff")
+    can_match_email = bool(user.get("email_verified"))
     email = (user.get("email") or "").strip() if can_match_email else ""
 
     permits: list[dict] = []
