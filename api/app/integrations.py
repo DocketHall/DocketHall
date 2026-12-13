@@ -290,7 +290,8 @@ def update_google_cloud_config(body: GoogleCloudConfigIn, admin: dict = Depends(
 
 
 @router.post("/google-cloud/validate")
-def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends(require_admin)):
+def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Validating Google Cloud API key")
     testing_saved = body.api_key is None or not body.api_key.strip()
     with pool.connection() as conn:
         if testing_saved:

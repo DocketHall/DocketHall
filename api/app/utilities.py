@@ -501,17 +501,17 @@ class AccountTransferIn(BaseModel):
 
 class AccountApplicationIn(BaseModel):
     customer_name: str = Field(..., min_length=1, max_length=160)
-    customer_email: str = ""
-    mailing_address_line1: str = ""
-    mailing_address_line2: str = ""
-    mailing_city: str = ""
-    mailing_state: str = ""
-    mailing_zip: str = ""
+    customer_email: str = Field("", max_length=200)
+    mailing_address_line1: str = Field("", max_length=200)
+    mailing_address_line2: str = Field("", max_length=200)
+    mailing_city: str = Field("", max_length=100)
+    mailing_state: str = Field("", max_length=40)
+    mailing_zip: str = Field("", max_length=20)
     service_address: str = Field(..., min_length=1, max_length=240)
-    parcel_id: str = ""
-    meter_id: str = ""
+    parcel_id: str = Field("", max_length=64)
+    meter_id: str = Field("", max_length=64)
     paperless_only: bool = False
-    notes: str = ""
+    notes: str = Field("", max_length=2000)
 
 
 @router.get("/accounts")
@@ -568,6 +568,11 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
     updates = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
+    if "status" in updates:
+        clean_status = str(updates["status"] or "").strip()
+        if clean_status not in ("active", "pending", "closed"):
+            raise HTTPException(status_code=400, detail="Invalid account status")
+        updates["status"] = clean_status
     sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
     with pool.connection() as conn:

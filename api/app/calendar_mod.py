@@ -447,7 +447,15 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
         dtend = f"DTEND;VALUE=DATE:{d_str}"
 
     def _ics_esc(s: str) -> str:
-        return str(s or "").replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+        return (
+            str(s or "")
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .replace("\\", "\\\\")
+            .replace(",", "\\,")
+            .replace(";", "\\;")
+            .replace("\n", "\\n")
+        )
 
     ics = "\r\n".join([
         "BEGIN:VCALENDAR",
@@ -529,10 +537,10 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         start_time = ""
         end_time = ""
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         fac = conn.execute(
             "SELECT id, name, daily_fee, hourly_fee, deposit_amount, is_active "
-            "FROM reservable_facilities WHERE id = %s",
+            "FROM reservable_facilities WHERE id = %s FOR UPDATE",
             (body.facility_id,),
         ).fetchone()
         if not fac or not fac[5]:
@@ -552,40 +560,39 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         fee_str = _compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
         year = datetime.now(timezone.utc).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
-        with conn.transaction():
-            row = conn.execute(
-                sql.SQL(
-                    "INSERT INTO facility_reservations "
-                    "(reservation_number, facility_id, facility_name, event_date, "
-                    " rental_mode, start_time, end_time, event_title, "
-                    " requester_name, requester_email, requester_phone, notes, fee_amount, status) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') "
-                    "RETURNING {}"
-                ).format(sql.SQL(_RES_COLS)),
-                (
-                    temp_num,
-                    fac[0],
-                    fac[1],
-                    ev_date,
-                    rental_mode,
-                    start_time,
-                    end_time,
-                    body.event_title.strip(),
-                    name,
-                    body.requester_email.strip(),
-                    body.requester_phone.strip(),
-                    body.notes.strip(),
-                    fee_str,
-                ),
-            ).fetchone()
-            res_id = row[0]
-            final_num = f"RES-{year}-{res_id:04d}-{secrets.token_hex(4).upper()}"
-            row = conn.execute(
-                sql.SQL("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s RETURNING {}").format(
-                    sql.SQL(_RES_COLS)
-                ),
-                (final_num, res_id),
-            ).fetchone()
+        row = conn.execute(
+            sql.SQL(
+                "INSERT INTO facility_reservations "
+                "(reservation_number, facility_id, facility_name, event_date, "
+                " rental_mode, start_time, end_time, event_title, "
+                " requester_name, requester_email, requester_phone, notes, fee_amount, status) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') "
+                "RETURNING {}"
+            ).format(sql.SQL(_RES_COLS)),
+            (
+                temp_num,
+                fac[0],
+                fac[1],
+                ev_date,
+                rental_mode,
+                start_time,
+                end_time,
+                body.event_title.strip(),
+                name,
+                body.requester_email.strip(),
+                body.requester_phone.strip(),
+                body.notes.strip(),
+                fee_str,
+            ),
+        ).fetchone()
+        res_id = row[0]
+        final_num = f"RES-{year}-{res_id:04d}-{secrets.token_hex(4).upper()}"
+        row = conn.execute(
+            sql.SQL("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s RETURNING {}").format(
+                sql.SQL(_RES_COLS)
+            ),
+            (final_num, res_id),
+        ).fetchone()
         res = _row_to_reservation(row)
 
     when_desc = f"{ev_date.isoformat()} ({start_time}–{end_time})" if rental_mode == "hourly" else f"{ev_date.isoformat()} (Full Day / 24hrs)"

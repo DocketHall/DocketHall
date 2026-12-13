@@ -874,6 +874,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Location name is required")
+    website_url = _clean_optional_url(body.website_url)
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO city_locations "
@@ -888,7 +889,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
                 body.hours.strip(),
                 body.phone.strip(),
                 body.email.strip(),
-                body.website_url.strip(),
+                website_url,
                 body.amenities.strip(),
                 body.ada_accessible,
                 body.latitude,
@@ -903,6 +904,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
 
 @router.patch("/locations/{loc_id}")
 def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(require_permission("directory.manage"))):
+    website_url = _clean_optional_url(body.website_url) if body.website_url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_locations SET "
@@ -930,7 +932,7 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
                 body.hours.strip() if body.hours is not None else None,
                 body.phone.strip() if body.phone is not None else None,
                 body.email.strip() if body.email is not None else None,
-                body.website_url.strip() if body.website_url is not None else None,
+                website_url,
                 body.amenities.strip() if body.amenities is not None else None,
                 body.ada_accessible,
                 body.latitude,
