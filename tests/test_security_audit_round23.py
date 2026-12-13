@@ -171,11 +171,11 @@ class SecurityAuditRound23RuntimeTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PageIn(title="t" * 251, body="ok")
         with self.assertRaises(ValidationError):
-            DiscoverUrlsIn(root_url="https://example.com/" + "a" * 2049)
+            DiscoverUrlsIn(page_url="https://example.com/" + "a" * 2049)
         with self.assertRaises(ValidationError):
             BackupPolicyIn(s3_bucket="b" * 256)
         with self.assertRaises(ValidationError):
-            ProfileUpdateIn(title="t" * 161)
+            ProfileUpdateIn(email="e" * 255)
 
         with self.assertRaises(ValidationError):
             PublicReservationIn(
