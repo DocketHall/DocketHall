@@ -741,7 +741,11 @@ def export_assessor_report_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'inline; filename="assessor-permit-summary.pdf"'},
+        headers={
+            "Content-Disposition": 'inline; filename="assessor-permit-summary.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -906,7 +910,11 @@ def export_inspector_report_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'inline; filename="building-inspection-summary.pdf"'},
+        headers={
+            "Content-Disposition": 'inline; filename="building-inspection-summary.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

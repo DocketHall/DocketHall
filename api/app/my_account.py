@@ -18,10 +18,11 @@ from datetime import date
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import current_user, require_not_demo_mode
+from .blog_utils import validate_optional_email
 from .db import pool
 from .payments.schema import _get_external_payment_url
 from .registry import get_enabled_module_ids
@@ -39,15 +40,16 @@ def _require_authenticated(request: Request) -> dict:
 
 
 class ProfileUpdateIn(BaseModel):
-    email: str = ""
+    email: str = Field("", max_length=254)
 
 
 @router.put("/profile")
 def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authenticated)):
     require_not_demo_mode("Updating account profile")
-    email = (body.email or "").strip()
-    if email and not _EMAIL_RE.match(email):
-        raise HTTPException(status_code=400, detail="Please enter a valid email address")
+    try:
+        email = validate_optional_email(body.email or "")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     with pool.connection() as conn:
         if email:
             dup = conn.execute(

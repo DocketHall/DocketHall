@@ -365,31 +365,76 @@ _FORM_COLS = (
 )
 
 
+_MAX_FORWARD_EMAILS = 10
+
+
+def parse_and_validate_forward_emails(raw: str, *, strict: bool = True) -> list[str]:
+    text = raw or ""
+    if any((ord(c) < 32 and c != "\n") or c == "\x7f" for c in text):
+        if strict:
+            raise ValueError("Forwarding emails contain invalid control characters")
+        return []
+    tokens = [tok.strip() for tok in re.split(r"[,;\n]+", text) if tok.strip()]
+    if strict and len(tokens) > _MAX_FORWARD_EMAILS:
+        raise ValueError(f"Forwarding emails may contain at most {_MAX_FORWARD_EMAILS} addresses")
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for tok in tokens:
+        try:
+            valid = validate_optional_email(tok)
+        except ValueError:
+            if strict:
+                raise
+            continue
+        if valid and valid.lower() not in seen:
+            seen.add(valid.lower())
+            cleaned.append(valid)
+            if len(cleaned) >= _MAX_FORWARD_EMAILS:
+                break
+    return cleaned
+
+
+def normalize_forward_emails(raw: str) -> str:
+    return ", ".join(parse_and_validate_forward_emails(raw, strict=True))
+
+
 class FormIn(BaseModel):
-    title: str
-    slug: str = ""
+    title: str = Field(..., max_length=200)
+    slug: str = Field("", max_length=100)
     form_kind: Literal["form", "poll"] = "form"
-    description: str = ""
-    fields: list[dict[str, Any]] = []
+    description: str = Field("", max_length=5000)
+    fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     allow_anonymous: bool = True
     show_poll_results: bool = True
-    closes_at: str | None = None
+    closes_at: str | None = Field(None, max_length=32)
     is_public: bool = True
     sort_order: int = 0
-    forward_emails: str = ""
+    forward_emails: str = Field("", max_length=2000)
+
+    @field_validator("forward_emails")
+    @classmethod
+    def _validate_forward_emails(cls, v: str) -> str:
+        return normalize_forward_emails(v)
 
 
 class FormPatch(BaseModel):
-    title: str | None = None
+    title: str | None = Field(None, max_length=200)
     form_kind: Literal["form", "poll"] | None = None
-    description: str | None = None
-    fields: list[dict[str, Any]] | None = None
+    description: str | None = Field(None, max_length=5000)
+    fields: list[dict[str, Any]] | None = Field(None, max_length=100)
     allow_anonymous: bool | None = None
     show_poll_results: bool | None = None
-    closes_at: str | None = None
+    closes_at: str | None = Field(None, max_length=32)
     is_public: bool | None = None
     sort_order: int | None = None
-    forward_emails: str | None = None
+    forward_emails: str | None = Field(None, max_length=2000)
+
+    @field_validator("forward_emails")
+    @classmethod
+    def _validate_forward_emails(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return normalize_forward_emails(v)
 
 
 _MAX_FORM_RESPONSES_BYTES = 64 * 1024
@@ -409,7 +454,7 @@ class FormSubmitIn(BaseModel):
 
 class SubmissionPatch(BaseModel):
     status: Literal["new", "reviewed", "archived"] | None = None
-    staff_notes: str | None = None
+    staff_notes: str | None = Field(None, max_length=5000)
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("forms"))])
@@ -482,9 +527,7 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         request=request,
     )
     fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
-    fwd_recipients = [
-        e.strip() for e in re.split(r"[,;\n]+", fwd_raw) if e.strip() and "@" in e
-    ]
+    fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
     if fwd_recipients:
         from .integrations import send_direct_email
         lines = [

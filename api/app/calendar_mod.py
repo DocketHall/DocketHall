@@ -22,9 +22,10 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .auth import require_permission
+from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import require_public_card_enabled
 from .integrations import send_direct_email, send_notification_email
@@ -170,25 +171,25 @@ _RES_COLS = (
 
 
 class FacilityIn(BaseModel):
-    name: str
-    description: str = ""
-    daily_fee: str = "$0.00"
-    hourly_fee: str = ""
-    deposit_amount: str = ""
-    capacity: str = ""
-    rules: str = ""
+    name: str = Field(..., max_length=200)
+    description: str = Field("", max_length=5000)
+    daily_fee: str = Field("$0.00", max_length=32)
+    hourly_fee: str = Field("", max_length=32)
+    deposit_amount: str = Field("", max_length=32)
+    capacity: str = Field("", max_length=64)
+    rules: str = Field("", max_length=10000)
     is_active: bool = True
     sort_order: int = 0
 
 
 class FacilityPatch(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    daily_fee: str | None = None
-    hourly_fee: str | None = None
-    deposit_amount: str | None = None
-    capacity: str | None = None
-    rules: str | None = None
+    name: str | None = Field(None, max_length=200)
+    description: str | None = Field(None, max_length=5000)
+    daily_fee: str | None = Field(None, max_length=32)
+    hourly_fee: str | None = Field(None, max_length=32)
+    deposit_amount: str | None = Field(None, max_length=32)
+    capacity: str | None = Field(None, max_length=64)
+    rules: str | None = Field(None, max_length=10000)
     is_active: bool | None = None
     sort_order: int | None = None
 
@@ -201,26 +202,31 @@ class PublicReservationIn(BaseModel):
     end_time: str = Field("", max_length=16)
     event_title: str = Field("", max_length=200)
     requester_name: str = Field(..., min_length=1, max_length=160)
-    requester_email: str = Field("", max_length=200)
+    requester_email: str = Field("", max_length=254)
     requester_phone: str = Field("", max_length=60)
     notes: str = Field("", max_length=2000)
+
+    @field_validator("requester_email")
+    @classmethod
+    def _validate_requester_email(cls, v: str) -> str:
+        return validate_optional_email(v)
 
 
 class ReservationPatch(BaseModel):
     status: Literal["pending", "approved", "declined", "cancelled"] | None = None
     payment_status: Literal["unpaid", "paid", "waived"] | None = None
-    fee_amount: str | None = None
-    staff_notes: str | None = None
+    fee_amount: str | None = Field(None, max_length=64)
+    staff_notes: str | None = Field(None, max_length=5000)
 
 
 class CalendarEventIn(BaseModel):
-    title: str
-    event_date: str
-    start_time: str = ""
-    end_time: str = ""
-    location: str = ""
-    category: str = "Community Event"
-    description: str = ""
+    title: str = Field(..., max_length=200)
+    event_date: str = Field(..., max_length=20)
+    start_time: str = Field("", max_length=32)
+    end_time: str = Field("", max_length=32)
+    location: str = Field("", max_length=200)
+    category: str = Field("Community Event", max_length=100)
+    description: str = Field("", max_length=5000)
     is_public: bool = True
 
 
@@ -828,13 +834,13 @@ def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_pe
 
 
 class CalendarEventPatch(BaseModel):
-    title: str | None = None
-    event_date: str | None = None
-    start_time: str | None = None
-    end_time: str | None = None
-    location: str | None = None
-    category: str | None = None
-    description: str | None = None
+    title: str | None = Field(None, max_length=200)
+    event_date: str | None = Field(None, max_length=20)
+    start_time: str | None = Field(None, max_length=32)
+    end_time: str | None = Field(None, max_length=32)
+    location: str | None = Field(None, max_length=200)
+    category: str | None = Field(None, max_length=100)
+    description: str | None = Field(None, max_length=5000)
     is_public: bool | None = None
 
 
