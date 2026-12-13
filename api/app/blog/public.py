@@ -267,7 +267,7 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
         headers={
             "Content-Disposition": f'inline; filename="{fname}"',
             "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "public, max-age=300",
+            "Cache-Control": "public, max-age=300" if is_visible else "private, no-store",
         },
     )
 
@@ -303,7 +303,7 @@ def get_post_image(post_id: int, request: Request):
 @router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))])
 def get_blog_rss(request: Request, category: str = ""):
     """Serve an RSS 2.0 XML syndication feed for published municipal blog posts."""
-    base = get_app_base_url(request).rstrip("/")
+    base = get_app_base_url(request, require_configured=True).rstrip("/")
     cat_filter = category.strip().lower()
     with pool.connection() as conn:
         pref = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()

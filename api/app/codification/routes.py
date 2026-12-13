@@ -446,7 +446,7 @@ def get_section_pdf(section_id: int, request: Request):
     src_url = (row[5] or "").strip()
     if not (row[2] or "").strip() and not child_rows and src_url.lower().startswith(("http://", "https://")):
         target_host = (urlparse(src_url).hostname or "").strip().lower()
-        app_host = (urlparse(get_app_base_url(request)).hostname or "").strip().lower()
+        app_host = (urlparse(get_app_base_url(request, require_configured=True)).hostname or "").strip().lower()
         allowed_hosts = {
             h.strip().lower()
             for h in os.environ.get("CODIFICATION_ALLOWED_PDF_HOSTS", "").split(",")
@@ -761,7 +761,7 @@ async def upload_section_image(
         exists = conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone()
         if not exists:
             raise HTTPException(status_code=404, detail="Section not found")
-    data = await file.read()
+    data = await file.read(10 * 1024 * 1024 + 1)
     if not data or len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Image must be between 1 byte and 10 MB.")
     detected = detect_safe_image_type(data)
@@ -792,7 +792,8 @@ def serve_section_image(section_id: int, filename: str, request: Request):
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Image not found")
-    if not row[0] or not is_public_card_enabled("codification"):
+    is_public_visible = bool(row[0]) and is_public_card_enabled("codification")
+    if not is_public_visible:
         user = current_user(request)
         if not user or not has_permission(user, "codification.manage"):
             raise HTTPException(status_code=404, detail="Image not found")
@@ -803,9 +804,10 @@ def serve_section_image(section_id: int, filename: str, request: Request):
         data = b""
     if not data:
         raise HTTPException(status_code=404, detail="Image not found")
+    cache_hdr = "public, max-age=86400" if is_public_visible else "private, no-store"
     return Response(
         content=data,
         media_type=_CODIF_IMAGE_EXT_MIME.get(ext, "application/octet-stream"),
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers={"Cache-Control": cache_hdr, "X-Content-Type-Options": "nosniff"},
     )
 
