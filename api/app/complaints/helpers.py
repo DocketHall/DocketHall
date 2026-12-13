@@ -365,6 +365,8 @@ def _create_complaint_row(
 
     year = date.today().year
     temp_cnum = f"CMP-{year}-{secrets.token_hex(6)}"
+    raw_upload_token = secrets.token_urlsafe(32) if uid is None else ""
+    upload_token_hash = _hash_upload_token(raw_upload_token) if raw_upload_token else ""
 
     with pool.connection() as conn:
         with conn.transaction():
@@ -375,9 +377,9 @@ def _create_complaint_row(
                     complainant_user_id, complainant_username,
                     complainant_name, complainant_email, complainant_phone, complainant_address,
                     subject_property_address, subject_person_name, ordinance_section,
-                    conduct_description, date_observed, latitude, longitude
+                    conduct_description, date_observed, latitude, longitude, upload_token_hash
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
@@ -398,6 +400,7 @@ def _create_complaint_row(
                     body.date_observed.strip(),
                     body.latitude,
                     body.longitude,
+                    upload_token_hash,
                 ),
             ).fetchone()
             cid = inserted[0]
@@ -432,15 +435,12 @@ def _create_complaint_row(
         request=request,
     )
     out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
-    if out.get("complainant_user_id") is None:
-        out["upload_token"] = _complaint_upload_token(cid, out["complaint_number"])
+    if out.get("complainant_user_id") is None and raw_upload_token:
+        out["upload_token"] = raw_upload_token
     return out
 
 
-def _complaint_upload_token(complaint_id: int, complaint_number: str) -> str:
-    import hmac
-    from ..auth import _platform_signing_key
-    msg = f"complaint-upload:{complaint_id}:{complaint_number}".encode("utf-8")
-    return hmac.new(_platform_signing_key(), msg, hashlib.sha256).hexdigest()
+def _hash_upload_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 

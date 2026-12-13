@@ -48,7 +48,7 @@ class SecurityAuditRound5Tests(unittest.TestCase):
 
         # 4. Unauthenticated Stripe checkout requires matching reference_number & subtracts amount_paid
         stripe_src = (API_APP / "payments" / "stripe_routes.py").read_text(encoding="utf-8")
-        self.assertIn("reference_number: str = \"\"", stripe_src)
+        self.assertIn('reference_number: str = Field(default="", max_length=64)', stripe_src)
         self.assertGreaterEqual(stripe_src.count("hmac.compare_digest("), 3)
         self.assertIn("_parse_cents(row[5]) - _parse_cents(row[7])", stripe_src)
 
