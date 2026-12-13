@@ -22,7 +22,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..blog_utils import (
     compute_post_status,
@@ -95,10 +95,10 @@ class PostPatch(BaseModel):
 
 
 class CommentIn(BaseModel):
-    author_name: str
-    author_email: str = ""
-    body: str
-    website: str = ""
+    author_name: str = Field(..., max_length=120)
+    author_email: str = Field(default="", max_length=254)
+    body: str = Field(..., max_length=4000)
+    website: str = Field(default="", max_length=200)
 
 
 class CommentModerateIn(BaseModel):

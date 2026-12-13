@@ -506,9 +506,11 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                     continue
                 seen_keys.add(key)
                 try:
+                    from ..storage import read_object_limited
+
                     obj = storage_client.get_object(bucket, key)
                     try:
-                        raw = obj.read()
+                        raw = read_object_limited(obj, 100 * 1024 * 1024)
                     finally:
                         obj.close()
                         obj.release_conn()

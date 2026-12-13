@@ -32,7 +32,7 @@ from .auth import current_user, has_permission, require_not_demo_mode, require_p
 from .blog_utils import detect_safe_image_type
 from .db import pool
 from .registry import require_public_card_enabled
-from .storage import get_object_or_404
+from .storage import get_object_or_404, read_object_limited
 from .tenancy import tenant_object_key
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
@@ -297,7 +297,7 @@ def get_photo_image(photo_id: int, request: Request):
         raise HTTPException(status_code=404, detail="Photo not found")
     obj = get_object_or_404(_bucket(), row[0], detail="Photo file not found in storage")
     try:
-        raw = obj.read()
+        raw = read_object_limited(obj, _MAX_IMAGE_BYTES, detail="Photo exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
