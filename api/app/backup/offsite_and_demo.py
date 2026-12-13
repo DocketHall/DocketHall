@@ -165,18 +165,33 @@ def update_backup_policy(
         allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
         if allow_private:
             import ipaddress
+            import socket
             from urllib.parse import urlparse
 
             ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
             ep_host = (ep_parsed.hostname or "").strip().lower()
-            if ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal"):
+            if not ep_host or ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal") or ep_host.endswith(".localhost"):
                 raise HTTPException(status_code=400, detail="S3 endpoint cannot target localhost or metadata hosts")
             try:
                 ip = ipaddress.ip_address(ep_host)
+                if getattr(ip, "ipv4_mapped", None):
+                    ip = ip.ipv4_mapped
                 if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
                     raise HTTPException(status_code=400, detail="S3 endpoint cannot target loopback or link-local IPs")
             except ValueError:
-                pass
+                try:
+                    infos = socket.getaddrinfo(ep_host, None, type=socket.SOCK_STREAM)
+                except OSError:
+                    infos = []
+                for info in infos:
+                    try:
+                        rip = ipaddress.ip_address(info[4][0])
+                        if getattr(rip, "ipv4_mapped", None):
+                            rip = rip.ipv4_mapped
+                        if rip.is_loopback or rip.is_link_local or rip.is_multicast or rip.is_unspecified:
+                            raise HTTPException(status_code=400, detail="S3 endpoint resolves to a loopback or link-local IP")
+                    except ValueError:
+                        continue
         else:
             from ..external_search import validate_public_url
 
@@ -368,6 +383,7 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
 
 @router.post("/run-offsite")
 def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
+    require_not_demo_mode("Running offsite backups")
     try:
         res = run_scheduled_offsite_backup(actor_username=user["username"], force=True)
     except HTTPException:
@@ -389,6 +405,7 @@ def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
 
 @router.post("/run-retention")
 def trigger_retention_policies(user: dict = Depends(require_permission("settings.manage"))):
+    require_not_demo_mode("Running retention pruning")
     res = run_retention_policies(actor_username=user["username"], force=True)
     record_audit(
         user["username"],
@@ -472,6 +489,7 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage",
 @router.post("/seed-demo")
 def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage"))):
     """Idempotently populate realistic sample city data for evaluation and onboarding."""
+    require_not_demo_mode("Seeding demo city data")
     created = {"agendas": 0, "code_chapters": 0, "blog_posts": 0, "bills": 0}
     with pool.connection() as conn:
         try:
