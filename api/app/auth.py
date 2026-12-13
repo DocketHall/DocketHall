@@ -18,11 +18,12 @@ import base64
 import hashlib
 import hmac
 import os
+import re
 import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .db import pool, raw_connection
 
@@ -285,20 +286,23 @@ def bootstrap() -> None:
 router = APIRouter(prefix="/api")
 
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 class LoginIn(BaseModel):
-    username: str
-    password: str
+    username: str = Field(..., max_length=128)
+    password: str = Field(..., max_length=1024)
 
 
 class RegisterIn(BaseModel):
-    username: str
-    password: str
-    email: str = ""
+    username: str = Field(..., max_length=64)
+    password: str = Field(..., max_length=1024)
+    email: str = Field(default="", max_length=254)
 
 
 class ChangePasswordIn(BaseModel):
-    current_password: str
-    new_password: str
+    current_password: str = Field(..., max_length=1024)
+    new_password: str = Field(..., max_length=1024)
 
 
 def current_user(request: Request) -> dict | None:
@@ -511,6 +515,8 @@ def register(body: RegisterIn, response: Response):
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
     clean_email = body.email.strip()
+    if clean_email and (len(clean_email) > 254 or not _EMAIL_RE.match(clean_email)):
+        raise HTTPException(status_code=400, detail="Invalid email address format")
     try:
         with pool.connection() as conn:
             if clean_email:
@@ -606,12 +612,12 @@ def change_password(body: ChangePasswordIn, request: Request):
 
 
 class PasswordResetRequestIn(BaseModel):
-    identifier: str
+    identifier: str = Field(..., max_length=254)
 
 
 class PasswordResetConfirmIn(BaseModel):
-    token: str
-    new_password: str
+    token: str = Field(..., max_length=256)
+    new_password: str = Field(..., max_length=1024)
 
 
 PASSWORD_RESET_TTL = timedelta(minutes=30)
@@ -704,22 +710,28 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
 
     thash = _token_hash(raw_token)
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT t.user_id, u.username "
-            "FROM password_reset_tokens t "
-            "JOIN users u ON u.id = t.user_id "
-            "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE",
-            (thash,),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-        uid, uname = row
-        conn.execute(
-            "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
-            (hash_password(body.new_password), body.new_password == "admin", uid),
-        )
-        conn.execute("UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = %s", (thash,))
-        conn.execute("DELETE FROM sessions WHERE user_id = %s", (uid,))
+        with conn.transaction():
+            claimed = conn.execute(
+                "UPDATE password_reset_tokens SET used_at = now() "
+                "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() "
+                "RETURNING user_id",
+                (thash,),
+            ).fetchone()
+            if not claimed:
+                raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+            uid = claimed[0]
+            urow = conn.execute(
+                "SELECT username FROM users WHERE id = %s AND is_active = TRUE",
+                (uid,),
+            ).fetchone()
+            if not urow:
+                raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+            uname = urow[0]
+            conn.execute(
+                "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
+                (hash_password(body.new_password), body.new_password == "admin", uid),
+            )
+            conn.execute("DELETE FROM sessions WHERE user_id = %s", (uid,))
 
     from .audit import record_audit
 

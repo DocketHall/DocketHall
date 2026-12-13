@@ -479,6 +479,10 @@ def delete_permit_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
+        conn.execute(
+            "DELETE FROM property_surveys WHERE permit_id = %s AND object_key = %s",
+            (permit_id, row[0]),
+        )
         _remove_storage_objects([row[0]])
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     _notify_permit_staff(

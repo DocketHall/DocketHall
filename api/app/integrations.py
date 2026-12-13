@@ -204,9 +204,17 @@ class GoogleCloudValidateIn(BaseModel):
 
 
 @router.get("/google-cloud")
-def get_google_cloud_config(_: dict = Depends(require_admin)):
+def get_google_cloud_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
-        return _load_google_cloud_state(conn)
+        state = _load_google_cloud_state(conn)
+    if is_managed_hosting() and not user.get("is_platform_support"):
+        return {
+            "provider": "google_cloud",
+            "managed": True,
+            "enabled": state["enabled"],
+            "has_api_key": state["has_api_key"],
+        }
+    return state
 
 
 @router.put("/google-cloud")
@@ -728,9 +736,17 @@ class ModuleNotificationsIn(BaseModel):
 
 
 @router.get("/email")
-def get_email_config(_: dict = Depends(require_admin)):
+def get_email_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
-        return _load_email_state(conn)
+        state = _load_email_state(conn)
+    if is_managed_hosting() and not user.get("is_platform_support"):
+        return {
+            "provider": "gmail_smtp",
+            "managed": True,
+            "enabled": state["enabled"],
+            "has_password": state["has_password"],
+        }
+    return state
 
 
 @router.put("/email")
@@ -904,9 +920,17 @@ def _load_print_mail_state(conn) -> dict:
 
 
 @router.get("/print-mail")
-def get_print_mail_config(_: dict = Depends(require_admin)):
+def get_print_mail_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
-        return _load_print_mail_state(conn)
+        state = _load_print_mail_state(conn)
+    if is_managed_hosting() and not user.get("is_platform_support"):
+        return {
+            "provider": "print_mail",
+            "managed": True,
+            "enabled": state["enabled"],
+            "has_api_key": state["has_api_key"],
+        }
+    return state
 
 
 @router.put("/print-mail")
