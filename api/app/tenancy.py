@@ -23,7 +23,7 @@ from typing import Callable
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .db import raw_connection
 
@@ -245,15 +245,15 @@ router = APIRouter(
 
 
 class TenantCreateIn(BaseModel):
-    slug: str
-    display_name: str = ""
-    custom_domain: str = ""
+    slug: str = Field(..., min_length=2, max_length=64)
+    display_name: str = Field(default="", max_length=160)
+    custom_domain: str = Field(default="", max_length=253)
 
 
 class TenantUpdateIn(BaseModel):
-    display_name: str | None = None
-    custom_domain: str | None = None
-    status: str | None = None
+    display_name: str | None = Field(default=None, max_length=160)
+    custom_domain: str | None = Field(default=None, max_length=253)
+    status: str | None = Field(default=None, max_length=32)
 
 
 @router.get("")

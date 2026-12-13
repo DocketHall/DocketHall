@@ -26,7 +26,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_admin, require_not_demo_mode
@@ -51,11 +51,11 @@ def _stripe_request(*args, **kwargs):
 router = APIRouter()
 
 class StripeConfigIn(BaseModel):
-    secret_key: str | None = None
-    publishable_key: str | None = None
-    webhook_secret: str | None = None
-    currency: str | None = None
-    external_payment_url: str | None = None
+    secret_key: str | None = Field(default=None, max_length=256)
+    publishable_key: str | None = Field(default=None, max_length=256)
+    webhook_secret: str | None = Field(default=None, max_length=256)
+    currency: str | None = Field(default=None, max_length=16)
+    external_payment_url: str | None = Field(default=None, max_length=500)
     enabled: bool | None = None
     validate_key: bool = True
 
@@ -63,11 +63,11 @@ class StripeConfigIn(BaseModel):
 class CheckoutIn(BaseModel):
     item_type: Literal["permit", "reservation", "bill", "program_registration"]
     item_id: int
-    reference_number: str = ""
+    reference_number: str = Field(default="", max_length=64)
 
 
 class VerifySessionIn(BaseModel):
-    session_id: str
+    session_id: str = Field(..., min_length=1, max_length=256)
 
 
 @router.get("/admin/stripe")

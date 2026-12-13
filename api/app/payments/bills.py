@@ -23,10 +23,11 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from psycopg import sql
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import require_not_demo_mode, require_permission
+from ..blog_utils import validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_public_card_enabled, require_public_card_enabled
@@ -41,38 +42,50 @@ BillStatus = Literal["unpaid", "paid", "waived"]
 
 
 class BillIn(BaseModel):
-    reference_number: str = ""
+    reference_number: str = Field(default="", max_length=64)
     bill_type: BillType = "utility"
-    account_number: str = ""
-    payer_name: str = ""
-    payer_email: str = ""
-    service_address: str = ""
-    description: str = ""
-    amount_due: str = ""
-    due_date: str = ""
-    notes: str = ""
-    gl_account_code: str = ""
-    line_items: list[dict] | None = None
+    account_number: str = Field(default="", max_length=64)
+    payer_name: str = Field(default="", max_length=160)
+    payer_email: str = Field(default="", max_length=254)
+    service_address: str = Field(default="", max_length=240)
+    description: str = Field(default="", max_length=500)
+    amount_due: str = Field(default="", max_length=32)
+    due_date: str = Field(default="", max_length=32)
+    notes: str = Field(default="", max_length=2000)
+    gl_account_code: str = Field(default="", max_length=64)
+    line_items: list[dict] | None = Field(default=None, max_length=100)
+
+    @field_validator("payer_email")
+    @classmethod
+    def _validate_payer_email(cls, v: str) -> str:
+        return validate_optional_email(v)
 
 
 class BillPatchIn(BaseModel):
     bill_type: BillType | None = None
-    account_number: str | None = None
-    payer_name: str | None = None
-    payer_email: str | None = None
-    service_address: str | None = None
-    description: str | None = None
-    amount_due: str | None = None
-    due_date: str | None = None
+    account_number: str | None = Field(default=None, max_length=64)
+    payer_name: str | None = Field(default=None, max_length=160)
+    payer_email: str | None = Field(default=None, max_length=254)
+    service_address: str | None = Field(default=None, max_length=240)
+    description: str | None = Field(default=None, max_length=500)
+    amount_due: str | None = Field(default=None, max_length=32)
+    due_date: str | None = Field(default=None, max_length=32)
     payment_status: BillStatus | None = None
-    payment_method: str | None = None
-    payment_ref: str | None = None
-    notes: str | None = None
-    amount_paid: str | None = None
-    dispute_status: str | None = None
-    dispute_notes: str | None = None
-    gl_account_code: str | None = None
-    line_items: list[dict] | None = None
+    payment_method: str | None = Field(default=None, max_length=64)
+    payment_ref: str | None = Field(default=None, max_length=128)
+    notes: str | None = Field(default=None, max_length=2000)
+    amount_paid: str | None = Field(default=None, max_length=32)
+    dispute_status: str | None = Field(default=None, max_length=32)
+    dispute_notes: str | None = Field(default=None, max_length=2000)
+    gl_account_code: str | None = Field(default=None, max_length=64)
+    line_items: list[dict] | None = Field(default=None, max_length=100)
+
+    @field_validator("payer_email")
+    @classmethod
+    def _validate_payer_email(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return validate_optional_email(v)
 
 
 _PUBLIC_SAFE_META_KEYS = {
@@ -465,7 +478,11 @@ async def import_bills_csv(
                 continue
             acct = (row.get("account_number") or "").strip()
             pname = (row.get("payer_name") or "").strip()
-            pemail = (row.get("payer_email") or "").strip()
+            try:
+                pemail = validate_optional_email(row.get("payer_email") or "")
+            except ValueError:
+                skipped += 1
+                continue
             addr = (row.get("service_address") or "").strip()
             desc = (row.get("description") or "").strip()
             due = (row.get("due_date") or "").strip()
@@ -519,8 +536,8 @@ async def import_bills_csv(
 
 
 class LateFeeIn(BaseModel):
-    flat_fee: str = "10.00"
-    percent_fee: float = 0.0
+    flat_fee: str = Field(default="10.00", max_length=32)
+    percent_fee: float = Field(default=0.0, ge=0.0, le=50.0)
     send_emails: bool = False
 
 
@@ -587,6 +604,8 @@ def apply_late_fees(
     request: Request,
     user: dict = Depends(_require_billing_staff),
 ):
+    if body.send_emails:
+        require_not_demo_mode("Sending late fee emails")
     flat_cents = _parse_cents(body.flat_fee)
     pct = max(0.0, float(body.percent_fee or 0.0))
     with pool.connection() as conn:
@@ -707,16 +726,16 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
 
 
 class RecordPaymentIn(BaseModel):
-    payment_amount: str
-    payment_method: str = "check"
-    payment_ref: str = ""
+    payment_amount: str = Field(..., max_length=32)
+    payment_method: str = Field(default="check", max_length=64)
+    payment_ref: str = Field(default="", max_length=128)
 
 
 class RefundIn(BaseModel):
-    refund_amount: str
-    refund_method: str = "check"
-    refund_ref: str = ""
-    reason: str = ""
+    refund_amount: str = Field(..., max_length=32)
+    refund_method: str = Field(default="check", max_length=64)
+    refund_ref: str = Field(default="", max_length=128)
+    reason: str = Field(default="", max_length=500)
 
 
 @router.get("/bills/{bill_id}/transactions")

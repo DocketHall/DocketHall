@@ -136,17 +136,30 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
     assert prev2.json()["mailable_count"] == 0
     assert prev2.json()["skipped_already_mailed"] == 1
 
-    # 6. Webhook delivery update -> delivered (requires configured webhook secret)
+    # 6. Webhook delivery update -> delivered (requires timestamped Lob HMAC-SHA256 signature)
+    import hashlib
+    import hmac
+    import json
+    import time
+
     monkeypatch.setenv("PRINT_MAIL_WEBHOOK_SECRET", "test-mail-webhook-secret")
+    wh_payload = json.dumps({"event_type": {"id": "letter.delivered"}, "body": {"id": "ltr_test_999"}}).encode("utf-8")
     wh_unauth = anon_client.post(
         "/api/utilities/mail-webhook",
-        json={"event_type": {"id": "letter.delivered"}, "body": {"id": "ltr_test_999"}},
+        content=wh_payload,
+        headers={"Content-Type": "application/json"},
     )
     assert wh_unauth.status_code == 401
+    ts = str(int(time.time()))
+    sig = hmac.new(b"test-mail-webhook-secret", f"{ts}.".encode("utf-8") + wh_payload, hashlib.sha256).hexdigest()
     wh = anon_client.post(
         "/api/utilities/mail-webhook",
-        headers={"X-Webhook-Secret": "test-mail-webhook-secret"},
-        json={"event_type": {"id": "letter.delivered"}, "body": {"id": "ltr_test_999"}},
+        content=wh_payload,
+        headers={
+            "Content-Type": "application/json",
+            "Lob-Signature": f"t={ts},v1={sig}",
+            "Lob-Signature-Timestamp": ts,
+        },
     )
     assert wh.status_code == 200, wh.text
     assert wh.json()["updated"] is True
