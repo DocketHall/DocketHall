@@ -17,6 +17,7 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { StructuredCodeBody } from './codeHelpers.jsx';
@@ -298,7 +299,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
           </div>
 
           {imgModalOpen && (
-            <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Insert Image into City Code">
+            <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
               <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
                 <div className="between" style={{ marginBottom: '.65rem' }}>
                   <h3 style={{ margin: 0 }}>Insert Image / Diagram</h3>
@@ -369,7 +370,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 </div>
                 {imgErr && <div className="error-msg" role="alert" style={{ marginTop: '.5rem' }}>{imgErr}</div>}
               </div>
-            </div>
+            </ModalDialog>
           )}
 
           <div className="row" style={{ marginBottom: '.85rem', alignItems: 'center' }}>

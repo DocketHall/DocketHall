@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import ModalDialog from './ModalDialog.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 
@@ -72,10 +73,9 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="setup-wizard-title"
+    <ModalDialog
+      ariaLabelledBy="setup-wizard-title"
+      onClose={() => onClose?.()}
       style={{
         position: 'fixed',
         inset: 0,
@@ -86,7 +86,6 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         padding: '1rem',
         zIndex: 1100,
       }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
     >
       <div className="card" style={{ width: '100%', maxWidth: 620, margin: 0 }}>
         <div className="between" style={{ marginBottom: '.75rem' }}>
@@ -199,6 +198,6 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
           </div>
         )}
       </div>
-    </div>
+    </ModalDialog>
   );
 }

@@ -203,7 +203,7 @@ export function RecordsPublicTab({ features = {} }) {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 'auto' }}>
             <option value="">All Categories</option>
             {['Contract', 'Resolution', 'Ordinance', 'Agreement', 'Easement', 'Policy', 'Other'].map((c) => (
@@ -242,19 +242,19 @@ export function RecordsPublicTab({ features = {} }) {
               }
             }}
           >
-            <input required placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: 1, minWidth: 150 }} />
-            <input type="email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: 1, minWidth: 160 }} />
-            <input required placeholder="Records Subject *" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
-            <input placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
+            <input required aria-label="Requester name" placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: 1, minWidth: 150 }} />
+            <input type="email" aria-label="Requester email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: 1, minWidth: 160 }} />
+            <input required aria-label="Records request subject" placeholder="Records Subject *" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
+            <input aria-label="Records request details or date range" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
             <button type="submit" className="btn sm primary">Submit Request</button>
           </form>
           {foiaResult && (
-            <div style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
+            <div role="status" style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
               Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{foiaResult.due_date}</strong>
             </div>
           )}
           <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <input placeholder="Track Request # (e.g. PRR-2026-0001)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} style={{ minWidth: 220 }} />
+            <input aria-label="Track public records request number" placeholder="Track Request # (e.g. PRR-2026-0001)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} style={{ minWidth: 220 }} />
             <button
               type="button"
               className="btn sm"

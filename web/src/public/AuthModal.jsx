@@ -149,8 +149,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           : 'Sign In to DocketHall';
 
   return (
-    <dialog ref={dlgRef} onCancel={(e) => { e.preventDefault(); onClose(); }} style={{ maxWidth: 400, width: '92%' }}>
-      <h2 style={{ marginTop: 0 }}>{heading}</h2>
+    <dialog ref={dlgRef} aria-labelledby="auth-modal-title" onCancel={(e) => { e.preventDefault(); onClose(); }} style={{ maxWidth: 400, width: '92%' }}>
+      <h2 id="auth-modal-title" style={{ marginTop: 0 }}>{heading}</h2>
       {reason && mode === 'login' && (
         <p className="muted" style={{ marginTop: 0, fontSize: '.9rem' }}>{reason}</p>
       )}
@@ -333,44 +333,44 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </button>
         </div>
       </form>
-      <div style={{ marginTop: '.75rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+      <div style={{ marginTop: '.75rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.35rem' }}>
         {mode === 'login' && (
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
               setMode('forgot');
               setError('');
               setInfo('');
             }}
           >
             Forgot password?
-          </a>
+          </button>
         )}
         {(mode === 'forgot' || mode === 'reset') ? (
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
               setMode('login');
               setError('');
               setInfo('');
             }}
           >
             Back to Sign In
-          </a>
+          </button>
         ) : (
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
               setMode((v) => (v === 'register' ? 'login' : 'register'));
               setError('');
               setInfo('');
             }}
           >
             {mode === 'register' ? 'Already have an account? Sign in' : 'Need a citizen/contractor account? Register'}
-          </a>
+          </button>
         )}
       </div>
     </dialog>
