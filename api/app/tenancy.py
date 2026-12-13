@@ -192,7 +192,7 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
 
     host = _normalize_host(raw_host)
     if not host:
-        return ("default", "public")
+        return None
 
     with raw_connection() as conn:
         row = conn.execute(

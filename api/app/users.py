@@ -124,13 +124,21 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin)):
         )
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
+    clean_email = body.email.strip()
     try:
         with pool.connection() as conn:
+            if clean_email:
+                dup = conn.execute(
+                    "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
+                    (clean_email,),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(status_code=409, detail="Email address is already registered")
             row = conn.execute(
                 "INSERT INTO users (username, email, title, password_hash, role, permissions, email_verified) "
                 "VALUES (%s, %s, %s, %s, %s, %s, TRUE) "
                 "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title",
-                (username, body.email.strip(), body.title.strip(), hash_password(password), body.role, Jsonb(clean_perms)),
+                (username, clean_email, body.title.strip(), hash_password(password), body.role, Jsonb(clean_perms)),
             ).fetchone()
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Username already exists")
@@ -154,12 +162,25 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
 
     with pool.connection() as conn:
         existing = conn.execute(
-            "SELECT id, role FROM users WHERE id = %s", (user_id,)
+            "SELECT id, role, email FROM users WHERE id = %s", (user_id,)
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="User not found")
         if existing[1] == "admin" and body.role is not None:
             raise HTTPException(status_code=400, detail="Cannot change admin role")
+
+        new_email = body.email.strip() if body.email is not None else None
+        email_changed = False
+        if new_email is not None:
+            if new_email:
+                dup = conn.execute(
+                    "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> '' AND id <> %s",
+                    (new_email, user_id),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(status_code=409, detail="Email address is already registered")
+            if new_email.lower() != (existing[2] or "").strip().lower():
+                email_changed = True
 
         perms_param = (
             Jsonb(_validate_permissions(body.permissions))
@@ -171,6 +192,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             "is_active = COALESCE(%s, is_active), "
             "role = COALESCE(%s, role), "
             "email = COALESCE(%s, email), "
+            "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
             "title = COALESCE(%s, title), "
             "permissions = COALESCE(%s, permissions) "
             "WHERE id = %s "
@@ -178,7 +200,8 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             (
                 body.is_active,
                 body.role,
-                body.email.strip() if body.email is not None else None,
+                new_email,
+                email_changed,
                 body.title.strip() if body.title is not None else None,
                 perms_param,
                 user_id,

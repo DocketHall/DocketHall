@@ -20,6 +20,7 @@ import logging
 import mimetypes
 import os
 import re
+import secrets
 import tempfile
 import zipfile
 from datetime import date, datetime, timedelta, timezone
@@ -48,6 +49,22 @@ router = APIRouter()
 
 BACKUP_FORMAT = "civicdesk-backup-v1"
 _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_SECRET_CONFIG_KEY_RE = re.compile(r"(secret|password|passwd|token|api_key|apikey|private_key|access_key)", re.IGNORECASE)
+
+
+def _strip_secret_config_keys(obj):
+    """Recursively blank out secret-like keys inside integration JSONB configs before export."""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if _SECRET_CONFIG_KEY_RE.search(str(k)):
+                out[k] = "" if isinstance(v, str) or v is None else _strip_secret_config_keys(v)
+            else:
+                out[k] = _strip_secret_config_keys(v)
+        return out
+    if isinstance(obj, list):
+        return [_strip_secret_config_keys(x) for x in obj]
+    return obj
 
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
@@ -325,7 +342,7 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
 
     try:
         with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            # 1. Machine-reconstructible JSON tables (never export plaintext integration or webhook secrets)
+            # 1. Machine-reconstructible JSON tables (never export plaintext integration, webhook, or subscription secrets)
             for tname, rows in table_data.items():
                 if tname == "core_integrations":
                     sanitized = []
@@ -333,12 +350,14 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                         nr = dict(r)
                         if "api_key" in nr:
                             nr["api_key"] = ""
-                        if isinstance(nr.get("config"), dict) and "webhook_secret" in nr["config"]:
-                            nr["config"] = {**nr["config"], "webhook_secret": ""}
+                        if isinstance(nr.get("config"), dict):
+                            nr["config"] = _strip_secret_config_keys(nr["config"])
                         sanitized.append(nr)
                     rows = sanitized
                 elif tname == "outbound_webhooks":
                     rows = [{**r, "secret": ""} if "secret" in r else r for r in rows]
+                elif tname == "public_subscriptions":
+                    rows = [{**r, "token": ""} if "token" in r else r for r in rows]
                 zf.writestr(f"data/{tname}.json", json.dumps(rows, indent=2))
 
             # 2. Human-readable agendas & attachments index
@@ -701,6 +720,8 @@ async def import_archive(
                                 v = tenant_object_key(strip_tenant_prefix(v))
                             if c == "email" and v is None:
                                 v = ""
+                            if tname == "public_subscriptions" and c == "token" and not v:
+                                v = secrets.token_urlsafe(24)
                             if c == "node_type" and not v:
                                 v = "section"
                             if c in jsonb_cols:

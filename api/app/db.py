@@ -66,17 +66,24 @@ class _TenantAwarePool:
             conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
             if not conn.autocommit:
                 conn.commit()
+            exc_occurred = False
             try:
                 yield conn
+            except BaseException:
+                exc_occurred = True
+                raise
             finally:
                 if schema != "public":
                     try:
-                        if not conn.autocommit and conn.info.transaction_status == psycopg.pq.TransactionStatus.INERROR:
-                            conn.rollback()
-                        if conn.autocommit or conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE:
-                            conn.execute("SET search_path TO public")
-                            if not conn.autocommit:
+                        if not conn.autocommit:
+                            tx_status = conn.info.transaction_status
+                            if exc_occurred or tx_status == psycopg.pq.TransactionStatus.INERROR:
+                                conn.rollback()
+                            elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
                                 conn.commit()
+                        conn.execute("SET search_path TO public")
+                        if not conn.autocommit:
+                            conn.commit()
                     except Exception:
                         pass
 

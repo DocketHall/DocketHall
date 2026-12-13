@@ -226,8 +226,8 @@ def subscribe(body: SubscribeIn, request: Request):
                 "VALUES (%s, %s, %s, TRUE, %s, %s) "
                 "ON CONFLICT (email, topic) DO UPDATE SET "
                 "is_active = TRUE, "
-                "phone = CASE WHEN EXCLUDED.phone != '' THEN EXCLUDED.phone ELSE public_subscriptions.phone END, "
-                "sms_enabled = EXCLUDED.sms_enabled "
+                "phone = CASE WHEN public_subscriptions.phone = '' AND EXCLUDED.phone != '' THEN EXCLUDED.phone ELSE public_subscriptions.phone END, "
+                "sms_enabled = CASE WHEN public_subscriptions.phone = '' THEN EXCLUDED.sms_enabled ELSE public_subscriptions.sms_enabled END "
                 "RETURNING token",
                 (email, t, tok, phone, sms_enabled),
             ).fetchone()
