@@ -349,7 +349,11 @@ def get_compliance_certificate_pdf(
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="compliance-{p["id"]}.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="compliance-{prog_id}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

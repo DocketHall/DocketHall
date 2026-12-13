@@ -317,6 +317,7 @@ def get_backup_status(_: dict = Depends(require_admin)):
 @router.put("/settings")
 def update_backup_settings(body: BackupSettingsIn, _: dict = Depends(require_admin)):
     """Update the backup reminder interval in days (0 disables the reminder)."""
+    require_not_demo_mode("Updating backup settings")
     with pool.connection() as conn:
         conn.execute(
             "UPDATE agenda_preferences SET backup_reminder_days = %s, updated_at = now() WHERE id = 1",
@@ -557,8 +558,9 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
 
 
 @router.get("/export")
-def export_archive(user: dict = Depends(require_admin)):
+def export_archive(user: dict = Depends(require_infra_admin)):
     """Export all DocketHall data in a human-readable and machine-reconstructible .zip archive."""
+    require_not_demo_mode("Backup export")
     tmp_path = _build_backup_zip(include_users=True, exported_by=user["username"])
 
     with pool.connection() as conn:
@@ -570,7 +572,7 @@ def export_archive(user: dict = Depends(require_admin)):
         tmp_path,
         media_type="application/zip",
         filename=f"civicdesk_backup_{stamp}.zip",
-        headers={"Cache-Control": "private, no-store"},
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
         background=BackgroundTask(os.unlink, tmp_path),
     )
 

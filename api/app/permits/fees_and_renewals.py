@@ -304,10 +304,15 @@ def get_permit_receipt_pdf(
     ]))
     story.append(stbl)
     doc.build(story)
+    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{permit["permit_number"]}-receipt.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_pnum}-receipt.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -457,10 +462,15 @@ def get_neighbor_notices_pdf(
     ]))
     story.append(rtbl)
     doc.build(story)
+    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{permit["permit_number"]}-neighbor-notices.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_pnum}-neighbor-notices.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

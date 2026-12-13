@@ -194,14 +194,14 @@ def _load_google_cloud_state(conn) -> dict:
 
 
 class GoogleCloudConfigIn(BaseModel):
-    api_key: str | None = None
-    project_id: str | None = None
+    api_key: str | None = Field(None, max_length=512)
+    project_id: str | None = Field(None, max_length=128)
     enabled: bool | None = None
     validate_key: bool = True
 
 
 class GoogleCloudValidateIn(BaseModel):
-    api_key: str | None = None
+    api_key: str | None = Field(None, max_length=512)
 
 
 @router.get("/google-cloud")
@@ -713,11 +713,11 @@ def send_direct_email(
 
 
 class EmailConfigIn(BaseModel):
-    smtp_host: str | None = None
-    smtp_port: int | None = None
-    smtp_username: str | None = None
-    sender_email: str | None = None
-    app_password: str | None = None
+    smtp_host: str | None = Field(None, max_length=255)
+    smtp_port: int | None = Field(None, ge=1, le=65535)
+    smtp_username: str | None = Field(None, max_length=254)
+    sender_email: str | None = Field(None, max_length=254)
+    app_password: str | None = Field(None, max_length=512)
     enabled: bool | None = None
 
 
@@ -780,7 +780,14 @@ def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_infra
     cur_sender = (existing[2] or "") if existing else ""
     cur_cfg = dict(existing[3]) if (existing and isinstance(existing[3], dict)) else {}
 
-    new_sender = cur_sender if body.sender_email is None else body.sender_email.strip()
+    if body.sender_email is None:
+        new_sender = cur_sender
+    else:
+        from .blog_utils import validate_optional_email
+        try:
+            new_sender = validate_optional_email(body.sender_email)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     new_pw = cur_pw if (body.app_password is None or not body.app_password.strip()) else body.app_password.replace(" ", "").strip()
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
 
@@ -880,15 +887,15 @@ def delete_email_config(_: dict = Depends(require_infra_admin)):
 
 class PrintMailConfigIn(BaseModel):
     enabled: bool | None = None
-    vendor: str | None = None
-    api_url: str | None = None
-    api_key: str | None = None
-    from_name: str | None = None
-    from_address_line1: str | None = None
-    from_city: str | None = None
-    from_state: str | None = None
-    from_zip: str | None = None
-    address_placement: str | None = None
+    vendor: str | None = Field(None, max_length=64)
+    api_url: str | None = Field(None, max_length=2048)
+    api_key: str | None = Field(None, max_length=512)
+    from_name: str | None = Field(None, max_length=160)
+    from_address_line1: str | None = Field(None, max_length=200)
+    from_city: str | None = Field(None, max_length=100)
+    from_state: str | None = Field(None, max_length=32)
+    from_zip: str | None = Field(None, max_length=32)
+    address_placement: str | None = Field(None, max_length=64)
     color: bool | None = None
 
 
