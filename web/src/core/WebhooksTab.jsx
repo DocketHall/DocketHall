@@ -165,17 +165,17 @@ export default function WebhooksTab() {
         <form onSubmit={createWebhook} style={{ display: 'grid', gap: '.65rem', maxWidth: 680 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.6rem' }}>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Endpoint Name *</label>
-              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
+              <label htmlFor="webhook-name" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Endpoint Name *</label>
+              <input id="webhook-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
             </div>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target URL *</label>
-              <input required type="url" value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="https://hooks.example.com/dockethall" />
+              <label htmlFor="webhook-url" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target URL *</label>
+              <input id="webhook-url" required type="url" value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="https://hooks.example.com/dockethall" />
             </div>
           </div>
           <div>
-            <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Signing Secret (optional, auto-generated if blank)</label>
-            <input value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_…" />
+            <label htmlFor="webhook-secret" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Signing Secret (optional, auto-generated if blank)</label>
+            <input id="webhook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_…" />
           </div>
           <div>
             <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.35rem' }}>Subscribed Events</div>

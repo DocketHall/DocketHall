@@ -89,6 +89,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             <span>City Information Pages</span>
           </h2>
           <input
+            aria-label="Search city info pages"
             placeholder="Search city info…"
             value={q}
             onChange={(e) => setQ(e.target.value)}

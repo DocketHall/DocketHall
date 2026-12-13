@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -400,15 +401,13 @@ export default function CalendarManagePage({ initialTab = '' }) {
       )}
 
       {editingRes && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-res-title"
+        <ModalDialog
+          ariaLabelledBy="edit-res-title"
+          onClose={() => { if (!savingRes) setEditingRes(null); }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
           }}
-          onClick={(e) => { if (e.target === e.currentTarget && !savingRes) setEditingRes(null); }}
         >
           <div className="card" style={{ width: '100%', maxWidth: '460px', margin: 0 }}>
             <h2 id="edit-res-title" style={{ marginTop: 0 }}>Edit Notes &amp; Fee — {editingRes.reservation_number}</h2>
@@ -446,7 +445,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </section>
   );
