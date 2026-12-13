@@ -99,7 +99,7 @@ class SecurityAuditRound4StaticTests(unittest.TestCase):
         self.assertGreaterEqual(demo_compose.count("read_only: true"), 2)
 
         my_acct = (ROOT / "api" / "app" / "my_account.py").read_text(encoding="utf-8")
-        self.assertIn('("admin", "admin_staff", "non_admin_staff")', my_acct)
+        self.assertIn('can_match_email = bool(user.get("email_verified"))', my_acct)
         self.assertNotIn('("admin", "clerk", "staff", "inspector")', my_acct)
 
         notif_src = (ROOT / "api" / "app" / "notifications.py").read_text(encoding="utf-8")
