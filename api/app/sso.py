@@ -410,11 +410,11 @@ def o365_login_callback(
             if legacy:
                 conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s", (sso_key, legacy[0]))
                 row = legacy
+        claim_verified = (
+            claims.get("xms_edov") in (True, 1, "1", "true", "True")
+            or claims.get("email_verified") is True
+        )
         if not row:
-            claim_verified = (
-                claims.get("xms_edov") in (True, 1, "1", "true", "True")
-                or claims.get("email_verified") is True
-            )
             if verified_email_claim and claim_verified and (not is_multi_tenant_cfg or bool(allowed_raw)):
                 row = conn.execute(
                     "SELECT id, username, is_active FROM users WHERE LOWER(email) = %s AND email_verified = TRUE ORDER BY id ASC LIMIT 1",
@@ -434,10 +434,11 @@ def o365_login_callback(
             while conn.execute("SELECT 1 FROM users WHERE username = %s", (uname,)).fetchone():
                 uname = f"{base_uname[:26]}_{suffix}"
                 suffix += 1
+            auto_email_verified = bool(verified_email_claim and claim_verified)
             row = conn.execute(
                 "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
-                "VALUES (%s, %s, %s, %s, %s, TRUE, TRUE) RETURNING id, username, is_active",
-                (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], sso_key),
+                "VALUES (%s, %s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
+                (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], sso_key, auto_email_verified),
             ).fetchone()
 
         if not row[2]:
