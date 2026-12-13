@@ -278,6 +278,7 @@ def test_ai_receives_current_page_context(admin_client, monkeypatch):
 
     def _fake_call(api_key, model, payload, **kw):
         captured["sys"] = payload["systemInstruction"]["parts"][0]["text"]
+        captured["user"] = payload["contents"][-1]["parts"][0]["text"]
         return {"candidates": [{"content": {"parts": [{"text": "Viewing agenda #3."}]}}]}
 
     monkeypatch.setattr(ai_assistant, "_call_gemini", _fake_call)
@@ -292,8 +293,11 @@ def test_ai_receives_current_page_context(admin_client, monkeypatch):
         },
     )
     assert res.status_code == 200, res.text
-    assert "route='agendas/3'" in captured["sys"]
-    assert "heading='Parks Committee'" in captured["sys"]
+    # Round 13: page_context is isolated in the user turn rather than systemInstruction
+    assert "agendas/3" not in captured["sys"]
+    assert "Parks Committee" not in captured["sys"]
+    assert "route=agendas/3" in captured["user"]
+    assert "heading=Parks Committee" in captured["user"]
 
 
 def test_ai_merge_agenda_items(admin_client):
