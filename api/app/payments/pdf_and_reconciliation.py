@@ -344,7 +344,15 @@ def download_staff_bill_pdf(bill_id: int, _: dict = Depends(_require_billing_sta
         bill = _row_to_bill(r, include_private=True)
     pdf = _render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
-    return Response(content=pdf, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{safe_ref}.pdf"'})
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_ref}.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/public/bills/{reference_number}/receipt.pdf")
@@ -367,7 +375,15 @@ def download_public_bill_pdf(reference_number: str):
         raise HTTPException(status_code=404, detail="Bill not found")
     pdf = _render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
-    return Response(content=pdf, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{safe_ref}.pdf"'})
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_ref}.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 def _query_reconciliation_rows(

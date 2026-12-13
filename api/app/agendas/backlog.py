@@ -401,12 +401,20 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
         obj = _storage().get_object(_bucket(), object_key)
     except Exception:
         raise HTTPException(status_code=404, detail="Document file not found")
-    inline_types = ("application/pdf", "image/png", "image/jpeg")
-    is_inline = content_type in inline_types or content_type.startswith(("text/plain", "text/markdown"))
-    disp = "inline" if is_inline else "attachment"
+    from ..storage import safe_inline_media_type
+
+    head = obj.read(4096)
+    effective_ctype = (
+        "text/plain"
+        if (content_type or "").lower().startswith("text/markdown")
+        else (content_type or "application/octet-stream")
+    )
+    media_type, disp = safe_inline_media_type(head, effective_ctype)
 
     def stream():
         try:
+            if head:
+                yield head
             for chunk in obj.stream(65536):
                 yield chunk
         finally:
@@ -416,8 +424,12 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
     safe_fn = _SAFE_NAME_RE.sub("_", os.path.basename(filename or "document")).strip("._") or "document"
     return StreamingResponse(
         stream(),
-        media_type=content_type,
-        headers={"Content-Disposition": f'{disp}; filename="{safe_fn}"', "X-Content-Type-Options": "nosniff"},
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'{disp}; filename="{safe_fn}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

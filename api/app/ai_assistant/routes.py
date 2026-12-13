@@ -674,7 +674,7 @@ def _sse_ai_stream(
     return StreamingResponse(
         _gen(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers={"Cache-Control": "private, no-store, no-cache", "X-Accel-Buffering": "no"},
     )
 
 
