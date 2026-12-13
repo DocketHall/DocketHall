@@ -134,8 +134,10 @@ async def upload_permit_document(
             _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
         is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
-        if is_survey_doc and has_permission(user, "permits.manage"):
-            prop_id = _find_or_create_parcel_for_permit(conn, permit)
+        if is_survey_doc:
+            prop_id = _find_or_create_parcel_for_permit(
+                conn, permit, allow_create=has_permission(user, "permits.manage")
+            )
             if prop_id is not None:
                 s_type = "as_built" if is_as_built_doc else "boundary"
                 conn.execute(
@@ -182,7 +184,7 @@ async def upload_permit_document(
     return updated
 
 
-def _find_or_create_parcel_for_permit(conn, permit: dict) -> int | None:
+def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool = False) -> int | None:
     pid_str = (permit.get("parcel_id") or "").strip()
     addr_str = (permit.get("property_address") or "").strip()
     if not pid_str and not addr_str:
@@ -201,13 +203,21 @@ def _find_or_create_parcel_for_permit(conn, permit: dict) -> int | None:
         ).fetchone()
         if row:
             return row[0]
+    if not allow_create:
+        return None
     gen_pid = pid_str or f"ADDR-{permit['id']}"
     row = conn.execute(
         "INSERT INTO permit_parcels (parcel_id, address, owner_name) "
-        "VALUES (%s, %s, %s) ON CONFLICT (parcel_id) DO UPDATE SET address = EXCLUDED.address RETURNING id",
+        "VALUES (%s, %s, %s) ON CONFLICT (parcel_id) DO NOTHING RETURNING id",
         (gen_pid, addr_str, (permit.get("owner_name") or "").strip()),
     ).fetchone()
-    return row[0] if row else None
+    if row:
+        return row[0]
+    existing = conn.execute(
+        "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+        (gen_pid,),
+    ).fetchone()
+    return existing[0] if existing else None
 
 
 _VALID_SURVEY_TYPES = ("boundary", "topographic", "as_built", "wetland_shoreland", "other")
