@@ -104,7 +104,8 @@ class SecurityAuditStaticTests(unittest.TestCase):
         self.assertIn("meta = dict(r[24])", bills_src)
 
         stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertIn("cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]", stack)
+        self.assertNotIn("NET_BIND_SERVICE", stack)
+        self.assertIn("target: 8080", stack)
         self.assertIn("cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]", stack)
 
         demo_headers = (ROOT / "web" / "security_headers.demo.conf").read_text(encoding="utf-8")
