@@ -29,7 +29,7 @@ from psycopg import sql
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import has_permission, require_permission
+from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_notification_email
 from ..storage import get_object_or_404, safe_inline_media_type
@@ -134,6 +134,9 @@ def delete_parcel(parcel_pk: int, _: dict = Depends(require_permission("permits.
     return {"deleted": True, "id": parcel_pk}
 
 
+MAX_PERMIT_CSV_ROWS = 5000
+
+
 def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
     raw = file.file.read(10 * 1024 * 1024 + 1)
     if not raw:
@@ -147,10 +150,15 @@ def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
     reader = csv.DictReader(io.StringIO(text))
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="CSV header row is missing")
-    return [
-        {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
-        for row in reader
-    ]
+    rows: list[dict[str, str]] = []
+    for row in reader:
+        if len(rows) >= MAX_PERMIT_CSV_ROWS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"CSV import exceeds maximum of {MAX_PERMIT_CSV_ROWS} rows",
+            )
+        rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in row.items()})
+    return rows
 
 
 @router.get("/parcels/import-template.csv")
@@ -171,6 +179,7 @@ def import_parcels_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Importing parcels CSV")
     rows = _read_csv_dict_rows(file)
     imported = 0
     skipped = 0
@@ -229,6 +238,7 @@ def import_contractors_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Importing contractors CSV")
     rows = _read_csv_dict_rows(file)
     imported = 0
     skipped = 0
@@ -316,6 +326,7 @@ def import_historical_permits_csv(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Importing historical permits CSV")
     rows = _read_csv_dict_rows(file)
     imported = 0
     skipped = 0
@@ -617,6 +628,9 @@ def update_my_contractor_profile(
     return {"contractor": c}
 
 
+MAX_SELF_CONTRACTOR_DOCS = 20
+
+
 @router.post("/contractors/mine/coi", status_code=201)
 async def upload_my_contractor_coi(
     request: Request,
@@ -629,6 +643,15 @@ async def upload_my_contractor_coi(
         if not cur:
             raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
         cid = cur[0]
+        doc_cnt = conn.execute(
+            "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
+            (cid,),
+        ).fetchone()[0]
+        if doc_cnt >= MAX_SELF_CONTRACTOR_DOCS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached",
+            )
     c = await _store_contractor_coi_doc(cid, file, "Certificate of Insurance", True, user)
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
@@ -639,13 +662,21 @@ async def upload_my_contractor_coi(
         ).fetchone()
         c = _row_to_contractor(row)
         _attach_contractor_documents(conn, [c])
-    send_notification_email(
-        "permits_submitted",
-        f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
-        f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",
-        link_path="/app#contractors",
-        request=request,
-    )
+    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+    from ..tenancy import get_current_tenant_slug
+
+    can_email = True
+    if is_rate_limiting_enabled():
+        tenant = (get_current_tenant_slug() or "default").lower().strip()
+        can_email, _, _ = rate_limiter.check("contractor_coi_email", f"{tenant}:{cid}", 2, 3600)
+    if can_email:
+        send_notification_email(
+            "permits_submitted",
+            f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
+            f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",
+            link_path="/app#contractors",
+            request=request,
+        )
     return {"contractor": c}
 
 
