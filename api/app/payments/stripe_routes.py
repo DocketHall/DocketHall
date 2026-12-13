@@ -322,6 +322,10 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail="This bill is already paid")
             if row[6] == "waived":
                 raise HTTPException(status_code=400, detail="This bill has been waived")
+            if row[6] == "rolled_over":
+                raise HTTPException(status_code=400, detail="This bill has been rolled over to a newer billing cycle")
+            if row[6] == "certified_to_tax":
+                raise HTTPException(status_code=400, detail="This bill has been certified to county property taxes")
             cents = max(0, _parse_cents(row[5]) - _parse_cents(row[7]))
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")

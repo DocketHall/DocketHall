@@ -77,8 +77,12 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/records/requests/public-lookup", 60, 60),
     ("GET", "/api/records/requests/public-download", 30, 60),
     ("POST", "/api/calendar/reservations/public", 30, 60),
+    ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
     ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),
     ("GET", "/api/codification/public/full.pdf", 10, 60),
+    ("POST", "/api/pdf/check", 20, 60),
+    ("POST", "/api/pdf/remediate", 10, 60),
+    ("POST", "/api/pdf/accessible-html", 10, 60),
     ("POST", "/api/subscriptions/subscribe", 20, 60),
     ("POST", "/api/ai/public/command", 20, 300),
 ]
