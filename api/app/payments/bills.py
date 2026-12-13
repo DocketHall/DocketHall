@@ -245,11 +245,7 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                             json.dumps(body.line_items or []),
                         ),
                     ).fetchone()
-                    ref = (
-                        f"{prefix}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
-                        if body.bill_type == "citation"
-                        else f"{prefix}-{inserted[0]:05d}"
-                    )
+                    ref = f"{prefix}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
                     row = conn.execute(
                         sql.SQL("UPDATE municipal_bills SET reference_number = %s WHERE id = %s RETURNING {}").format(
                             sql.SQL(_BILL_COLS)
@@ -484,7 +480,7 @@ async def import_bills_csv(
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                         (tmp_ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
                     ).fetchone()
-                    ref = f"{btype[:4].upper()}-{inserted[0]:05d}"
+                    ref = f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
                     conn.execute(
                         "UPDATE municipal_bills SET reference_number = %s WHERE id = %s",
                         (ref, inserted[0]),

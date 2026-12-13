@@ -30,7 +30,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import is_demo_mode, require_permission
+from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_statement_pdf, _row_to_bill
@@ -879,11 +879,15 @@ def _num_field(row: dict, key: str, default: float = 0.0) -> float:
         return default
 
 
+MAX_UTILITY_CSV_ROWS = 5000
+
+
 @router.post("/import-csv", status_code=201)
 async def import_utility_csv(
     file: UploadFile = File(...),
     user: dict = Depends(_require_utilities_staff),
 ):
+    require_not_demo_mode("Importing utility billing CSV")
     raw_bytes = await file.read(5 * 1024 * 1024 + 1)
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
@@ -907,6 +911,11 @@ async def import_utility_csv(
 
         with conn.transaction():
             for row_num, raw_row in enumerate(reader, start=2):
+                if row_num - 1 > MAX_UTILITY_CSV_ROWS:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
+                    )
                 row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
                 account_number = row.get("account_number", "")
                 customer_name = row.get("customer_name", "")

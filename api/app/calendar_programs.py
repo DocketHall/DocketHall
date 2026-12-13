@@ -608,12 +608,44 @@ def update_program_registration(
 
 @router.delete("/programs/registrations/{reg_id}")
 def delete_program_registration(reg_id: int, user: dict = Depends(require_permission("calendar.manage"))):
-    with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM program_registrations WHERE id = %s RETURNING id, registration_number",
+    promoted_reg_num = ""
+    with pool.connection() as conn, conn.transaction():
+        cur = conn.execute(
+            "SELECT id, registration_number, program_id, status, payment_status "
+            "FROM program_registrations WHERE id = %s FOR UPDATE",
             (reg_id,),
         ).fetchone()
-        if not row:
+        if not cur:
             raise HTTPException(status_code=404, detail="Registration not found")
-    record_audit(user["username"], "calendar.registration_delete", f"Deleted registration {row[1]}")
-    return {"deleted": True, "id": reg_id}
+        if (cur[4] or "").lower() == "paid":
+            raise HTTPException(status_code=409, detail="Cannot delete a paid program registration")
+        prog_id, old_status = cur[2], cur[3]
+        conn.execute("DELETE FROM program_registrations WHERE id = %s", (reg_id,))
+        if old_status == "confirmed":
+            prog = conn.execute(
+                "SELECT capacity FROM recreation_programs WHERE id = %s FOR UPDATE",
+                (prog_id,),
+            ).fetchone()
+            cap = int(prog[0] or 0) if prog else 0
+            confirmed_cnt = conn.execute(
+                "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
+                (prog_id,),
+            ).fetchone()[0]
+            if cap == 0 or confirmed_cnt < cap:
+                nxt = conn.execute(
+                    "SELECT id, registration_number FROM program_registrations "
+                    "WHERE program_id = %s AND status = 'waitlisted' "
+                    "ORDER BY created_at ASC, id ASC LIMIT 1 FOR UPDATE",
+                    (prog_id,),
+                ).fetchone()
+                if nxt:
+                    conn.execute(
+                        "UPDATE program_registrations SET status = 'confirmed', updated_at = now() WHERE id = %s",
+                        (nxt[0],),
+                    )
+                    promoted_reg_num = nxt[1]
+    record_audit(user["username"], "calendar.registration_delete", f"Deleted registration {cur[1]}")
+    out = {"deleted": True, "id": reg_id}
+    if promoted_reg_num:
+        out["promoted_registration_number"] = promoted_reg_num
+    return out

@@ -369,8 +369,10 @@ def download_public_bill_pdf(reference_number: str):
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
         bill = _row_to_bill(r, include_private=False)
-    if (bill["bill_type"] == "utility" and not is_public_card_enabled("utilities")) or (
-        bill["bill_type"] == "citation" and not is_public_card_enabled("citations")
+    if (
+        bill["bill_type"] not in ("utility", "citation")
+        or (bill["bill_type"] == "utility" and not is_public_card_enabled("utilities"))
+        or (bill["bill_type"] == "citation" and not is_public_card_enabled("citations"))
     ):
         raise HTTPException(status_code=404, detail="Bill not found")
     pdf = _render_bill_pdf(bill)
