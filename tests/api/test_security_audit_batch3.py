@@ -11,7 +11,15 @@ def test_sso_error_redirect_url_encoded(anon_client):
         follow_redirects=False,
     )
     assert res.status_code == 302
-    assert "sso_error=access_denied%26injected%3D1" in res.headers["location"]
+    assert res.headers["location"] == "/?sso_error=sso_failed"
+    assert "injected" not in res.headers["location"]
+
+    ok_res = anon_client.get(
+        "/api/auth/o365/callback?error=access_denied",
+        follow_redirects=False,
+    )
+    assert ok_res.status_code == 302
+    assert ok_res.headers["location"] == "/?sso_error=access_denied"
 
 
 def test_get_app_base_url_respects_allowed_hosts(monkeypatch):
