@@ -501,11 +501,8 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         )
     if semail and "@" in semail:
         from .integrations import send_direct_email
-        from .rate_limit import is_rate_limiting_enabled, rate_limiter
-        can_email = True
-        if is_rate_limiting_enabled():
-            can_email, _, _ = rate_limiter.check("public_confirm_email", semail.lower(), 3, 3600)
-        if can_email:
+        from .rate_limit import check_public_confirm_email_rate_limit
+        if check_public_confirm_email_rate_limit(semail):
             send_direct_email(
                 [semail],
                 f"[DocketHall] Confirmation: {f_row[2]}",

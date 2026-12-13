@@ -1408,6 +1408,9 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
     }
 
 
+MAX_MAIL_WEBHOOK_BYTES = 1024 * 1024  # 1 MiB
+
+
 @router.post("/mail-webhook")
 async def print_mail_webhook(request: Request):
     """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
@@ -1417,12 +1420,28 @@ async def print_mail_webhook(request: Request):
     import time
     from .auth import _read_env_or_file
 
-    raw_body = await request.body()
+    content_len = request.headers.get("content-length")
+    if content_len:
+        try:
+            if int(content_len) > MAX_MAIL_WEBHOOK_BYTES:
+                raise HTTPException(status_code=413, detail="Webhook payload too large")
+        except ValueError:
+            pass
+
+    chunks: list[bytes] = []
+    total_bytes = 0
+    async for chunk in request.stream():
+        total_bytes += len(chunk)
+        if total_bytes > MAX_MAIL_WEBHOOK_BYTES:
+            raise HTTPException(status_code=413, detail="Webhook payload too large")
+        chunks.append(chunk)
+    raw_body = b"".join(chunks)
+
     with pool.connection() as conn:
         _, _, _, cfg = _load_print_mail_runtime(conn)
     secret = (cfg.get("webhook_secret") or "").strip() or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
     if not secret:
-        raise HTTPException(status_code=403, detail="Print-and-mail webhook secret is not configured")
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
     provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
     lob_sig_hdr = (request.headers.get("Lob-Signature") or "").strip()

@@ -160,8 +160,9 @@ def _upsert_section_tree(
                     conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (obj_key, sec_id))
                     if old_obj:
                         _remove_storage_objects([old_obj])
-                except Exception as exc:
-                    stats["warnings"].append(f"Section {sec_num}: stored text but PDF upload failed ({exc})")
+                except Exception:
+                    logger.warning("Codification PDF upload failed for section %s", sec_num, exc_info=True)
+                    stats["warnings"].append(f"Section {sec_num}: stored text but PDF upload failed")
 
         if child_nodes:
             _upsert_section_tree(
@@ -613,6 +614,7 @@ async def import_code_pdfs(
     override_tree_json: str | None = Form(None),
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    require_not_demo_mode("Bulk PDF code import")
     if not files:
         raise HTTPException(status_code=400, detail="Please upload at least one PDF or .zip file")
     if len(files) > MAX_IMPORT_FILES:

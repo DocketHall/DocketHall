@@ -308,11 +308,8 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
 
     if body.contact_email.strip():
         try:
-            from .rate_limit import is_rate_limiting_enabled, rate_limiter
-            can_email = True
-            if is_rate_limiting_enabled():
-                can_email, _, _ = rate_limiter.check("public_confirm_email", body.contact_email.strip().lower(), 3, 3600)
-            if can_email:
+            from .rate_limit import check_public_confirm_email_rate_limit
+            if check_public_confirm_email_rate_limit(body.contact_email):
                 status_note = (
                     "Your spot is confirmed."
                     if reg_status == "confirmed"

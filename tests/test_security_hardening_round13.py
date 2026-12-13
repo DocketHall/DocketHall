@@ -49,7 +49,7 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
         src = self._read("api/app/subscriptions.py")
         self.assertIn("if topic not in _VALID_TOPIC_IDS or is_demo_mode():", src)
         self.assertIn("sms_enabled = False", src)
-        self.assertIn('rate_limiter.check("public_confirm_email", email, 3, 3600)', src)
+        self.assertIn("check_public_confirm_email_rate_limit(email)", src)
         self.assertIn("smtp = None if is_demo_mode() else _get_smtp_config(conn)", src)
 
     def test_password_reset_enforces_per_account_throttle(self):
