@@ -108,12 +108,12 @@ def public_complaint_log(
     q: str = Query(""),
     status: str = Query(""),
     ordinance: str = Query(""),
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
 ):
     """Public Complaint Log Book (Section 618.025).
     Complainant names, contact info, internal notes, and confidential files are stripped.
     """
-    clauses = ["1=1"]
-    params: list = []
     clauses = [sql.SQL("1=1")]
     params: list = []
     if q.strip():
@@ -134,18 +134,60 @@ def public_complaint_log(
         params.append(f"%{ordinance.strip()}%")
 
     where_sql = sql.SQL(" AND ").join(clauses)
+    params.extend([limit, offset])
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT 500").format(
+            sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
                 sql.SQL(_SELECT_COLS), where_sql
             ),
             params,
         ).fetchall()
-        items = []
-        for r in rows:
-            docs = _fetch_docs(conn, r[0], include_confidential=False)
-            act = _fetch_activity(conn, r[0], include_internal=False)
-            items.append(_serialize_public(r, docs=docs, activity=act))
+        ids = [r[0] for r in rows]
+        docs_by_cid: dict[int, list[dict]] = {}
+        act_by_cid: dict[int, list[dict]] = {}
+        if ids:
+            doc_rows = conn.execute(
+                "SELECT id, complaint_id, doc_category, is_confidential, title, filename, "
+                "       content_type, size_bytes, uploaded_by, created_at "
+                "FROM complaint_documents "
+                "WHERE complaint_id = ANY(%s) AND is_confidential = FALSE "
+                "ORDER BY id ASC",
+                (ids,),
+            ).fetchall()
+            for dr in doc_rows:
+                docs_by_cid.setdefault(dr[1], []).append({
+                    "id": dr[0],
+                    "complaint_id": dr[1],
+                    "doc_category": dr[2],
+                    "is_confidential": dr[3],
+                    "title": dr[4],
+                    "filename": dr[5],
+                    "content_type": dr[6],
+                    "size_bytes": dr[7],
+                    "uploaded_by": "",
+                    "created_at": _iso(dr[9]),
+                })
+            act_rows = conn.execute(
+                "SELECT id, complaint_id, action, actor_username, is_internal, note, created_at "
+                "FROM complaint_activity_log "
+                "WHERE complaint_id = ANY(%s) AND is_internal = FALSE "
+                "ORDER BY id DESC",
+                (ids,),
+            ).fetchall()
+            for ar in act_rows:
+                act_by_cid.setdefault(ar[1], []).append({
+                    "id": ar[0],
+                    "complaint_id": ar[1],
+                    "action": ar[2],
+                    "actor_username": "",
+                    "is_internal": ar[4],
+                    "note": ar[5],
+                    "created_at": _iso(ar[6]),
+                })
+        items = [
+            _serialize_public(r, docs=docs_by_cid.get(r[0], []), activity=act_by_cid.get(r[0], []))
+            for r in rows
+        ]
     return {"items": items}
 
 

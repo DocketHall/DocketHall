@@ -16,6 +16,8 @@
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification bulk import: URL/HTML/ZIP/PDF scraping, preview, and commit."""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
@@ -32,6 +34,7 @@ from ..codification_parser import (
 from ..db import pool
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 from .url_discovery import _fetch_public_pdf_bytes
@@ -208,8 +211,11 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
                     imported += 1
                 else:
                     skipped += 1
-            except Exception as exc:
+            except ValueError as exc:
                 failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc)})
+            except Exception:
+                logger.warning("Failed bulk linked PDF import for section %s", sec_id, exc_info=True)
+                failed.append({"id": sec_id, "section_number": sec_num, "error": "Failed to fetch or parse PDF"})
         else:
             outcome = _split_or_reformat_row(
                 sec_id,
@@ -353,8 +359,9 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
                             (body.target_chapter_id, subtree_ids),
                         )
                         affected += res.rowcount or 0
-                except Exception as exc:
-                    failed.append({"id": sid, "section_number": snum, "error": f"Conflict moving {snum}: {exc}"})
+                except Exception:
+                    logger.warning("Failed moving code section %s to chapter %s", sid, body.target_chapter_id, exc_info=True)
+                    failed.append({"id": sid, "section_number": snum, "error": f"Conflict moving section {snum} to target chapter"})
             return {"action": action, "affected": affected, "skipped": skipped, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": failed}
 
         rows = conn.execute(
@@ -386,8 +393,11 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
                     affected += 1
                 else:
                     skipped += 1
-            except Exception as exc:
+            except ValueError as exc:
                 failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc)})
+            except Exception:
+                logger.warning("Failed bulk reextract for section %s", sec_id, exc_info=True)
+                failed.append({"id": sec_id, "section_number": sec_num, "error": "Failed to re-extract PDF"})
         else:
             outcome = _split_or_reformat_row(
                 sec_id,
