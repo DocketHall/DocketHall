@@ -25,14 +25,17 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState('');
 
   const runSearch = async (e) => {
     e.preventDefault();
     const term = q.trim();
     if (term.length < 2) {
       setResults(null);
+      setHint('Enter at least 2 characters to search.');
       return;
     }
+    setHint('');
     setBusy(true);
     try {
       const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
@@ -69,12 +72,13 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
+              if (hint) setHint('');
               if (!e.target.value.trim()) setResults(null);
             }}
             style={{ width: '100%', paddingLeft: '2.15rem' }}
           />
         </div>
-        <button type="submit" className="btn primary" disabled={busy || q.trim().length < 2} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+        <button type="submit" className="btn primary" disabled={busy} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -92,11 +96,16 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
           <span>{busy ? 'Searching…' : 'Search'}</span>
         </button>
         {results !== null && (
-          <button type="button" className="btn" onClick={() => { setQ(''); setResults(null); }}>
+          <button type="button" className="btn" onClick={() => { setQ(''); setResults(null); setHint(''); }}>
             Clear
           </button>
         )}
       </form>
+      {hint && (
+        <p role="status" style={{ margin: '.45rem 0 0', fontSize: '.84rem', color: heroMode ? '#ffffff' : '#475569' }}>
+          {hint}
+        </p>
+      )}
 
       {Array.isArray(results) && (
         <div

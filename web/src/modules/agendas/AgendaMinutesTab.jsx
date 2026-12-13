@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
 
 function computeRollCallSummary(rollCall) {
@@ -502,7 +503,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       </div>
 
       {sendModalOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Send Minutes to Agenda for Approval">
+        <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
           <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
             <div className="between" style={{ marginBottom: '.65rem' }}>
               <h3 style={{ margin: 0 }}>Send Minutes to Agenda for Approval</h3>
@@ -572,7 +573,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
 
       {showOrdinances && (

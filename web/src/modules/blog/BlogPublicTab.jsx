@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
@@ -758,9 +759,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       )}
 
       {postModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <ModalDialog
+          ariaLabelledBy="blog-post-modal-title"
+          onClose={() => setPostModal(null)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -774,7 +775,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         >
           <div className="card" style={{ width: '100%', maxWidth: 740, maxHeight: '90vh', overflowY: 'auto', marginBottom: 0 }}>
             <div className="between" style={{ marginBottom: '.75rem' }}>
-              <h2 style={{ margin: 0 }}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</h2>
+              <h2 id="blog-post-modal-title" style={{ margin: 0 }}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</h2>
               <button type="button" className="btn sm" onClick={() => setPostModal(null)}>Close</button>
             </div>
             <form onSubmit={savePostModal}>
@@ -885,13 +886,13 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
 
       {catModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <ModalDialog
+          ariaLabelledBy="blog-cat-modal-title"
+          onClose={() => setCatModal(null)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -905,7 +906,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         >
           <div className="card" style={{ width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', marginBottom: 0 }}>
             <div className="between" style={{ marginBottom: '.75rem' }}>
-              <h2 style={{ margin: 0 }}>Live Edit: Category &amp; Custom Text</h2>
+              <h2 id="blog-cat-modal-title" style={{ margin: 0 }}>Live Edit: Category &amp; Custom Text</h2>
               <button type="button" className="btn sm" onClick={() => setCatModal(null)}>Close</button>
             </div>
             <form onSubmit={saveCatModal}>
@@ -944,7 +945,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

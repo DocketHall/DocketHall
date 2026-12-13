@@ -211,8 +211,8 @@ export function StripePaymentsCard({ showToast }) {
             />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 220 }}>
-            <label>Webhook Endpoint URL (for Stripe Dashboard)</label>
-            <input readOnly value={`${window.location.origin}/api/payments/webhook`} />
+            <label htmlFor="stripe-webhook-url">Webhook Endpoint URL (for Stripe Dashboard)</label>
+            <input id="stripe-webhook-url" readOnly value={`${window.location.origin}/api/payments/webhook`} />
           </div>
         </div>
 
@@ -334,23 +334,24 @@ export function PrintMailCard({ showToast }) {
       >
         <div className="row">
           <div className="field" style={{ flex: 1, minWidth: 160 }}>
-            <label>Mail Vendor</label>
-            <select value={vendor} onChange={(e) => setVendor(e.target.value)}>
+            <label htmlFor="mail-vendor">Mail Vendor</label>
+            <select id="mail-vendor" value={vendor} onChange={(e) => setVendor(e.target.value)}>
               <option value="lob">Lob Letters API</option>
               <option value="postgrid">PostGrid Letters API</option>
               <option value="custom_webhook">Custom Print-Mail Webhook</option>
             </select>
           </div>
           <div className="field" style={{ flex: 2, minWidth: 220 }}>
-            <label>API Endpoint URL</label>
-            <input value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
+            <label htmlFor="mail-api-url">API Endpoint URL</label>
+            <input id="mail-api-url" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
           </div>
         </div>
 
         <div className="row">
           <div className="field" style={{ flex: 1, minWidth: 220 }}>
-            <label>API Key {cfg?.has_api_key ? `(saved: ${cfg.api_key_masked})` : ''}</label>
+            <label htmlFor="mail-api-key">API Key {cfg?.has_api_key ? `(saved: ${cfg.api_key_masked})` : ''}</label>
             <input
+              id="mail-api-key"
               type="password"
               placeholder={cfg?.has_api_key ? 'Leave blank to keep existing key' : 'live_... or test_...'}
               value={apiKey}
@@ -358,38 +359,38 @@ export function PrintMailCard({ showToast }) {
             />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 180 }}>
-            <label>Address Placement</label>
-            <select value={placement} onChange={(e) => setPlacement(e.target.value)}>
+            <label htmlFor="mail-address-placement">Address Placement</label>
+            <select id="mail-address-placement" value={placement} onChange={(e) => setPlacement(e.target.value)}>
               <option value="insert_blank_page">Insert Blank Address Page (recommended)</option>
               <option value="top_first_page">Top of First Page</option>
             </select>
           </div>
           <div className="field" style={{ flex: 1, minWidth: 220 }}>
-            <label>Delivery Webhook URL</label>
-            <input readOnly value={`${window.location.origin}/api/utilities/mail-webhook`} />
+            <label htmlFor="mail-webhook-url">Delivery Webhook URL</label>
+            <input id="mail-webhook-url" readOnly value={`${window.location.origin}/api/utilities/mail-webhook`} />
           </div>
         </div>
 
         <div className="row">
           <div className="field" style={{ flex: 2, minWidth: 180 }}>
-            <label>Return Name (City / Utility)</label>
-            <input placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
+            <label htmlFor="mail-from-name">Return Name (City / Utility)</label>
+            <input id="mail-from-name" placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 2, minWidth: 200 }}>
-            <label>Return Street Address *</label>
-            <input placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
+            <label htmlFor="mail-from-line1">Return Street Address *</label>
+            <input id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 120 }}>
-            <label>City *</label>
-            <input placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
+            <label htmlFor="mail-from-city">City *</label>
+            <input id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
           </div>
           <div className="field" style={{ width: 80 }}>
-            <label>State *</label>
-            <input maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
+            <label htmlFor="mail-from-state">State *</label>
+            <input id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
           </div>
           <div className="field" style={{ width: 110 }}>
-            <label>ZIP *</label>
-            <input placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
+            <label htmlFor="mail-from-zip">ZIP *</label>
+            <input id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
           </div>
         </div>
 

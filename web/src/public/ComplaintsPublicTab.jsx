@@ -203,11 +203,11 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <option value="Parks / Facilities">Parks / Facilities</option>
               <option value="Other">Other</option>
             </select>
-            <input placeholder="Location / Nearest Address" value={woForm.location} onChange={(e) => setWoForm((f) => ({ ...f, location: e.target.value }))} />
-            <input placeholder="Your Name (optional)" value={woForm.reporter_name} onChange={(e) => setWoForm((f) => ({ ...f, reporter_name: e.target.value }))} />
-            <input type="email" placeholder="Email (optional)" value={woForm.reporter_email} onChange={(e) => setWoForm((f) => ({ ...f, reporter_email: e.target.value }))} />
+            <input aria-label="Location or nearest address" placeholder="Location / Nearest Address" value={woForm.location} onChange={(e) => setWoForm((f) => ({ ...f, location: e.target.value }))} />
+            <input aria-label="Your name (optional)" placeholder="Your Name (optional)" value={woForm.reporter_name} onChange={(e) => setWoForm((f) => ({ ...f, reporter_name: e.target.value }))} />
+            <input type="email" aria-label="Your email (optional)" placeholder="Email (optional)" value={woForm.reporter_email} onChange={(e) => setWoForm((f) => ({ ...f, reporter_email: e.target.value }))} />
           </div>
-          <textarea required rows={3} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
+          <textarea required rows={3} aria-label="Describe the maintenance issue" placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button
               type="button"
@@ -225,17 +225,17 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Pin My GPS Location
             </button>
-            <input placeholder="Latitude (optional)" value={woForm.latitude} onChange={(e) => setWoForm((f) => ({ ...f, latitude: e.target.value }))} style={{ maxWidth: 145 }} />
-            <input placeholder="Longitude (optional)" value={woForm.longitude} onChange={(e) => setWoForm((f) => ({ ...f, longitude: e.target.value }))} style={{ maxWidth: 145 }} />
+            <input aria-label="Work order latitude (optional)" placeholder="Latitude (optional)" value={woForm.latitude} onChange={(e) => setWoForm((f) => ({ ...f, latitude: e.target.value }))} style={{ maxWidth: 145 }} />
+            <input aria-label="Work order longitude (optional)" placeholder="Longitude (optional)" value={woForm.longitude} onChange={(e) => setWoForm((f) => ({ ...f, longitude: e.target.value }))} style={{ maxWidth: 145 }} />
           </div>
           <div className="actions"><button type="submit" className="btn primary">Submit 311 Request</button></div>
           {woDone && (
-            <div style={{ padding: '.6rem .8rem', background: '#dcfce7', borderRadius: 6, fontSize: '.9rem' }}>
+            <div role="status" style={{ padding: '.6rem .8rem', background: '#dcfce7', borderRadius: 6, fontSize: '.9rem' }}>
               Submitted Work Order <strong>{woDone.work_order_number}</strong> ({woDone.category}).
             </div>
           )}
           <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <input placeholder="Track 311 Work Order # (e.g. WO-2026-0001)" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} style={{ minWidth: 240 }} />
+            <input aria-label="Track 311 work order number" placeholder="Track 311 Work Order # (e.g. WO-2026-0001)" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} style={{ minWidth: 240 }} />
             <button
               type="button"
               className="btn sm"
@@ -333,8 +333,8 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Pin My GPS Location
             </button>
-            <input placeholder="Latitude (optional)" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ maxWidth: 145 }} />
-            <input placeholder="Longitude (optional)" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ maxWidth: 145 }} />
+            <input aria-label="Complaint latitude (optional)" placeholder="Latitude (optional)" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ maxWidth: 145 }} />
+            <input aria-label="Complaint longitude (optional)" placeholder="Longitude (optional)" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ maxWidth: 145 }} />
           </div>
           <label style={{ display: 'block', width: '100%' }}>
             <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About *</div>
@@ -378,12 +378,12 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e5e7eb' }}
           >
             <strong style={{ fontSize: '.9rem' }}>Track by Number:</strong>
-            <input name="trackNum" placeholder="e.g. COM-2026-0001" style={{ maxWidth: 200 }} />
+            <input name="trackNum" aria-label="Track complaint by number" placeholder="e.g. COM-2026-0001" style={{ maxWidth: 200 }} />
             <button type="submit" className="btn sm">Look Up</button>
           </form>
           {trackErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: '1rem' }}>
-            <input style={{ flex: '1 1 240px' }} placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input aria-label="Search complaints" style={{ flex: '1 1 240px' }} placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
             <select aria-label="Filter complaints by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All Statuses</option>
               {COMPLAINT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}

@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
@@ -885,15 +886,13 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       )}
 
       {editingFoia && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-foia-title"
+        <ModalDialog
+          ariaLabelledBy="edit-foia-title"
+          onClose={() => { if (!savingFoia) setEditingFoia(null); }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
           }}
-          onClick={(e) => { if (e.target === e.currentTarget && !savingFoia) setEditingFoia(null); }}
         >
           <div className="card" style={{ width: '100%', maxWidth: '480px', margin: 0 }}>
             <h2 id="edit-foia-title" style={{ marginTop: 0 }}>Edit FOIA Request — {editingFoia.request_number}</h2>
@@ -946,7 +945,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

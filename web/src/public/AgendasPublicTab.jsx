@@ -188,6 +188,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
               <input
+                aria-label="Search meetings"
                 style={{ maxWidth: 240 }}
                 placeholder="Search meetings…"
                 value={q}
@@ -412,13 +413,14 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                     </div>
                     <textarea
                       rows={3}
+                      aria-label="Public comment for the record"
                       placeholder="Write your public comment for the record…"
                       value={commentBody}
                       onChange={(e) => setCommentBody(e.target.value)}
                       required
                     />
-                    {commentErr && <div style={{ color: '#b91c1c', fontSize: '.86rem' }}>{commentErr}</div>}
-                    {commentMsg && <div style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
+                    {commentErr && <div role="alert" style={{ color: '#b91c1c', fontSize: '.86rem' }}>{commentErr}</div>}
+                    {commentMsg && <div role="status" style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
                     <div>
                       <button type="submit" className="btn sm primary" disabled={commentSubmitting || !commentBody.trim()}>
                         {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
