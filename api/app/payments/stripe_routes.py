@@ -117,9 +117,17 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             cur_val_at = None
             new_status = "Saved without validation"
 
-    new_ext_url = (cur_cfg.get("external_payment_url") or "") if body.external_payment_url is None else body.external_payment_url.strip()
-    if new_ext_url and not new_ext_url.lower().startswith(("http://", "https://")):
-        raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
+    if body.external_payment_url is None:
+        new_ext_url = cur_cfg.get("external_payment_url") or ""
+    else:
+        raw_ext = body.external_payment_url
+        if any(ord(c) < 32 or c == "\x7f" for c in raw_ext) or "\\" in raw_ext or "%5c" in raw_ext.lower():
+            raise HTTPException(status_code=400, detail="External payment URL contains invalid characters")
+        new_ext_url = raw_ext.strip()
+        if new_ext_url:
+            parsed_ext = urllib.parse.urlsplit(new_ext_url)
+            if parsed_ext.scheme.lower() not in ("http", "https") or not parsed_ext.netloc:
+                raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
     new_cfg = {"webhook_secret": new_wh, "currency": new_cur, "external_payment_url": new_ext_url}
     with pool.connection() as conn:
         if validated_now:
@@ -476,9 +484,17 @@ def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
     return any(hmac.compare_digest(expected, v1) for v1 in v1_sigs)
 
 
+MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
+
+
 @router.post("/webhook")
 async def stripe_webhook(request: Request):
-    raw = await request.body()
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf.extend(chunk)
+        if len(buf) > MAX_STRIPE_WEBHOOK_BYTES:
+            raise HTTPException(status_code=413, detail="Webhook payload too large")
+    raw = bytes(buf)
     try:
         event = json.loads(raw.decode("utf-8"))
     except Exception:

@@ -15,9 +15,12 @@
 
 """PDF accessibility / WCAG 2.1 AA & PDF/UA compliance checker."""
 import io
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+
+logger = logging.getLogger(__name__)
 from pypdf import PdfReader
 
 from .auth import current_user
@@ -51,7 +54,8 @@ def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str
     try:
         reader = PdfReader(io.BytesIO(pdf_bytes))
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Unable to parse PDF: {exc}") from exc
+        logger.warning("Unable to parse uploaded PDF: %s", exc)
+        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
 
     if reader.is_encrypted:
         return {
