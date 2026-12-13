@@ -26,6 +26,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
+from ..blog_utils import validate_optional_email
 from ..auth import current_user, has_permission, require_permission
 from ..db import pool
 from ..registry import is_public_card_enabled, require_public_card_enabled
@@ -40,10 +41,10 @@ from .helpers import _SELECT_COLS, _create_complaint_row, _fetch_activity, _fetc
 router = APIRouter()
 
 class ComplaintSettingsIn(BaseModel):
-    code_citation: str = ""
-    privacy_statute: str = ""
+    code_citation: str = Field(default="", max_length=200)
+    privacy_statute: str = Field(default="", max_length=200)
     max_compliance_days: int = 60
-    ordinance_presets: list[str] = list(_DEFAULT_ORDINANCE_PRESETS)
+    ordinance_presets: list[str] = Field(default_factory=lambda: list(_DEFAULT_ORDINANCE_PRESETS), max_length=200)
 
 
 @router.get("/settings")
@@ -325,29 +326,41 @@ WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
 
 
 class WorkOrderIn(BaseModel):
-    category: str = "Pothole / Street"
-    asset_id: str = ""
+    category: str = Field(default="Pothole / Street", max_length=120)
+    asset_id: str = Field(default="", max_length=120)
     asset_record_id: int | None = None
-    location: str = ""
-    description: str
-    priority: str = "normal"
-    assigned_crew: str = ""
-    estimated_cost: str = ""
-    reporter_name: str = ""
-    reporter_email: str = ""
+    location: str = Field(default="", max_length=300)
+    description: str = Field(..., max_length=5000)
+    priority: str = Field(default="normal", max_length=32)
+    assigned_crew: str = Field(default="", max_length=200)
+    estimated_cost: str = Field(default="", max_length=64)
+    reporter_name: str = Field(default="", max_length=200)
+    reporter_email: str = Field(default="", max_length=254)
     source_complaint_id: int | None = None
-    latitude: float | None = None
-    longitude: float | None = None
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+
+    @field_validator("reporter_email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
+    @field_validator("latitude", "longitude")
+    @classmethod
+    def _check_finite_coord(cls, v: float | None) -> float | None:
+        if v is not None and not math.isfinite(v):
+            raise ValueError("Coordinate must be a finite number")
+        return v
 
 
 class WorkOrderPatch(BaseModel):
-    status: str | None = None
-    priority: str | None = None
-    assigned_crew: str | None = None
-    asset_id: str | None = None
+    status: str | None = Field(default=None, max_length=32)
+    priority: str | None = Field(default=None, max_length=32)
+    assigned_crew: str | None = Field(default=None, max_length=200)
+    asset_id: str | None = Field(default=None, max_length=120)
     asset_record_id: int | None = None
-    estimated_cost: str | None = None
-    completion_notes: str | None = None
+    estimated_cost: str | None = Field(default=None, max_length=64)
+    completion_notes: str | None = Field(default=None, max_length=5000)
 
 
 _WO_COLS = (
@@ -442,6 +455,11 @@ class PublicWorkOrderIn(BaseModel):
     reporter_email: str = Field(default="", max_length=254)
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+
+    @field_validator("reporter_email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
 
     @field_validator("latitude", "longitude")
     @classmethod

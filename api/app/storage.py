@@ -401,6 +401,24 @@ def get_storage_client() -> TenantStorage:
     return TenantStorage(get_raw_storage_client())
 
 
+DEFAULT_MAX_OBJECT_READ_BYTES = 100 * 1024 * 1024
+
+
+def read_object_limited(
+    obj,
+    max_bytes: int = DEFAULT_MAX_OBJECT_READ_BYTES,
+    *,
+    detail: str = "Stored file exceeds maximum readable size",
+) -> bytes:
+    """Read at most max_bytes from a storage object response or raise HTTP 413."""
+    from fastapi import HTTPException
+
+    data = obj.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=detail)
+    return data
+
+
 def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File not found in storage"):
     """Fetch an object from storage or raise HTTP 404 if the key is missing."""
     from fastapi import HTTPException

@@ -364,9 +364,11 @@ def _backfill_uploaded_pdf_text() -> None:
             ):
                 if key and not cur_txt:
                     try:
+                        from ..storage import read_object_limited
+
                         obj = client.get_object(bucket, key)
                         try:
-                            raw = obj.read()
+                            raw = read_object_limited(obj, 100 * 1024 * 1024)
                         finally:
                             obj.close()
                             obj.release_conn()

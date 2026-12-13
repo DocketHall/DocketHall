@@ -741,13 +741,13 @@ def import_code_tree(
 
 
 class ImportUrlItem(BaseModel):
-    url: str
-    title: str = ""
-    link_text: str = ""
+    url: str = Field(..., max_length=2048)
+    title: str = Field(default="", max_length=300)
+    link_text: str = Field(default="", max_length=300)
 
 
 class ImportUrlsIn(BaseModel):
-    items: list[ImportUrlItem]
+    items: list[ImportUrlItem] = Field(..., max_length=200)
     commit: bool = False
     target_chapter_id: int | None = None
     overwrite_existing: bool = True
