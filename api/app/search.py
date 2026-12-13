@@ -544,7 +544,7 @@ def public_performance_csv():
 
 
 @router.get("/share-card", response_class=HTMLResponse)
-def public_share_card(request: Request, path: str = "/"):
+def public_share_card(request: Request, path: str = Query("/", max_length=512)):
     """Return OpenGraph / link-preview HTML metadata for social & chat crawlers."""
     raw_clean = urllib.parse.unquote((path or "/").split("?")[0]).replace("\\", "/")
     raw_clean = "".join(c for c in raw_clean if ord(c) >= 32 and c != "\x7f")
