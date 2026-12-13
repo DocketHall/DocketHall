@@ -33,13 +33,46 @@ from reportlab.lib import colors
 
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MAX_XML_MEMBER_BYTES = 10 * 1024 * 1024
+_MAX_ZIP_TOTAL_BYTES = 25 * 1024 * 1024
+_MAX_ZIP_MEMBERS = 500
 
 
 def _read_zip_xml(zf: zipfile.ZipFile, name: str) -> bytes:
     info = zf.getinfo(name)
     if info.file_size > _MAX_XML_MEMBER_BYTES:
         raise ValueError(f"XML member {name} exceeds maximum allowed size")
-    return zf.read(info)
+    with zf.open(info, "r") as fh:
+        raw = fh.read(_MAX_XML_MEMBER_BYTES + 1)
+    if len(raw) > _MAX_XML_MEMBER_BYTES:
+        raise ValueError(f"XML member {name} exceeds maximum allowed size")
+    return raw
+
+
+def _validate_zip_archive_budget(
+    data: bytes,
+    max_member_bytes: int = _MAX_XML_MEMBER_BYTES,
+    max_total_bytes: int = _MAX_ZIP_TOTAL_BYTES,
+    max_members: int = _MAX_ZIP_MEMBERS,
+) -> None:
+    """Verify actual decompressed member and total sizes before handing a ZIP/XLSX to openpyxl."""
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        infos = zf.infolist()
+        if len(infos) > max_members:
+            raise ValueError("Archive contains too many entries")
+        total = 0
+        for info in infos:
+            if info.is_dir():
+                continue
+            if info.file_size > max_member_bytes:
+                raise ValueError(f"Archive member {info.filename} exceeds maximum allowed size")
+            remaining = min(max_member_bytes, max_total_bytes - total)
+            if remaining < 0:
+                raise ValueError("Archive decompressed size exceeds maximum allowed budget")
+            with zf.open(info, "r") as fh:
+                chunk = fh.read(remaining + 1)
+            if len(chunk) > max_member_bytes or total + len(chunk) > max_total_bytes:
+                raise ValueError(f"Archive member {info.filename} exceeds decompressed size budget")
+            total += len(chunk)
 
 
 def _extract_docx_paragraphs(data: bytes) -> list[str]:
@@ -154,7 +187,16 @@ def _html_to_pdf_bytes(
 </body>
 </html>"""
     from weasyprint import HTML
-    return HTML(string=full_html).write_pdf(pdf_variant="pdf/ua-1")
+    return HTML(string=full_html, url_fetcher=_restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
+
+
+def _restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
+    """Allow only inline data:image/ URIs during WeasyPrint PDF rendering; block file:// and network fetches."""
+    clean = str(url or "").strip()
+    if clean.lower().startswith("data:image/"):
+        from weasyprint import default_url_fetcher
+        return default_url_fetcher(clean, *args, **kwargs)
+    raise ValueError(f"Blocked external or file URL in PDF rendering: {clean[:80]}")
 
 
 def _logo_html(logo_bytes: bytes | None) -> str:
@@ -310,6 +352,7 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         Paragraph(f"Spreadsheet: {_esc(doc['filename'])}", meta),
     ]
     try:
+        _validate_zip_archive_budget(data)
         wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
         for sheet_name in wb.sheetnames:
             flow.append(Paragraph(_esc(sheet_name), sh_s))

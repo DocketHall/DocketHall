@@ -18,6 +18,7 @@
 import io
 import logging
 import re
+import secrets
 from datetime import date, datetime, timezone
 from typing import Literal
 
@@ -286,7 +287,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         ).fetchone()
         reg_id = inserted[0]
         yr = datetime.now(timezone.utc).year
-        reg_num = f"REG-{yr}-{reg_id:04d}"
+        reg_num = f"REG-{yr}-{reg_id:04d}-{secrets.token_hex(4).upper()}"
         row = conn.execute(
             "UPDATE program_registrations SET registration_number = %s WHERE id = %s "
             "RETURNING id, registration_number, program_id, participant_name, participant_age, guardian_name, "
@@ -307,25 +308,30 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
 
     if body.contact_email.strip():
         try:
-            status_note = (
-                "Your spot is confirmed."
-                if reg_status == "confirmed"
-                else "The program is currently at capacity, so you have been placed on the waitlist."
-            )
-            send_direct_email(
-                to_emails=[body.contact_email.strip()],
-                subject=f"Program Registration {reg_num} — {prog[1]}",
-                body=(
-                    f"Hello {participant_name},\n\n"
-                    f"Registration Number: {reg_num}\n"
-                    f"Program: {prog[1]}\n"
-                    f"Schedule: {prog[7] or (prog[8].isoformat() if prog[8] else '')}\n"
-                    f"Status: {reg_status.title()}\n"
-                    f"Fee: {fee_str} ({pay_status})\n\n"
-                    f"{status_note}\n"
-                ),
-                link_path="/#calendar",
-            )
+            from .rate_limit import is_rate_limiting_enabled, rate_limiter
+            can_email = True
+            if is_rate_limiting_enabled():
+                can_email, _, _ = rate_limiter.check("public_confirm_email", body.contact_email.strip().lower(), 3, 3600)
+            if can_email:
+                status_note = (
+                    "Your spot is confirmed."
+                    if reg_status == "confirmed"
+                    else "The program is currently at capacity, so you have been placed on the waitlist."
+                )
+                send_direct_email(
+                    to_emails=[body.contact_email.strip()],
+                    subject=f"Program Registration {reg_num} — {prog[1]}",
+                    body=(
+                        f"Hello,\n\n"
+                        f"Registration Number: {reg_num}\n"
+                        f"Program: {prog[1]}\n"
+                        f"Schedule: {prog[7] or (prog[8].isoformat() if prog[8] else '')}\n"
+                        f"Status: {reg_status.title()}\n"
+                        f"Fee: {fee_str} ({pay_status})\n\n"
+                        f"{status_note}\n"
+                    ),
+                    link_path="/#calendar",
+                )
         except Exception:
             logger.debug("Program confirmation email failed", exc_info=True)
     send_notification_email(

@@ -375,7 +375,7 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
             body.asset_record_id,
         ),
     ).fetchone()
-    final_num = f"WO-{yr}-{row[0]:04d}"
+    final_num = f"WO-{yr}-{row[0]:04d}-{secrets.token_hex(4).upper()}"
     full = conn.execute(
         sql.SQL("UPDATE public_works_orders SET work_order_number = %s WHERE id = %s RETURNING {}").format(
             sql.SQL(_WO_COLS)
