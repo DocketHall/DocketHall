@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import logging
 import os
 
 from psycopg import sql
@@ -24,6 +25,9 @@ from psycopg import sql
 from ..auth import has_permission
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
+from .tool_helpers import _extract_document_text, _read_storage_object_limited
+
+logger = logging.getLogger(__name__)
 
 
 def execute_search_records_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
@@ -95,13 +99,19 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         fname_doc, ctype, obj_key = frow[0], frow[1] or "", frow[2]
         from ..storage import get_storage_client
         bucket = (os.environ.get("S3_BUCKET") or "civicdesk-records").strip()
-        obj = get_storage_client().get_object(bucket, obj_key)
         try:
-            data = obj.read()
-        finally:
-            obj.close()
-            obj.release_conn()
-        text, truncated = _extract_document_text(fname_doc, ctype, data)
+            obj = get_storage_client().get_object(bucket, obj_key)
+            try:
+                data = _read_storage_object_limited(obj)
+            finally:
+                obj.close()
+                obj.release_conn()
+            text, truncated = _extract_document_text(fname_doc, ctype, data)
+        except ValueError as exc:
+            return ({"ok": False, "error": str(exc)}, None)
+        except Exception:
+            logger.warning("Unable to read repository file id=%s", fid, exc_info=True)
+            return ({"ok": False, "error": f"Unable to read file {fname_doc}"}, None)
         return (
             {"ok": True, "file_id": fid, "filename": fname_doc, "text": text, "truncated": truncated},
             None,

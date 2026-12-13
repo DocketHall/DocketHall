@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 
 from ..agendas import _bucket, _storage
 from ..audit import record_audit
-from ..auth import require_admin, require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug
@@ -159,10 +159,12 @@ def get_backup_policy(_: dict = Depends(require_infra_admin)):
 
 @router.get("/snapshots/download")
 def download_offsite_snapshot(
-    key: str = Query(..., min_length=1),
-    user: dict = Depends(require_admin),
+    key: str = Query(..., min_length=1, max_length=512),
+    user: dict = Depends(require_infra_admin),
 ):
     """Download an offsite backup snapshot .zip by object key."""
+    if any(ord(c) < 32 or c == "\x7f" for c in key) or "\\" in key:
+        raise HTTPException(status_code=400, detail="Invalid snapshot key")
     with pool.connection() as conn:
         cfg, secret = _load_backup_policy(conn)
     client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)

@@ -19,7 +19,7 @@ import secrets
 from typing import Literal
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field
@@ -233,7 +233,7 @@ def _parse_date(val: str, label: str = "Date") -> date:
 
 # ------------------------------------------------------------------ public endpoints
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("calendar"))])
-def get_public_calendar(month: str = ""):
+def get_public_calendar(month: str = Query("", max_length=16)):
     """Return public meetings, city events, approved facility bookings, and reservable facilities."""
     if month:
         try:
@@ -481,7 +481,7 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
 
 
 @router.get("/reservations/public-lookup", dependencies=[Depends(require_public_card_enabled("calendar"))])
-def lookup_public_reservation(reservation_number: str = ""):
+def lookup_public_reservation(reservation_number: str = Query("", max_length=64)):
     num = reservation_number.strip().upper()
     if not num:
         raise HTTPException(status_code=400, detail="Reservation number is required")
