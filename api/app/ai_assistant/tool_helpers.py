@@ -164,6 +164,17 @@ def _extract_search_terms(query: str) -> list[str]:
     return terms[:6]
 
 
+_MAX_AI_DOCUMENT_BYTES = 20 * 1024 * 1024
+
+
+def _read_storage_object_limited(obj, max_bytes: int = _MAX_AI_DOCUMENT_BYTES) -> bytes:
+    """Read an object-storage stream with a hard upper bound on bytes read into memory."""
+    data = obj.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"Document exceeds maximum allowed size ({max_bytes // (1024 * 1024)} MB) for AI extraction")
+    return data
+
+
 def _extract_document_text(filename: str, content_type: str, data: bytes, max_chars: int = 12000) -> tuple[str, bool]:
     lower = (filename or "").lower()
     ctype = (content_type or "").lower()
@@ -213,6 +224,7 @@ def _extract_document_text(filename: str, content_type: str, data: bytes, max_ch
 
 
 __all__ = [
+    "_MAX_AI_DOCUMENT_BYTES",
     "_PUBLIC_RATE_HITS",
     "_PUBLIC_RATE_LOCK",
     "_SEARCH_STOPWORDS",
@@ -224,6 +236,7 @@ __all__ = [
     "_find_active_facility",
     "_find_cms_record",
     "_format_blog_body",
+    "_read_storage_object_limited",
 ]
 
 

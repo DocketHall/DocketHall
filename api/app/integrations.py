@@ -18,6 +18,7 @@ import contextvars
 import json
 import logging
 import os
+import re
 import smtplib
 import threading
 import urllib.error
@@ -27,7 +28,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .auth import (
     has_permission,
@@ -720,19 +721,36 @@ class EmailConfigIn(BaseModel):
     enabled: bool | None = None
 
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_MAX_NOTIFICATION_RECIPIENTS = 25
+_MAX_NOTIFICATION_USER_IDS = 50
+
+
+def _parse_and_validate_email_list(raw: str, *, field_label: str, max_count: int = _MAX_NOTIFICATION_RECIPIENTS) -> list[str]:
+    if any(ord(c) < 32 or c == "\x7f" for c in (raw or "")):
+        raise HTTPException(status_code=400, detail=f"{field_label} contains invalid characters")
+    emails = [e.strip() for e in (raw or "").split(",") if e.strip()]
+    if len(emails) > max_count:
+        raise HTTPException(status_code=400, detail=f"{field_label} may contain at most {max_count} email addresses")
+    for em in emails:
+        if len(em) > 254 or not _EMAIL_RE.match(em):
+            raise HTTPException(status_code=400, detail=f"Invalid email address in {field_label}")
+    return emails
+
+
 class EmailTestIn(BaseModel):
-    to_email: str = ""
+    to_email: str = Field("", max_length=2000)
 
 
 class NotificationRuleIn(BaseModel):
-    user_ids: list[int] = []
-    extra_emails: str = ""
+    user_ids: list[int] = Field(default_factory=list, max_length=_MAX_NOTIFICATION_USER_IDS)
+    extra_emails: str = Field("", max_length=2000)
     email_enabled: bool = True
     gavel_enabled: bool = True
 
 
 class ModuleNotificationsIn(BaseModel):
-    rules: dict[str, NotificationRuleIn] = {}
+    rules: dict[str, NotificationRuleIn] = Field(default_factory=dict)
 
 
 @router.get("/email")
@@ -816,7 +834,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
     smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
     smtp_port = int(cfg.get("smtp_port") or 587)
     smtp_user = (cfg.get("smtp_username") or "").strip()
-    recipients = [e.strip() for e in (body.to_email or "").split(",") if e.strip()]
+    recipients = _parse_and_validate_email_list(body.to_email, field_label="Test recipient email")
     if not recipients:
         raise HTTPException(status_code=400, detail="Enter a test recipient email address")
 
@@ -1057,8 +1075,20 @@ def update_module_notifications(
     body: ModuleNotificationsIn,
     user: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
 ):
+    require_not_demo_mode("Modifying notification routing")
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
+    validated_rules: dict[str, dict] = {}
+    for ev_key, rule in body.rules.items():
+        if not ev_key.startswith(prefix):
+            continue
+        clean_extra = _parse_and_validate_email_list(rule.extra_emails, field_label="Extra notification emails")
+        validated_rules[ev_key] = {
+            "user_ids": sorted({int(uid) for uid in rule.user_ids})[:_MAX_NOTIFICATION_USER_IDS],
+            "extra_emails": ", ".join(clean_extra),
+            "email_enabled": bool(rule.email_enabled),
+            "gavel_enabled": bool(rule.gavel_enabled),
+        }
     with pool.connection() as conn:
         with conn.transaction():
             conn.execute(
@@ -1074,15 +1104,7 @@ def update_module_notifications(
             for k in list(all_rules.keys()):
                 if k.startswith(prefix):
                     del all_rules[k]
-            for ev_key, rule in body.rules.items():
-                if not ev_key.startswith(prefix):
-                    continue
-                all_rules[ev_key] = {
-                    "user_ids": sorted({int(uid) for uid in rule.user_ids}),
-                    "extra_emails": rule.extra_emails.strip(),
-                    "email_enabled": bool(rule.email_enabled),
-                    "gavel_enabled": bool(rule.gavel_enabled),
-                }
+            all_rules.update(validated_rules)
             conn.execute(
                 """
                 UPDATE core_integrations

@@ -17,6 +17,7 @@
 import base64
 import csv
 import io
+import logging
 import re
 import zipfile
 from defusedxml import ElementTree as ET
@@ -31,10 +32,16 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from reportlab.lib import colors
 
+logger = logging.getLogger(__name__)
+
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MAX_XML_MEMBER_BYTES = 10 * 1024 * 1024
 _MAX_ZIP_TOTAL_BYTES = 25 * 1024 * 1024
 _MAX_ZIP_MEMBERS = 500
+_MAX_PPTX_SLIDES = 150
+_MAX_SPREADSHEET_SHEETS = 10
+_MAX_TABLE_ROWS = 1000
+_MAX_CELL_CHARS = 1000
 
 
 def _read_zip_xml(zf: zipfile.ZipFile, name: str) -> bytes:
@@ -77,6 +84,7 @@ def _validate_zip_archive_budget(
 
 def _extract_docx_paragraphs(data: bytes) -> list[str]:
     """Extract plain text paragraphs from a .docx ZIP archive."""
+    _validate_zip_archive_budget(data)
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         xml_bytes = _read_zip_xml(zf, "word/document.xml")
     root = ET.fromstring(xml_bytes)
@@ -291,8 +299,9 @@ def _render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     ]
     try:
         paras = _extract_docx_paragraphs(data)
-    except Exception as exc:
-        paras = [f"[Unable to read DOCX contents: {exc}]"]
+    except Exception:
+        logger.warning("Unable to read DOCX contents for agenda PDF", exc_info=True)
+        paras = ["[Unable to read DOCX contents]"]
     if not paras:
         parts.append("<p>(Empty document)</p>")
     else:
@@ -313,7 +322,7 @@ def _render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_table_rows(flow: list, rows: list[list[str]], empty_msg: str) -> None:
+def _render_table_rows(flow: list, rows: list[list[str]], empty_msg: str, *, truncated: bool = False) -> None:
     styles = getSampleStyleSheet()
     cell_s = ParagraphStyle("TblCell", parent=styles["Normal"], fontSize=8.5, leading=10.5)
     hdr_s = ParagraphStyle("TblHdr", parent=styles["Normal"], fontSize=8.5, leading=10.5, fontName="Helvetica-Bold")
@@ -321,6 +330,9 @@ def _render_table_rows(flow: list, rows: list[list[str]], empty_msg: str) -> Non
     if not trimmed:
         flow.append(Paragraph(empty_msg, styles["Normal"]))
         return
+    if len(trimmed) > _MAX_TABLE_ROWS:
+        trimmed = trimmed[:_MAX_TABLE_ROWS]
+        truncated = True
     max_cols = max(len(r) for r in trimmed)
     max_cols = min(max_cols, 10)  # keep columns readable on letter width
     col_w = (7.0 * inch) / max(1, max_cols)
@@ -328,7 +340,10 @@ def _render_table_rows(flow: list, rows: list[list[str]], empty_msg: str) -> Non
     for r_idx, row in enumerate(trimmed):
         st = hdr_s if r_idx == 0 else cell_s
         padded = list(row[:max_cols]) + [""] * max(0, max_cols - len(row))
-        tbl_data.append([Paragraph(_esc(str(c if c is not None else "")), st) for c in padded])
+        tbl_data.append([
+            Paragraph(_esc(str(c if c is not None else "")[:_MAX_CELL_CHARS]), st)
+            for c in padded
+        ])
     tbl = Table(tbl_data, colWidths=[col_w] * max_cols, repeatRows=1)
     tbl.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
@@ -340,6 +355,9 @@ def _render_table_rows(flow: list, rows: list[list[str]], empty_msg: str) -> Non
         ("RIGHTPADDING", (0, 0), (-1, -1), 4),
     ]))
     flow.append(tbl)
+    if truncated:
+        flow.append(Spacer(1, 6))
+        flow.append(Paragraph(f"(Table truncated to first {_MAX_TABLE_ROWS} rows)", styles["Normal"]))
 
 
 def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
@@ -354,14 +372,29 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     try:
         _validate_zip_archive_budget(data)
         wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
-        for sheet_name in wb.sheetnames:
-            flow.append(Paragraph(_esc(sheet_name), sh_s))
-            ws = wb[sheet_name]
-            rows = [list(r) for r in ws.iter_rows(values_only=True)]
-            _render_table_rows(flow, rows, "(Empty sheet)")
-        wb.close()
-    except Exception as exc:
-        flow.append(Paragraph(_esc(f"[Unable to read XLSX: {exc}]"), styles["Normal"]))
+        try:
+            sheet_names = list(wb.sheetnames)
+            sheets_truncated = len(sheet_names) > _MAX_SPREADSHEET_SHEETS
+            for sheet_name in sheet_names[:_MAX_SPREADSHEET_SHEETS]:
+                flow.append(Paragraph(_esc(sheet_name), sh_s))
+                ws = wb[sheet_name]
+                rows = []
+                rows_truncated = False
+                for r in ws.iter_rows(values_only=True):
+                    if any(str(c or "").strip() for c in r):
+                        if len(rows) >= _MAX_TABLE_ROWS:
+                            rows_truncated = True
+                            break
+                        rows.append(list(r))
+                _render_table_rows(flow, rows, "(Empty sheet)", truncated=rows_truncated)
+            if sheets_truncated:
+                flow.append(Spacer(1, 6))
+                flow.append(Paragraph(f"(Workbook truncated to first {_MAX_SPREADSHEET_SHEETS} sheets)", styles["Normal"]))
+        finally:
+            wb.close()
+    except Exception:
+        logger.warning("Unable to read XLSX attachment for agenda PDF", exc_info=True)
+        flow.append(Paragraph("[Unable to read XLSX attachment]", styles["Normal"]))
     return _render_flowables(flow)
 
 
@@ -374,8 +407,15 @@ def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         Paragraph(f"CSV file: {_esc(doc['filename'])}", meta),
     ]
     text = data.decode("utf-8", errors="replace")
-    rows = list(csv.reader(io.StringIO(text)))
-    _render_table_rows(flow, rows, "(Empty CSV)")
+    rows = []
+    rows_truncated = False
+    for r in csv.reader(io.StringIO(text)):
+        if any(str(c or "").strip() for c in r):
+            if len(rows) >= _MAX_TABLE_ROWS:
+                rows_truncated = True
+                break
+            rows.append(r)
+    _render_table_rows(flow, rows, "(Empty CSV)", truncated=rows_truncated)
     return _render_flowables(flow)
 
 
@@ -391,11 +431,14 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         Paragraph(f"Presentation: {_esc(doc['filename'])}", meta),
     ]
     try:
+        _validate_zip_archive_budget(data)
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             slides = sorted(
                 (n for n in zf.namelist() if re.match(r"^ppt/slides/slide\d+\.xml$", n)),
                 key=lambda s: int(re.search(r"(\d+)\.xml$", s).group(1)),
             )
+            slides_truncated = len(slides) > _MAX_PPTX_SLIDES
+            slides = slides[:_MAX_PPTX_SLIDES]
             if not slides:
                 flow.append(Paragraph("(No slides found)", styles["Normal"]))
             for idx, name in enumerate(slides, start=1):
@@ -411,8 +454,12 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
                 else:
                     for ln in lines:
                         flow.append(Paragraph(_esc(ln), p_s))
-    except Exception as exc:
-        flow.append(Paragraph(_esc(f"[Unable to read PPTX: {exc}]"), styles["Normal"]))
+            if slides_truncated:
+                flow.append(Spacer(1, 6))
+                flow.append(Paragraph(f"(Presentation truncated to first {_MAX_PPTX_SLIDES} slides)", styles["Normal"]))
+    except Exception:
+        logger.warning("Unable to read PPTX attachment for agenda PDF", exc_info=True)
+        flow.append(Paragraph("[Unable to read PPTX attachment]", styles["Normal"]))
     return _render_flowables(flow)
 
 
@@ -430,8 +477,9 @@ def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         max_w, max_h = 6.8 * inch, 8.2 * inch
         scale = min(max_w / max(1, w_px), max_h / max(1, h_px))
         flow.append(Image(io.BytesIO(data), width=w_px * scale, height=h_px * scale))
-    except Exception as exc:
-        flow.append(Paragraph(_esc(f"[Unable to embed image: {exc}]"), styles["Normal"]))
+    except Exception:
+        logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
+        flow.append(Paragraph("[Unable to embed image attachment]", styles["Normal"]))
     return _render_flowables(flow)
 
 
