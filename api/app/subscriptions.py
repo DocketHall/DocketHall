@@ -331,11 +331,12 @@ class BulletinIn(BaseModel):
 
 
 def _validate_bulletin_link(raw: str) -> str:
-    lp = (raw or "").strip()
+    raw_str = raw or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
+        raise HTTPException(status_code=400, detail="Invalid bulletin link URL")
+    lp = raw_str.strip()
     if not lp:
         return ""
-    if any(ord(c) < 32 or c == "\x7f" for c in lp) or "\\" in lp or "%5c" in lp.lower():
-        raise HTTPException(status_code=400, detail="Invalid bulletin link URL")
     low = lp.lower()
     if low.startswith(("http://", "https://")):
         return lp

@@ -387,11 +387,12 @@ def list_quick_links(_: dict = Depends(require_permission("pages.manage"))):
 
 
 def _validate_quick_link_url(raw: str) -> str:
-    val = (raw or "").strip()
+    raw_str = raw or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
+        raise HTTPException(status_code=400, detail="Quick link URL contains invalid characters")
+    val = raw_str.strip()
     if not val:
         raise HTTPException(status_code=400, detail="Label and URL are required")
-    if any(ord(c) < 32 or c == "\x7f" for c in val) or "\\" in val or "%5c" in val.lower():
-        raise HTTPException(status_code=400, detail="Quick link URL contains invalid characters")
     low = val.lower()
     is_http = low.startswith("http://") or low.startswith("https://")
     is_safe_rel = val.startswith("/") and not val.startswith("//")
