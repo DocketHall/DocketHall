@@ -75,32 +75,38 @@ def _platform_signing_key() -> bytes:
     return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode("utf-8")).digest()
 
 
-def _issue_platform_token() -> str:
+def _issue_platform_token(tenant_slug: str | None = None) -> str:
     import time as _time
+    from .tenancy import get_current_tenant_slug
+    slug = (tenant_slug or get_current_tenant_slug() or "default").strip().lower()
     exp = int(_time.time()) + int(SESSION_TTL.total_seconds())
     nonce = secrets.token_urlsafe(16)
-    payload = f"ps.{exp}.{nonce}"
+    payload = f"ps.{slug}.{exp}.{nonce}"
     sig = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
 
 
-def _verify_platform_token(token: str) -> bool:
+def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) -> bool:
     import time as _time
+    from .tenancy import get_current_tenant_slug
     user, pw = _platform_support_creds()
     if not user or not pw:
         return False
     parts = token.split(".")
-    if len(parts) != 4 or parts[0] != "ps":
+    if len(parts) != 5 or parts[0] != "ps":
+        return False
+    current_slug = (expected_tenant_slug or get_current_tenant_slug() or "default").strip().lower()
+    if not hmac.compare_digest(parts[1], current_slug):
         return False
     try:
-        exp = int(parts[1])
+        exp = int(parts[2])
     except ValueError:
         return False
     if exp <= int(_time.time()):
         return False
-    payload = f"{parts[0]}.{parts[1]}.{parts[2]}"
+    payload = f"{parts[0]}.{parts[1]}.{parts[2]}.{parts[3]}"
     expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(parts[3], expected):
+    if not hmac.compare_digest(parts[4], expected):
         return False
     try:
         with raw_connection() as conn:
