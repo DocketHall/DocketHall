@@ -971,15 +971,34 @@ def delete_permit_link(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cur = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         _check_permit_access(cur, user)
-        row = conn.execute(
-            "DELETE FROM permit_links WHERE id = %s AND (source_permit_id = %s OR target_permit_id = %s) RETURNING id",
+        link = conn.execute(
+            "SELECT id, source_permit_id, target_permit_id, link_type "
+            "FROM permit_links WHERE id = %s AND (source_permit_id = %s OR target_permit_id = %s)",
             (link_id, permit_id, permit_id),
         ).fetchone()
-        if not row:
+        if not link:
             raise HTTPException(status_code=404, detail="Permit link not found")
+        if not is_mgr:
+            if cur["status"] != "draft":
+                raise HTTPException(status_code=403, detail="Only staff can remove permit links after submission")
+            if (link[3] or "").lower() == "enables":
+                raise HTTPException(status_code=403, detail="Prerequisite permit links can only be removed by staff")
+            other_id = link[2] if link[1] == permit_id else link[1]
+            other = conn.execute(
+                "SELECT applicant_user_id FROM permits WHERE id = %s",
+                (other_id,),
+            ).fetchone()
+            if not other or other[0] != user["id"]:
+                raise HTTPException(status_code=403, detail="Cannot remove a link to another applicant's permit")
+        conn.execute("DELETE FROM permit_links WHERE id = %s", (link_id,))
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Unlinked Permit', %s, %s)",
+            (permit_id, user["username"], f"Removed {link[3]} link #{link_id}"),
+        )
         return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 

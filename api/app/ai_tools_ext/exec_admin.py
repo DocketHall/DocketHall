@@ -200,6 +200,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "record_bill_payment":
+        import math
         from ..auth import has_permission
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
@@ -211,8 +212,18 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         req_perm = "utilities.manage" if existing[1] == "utility" else "citations.manage"
         if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
             return {"ok": False, "error": f"Insufficient permissions to record payment on {existing[1]} bill {ref}"}, None
-        amt = str(args["amount_paid"]).strip().lstrip("$")
+        raw_amt = str(args["amount_paid"]).strip().lstrip("$").replace(",", "")
+        try:
+            amt_val = float(raw_amt)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Invalid amount_paid: must be a numeric amount"}, None
+        if not math.isfinite(amt_val) or amt_val <= 0 or amt_val > 1_000_000.0:
+            return {"ok": False, "error": "amount_paid must be a finite value between $0.01 and $1,000,000"}, None
+        amt = f"{amt_val:.2f}"
         method = str(args.get("payment_method") or "check").strip().lower()
+        valid_methods = ("cash", "check", "card", "ach", "stripe", "online", "money_order", "other")
+        if method not in valid_methods:
+            return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(valid_methods)}"}, None
         pref = str(args.get("payment_ref") or "").strip()
         notes = str(args.get("notes") or "").strip()
         row = conn.execute(
@@ -230,6 +241,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_bill":
+        import math
         from ..auth import has_permission
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
@@ -243,10 +255,26 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": f"Insufficient permissions to update {existing[1]} bill {ref}"}, None
         sets = [sql.SQL("updated_at = now()")]
         params = []
-        for k in ("amount_due", "dispute_status", "notes"):
-            if args.get(k) is not None:
-                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-                params.append(str(args[k]).strip().lstrip("$") if k == "amount_due" else str(args[k]).strip())
+        if args.get("amount_due") is not None:
+            raw_due = str(args["amount_due"]).strip().lstrip("$").replace(",", "")
+            try:
+                due_val = float(raw_due)
+            except (TypeError, ValueError):
+                return {"ok": False, "error": "Invalid amount_due: must be a numeric amount"}, None
+            if not math.isfinite(due_val) or due_val < 0 or due_val > 1_000_000.0:
+                return {"ok": False, "error": "amount_due must be a finite value between $0.00 and $1,000,000"}, None
+            sets.append(sql.SQL("amount_due = %s"))
+            params.append(f"{due_val:.2f}")
+        if args.get("dispute_status") is not None:
+            dstat = str(args["dispute_status"]).strip().lower()
+            valid_disputes = ("", "none", "contested", "upheld", "waived")
+            if dstat not in valid_disputes:
+                return {"ok": False, "error": f"Invalid dispute_status '{dstat}'. Must be one of: none, contested, upheld, waived"}, None
+            sets.append(sql.SQL("dispute_status = %s"))
+            params.append("" if dstat == "none" else dstat)
+        if args.get("notes") is not None:
+            sets.append(sql.SQL("notes = %s"))
+            params.append(str(args["notes"]).strip())
         if args.get("due_date"):
             sets.append(sql.SQL("due_date = %s"))
             params.append(str(args["due_date"]).strip())
