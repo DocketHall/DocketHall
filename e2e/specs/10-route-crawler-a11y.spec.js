@@ -9,6 +9,19 @@ const PUBLIC_ROUTES = [
   '/blog',
   '/calendar',
   '/directory',
+  '/agendas',
+  '/permits',
+  '/records',
+  '/complaints',
+  '/notices',
+  '/forms',
+  '/pages',
+  '/gallery',
+  '/pay',
+  '/utilities',
+  '/citations',
+  '/transparency',
+  '/assistant',
   '/app',
 ];
 
@@ -116,5 +129,34 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       await assertA11yClean(page, `mobile:${route}`);
       errors.assertClean(`mobile:${route}`);
     }
+  });
+
+  test('interactive public modals and drawers pass WCAG 2.1/2.2 AA and Escape handling', async ({ page }) => {
+    const errors = attachErrorListeners(page, {
+      allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
+    });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    // Sign In modal: open, scan with axe, dismiss with Escape
+    const signInBtn = page.getByRole('button', { name: 'Sign In' }).first();
+    if (await signInBtn.isVisible()) {
+      await signInBtn.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await assertA11yClean(page, 'modal:auth');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+
+    // Floating Public AI Assistant drawer (when enabled): open, scan, Escape closes & restores focus
+    const aiLauncher = page.getByTestId('public-ai-launcher');
+    if (await aiLauncher.isVisible()) {
+      await aiLauncher.click();
+      await expect(page.getByTestId('public-ai-panel')).toBeVisible();
+      await assertA11yClean(page, 'drawer:public-ai-assistant');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('public-ai-panel')).toHaveCount(0);
+    }
+
+    errors.assertClean('interactive-public-modals');
   });
 });

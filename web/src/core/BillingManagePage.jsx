@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import ModalDialog from './ModalDialog.jsx';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -583,15 +584,13 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       )}
 
       {paymentBill && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="record-payment-title"
+        <ModalDialog
+          ariaLabelledBy="record-payment-title"
+          onClose={() => { if (!recordingPayment) setPaymentBill(null); }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
           }}
-          onClick={(e) => { if (e.target === e.currentTarget && !recordingPayment) setPaymentBill(null); }}
         >
           <div className="card" style={{ width: '100%', maxWidth: '440px', margin: 0 }}>
             <h2 id="record-payment-title" style={{ marginTop: 0 }}>
@@ -633,7 +632,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </section>
   );

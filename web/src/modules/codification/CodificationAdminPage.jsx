@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { buildSectionMap, flattenTreeSections } from './codeHelpers.jsx';
@@ -495,15 +496,13 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
       )}
 
       {editingChapter && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-chapter-title"
+        <ModalDialog
+          ariaLabelledBy="edit-chapter-title"
+          onClose={() => { if (!savingChapter) setEditingChapter(null); }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
           }}
-          onClick={(e) => { if (e.target === e.currentTarget && !savingChapter) setEditingChapter(null); }}
         >
           <div className="card" style={{ width: '100%', maxWidth: '440px', margin: 0 }}>
             <h2 id="edit-chapter-title" style={{ marginTop: 0 }}>Edit Code Chapter</h2>
@@ -544,7 +543,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </section>
   );

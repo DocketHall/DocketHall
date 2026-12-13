@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -947,15 +948,13 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       )}
 
       {editingWo && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-wo-title"
+        <ModalDialog
+          ariaLabelledBy="edit-wo-title"
+          onClose={() => { if (!savingWo) setEditingWo(null); }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
           }}
-          onClick={(e) => { if (e.target === e.currentTarget && !savingWo) setEditingWo(null); }}
         >
           <div className="card" style={{ width: '100%', maxWidth: '500px', margin: 0 }}>
             <h2 id="edit-wo-title" style={{ marginTop: 0 }}>Edit Work Order — {editingWo.work_order_number}</h2>
@@ -1020,7 +1019,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

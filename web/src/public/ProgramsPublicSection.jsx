@@ -276,6 +276,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
           }}
         >
           <input
+            aria-label="Registration number"
             placeholder="Enter Registration # (e.g. REG-2026-0001)"
             value={lookupNum}
             onChange={(e) => setLookupNum(e.target.value)}
@@ -283,7 +284,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
           />
           <button type="submit" className="btn sm">Check Status</button>
         </form>
-        {lookupErr && <div className="error-msg" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
+        {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
         {lookupRes && (
           <div style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.participant_name} in {lookupRes.program_title}{' '}

@@ -337,13 +337,14 @@ export default function PdfAccessibilityPage() {
           </p>
           <form onSubmit={handleUploadRemediate} style={{ display: 'grid', gap: '.75rem', maxWidth: '580px' }}>
             <div>
-              <label className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>PDF File</label>
-              <input ref={fileRef} type="file" accept="application/pdf,.pdf" required />
+              <label htmlFor="pdf-a11y-file" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>PDF File</label>
+              <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '.65rem' }}>
               <div>
-                <label className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Document Title (optional)</label>
+                <label htmlFor="pdf-a11y-title" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Document Title (optional)</label>
                 <input
+                  id="pdf-a11y-title"
                   type="text"
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}

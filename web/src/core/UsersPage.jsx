@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import ModalDialog from './ModalDialog.jsx';
 import { ROLE_LABELS, api, formatDate } from './api.js';
 import { InlineEditable } from './InlineEditable.jsx';
 import { useToast } from './toast.jsx';
@@ -485,10 +486,9 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       )}
 
       {grantsUser && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="grants-modal-title"
+        <ModalDialog
+          ariaLabelledBy="grants-modal-title"
+          onClose={() => { if (!savingGrants) setGrantsUser(null); }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -499,7 +499,6 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             padding: '1rem',
             zIndex: 1000,
           }}
-          onClick={(e) => { if (e.target === e.currentTarget && !savingGrants) setGrantsUser(null); }}
         >
           <div className="card" style={{ width: '100%', maxWidth: '760px', maxHeight: '85vh', overflowY: 'auto', margin: 0 }}>
             <div className="between" style={{ marginBottom: '.4rem' }}>
@@ -554,7 +553,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               </div>
             </div>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </section>
   );

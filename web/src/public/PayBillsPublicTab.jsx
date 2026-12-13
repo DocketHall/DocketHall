@@ -17,6 +17,7 @@
 
 
 import React, { useEffect, useState } from 'react';
+import ModalDialog from '../core/ModalDialog.jsx';
 import { formatDate } from '../core/api.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
@@ -230,15 +231,13 @@ export default function PayBillsPublicTab({ billType = '' }) {
       )}
 
       {contestBill && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="contest-bill-title"
+        <ModalDialog
+          ariaLabelledBy="contest-bill-title"
+          onClose={() => { if (!contesting) setContestBill(null); }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
           }}
-          onClick={(e) => { if (e.target === e.currentTarget && !contesting) setContestBill(null); }}
         >
           <div className="card" style={{ width: '100%', maxWidth: '460px', margin: 0 }}>
             <h3 id="contest-bill-title" style={{ marginTop: 0 }}>Contest Citation — {contestBill.reference_number}</h3>
@@ -287,7 +286,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

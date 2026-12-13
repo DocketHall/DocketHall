@@ -444,6 +444,7 @@ export default function CalendarPublicTab({ features = {} }) {
               }}
             >
               <input
+                aria-label="Reservation number"
                 placeholder="Enter Reservation # (e.g. RES-2026-0001)"
                 value={resLookupNum}
                 onChange={(e) => setResLookupNum(e.target.value)}
@@ -451,7 +452,7 @@ export default function CalendarPublicTab({ features = {} }) {
               />
               <button type="submit" className="btn sm">Check Status</button>
             </form>
-            {resLookupErr && <div className="error-msg" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
+            {resLookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
             {resLookupRes && (
               <div style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
                 <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {resLookupRes.event_date}{' '}

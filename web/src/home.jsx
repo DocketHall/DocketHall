@@ -25,6 +25,7 @@ import ActionGavel from './core/ActionGavel.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import RichTextContent from './core/RichTextContent.jsx';
 import AuthModal from './public/AuthModal.jsx';
+import ModalDialog from './core/ModalDialog.jsx';
 import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from './public/PublicHomeWidgets.jsx';
 
 const RichTextEditor = lazy(() => import('./core/RichTextEditor.jsx'));
@@ -519,7 +520,7 @@ function PublicHomePage() {
         </section>
       )}
 
-      <main id="main-content" style={{ maxWidth: 1180, margin: '0 auto', padding: '1.25rem' }}>
+      <main id="main-content" style={{ maxWidth: 1180, margin: '0 auto', padding: '1.25rem 1.25rem 5rem' }}>
         {me?.is_default_password && (
           <div
             className="banner show"
@@ -805,9 +806,9 @@ function PublicHomePage() {
         onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
       />
       {homeEditOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <ModalDialog
+          ariaLabelledBy="home-edit-modal-title"
+          onClose={() => setHomeEditOpen(false)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -821,7 +822,7 @@ function PublicHomePage() {
         >
           <div className="card" style={{ width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', marginBottom: 0 }}>
             <div className="between" style={{ marginBottom: '.75rem' }}>
-              <h2 style={{ margin: 0 }}>Edit Public Portal Custom Page Text</h2>
+              <h2 id="home-edit-modal-title" style={{ margin: 0 }}>Edit Public Portal Custom Page Text</h2>
               <button type="button" className="btn sm" onClick={() => setHomeEditOpen(false)}>Close</button>
             </div>
             <form onSubmit={saveHomeText}>
@@ -912,7 +913,7 @@ function PublicHomePage() {
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
       {activeTab !== 'assistant' && Array.isArray(enabledModules) && enabledModules.includes('ai_assistant') && publicFeatures?.ai_assistant?.public_front_page && (
         <Suspense fallback={null}>

@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { attachDialogA11y } from './a11y.js';
 
 const MarkdownMessage = lazy(() => import('./MarkdownMessage.jsx'));
 
@@ -25,6 +26,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const endRef = useRef(null);
+  const panelRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -58,11 +60,16 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   useEffect(() => {
     const behavior = loading ? 'auto' : 'smooth';
     if (open && !embedded) {
-      endRef.current?.scrollIntoView({ behavior });
+      endRef.current?.scrollIntoView?.({ behavior });
     } else if (embedded && (messages.length > 0 || loading)) {
-      endRef.current?.scrollIntoView({ behavior });
+      endRef.current?.scrollIntoView?.({ behavior });
     }
   }, [messages, loading, open, embedded]);
+
+  useEffect(() => {
+    if (embedded || !open) return undefined;
+    return attachDialogA11y(panelRef.current, () => setOpen(false));
+  }, [open, embedded]);
 
   if (!status.loaded) {
     return embedded ? <div className="card"><p className="muted">Loading City Assistant…</p></div> : null;
@@ -203,6 +210,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           type="button"
           className="btn primary"
           onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
           data-testid="public-ai-launcher"
           style={{
             display: 'inline-flex',
@@ -223,6 +232,9 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
   return (
     <aside
+      ref={panelRef}
+      role={embedded ? undefined : 'dialog'}
+      aria-modal={embedded ? undefined : 'true'}
       data-testid="public-ai-panel"
       aria-label="City Assistant"
       style={embedded ? {
@@ -409,6 +421,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         )}
         {error && (
           <div
+            role="alert"
             style={{
               background: '#fef2f2',
               border: '1px solid #fecaca',
@@ -440,6 +453,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       >
         <input
           type="text"
+          aria-label="Ask a question about city services"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about city rules, upcoming meetings, permits, or events..."

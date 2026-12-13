@@ -84,3 +84,74 @@ export async function checkPdfFileBeforeUpload(file) {
     return null;
   }
 }
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+/**
+ * Attach WCAG 2.1/2.2 modal dialog keyboard behavior (focus entry, Tab trapping,
+ * Escape-to-close, and focus restoration on unmount/close) to a dialog container.
+ * Returns a cleanup function suitable for React useEffect.
+ */
+export function attachDialogA11y(container, onClose) {
+  if (!container) return () => {};
+  const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  const getFocusable = () =>
+    Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (el) => el instanceof HTMLElement && el.offsetParent !== null && !el.hasAttribute('hidden'),
+    );
+
+  // Move focus into the dialog if focus is not already inside it.
+  if (!container.contains(document.activeElement)) {
+    const focusables = getFocusable();
+    if (focusables.length > 0) {
+      focusables[0].focus();
+    } else {
+      if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
+      container.focus();
+    }
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      if (typeof onClose === 'function') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusables = getFocusable();
+    if (focusables.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  document.addEventListener('keydown', handleKeyDown, true);
+  return () => {
+    document.removeEventListener('keydown', handleKeyDown, true);
+    if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
+      previouslyFocused.focus();
+    }
+  };
+}
