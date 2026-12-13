@@ -52,10 +52,15 @@ class SecurityAuditRound14StaticGuards(unittest.TestCase):
             self.assertIn("_require_agenda_not_finalized(", fn_src, f"{fn_name} missing finalized agenda guard")
 
     def test_permit_documents_enforce_inspection_ownership_survey_perm_and_delete_authz(self):
-        """Permit document uploads must scope inspection_id to permit_id, gate parcel surveys, and restrict deletes."""
+        """Permit document uploads must scope inspection_id to permit_id, gate parcel creation, and restrict deletes."""
         up_src = self._func_src("api/app/permits/documents.py", "upload_permit_document")
         self.assertIn("SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s", up_src)
-        self.assertIn('has_permission(user, "permits.manage")', up_src)
+        self.assertIn('allow_create=has_permission(user, "permits.manage")', up_src)
+
+        parcel_src = self._func_src("api/app/permits/documents.py", "_find_or_create_parcel_for_permit")
+        self.assertIn("if not allow_create:", parcel_src)
+        self.assertIn("ON CONFLICT (parcel_id) DO NOTHING", parcel_src)
+        self.assertNotIn("DO UPDATE SET address", parcel_src)
 
         del_src = self._func_src("api/app/permits/documents.py", "delete_permit_document")
         self.assertIn("uploaded_by", del_src)
