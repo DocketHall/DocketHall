@@ -25,7 +25,7 @@ from xml.sax.saxutils import escape as _xml_escape
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
@@ -382,9 +382,13 @@ class FormPatch(BaseModel):
     forward_emails: str | None = None
 
 
+_MAX_FORM_RESPONSES_BYTES = 64 * 1024
+_MAX_FORM_RESPONSE_KEYS = 100
+
+
 class FormSubmitIn(BaseModel):
-    submitter_name: str = ""
-    submitter_email: str = ""
+    submitter_name: str = Field("", max_length=160)
+    submitter_email: str = Field("", max_length=200)
     responses: dict[str, Any] = {}
 
 
@@ -431,6 +435,11 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
             raise HTTPException(status_code=400, detail="Name and email are required for this form")
 
         resp = body.responses if isinstance(body.responses, dict) else {}
+        if len(resp) > _MAX_FORM_RESPONSE_KEYS:
+            raise HTTPException(status_code=400, detail="Too many response fields")
+        serialized_resp = json.dumps(resp)
+        if len(serialized_resp.encode("utf-8")) > _MAX_FORM_RESPONSES_BYTES:
+            raise HTTPException(status_code=413, detail="Form submission payload exceeds 64 KB limit")
         for fld in fields:
             if not fld.get("required"):
                 continue
@@ -446,7 +455,7 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         s_row = conn.execute(
             "INSERT INTO city_form_submissions (form_id, submitter_name, submitter_email, responses) "
             "VALUES (%s, %s, %s, %s::jsonb) RETURNING id, created_at",
-            (form_id, sname, semail, json.dumps(resp)),
+            (form_id, sname, semail, serialized_resp),
         ).fetchone()
         poll_res = _compute_poll_results(conn, form_id, fields) if (f_row[3] == "poll" and f_row[7]) else None
 
@@ -484,13 +493,18 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         )
     if semail and "@" in semail:
         from .integrations import send_direct_email
-        send_direct_email(
-            [semail],
-            f"[DocketHall] Confirmation: {f_row[2]}",
-            f"Hello {sname or 'Resident'},\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
-            link_path="/#forms",
-            request=request,
-        )
+        from .rate_limit import is_rate_limiting_enabled, rate_limiter
+        can_email = True
+        if is_rate_limiting_enabled():
+            can_email, _, _ = rate_limiter.check("public_confirm_email", semail.lower(), 3, 3600)
+        if can_email:
+            send_direct_email(
+                [semail],
+                f"[DocketHall] Confirmation: {f_row[2]}",
+                f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
+                link_path="/#forms",
+                request=request,
+            )
     return {
         "id": s_row[0],
         "form_id": form_id,

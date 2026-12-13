@@ -316,7 +316,12 @@ def health():
 
 
 @app.get("/api/ready")
-def readiness():
+def readiness(request: Request):
+    peer = request.client.host if getattr(request, "client", None) and request.client.host else ""
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    is_local_probe = peer in ("127.0.0.1", "::1", "testclient") and not xff
+    if not is_local_probe and not auth.current_user(request):
+        return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
     ok, checks = observability.check_readiness(pool, storage.get_storage_client, agendas_mod._bucket)
     if not ok:
         return JSONResponse(status_code=503, content={"status": "degraded", "checks": checks})

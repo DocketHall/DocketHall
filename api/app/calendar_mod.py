@@ -15,13 +15,14 @@
 
 """City Calendar & Configurable Facility Reservations module."""
 from datetime import date, datetime, timezone
+import secrets
 from typing import Literal
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .auth import require_permission
 from .db import pool
@@ -194,15 +195,15 @@ class FacilityPatch(BaseModel):
 
 class PublicReservationIn(BaseModel):
     facility_id: int
-    event_date: str
+    event_date: str = Field(..., max_length=20)
     rental_mode: Literal["full_day", "hourly"] = "full_day"
-    start_time: str = ""
-    end_time: str = ""
-    event_title: str = ""
-    requester_name: str
-    requester_email: str = ""
-    requester_phone: str = ""
-    notes: str = ""
+    start_time: str = Field("", max_length=16)
+    end_time: str = Field("", max_length=16)
+    event_title: str = Field("", max_length=200)
+    requester_name: str = Field(..., min_length=1, max_length=160)
+    requester_email: str = Field("", max_length=200)
+    requester_phone: str = Field("", max_length=60)
+    notes: str = Field("", max_length=2000)
 
 
 class ReservationPatch(BaseModel):
@@ -479,7 +480,7 @@ def lookup_public_reservation(reservation_number: str = ""):
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT reservation_number, facility_name, event_date, rental_mode, start_time, end_time, "
-            "       event_title, fee_amount, payment_status, status, staff_notes "
+            "       event_title, fee_amount, payment_status, status "
             "FROM facility_reservations WHERE UPPER(reservation_number) = %s",
             (num,),
         ).fetchone()
@@ -496,7 +497,6 @@ def lookup_public_reservation(reservation_number: str = ""):
         "fee_amount": row[7] or "",
         "payment_status": row[8] or "unpaid",
         "status": row[9] or "pending",
-        "staff_notes": row[10] or "",
     }
 
 
@@ -579,7 +579,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
                 ),
             ).fetchone()
             res_id = row[0]
-            final_num = f"RES-{year}-{res_id:04d}"
+            final_num = f"RES-{year}-{res_id:04d}-{secrets.token_hex(4).upper()}"
             row = conn.execute(
                 sql.SQL("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s RETURNING {}").format(
                     sql.SQL(_RES_COLS)
@@ -597,14 +597,19 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         request=request,
     )
     if res["requester_email"]:
-        send_direct_email(
-            [res["requester_email"]],
-            f"[DocketHall] Reservation Request Received: {final_num}",
-            f"We received your request ({final_num}) to reserve {fac[1]} on {when_desc} (Fee: {fee_str}). "
-            f"City staff will review and confirm your reservation.",
-            link_path="/#calendar",
-            request=request,
-        )
+        from .rate_limit import is_rate_limiting_enabled, rate_limiter
+        can_email = True
+        if is_rate_limiting_enabled():
+            can_email, _, _ = rate_limiter.check("public_confirm_email", res["requester_email"].lower(), 3, 3600)
+        if can_email:
+            send_direct_email(
+                [res["requester_email"]],
+                f"[DocketHall] Reservation Request Received: {final_num}",
+                f"We received your request ({final_num}) to reserve {fac[1]} on {when_desc} (Fee: {fee_str}). "
+                f"City staff will review and confirm your reservation.",
+                link_path="/#calendar",
+                request=request,
+            )
     return res
 
 
