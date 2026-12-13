@@ -732,5 +732,8 @@ def get_submission_pdf(sub_id: int, _: dict = Depends(require_permission("forms.
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="submission-{sub_id}.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="submission-{sub_id}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
     )

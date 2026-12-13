@@ -18,6 +18,7 @@ import csv
 import io
 import json
 import base64
+import logging
 import re
 import urllib.error
 import urllib.request
@@ -34,6 +35,7 @@ from .csv_utils import safe_csv_writer
 from .db import pool
 from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_statement_pdf, _row_to_bill
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
 
 SCHEMA = """
@@ -877,9 +879,9 @@ async def import_utility_csv(
     file: UploadFile = File(...),
     user: dict = Depends(_require_utilities_staff),
 ):
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(5 * 1024 * 1024 + 1)
     if len(raw_bytes) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="CSV file exceeds 5 MB limit")
+        raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
     try:
         text = raw_bytes.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -1115,7 +1117,10 @@ def download_utility_batch_pdf(batch_id: str, _: dict = Depends(_require_utiliti
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{safe_batch}_statements.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_batch}_statements.pdf"',
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -1363,13 +1368,14 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
                     (vendor, job_id, b["id"]),
                 )
                 sent_count += 1
-            except Exception as exc:
+            except Exception:
+                logger.warning("Print & Mail dispatch failed for bill %s", b["reference_number"], exc_info=True)
                 failed_count += 1
                 conn.execute(
                     "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'failed', updated_at = now() WHERE id = %s",
                     (vendor, b["id"]),
                 )
-                errors.append({"reference_number": b["reference_number"], "error": str(exc)})
+                errors.append({"reference_number": b["reference_number"], "error": "Print & Mail dispatch failed; check server logs"})
 
     record_audit(
         user["username"],
@@ -1740,7 +1746,10 @@ def export_tax_certification_csv(
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="delinquent_utility_tax_roll_{yr}.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="delinquent_utility_tax_roll_{yr}.csv"',
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -1807,7 +1816,10 @@ def export_tax_certification_pdf(
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="delinquent_utility_tax_roll_{yr}.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="delinquent_utility_tax_roll_{yr}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

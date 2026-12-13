@@ -346,16 +346,16 @@ def download_property_survey(
     finally:
         resp.close()
         resp.release_conn()
+    from ..storage import safe_inline_media_type
     safe_name = _SAFE_FILENAME_RE.sub("_", row[0] or "survey.pdf").strip("._") or "survey.pdf"
-    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
-    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
-    disp = "inline" if safe_inline else "attachment"
+    media_type, disp = safe_inline_media_type(data, row[1])
     return Response(
         content=data,
-        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_name}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
         },
     )
 
@@ -377,7 +377,7 @@ def download_permit_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    from ..storage import get_object_or_404
+    from ..storage import get_object_or_404, safe_inline_media_type
     obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
     try:
         data = obj.read()
@@ -386,15 +386,14 @@ def download_permit_document(
         obj.release_conn()
 
     safe_fn = _SAFE_FILENAME_RE.sub("_", row[0] or "document").strip("._") or "document"
-    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
-    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
-    disp = "inline" if safe_inline else "attachment"
+    media_type, disp = safe_inline_media_type(data, row[1])
     return Response(
         content=data,
-        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
         },
     )
 
@@ -583,7 +582,10 @@ def get_permit_pdf(
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{permit["permit_number"]}.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{permit["permit_number"]}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -679,7 +681,10 @@ def get_certificate_of_occupancy(
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{permit["permit_number"]}-certificate.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{permit["permit_number"]}-certificate.pdf"',
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
