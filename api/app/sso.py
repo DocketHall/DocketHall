@@ -279,6 +279,22 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
     return claims
 
 
+def _sanitize_next_url(raw: str | None) -> str:
+    from urllib.parse import urlsplit
+
+    candidate = (raw or "").strip()
+    if not candidate or not candidate.startswith("/") or candidate.startswith("//"):
+        return "/app"
+    if "\\" in candidate or "%5c" in candidate.lower():
+        return "/app"
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in candidate):
+        return "/app"
+    parsed = urlsplit(candidate)
+    if parsed.scheme or parsed.netloc:
+        return "/app"
+    return candidate
+
+
 @router.get("/api/auth/o365/login")
 def o365_login_start(request: Request, next: str = "/app"):
     with pool.connection() as conn:
@@ -298,7 +314,7 @@ def o365_login_start(request: Request, next: str = "/app"):
     nonce = secrets.token_urlsafe(24)
     verifier = secrets.token_urlsafe(48)
     challenge = _b64u_encode(hashlib.sha256(verifier.encode("ascii")).digest())
-    safe_next = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/app"
+    safe_next = _sanitize_next_url(next)
 
     with pool.connection() as conn:
         conn.execute(
