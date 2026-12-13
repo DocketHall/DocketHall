@@ -48,10 +48,10 @@ class SecurityAuditRound4StaticTests(unittest.TestCase):
         self.assertIn("DELETE FROM sessions WHERE user_id = %s", exec_admin)
         self.assertIn("Cannot disable the last active administrator", exec_admin)
 
-        # 5. Backup snapshot download requires admin
+        # 5. Backup snapshot download requires infra admin
         offsite = (ROOT / "api" / "app" / "backup" / "offsite_and_demo.py").read_text(encoding="utf-8")
         dl_block = offsite.split('@router.get("/snapshots/download")', 1)[1].split("def ", 1)[1][:200]
-        self.assertIn("Depends(require_admin)", dl_block)
+        self.assertIn("Depends(require_infra_admin)", dl_block)
 
         # 6. Survey lookup ownership & parcel PII redaction for non-managers
         perm_docs = (ROOT / "api" / "app" / "permits" / "documents.py").read_text(encoding="utf-8")
