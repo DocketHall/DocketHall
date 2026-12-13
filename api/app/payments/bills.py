@@ -24,7 +24,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
-from ..auth import require_permission
+from ..auth import require_not_demo_mode, require_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_public_card_enabled, require_public_card_enabled
@@ -378,6 +378,11 @@ def download_bills_csv_template(_: dict = Depends(_require_billing_staff)):
     )
 
 
+MAX_BILLS_CSV_BYTES = 5 * 1024 * 1024
+MAX_BILLS_CSV_ROWS = 5000
+MAX_BILLS_CSV_EMAILS = 200
+
+
 @router.post("/bills/import-csv")
 async def import_bills_csv(
     request: Request,
@@ -385,19 +390,28 @@ async def import_bills_csv(
     send_emails: bool = Form(False),
     user: dict = Depends(_require_billing_staff),
 ):
+    require_not_demo_mode("Importing bills CSV")
     import csv
     import io
     from ..integrations import send_direct_email
 
-    raw = await file.read()
+    raw = await file.read(MAX_BILLS_CSV_BYTES + 1)
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
+    if len(raw) > MAX_BILLS_CSV_BYTES:
+        raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
     text = raw.decode("utf-8-sig", errors="replace")
     reader = csv.DictReader(io.StringIO(text))
     created = 0
     updated = 0
     skipped = 0
     emailed = 0
+    processed_rows = 0
     with pool.connection() as conn:
         for row in reader:
+            processed_rows += 1
+            if processed_rows > MAX_BILLS_CSV_ROWS:
+                raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_BILLS_CSV_ROWS} rows")
             btype = (row.get("bill_type") or "utility").strip().lower()
             if btype not in ("utility", "citation", "license", "misc"):
                 btype = "utility"
@@ -447,7 +461,7 @@ async def import_bills_csv(
                     updated += 1
                 else:
                     created += 1
-            if send_emails and pemail and "@" in pemail:
+            if send_emails and pemail and "@" in pemail and emailed < MAX_BILLS_CSV_EMAILS:
                 send_direct_email(
                     [pemail],
                     f"[DocketHall] New {btype.title()} Statement — {ref}",

@@ -16,6 +16,7 @@
 """System version check and host-assisted upgrade trigger endpoints."""
 from datetime import datetime, timezone
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -25,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from .audit import record_audit
 from .auth import require_infra_admin, require_not_demo_mode
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/system", tags=["system"])
 
 UPGRADE_DIR = os.environ.get("CIVICDESK_UPGRADE_DIR", "/upgrade")
@@ -94,8 +96,9 @@ def _fetch_github_commits(repo: str) -> tuple[list[dict], str]:
         return commits, ""
     except urllib.error.HTTPError as e:
         return [], f"GitHub API HTTP {e.code}"
-    except Exception as e:
-        return [], str(e)
+    except Exception:
+        logger.warning("Unable to reach GitHub API for repo %s", repo, exc_info=True)
+        return [], "Unable to reach GitHub API"
 
 
 @router.get("/updates")

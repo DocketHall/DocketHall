@@ -399,3 +399,44 @@ def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File
         ):
             raise HTTPException(status_code=404, detail=detail) from exc
         raise
+
+
+_ACTIVE_TEXT_MARKERS = (
+    b"<html",
+    b"<!doctype",
+    b"<script",
+    b"<svg",
+    b"<?xml",
+    b"<iframe",
+    b"<object",
+    b"<embed",
+    b"<body",
+)
+
+
+def safe_inline_media_type(data: bytes, declared_ctype: str) -> tuple[str, str]:
+    """Verify magic bytes before allowing inline rendering of uploaded files.
+
+    Returns ``(media_type, content_disposition)`` where ``content_disposition``
+    is ``"inline"`` only when the leading bytes match the declared safe type,
+    and falls back to ``("application/octet-stream", "attachment")`` otherwise.
+    """
+    raw_ctype = (declared_ctype or "application/octet-stream").split(";")[0].strip().lower()
+    if raw_ctype == "application/pdf" and data.startswith(b"%PDF-"):
+        return ("application/pdf", "inline")
+    if raw_ctype == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ("image/png", "inline")
+    if raw_ctype == "image/jpeg" and data.startswith(b"\xff\xd8\xff"):
+        return ("image/jpeg", "inline")
+    if raw_ctype == "image/gif" and data.startswith((b"GIF87a", b"GIF89a")):
+        return ("image/gif", "inline")
+    if raw_ctype == "image/webp" and len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ("image/webp", "inline")
+    if raw_ctype == "text/plain":
+        head = data[:4096]
+        if b"\x00" not in head:
+            low = head.lower()
+            if not any(m in low for m in _ACTIVE_TEXT_MARKERS):
+                return ("text/plain; charset=utf-8", "inline")
+    return ("application/octet-stream", "attachment")
+

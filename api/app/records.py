@@ -34,6 +34,7 @@ from .pdf_check import check_pdf_compliance
 from .auth import require_permission
 from .db import pool
 from .registry import require_public_card_enabled
+from .storage import safe_inline_media_type
 from .tenancy import tenant_object_key
 
 logger = logging.getLogger(__name__)
@@ -278,12 +279,10 @@ def download_public_file(file_id: int):
         obj.close()
         obj.release_conn()
     safe_fn = _SAFE_FILENAME_RE.sub("_", row[0] or "document").strip("._") or "document"
-    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
-    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
-    disp = "inline" if safe_inline else "attachment"
+    media_type, disp = safe_inline_media_type(data, row[1])
     return Response(
         content=data,
-        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
@@ -478,7 +477,11 @@ def download_foia_fulfillment_file(request_number: str):
     return Response(
         content=data,
         media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{safe_fn}"', "X-Content-Type-Options": "nosniff"},
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_fn}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -769,15 +772,14 @@ def download_record_file(
         obj.close()
         obj.release_conn()
     safe_fn = _SAFE_FILENAME_RE.sub("_", row[0] or "document").strip("._") or "document"
-    raw_ctype = (row[1] or "application/octet-stream").split(";")[0].strip().lower()
-    safe_inline = raw_ctype in {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
-    disp = "inline" if safe_inline else "attachment"
+    media_type, disp = safe_inline_media_type(data, row[1])
     return Response(
         content=data,
-        media_type=raw_ctype if safe_inline else "application/octet-stream",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
         },
     )
 
