@@ -136,7 +136,7 @@ class SecurityAuditStaticTests(unittest.TestCase):
 
     def test_round2_security_audit_static_guards(self):
         search_src = (ROOT / "api" / "app" / "search.py").read_text(encoding="utf-8")
-        self.assertIn("get_app_base_url(request)", search_src)
+        self.assertIn("get_app_base_url(request, require_configured=True)", search_src)
         self.assertNotIn('request.headers.get("x-forwarded-proto")', search_src)
 
         integ_src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")

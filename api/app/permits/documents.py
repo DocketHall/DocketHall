@@ -282,7 +282,7 @@ async def upload_historical_survey(
             parsed_date = date.fromisoformat(survey_date.strip())
         except ValueError:
             raise HTTPException(status_code=400, detail="Survey date must be YYYY-MM-DD")
-    raw = await file.read()
+    raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
         raise HTTPException(status_code=400, detail="File is empty or exceeds max size")
     orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"

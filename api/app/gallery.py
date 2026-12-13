@@ -269,21 +269,24 @@ def get_public_album(album_ref: str):
 def get_photo_image(photo_id: int, request: Request):
     user = current_user(request)
     is_mgr = bool(user and has_permission(user, "gallery.manage"))
-    if not is_mgr:
-        from .registry import is_public_card_enabled
-        if not any(is_public_card_enabled(card) for card in ("gallery", "blog", "pages")):
-            raise HTTPException(status_code=404, detail="Photo not found")
+    from .registry import is_public_card_enabled
+    card_public = any(is_public_card_enabled(card) for card in ("gallery", "blog", "pages"))
+    if not is_mgr and not card_public:
+        raise HTTPException(status_code=404, detail="Photo not found")
     with pool.connection() as conn:
         if is_mgr:
             row = conn.execute(
-                "SELECT p.object_key, p.content_type, p.filename "
+                "SELECT p.object_key, p.content_type, p.filename, "
+                "       (a.is_public AND p.is_published "
+                "        AND (p.publish_at IS NULL OR p.publish_at <= now()) "
+                "        AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)) "
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE p.id = %s",
                 (photo_id,),
             ).fetchone()
         else:
             row = conn.execute(
-                "SELECT p.object_key, p.content_type, p.filename "
+                "SELECT p.object_key, p.content_type, p.filename, TRUE "
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE p.id = %s AND a.is_public = TRUE AND p.is_published = TRUE "
                 "  AND (p.publish_at IS NULL OR p.publish_at <= now()) "
@@ -299,13 +302,17 @@ def get_photo_image(photo_id: int, request: Request):
         obj.close()
         obj.release_conn()
     safe_fn = _SAFE_FILE_RE.sub("_", row[2] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"
+    detected = detect_safe_image_type(raw)
+    media_type = detected[1] if detected else "application/octet-stream"
+    is_public_visible = bool(card_public and row[3])
+    cache_hdr = "public, max-age=300, stale-while-revalidate=600" if is_public_visible else "private, no-store"
     return Response(
         content=raw,
-        media_type=row[1] or "image/jpeg",
+        media_type=media_type,
         headers={
             "Content-Disposition": f'inline; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
+            "Cache-Control": cache_hdr,
         },
     )
 
@@ -464,7 +471,7 @@ async def upload_photo(
     detected = detect_safe_image_type(raw)
     if not detected:
         raise HTTPException(status_code=400, detail="Unsupported image format (use PNG, JPEG, GIF, or WebP)")
-    ctype, ext = detected
+    ext, ctype = detected
     pub_ts = _parse_optional_ts(publish_at) or datetime.now(timezone.utc)
     exp_dt = _parse_optional_date(expires_at)
 

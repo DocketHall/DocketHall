@@ -229,6 +229,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
 
     dur_ms = round((time.monotonic() - t0) * 1000, 1)
     response.headers["X-Request-ID"] = req_id
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
     if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
         p = request.url.path
         if p == "/api/branding/logo":

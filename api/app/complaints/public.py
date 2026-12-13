@@ -391,10 +391,30 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
     return wo
 
 
+class PublicWorkOrderIn(BaseModel):
+    category: str = "Pothole / Street"
+    location: str = ""
+    description: str
+    reporter_name: str = ""
+    reporter_email: str = ""
+    latitude: float | None = None
+    longitude: float | None = None
+
+
 @router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])
-def submit_public_311_request(body: WorkOrderIn, request: Request):
+def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
+    sanitized = WorkOrderIn(
+        category=body.category,
+        location=body.location,
+        description=body.description,
+        priority="normal",
+        reporter_name=body.reporter_name,
+        reporter_email=body.reporter_email,
+        latitude=body.latitude,
+        longitude=body.longitude,
+    )
     with pool.connection() as conn:
-        wo = _create_work_order_row(conn, body)
+        wo = _create_work_order_row(conn, sanitized)
     send_notification_email(
         "complaints_work_order",
         f"[DocketHall] New 311 Request: {wo['work_order_number']}",
