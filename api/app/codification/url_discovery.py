@@ -24,7 +24,7 @@ import zipfile
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..auth import require_permission
 from ..codification_parser import (
@@ -222,8 +222,8 @@ def _unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tupl
 
 
 class DiscoverUrlsIn(BaseModel):
-    page_url: str = ""
-    urls_text: str = ""
+    page_url: str = Field("", max_length=2048)
+    urls_text: str = Field("", max_length=65536)
 
 
 def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:

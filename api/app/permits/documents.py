@@ -617,11 +617,13 @@ def get_permit_pdf(
     verify_url = f"{base_url}/app/my-permits/{permit['id']}" if base_url else f"/app/my-permits/{permit['id']}"
     story.extend(_qr_verification_block(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", verify_url, styles))
     doc.build(story)
+    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{permit["permit_number"]}.pdf"',
+            "Content-Disposition": f'inline; filename="{safe_pnum}.pdf"',
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )
@@ -716,11 +718,13 @@ def get_certificate_of_occupancy(
 
     story.append(Paragraph("Authorized Municipal Official: _______________________________   Date: _______________", styles["Normal"]))
     doc.build(story)
+    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{permit["permit_number"]}-certificate.pdf"',
+            "Content-Disposition": f'inline; filename="{safe_pnum}-certificate.pdf"',
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )

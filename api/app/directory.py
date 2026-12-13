@@ -14,9 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Staff & Council Directory, Local Business / Community Resources, and Self-Service FAQs module."""
+from urllib.parse import urlparse
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import require_permission
@@ -193,79 +195,87 @@ router = APIRouter(prefix="/api/directory", tags=["directory"])
 
 
 class ContactIn(BaseModel):
-    name: str
-    title_role: str = ""
-    department: str = ""
-    email: str = ""
-    phone: str = ""
-    office_hours: str = ""
-    notes: str = ""
+    name: str = Field(..., max_length=160)
+    title_role: str = Field("", max_length=160)
+    department: str = Field("", max_length=160)
+    email: str = Field("", max_length=254)
+    phone: str = Field("", max_length=64)
+    office_hours: str = Field("", max_length=200)
+    notes: str = Field("", max_length=2000)
     is_elected: bool = False
     sort_order: int = 0
     is_public: bool = True
 
 
 class ContactPatch(BaseModel):
-    name: str | None = None
-    title_role: str | None = None
-    department: str | None = None
-    email: str | None = None
-    phone: str | None = None
-    office_hours: str | None = None
-    notes: str | None = None
+    name: str | None = Field(None, max_length=160)
+    title_role: str | None = Field(None, max_length=160)
+    department: str | None = Field(None, max_length=160)
+    email: str | None = Field(None, max_length=254)
+    phone: str | None = Field(None, max_length=64)
+    office_hours: str | None = Field(None, max_length=200)
+    notes: str | None = Field(None, max_length=2000)
     is_elected: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
 
 
 class FaqIn(BaseModel):
-    question: str
-    answer: str = ""
-    category: str = "General"
+    question: str = Field(..., max_length=500)
+    answer: str = Field("", max_length=10000)
+    category: str = Field("General", max_length=100)
     sort_order: int = 0
     is_public: bool = True
 
 
 class FaqPatch(BaseModel):
-    question: str | None = None
-    answer: str | None = None
-    category: str | None = None
+    question: str | None = Field(None, max_length=500)
+    answer: str | None = Field(None, max_length=10000)
+    category: str | None = Field(None, max_length=100)
     sort_order: int | None = None
     is_public: bool | None = None
 
 
 class ResourceIn(BaseModel):
-    name: str
-    category: str = "Local Business"
-    description: str = ""
-    address: str = ""
-    phone: str = ""
-    email: str = ""
-    website_url: str = ""
-    hours: str = ""
+    name: str = Field(..., max_length=200)
+    category: str = Field("Local Business", max_length=100)
+    description: str = Field("", max_length=5000)
+    address: str = Field("", max_length=300)
+    phone: str = Field("", max_length=64)
+    email: str = Field("", max_length=254)
+    website_url: str = Field("", max_length=2048)
+    hours: str = Field("", max_length=300)
     is_featured: bool = False
     sort_order: int = 0
     is_public: bool = True
 
 
 class ResourcePatch(BaseModel):
-    name: str | None = None
-    category: str | None = None
-    description: str | None = None
-    address: str | None = None
-    phone: str | None = None
-    email: str | None = None
-    website_url: str | None = None
-    hours: str | None = None
+    name: str | None = Field(None, max_length=200)
+    category: str | None = Field(None, max_length=100)
+    description: str | None = Field(None, max_length=5000)
+    address: str | None = Field(None, max_length=300)
+    phone: str | None = Field(None, max_length=64)
+    email: str | None = Field(None, max_length=254)
+    website_url: str | None = Field(None, max_length=2048)
+    hours: str | None = Field(None, max_length=300)
     is_featured: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
 
 
 def _clean_optional_url(raw: str) -> str:
-    val = raw.strip()
-    if val and not (val.startswith("http://") or val.startswith("https://")):
-        raise HTTPException(status_code=400, detail="Website URL must start with http:// or https://")
+    raw_str = raw or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
+        raise HTTPException(status_code=400, detail="Website URL contains invalid characters")
+    val = raw_str.strip()
+    if not val:
+        return ""
+    if len(val) > 2048 or any(c.isspace() for c in val):
+        raise HTTPException(status_code=400, detail="Website URL is invalid or exceeds 2048 characters")
+    parsed = urlparse(val)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or not parsed.hostname:
+        raise HTTPException(status_code=400, detail="Website URL must be a valid http:// or https:// URL")
     return val
 
 
@@ -336,29 +346,29 @@ def _row_to_board(r) -> dict:
 
 
 class BoardMemberIn(BaseModel):
-    board_name: str
-    seat_name: str = ""
-    member_name: str = ""
-    email: str = ""
-    term_start: str = ""
-    term_end: str = ""
+    board_name: str = Field(..., max_length=160)
+    seat_name: str = Field("", max_length=160)
+    member_name: str = Field("", max_length=160)
+    email: str = Field("", max_length=254)
+    term_start: str = Field("", max_length=32)
+    term_end: str = Field("", max_length=32)
     is_vacant: bool = False
     is_public: bool = True
     sort_order: int = 0
-    notes: str = ""
+    notes: str = Field("", max_length=2000)
 
 
 class BoardMemberPatch(BaseModel):
-    board_name: str | None = None
-    seat_name: str | None = None
-    member_name: str | None = None
-    email: str | None = None
-    term_start: str | None = None
-    term_end: str | None = None
+    board_name: str | None = Field(None, max_length=160)
+    seat_name: str | None = Field(None, max_length=160)
+    member_name: str | None = Field(None, max_length=160)
+    email: str | None = Field(None, max_length=254)
+    term_start: str | None = Field(None, max_length=32)
+    term_end: str | None = Field(None, max_length=32)
     is_vacant: bool | None = None
     is_public: bool | None = None
     sort_order: int | None = None
-    notes: str | None = None
+    notes: str | None = Field(None, max_length=2000)
 
 
 def _row_to_location(r) -> dict:
@@ -384,35 +394,35 @@ def _row_to_location(r) -> dict:
 
 
 class LocationIn(BaseModel):
-    name: str
-    category: str = "Park & Trail"
-    description: str = ""
-    address: str = ""
-    hours: str = ""
-    phone: str = ""
-    email: str = ""
-    website_url: str = ""
-    amenities: str = ""
+    name: str = Field(..., max_length=200)
+    category: str = Field("Park & Trail", max_length=100)
+    description: str = Field("", max_length=5000)
+    address: str = Field("", max_length=300)
+    hours: str = Field("", max_length=300)
+    phone: str = Field("", max_length=64)
+    email: str = Field("", max_length=254)
+    website_url: str = Field("", max_length=2048)
+    amenities: str = Field("", max_length=2000)
     ada_accessible: bool = True
-    latitude: float | None = None
-    longitude: float | None = None
+    latitude: float | None = Field(None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(None, ge=-180.0, le=180.0)
     sort_order: int = 0
     is_public: bool = True
 
 
 class LocationPatch(BaseModel):
-    name: str | None = None
-    category: str | None = None
-    description: str | None = None
-    address: str | None = None
-    hours: str | None = None
-    phone: str | None = None
-    email: str | None = None
-    website_url: str | None = None
-    amenities: str | None = None
+    name: str | None = Field(None, max_length=200)
+    category: str | None = Field(None, max_length=100)
+    description: str | None = Field(None, max_length=5000)
+    address: str | None = Field(None, max_length=300)
+    hours: str | None = Field(None, max_length=300)
+    phone: str | None = Field(None, max_length=64)
+    email: str | None = Field(None, max_length=254)
+    website_url: str | None = Field(None, max_length=2048)
+    amenities: str | None = Field(None, max_length=2000)
     ada_accessible: bool | None = None
-    latitude: float | None = None
-    longitude: float | None = None
+    latitude: float | None = Field(None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(None, ge=-180.0, le=180.0)
     sort_order: int | None = None
     is_public: bool | None = None
 

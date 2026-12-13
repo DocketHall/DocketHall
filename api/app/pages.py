@@ -17,7 +17,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import require_permission
@@ -165,36 +165,36 @@ def _row_to_link(r) -> dict:
 
 
 class PageIn(BaseModel):
-    title: str
-    slug: str = ""
-    summary: str = ""
-    body: str = ""
-    category: str = "City Services"
+    title: str = Field(..., max_length=200)
+    slug: str = Field("", max_length=100)
+    summary: str = Field("", max_length=1000)
+    body: str = Field("", max_length=100000)
+    category: str = Field("City Services", max_length=100)
     sort_order: int = 0
     is_public: bool = True
 
 
 class PagePatch(BaseModel):
-    title: str | None = None
-    summary: str | None = None
-    body: str | None = None
-    category: str | None = None
+    title: str | None = Field(None, max_length=200)
+    summary: str | None = Field(None, max_length=1000)
+    body: str | None = Field(None, max_length=100000)
+    category: str | None = Field(None, max_length=100)
     sort_order: int | None = None
     is_public: bool | None = None
 
 
 class QuickLinkIn(BaseModel):
-    label: str
-    description: str = ""
-    url: str
+    label: str = Field(..., max_length=200)
+    description: str = Field("", max_length=1000)
+    url: str = Field(..., max_length=2048)
     sort_order: int = 0
     is_public: bool = True
 
 
 class QuickLinkPatch(BaseModel):
-    label: str | None = None
-    description: str | None = None
-    url: str | None = None
+    label: str | None = Field(None, max_length=200)
+    description: str | None = Field(None, max_length=1000)
+    url: str | None = Field(None, max_length=2048)
     sort_order: int | None = None
     is_public: bool | None = None
 

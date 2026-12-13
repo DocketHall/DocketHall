@@ -118,13 +118,13 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
 
 class BackupPolicyIn(BaseModel):
     enabled: bool = False
-    schedule_frequency: str = "daily"
-    target_type: str = "local_s3"
-    s3_endpoint: str = ""
-    s3_bucket: str = ""
-    s3_prefix: str = "backups/"
-    s3_access_key: str = ""
-    s3_secret_key: str | None = None
+    schedule_frequency: str = Field("daily", max_length=32)
+    target_type: str = Field("local_s3", max_length=32)
+    s3_endpoint: str = Field("", max_length=2048)
+    s3_bucket: str = Field("", max_length=255)
+    s3_prefix: str = Field("backups/", max_length=512)
+    s3_access_key: str = Field("", max_length=256)
+    s3_secret_key: str | None = Field(None, max_length=512)
     s3_secure: bool = True
     retain_backups_count: int = Field(default=30, ge=1, le=3650)
     retention_enabled: bool = False

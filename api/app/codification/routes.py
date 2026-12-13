@@ -442,7 +442,10 @@ def get_full_code_pdf(download: bool = False):
     return Response(
         content=main_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"'},
+        headers={
+            "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -546,7 +549,10 @@ def get_section_pdf(section_id: int, request: Request):
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="Section-{safe_sec}.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="Section-{safe_sec}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

@@ -442,7 +442,7 @@ def login(body: LoginIn, request: Request, response: Response):
 
 
 class DemoLoginIn(BaseModel):
-    role: str = "clerk"
+    role: str = Field(default="clerk", max_length=32)
 
 
 _DEMO_ACCOUNTS: dict[str, tuple[str, str, str, list[str]]] = {

@@ -157,17 +157,24 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
 
     if name == "update_form":
         import json
-        from ..forms import _clean_fields, _parse_optional_date
+        from ..forms import _clean_fields, _parse_optional_date, normalize_forward_emails
         fid = args.get("form_id")
         fslug = str(args.get("slug") or "").strip()
         if fid is None and not fslug:
             return {"ok": False, "error": "Provide form_id or slug"}, None
         sets = [sql.SQL("updated_at = now()")]
         params = []
-        for k in ("title", "description", "forward_emails"):
+        for k in ("title", "description"):
             if args.get(k) is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
                 params.append(str(args[k]).strip())
+        if args.get("forward_emails") is not None:
+            try:
+                clean_fwd = normalize_forward_emails(str(args["forward_emails"]))
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}, None
+            sets.append(sql.SQL("forward_emails = %s"))
+            params.append(clean_fwd)
         if args.get("fields") is not None:
             cleaned = _clean_fields(list(args["fields"]))
             sets.append(sql.SQL("fields = %s::jsonb"))
