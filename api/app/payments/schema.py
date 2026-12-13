@@ -16,6 +16,7 @@
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import base64
 import json
+import logging
 import re
 import urllib.error
 import urllib.parse
@@ -26,7 +27,9 @@ from fastapi import HTTPException
 from ..db import pool
 from ..integrations import _mask_key
 
-
+logger = logging.getLogger(__name__)
+_MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
+_MAX_STRIPE_ERR_BYTES = 65536
 _AMOUNT_RE = re.compile(r"([0-9]+(?:\.[0-9]{1,2})?)")
 
 SCHEMA = """
@@ -207,17 +210,20 @@ def _stripe_request(method: str, path: str, secret_key: str, form_data: dict | N
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=12) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            body_bytes = resp.read(_MAX_STRIPE_RESP_BYTES + 1)
+            if len(body_bytes) > _MAX_STRIPE_RESP_BYTES:
+                raise ValueError("Stripe API response exceeded size limit")
+            return json.loads(body_bytes.decode("utf-8"))
     except urllib.error.HTTPError as e:
-        raw = e.read().decode("utf-8", errors="replace")
+        raw = e.read(_MAX_STRIPE_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             err_msg = (json.loads(raw).get("error") or {}).get("message") or raw
         except Exception:
             err_msg = raw
-        raise HTTPException(status_code=400, detail=f"Stripe error: {err_msg}")
+        logger.warning("Stripe API HTTP %s: %s", e.code, str(err_msg)[:240])
+        raise HTTPException(status_code=400, detail="Payment provider rejected the request")
     except Exception:
-        import logging
-        logging.getLogger(__name__).warning("Stripe API request failed", exc_info=True)
+        logger.warning("Stripe API request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="Could not reach Stripe")
 
 

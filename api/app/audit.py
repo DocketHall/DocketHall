@@ -75,8 +75,8 @@ def record_audit(
 
 @router.get("")
 def list_audit_log(
-    q: str = Query(""),
-    target_type: str = Query(""),
+    q: str = Query("", max_length=120),
+    target_type: str = Query("", max_length=64),
     limit: int = Query(200, ge=1, le=500),
     _: dict = Depends(require_admin),
 ):
