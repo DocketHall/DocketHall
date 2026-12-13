@@ -86,7 +86,14 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "update_todo":
         tid = int(args["todo_id"])
         sets, params = [], []
-        for k, col in [("title", "title"), ("todo_status", "todo_status"), ("assigned_to", "assigned_to"), ("notes", "description")]:
+        if args.get("todo_status") is not None:
+            tstat = str(args["todo_status"]).strip().lower()
+            valid_todo_statuses = ("open", "in_progress", "done")
+            if tstat not in valid_todo_statuses:
+                return {"ok": False, "error": f"Invalid todo_status '{tstat}'. Must be one of: {', '.join(valid_todo_statuses)}"}, None
+            sets.append(sql.SQL("todo_status = %s"))
+            params.append(tstat)
+        for k, col in [("title", "title"), ("assigned_to", "assigned_to"), ("notes", "description")]:
             if args.get(k) is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
                 params.append(str(args[k]).strip())
@@ -426,12 +433,19 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_contractor_license":
+        from ..permits.models import CONTRACTOR_STATUSES
         cid = args.get("contractor_id")
         lnum = str(args.get("license_number") or "").strip()
         where = sql.SQL("id = %s") if cid is not None else sql.SQL("LOWER(license_number) = LOWER(%s)")
         key_val = int(cid) if cid is not None else lnum
         sets, params = [], []
-        for k in ("status", "email", "phone"):
+        if args.get("status") is not None:
+            cstat = str(args["status"]).strip().lower()
+            if cstat not in CONTRACTOR_STATUSES:
+                return {"ok": False, "error": f"Invalid status '{cstat}'. Must be one of: {', '.join(CONTRACTOR_STATUSES)}"}, None
+            sets.append(sql.SQL("status = %s"))
+            params.append(cstat)
+        for k in ("email", "phone"):
             if args.get(k) is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
                 params.append(str(args[k]).strip())
@@ -517,13 +531,27 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_work_order":
+        from ..complaints.public import WO_PRIORITIES, WO_STATUSES
         wnum = str(args["work_order_number"]).strip()
         sets, params = [sql.SQL("updated_at = now()")], []
-        for k in ("status", "priority", "assigned_crew", "completion_notes"):
+        wo_status = None
+        if args.get("status") is not None:
+            wo_status = str(args["status"]).strip().lower()
+            if wo_status not in WO_STATUSES:
+                return {"ok": False, "error": f"Invalid status '{wo_status}'. Must be one of: {', '.join(WO_STATUSES)}"}, None
+            sets.append(sql.SQL("status = %s"))
+            params.append(wo_status)
+        if args.get("priority") is not None:
+            wo_prio = str(args["priority"]).strip().lower()
+            if wo_prio not in WO_PRIORITIES:
+                return {"ok": False, "error": f"Invalid priority '{wo_prio}'. Must be one of: {', '.join(WO_PRIORITIES)}"}, None
+            sets.append(sql.SQL("priority = %s"))
+            params.append(wo_prio)
+        for k in ("assigned_crew", "completion_notes"):
             if args.get(k) is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
                 params.append(str(args[k]).strip())
-        if args.get("status") == "completed":
+        if wo_status == "completed":
             sets.append(sql.SQL("completed_at = now()"))
         params.append(wnum)
         row = conn.execute(
@@ -540,13 +568,25 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_foia_request":
+        from ..records import FOIA_STATUSES
         rnum = str(args["request_number"]).strip()
         sets, params = [sql.SQL("updated_at = now()")], []
-        for k in ("status", "assigned_to", "response_notes", "estimated_fee"):
+        foia_status = None
+        if args.get("status") is not None:
+            foia_status = str(args["status"]).strip().lower()
+            if foia_status not in FOIA_STATUSES:
+                return {"ok": False, "error": f"Invalid status '{foia_status}'. Must be one of: {', '.join(FOIA_STATUSES)}"}, None
+            sets.append(sql.SQL("status = %s"))
+            params.append(foia_status)
+        for k in ("assigned_to", "response_notes"):
             if args.get(k) is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
                 params.append(str(args[k]).strip())
-        if args.get("status") in {"fulfilled", "denied"}:
+        fee_val = args.get("fee_estimate") if args.get("fee_estimate") is not None else args.get("estimated_fee")
+        if fee_val is not None:
+            sets.append(sql.SQL("fee_estimate = %s"))
+            params.append(str(fee_val).strip())
+        if foia_status in {"fulfilled", "denied"}:
             sets.append(sql.SQL("fulfilled_at = now()"))
         params.append(rnum)
         row = conn.execute(

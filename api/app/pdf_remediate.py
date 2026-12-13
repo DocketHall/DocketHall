@@ -395,34 +395,55 @@ async def convert_uploaded_pdf_to_html(
     return pdf_to_accessible_html(data, title=title.strip() or base_name)
 
 
+_MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit request
+
+
 @router.get("/audit")
 def audit_stored_pdfs(
     module: str = Query("all"),
     status: str = Query("all", pattern="^(all|non_compliant|needs_attention|compliant)$"),
-    limit: int = Query(100, ge=1, le=250),
+    limit: int = Query(50, ge=1, le=50),
+    offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("settings.manage")),
 ):
     """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
     from .pdf_check import check_pdf_compliance
 
     with pool.connection() as conn:
-        targets = _collect_audit_targets(conn, module_filter=module, limit=limit)
+        all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
+    targets = all_targets[offset : offset + limit]
 
     client = _storage()
     bucket = _bucket()
     items: list[dict[str, Any]] = []
+    bytes_read = 0
+    truncated = False
     for t in targets:
+        if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
+            truncated = True
+            break
         try:
             raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
+            bytes_read += len(raw)
             rep = check_pdf_compliance(raw, filename=t["filename"])
-        except Exception as exc:
+        except HTTPException as exc:
             rep = {
                 "filename": t["filename"],
                 "page_count": 0,
                 "compliant": False,
                 "summary": "Non-Compliant",
                 "score": 0,
-                "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc)}],
+                "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc.detail)}],
+            }
+        except Exception:
+            logger.warning("Failed reading or checking stored PDF %s", t["object_key"], exc_info=True)
+            rep = {
+                "filename": t["filename"],
+                "page_count": 0,
+                "compliant": False,
+                "summary": "Non-Compliant",
+                "score": 0,
+                "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
             }
         items.append({**t, **rep})
 
@@ -447,6 +468,7 @@ def audit_stored_pdfs(
             "needs_attention": warn_cnt,
             "non_compliant": fail_cnt,
             "average_score": avg_score,
+            "truncated": truncated,
         },
         "items": items,
     }
