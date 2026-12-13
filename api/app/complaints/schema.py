@@ -110,7 +110,8 @@ CREATE TABLE IF NOT EXISTS complaints (
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
     latitude                    DOUBLE PRECISION,
-    longitude                   DOUBLE PRECISION
+    longitude                   DOUBLE PRECISION,
+    upload_token_hash           TEXT NOT NULL DEFAULT ''
 );
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS code_section_id BIGINT;
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS enforcement_stage TEXT NOT NULL DEFAULT 'intake';
@@ -119,6 +120,7 @@ ALTER TABLE complaints ADD COLUMN IF NOT EXISTS citation_amount TEXT NOT NULL DE
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS citation_issued_at TIMESTAMPTZ;
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS upload_token_hash TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS complaints_status_idx ON complaints(status);
 CREATE INDEX IF NOT EXISTS complaints_user_idx ON complaints(complainant_user_id);
 

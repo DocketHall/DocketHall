@@ -39,7 +39,7 @@ from ..integrations import send_notification_email
 from .schema import *
 from .schema import _SAFE_FILENAME_RE, _load_complaint_settings
 from .helpers import *
-from .helpers import _SELECT_COLS, _complaint_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _serialize_private, _serialize_public
+from .helpers import _SELECT_COLS, _hash_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _serialize_private, _serialize_public
 
 router = APIRouter()
 
@@ -143,7 +143,7 @@ async def upload_complaint_document(
 
     with pool.connection() as conn:
         exists = conn.execute(
-            "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes'), complaint_number "
+            "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes'), complaint_number, upload_token_hash "
             "FROM complaints WHERE id = %s",
             (complaint_id,),
         ).fetchone()
@@ -156,8 +156,13 @@ async def upload_complaint_document(
 
     is_staff = bool(user and has_permission(user, "complaints.manage"))
     is_owner = bool(user and exists[1] is not None and user["id"] == exists[1])
-    expected_token = _complaint_upload_token(complaint_id, exists[3] or "")
-    has_valid_token = bool(upload_token.strip()) and hmac.compare_digest(upload_token.strip(), expected_token)
+    stored_token_hash = (exists[4] or "").strip()
+    provided_token = upload_token.strip()
+    has_valid_token = bool(
+        stored_token_hash
+        and provided_token
+        and hmac.compare_digest(_hash_upload_token(provided_token), stored_token_hash)
+    )
     is_recent_public = bool(exists[1] is None and exists[2] and has_valid_token)
     if not (is_staff or is_owner or is_recent_public):
         raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
