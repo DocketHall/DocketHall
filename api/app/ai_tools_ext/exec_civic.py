@@ -320,12 +320,21 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "add_permit_fee":
+        import math
         pnum = str(args["permit_number"]).strip()
         p = conn.execute("SELECT id FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
         if not p:
             return {"ok": False, "error": f"Permit {pnum} not found"}, None
-        cents = int(round(float(args["amount_dollars"]) * 100))
+        try:
+            amt = float(args["amount_dollars"])
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Invalid amount_dollars"}, None
+        if not math.isfinite(amt) or amt <= 0 or amt > 1_000_000.0:
+            return {"ok": False, "error": "amount_dollars must be a finite value between $0.01 and $1,000,000"}, None
+        cents = int(round(amt * 100))
         etype = str(args.get("entry_type") or "fee").strip().lower()
+        if etype not in {"fee", "payment", "refund", "waiver", "adjustment"}:
+            return {"ok": False, "error": f"Invalid entry_type '{etype}'"}, None
         desc = str(args["description"]).strip()
         notes = str(args.get("notes") or "").strip()
         row = conn.execute(

@@ -292,31 +292,54 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -
     return targets
 
 
+def _read_bounded_storage_pdf(client, bucket: str, object_key: str) -> bytes:
+    obj = client.get_object(bucket, object_key)
+    try:
+        raw = obj.read(_MAX_PDF_BYTES + 1)
+    finally:
+        obj.close()
+    if len(raw) > _MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="Stored PDF exceeds 50 MB limit")
+    return raw
+
+
+def _is_key_in_current_tenant(object_key: str) -> bool:
+    clean_key = (object_key or "").lstrip("/")
+    if not clean_key:
+        return False
+    slug = get_current_tenant_slug() or "default"
+    if slug == "default" and clean_key.startswith("tenants/"):
+        return False
+    if slug != "default" and not clean_key.startswith(f"tenants/{slug}/"):
+        return False
+    return True
+
+
 def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, Any]:
     queries = {
         "agenda_document": (
-            "SELECT object_key, COALESCE(NULLIF(title, ''), NULLIF(filename, ''), 'Agenda Document') "
-            "FROM agenda_documents WHERE id = %s",
+            "SELECT d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document'), i.agenda_id "
+            "FROM agenda_documents d LEFT JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
             "agenda_documents",
         ),
         "agenda_packet": (
-            "SELECT uploaded_packet_key, title || ' — Packet' FROM agendas WHERE id = %s",
+            "SELECT uploaded_packet_key, title || ' — Packet', id FROM agendas WHERE id = %s",
             None,
         ),
         "agenda_minutes": (
-            "SELECT uploaded_minutes_key, title || ' — Minutes' FROM agendas WHERE id = %s",
+            "SELECT uploaded_minutes_key, title || ' — Minutes', id FROM agendas WHERE id = %s",
             None,
         ),
         "notice": (
-            "SELECT attachment_key, title FROM city_notices WHERE id = %s",
+            "SELECT attachment_key, title, NULL FROM city_notices WHERE id = %s",
             None,
         ),
         "codification": (
-            "SELECT object_key, '§' || section_number || ' — ' || title FROM code_sections WHERE id = %s",
+            "SELECT object_key, '§' || section_number || ' — ' || title, NULL FROM code_sections WHERE id = %s",
             None,
         ),
         "record": (
-            "SELECT object_key, COALESCE(NULLIF(title, ''), filename) FROM repository_files WHERE id = %s",
+            "SELECT object_key, COALESCE(NULLIF(title, ''), filename), NULL FROM repository_files WHERE id = %s",
             "repository_files",
         ),
     }
@@ -324,9 +347,9 @@ def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, 
     if not spec:
         raise HTTPException(status_code=400, detail="Unsupported PDF source type")
     row = conn.execute(spec[0], (source_id,)).fetchone()
-    if not row or not row[0]:
+    if not row or not row[0] or not _is_key_in_current_tenant(row[0]):
         raise HTTPException(status_code=404, detail="Stored PDF record not found")
-    return {"object_key": row[0], "default_title": row[1], "size_table": spec[1]}
+    return {"object_key": row[0].lstrip("/"), "default_title": row[1], "size_table": spec[1], "agenda_id": row[2]}
 
 
 @router.post("/remediate")
@@ -390,11 +413,7 @@ def audit_stored_pdfs(
     items: list[dict[str, Any]] = []
     for t in targets:
         try:
-            obj = client.get_object(bucket, t["object_key"])
-            try:
-                raw = obj.read()
-            finally:
-                obj.close()
+            raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
             rep = check_pdf_compliance(raw, filename=t["filename"])
         except Exception as exc:
             rep = {
@@ -448,16 +467,16 @@ def remediate_stored_pdf(
     _demo: None = Depends(require_not_demo_mode),
 ):
     """Remediate a stored PDF in-place in object storage and return before/after scores."""
+    from .agendas.helpers import _require_agenda_not_finalized
+
     with pool.connection() as conn:
         target = _resolve_single_target(conn, body.source_type, body.source_id)
+        if target.get("agenda_id") is not None:
+            _require_agenda_not_finalized(conn, int(target["agenda_id"]))
 
     client = _storage()
     bucket = _bucket()
-    obj = client.get_object(bucket, target["object_key"])
-    try:
-        raw = obj.read()
-    finally:
-        obj.close()
+    raw = _read_bounded_storage_pdf(client, bucket, target["object_key"])
 
     remediated_bytes, before, after, actions = remediate_pdf_bytes(
         raw,
@@ -505,9 +524,5 @@ def stored_pdf_accessible_html(
     """Return an accessible semantic HTML companion view for a stored PDF."""
     with pool.connection() as conn:
         target = _resolve_single_target(conn, source_type, source_id)
-    obj = _storage().get_object(_bucket(), target["object_key"])
-    try:
-        raw = obj.read()
-    finally:
-        obj.close()
+    raw = _read_bounded_storage_pdf(_storage(), _bucket(), target["object_key"])
     return pdf_to_accessible_html(raw, title=target["default_title"])

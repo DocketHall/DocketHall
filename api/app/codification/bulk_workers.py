@@ -22,7 +22,7 @@ from psycopg import sql
 from pydantic import BaseModel
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
-from ..auth import require_permission
+from ..auth import require_not_demo_mode, require_permission
 from ..codification_parser import (
     clean_pdf_pages,
     extract_ordinance_metadata,
@@ -56,6 +56,7 @@ def _reextract_single_section(
             obj.release_conn()
         fname = obj_key.rsplit("/", 1)[-1]
     elif src.startswith(("http://", "https://")):
+        require_not_demo_mode("External PDF fetching")
         raw_bytes = _fetch_public_pdf_bytes(src)
         fname = src.rsplit("/", 1)[-1]
     else:
@@ -245,6 +246,7 @@ async def bulk_import_linked_pdfs(
     body: BulkImportLinkedIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    require_not_demo_mode("Bulk external PDF import")
     return await run_in_threadpool(_run_bulk_linked_worker, body, user)
 
 
