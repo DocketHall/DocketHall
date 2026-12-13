@@ -117,11 +117,12 @@ _ALLOWED_NOTICE_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt", ".csv"
 
 
 def _validate_attachment_url(url: str) -> str:
-    clean = (url or "").strip()
+    raw_str = url or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
+        raise HTTPException(status_code=400, detail="Attachment URL contains invalid characters")
+    clean = raw_str.strip()
     if not clean:
         return ""
-    if any(ord(c) < 32 or c == "\x7f" for c in clean) or "\\" in clean or "%5c" in clean.lower():
-        raise HTTPException(status_code=400, detail="Attachment URL contains invalid characters")
     if clean.startswith("/") and not clean.startswith("//"):
         return clean
     if clean.lower().startswith(("http://", "https://")):
