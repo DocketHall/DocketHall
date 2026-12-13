@@ -90,7 +90,12 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/ai/public/command", 20, 300),
     ("GET", "/api/permits/public/lookup", 60, 60),
     ("GET", "/api/public/search", 60, 60),
+    ("GET", "/api/public/transparency", 30, 60),
+    ("GET", "/api/public/performance", 30, 60),
+    ("GET", "/api/public/performance.csv", 30, 60),
+    ("GET", "/api/calendar/public/ics", 30, 60),
     ("POST", "/api/utilities/accounts/apply", 15, 300),
+    ("POST", "/api/utilities/mail-webhook", 60, 60),
 ]
 
 
@@ -113,6 +118,10 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/payments/public/bills/receipt.pdf", 30, 60
         if path.startswith("/api/complaints/documents/") and path.endswith("/download"):
             return "/api/complaints/documents/download", 30, 60
+        if path.startswith("/api/agendas/public/") and (
+            path.endswith("/packet.pdf") or path.endswith("/minutes.pdf")
+        ):
+            return "/api/agendas/public/pdf", 20, 60
     if m == "POST":
         if path.startswith("/api/forms/public/") and path.endswith("/submit"):
             return "/api/forms/public/submit", 30, 60
@@ -133,6 +142,18 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
         if path == "/api/permits/contractors/mine/coi":
             return "/api/permits/contractors/mine/coi", 5, 600
     return None
+
+
+def check_public_confirm_email_rate_limit(email: str, limit: int = 3, window_sec: int = 3600) -> bool:
+    """Tenant-scoped rate limit for unauthenticated confirmation emails."""
+    if not is_rate_limiting_enabled():
+        return True
+    from .tenancy import get_current_tenant_slug
+
+    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    key = f"{tenant}:{(email or '').strip().lower()}"
+    allowed, _, _ = rate_limiter.check("public_confirm_email", key, limit, window_sec)
+    return allowed
 
 
 class SlidingWindowLimiter:

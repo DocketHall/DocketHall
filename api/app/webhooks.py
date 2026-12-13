@@ -184,8 +184,9 @@ def _send_single_delivery(
         except Exception:
             resp_text = ""
         err_msg = f"HTTP {exc.code}"
-    except Exception as exc:
-        err_msg = str(exc)[:300]
+    except Exception:
+        logger.warning("Outbound webhook delivery error for hook #%s", webhook_id, exc_info=True)
+        err_msg = "Delivery failed (network or connection error)"
 
     with pool.connection() as conn:
         row = conn.execute(

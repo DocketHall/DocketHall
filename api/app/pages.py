@@ -16,7 +16,7 @@
 """Custom City Info Pages & Quick Links module."""
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from .audit import record_audit
@@ -200,7 +200,7 @@ class QuickLinkPatch(BaseModel):
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("pages"))])
-def get_public_pages(q: str = ""):
+def get_public_pages(q: str = Query("", max_length=200)):
     ql = f"%{q.strip()}%"
     with pool.connection() as conn:
         if q.strip():
@@ -390,6 +390,8 @@ def _validate_quick_link_url(raw: str) -> str:
     val = (raw or "").strip()
     if not val:
         raise HTTPException(status_code=400, detail="Label and URL are required")
+    if any(ord(c) < 32 or c == "\x7f" for c in val) or "\\" in val or "%5c" in val.lower():
+        raise HTTPException(status_code=400, detail="Quick link URL contains invalid characters")
     low = val.lower()
     is_http = low.startswith("http://") or low.startswith("https://")
     is_safe_rel = val.startswith("/") and not val.startswith("//")

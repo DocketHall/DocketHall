@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Staff & Council Directory, Local Business / Community Resources, and Self-Service FAQs module."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 from pydantic import BaseModel
 
@@ -418,7 +418,7 @@ class LocationPatch(BaseModel):
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("directory"))])
-def get_public_directory(q: str = "", resource_category: str = ""):
+def get_public_directory(q: str = Query("", max_length=200), resource_category: str = Query("", max_length=100)):
     ql = f"%{q.strip()}%"
     rc_filter = resource_category.strip()
     with pool.connection() as conn:
@@ -842,7 +842,7 @@ _LOC_COLS = (
 
 
 @router.get("/locations/public", dependencies=[Depends(require_public_card_enabled("directory"))])
-def list_public_locations(q: str = "", category: str = ""):
+def list_public_locations(q: str = Query("", max_length=200), category: str = Query("", max_length=100)):
     ql = f"%{q.strip()}%"
     cat = category.strip()
     with pool.connection() as conn:

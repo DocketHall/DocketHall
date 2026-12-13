@@ -29,14 +29,14 @@ class SecurityAuditRound12StaticGuards(unittest.TestCase):
         self.assertIn("_MAX_FORM_RESPONSE_KEYS", src)
         self.assertIn('submitter_name: str = Field("", max_length=160)', src)
         self.assertIn('submitter_email: str = Field("", max_length=200)', src)
-        self.assertIn('rate_limiter.check("public_confirm_email"', src)
+        self.assertIn("check_public_confirm_email_rate_limit(", src)
         self.assertNotIn("Hello {sname or 'Resident'}", src)
 
     def test_public_tracking_numbers_have_entropy_and_redact_staff_notes(self):
         """Reservations, program registrations, and work orders must add random entropy and redact staff_notes."""
         cal_src = self._read("api/app/calendar_mod.py")
         self.assertIn("RES-{year}-{res_id:04d}-{secrets.token_hex(4).upper()}", cal_src)
-        self.assertIn('rate_limiter.check("public_confirm_email"', cal_src)
+        self.assertIn("check_public_confirm_email_rate_limit(", cal_src)
         tree = ast.parse(cal_src)
         lookup_fn = next(
             n for n in ast.walk(tree)
@@ -47,7 +47,7 @@ class SecurityAuditRound12StaticGuards(unittest.TestCase):
 
         prog_src = self._read("api/app/calendar_programs.py")
         self.assertIn("REG-{yr}-{reg_id:04d}-{secrets.token_hex(4).upper()}", prog_src)
-        self.assertIn('rate_limiter.check("public_confirm_email"', prog_src)
+        self.assertIn("check_public_confirm_email_rate_limit(", prog_src)
         self.assertNotIn("Hello {participant_name}", prog_src)
 
         comp_src = self._read("api/app/complaints/public.py")

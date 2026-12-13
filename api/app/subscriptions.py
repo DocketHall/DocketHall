@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import is_demo_mode, require_not_demo_mode, require_permission
-from .rate_limit import rate_limiter
+from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
 from .integrations import _send_smtp_mail, get_app_base_url
 from .registry import get_enabled_module_ids
@@ -236,7 +236,7 @@ def subscribe(body: SubscribeIn, request: Request):
         smtp = None if is_demo_mode() else _get_smtp_config(conn)
 
     if smtp:
-        allowed_email, _, _ = rate_limiter.check("public_confirm_email", email, 3, 3600)
+        allowed_email = check_public_confirm_email_rate_limit(email)
     else:
         allowed_email = False
     if smtp and allowed_email:
@@ -324,10 +324,24 @@ def list_subscribers(_: dict = Depends(require_permission("settings.manage"))):
 
 
 class BulletinIn(BaseModel):
-    topic: str = "all"
-    subject: str
-    body: str
-    link_path: str = ""
+    topic: str = Field("all", max_length=40)
+    subject: str = Field(..., max_length=200)
+    body: str = Field(..., max_length=10000)
+    link_path: str = Field("", max_length=500)
+
+
+def _validate_bulletin_link(raw: str) -> str:
+    lp = (raw or "").strip()
+    if not lp:
+        return ""
+    if any(ord(c) < 32 or c == "\x7f" for c in lp) or "\\" in lp or "%5c" in lp.lower():
+        raise HTTPException(status_code=400, detail="Invalid bulletin link URL")
+    low = lp.lower()
+    if low.startswith(("http://", "https://")):
+        return lp
+    if lp.startswith("/") and not lp.startswith("//"):
+        return lp
+    raise HTTPException(status_code=400, detail="Bulletin link must start with https://, http://, or /")
 
 
 @router.post("/bulletin")
@@ -344,6 +358,7 @@ def send_email_bulletin(
     topic = (body.topic or "all").strip()
     if topic != "all" and topic not in _VALID_TOPIC_IDS:
         raise HTTPException(status_code=400, detail="Invalid subscriber topic")
+    clean_link = _validate_bulletin_link(body.link_path)
 
     with pool.connection() as conn:
         smtp_cfg = _get_smtp_config(conn)
@@ -365,12 +380,11 @@ def send_email_bulletin(
     smtp_host, smtp_port, sender, app_pw, smtp_user = smtp_cfg
     base = get_app_base_url(request, require_configured=True)
     extra_link = ""
-    if body.link_path.strip():
-        lp = body.link_path.strip()
-        if lp.startswith(("http://", "https://")):
-            extra_link = lp
+    if clean_link:
+        if clean_link.lower().startswith(("http://", "https://")):
+            extra_link = clean_link
         elif base:
-            extra_link = f"{base}{lp}"
+            extra_link = f"{base}{clean_link}"
 
     def _bg():
         for em, tok in rows:
