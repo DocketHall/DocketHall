@@ -20,7 +20,7 @@ import re
 from typing import Literal
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field
@@ -120,6 +120,8 @@ def _validate_attachment_url(url: str) -> str:
     clean = (url or "").strip()
     if not clean:
         return ""
+    if any(ord(c) < 32 or c == "\x7f" for c in clean) or "\\" in clean or "%5c" in clean.lower():
+        raise HTTPException(status_code=400, detail="Attachment URL contains invalid characters")
     if clean.startswith("/") and not clean.startswith("//"):
         return clean
     if clean.lower().startswith(("http://", "https://")):
@@ -183,7 +185,7 @@ _COLS = (
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("notices"))])
-def list_public_notices(category: str | None = None, q: str = ""):
+def list_public_notices(category: str | None = None, q: str = Query("", max_length=200)):
     clauses = [
         sql.SQL("is_published = TRUE"),
         sql.SQL("publish_at <= now()"),

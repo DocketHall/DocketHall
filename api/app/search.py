@@ -20,7 +20,7 @@ import io
 import logging
 import urllib.parse
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .csv_utils import safe_csv_writer
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/search")
-def global_public_search(q: str = ""):
+def global_public_search(q: str = Query("", max_length=200)):
     term = q.strip()
     if len(term) < 2:
         return {"query": term, "results": []}
@@ -546,8 +546,10 @@ def public_performance_csv():
 @router.get("/share-card", response_class=HTMLResponse)
 def public_share_card(request: Request, path: str = "/"):
     """Return OpenGraph / link-preview HTML metadata for social & chat crawlers."""
-    clean = urllib.parse.unquote((path or "/").split("?")[0]).strip("/")
-    parts = [p for p in clean.split("/") if p]
+    raw_clean = urllib.parse.unquote((path or "/").split("?")[0]).replace("\\", "/")
+    raw_clean = "".join(c for c in raw_clean if ord(c) >= 32 and c != "\x7f")
+    parts = [p for p in raw_clean.split("/") if p and p not in (".", "..")]
+    clean = "/".join(parts)
     section = parts[0] if parts else "overview"
     item_key = parts[1] if len(parts) > 1 else ""
 
