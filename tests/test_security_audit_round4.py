@@ -60,10 +60,11 @@ class SecurityAuditRound4StaticTests(unittest.TestCase):
         self.assertIn('"owner_name": r[5] if is_mgr else ""', perm_imp)
         self.assertIn('"notes": r[9] if is_mgr else ""', perm_imp)
 
-        # 7. Public bill lookup redacts mailing_address_line1 / line2
+        # 7. Public bill lookup uses an explicit allowlist (excluding mailing_address_line1 / line2)
         bills_src = (ROOT / "api" / "app" / "payments" / "bills.py").read_text(encoding="utf-8")
-        self.assertIn('"mailing_address_line1"', bills_src)
-        self.assertIn('"mailing_address_line2"', bills_src)
+        self.assertIn("_PUBLIC_SAFE_META_KEYS", bills_src)
+        self.assertNotIn('"mailing_address_line1"', bills_src)
+        self.assertNotIn('"mailing_address_line2"', bills_src)
 
         # 8. SLA alerts scoped to caller's permitted modules
         sla_src = (ROOT / "api" / "app" / "sla.py").read_text(encoding="utf-8")

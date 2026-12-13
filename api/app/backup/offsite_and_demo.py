@@ -52,6 +52,50 @@ def _load_backup_policy(conn) -> tuple[dict, str]:
     return cfg, secret
 
 
+def _validate_s3_endpoint(raw_endpoint: str) -> str:
+    s3_ep = (raw_endpoint or "").strip()
+    if not s3_ep:
+        return ""
+    allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+    if allow_private:
+        import ipaddress
+        import socket
+        from urllib.parse import urlparse
+
+        ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
+        ep_host = (ep_parsed.hostname or "").strip().lower()
+        if not ep_host or ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal") or ep_host.endswith(".localhost"):
+            raise ValueError("S3 endpoint cannot target localhost or metadata hosts")
+        try:
+            ip = ipaddress.ip_address(ep_host)
+            if getattr(ip, "ipv4_mapped", None):
+                ip = ip.ipv4_mapped
+            if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+                raise ValueError("S3 endpoint cannot target loopback or link-local IPs")
+        except ValueError as exc:
+            if "cannot target" in str(exc):
+                raise
+            try:
+                infos = socket.getaddrinfo(ep_host, None, type=socket.SOCK_STREAM)
+            except OSError:
+                infos = []
+            for info in infos:
+                try:
+                    rip = ipaddress.ip_address(info[4][0])
+                    if getattr(rip, "ipv4_mapped", None):
+                        rip = rip.ipv4_mapped
+                    if rip.is_loopback or rip.is_link_local or rip.is_multicast or rip.is_unspecified:
+                        raise ValueError("S3 endpoint resolves to a loopback or link-local IP")
+                except ValueError as iexc:
+                    if "resolves to" in str(iexc):
+                        raise
+                    continue
+        return s3_ep
+    from ..external_search import validate_public_url
+    validate_public_url(s3_ep, resolve_dns=True)
+    return s3_ep
+
+
 def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
     prefix = (cfg.get("s3_prefix") or "backups/").strip().lstrip("/")
     if prefix and not prefix.endswith("/"):
@@ -59,9 +103,10 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
     tenant = get_current_tenant_slug() or "default"
     full_prefix = f"{prefix}{tenant}/"
     if cfg.get("target_type") == "s3_compatible" and (cfg.get("s3_endpoint") or "").strip():
+        validated_ep = _validate_s3_endpoint(cfg["s3_endpoint"])
         bucket = (cfg.get("s3_bucket") or "").strip() or _bucket()
         client = BotoS3StorageClient(
-            cfg["s3_endpoint"].strip(),
+            validated_ep,
             access_key=(cfg.get("s3_access_key") or "").strip(),
             secret_key=secret,
             secure=bool(cfg.get("s3_secure", True)),
@@ -163,43 +208,10 @@ def update_backup_policy(
     ttype = body.target_type if body.target_type in ("local_s3", "s3_compatible") else "local_s3"
     s3_ep = body.s3_endpoint.strip()
     if s3_ep:
-        allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
-        if allow_private:
-            import ipaddress
-            import socket
-            from urllib.parse import urlparse
-
-            ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
-            ep_host = (ep_parsed.hostname or "").strip().lower()
-            if not ep_host or ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal") or ep_host.endswith(".localhost"):
-                raise HTTPException(status_code=400, detail="S3 endpoint cannot target localhost or metadata hosts")
-            try:
-                ip = ipaddress.ip_address(ep_host)
-                if getattr(ip, "ipv4_mapped", None):
-                    ip = ip.ipv4_mapped
-                if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-                    raise HTTPException(status_code=400, detail="S3 endpoint cannot target loopback or link-local IPs")
-            except ValueError:
-                try:
-                    infos = socket.getaddrinfo(ep_host, None, type=socket.SOCK_STREAM)
-                except OSError:
-                    infos = []
-                for info in infos:
-                    try:
-                        rip = ipaddress.ip_address(info[4][0])
-                        if getattr(rip, "ipv4_mapped", None):
-                            rip = rip.ipv4_mapped
-                        if rip.is_loopback or rip.is_link_local or rip.is_multicast or rip.is_unspecified:
-                            raise HTTPException(status_code=400, detail="S3 endpoint resolves to a loopback or link-local IP")
-                    except ValueError:
-                        continue
-        else:
-            from ..external_search import validate_public_url
-
-            try:
-                validate_public_url(s3_ep, resolve_dns=True)
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        try:
+            _validate_s3_endpoint(s3_ep)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     with pool.connection() as conn:
         cur_cfg, cur_secret = _load_backup_policy(conn)
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret

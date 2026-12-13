@@ -242,6 +242,14 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
     return False
 
 
+def _is_verified_owner(user: dict | None, record_email: str | None) -> bool:
+    if not user or not user.get("email_verified"):
+        return False
+    u_email = (user.get("email") or "").strip().lower()
+    r_email = (record_email or "").strip().lower()
+    return bool(u_email and r_email and hmac.compare_digest(u_email, r_email))
+
+
 @router.post("/checkout")
 def create_checkout_session(
     body: CheckoutIn,
@@ -284,24 +292,28 @@ def create_checkout_session(
             cancel_url = f"{base}/app?payment=cancelled#my-permits"
         elif body.item_type == "bill":
             row = conn.execute(
-                "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status, amount_paid "
+                "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status, amount_paid, payer_email "
                 "FROM municipal_bills WHERE id = %s",
                 (body.item_id,),
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Bill or citation not found")
-            if not user and (
-                (row[2] == "utility" and not is_public_card_enabled("utilities"))
-                or (row[2] == "citation" and not is_public_card_enabled("citations"))
-                or row[2] not in ("utility", "citation")
-            ):
-                raise HTTPException(
-                    status_code=401 if row[2] not in ("utility", "citation") else 404,
-                    detail="Authentication required to pay this bill"
-                    if row[2] not in ("utility", "citation")
-                    else "Public payment for this bill type is disabled",
-                )
-            if not user:
+            is_billing_staff = bool(
+                user and any(has_permission(user, p) for p in ("utilities.manage", "citations.manage", "settings.manage"))
+            )
+            is_owner = _is_verified_owner(user, row[8])
+            if not is_billing_staff and not is_owner:
+                if (
+                    (row[2] == "utility" and not is_public_card_enabled("utilities"))
+                    or (row[2] == "citation" and not is_public_card_enabled("citations"))
+                    or row[2] not in ("utility", "citation")
+                ):
+                    raise HTTPException(
+                        status_code=401 if (row[2] not in ("utility", "citation") and not user) else (403 if row[2] not in ("utility", "citation") else 404),
+                        detail="Authentication required to pay this bill"
+                        if row[2] not in ("utility", "citation")
+                        else "Public payment for this bill type is disabled",
+                    )
                 provided_ref = body.reference_number.strip().upper()
                 expected_ref = str(row[1] or "").strip().upper()
                 if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
@@ -317,21 +329,26 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
             cancel_url = f"{base}/?payment=cancelled#pay"
         elif body.item_type == "program_registration":
-            if not user and not is_public_card_enabled("calendar"):
-                raise HTTPException(status_code=404, detail="Public payment for program registrations is disabled")
             row = conn.execute(
-                "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status "
+                "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email "
                 "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
                 "WHERE r.id = %s",
                 (body.item_id,),
             ).fetchone()
-            if not row:
-                raise HTTPException(status_code=404, detail="Program registration not found")
-            if not user:
+            is_cal_staff = bool(
+                user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
+            )
+            if not is_cal_staff and not (row and _is_verified_owner(user, row[6])):
+                if not is_public_card_enabled("calendar"):
+                    raise HTTPException(status_code=404, detail="Public payment for program registrations is disabled")
+                if not row:
+                    raise HTTPException(status_code=404, detail="Program registration not found")
                 provided_ref = body.reference_number.strip().upper()
                 expected_ref = str(row[1] or "").strip().upper()
                 if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
                     raise HTTPException(status_code=404, detail="Program registration not found")
+            if not row:
+                raise HTTPException(status_code=404, detail="Program registration not found")
             if row[5] == "paid":
                 raise HTTPException(status_code=400, detail="This program registration fee is already paid")
             cents = _parse_cents(row[4])
@@ -341,20 +358,25 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
             cancel_url = f"{base}/?payment=cancelled#calendar"
         else:
-            if not user and not is_public_card_enabled("calendar"):
-                raise HTTPException(status_code=404, detail="Public payment for facility reservations is disabled")
             row = conn.execute(
-                "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status "
+                "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email "
                 "FROM facility_reservations WHERE id = %s",
                 (body.item_id,),
             ).fetchone()
-            if not row:
-                raise HTTPException(status_code=404, detail="Reservation not found")
-            if not user:
+            is_cal_staff = bool(
+                user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
+            )
+            if not is_cal_staff and not (row and _is_verified_owner(user, row[6])):
+                if not is_public_card_enabled("calendar"):
+                    raise HTTPException(status_code=404, detail="Public payment for facility reservations is disabled")
+                if not row:
+                    raise HTTPException(status_code=404, detail="Reservation not found")
                 provided_ref = body.reference_number.strip().upper()
                 expected_ref = str(row[1] or "").strip().upper()
                 if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
                     raise HTTPException(status_code=404, detail="Reservation not found")
+            if not row:
+                raise HTTPException(status_code=404, detail="Reservation not found")
             if row[5] == "paid":
                 raise HTTPException(status_code=400, detail="This reservation fee is already paid")
             cents = _parse_cents(row[4])
@@ -407,10 +429,10 @@ def verify_checkout_session(body: VerifySessionIn):
         if sess_currency and expected_currency and sess_currency != expected_currency.strip().lower():
             raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
         with pool.connection() as conn:
-            if session.get("amount_total") is not None:
-                _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
-                if int(session["amount_total"]) < expected_cents:
-                    raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+            _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
+            raw_total = session.get("amount_total")
+            if raw_total is None or int(raw_total) < expected_cents:
+                raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
             changed = _mark_item_paid(conn, item_type, item_id, sid)
         if changed:
             record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via {sid}")
@@ -482,10 +504,10 @@ async def stripe_webhook(request: Request):
                     if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
                         raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
                     with pool.connection() as conn:
-                        if obj.get("amount_total") is not None:
-                            _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
-                            if int(obj["amount_total"]) < expected_cents:
-                                raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+                        _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
+                        raw_total = obj.get("amount_total")
+                        if raw_total is None or int(raw_total) < expected_cents:
+                            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
                         changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"))
                     if changed:
                         record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via webhook")
