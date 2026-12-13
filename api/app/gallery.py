@@ -447,6 +447,37 @@ def list_photos(
         return [_photo_dict(r[:17], r[17]) for r in rows]
 
 
+def _strip_image_metadata(raw: bytes, ext: str) -> bytes:
+    """Strip EXIF/GPS/camera metadata from uploaded images while preserving orientation."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return raw
+    try:
+        with Image.open(io.BytesIO(raw)) as img:
+            if getattr(img, "is_animated", False):
+                return raw
+            transposed = ImageOps.exif_transpose(img)
+            out = io.BytesIO()
+            fmt_ext = ext.lower().lstrip(".")
+            if fmt_ext in ("jpg", "jpeg"):
+                if transposed.mode not in ("RGB", "L"):
+                    transposed = transposed.convert("RGB")
+                transposed.save(out, format="JPEG", quality=90, optimize=True)
+            elif fmt_ext == "png":
+                transposed.save(out, format="PNG", optimize=True)
+            elif fmt_ext == "webp":
+                transposed.save(out, format="WEBP", quality=90)
+            elif fmt_ext == "gif":
+                transposed.save(out, format="GIF")
+            else:
+                return raw
+            stripped = out.getvalue()
+            return stripped if stripped else raw
+    except Exception:
+        return raw
+
+
 @router.post("/albums/{album_id}/photos", status_code=201)
 async def upload_photo(
     album_id: int,
@@ -472,6 +503,7 @@ async def upload_photo(
     if not detected:
         raise HTTPException(status_code=400, detail="Unsupported image format (use PNG, JPEG, GIF, or WebP)")
     ext, ctype = detected
+    raw = _strip_image_metadata(raw, ext)
     pub_ts = _parse_optional_ts(publish_at) or datetime.now(timezone.utc)
     exp_dt = _parse_optional_date(expires_at)
 

@@ -305,13 +305,26 @@ def _upload_standalone_agenda_pdf(
     if not orig_name.lower().endswith(".pdf"):
         orig_name = f"{orig_name}.pdf"
 
+    key_col = cfg["key_col"]
+    name_col = cfg["name_col"]
+    text_col = cfg["text_col"]
+    with pool.connection() as conn:
+        pre = conn.execute(
+            "SELECT status, finalized_at, minutes_status FROM agendas WHERE id = %s",
+            (agenda_id,),
+        ).fetchone()
+        if not pre:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        if user.get("role") != "admin":
+            if kind == "packet" and _is_finalized_agenda({"status": pre[0], "finalized_at": pre[1]}):
+                raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
+            if kind == "minutes" and (pre[2] or "") == "approved":
+                raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
+
     new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
     _storage().put_object(_bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
     extracted_text = _extract_pdf_text(raw)
 
-    key_col = cfg["key_col"]
-    name_col = cfg["name_col"]
-    text_col = cfg["text_col"]
     note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
     old_key = ""
     with pool.connection() as conn:
@@ -355,11 +368,16 @@ def _clear_standalone_agenda_pdf(
     text_col = cfg["text_col"]
     with pool.connection() as conn:
         row = conn.execute(
-            sql.SQL("SELECT {} FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
+            sql.SQL("SELECT {}, status, finalized_at, minutes_status FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
             (agenda_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
+        if user.get("role") != "admin":
+            if kind == "packet" and _is_finalized_agenda({"status": row[1], "finalized_at": row[2]}):
+                raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be reverted by an administrator")
+            if kind == "minutes" and (row[3] or "") == "approved":
+                raise HTTPException(status_code=409, detail="Approved minutes PDF can only be reverted by an administrator")
         old_key = row[0] or ""
         conn.execute(
             sql.SQL(
@@ -735,6 +753,8 @@ def generate_minutes_draft(
         ag = _load_agenda(conn, agenda_id)
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
+        if ag.get("minutes_status") == "approved":
+            raise HTTPException(status_code=409, detail="Approved minutes cannot be overwritten with an auto-generated draft")
         lines = [
             f"DRAFT MINUTES — {ag['title']} ({ag.get('body') or 'Governing Body'})",
             f"Meeting Date: {ag.get('meeting_date') or 'TBD'}  Time: {ag.get('meeting_time') or 'TBD'}",
@@ -794,6 +814,8 @@ def send_minutes_for_approval(
         target = _load_agenda(conn, body.target_agenda_id)
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
+        if _is_finalized_agenda(target):
+            raise HTTPException(status_code=409, detail="Cannot add minutes approval item to a finalized agenda")
         prefs = _load_preferences(conn)
 
     pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)

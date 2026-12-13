@@ -15,6 +15,7 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import json
+import re
 import secrets
 from typing import Literal
 import uuid
@@ -286,12 +287,33 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
     return _row_to_bill(row, include_private=True)
 
 
+_BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
+
+
+def _validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False) -> str:
+    cleaned = raw.strip()
+    if not cleaned:
+        if allow_zero:
+            return ""
+        raise HTTPException(status_code=400, detail=f"{field_name} must be a positive dollar amount")
+    if not _BILL_AMOUNT_RE.match(cleaned):
+        raise HTTPException(status_code=400, detail=f"Invalid {field_name} format")
+    cents = _parse_cents(cleaned)
+    if cents < 0 or (not allow_zero and cents <= 0):
+        raise HTTPException(status_code=400, detail=f"{field_name} must be a positive dollar amount")
+    return cleaned
+
+
 @router.patch("/bills/{bill_id}")
 def update_bill(
     bill_id: int,
     body: BillPatchIn,
     user: dict = Depends(_require_billing_staff),
 ):
+    if body.amount_due is not None:
+        _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
+    if body.amount_paid is not None:
+        _validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True)
     sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
     params: list = []
     for field in (
@@ -324,20 +346,29 @@ def update_bill(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
+        if row[2] == "utility" and row[3]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, row[3])
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row[1]}")
     return _row_to_bill(row, include_private=True)
 
 
 @router.delete("/bills/{bill_id}")
 def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
-    with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM municipal_bills WHERE id = %s RETURNING reference_number",
+    with pool.connection() as conn, conn.transaction():
+        existing = conn.execute(
+            "SELECT reference_number, bill_type, account_number, payment_status FROM municipal_bills WHERE id = %s",
             (bill_id,),
         ).fetchone()
-        if not row:
+        if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
-    record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {row[0]}")
+        if (existing[3] or "").lower() in ("paid", "certified_to_tax"):
+            raise HTTPException(status_code=409, detail="Cannot delete a paid or tax-certified bill")
+        conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
+        if existing[1] == "utility" and existing[2]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, existing[2])
+    record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing[0]}")
     return {"deleted": True}
 
 
@@ -818,13 +849,16 @@ def record_bill_refund(
             "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
             (bill_id, refund_cents, method, ref, reason, user["username"]),
         )
+        if row[2] == "utility" and row[3]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, row[3])
     record_audit(user["username"], "bill.refund_recorded", f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'})")
     return _row_to_bill(row, include_private=True)
 
 
 class ContestCitationIn(BaseModel):
-    reference_number: str
-    reason: str = ""
+    reference_number: str = Field(..., max_length=64)
+    reason: str = Field(default="", max_length=2000)
 
 
 @router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))])

@@ -27,12 +27,11 @@ services:
   web:
     image: ${CIVICDESK_REGISTRY:-}civicdesk-web:${CIVICDESK_TAG:-latest}
     ports:
-      - target: 80
+      - target: 8080
         published: ${CIVICDESK_PORT:-8080}
         protocol: tcp
         mode: host        # host mode so Colima/Docker Desktop forwards it to the Mac
     cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
     read_only: true
     tmpfs:
       - /tmp
