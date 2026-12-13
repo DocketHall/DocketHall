@@ -84,4 +84,20 @@ describe('MarkdownMessage', () => {
       { text: '625.010', href: '/code?sec=625.010' },
     ]);
   });
+
+  it('blocks protocol-relative and backslash URLs in markdown links', () => {
+    const text =
+      'Check [phish](//evil.example/login) and [bs](/\\evil.example) vs [ok](/permits) and [ext](https://example.gov).';
+    const { container } = render(<MarkdownMessage text={text} />);
+    const links = Array.from(container.querySelectorAll('a')).map((a) => ({
+      text: a.textContent,
+      href: a.getAttribute('href'),
+    }));
+    expect(links).toEqual([
+      { text: 'ok', href: '/permits' },
+      { text: 'ext', href: 'https://example.gov' },
+    ]);
+    expect(container.textContent).toContain('phish');
+    expect(container.textContent).toContain('bs');
+  });
 });
