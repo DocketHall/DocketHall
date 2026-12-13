@@ -364,13 +364,13 @@ def download_property_survey(
             ).fetchone()
             if not owns:
                 raise HTTPException(status_code=403, detail="Access denied")
+    from ..storage import read_object_limited, safe_inline_media_type
     resp = _storage().get_object(_bucket(), row[2])
     try:
-        data = resp.read()
+        data = read_object_limited(resp, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         resp.close()
         resp.release_conn()
-    from ..storage import safe_inline_media_type
     safe_name = _SAFE_FILENAME_RE.sub("_", row[0] or "survey.pdf").strip("._") or "survey.pdf"
     media_type, disp = safe_inline_media_type(data, row[1])
     return Response(
@@ -401,10 +401,10 @@ def download_permit_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    from ..storage import get_object_or_404, safe_inline_media_type
+    from ..storage import get_object_or_404, read_object_limited, safe_inline_media_type
     obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
     try:
-        data = obj.read()
+        data = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()

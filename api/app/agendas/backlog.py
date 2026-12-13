@@ -448,13 +448,17 @@ def view_backlog_document_as_pdf(doc_id: int, _: dict = Depends(get_staff_user))
             break
     if not target_doc:
         raise HTTPException(status_code=404, detail="Document not found")
+    from ..storage import read_object_limited
+
     try:
         obj = _storage().get_object(_bucket(), target_doc["object_key"])
         try:
-            raw = obj.read()
+            raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
         finally:
             obj.close()
             obj.release_conn()
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=404, detail="Document file not found")
     pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
@@ -463,7 +467,11 @@ def view_backlog_document_as_pdf(doc_id: int, _: dict = Depends(get_staff_user))
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{base}.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{base}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

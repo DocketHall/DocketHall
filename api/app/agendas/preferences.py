@@ -326,20 +326,24 @@ def get_preferences_logo():
 
     ext = key.rsplit(".", 1)[-1].lower() if "." in key else "png"
     media_type = _LOGO_MEDIA.get(ext, "image/png")
+    from ..storage import read_object_limited
+
     try:
         obj = _storage().get_object(_bucket(), key)
         try:
-            data = obj.read()
+            data = read_object_limited(obj, 10 * 1024 * 1024, detail="City logo exceeds size limit")
         finally:
             obj.close()
             obj.release_conn()
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=404, detail="City logo file not found")
 
     return Response(
         content=data,
         media_type=media_type,
-        headers={"Cache-Control": "no-store"},
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -434,13 +438,17 @@ def get_preferences_hero():
 
     ext = key.rsplit(".", 1)[-1].lower() if "." in key else "webp"
     media_type = _HERO_MEDIA.get(ext, "image/webp")
+    from ..storage import read_object_limited
+
     try:
         obj = _storage().get_object(_bucket(), key)
         try:
-            data = obj.read()
+            data = read_object_limited(obj, 10 * 1024 * 1024, detail="Hero banner exceeds size limit")
         finally:
             obj.close()
             obj.release_conn()
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=404, detail="Hero banner file not found")
 

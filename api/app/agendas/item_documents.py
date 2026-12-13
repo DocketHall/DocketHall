@@ -428,10 +428,12 @@ def archive_agenda_item_to_records(
         ).fetchall()
 
         copied = 0
+        from ..storage import read_object_limited
+
         for _, d_title, fname, ctype, _sz, sha, src_key in doc_rows:
             obj = _storage().get_object(_bucket(), src_key)
             try:
-                raw = obj.read()
+                raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
             finally:
                 obj.close()
                 obj.release_conn()
@@ -646,13 +648,17 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
     if not target_doc:
         raise HTTPException(status_code=404, detail="Document not found")
 
+    from ..storage import read_object_limited
+
     try:
         obj = _storage().get_object(_bucket(), target_doc["object_key"])
         try:
-            raw = obj.read()
+            raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
         finally:
             obj.close()
             obj.release_conn()
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=404, detail="Document file not found")
 
@@ -664,6 +670,7 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{base}.pdf"',
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )

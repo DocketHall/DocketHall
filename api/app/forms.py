@@ -25,7 +25,9 @@ from xml.sax.saxutils import escape as _xml_escape
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from .blog_utils import validate_optional_email
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
@@ -399,6 +401,11 @@ class FormSubmitIn(BaseModel):
     submitter_email: str = Field("", max_length=200)
     responses: dict[str, Any] = {}
 
+    @field_validator("submitter_email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class SubmissionPatch(BaseModel):
     status: Literal["new", "reviewed", "archived"] | None = None
@@ -753,6 +760,7 @@ def get_submission_pdf(sub_id: int, _: dict = Depends(require_permission("forms.
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="submission-{sub_id}.pdf"',
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )

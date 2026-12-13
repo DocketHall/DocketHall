@@ -18,13 +18,15 @@ data protection (MN Stat. 13.44), public complaint log book, investigation repor
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import hashlib
+import math
 import secrets
 from datetime import date
 
 from fastapi import HTTPException, Request
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
+from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..integrations import send_notification_email
 
@@ -259,57 +261,69 @@ def _serialize_private(
 
 
 class ComplaintCreateIn(BaseModel):
-    intake_channel: str = "written"
+    intake_channel: str = Field(default="written", max_length=32)
     is_anonymous: bool = False
     is_real_property_complaint: bool = True
-    complainant_name: str = ""
-    complainant_email: str = ""
-    complainant_phone: str = ""
-    complainant_address: str = ""
-    subject_property_address: str = ""
-    subject_person_name: str = ""
-    ordinance_section: str = ""
-    conduct_description: str
-    date_observed: str = ""
-    latitude: float | None = None
-    longitude: float | None = None
+    complainant_name: str = Field(default="", max_length=200)
+    complainant_email: str = Field(default="", max_length=254)
+    complainant_phone: str = Field(default="", max_length=40)
+    complainant_address: str = Field(default="", max_length=300)
+    subject_property_address: str = Field(default="", max_length=300)
+    subject_person_name: str = Field(default="", max_length=200)
+    ordinance_section: str = Field(default="", max_length=200)
+    conduct_description: str = Field(..., max_length=5000)
+    date_observed: str = Field(default="", max_length=64)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+
+    @field_validator("complainant_email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
+    @field_validator("latitude", "longitude")
+    @classmethod
+    def _check_finite_coord(cls, v: float | None) -> float | None:
+        if v is not None and not math.isfinite(v):
+            raise ValueError("Coordinate must be a finite number")
+        return v
 
 
 class ComplaintPatchIn(BaseModel):
-    status: str | None = None
-    assigned_to: str | None = None
-    assisting_agency: str | None = None
-    investigation_report: str | None = None
-    internal_notes: str | None = None
-    ordinance_section: str | None = None
-    subject_property_address: str | None = None
-    subject_person_name: str | None = None
-    council_meeting_date: str | None = None
-    final_resolution: str | None = None
+    status: str | None = Field(default=None, max_length=32)
+    assigned_to: str | None = Field(default=None, max_length=120)
+    assisting_agency: str | None = Field(default=None, max_length=200)
+    investigation_report: str | None = Field(default=None, max_length=20000)
+    internal_notes: str | None = Field(default=None, max_length=20000)
+    ordinance_section: str | None = Field(default=None, max_length=200)
+    subject_property_address: str | None = Field(default=None, max_length=300)
+    subject_person_name: str | None = Field(default=None, max_length=200)
+    council_meeting_date: str | None = Field(default=None, max_length=64)
+    final_resolution: str | None = Field(default=None, max_length=10000)
     hearing_requested: bool | None = None
     code_section_id: int | None = None
-    enforcement_stage: str | None = None
-    reinspection_date: str | None = None
-    citation_amount: str | None = None
+    enforcement_stage: str | None = Field(default=None, max_length=64)
+    reinspection_date: str | None = Field(default=None, max_length=64)
+    citation_amount: str | None = Field(default=None, max_length=64)
 
 
 class ReinspectionIn(BaseModel):
-    inspect_date: str = ""
-    inspector: str = ""
-    outcome: str = "scheduled"
-    notes: str = ""
+    inspect_date: str = Field(default="", max_length=64)
+    inspector: str = Field(default="", max_length=120)
+    outcome: str = Field(default="scheduled", max_length=64)
+    notes: str = Field(default="", max_length=5000)
     resolve_if_compliant: bool = False
 
 
 class NoticeOfViolationIn(BaseModel):
-    issuing_official: str
-    violation_datetime: str = ""
-    required_action: str
-    compliance_deadline: str  # YYYY-MM-DD, <= 60 days from today per Section 618.040
+    issuing_official: str = Field(..., max_length=200)
+    violation_datetime: str = Field(default="", max_length=64)
+    required_action: str = Field(..., max_length=5000)
+    compliance_deadline: str = Field(..., max_length=64)  # YYYY-MM-DD, <= 60 days from today per Section 618.040
 
 
 class ComplaintMessageIn(BaseModel):
-    body: str
+    body: str = Field(..., max_length=5000)
     is_internal: bool = False
 
 

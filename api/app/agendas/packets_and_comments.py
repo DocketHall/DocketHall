@@ -58,9 +58,11 @@ logger = logging.getLogger(__name__)
 
 
 def _fetch_storage_bytes(object_key: str) -> bytes:
+    from ..storage import read_object_limited
+
     obj = _storage().get_object(_bucket(), object_key)
     try:
-        return obj.read()
+        return read_object_limited(obj, 100 * 1024 * 1024, detail="Agenda file exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -231,9 +233,11 @@ def _build_packet_response(
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     suffix = "_agenda_only" if summary else "_packet"
     disp = "attachment" if download else "inline"
-    headers = {"Content-Disposition": f'{disp}; filename="{safe_title}{suffix}.pdf"'}
-    if public_cache:
-        headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    headers = {
+        "Content-Disposition": f'{disp}; filename="{safe_title}{suffix}.pdf"',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300" if public_cache else "private, no-store",
+    }
     return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 
@@ -248,9 +252,11 @@ def _build_minutes_response(
     pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     disp = "attachment" if download else "inline"
-    headers = {"Content-Disposition": f'{disp}; filename="{safe_title}_minutes.pdf"'}
-    if public_cache:
-        headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    headers = {
+        "Content-Disposition": f'{disp}; filename="{safe_title}_minutes.pdf"',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300" if public_cache else "private, no-store",
+    }
     return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 

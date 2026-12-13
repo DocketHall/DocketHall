@@ -23,7 +23,9 @@ import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from .blog_utils import validate_optional_email
 
 from .agendas import _bucket, _storage
 from .audit import record_audit
@@ -84,31 +86,31 @@ router = APIRouter(prefix="/api/notices", tags=["notices"])
 
 
 class NoticeIn(BaseModel):
-    title: str
+    title: str = Field(..., max_length=300)
     category: Literal["news", "public_notice", "bid", "job"] = "news"
-    summary: str = ""
-    body: str = ""
-    department: str = ""
-    contact_info: str = ""
-    attachment_url: str = ""
-    expires_at: str | None = None
-    deadline_at: str | None = None
-    publish_at: str | None = None
+    summary: str = Field(default="", max_length=2000)
+    body: str = Field(default="", max_length=50000)
+    department: str = Field(default="", max_length=120)
+    contact_info: str = Field(default="", max_length=500)
+    attachment_url: str = Field(default="", max_length=2048)
+    expires_at: str | None = Field(default=None, max_length=64)
+    deadline_at: str | None = Field(default=None, max_length=64)
+    publish_at: str | None = Field(default=None, max_length=64)
     is_pinned: bool = False
     is_published: bool = True
 
 
 class NoticePatch(BaseModel):
-    title: str | None = None
+    title: str | None = Field(default=None, max_length=300)
     category: Literal["news", "public_notice", "bid", "job"] | None = None
-    summary: str | None = None
-    body: str | None = None
-    department: str | None = None
-    contact_info: str | None = None
-    attachment_url: str | None = None
-    expires_at: str | None = None
-    deadline_at: str | None = None
-    publish_at: str | None = None
+    summary: str | None = Field(default=None, max_length=2000)
+    body: str | None = Field(default=None, max_length=50000)
+    department: str | None = Field(default=None, max_length=120)
+    contact_info: str | None = Field(default=None, max_length=500)
+    attachment_url: str | None = Field(default=None, max_length=2048)
+    expires_at: str | None = Field(default=None, max_length=64)
+    deadline_at: str | None = Field(default=None, max_length=64)
+    publish_at: str | None = Field(default=None, max_length=64)
     is_pinned: bool | None = None
     is_published: bool | None = None
 
@@ -469,14 +471,13 @@ def download_notice_attachment(notice_id: int):
         ).fetchone()
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Attachment not found")
-    from .storage import get_object_or_404
+    from .storage import get_object_or_404, read_object_limited, safe_inline_media_type
     resp = get_object_or_404(_bucket(), row[0], detail="Attachment file not found in storage")
     try:
-        data = resp.read()
+        data = read_object_limited(resp, _MAX_NOTICE_BYTES, detail="Attachment exceeds size limit")
     finally:
         resp.close()
         resp.release_conn()
-    from .storage import safe_inline_media_type
 
     raw_fname = os.path.basename(row[1] or f"notice-{notice_id}.pdf")
     fname = re.sub(r"[^A-Za-z0-9._-]+", "_", raw_fname).strip("._") or f"notice-{notice_id}.pdf"
@@ -495,6 +496,11 @@ class NoticeResponseIn(BaseModel):
     applicant_phone: str = Field(default="", max_length=40)
     organization: str = Field(default="", max_length=200)
     cover_note: str = Field(default="", max_length=5000)
+
+    @field_validator("applicant_email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
 
 
 @router.post("/public/{notice_id}/respond", status_code=201, dependencies=[Depends(require_public_card_enabled("notices"))])
