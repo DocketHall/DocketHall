@@ -167,12 +167,12 @@ class SecurityAuditRound11RuntimeTests(unittest.TestCase):
         self.assertEqual(priv["statement_meta"].get("internal_audit_note"), "staff-only")
 
     def test_s3_endpoint_validator_blocks_internal_hosts(self):
-        from fastapi import HTTPException
         from app.backup.offsite_and_demo import _validate_s3_endpoint
 
-        for bad in ("http://localhost:9000", "ftp://s3.example.com", "http://" + "10.0.0.5:9000"):
-            with self.assertRaises(HTTPException):
-                _validate_s3_endpoint(bad)
+        with mock.patch.dict(os.environ, {"ALLOW_PRIVATE_S3_ENDPOINT": "false"}, clear=False):
+            for bad in ("http://localhost:9000", "ftp://s3.example.com", "http://" + "10.0.0.5:9000"):
+                with self.assertRaises(ValueError):
+                    _validate_s3_endpoint(bad)
 
     def test_smtp_target_resolver_blocks_private_and_returns_pinned_ip(self):
         from app.integrations import _resolve_smtp_target
