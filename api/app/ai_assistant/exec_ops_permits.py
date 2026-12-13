@@ -83,8 +83,11 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "update_permit_status":
+        from ..permits.schema import PERMIT_STATUSES
         pnum = str(args.get("permit_number") or "").strip()
         status = str(args.get("status") or "").strip().lower()
+        if status not in PERMIT_STATUSES:
+            return {"ok": False, "error": f"Invalid permit status '{status}'. Must be one of: {', '.join(PERMIT_STATUSES)}"}, None
         notes = str(args.get("notes") or "").strip()
         row = conn.execute(
             "UPDATE permits SET status = %s, review_notes = CASE WHEN %s <> '' THEN %s ELSE review_notes END, "
@@ -457,7 +460,11 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "toggle_module":
+        from ..registry import get_all_registered_modules
         mid = str(args.get("module_id") or "").strip().lower()
+        valid_modules = {m.id for m in get_all_registered_modules()}
+        if mid not in valid_modules:
+            return {"ok": False, "error": f"Unknown module '{mid}'"}, None
         en = bool(args.get("enabled", True))
         conn.execute(
             "INSERT INTO core_modules (module_id, enabled, updated_at) VALUES (%s, %s, now()) "

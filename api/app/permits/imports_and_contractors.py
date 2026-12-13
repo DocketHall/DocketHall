@@ -42,6 +42,7 @@ from .schema import (
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _CONTRACTOR_COLS,
@@ -340,7 +341,15 @@ def import_historical_permits_csv(
                 skipped += 1
                 errors.append(f"Row {idx}: applicant_name or property_address is required")
                 continue
-            pnum = (r.get("permit_number") or "").strip() or f"PRM-HIST-{year}-{uuid.uuid4().hex[:6].upper()}"
+            raw_pnum = (r.get("permit_number") or "").strip()
+            if raw_pnum:
+                if any(ord(c) < 32 or c == "\x7f" for c in raw_pnum) or not _PERMIT_NUMBER_RE.match(raw_pnum):
+                    skipped += 1
+                    errors.append(f"Row {idx}: invalid permit_number (must be 1-64 alphanumeric/._- chars)")
+                    continue
+                pnum = raw_pnum
+            else:
+                pnum = f"PRM-HIST-{year}-{uuid.uuid4().hex[:6].upper()}"
             dup = conn.execute("SELECT id FROM permits WHERE UPPER(permit_number) = UPPER(%s)", (pnum,)).fetchone()
             if dup:
                 skipped += 1

@@ -17,11 +17,12 @@
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import current_user, has_permission, require_permission
 from .db import pool
+from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .integrations import send_direct_email, send_notification_email
 
 router = APIRouter(prefix="/api/sla", tags=["sla"])
@@ -267,9 +268,16 @@ def _require_sla_viewer(request: Request) -> dict:
 class SlaRulePatch(BaseModel):
     target_days: int | None = None
     warning_days: int | None = None
-    escalation_email: str | None = None
+    escalation_email: str | None = Field(default=None, max_length=2000)
     auto_escalate: bool | None = None
     enabled: bool | None = None
+
+    @field_validator("escalation_email")
+    @classmethod
+    def _validate_escalation_email(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return normalize_forward_emails(v)
 
 
 @router.get("/rules")
@@ -354,7 +362,7 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
         line = f"• {rule['label']}: {len(overdue)} overdue, {len(warning)} approaching deadline"
         summary_lines.append(line)
 
-        recipients = [e.strip() for e in rule["escalation_email"].split(",") if "@" in e]
+        recipients = parse_and_validate_forward_emails(rule["escalation_email"], strict=False)
         if recipients:
             detail_lines = [
                 f"  - [{a['severity'].upper()}] {a['reference']} — {a['title']} (Due {a['due_date']}, {a['days_remaining']}d)"

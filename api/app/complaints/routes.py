@@ -354,10 +354,16 @@ def get_nov_pdf(
         Paragraph("You have the right to request a public hearing before the City Council within 10 days of this Notice.", styles["Normal"]),
     ])
     doc.build(story)
+    import re as _re
+    safe_cnum = _re.sub(r"[^A-Za-z0-9._-]+", "_", str(c["complaint_number"] or "")).strip("._") or f"complaint-{complaint_id}"
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{c["complaint_number"]}-nov.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_cnum}-nov.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

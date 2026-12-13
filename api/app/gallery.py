@@ -24,7 +24,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .agendas import _bucket, _storage
 from .audit import record_audit
@@ -160,16 +160,16 @@ _PHOTO_COLS = (
 
 
 class AlbumIn(BaseModel):
-    title: str
-    description: str = ""
+    title: str = Field(..., max_length=200)
+    description: str = Field("", max_length=5000)
     sort_order: int = 0
     is_public: bool = True
     allow_likes: bool = True
 
 
 class AlbumPatch(BaseModel):
-    title: str | None = None
-    description: str | None = None
+    title: str | None = Field(None, max_length=200)
+    description: str | None = Field(None, max_length=5000)
     cover_photo_id: int | None = None
     sort_order: int | None = None
     is_public: bool | None = None
@@ -177,13 +177,13 @@ class AlbumPatch(BaseModel):
 
 
 class PhotoPatch(BaseModel):
-    title: str | None = None
-    alt_text: str | None = None
-    caption: str | None = None
-    credit: str | None = None
+    title: str | None = Field(None, max_length=200)
+    alt_text: str | None = Field(None, max_length=500)
+    caption: str | None = Field(None, max_length=2000)
+    credit: str | None = Field(None, max_length=200)
     is_published: bool | None = None
-    publish_at: str | None = None
-    expires_at: str | None = None
+    publish_at: str | None = Field(None, max_length=64)
+    expires_at: str | None = Field(None, max_length=32)
     sort_order: int | None = None
 
 

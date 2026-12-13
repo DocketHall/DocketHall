@@ -1156,6 +1156,7 @@ def download_utility_batch_pdf(batch_id: str, _: dict = Depends(_require_utiliti
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe_batch}_statements.pdf"',
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )
@@ -1883,6 +1884,7 @@ def export_tax_certification_pdf(
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="delinquent_utility_tax_roll_{yr}.pdf"',
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )
