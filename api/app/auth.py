@@ -68,11 +68,16 @@ def _platform_support_creds() -> tuple[str, str]:
     return user, pw
 
 
+_PROCESS_FALLBACK_SIGNING_SECRET = secrets.token_hex(32)
+
+
 def _platform_signing_key() -> bytes:
     _, pw = _platform_support_creds()
     secret = _read_env_or_file("SESSION_SECRET") or _read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
     if is_managed_hosting() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1" and len(secret) < 16:
         raise RuntimeError("SESSION_SECRET must be set to at least 16 characters when MANAGED_HOSTING=true")
+    if not secret and not pw:
+        secret = _PROCESS_FALLBACK_SIGNING_SECRET
     return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode("utf-8")).digest()
 
 
