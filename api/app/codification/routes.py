@@ -431,16 +431,21 @@ def get_section_pdf(section_id: int, request: Request):
 
     safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
     if row[6]:
+        from ..storage import safe_inline_media_type
         obj = _storage().get_object(_bucket(), row[6])
         try:
             data = obj.read()
         finally:
             obj.close()
             obj.release_conn()
+        media_type, disp = safe_inline_media_type(data, "application/pdf")
         return Response(
             content=data,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'inline; filename="Section-{safe_sec}.pdf"'},
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'{disp}; filename="Section-{safe_sec}.pdf"',
+                "X-Content-Type-Options": "nosniff",
+            },
         )
 
     src_url = (row[5] or "").strip()
@@ -787,12 +792,14 @@ def serve_section_image(section_id: int, filename: str, request: Request):
     ext = m.group(1)
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT is_published FROM code_sections WHERE id = %s",
+            "SELECT s.is_published, c.is_published "
+            "FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+            "WHERE s.id = %s",
             (section_id,),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Image not found")
-    is_public_visible = bool(row[0]) and is_public_card_enabled("codification")
+    is_public_visible = bool(row[0] and row[1]) and is_public_card_enabled("codification")
     if not is_public_visible:
         user = current_user(request)
         if not user or not has_permission(user, "codification.manage"):

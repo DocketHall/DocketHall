@@ -44,6 +44,12 @@ def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: i
         )
 
 
+_SECONDARY_TOOL_ACCESS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "push_permit_to_agenda": ("agendas", ("agendas.manage",)),
+    "archive_item_to_records": ("records", ("records.manage",)),
+}
+
+
 def _check_tool_access(name: str, user: dict) -> str | None:
     """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
     policy = _TOOL_ACCESS.get(name)
@@ -64,6 +70,13 @@ def _check_tool_access(name: str, user: dict) -> str | None:
         return None
     if perms and not any(has_permission(user, p) for p in perms):
         return f"Insufficient permissions for '{name}' (requires one of: {', '.join(perms)})."
+    sec_policy = _SECONDARY_TOOL_ACCESS.get(name)
+    if sec_policy is not None:
+        sec_mod, sec_perms = sec_policy
+        if sec_mod and not is_module_enabled(sec_mod):
+            return f"The '{sec_mod}' module is currently disabled."
+        if sec_perms and not any(has_permission(user, p) for p in sec_perms):
+            return f"Insufficient permissions for '{name}' (requires one of: {', '.join(sec_perms)})."
     return None
 
 
@@ -174,11 +187,21 @@ def _extract_document_text(filename: str, content_type: str, data: bytes, max_ch
         import io
         import zipfile
         from defusedxml import ElementTree as ET
+        max_xml_bytes = 10 * 1024 * 1024
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             info = zf.getinfo("word/document.xml")
-            if info.file_size > 10 * 1024 * 1024:
+            if info.file_size > max_xml_bytes:
                 raise HTTPException(status_code=400, detail="Document XML exceeds maximum allowed size")
-            xml_bytes = zf.read(info)
+            chunks_buf = bytearray()
+            with zf.open(info, "r") as zstream:
+                while True:
+                    chunk = zstream.read(65536)
+                    if not chunk:
+                        break
+                    chunks_buf.extend(chunk)
+                    if len(chunks_buf) > max_xml_bytes:
+                        raise HTTPException(status_code=400, detail="Document XML exceeds maximum allowed size")
+            xml_bytes = bytes(chunks_buf)
         root = ET.fromstring(xml_bytes)
         text = " ".join(t.strip() for t in root.itertext() if t and t.strip())
     elif lower.endswith((".txt", ".md", ".csv", ".json", ".html", ".xml")) or ctype.startswith("text/"):
