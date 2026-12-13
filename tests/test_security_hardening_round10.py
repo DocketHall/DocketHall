@@ -165,7 +165,10 @@ class SecurityAuditRound10RuntimeTests(unittest.TestCase):
         # Small valid DOCX works
         small_buf = io.BytesIO()
         with zipfile.ZipFile(small_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("word/document.xml", "<w:document><w:body><w:p>Hello City</w:p></w:body></w:document>")
+            zf.writestr(
+                "word/document.xml",
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>Hello City</w:p></w:body></w:document>',
+            )
         text, truncated = _extract_document_text("memo.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", small_buf.getvalue())
         self.assertIn("Hello City", text)
         self.assertFalse(truncated)
