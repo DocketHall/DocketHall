@@ -44,6 +44,8 @@ _MAX_PRINT_MAIL_ERR_BYTES = 65536
 
 
 def _validate_optional_email(raw: str) -> str:
+    if raw and any(ord(c) < 32 or c == "\x7f" for c in raw):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address")
     val = (raw or "").strip()
     if not val:
         return ""
@@ -938,6 +940,11 @@ async def import_utility_csv(
                 if not account_number or not customer_name:
                     errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
                     continue
+                try:
+                    customer_email = _validate_optional_email(row.get("customer_email", ""))
+                except HTTPException:
+                    errors.append({"row": row_num, "error": "Invalid customer_email"})
+                    continue
 
                 prev_read = _num_field(row, "prev_read", 0.0)
                 cur_read = _num_field(row, "cur_read", 0.0)
@@ -1036,7 +1043,7 @@ async def import_utility_csv(
                         ref,
                         account_number,
                         customer_name,
-                        row.get("customer_email", ""),
+                        customer_email,
                         service_addr,
                         desc,
                         calc["total_due_display"],
@@ -1072,7 +1079,7 @@ async def import_utility_csv(
                     (
                         account_number,
                         customer_name,
-                        row.get("customer_email", ""),
+                        customer_email,
                         row.get("mailing_address_line1", ""),
                         row.get("mailing_address_line2", ""),
                         service_addr,
@@ -1457,7 +1464,7 @@ async def print_mail_webhook(request: Request):
     raw_body = b"".join(chunks)
 
     with pool.connection() as conn:
-        _, _, _, cfg = _load_print_mail_runtime(conn)
+        _, vendor, _, cfg = _load_print_mail_runtime(conn)
     secret = (cfg.get("webhook_secret") or "").strip() or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
     if not secret:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
@@ -1465,7 +1472,11 @@ async def print_mail_webhook(request: Request):
     provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
     lob_sig_hdr = (request.headers.get("Lob-Signature") or "").strip()
     lob_ts = (request.headers.get("Lob-Signature-Timestamp") or "").strip()
-    verified = bool(provided_secret and hmac.compare_digest(provided_secret, secret))
+    verified = bool(
+        vendor == "custom_webhook"
+        and provided_secret
+        and hmac.compare_digest(provided_secret, secret)
+    )
     if not verified and lob_sig_hdr:
         ts = lob_ts
         v1_sigs: list[str] = []
@@ -1691,6 +1702,8 @@ def apply_utility_late_fees(
     user: dict = Depends(_require_utilities_staff),
 ):
     """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
+    if send_emails:
+        require_not_demo_mode("Sending utility late fee emails")
     from .payments.bills import _apply_late_fees_impl
 
     with pool.connection() as conn:

@@ -355,8 +355,8 @@ def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, 
 @router.post("/remediate")
 async def remediate_uploaded_pdf(
     file: UploadFile = File(...),
-    title: str = Form(""),
-    language: str = Form("en-US"),
+    title: str = Form("", max_length=240),
+    language: str = Form("en-US", max_length=24),
     run_ocr: bool = Form(True),
     _: dict = Depends(_require_authenticated),
 ):
@@ -384,7 +384,7 @@ async def remediate_uploaded_pdf(
 @router.post("/accessible-html")
 async def convert_uploaded_pdf_to_html(
     file: UploadFile = File(...),
-    title: str = Form(""),
+    title: str = Form("", max_length=240),
     _: dict = Depends(_require_authenticated),
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
