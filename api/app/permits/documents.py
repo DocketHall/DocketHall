@@ -86,7 +86,14 @@ async def upload_permit_document(
 ):
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
-    _check_permit_access(permit, user)
+        _check_permit_access(permit, user)
+        if inspection_id is not None:
+            insp_ok = conn.execute(
+                "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
+                (inspection_id, permit_id),
+            ).fetchone()
+            if not insp_ok:
+                raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
 
     raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if len(raw) > MAX_PERMIT_DOC_BYTES:
@@ -127,7 +134,7 @@ async def upload_permit_document(
             _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
         is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
-        if is_survey_doc:
+        if is_survey_doc and has_permission(user, "permits.manage"):
             prop_id = _find_or_create_parcel_for_permit(conn, permit)
             if prop_id is not None:
                 s_type = "as_built" if is_as_built_doc else "boundary"
@@ -438,8 +445,18 @@ def delete_permit_document(
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
-        if not has_permission(user, "permits.manage") and permit["status"] not in ("submitted", "needs_info"):
+        is_mgr = has_permission(user, "permits.manage")
+        if not is_mgr and permit["status"] not in ("submitted", "needs_info"):
             raise HTTPException(status_code=400, detail="Documents cannot be removed after review approval")
+        if not is_mgr:
+            doc_owner = conn.execute(
+                "SELECT uploaded_by FROM permit_documents WHERE id = %s AND permit_id = %s",
+                (doc_id, permit_id),
+            ).fetchone()
+            if not doc_owner:
+                raise HTTPException(status_code=404, detail="Document not found")
+            if (doc_owner[0] or "") != user["username"]:
+                raise HTTPException(status_code=403, detail="You can only remove documents that you uploaded")
         row = conn.execute(
             "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
             "RETURNING object_key, doc_category, title, filename",

@@ -73,7 +73,7 @@ def global_public_search(q: str = ""):
             if is_public_card_enabled("notices"):
                 for r in conn.execute(
                     "SELECT title, summary, category FROM city_notices "
-                    "WHERE is_published = TRUE AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
+                    "WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
                     "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) "
                     "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
                     (like, like, like),
@@ -220,9 +220,11 @@ def global_public_search(q: str = ""):
 
         if "codification" in enabled and is_public_card_enabled("codification"):
             for r in conn.execute(
-                "SELECT section_number, title FROM code_sections "
-                "WHERE is_published = TRUE AND (section_number ILIKE %s OR title ILIKE %s OR body ILIKE %s) "
-                "ORDER BY sort_order ASC, section_number ASC LIMIT 6",
+                "SELECT s.section_number, s.title FROM code_sections s "
+                "JOIN code_chapters c ON c.id = s.chapter_id "
+                "WHERE s.is_published = TRUE AND c.is_published = TRUE "
+                "AND (s.section_number ILIKE %s OR s.title ILIKE %s OR s.body ILIKE %s) "
+                "ORDER BY s.sort_order ASC, s.section_number ASC LIMIT 6",
                 (like, like, like),
             ).fetchall():
                 results.append({
@@ -341,7 +343,7 @@ def public_transparency_snapshot():
             try:
                 with conn.transaction():
                     nt = conn.execute(
-                        "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND category IN ('bid','bid_rfp','job') "
+                        "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND publish_at <= now() AND category IN ('bid','bid_rfp','job') "
                         "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)"
                     ).fetchone()[0]
                     metrics.append({"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"})
@@ -600,7 +602,7 @@ def public_share_card(request: Request, path: str = "/"):
             elif section == "notices" and item_key.isdigit() and is_public_card_enabled("notices"):
                 r = conn.execute(
                     "SELECT title, summary FROM city_notices "
-                    "WHERE id = %s AND is_published = TRUE "
+                    "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
                     "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) LIMIT 1",
                     (int(item_key),),
                 ).fetchone()

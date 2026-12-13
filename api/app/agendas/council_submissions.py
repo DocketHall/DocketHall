@@ -43,6 +43,7 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _load_preferences,
     _log_agenda_event,
+    _require_agenda_not_finalized,
     _touch_agenda,
     _validate_doc,
 )
@@ -297,7 +298,7 @@ async def upload_council_submission_document(
     def _store() -> dict:
         with pool.connection() as conn:
             sub = conn.execute(
-                "SELECT submitted_by, status FROM council_submissions WHERE id = %s",
+                "SELECT submitted_by, status, accepted_agenda_id, accepted_item_id FROM council_submissions WHERE id = %s",
                 (sub_id,),
             ).fetchone()
             if not sub:
@@ -308,6 +309,8 @@ async def upload_council_submission_document(
                 raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
 
             approval_status = "pending" if (sub[1] == "accepted" and not has_permission(user, "agendas.manage")) else "approved"
+            if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
+                _require_agenda_not_finalized(conn, sub[2], "Target agenda not found")
             obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
             _storage().put_object(
                 _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=content_type
@@ -323,16 +326,11 @@ async def upload_council_submission_document(
                 ),
             ).fetchone()
 
-            if sub[1] == "accepted" and approval_status == "approved":
-                acc = conn.execute(
-                    "SELECT accepted_agenda_id, accepted_item_id FROM council_submissions WHERE id = %s",
-                    (sub_id,),
-                ).fetchone()
-                if acc and acc[0] and acc[1]:
-                    _attach_submission_doc_to_item(
-                        conn, row[0], doc_title, safe_name, content_type,
-                        len(data), sha, obj_key, acc[0], acc[1], user["id"],
-                    )
+            if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
+                _attach_submission_doc_to_item(
+                    conn, row[0], doc_title, safe_name, content_type,
+                    len(data), sha, obj_key, sub[2], sub[3], user["id"],
+                )
 
             return {
                 "id": row[0],
@@ -368,6 +366,7 @@ def approve_council_submission_document(
             raise HTTPException(status_code=400, detail="Document is not pending approval")
         if not row[9] or not row[10]:
             raise HTTPException(status_code=400, detail="Submission is not linked to an agenda item")
+        _require_agenda_not_finalized(conn, row[9], "Target agenda not found")
         agenda_doc_id = _attach_submission_doc_to_item(
             conn, row[0], row[1], row[2], row[3], row[4], row[5], row[6],
             row[9], row[10], row[7],
@@ -448,9 +447,7 @@ def accept_council_submission(
             agenda_id = arow[0]
             _log_agenda_event(conn, agenda_id, "created", user["username"], "From council submission")
         else:
-            exists = conn.execute("SELECT 1 FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-            if not exists:
-                raise HTTPException(status_code=404, detail="Target agenda not found")
+            _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
 
         pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",

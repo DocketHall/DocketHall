@@ -334,7 +334,7 @@ def create_checkout_session(
             cancel_url = f"{base}/?payment=cancelled#pay"
         elif body.item_type == "program_registration":
             row = conn.execute(
-                "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email "
+                "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email, r.status "
                 "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
                 "WHERE r.id = %s",
                 (body.item_id,),
@@ -355,6 +355,10 @@ def create_checkout_session(
                 raise HTTPException(status_code=404, detail="Program registration not found")
             if row[5] == "paid":
                 raise HTTPException(status_code=400, detail="This program registration fee is already paid")
+            if row[5] == "waived":
+                raise HTTPException(status_code=400, detail="This program registration fee has been waived")
+            if row[7] in ("cancelled", "declined"):
+                raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} program registration")
             cents = _parse_cents(row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
@@ -363,7 +367,7 @@ def create_checkout_session(
             cancel_url = f"{base}/?payment=cancelled#calendar"
         else:
             row = conn.execute(
-                "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email "
+                "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email, status "
                 "FROM facility_reservations WHERE id = %s",
                 (body.item_id,),
             ).fetchone()
@@ -383,6 +387,10 @@ def create_checkout_session(
                 raise HTTPException(status_code=404, detail="Reservation not found")
             if row[5] == "paid":
                 raise HTTPException(status_code=400, detail="This reservation fee is already paid")
+            if row[5] == "waived":
+                raise HTTPException(status_code=400, detail="This reservation fee has been waived")
+            if row[7] in ("cancelled", "declined"):
+                raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} reservation")
             cents = _parse_cents(row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")

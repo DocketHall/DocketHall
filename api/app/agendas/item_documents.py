@@ -46,6 +46,7 @@ from .helpers import (
     _load_preferences,
     _log_agenda_event,
     _renumber_docs,
+    _require_agenda_not_finalized,
     _touch_agenda,
     _validate_doc,
 )
@@ -72,6 +73,7 @@ async def upload_document(
 
     def _store_document() -> dict:
         with pool.connection() as conn:
+            _require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
                 (item_id, agenda_id),
@@ -132,6 +134,7 @@ def create_text_document(
     digest = hashlib.sha256(data).hexdigest()
 
     with pool.connection() as conn:
+        _require_agenda_not_finalized(conn, agenda_id)
         if not conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -186,6 +189,7 @@ def generate_document_from_template(
     eff_date = body.effective_date.strip()
 
     with pool.connection() as conn:
+        _require_agenda_not_finalized(conn, agenda_id)
         ag_row = conn.execute(
             "SELECT meeting_date FROM agendas WHERE id = %s",
             (agenda_id,),
@@ -470,6 +474,7 @@ def update_document(
     _: dict = Depends(get_staff_user),
 ):
     with pool.connection() as conn:
+        _require_agenda_not_finalized(conn, agenda_id)
         cur = conn.execute(
             "SELECT d.id, d.position, d.filename, d.object_key, d.content_type FROM agenda_documents d "
             "JOIN agenda_items i ON i.id = d.agenda_item_id "
@@ -556,6 +561,7 @@ def delete_document(
     agenda_id: int, item_id: int, doc_id: int, _: dict = Depends(get_staff_user)
 ):
     with pool.connection() as conn:
+        _require_agenda_not_finalized(conn, agenda_id)
         row = conn.execute(
             "DELETE FROM agenda_documents d USING agenda_items i "
             "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id = %s "
@@ -656,7 +662,10 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{base}.pdf"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{base}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
