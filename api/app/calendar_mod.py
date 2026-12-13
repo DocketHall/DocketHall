@@ -604,11 +604,8 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         request=request,
     )
     if res["requester_email"]:
-        from .rate_limit import is_rate_limiting_enabled, rate_limiter
-        can_email = True
-        if is_rate_limiting_enabled():
-            can_email, _, _ = rate_limiter.check("public_confirm_email", res["requester_email"].lower(), 3, 3600)
-        if can_email:
+        from .rate_limit import check_public_confirm_email_rate_limit
+        if check_public_confirm_email_rate_limit(res["requester_email"]):
             send_direct_email(
                 [res["requester_email"]],
                 f"[DocketHall] Reservation Request Received: {final_num}",
@@ -726,15 +723,19 @@ def update_reservation(
     request: Request,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cur_row = conn.execute(
-            sql.SQL("SELECT {} FROM facility_reservations WHERE id = %s").format(sql.SQL(_RES_COLS)),
+            sql.SQL("SELECT {} FROM facility_reservations WHERE id = %s FOR UPDATE").format(sql.SQL(_RES_COLS)),
             (res_id,),
         ).fetchone()
         if not cur_row:
             raise HTTPException(status_code=404, detail="Reservation not found")
         cur = _row_to_reservation(cur_row)
         if body.status == "approved":
+            conn.execute(
+                "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
+                (cur["facility_id"],),
+            )
             conflict = _find_reservation_conflict(
                 conn,
                 cur["facility_id"],
@@ -786,10 +787,16 @@ def update_reservation(
 
 @router.delete("/reservations/{res_id}")
 def delete_reservation(res_id: int, _: dict = Depends(require_permission("calendar.manage"))):
-    with pool.connection() as conn:
-        row = conn.execute("DELETE FROM facility_reservations WHERE id = %s RETURNING id", (res_id,)).fetchone()
-        if not row:
+    with pool.connection() as conn, conn.transaction():
+        cur = conn.execute(
+            "SELECT id, payment_status FROM facility_reservations WHERE id = %s FOR UPDATE",
+            (res_id,),
+        ).fetchone()
+        if not cur:
             raise HTTPException(status_code=404, detail="Reservation not found")
+        if (cur[1] or "").lower() == "paid":
+            raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
+        conn.execute("DELETE FROM facility_reservations WHERE id = %s", (res_id,))
     return {"deleted": True, "id": res_id}
 
 

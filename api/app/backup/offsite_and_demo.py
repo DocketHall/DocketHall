@@ -134,7 +134,7 @@ class BackupPolicyIn(BaseModel):
 
 
 @router.get("/policy")
-def get_backup_policy(_: dict = Depends(require_permission("settings.manage"))):
+def get_backup_policy(_: dict = Depends(require_infra_admin)):
     with pool.connection() as conn:
         cfg, secret = _load_backup_policy(conn)
     snapshots: list[dict] = []
@@ -295,7 +295,12 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             client.remove_object(bucket, old_obj.object_name)
             pruned += 1
     except Exception as exc:
-        _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=str(exc))
+        err_code = ""
+        resp = getattr(exc, "response", None)
+        if isinstance(resp, dict):
+            err_code = (resp.get("Error") or {}).get("Code") or ""
+        safe_msg = f"Offsite backup failed ({err_code}); check server logs." if err_code else "Offsite backup failed; check server logs."
+        _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=safe_msg)
         raise
     finally:
         if os.path.exists(tmp_path):
