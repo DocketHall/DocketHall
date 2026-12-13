@@ -25,7 +25,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 logger = logging.getLogger(__name__)
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel
@@ -214,7 +214,7 @@ def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:
 
 # ------------------------------------------------------------------ public endpoints
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("codification"))])
-def get_public_code(q: str = ""):
+def get_public_code(q: str = Query("", max_length=120)):
     with pool.connection() as conn:
         return {"chapters": _load_tree(conn, published_only=True, q=q)}
 
@@ -376,17 +376,30 @@ def get_full_code_pdf(download: bool = False):
     writer = PdfWriter()
     for page in PdfReader(io.BytesIO(main_bytes)).pages:
         writer.add_page(page)
+    max_attached_bytes = 100 * 1024 * 1024
+    max_attached_pages = 1000
+    total_attached_bytes = 0
+    total_attached_pages = 0
     if chapters and attached_pdfs:
         for _, _, obj_key in attached_pdfs:
+            if total_attached_bytes >= max_attached_bytes or total_attached_pages >= max_attached_pages:
+                break
             try:
                 obj = _storage().get_object(_bucket(), obj_key)
                 try:
-                    raw = obj.read()
+                    remaining = max_attached_bytes - total_attached_bytes
+                    raw = obj.read(remaining + 1)
                 finally:
                     obj.close()
                     obj.release_conn()
+                if len(raw) > remaining:
+                    break
+                total_attached_bytes += len(raw)
                 for page in PdfReader(io.BytesIO(raw)).pages:
+                    if total_attached_pages >= max_attached_pages:
+                        break
                     writer.add_page(page)
+                    total_attached_pages += 1
             except Exception:
                 pass
     apply_pdf_accessibility_metadata(writer, f"{city_title} — Municipal Code")

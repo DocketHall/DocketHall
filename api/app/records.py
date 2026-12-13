@@ -23,7 +23,7 @@ import re
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field
@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .pdf_check import check_pdf_compliance
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 from .storage import safe_inline_media_type
@@ -236,9 +236,9 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
 # ------------------------------------------------------------------ public endpoints
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))])
 def list_public_records(
-    q: str = "",
-    category: str = "",
-    year: str = "",
+    q: str = Query("", max_length=120),
+    category: str = Query("", max_length=64),
+    year: str = Query("", max_length=16),
     limit: int = 200,
     offset: int = 0,
 ):
@@ -410,7 +410,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
 
 
 @router.get("/requests/public-lookup", dependencies=[Depends(require_public_card_enabled("records"))])
-def lookup_public_foia_request(request_number: str = ""):
+def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
     num = request_number.strip().upper()
     if not num:
         raise HTTPException(status_code=400, detail="Request number is required")
@@ -442,6 +442,7 @@ async def upload_foia_fulfillment_file(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("records.manage")),
 ):
+    require_not_demo_mode("Uploading FOIA fulfillment files")
     raw = await file.read(MAX_REPO_FILE_BYTES + 1)
     if not raw or len(raw) > MAX_REPO_FILE_BYTES:
         raise HTTPException(status_code=400, detail="File empty or too large")
@@ -752,6 +753,7 @@ async def upload_record_file(
     title: str = Form(""),
     user: dict = Depends(require_permission("records.manage")),
 ):
+    require_not_demo_mode("Uploading repository files")
     with pool.connection() as conn:
         _get_record_or_404(conn, doc_id)
     raw = await file.read(MAX_REPO_FILE_BYTES + 1)

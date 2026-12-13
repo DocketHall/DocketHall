@@ -362,7 +362,8 @@ def o365_login_callback(
     if error:
         from urllib.parse import quote
 
-        err_resp = RedirectResponse(url=f"/?sso_error={quote(error, safe='')}", status_code=302)
+        safe_err = error.strip() if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", (error or "").strip()) else "sso_failed"
+        err_resp = RedirectResponse(url=f"/?sso_error={quote(safe_err, safe='')}", status_code=302)
         err_resp.delete_cookie(_STATE_COOKIE, path="/")
         return err_resp
     cookie_state = request.cookies.get(_STATE_COOKIE, "")

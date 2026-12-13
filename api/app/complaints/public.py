@@ -105,9 +105,9 @@ def file_complaint(
 
 @router.get("/public-log", dependencies=[Depends(require_public_card_enabled("complaints"))])
 def public_complaint_log(
-    q: str = Query(""),
-    status: str = Query(""),
-    ordinance: str = Query(""),
+    q: str = Query("", max_length=120),
+    status: str = Query("", max_length=32),
+    ordinance: str = Query("", max_length=120),
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -192,7 +192,7 @@ def public_complaint_log(
 
 
 @router.get("/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))])
-def public_complaint_lookup(number: str = Query(..., min_length=3)):
+def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64)):
     """Public status lookup by COM-YYYY-XXXX tracking number (MN Stat. 13.44 compliant)."""
     num = number.strip().upper()
     with pool.connection() as conn:
@@ -476,7 +476,7 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
 
 
 @router.get("/work-orders/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))])
-def lookup_public_311_request(work_order_number: str = ""):
+def lookup_public_311_request(work_order_number: str = Query("", max_length=64)):
     num = work_order_number.strip().upper()
     if not num:
         raise HTTPException(status_code=400, detail="Work order number is required")

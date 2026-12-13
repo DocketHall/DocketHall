@@ -23,7 +23,9 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -90,7 +92,7 @@ def get_public_catalog():
 
 
 @router.get("/public/lookup", dependencies=[Depends(require_public_card_enabled("permits"))])
-def public_permit_lookup(q: str = ""):
+def public_permit_lookup(q: str = Query("", max_length=120)):
     term = q.strip()
     if len(term) < 2:
         return []
@@ -890,15 +892,24 @@ def update_portal_settings(
     body: PortalSettingsIn,
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    fee_url = body.fee_schedule_url.strip()
-    if fee_url and not (
-        fee_url.lower().startswith(("http://", "https://"))
-        or (fee_url.startswith("/") and not fee_url.startswith("//"))
-    ):
-        raise HTTPException(status_code=400, detail="Fee schedule URL must be an http(s) URL or relative path")
-    pay_url = body.payment_url.strip()
-    if pay_url and not pay_url.lower().startswith(("http://", "https://")):
-        raise HTTPException(status_code=400, detail="Payment URL must start with http:// or https://")
+    raw_fee = body.fee_schedule_url or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in raw_fee) or "\\" in raw_fee or "%5c" in raw_fee.lower():
+        raise HTTPException(status_code=400, detail="Fee schedule URL contains invalid characters")
+    fee_url = raw_fee.strip()
+    if fee_url:
+        parsed_fee = urlsplit(fee_url)
+        is_safe_rel = fee_url.startswith("/") and not fee_url.startswith("//") and not parsed_fee.scheme and not parsed_fee.netloc
+        is_safe_http = parsed_fee.scheme.lower() in ("http", "https") and bool(parsed_fee.netloc)
+        if not (is_safe_rel or is_safe_http):
+            raise HTTPException(status_code=400, detail="Fee schedule URL must be an http(s) URL or relative path")
+    raw_pay = body.payment_url or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in raw_pay) or "\\" in raw_pay or "%5c" in raw_pay.lower():
+        raise HTTPException(status_code=400, detail="Payment URL contains invalid characters")
+    pay_url = raw_pay.strip()
+    if pay_url:
+        parsed_pay = urlsplit(pay_url)
+        if parsed_pay.scheme.lower() not in ("http", "https") or not parsed_pay.netloc:
+            raise HTTPException(status_code=400, detail="Payment URL must start with http:// or https://")
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO permit_portal_settings "
