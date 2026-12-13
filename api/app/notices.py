@@ -23,7 +23,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .agendas import _bucket, _storage
 from .audit import record_audit
@@ -184,7 +184,11 @@ _COLS = (
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("notices"))])
 def list_public_notices(category: str | None = None, q: str = ""):
-    clauses = [sql.SQL("is_published = TRUE"), sql.SQL("(expires_at IS NULL OR expires_at >= CURRENT_DATE)")]
+    clauses = [
+        sql.SQL("is_published = TRUE"),
+        sql.SQL("publish_at <= now()"),
+        sql.SQL("(expires_at IS NULL OR expires_at >= CURRENT_DATE)"),
+    ]
     params: list = []
     if category and category in NOTICE_CATEGORIES:
         clauses.append(sql.SQL("category = %s"))
@@ -455,10 +459,12 @@ async def upload_notice_attachment(
 def download_notice_attachment(notice_id: int):
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT attachment_key, attachment_filename, is_published FROM city_notices WHERE id = %s",
+            "SELECT attachment_key, attachment_filename FROM city_notices "
+            "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
+            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
             (notice_id,),
         ).fetchone()
-    if not row or not row[0] or not row[2]:
+    if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Attachment not found")
     from .storage import get_object_or_404
     resp = get_object_or_404(_bucket(), row[0], detail="Attachment file not found in storage")
@@ -481,11 +487,11 @@ def download_notice_attachment(notice_id: int):
 
 
 class NoticeResponseIn(BaseModel):
-    applicant_name: str
-    applicant_email: str = ""
-    applicant_phone: str = ""
-    organization: str = ""
-    cover_note: str = ""
+    applicant_name: str = Field(..., max_length=200)
+    applicant_email: str = Field(default="", max_length=254)
+    applicant_phone: str = Field(default="", max_length=40)
+    organization: str = Field(default="", max_length=200)
+    cover_note: str = Field(default="", max_length=5000)
 
 
 @router.post("/public/{notice_id}/respond", status_code=201, dependencies=[Depends(require_public_card_enabled("notices"))])
@@ -495,11 +501,16 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
         raise HTTPException(status_code=400, detail="Your name is required")
     with pool.connection() as conn:
         n = conn.execute(
-            "SELECT id, category, is_published, title FROM city_notices WHERE id = %s",
+            "SELECT id, category, is_published, title, "
+            "(publish_at <= now()), (expires_at IS NULL OR expires_at >= CURRENT_DATE), "
+            "(deadline_at IS NOT NULL AND deadline_at < CURRENT_DATE) "
+            "FROM city_notices WHERE id = %s",
             (notice_id,),
         ).fetchone()
-        if not n or not n[2]:
+        if not n or not n[2] or not n[4] or not n[5]:
             raise HTTPException(status_code=404, detail="Posting not found")
+        if n[6]:
+            raise HTTPException(status_code=400, detail="The response deadline for this posting has passed")
         if n[1] not in ("job", "bid"):
             raise HTTPException(status_code=400, detail="Responses are only enabled for job and bid postings")
         rtype = "job_application" if n[1] == "job" else "bid_planholder"

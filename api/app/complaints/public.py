@@ -17,12 +17,13 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
+import math
 import secrets
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_permission
@@ -392,13 +393,20 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
 
 
 class PublicWorkOrderIn(BaseModel):
-    category: str = "Pothole / Street"
-    location: str = ""
-    description: str
-    reporter_name: str = ""
-    reporter_email: str = ""
-    latitude: float | None = None
-    longitude: float | None = None
+    category: str = Field(default="Pothole / Street", max_length=120)
+    location: str = Field(default="", max_length=300)
+    description: str = Field(..., max_length=5000)
+    reporter_name: str = Field(default="", max_length=200)
+    reporter_email: str = Field(default="", max_length=254)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+
+    @field_validator("latitude", "longitude")
+    @classmethod
+    def _check_finite_coord(cls, v: float | None) -> float | None:
+        if v is not None and not math.isfinite(v):
+            raise ValueError("Coordinate must be a finite number")
+        return v
 
 
 @router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])

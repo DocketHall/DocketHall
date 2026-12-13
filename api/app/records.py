@@ -26,7 +26,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
@@ -296,12 +296,12 @@ FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
 
 
 class FoiaRequestIn(BaseModel):
-    requester_name: str
-    requester_email: str = ""
-    requester_phone: str = ""
-    subject: str
-    description: str = ""
-    department: str = "City Clerk"
+    requester_name: str = Field(..., max_length=200)
+    requester_email: str = Field(default="", max_length=254)
+    requester_phone: str = Field(default="", max_length=40)
+    subject: str = Field(..., max_length=300)
+    description: str = Field(default="", max_length=5000)
+    department: str = Field(default="City Clerk", max_length=120)
 
 
 class FoiaRequestPatch(BaseModel):

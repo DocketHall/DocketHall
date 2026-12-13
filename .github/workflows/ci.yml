@@ -85,7 +85,7 @@ jobs:
             -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
             -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
             civicdesk-api:ci
-          docker run -d --name web --network ci-net -p 8080:80 civicdesk-web:ci
+          docker run -d --name web --network ci-net -p 8080:8080 civicdesk-web:ci
           for i in $(seq 1 30); do curl -sf http://localhost:8080/api/health >/dev/null && break; sleep 2; done
       - name: Install Playwright & run E2E suite
         working-directory: e2e
