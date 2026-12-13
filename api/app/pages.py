@@ -386,12 +386,27 @@ def list_quick_links(_: dict = Depends(require_permission("pages.manage"))):
     return [_row_to_link(r) for r in rows]
 
 
+def _validate_quick_link_url(raw: str) -> str:
+    val = (raw or "").strip()
+    if not val:
+        raise HTTPException(status_code=400, detail="Label and URL are required")
+    low = val.lower()
+    is_http = low.startswith("http://") or low.startswith("https://")
+    is_safe_rel = val.startswith("/") and not val.startswith("//")
+    if not (is_http or is_safe_rel):
+        raise HTTPException(
+            status_code=400,
+            detail="Quick link URL must start with http://, https://, or a relative / path",
+        )
+    return val
+
+
 @router.post("/quick-links", status_code=201)
 def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission("pages.manage"))):
     label = body.label.strip()
-    url = body.url.strip()
-    if not label or not url:
+    if not label:
         raise HTTPException(status_code=400, detail="Label and URL are required")
+    url = _validate_quick_link_url(body.url)
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO city_quick_links (label, description, url, sort_order, is_public) "
@@ -405,6 +420,7 @@ def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission
 
 @router.patch("/quick-links/{link_id}")
 def update_quick_link(link_id: int, body: QuickLinkPatch, _: dict = Depends(require_permission("pages.manage"))):
+    clean_url = _validate_quick_link_url(body.url) if body.url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_quick_links SET "
@@ -418,7 +434,7 @@ def update_quick_link(link_id: int, body: QuickLinkPatch, _: dict = Depends(requ
             (
                 body.label.strip() if body.label is not None else None,
                 body.description.strip() if body.description is not None else None,
-                body.url.strip() if body.url is not None else None,
+                clean_url,
                 body.sort_order,
                 body.is_public,
                 link_id,

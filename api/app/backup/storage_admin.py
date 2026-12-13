@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _storage
 from ..audit import record_audit
-from ..auth import require_not_demo_mode, require_permission
+from ..auth import require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 
@@ -112,6 +112,11 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
         "SELECT object_key, ('#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)) "
         "FROM complaint_documents WHERE object_key <> ''",
         "Complaint {label}",
+    ),
+    (
+        "SELECT object_key, COALESCE(NULLIF(filename, ''), id::text) "
+        "FROM property_surveys WHERE object_key <> ''",
+        "Property survey: {label}",
     ),
 ]
 
@@ -204,6 +209,7 @@ def _infer_module(key: str) -> str:
         "codification": "City Code",
         "gallery": "Photo Gallery",
         "permits": "Permits & Contractors",
+        "surveys": "Permits & Contractors",
         "contractors": "Permits & Contractors",
         "complaints": "311 / Complaints",
         "backups": "Offsite Backups",
@@ -321,7 +327,7 @@ def list_storage_objects(
 def delete_storage_object(
     key: str = Query(..., min_length=1, max_length=512),
     force: bool = Query(False),
-    user: dict = Depends(require_permission("settings.manage")),
+    user: dict = Depends(require_infra_admin),
     _demo: None = Depends(require_not_demo_mode),
 ):
     """Delete a specific storage object. Refuses referenced objects unless force=true."""
@@ -355,7 +361,7 @@ class PurgeOrphansIn(BaseModel):
 @router.post("/storage/purge-orphans")
 def purge_orphaned_storage(
     body: PurgeOrphansIn,
-    user: dict = Depends(require_permission("settings.manage")),
+    user: dict = Depends(require_infra_admin),
     _demo: None = Depends(require_not_demo_mode),
 ):
     """Preview or delete all unreferenced storage objects older than grace_hours."""
