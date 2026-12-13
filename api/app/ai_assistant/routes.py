@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from datetime import date
 import json
+import logging
 import queue
 import sys
 import threading
@@ -43,6 +44,7 @@ from .providers import _stream_gemini_or_meta
 from .tool_helpers import *  # noqa: F401,F403
 from .executor import _execute_tool
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 
@@ -478,8 +480,9 @@ def _run_ai_command(
             elif fname in _READ_ONLY_TOOLS:
                 try:
                     result_obj, action_card = _execute_tool(fname, fargs, user)
-                except Exception as exc:
-                    result_obj, action_card = {"ok": False, "error": str(exc)}, None
+                except Exception:
+                    logger.warning("AI read-only tool '%s' failed", fname, exc_info=True)
+                    result_obj, action_card = {"ok": False, "error": "Tool execution failed"}, None
                 if action_card:
                     actions.append(action_card)
             else:
@@ -606,8 +609,9 @@ def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> 
                 errors.append(result_obj.get("error") or f"Failed: {item.tool}")
             elif action_card:
                 actions.append(action_card)
-        except Exception as exc:
-            errors.append(str(exc))
+        except Exception:
+            logger.warning("AI confirmed action '%s' failed", item.tool, exc_info=True)
+            errors.append(f"Action '{item.tool}' failed")
     parts = []
     if actions:
         parts.append("Done: " + "; ".join(a["summary"] for a in actions))
@@ -651,8 +655,9 @@ def _sse_ai_stream(
             q.put(("done", res))
         except HTTPException as exc:
             q.put(("error", {"detail": exc.detail, "status_code": exc.status_code}))
-        except Exception as exc:
-            q.put(("error", {"detail": str(exc) or "AI request failed", "status_code": 500}))
+        except Exception:
+            logger.exception("AI streaming request failed (public_mode=%s)", public_mode)
+            q.put(("error", {"detail": "AI request failed", "status_code": 500}))
         finally:
             q.put(None)
 

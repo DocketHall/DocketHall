@@ -28,6 +28,7 @@ from .auth import (
     _token_hash,
     hash_password,
     require_admin,
+    require_not_demo_mode,
 )
 from .db import pool
 from .integrations import get_app_base_url
@@ -131,6 +132,7 @@ def get_o365_config(request: Request, _: dict = Depends(require_admin)):
 
 @router.put("/api/integrations/o365")
 def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_admin)):
+    require_not_demo_mode("Modifying Microsoft 365 SSO configuration")
     try:
         tid = _validate_o365_tenant_id(body.tenant_id)
     except ValueError as exc:
@@ -167,6 +169,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
 
 @router.delete("/api/integrations/o365")
 def delete_o365_config(admin: dict = Depends(require_admin)):
+    require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = %s", (_PROVIDER_KEY,))
     record_audit(admin["username"], "integrations.o365_delete", "Removed Microsoft 365 SSO configuration")
@@ -208,6 +211,23 @@ def _fetch_o365_jwks(tenant_id: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _resolve_o365_tenant_guid(tenant_id: str) -> str:
+    """Resolve a domain-based Entra ID tenant (e.g. contoso.onmicrosoft.com) to its tenant GUID."""
+    tid = _validate_o365_tenant_id(tenant_id)
+    if not tid:
+        raise ValueError("Missing tenant_id")
+    if _UUID_RE.match(tid):
+        return tid.lower()
+    disc_url = f"https://login.microsoftonline.com/{tid}/v2.0/.well-known/openid-configuration"
+    with urllib.request.urlopen(disc_url, timeout=10) as resp:
+        doc = json.loads(resp.read().decode("utf-8"))
+    issuer = str(doc.get("issuer") or "").strip()
+    m = re.match(r"^https://login\.microsoftonline\.com/([0-9a-fA-F-]{36})/v2\.0/?$", issuer)
+    if not m or not _UUID_RE.match(m.group(1)):
+        raise ValueError("Unable to resolve tenant GUID from OIDC discovery document")
+    return m.group(1).lower()
+
+
 def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:
     parts = id_token.split(".")
     if len(parts) != 3:
@@ -244,7 +264,8 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
     if not _UUID_RE.match(token_tid):
         raise ValueError("Invalid or missing tenant ID in id_token")
     if cfg_tid not in ("common", "organizations", "consumers"):
-        if _UUID_RE.match(cfg_tid) and token_tid != cfg_tid:
+        expected_tid = cfg_tid if _UUID_RE.match(cfg_tid) else _resolve_o365_tenant_guid(cfg_tid)
+        if token_tid != expected_tid:
             raise ValueError("Tenant mismatch in id_token")
     elif cfg_tid == "organizations" and token_tid == _CONSUMERS_TENANT_ID:
         raise ValueError("Personal consumer accounts are not allowed for organizations tenant")
