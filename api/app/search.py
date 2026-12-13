@@ -633,9 +633,9 @@ def public_share_card(request: Request, path: str = "/"):
 
     from .integrations import get_app_base_url
 
-    base = get_app_base_url(request).rstrip("/")
-    canonical = f"{base}/{clean}" if clean else f"{base}/"
-    og_image = f"{base}{image_path}"
+    base = get_app_base_url(request, require_configured=True).rstrip("/")
+    canonical = f"{base}/{clean}" if clean else (f"{base}/" if base else "/")
+    og_image = f"{base}{image_path}" if base else image_path
     t_esc = _html_escape(title)
     d_esc = _html_escape(description)
     u_esc = _html_escape(canonical)

@@ -215,7 +215,9 @@ def _stripe_request(method: str, path: str, secret_key: str, form_data: dict | N
         except Exception:
             err_msg = raw
         raise HTTPException(status_code=400, detail=f"Stripe error: {err_msg}")
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Could not reach Stripe: {e}")
+    except Exception:
+        import logging
+        logging.getLogger(__name__).warning("Stripe API request failed", exc_info=True)
+        raise HTTPException(status_code=502, detail="Could not reach Stripe")
 
 
