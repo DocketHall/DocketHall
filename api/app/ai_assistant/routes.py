@@ -20,9 +20,10 @@ from datetime import date
 import json
 import logging
 import queue
+import re
 import sys
 import threading
-from typing import Callable
+from typing import Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -60,14 +61,18 @@ class AiConfigIn(BaseModel):
     external_search_urls: list[str] | None = None
 
 
+_SAFE_PAGE_ROUTE_RE = re.compile(r"^/[A-Za-z0-9/_\-#?&=.]{0,199}$")
+_MAX_AI_HISTORY_TOTAL_CHARS = 16000
+
+
 class AiHistoryMsg(BaseModel):
-    role: str
-    text: str
+    role: Literal["user", "model"]
+    text: str = Field(..., max_length=2000)
 
 
 class AiPageContextIn(BaseModel):
-    route: str = Field(default="", max_length=300)
-    title: str = Field(default="", max_length=300)
+    route: str = Field(default="", max_length=200)
+    title: str = Field(default="", max_length=120)
 
 
 class AiCommandIn(BaseModel):
@@ -408,23 +413,35 @@ def _run_ai_command(
             f" EXTERNAL WEBSITES: If information is not found in DocketHall, you may also call search_external_website "
             f"to search the configured external municipal website(s) ({', '.join(ext_urls)}) and cite the returned page URL(s)."
         )
-    if page_context and (page_context.get("route") or page_context.get("title")):
-        ctx_route = str(page_context.get("route") or "").strip()[:200]
-        ctx_title = str(page_context.get("title") or "").strip()[:200]
-        sys_instruction += (
-            f" CURRENTLY OPEN PAGE IN UI: route='{ctx_route}'"
-            + (f", heading='{ctx_title}'" if ctx_title else "")
-            + ". If the user refers to 'this page', 'this agenda', 'this permit', 'this item', or omits an ID while viewing an entity page, "
-            "use the route/ID from this currently open page context (or call get_agenda_details/get_permit_details with its ID)."
-        )
+    user_turn_prompt = prompt
+    if page_context:
+        raw_route = str(page_context.get("route") or "").strip()[:200]
+        ctx_route = raw_route if _SAFE_PAGE_ROUTE_RE.match(raw_route) else ""
+        ctx_title = ""
+        if not public_mode:
+            ctx_title = re.sub(r"[\x00-\x1f\x7f]+", " ", str(page_context.get("title") or "")).strip()[:120]
+        if ctx_route or ctx_title:
+            ctx_parts = []
+            if ctx_route:
+                ctx_parts.append(f"route={ctx_route}")
+            if ctx_title:
+                ctx_parts.append(f"heading={ctx_title}")
+            user_turn_prompt = f"[Current UI context: {', '.join(ctx_parts)}]\n{prompt}"
 
-    contents = []
-    for h in history[-12:]:
+    selected_history: list[dict] = []
+    total_hist_chars = 0
+    for h in reversed(history[-12:]):
         role = "model" if h.get("role") == "model" else "user"
-        txt = str(h.get("text") or "").strip()
-        if txt:
-            contents.append({"role": role, "parts": [{"text": txt}]})
-    contents.append({"role": "user", "parts": [{"text": prompt}]})
+        txt = str(h.get("text") or "").strip()[:2000]
+        if not txt:
+            continue
+        if total_hist_chars + len(txt) > _MAX_AI_HISTORY_TOTAL_CHARS:
+            break
+        total_hist_chars += len(txt)
+        selected_history.append({"role": role, "parts": [{"text": txt}]})
+    selected_history.reverse()
+    contents = selected_history
+    contents.append({"role": "user", "parts": [{"text": user_turn_prompt}]})
     tools = [{"functionDeclarations": allowed_decls}]
     actions: list[dict] = []
     pending_actions: list[dict] = []

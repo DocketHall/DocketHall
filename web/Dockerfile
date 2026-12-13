@@ -20,7 +20,9 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security_headers.conf /etc/nginx/security_headers.conf
 COPY --from=builder /src/dist /usr/share/nginx/html
+USER 101
+EXPOSE 8080

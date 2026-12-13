@@ -23,10 +23,11 @@ from html import escape as _html_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth import is_demo_mode, require_not_demo_mode, require_permission
+from .rate_limit import rate_limiter
 from .db import pool
 from .integrations import _send_smtp_mail, get_app_base_url
 from .registry import get_enabled_module_ids
@@ -121,7 +122,7 @@ def notify_topic_subscribers(
     request: Request | None = None,
 ) -> None:
     """Best-effort background email to active public subscribers for a topic."""
-    if topic not in _VALID_TOPIC_IDS:
+    if topic not in _VALID_TOPIC_IDS or is_demo_mode():
         return
     base = get_app_base_url(request, require_configured=True)
     path = link_path if (not link_path or link_path.startswith("/")) else f"/{link_path}"
@@ -190,9 +191,9 @@ def notify_topic_subscribers(
 
 
 class SubscribeIn(BaseModel):
-    email: str
-    topics: list[str]
-    phone: str = ""
+    email: str = Field(..., max_length=254)
+    topics: list[str] = Field(..., max_length=20)
+    phone: str = Field(default="", max_length=32)
     sms_enabled: bool = False
 
 
@@ -216,7 +217,8 @@ def subscribe(body: SubscribeIn, request: Request):
         raise HTTPException(status_code=400, detail="Please select at least one notification topic")
 
     phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
-    sms_enabled = bool(body.sms_enabled and len(phone) >= 7)
+    # Never activate outbound SMS directly from unauthenticated public signups without verification.
+    sms_enabled = False
     tokens_by_topic: list[tuple[str, str]] = []
     with pool.connection() as conn:
         for t in chosen:
@@ -226,15 +228,18 @@ def subscribe(body: SubscribeIn, request: Request):
                 "VALUES (%s, %s, %s, TRUE, %s, %s) "
                 "ON CONFLICT (email, topic) DO UPDATE SET "
                 "is_active = TRUE, "
-                "phone = CASE WHEN public_subscriptions.phone = '' AND EXCLUDED.phone != '' THEN EXCLUDED.phone ELSE public_subscriptions.phone END, "
-                "sms_enabled = CASE WHEN public_subscriptions.phone = '' THEN EXCLUDED.sms_enabled ELSE public_subscriptions.sms_enabled END "
+                "phone = CASE WHEN public_subscriptions.phone = '' AND EXCLUDED.phone != '' THEN EXCLUDED.phone ELSE public_subscriptions.phone END "
                 "RETURNING token",
                 (email, t, tok, phone, sms_enabled),
             ).fetchone()
             tokens_by_topic.append((t, row[0]))
-        smtp = _get_smtp_config(conn)
+        smtp = None if is_demo_mode() else _get_smtp_config(conn)
 
     if smtp:
+        allowed_email, _, _ = rate_limiter.check("public_confirm_email", email, 3, 3600)
+    else:
+        allowed_email = False
+    if smtp and allowed_email:
         base = get_app_base_url(request, require_configured=True)
         smtp_host, smtp_port, sender, app_pw, smtp_user = smtp
         header_line = (

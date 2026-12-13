@@ -15,12 +15,12 @@
 
 """Outbound Webhooks & Integration Hub endpoints and event dispatcher."""
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import hmac
 import json
 import logging
 import secrets
-import threading
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -77,6 +77,23 @@ WEBHOOK_EVENTS: list[dict[str, str]] = [
     {"key": "program.registered", "label": "Parks & Rec Program Registration"},
     {"key": "payment.succeeded", "label": "Online Payment Received"},
 ]
+_VALID_WEBHOOK_EVENTS: frozenset[str] = frozenset({"*"} | {e["key"] for e in WEBHOOK_EVENTS})
+_WEBHOOK_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook-dispatch")
+_MAX_DELIVERIES_PER_WEBHOOK = 500
+
+
+def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: bool = False) -> list[str]:
+    cleaned = list(dict.fromkeys(str(e).strip() for e in (raw_events or []) if str(e).strip()))
+    if not cleaned:
+        if default_wildcard:
+            return ["*"]
+        raise HTTPException(status_code=400, detail="At least one valid webhook event is required")
+    if len(cleaned) > 20:
+        raise HTTPException(status_code=400, detail="Too many webhook events (max 20)")
+    invalid = [e for e in cleaned if e not in _VALID_WEBHOOK_EVENTS]
+    if invalid:
+        raise HTTPException(status_code=400, detail=f"Invalid webhook event(s): {', '.join(invalid[:5])}")
+    return cleaned
 
 
 def _validate_target_url(raw: str) -> str:
@@ -178,6 +195,13 @@ def _send_single_delivery(
             "RETURNING id, webhook_id, event_type, payload, status_code, response_body, success, error_message, delivered_at",
             (webhook_id, event_type, Jsonb(envelope), status_code, resp_text, success, err_msg),
         ).fetchone()
+        conn.execute(
+            "DELETE FROM outbound_webhook_deliveries "
+            "WHERE webhook_id = %s AND id NOT IN ("
+            "  SELECT id FROM outbound_webhook_deliveries WHERE webhook_id = %s ORDER BY id DESC LIMIT %s"
+            ")",
+            (webhook_id, webhook_id, _MAX_DELIVERIES_PER_WEBHOOK),
+        )
     return _row_to_delivery(row)
 
 
@@ -217,14 +241,14 @@ def dispatch_webhook_event(event_type: str, data: dict) -> None:
                 except Exception:
                     logger.warning("Webhook delivery failed for hook #%s", wid, exc_info=True)
 
-    threading.Thread(target=_worker, daemon=True).start()
+    _WEBHOOK_EXECUTOR.submit(_worker)
 
 
 class WebhookIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=160)
     target_url: str = Field(..., min_length=8, max_length=500)
     secret: str = Field("", max_length=200)
-    events: list[str] = Field(default_factory=lambda: ["*"])
+    events: list[str] = Field(default_factory=lambda: ["*"], max_length=20)
     enabled: bool = True
 
 
@@ -232,7 +256,7 @@ class WebhookPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=160)
     target_url: str | None = Field(None, min_length=8, max_length=500)
     secret: str | None = Field(None, max_length=200)
-    events: list[str] | None = None
+    events: list[str] | None = Field(default=None, max_length=20)
     enabled: bool | None = None
 
 
@@ -265,9 +289,7 @@ def create_webhook(
 ):
     url = _validate_target_url(body.target_url)
     secret = body.secret.strip() or f"whsec_{secrets.token_hex(16)}"
-    events = [e.strip() for e in (body.events or ["*"]) if e and e.strip()]
-    if not events:
-        events = ["*"]
+    events = _validate_webhook_events(body.events, default_wildcard=True)
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
@@ -289,7 +311,7 @@ def update_webhook(
     _demo: None = Depends(require_not_demo_mode),
 ):
     url = _validate_target_url(body.target_url) if body.target_url is not None else None
-    events_json = Jsonb([e.strip() for e in body.events if e and e.strip()]) if body.events is not None else None
+    events_json = Jsonb(_validate_webhook_events(body.events, default_wildcard=False)) if body.events is not None else None
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE outbound_webhooks SET "

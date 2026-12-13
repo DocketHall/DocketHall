@@ -642,11 +642,15 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
             return generic
 
         from .integrations import get_app_base_url, send_direct_email
+        from .rate_limit import rate_limiter
 
         base_url = get_app_base_url(request, require_configured=True)
         if not base_url:
             return generic
         for uid, uname, uemail in rows:
+            allowed_acct, _, _ = rate_limiter.check("password_reset_account", str(uid), 3, 3600)
+            if not allowed_acct:
+                continue
             raw_token = secrets.token_urlsafe(32)
             conn.execute(
                 "DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL",
