@@ -21,7 +21,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, require_admin, require_not_demo_mode
@@ -44,6 +44,16 @@ def _validate_permissions(perms: list[str]) -> list[str]:
 
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}$")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _validate_optional_email(raw_email: str) -> str:
+    if any(ord(c) < 32 or c == "\x7f" for c in raw_email):
+        raise HTTPException(status_code=400, detail="Invalid email address")
+    clean = raw_email.strip()
+    if clean and (len(clean) > 254 or not _EMAIL_RE.match(clean)):
+        raise HTTPException(status_code=400, detail="Invalid email address")
+    return clean
 
 _LOWER = "abcdefghjkmnpqrstuvwxyz"
 _UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -88,19 +98,19 @@ router = APIRouter(prefix="/api/users", tags=["users"])
 
 
 class CreateUserIn(BaseModel):
-    username: str
+    username: str = Field(..., min_length=2, max_length=64)
     role: UserRole
-    email: str = ""
-    title: str = ""
-    permissions: list[str] = []
+    email: str = Field("", max_length=254)
+    title: str = Field("", max_length=120)
+    permissions: list[str] = Field(default_factory=list, max_length=100)
 
 
 class UpdateUserIn(BaseModel):
     is_active: bool | None = None
     role: UserRole | None = None
-    email: str | None = None
-    title: str | None = None
-    permissions: list[str] | None = None
+    email: str | None = Field(None, max_length=254)
+    title: str | None = Field(None, max_length=120)
+    permissions: list[str] | None = Field(None, max_length=100)
 
 
 @router.get("")
@@ -124,7 +134,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin)):
         )
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
-    clean_email = body.email.strip()
+    clean_email = _validate_optional_email(body.email)
     try:
         with pool.connection() as conn:
             if clean_email:
@@ -169,7 +179,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
         if existing[1] == "admin" and body.role is not None:
             raise HTTPException(status_code=400, detail="Cannot change admin role")
 
-        new_email = body.email.strip() if body.email is not None else None
+        new_email = _validate_optional_email(body.email) if body.email is not None else None
         email_changed = False
         if new_email is not None:
             if new_email:

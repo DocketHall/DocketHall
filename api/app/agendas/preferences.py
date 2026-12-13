@@ -17,6 +17,7 @@
 """Agenda preferences, branding, logos, and templates routes."""
 import io
 import json
+import urllib.parse
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -88,10 +89,15 @@ def get_preferences_branding():
 
 
 def _validate_optional_http_url(url: str, field_label: str) -> str:
+    if any(ord(c) < 32 or c == "\x7f" for c in url) or "\\" in url or "%5c" in url.lower():
+        raise HTTPException(status_code=400, detail=f"{field_label} contains invalid characters")
     clean = url.strip()
     if not clean:
         return ""
-    if not clean.startswith(("http://", "https://")) or len(clean) > 500:
+    if len(clean) > 500 or any(c.isspace() for c in clean):
+        raise HTTPException(status_code=400, detail=f"{field_label} must be a valid http:// or https:// URL")
+    parsed = urllib.parse.urlsplit(clean)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
         raise HTTPException(status_code=400, detail=f"{field_label} must start with http:// or https://")
     return clean
 

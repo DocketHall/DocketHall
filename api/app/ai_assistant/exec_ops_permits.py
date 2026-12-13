@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import logging
 import re
 
 from psycopg import sql
@@ -25,7 +26,9 @@ from ..auth import has_permission
 from ..registry import is_feature_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
-from .tool_helpers import _extract_document_text
+from .tool_helpers import _extract_document_text, _read_storage_object_limited
+
+logger = logging.getLogger(__name__)
 
 
 def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
@@ -219,13 +222,16 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             try:
                 obj = client.get_object(bucket, obj_key)
                 try:
-                    data = obj.read()
+                    data = _read_storage_object_limited(obj)
                 finally:
                     obj.close()
                     obj.release_conn()
                 text, truncated = _extract_document_text(fname_doc, ctype or "", data)
-            except Exception as exc:
+            except ValueError as exc:
                 text, truncated = f"[Unable to read {fname_doc}: {exc}]", False
+            except Exception:
+                logger.warning("Unable to read permit document id=%s", did, exc_info=True)
+                text, truncated = f"[Unable to read {fname_doc}]", False
             extracted.append({
                 "id": did,
                 "filename": fname_doc,

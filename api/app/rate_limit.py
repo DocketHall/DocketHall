@@ -90,6 +90,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/ai/public/command", 20, 300),
     ("GET", "/api/permits/public/lookup", 60, 60),
     ("GET", "/api/public/search", 60, 60),
+    ("GET", "/api/public/share-card", 60, 60),
     ("GET", "/api/public/transparency", 30, 60),
     ("GET", "/api/public/performance", 30, 60),
     ("GET", "/api/public/performance.csv", 30, 60),
