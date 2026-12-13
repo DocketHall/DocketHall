@@ -18,6 +18,7 @@ data protection (MN Stat. 13.44), public complaint log book, investigation repor
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import hashlib
+import hmac
 import io
 import os
 import secrets
@@ -122,6 +123,9 @@ def issue_notice_of_violation(
     return res
 
 
+MAX_PUBLIC_COMPLAINT_DOCS = 10
+
+
 @router.post("/{complaint_id}/documents")
 async def upload_complaint_document(
     complaint_id: int,
@@ -132,7 +136,6 @@ async def upload_complaint_document(
     is_confidential: bool = Form(False),
     upload_token: str = Form(""),
 ):
-    import hmac
     user = current_user(request)
     cat = doc_category.strip().lower()
     if cat not in VALID_DOC_CATEGORIES:
@@ -146,6 +149,10 @@ async def upload_complaint_document(
         ).fetchone()
         if not exists:
             raise HTTPException(status_code=404, detail="Complaint not found")
+        doc_cnt = conn.execute(
+            "SELECT COUNT(*) FROM complaint_documents WHERE complaint_id = %s",
+            (complaint_id,),
+        ).fetchone()[0]
 
     is_staff = bool(user and has_permission(user, "complaints.manage"))
     is_owner = bool(user and exists[1] is not None and user["id"] == exists[1])
@@ -154,6 +161,11 @@ async def upload_complaint_document(
     is_recent_public = bool(exists[1] is None and exists[2] and has_valid_token)
     if not (is_staff or is_owner or is_recent_public):
         raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
+    if not (is_staff or is_owner) and doc_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
+        )
     effective_confidential = bool(is_confidential) if (is_staff or is_owner) else False
 
     raw = await file.read(MAX_COMPLAINT_DOC_BYTES + 1)
@@ -241,7 +253,9 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         from ..registry import is_public_card_enabled
         if not is_public_card_enabled("complaints"):
             raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
-        if not complaint_number.strip() or complaint_number.strip().upper() != (c_number or "").upper():
+        if not complaint_number.strip() or not hmac.compare_digest(
+            complaint_number.strip().upper(), (c_number or "").upper()
+        ):
             raise HTTPException(status_code=403, detail="Complaint number or authorization required")
     if is_conf:
         can_view_private = bool(user and has_permission(user, "complaints.view_private"))
