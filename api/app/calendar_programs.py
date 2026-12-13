@@ -81,6 +81,7 @@ CREATE INDEX IF NOT EXISTS idx_program_registrations_program
 """
 
 _MONEY_RE = re.compile(r"([0-9]+(?:\.[0-9]{1,2})?)")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _parse_date_opt(val: str | None, label: str = "Date") -> date | None:
@@ -203,7 +204,7 @@ class PublicProgramRegisterIn(BaseModel):
     participant_name: str = Field(..., min_length=1, max_length=160)
     participant_age: str = Field("", max_length=40)
     guardian_name: str = Field("", max_length=160)
-    contact_email: str = Field("", max_length=200)
+    contact_email: str = Field("", max_length=254)
     contact_phone: str = Field("", max_length=60)
     emergency_contact: str = Field("", max_length=200)
     notes: str = Field("", max_length=2000)
@@ -216,7 +217,7 @@ class RegistrationPatch(BaseModel):
 
 
 @router.get("/programs/public", dependencies=[Depends(require_public_card_enabled("calendar"))])
-def list_public_programs(category: str = ""):
+def list_public_programs(category: str = Query("", max_length=80)):
     """Publicly list active Parks & Recreation programs with live seat availability."""
     with pool.connection() as conn:
         if category.strip():
@@ -241,7 +242,10 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
     participant_name = body.participant_name.strip()
     if not participant_name:
         raise HTTPException(status_code=400, detail="Participant name is required")
-    if not body.contact_email.strip() and not body.contact_phone.strip():
+    contact_email = body.contact_email.strip()
+    if contact_email and (len(contact_email) > 254 or not _EMAIL_RE.match(contact_email)):
+        raise HTTPException(status_code=400, detail="Please enter a valid contact email address")
+    if not contact_email and not body.contact_phone.strip():
         raise HTTPException(status_code=400, detail="Please provide a contact email or phone number")
 
     with pool.connection() as conn, conn.transaction():
@@ -343,7 +347,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
 
 
 @router.get("/programs/registrations/public-lookup", dependencies=[Depends(require_public_card_enabled("calendar"))])
-def lookup_public_registration(registration_number: str = Query(..., min_length=3)):
+def lookup_public_registration(registration_number: str = Query(..., min_length=3, max_length=64)):
     """Look up a program registration by registration number (PII & staff notes redacted)."""
     with pool.connection() as conn:
         row = conn.execute(

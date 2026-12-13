@@ -122,8 +122,8 @@ _ASSET_SELECT = (
 
 @router.get("/assets")
 def list_assets(
-    category: str = Query(""),
-    status: str = Query(""),
+    category: str = Query("", max_length=100),
+    status: str = Query("", max_length=32),
     due_only: bool = Query(False),
     _: dict = Depends(require_permission("complaints.manage")),
 ):

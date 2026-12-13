@@ -231,7 +231,7 @@ async def upload_complaint_document(
 
 
 @router.get("/documents/{doc_id}/download")
-def download_complaint_document(doc_id: int, request: Request, complaint_number: str = Query("")):
+def download_complaint_document(doc_id: int, request: Request, complaint_number: str = Query("", max_length=64)):
     user = current_user(request)
     with pool.connection() as conn:
         row = conn.execute(
@@ -265,10 +265,12 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
     from ..storage import get_object_or_404, safe_inline_media_type
     obj = get_object_or_404(_bucket(), object_key, detail="Document file not found in storage")
     try:
-        data = obj.read()
+        data = obj.read(MAX_COMPLAINT_DOC_BYTES + 1)
     finally:
         obj.close()
         obj.release_conn()
+    if len(data) > MAX_COMPLAINT_DOC_BYTES:
+        raise HTTPException(status_code=413, detail="Stored document exceeds size limit")
     safe_fn = _SAFE_FILENAME_RE.sub("_", filename or "attachment").strip("._") or "attachment"
     media_type, disp = safe_inline_media_type(data, ctype)
     return Response(

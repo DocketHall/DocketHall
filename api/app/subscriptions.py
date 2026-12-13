@@ -277,7 +277,7 @@ def subscribe(body: SubscribeIn, request: Request):
 
 
 @router.get("/unsubscribe", response_class=HTMLResponse)
-def unsubscribe(token: str = Query(..., min_length=8)):
+def unsubscribe(token: str = Query(..., min_length=8, max_length=128)):
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE public_subscriptions SET is_active = FALSE "

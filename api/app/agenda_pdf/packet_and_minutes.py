@@ -17,6 +17,7 @@
 import base64
 import csv
 import io
+import logging
 import os
 import re
 from typing import Callable
@@ -30,7 +31,10 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Flowable, Image, Paragraph, Spacer, Table, TableStyle
 from reportlab.lib import colors
 
+logger = logging.getLogger(__name__)
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MAX_PACKET_PAGES = 1500
+_MAX_CSV_CELL_CHARS = 1000
 
 
 
@@ -388,7 +392,7 @@ def _render_full_html_packet(
                         parts.append('<table style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">')
                         for r_idx, row in enumerate(rows[:200]):
                             tag = "th" if r_idx == 0 else "td"
-                            cells = "".join(f'<{tag} style="border: 1px solid #cbd5e1; padding: 3pt 4pt; text-align: left;">{_esc(str(c))}</{tag}>' for c in row[:10])
+                            cells = "".join(f'<{tag} style="border: 1px solid #cbd5e1; padding: 3pt 4pt; text-align: left;">{_esc(str(c)[:_MAX_CSV_CELL_CHARS])}</{tag}>' for c in row[:10])
                             parts.append(f"<tr>{cells}</tr>")
                         parts.append("</table>")
                 else:
@@ -398,8 +402,9 @@ def _render_full_html_packet(
                             parts.append(f"<p>{_esc(p)}</p>")
                     else:
                         parts.append(f'<p class="meta">Attachment: {_esc(doc["filename"])} ({_esc(dtype)})</p>')
-            except Exception as exc:
-                parts.append(f'<p class="meta">Could not embed {_esc(doc["doc_type"])} ({_esc(doc["filename"])}): {_esc(str(exc))}</p>')
+            except Exception:
+                logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
+                parts.append(f'<p class="meta">Could not embed {_esc(doc["doc_type"])} ({_esc(doc["filename"])})</p>')
             parts.append("</section>")
 
     pkt_title = f"{agenda.get('title') or 'Meeting Agenda'} — Packet"
@@ -449,8 +454,20 @@ def build_agenda_packet_pdf(
     # 1. Build each item's pages and record relative page offsets.
     body_writer = PdfWriter()
     rel_entries: list[dict] = []  # {kind, label, rel_page, is_doc, section, revision_status}
+    packet_truncated = False
+
+    def _append_pages(pages) -> bool:
+        nonlocal packet_truncated
+        for page in pages:
+            if len(body_writer.pages) >= _MAX_PACKET_PAGES:
+                packet_truncated = True
+                return False
+            body_writer.add_page(page)
+        return True
 
     for item in agenda.get("items", []):
+        if packet_truncated:
+            break
         docs = item.get("documents", [])
         rel_item_page = len(body_writer.pages) if (include_item_cover_sheets or docs) else None
         rel_entries.append({
@@ -464,10 +481,12 @@ def build_agenda_packet_pdf(
 
         if include_item_cover_sheets:
             cover_reader = PdfReader(io.BytesIO(_render_item_cover(agenda, item, prefs)))
-            for page in cover_reader.pages:
-                body_writer.add_page(page)
+            if not _append_pages(cover_reader.pages):
+                break
 
         for doc in docs:
+            if packet_truncated:
+                break
             rel_doc_page = len(body_writer.pages)
             rel_entries.append({
                 "kind": "doc",
@@ -482,39 +501,46 @@ def build_agenda_packet_pdf(
                     r = PdfReader(io.BytesIO(raw))
                     if len(r.pages) == 0:
                         raise ValueError("PDF has 0 pages")
-                    for page in r.pages:
-                        body_writer.add_page(page)
+                    _append_pages(r.pages)
                 elif doc["doc_type"] == "TEXT":
                     sub_pdf = _render_text_pdf(item, doc, raw)
-                    for page in PdfReader(io.BytesIO(sub_pdf)).pages:
-                        body_writer.add_page(page)
+                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
                 elif doc["doc_type"] == "XLSX":
                     sub_pdf = _render_xlsx_pdf(item, doc, raw)
-                    for page in PdfReader(io.BytesIO(sub_pdf)).pages:
-                        body_writer.add_page(page)
+                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
                 elif doc["doc_type"] == "CSV":
                     sub_pdf = _render_csv_pdf(item, doc, raw)
-                    for page in PdfReader(io.BytesIO(sub_pdf)).pages:
-                        body_writer.add_page(page)
+                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
                 elif doc["doc_type"] == "PPTX":
                     sub_pdf = _render_pptx_pdf(item, doc, raw)
-                    for page in PdfReader(io.BytesIO(sub_pdf)).pages:
-                        body_writer.add_page(page)
+                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
                 elif doc["doc_type"] in ("PNG", "JPG"):
                     sub_pdf = _render_image_pdf(item, doc, raw)
-                    for page in PdfReader(io.BytesIO(sub_pdf)).pages:
-                        body_writer.add_page(page)
+                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
                 else:
                     docx_pdf = _render_docx_pdf(item, doc, raw)
-                    for page in PdfReader(io.BytesIO(docx_pdf)).pages:
-                        body_writer.add_page(page)
-            except Exception as exc:
+                    _append_pages(PdfReader(io.BytesIO(docx_pdf)).pages)
+            except Exception:
+                logger.warning(
+                    "Failed to embed attachment %s (%s) into agenda packet PDF",
+                    doc.get("filename"),
+                    doc.get("doc_type"),
+                    exc_info=True,
+                )
                 err_r = PdfReader(io.BytesIO(_render_note_pdf(
                     f"{item['position']}.{doc['position']} {doc['title']}",
-                    f"Could not embed {doc['doc_type']} ({doc['filename']}): {exc}",
+                    f"Could not embed {doc['doc_type']} ({doc['filename']})",
                 )))
-                for page in err_r.pages:
-                    body_writer.add_page(page)
+                _append_pages(err_r.pages)
+
+    if packet_truncated:
+        trunc_r = PdfReader(io.BytesIO(_render_note_pdf(
+            "Packet Truncated",
+            f"This agenda packet reached the maximum limit of {_MAX_PACKET_PAGES} pages. "
+            "Additional attachments can be downloaded individually from the agenda page.",
+        )))
+        for page in trunc_r.pages:
+            body_writer.add_page(page)
 
     # 2. Measure TOC page count, then render TOC with exact 1-based page numbers and clickable links.
     dummy_toc = [
