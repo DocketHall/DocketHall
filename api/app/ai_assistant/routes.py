@@ -61,7 +61,7 @@ class AiConfigIn(BaseModel):
     external_search_urls: list[str] | None = None
 
 
-_SAFE_PAGE_ROUTE_RE = re.compile(r"^/[A-Za-z0-9/_\-#?&=.]{0,199}$")
+_SAFE_PAGE_ROUTE_RE = re.compile(r"^/?[A-Za-z0-9/_\-#?&=.]{1,199}$")
 _MAX_AI_HISTORY_TOTAL_CHARS = 16000
 
 
