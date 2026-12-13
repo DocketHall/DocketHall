@@ -17,6 +17,7 @@
 """Municipal Codification bulk import: URL/HTML/ZIP/PDF scraping, preview, and commit."""
 import io
 import json
+import logging
 import os
 from urllib.parse import unquote, urlparse
 import uuid
@@ -45,6 +46,10 @@ from .schema import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+MAX_IMPORT_FILES = 50
+MAX_IMPORT_URLS = 50
 
 
 from .url_discovery import (
@@ -610,6 +615,8 @@ async def import_code_pdfs(
 ):
     if not files:
         raise HTTPException(status_code=400, detail="Please upload at least one PDF or .zip file")
+    if len(files) > MAX_IMPORT_FILES:
+        raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_FILES} files per request")
 
     merged_chapters: list[dict] = []
     chap_by_key: dict[str, dict] = {}
@@ -775,8 +782,11 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
                 source_pdf_url=url,
                 fallback_title=fallback_title,
             )
-        except Exception as exc:
+        except ValueError as exc:
             failed.append({"url": url, "filename": fname, "error": str(exc)})
+        except Exception:
+            logger.warning("Failed importing codification PDF URL %s", url, exc_info=True)
+            failed.append({"url": url, "filename": fname, "error": "Failed to fetch or parse PDF"})
 
     if not body.commit:
         return _build_preview_payload(merged_chapters, files_processed, ocr_files, ocr_pages_total, warnings, failed=failed)
@@ -812,6 +822,8 @@ async def import_code_urls(
     require_not_demo_mode("External URL import")
     if not body.items:
         raise HTTPException(status_code=400, detail="Select at least one PDF URL")
+    if len(body.items) > MAX_IMPORT_URLS:
+        raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_URLS} URLs per request")
     return await run_in_threadpool(_import_urls_worker, body, user)
 
 

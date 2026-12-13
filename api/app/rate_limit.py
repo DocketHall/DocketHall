@@ -70,11 +70,15 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/payments/bills/public-lookup", 60, 60),
     ("POST", "/api/payments/public/bills/contest", 20, 60),
     ("POST", "/api/complaints/public", 30, 60),
+    ("GET", "/api/complaints/public-lookup", 60, 60),
     ("POST", "/api/complaints/work-orders/public", 30, 60),
+    ("GET", "/api/complaints/work-orders/public-lookup", 60, 60),
     ("POST", "/api/records/requests/public", 30, 60),
     ("GET", "/api/records/requests/public-lookup", 60, 60),
     ("GET", "/api/records/requests/public-download", 30, 60),
     ("POST", "/api/calendar/reservations/public", 30, 60),
+    ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),
+    ("GET", "/api/codification/public/full.pdf", 10, 60),
     ("POST", "/api/subscriptions/subscribe", 20, 60),
     ("POST", "/api/ai/public/command", 20, 300),
 ]
@@ -94,6 +98,9 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
     for rule_m, prefix, limit, window in _RULES:
         if m == rule_m and (path == prefix or path.startswith(prefix + "/")):
             return prefix, limit, window
+    if m == "GET":
+        if path.startswith("/api/payments/public/bills/") and path.endswith("/receipt.pdf"):
+            return "/api/payments/public/bills/receipt.pdf", 30, 60
     if m == "POST":
         if path.startswith("/api/forms/public/") and path.endswith("/submit"):
             return "/api/forms/public/submit", 30, 60
@@ -153,7 +160,7 @@ class SlidingWindowLimiter:
 
 
 class LoginAttemptTracker:
-    """Lock out repeated failed login attempts per (username, client_ip) and per account."""
+    """Lock out repeated failed login attempts per (tenant, username, client_ip) and per (tenant, account)."""
 
     MAX_KEYS = 10000
 
@@ -166,6 +173,13 @@ class LoginAttemptTracker:
         self._locked_until: dict[tuple[str, str], float] = {}
         self._account_failures: dict[str, list[float]] = {}
         self._account_locked_until: dict[str, float] = {}
+
+    @staticmethod
+    def _tenant_acct_key(username: str) -> str:
+        from .tenancy import get_current_tenant_slug
+
+        tenant = (get_current_tenant_slug() or "default").lower().strip()
+        return f"{tenant}:{username.lower().strip()}"
 
     def reset(self) -> None:
         with self._lock:
@@ -198,7 +212,7 @@ class LoginAttemptTracker:
                 del self._account_failures[acct]
 
     def is_locked(self, username: str, client_ip: str) -> int:
-        acct = username.lower().strip()
+        acct = self._tenant_acct_key(username)
         k = (acct, client_ip)
         now = time.monotonic()
         with self._lock:
@@ -217,7 +231,7 @@ class LoginAttemptTracker:
             return rem
 
     def record_failure(self, username: str, client_ip: str) -> int:
-        acct = username.lower().strip()
+        acct = self._tenant_acct_key(username)
         k = (acct, client_ip)
         now = time.monotonic()
         cutoff = now - self.lockout_sec
@@ -240,7 +254,7 @@ class LoginAttemptTracker:
             return self.lockout_sec if locked else 0
 
     def clear(self, username: str, client_ip: str) -> None:
-        acct = username.lower().strip()
+        acct = self._tenant_acct_key(username)
         k = (acct, client_ip)
         with self._lock:
             self._failures.pop(k, None)

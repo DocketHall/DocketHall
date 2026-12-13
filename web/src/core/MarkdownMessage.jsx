@@ -105,6 +105,7 @@ function formatMathExpression(expr) {
 function normalizeSafeHref(rawHref) {
   const href = String(rawHref || '').trim();
   if (!href) return null;
+  if (href.startsWith('//') || href.includes('\\') || /%5c/i.test(href)) return null;
   if (/^(https?:\/\/|\/|#)/i.test(href)) return href;
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return null;
   return `/${href.replace(/^\.\//, '')}`;

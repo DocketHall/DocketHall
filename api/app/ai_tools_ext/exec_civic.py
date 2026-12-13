@@ -19,9 +19,23 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from psycopg import sql
 
+def _check_agenda_mutable(conn, agenda_id: int) -> str | None:
+    from fastapi import HTTPException
+    from ..agendas.helpers import _require_agenda_not_finalized
+
+    try:
+        _require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
+    except HTTPException as exc:
+        return str(exc.detail)
+    return None
+
+
 def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
     if name == "delete_agenda_item":
         ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
+        err = _check_agenda_mutable(conn, ag_id)
+        if err:
+            return {"ok": False, "error": err}, None
         row = conn.execute(
             "DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s RETURNING title",
             (item_id, ag_id),
@@ -35,6 +49,9 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
 
     if name == "merge_agenda_items":
         ag_id = int(args["agenda_id"])
+        err = _check_agenda_mutable(conn, ag_id)
+        if err:
+            return {"ok": False, "error": err}, None
         keep_id = int(args["keep_item_id"])
         rem_id = int(args["remove_item_id"])
         if keep_id == rem_id:
@@ -95,8 +112,9 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "assign_todo_to_agenda":
         tid, ag_id = int(args["todo_id"]), int(args["agenda_id"])
         sec = str(args.get("section_name") or "New Business").strip() or "New Business"
-        if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (ag_id,)).fetchone():
-            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
+        err = _check_agenda_mutable(conn, ag_id)
+        if err:
+            return {"ok": False, "error": err}, None
         next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
         row = conn.execute(
             "UPDATE agenda_items SET agenda_id = %s, section = %s, position = %s WHERE id = %s AND agenda_id IS NULL RETURNING id, title",
@@ -221,8 +239,9 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
                 {"tool": name, "summary": f"Declined submission '{sub[1]}'", "route": "/app/council"},
             )
         ag_id = int(args["agenda_id"])
-        if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (ag_id,)).fetchone():
-            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
+        err = _check_agenda_mutable(conn, ag_id)
+        if err:
+            return {"ok": False, "error": err}, None
         next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
         it = conn.execute(
             "INSERT INTO agenda_items (agenda_id, position, section, title, description, recommended_motion, fiscal_impact) "
@@ -239,6 +258,12 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "archive_item_to_records":
+        from ..auth import has_permission
+        from ..registry import is_module_enabled
+        if not is_module_enabled("records"):
+            return {"ok": False, "error": "The 'records' module is currently disabled."}, None
+        if not has_permission(user, "records.manage"):
+            return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
         ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
         cat = str(args.get("category") or "Resolution").strip()
         it = conn.execute("SELECT title, description FROM agenda_items WHERE id = %s AND agenda_id = %s", (item_id, ag_id)).fetchone()
@@ -331,13 +356,20 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "push_permit_to_agenda":
+        from ..auth import has_permission
+        from ..registry import is_module_enabled
+        if not is_module_enabled("agendas"):
+            return {"ok": False, "error": "The 'agendas' module is currently disabled."}, None
+        if not has_permission(user, "agendas.manage"):
+            return {"ok": False, "error": "Insufficient permissions: agendas.manage required"}, None
         pnum, ag_id = str(args["permit_number"]).strip(), int(args["agenda_id"])
         sec = str(args.get("section_name") or "New Business").strip() or "New Business"
         p = conn.execute("SELECT id, permit_type_name, property_address, applicant_name FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
         if not p:
             return {"ok": False, "error": f"Permit {pnum} not found"}, None
-        if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (ag_id,)).fetchone():
-            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
+        err = _check_agenda_mutable(conn, ag_id)
+        if err:
+            return {"ok": False, "error": err}, None
         next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
         title = f"{pnum}: {p[1]} — {p[2]}"
         desc = f"Applicant: {p[3] or 'N/A'}\nProperty: {p[2] or 'N/A'}"
