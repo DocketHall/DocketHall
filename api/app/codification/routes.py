@@ -19,7 +19,7 @@ import io
 import logging
 import os
 import re
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 import uuid
 from xml.sax.saxutils import escape as _xml_escape
 
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
@@ -45,25 +45,56 @@ from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
 from ..tenancy import tenant_object_key
 from .schema import (
+    MAX_CODE_PDF_BYTES,
     _ALLOWED_NODE_TYPES,
     _SAFE_FILENAME_RE,
 )
 
 router = APIRouter(prefix="/api/codification", tags=["codification"])
+_MAX_CODIF_IMAGE_BYTES = 10 * 1024 * 1024
+
+
+def _read_storage_limited(obj, max_bytes: int) -> bytes:
+    """Read a MinIO/S3 object up to max_bytes while guaranteeing connection release."""
+    try:
+        data = obj.read(max_bytes + 1)
+    finally:
+        obj.close()
+        obj.release_conn()
+    if len(data) > max_bytes:
+        raise ValueError("Stored object exceeds size limit")
+    return data
+
+
+def _validate_optional_source_pdf_url(raw: str) -> str:
+    """Validate optional source_pdf_url (must be empty or a clean http/https URL)."""
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    if len(val) > 2000:
+        raise HTTPException(status_code=400, detail="Source PDF URL is too long")
+    if any(ord(c) < 32 or c == "\x7f" for c in val) or "\\" in val or "%5c" in val.lower():
+        raise HTTPException(status_code=400, detail="Invalid source PDF URL")
+    if any(ch.isspace() for ch in val):
+        raise HTTPException(status_code=400, detail="Invalid source PDF URL")
+    parsed = urlsplit(val)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="Source PDF URL must use http:// or https://")
+    return val
 
 
 class ChapterIn(BaseModel):
-    code_prefix: str
-    title: str
-    description: str = ""
+    code_prefix: str = Field(..., min_length=1, max_length=64)
+    title: str = Field(..., min_length=1, max_length=250)
+    description: str = Field("", max_length=4000)
     sort_order: int = 0
     is_published: bool = True
 
 
 class ChapterPatch(BaseModel):
-    code_prefix: str | None = None
-    title: str | None = None
-    description: str | None = None
+    code_prefix: str | None = Field(None, max_length=64)
+    title: str | None = Field(None, max_length=250)
+    description: str | None = Field(None, max_length=4000)
     sort_order: int | None = None
     is_published: bool | None = None
 
@@ -71,33 +102,33 @@ class ChapterPatch(BaseModel):
 class SectionIn(BaseModel):
     chapter_id: int
     parent_id: int | None = None
-    node_type: str = "section"
-    section_number: str
-    article: str = ""
-    title: str
-    summary: str = ""
-    body: str = ""
-    ordinance_ref: str = ""
-    effective_date: str = ""
-    source_pdf_url: str = ""
+    node_type: str = Field("section", max_length=32)
+    section_number: str = Field(..., min_length=1, max_length=64)
+    article: str = Field("", max_length=200)
+    title: str = Field(..., min_length=1, max_length=300)
+    summary: str = Field("", max_length=4000)
+    body: str = Field("", max_length=500000)
+    ordinance_ref: str = Field("", max_length=120)
+    effective_date: str = Field("", max_length=40)
+    source_pdf_url: str = Field("", max_length=2000)
     sort_order: int = 0
     is_published: bool = True
 
 
 class SectionPatch(BaseModel):
     parent_id: int | None = None
-    node_type: str | None = None
-    section_number: str | None = None
-    article: str | None = None
-    title: str | None = None
-    summary: str | None = None
-    body: str | None = None
-    ordinance_ref: str | None = None
-    effective_date: str | None = None
-    source_pdf_url: str | None = None
+    node_type: str | None = Field(None, max_length=32)
+    section_number: str | None = Field(None, max_length=64)
+    article: str | None = Field(None, max_length=200)
+    title: str | None = Field(None, max_length=300)
+    summary: str | None = Field(None, max_length=4000)
+    body: str | None = Field(None, max_length=500000)
+    ordinance_ref: str | None = Field(None, max_length=120)
+    effective_date: str | None = Field(None, max_length=40)
+    source_pdf_url: str | None = Field(None, max_length=2000)
     sort_order: int | None = None
     is_published: bool | None = None
-    change_summary: str = ""
+    change_summary: str = Field("", max_length=500)
 
 
 def _norm_node_type(val: str | None) -> str:
@@ -237,7 +268,7 @@ def _build_pdf_image_flowable(img_url: str, alt_text: str):
     sec_id, fname = m.group(1), m.group(2)
     key = tenant_object_key(f"codification/images/{sec_id}/{fname}")
     try:
-        data = _storage().get_object(_bucket(), key).read()
+        data = _read_storage_limited(_storage().get_object(_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
         if not data:
             return None
         from PIL import Image as PILImage
@@ -445,12 +476,10 @@ def get_section_pdf(section_id: int, request: Request):
     safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
     if row[6]:
         from ..storage import safe_inline_media_type
-        obj = _storage().get_object(_bucket(), row[6])
         try:
-            data = obj.read()
-        finally:
-            obj.close()
-            obj.release_conn()
+            data = _read_storage_limited(_storage().get_object(_bucket(), row[6]), MAX_CODE_PDF_BYTES)
+        except ValueError:
+            raise HTTPException(status_code=413, detail="Stored PDF exceeds size limit")
         media_type, disp = safe_inline_media_type(data, "application/pdf")
         return Response(
             content=data,
@@ -635,6 +664,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
     title = body.title.strip()
     if not sec_num or not title:
         raise HTTPException(status_code=400, detail="Section number and title are required")
+    clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url)
     ntype = _norm_node_type(body.node_type)
     from psycopg.errors import UniqueViolation
     with pool.connection() as conn:
@@ -647,7 +677,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
                 (
                     body.chapter_id, body.parent_id, ntype, sec_num, body.article.strip(), title, body.summary.strip(),
                     body.body.strip(), body.ordinance_ref.strip(), body.effective_date.strip(),
-                    body.source_pdf_url.strip(), body.sort_order, body.is_published,
+                    clean_pdf_url, body.sort_order, body.is_published,
                 ),
             ).fetchone()
         except UniqueViolation:
@@ -670,6 +700,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
 
 @router.patch("/sections/{section_id}")
 def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url) if body.source_pdf_url is not None else None
     with pool.connection() as conn:
         cur = conn.execute(
             "SELECT chapter_id, parent_id, body, title, ordinance_ref, effective_date FROM code_sections WHERE id = %s",
@@ -709,7 +740,7 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
                 body.body.strip() if body.body is not None else None,
                 body.ordinance_ref.strip() if body.ordinance_ref is not None else None,
                 body.effective_date.strip() if body.effective_date is not None else None,
-                body.source_pdf_url.strip() if body.source_pdf_url is not None else None,
+                clean_pdf_url,
                 body.sort_order,
                 body.is_published,
                 section_id,
@@ -819,7 +850,7 @@ def serve_section_image(section_id: int, filename: str, request: Request):
             raise HTTPException(status_code=404, detail="Image not found")
     key = tenant_object_key(f"codification/images/{section_id}/{filename}")
     try:
-        data = _storage().get_object(_bucket(), key).read()
+        data = _read_storage_limited(_storage().get_object(_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
     except Exception:
         data = b""
     if not data:

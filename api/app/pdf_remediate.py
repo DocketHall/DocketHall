@@ -400,7 +400,7 @@ _MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit reques
 
 @router.get("/audit")
 def audit_stored_pdfs(
-    module: str = Query("all"),
+    module: str = Query("all", max_length=64),
     status: str = Query("all", pattern="^(all|non_compliant|needs_attention|compliant)$"),
     limit: int = Query(50, ge=1, le=50),
     offset: int = Query(0, ge=0),

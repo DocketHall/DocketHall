@@ -33,6 +33,8 @@ from ..db import pool
 
 logger = logging.getLogger(__name__)
 
+_MAX_UPSTREAM_JSON_BYTES = 4 * 1024 * 1024
+_MAX_UPSTREAM_ERR_BYTES = 65536
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEMO_GEMINI_MODEL = "gemini-3.5-flash-lite"
@@ -334,7 +336,10 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+            body_bytes = resp.read(_MAX_UPSTREAM_JSON_BYTES + 1)
+            if len(body_bytes) > _MAX_UPSTREAM_JSON_BYTES:
+                raise ValueError("AI provider response exceeded size limit")
+            data = json.loads(body_bytes.decode("utf-8"))
             usage = data.get("usage") if isinstance(data, dict) else None
             if isinstance(usage, dict):
                 _record_token_usage(
@@ -344,7 +349,7 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
                 )
             return _openai_response_to_gemini(data)
     except urllib.error.HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
+        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
@@ -373,11 +378,14 @@ def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: boo
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+            body_bytes = resp.read(_MAX_UPSTREAM_JSON_BYTES + 1)
+            if len(body_bytes) > _MAX_UPSTREAM_JSON_BYTES:
+                raise ValueError("AI provider response exceeded size limit")
+            data = json.loads(body_bytes.decode("utf-8"))
             _record_gemini_usage(model, data)
             return data
     except urllib.error.HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
+        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
@@ -455,7 +463,7 @@ def _stream_meta(api_key: str, model: str, payload: dict):
                         if fn.get("arguments"):
                             entry["arguments"] += fn["arguments"]
     except urllib.error.HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
+        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
@@ -517,7 +525,7 @@ def _stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_b
                         text_buf.append(p["text"])
                         yield {"type": "text_delta", "text": p["text"]}
     except urllib.error.HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
+        raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
         except Exception:
