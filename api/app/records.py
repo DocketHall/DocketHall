@@ -235,28 +235,52 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
 
 # ------------------------------------------------------------------ public endpoints
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))])
-def list_public_records(q: str = "", category: str = "", year: str = ""):
+def list_public_records(
+    q: str = "",
+    category: str = "",
+    year: str = "",
+    limit: int = 200,
+    offset: int = 0,
+):
+    safe_limit = max(1, min(int(limit), 500))
+    safe_offset = max(0, int(offset))
+    clauses = [sql.SQL("is_public = TRUE")]
+    params: list = []
+    if category.strip():
+        clauses.append(sql.SQL("category = %s"))
+        params.append(category.strip())
+    if year.strip():
+        yr_like = f"{year.strip()}%"
+        clauses.append(
+            sql.SQL("(effective_date LIKE %s OR (effective_date = '' AND to_char(created_at, 'YYYY-MM-DD') LIKE %s))")
+        )
+        params.extend([yr_like, yr_like])
+    if q.strip():
+        like = f"%{q.strip()}%"
+        clauses.append(
+            sql.SQL(
+                "(doc_number ILIKE %s OR title ILIKE %s OR counterparty ILIKE %s "
+                "OR tags ILIKE %s OR notes ILIKE %s)"
+            )
+        )
+        params.extend([like, like, like, like, like])
+    today_iso = date.today().isoformat()
+    clauses.append(
+        sql.SQL("(NOT auto_unpublish_on_expire OR expiration_date = '' OR expiration_date >= %s)")
+    )
+    params.append(today_iso)
+    where_sql = sql.SQL(" AND ").join(clauses)
+    params.extend([safe_limit, safe_offset])
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
-                "SELECT {} FROM repository_documents WHERE is_public = TRUE ORDER BY effective_date DESC, id DESC"
-            ).format(sql.SQL(_COLS))
+                "SELECT {} FROM repository_documents WHERE {} ORDER BY effective_date DESC, id DESC LIMIT %s OFFSET %s"
+            ).format(sql.SQL(_COLS), where_sql),
+            params,
         ).fetchall()
         items = _hydrate_records(conn, rows)
     today = date.today()
-    items = [x for x in items if _is_publicly_visible(x, today)]
-    ql = q.strip().lower()
-    if category.strip():
-        items = [x for x in items if x["category"] == category.strip()]
-    if year.strip():
-        yr = year.strip()
-        items = [x for x in items if (x.get("effective_date") or x.get("created_at") or "").startswith(yr)]
-    if ql:
-        items = [
-            x for x in items
-            if ql in f"{x['doc_number']} {x['title']} {x['counterparty']} {x['tags']} {x['notes']}".lower()
-        ]
-    return items
+    return [x for x in items if _is_publicly_visible(x, today)]
 
 
 @router.get("/public/files/{file_id}/download", dependencies=[Depends(require_public_card_enabled("records"))])

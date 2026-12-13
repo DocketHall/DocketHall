@@ -303,21 +303,26 @@ async def upload_historical_survey(
     raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
         raise HTTPException(status_code=400, detail="File is empty or exceeds max size")
-    orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
-    ctype = file.content_type or "application/pdf"
-    obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
-    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
     with pool.connection() as conn:
         exists = conn.execute("SELECT id FROM permit_parcels WHERE id = %s", (parcel_db_id,)).fetchone()
         if not exists:
             raise HTTPException(status_code=404, detail="Parcel not found")
-        row = conn.execute(
-            "INSERT INTO property_surveys "
-            "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-            "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
-            (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
-        ).fetchone()
+    orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
+    ctype = file.content_type or "application/pdf"
+    obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
+    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
+    try:
+        with pool.connection() as conn:
+            row = conn.execute(
+                "INSERT INTO property_surveys "
+                "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+                "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
+                (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
+            ).fetchone()
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
     return {
         "id": row[0],
         "property_id": row[1],

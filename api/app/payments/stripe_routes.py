@@ -490,7 +490,7 @@ async def stripe_webhook(request: Request):
     if is_multi_tenant() and raw_slug.lower() != "default":
         resolved = resolve_active_tenant_by_slug(raw_slug)
         if not resolved:
-            raise HTTPException(status_code=404, detail="Unknown or inactive tenant")
+            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
         t_slug, schema = resolved
     else:
         t_slug = "default"
@@ -499,13 +499,13 @@ async def stripe_webhook(request: Request):
     with tenant_context(t_slug, schema):
         secrets = _get_active_stripe_secrets()
         if not secrets:
-            raise HTTPException(status_code=400, detail="Stripe not configured")
+            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
         _, wh_secret, expected_currency = secrets
         if not wh_secret:
-            raise HTTPException(status_code=400, detail="Stripe webhook secret is not configured")
+            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
         sig = request.headers.get("stripe-signature", "")
         if not _verify_stripe_sig(raw, sig, wh_secret):
-            raise HTTPException(status_code=400, detail="Invalid Stripe signature")
+            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
 
         if event.get("type") == "checkout.session.completed":
             if obj.get("payment_status") == "paid":
