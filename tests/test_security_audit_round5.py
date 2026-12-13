@@ -60,9 +60,9 @@ class SecurityAuditRound5Tests(unittest.TestCase):
         cal_jsx = (ROOT / "web" / "src" / "public" / "CalendarPublicTab.jsx").read_text(encoding="utf-8")
         self.assertIn("reference_number: lastReservation.reservation_number", cal_jsx)
 
-        # 5. Backup archive scrubs webhook secrets & includes tenant-scoped codification images
+        # 5. Backup archive scrubs integration/webhook secrets & includes tenant-scoped codification images
         backup_src = (API_APP / "backup" / "archive.py").read_text(encoding="utf-8")
-        self.assertIn('"webhook_secret": ""', backup_src)
+        self.assertIn("_strip_secret_config_keys(", backup_src)
         self.assertIn('tname == "outbound_webhooks"', backup_src)
         self.assertIn('tenant_object_key(f"codification/images/{sid}/")', backup_src)
 

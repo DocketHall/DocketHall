@@ -15,6 +15,7 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import json
+import secrets
 from typing import Literal
 import uuid
 
@@ -73,19 +74,21 @@ class BillPatchIn(BaseModel):
     line_items: list[dict] | None = None
 
 
-_PUBLIC_REDACT_META_KEYS = {
-    "customer_name",
-    "mailing_address",
-    "mailing_address_line1",
-    "mailing_address_line2",
-    "mailing_city",
-    "mailing_state",
-    "mailing_zip",
-    "address_line1",
-    "address_line2",
-    "owner_name",
-    "email",
-    "phone",
+_PUBLIC_SAFE_META_KEYS = {
+    "billing_period",
+    "period_start",
+    "period_end",
+    "statement_date",
+    "cycle",
+    "meter_number",
+    "previous_reading",
+    "current_reading",
+    "usage",
+    "usage_units",
+    "rate_tier",
+    "service_type",
+    "account_type",
+    "ordinance_section",
 }
 
 
@@ -94,7 +97,7 @@ def _row_to_bill(r, include_private: bool = True) -> dict:
     stmt_meta = (
         raw_meta
         if include_private
-        else {k: v for k, v in raw_meta.items() if str(k).lower() not in _PUBLIC_REDACT_META_KEYS}
+        else {k: v for k, v in raw_meta.items() if str(k).lower() in _PUBLIC_SAFE_META_KEYS}
     )
     out = {
         "id": r[0],
@@ -164,7 +167,7 @@ def public_lookup_bills(q: str = Query(..., min_length=3, max_length=64)):
     return [
         _row_to_bill(r, include_private=False)
         for r in rows
-        if (r[2] != "utility" or allow_util) and (r[2] != "citation" or allow_cit)
+        if (r[2] == "utility" and allow_util) or (r[2] == "citation" and allow_cit)
     ]
 
 
@@ -241,7 +244,11 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                             json.dumps(body.line_items or []),
                         ),
                     ).fetchone()
-                    ref = f"{prefix}-{inserted[0]:05d}"
+                    ref = (
+                        f"{prefix}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
+                        if body.bill_type == "citation"
+                        else f"{prefix}-{inserted[0]:05d}"
+                    )
                     row = conn.execute(
                         sql.SQL("UPDATE municipal_bills SET reference_number = %s WHERE id = %s RETURNING {}").format(
                             sql.SQL(_BILL_COLS)
@@ -347,17 +354,27 @@ def upsert_citation_bill(
     """Auto-create or update a payable citation bill when a Code Enforcement citation is assessed."""
     if _parse_cents(amount_due) <= 0:
         return
-    ref = f"CIT-{complaint_number.strip().upper()}"
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
     line_items = [{"label": desc, "amount": amount_due.strip()}]
+    existing = conn.execute(
+        "SELECT id FROM municipal_bills WHERE bill_type = 'citation' AND account_number = %s ORDER BY id DESC LIMIT 1",
+        (complaint_number,),
+    ).fetchone()
+    if existing:
+        conn.execute(
+            "UPDATE municipal_bills SET "
+            "amount_due = CASE WHEN payment_status = 'unpaid' THEN %s ELSE amount_due END, "
+            "due_date = COALESCE(NULLIF(%s, ''), due_date), "
+            "service_address = %s, description = %s, line_items = %s::jsonb, updated_at = now() "
+            "WHERE id = %s",
+            (amount_due.strip(), due_date or "", property_address or "", desc, json.dumps(line_items), existing[0]),
+        )
+        return
+    ref = f"CIT-{complaint_number.strip().upper()}-{secrets.token_hex(4).upper()}"
     conn.execute(
         "INSERT INTO municipal_bills "
         "(reference_number, bill_type, account_number, service_address, description, amount_due, due_date, created_by, line_items) "
-        "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s, %s::jsonb) "
-        "ON CONFLICT (reference_number) DO UPDATE SET "
-        "amount_due = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due ELSE municipal_bills.amount_due END, "
-        "due_date = COALESCE(NULLIF(EXCLUDED.due_date, ''), municipal_bills.due_date), "
-        "description = EXCLUDED.description, line_items = EXCLUDED.line_items, updated_at = now()",
+        "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s, %s::jsonb)",
         (ref, complaint_number, property_address or "", desc, amount_due.strip(), due_date or "", actor_username, json.dumps(line_items)),
     )
 

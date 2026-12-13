@@ -231,8 +231,9 @@ def lookup_property_surveys(
             owner_filter = (
                 " AND EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
                 "AND (up.id = ps.permit_id "
-                "OR (pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
-                "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))"
+                "OR (up.status IN ('approved', 'issued', 'closed') AND ("
+                "(pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
+                "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))))"
             )
             params.append(user["id"])
         rows = conn.execute(
@@ -333,8 +334,9 @@ def download_property_survey(
                 "JOIN permit_parcels pp ON pp.id = %s "
                 "WHERE p.applicant_user_id = %s "
                 "  AND (p.id = %s "
-                "    OR (pp.parcel_id <> '' AND LOWER(p.parcel_id) = LOWER(pp.parcel_id)) "
-                "    OR (pp.address <> '' AND LOWER(p.property_address) = LOWER(pp.address))) "
+                "    OR (p.status IN ('approved', 'issued', 'closed') AND ("
+                "      (pp.parcel_id <> '' AND LOWER(p.parcel_id) = LOWER(pp.parcel_id)) "
+                "      OR (pp.address <> '' AND LOWER(p.property_address) = LOWER(pp.address))))) "
                 "LIMIT 1",
                 (row[3], user["id"], row[4]),
             ).fetchone()

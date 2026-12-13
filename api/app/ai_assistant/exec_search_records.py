@@ -31,13 +31,15 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         q = str(args.get("query") or "").strip()
         terms = _extract_search_terms(q)
         pub_only = not has_permission(user, "records.manage")
-        pub_sql_d = sql.SQL(" AND d.is_public = TRUE") if pub_only else sql.SQL("")
+        pub_vis_expr = "is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < CURRENT_DATE::text)"
+        pub_vis_d = "d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < CURRENT_DATE::text)"
+        pub_sql_d = sql.SQL(f" AND {pub_vis_d}") if pub_only else sql.SQL("")
         if not terms:
             rows = conn.execute(
                 sql.SQL(
                     "SELECT id, doc_number, category, title, notes, tags, is_public FROM repository_documents "
                     "{}ORDER BY id DESC LIMIT 10"
-                ).format(sql.SQL("WHERE is_public = TRUE ") if pub_only else sql.SQL(""))
+                ).format(sql.SQL(f"WHERE {pub_vis_expr} ") if pub_only else sql.SQL(""))
             ).fetchall()
         else:
             conds = sql.SQL(" OR ").join(
@@ -80,11 +82,12 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
     if name == "read_record_file":
         fid = int(args.get("file_id"))
         pub_only = not has_permission(user, "records.manage")
+        pub_vis_d = " AND d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < CURRENT_DATE::text)"
         frow = conn.execute(
             "SELECT f.filename, f.content_type, f.object_key "
             "FROM repository_files f "
             "JOIN repository_documents d ON d.id = f.document_id "
-            "WHERE f.id = %s" + (" AND d.is_public = TRUE" if pub_only else ""),
+            "WHERE f.id = %s" + (pub_vis_d if pub_only else ""),
             (fid,),
         ).fetchone()
         if not frow:
