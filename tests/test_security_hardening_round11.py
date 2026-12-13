@@ -90,10 +90,11 @@ class SecurityAuditRound11StaticGuards(unittest.TestCase):
         self.assertIn('if tname == "public_subscriptions" and c == "token" and not v:', src)
 
     def test_subscriptions_do_not_overwrite_existing_phone_or_sms(self):
-        """Unauthenticated /subscribe must not overwrite an existing subscriber's phone or sms_enabled."""
+        """Unauthenticated /subscribe must not overwrite an existing subscriber's phone or enable SMS."""
         src = self._read("api/app/subscriptions.py")
         self.assertIn("CASE WHEN public_subscriptions.phone = '' AND EXCLUDED.phone != ''", src)
-        self.assertIn("CASE WHEN public_subscriptions.phone = '' THEN EXCLUDED.sms_enabled ELSE public_subscriptions.sms_enabled END", src)
+        self.assertIn("sms_enabled = False", src)
+        self.assertNotIn("EXCLUDED.sms_enabled", src)
 
     def test_db_pool_resets_search_path_after_intrans_or_inerror(self):
         """_TenantAwarePool.connection must commit/rollback open transactions before resetting search_path."""
