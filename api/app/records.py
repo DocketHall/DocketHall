@@ -26,15 +26,16 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
+from .blog_utils import validate_optional_email
 from .pdf_check import check_pdf_compliance
 from .auth import require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
-from .storage import safe_inline_media_type
+from .storage import read_object_limited, safe_inline_media_type
 from .tenancy import tenant_object_key
 
 logger = logging.getLogger(__name__)
@@ -114,31 +115,31 @@ router = APIRouter(prefix="/api/records", tags=["records"])
 
 
 class RecordCreateIn(BaseModel):
-    doc_number: str = ""
-    category: str = "Resolution"
-    title: str
-    counterparty: str = ""
-    effective_date: str = ""
-    expiration_date: str = ""
+    doc_number: str = Field(default="", max_length=120)
+    category: str = Field(default="Resolution", max_length=120)
+    title: str = Field(..., max_length=300)
+    counterparty: str = Field(default="", max_length=300)
+    effective_date: str = Field(default="", max_length=64)
+    expiration_date: str = Field(default="", max_length=64)
     renewal_notice_days: int = 30
-    status: str = "active"
-    tags: str = ""
-    notes: str = ""
+    status: str = Field(default="active", max_length=32)
+    tags: str = Field(default="", max_length=1000)
+    notes: str = Field(default="", max_length=20000)
     is_public: bool = False
     auto_unpublish_on_expire: bool = False
 
 
 class RecordPatchIn(BaseModel):
-    doc_number: str | None = None
-    category: str | None = None
-    title: str | None = None
-    counterparty: str | None = None
-    effective_date: str | None = None
-    expiration_date: str | None = None
+    doc_number: str | None = Field(default=None, max_length=120)
+    category: str | None = Field(default=None, max_length=120)
+    title: str | None = Field(default=None, max_length=300)
+    counterparty: str | None = Field(default=None, max_length=300)
+    effective_date: str | None = Field(default=None, max_length=64)
+    expiration_date: str | None = Field(default=None, max_length=64)
     renewal_notice_days: int | None = None
-    status: str | None = None
-    tags: str | None = None
-    notes: str | None = None
+    status: str | None = Field(default=None, max_length=32)
+    tags: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=20000)
     is_public: bool | None = None
     auto_unpublish_on_expire: bool | None = None
 
@@ -298,7 +299,7 @@ def download_public_file(file_id: int):
             raise HTTPException(status_code=404, detail="File not found")
     obj = _storage().get_object(_bucket(), row[2])
     try:
-        data = obj.read()
+        data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -327,13 +328,18 @@ class FoiaRequestIn(BaseModel):
     description: str = Field(default="", max_length=5000)
     department: str = Field(default="City Clerk", max_length=120)
 
+    @field_validator("requester_email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class FoiaRequestPatch(BaseModel):
-    status: str | None = None
-    assigned_to: str | None = None
-    due_date: str | None = None
-    fee_estimate: str | None = None
-    response_notes: str | None = None
+    status: str | None = Field(default=None, max_length=32)
+    assigned_to: str | None = Field(default=None, max_length=120)
+    due_date: str | None = Field(default=None, max_length=64)
+    fee_estimate: str | None = Field(default=None, max_length=120)
+    response_notes: str | None = Field(default=None, max_length=10000)
 
 
 def _row_to_foia(r) -> dict:
@@ -494,7 +500,7 @@ def download_foia_fulfillment_file(request_number: str):
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
     obj = _storage().get_object(_bucket(), row[0])
     try:
-        data = obj.read()
+        data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="Fulfillment file exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -793,7 +799,7 @@ def download_record_file(
             raise HTTPException(status_code=404, detail="File not found")
     obj = _storage().get_object(_bucket(), row[2])
     try:
-        data = obj.read()
+        data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -824,7 +830,7 @@ def check_record_file_compliance(
             raise HTTPException(status_code=404, detail="File not found")
     obj = _storage().get_object(_bucket(), row[2])
     try:
-        data = obj.read()
+        data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()

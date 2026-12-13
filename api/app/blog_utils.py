@@ -128,6 +128,22 @@ def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
     return None
 
 
+_STRICT_EMAIL_RE = re.compile(r"^[^@\s,;<>\"'\\]+@[^@\s,;<>\"'\\]+\.[^@\s,;<>\"'\\]+$")
+
+
+def validate_optional_email(raw: str) -> str:
+    """Validate an optional single email address, rejecting control chars and multiple addresses."""
+    val = raw or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in val):
+        raise ValueError("Email address contains invalid characters")
+    clean = val.strip()
+    if not clean:
+        return ""
+    if len(clean) > 254 or not _STRICT_EMAIL_RE.match(clean):
+        raise ValueError("Please enter a valid email address")
+    return clean
+
+
 def validate_comment_input(author_name: str, author_email: str, body: str) -> tuple[str, str, str]:
     """Validate and clean a public blog comment submission."""
     name = " ".join((author_name or "").split()).strip()

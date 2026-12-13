@@ -139,7 +139,7 @@ def _validate_google_api_key(api_key: str) -> tuple[bool, str]:
                 return True, "Valid Google Cloud API key (Discovery API responded 200 OK)."
             return False, f"Unexpected response from Google Cloud API (HTTP {resp.status})."
     except urllib.error.HTTPError as exc:
-        body_bytes = exc.read()
+        body_bytes = exc.read(64 * 1024)
         msg = f"HTTP {exc.code}"
         reason = ""
         try:

@@ -941,9 +941,10 @@ def download_contractor_document(
         ).fetchone()
     if not row or not row[2]:
         raise HTTPException(status_code=404, detail="Contractor document not found")
+    from ..storage import read_object_limited
     obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
     try:
-        content = obj.read()
+        content = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -1023,9 +1024,10 @@ def download_contractor_coi(
         ).fetchone()
     if not row or not row[2]:
         raise HTTPException(status_code=404, detail="Certificate of Insurance not on file for this contractor")
+    from ..storage import read_object_limited
     obj = get_object_or_404(_bucket(), row[2], detail="COI file not found in storage")
     try:
-        content = obj.read()
+        content = read_object_limited(obj, 50 * 1024 * 1024, detail="COI file exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()

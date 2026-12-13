@@ -79,7 +79,10 @@ def _fetch_github_commits(repo: str) -> tuple[list[dict], str]:
     )
     try:
         with urllib.request.urlopen(req, timeout=6) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+            raw_bytes = resp.read(1024 * 1024 + 1)
+            if len(raw_bytes) > 1024 * 1024:
+                return [], "GitHub API response exceeded size limit"
+            raw = json.loads(raw_bytes.decode("utf-8"))
         commits = []
         for item in raw if isinstance(raw, list) else []:
             sha = str(item.get("sha") or "")
