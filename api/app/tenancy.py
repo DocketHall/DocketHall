@@ -29,6 +29,9 @@ from .db import raw_connection
 
 _SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 _SCHEMA_RE = re.compile(r"^(public|tenant_[a-z][a-z0-9_]{1,39})$")
+_CUSTOM_DOMAIN_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+)
 _RESERVED_SLUGS = {"default", "public", "pg_catalog", "information_schema", "platform", "admin"}
 
 _current_slug: ContextVar[str] = ContextVar("civicdesk_tenant_slug", default="default")
@@ -171,6 +174,22 @@ def _normalize_host(raw_host: str) -> str:
     return host
 
 
+def _validate_custom_domain(raw: str) -> str:
+    if raw is None:
+        return ""
+    if any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        raise HTTPException(status_code=400, detail="Custom domain contains invalid control characters")
+    domain = raw.strip().lower()
+    if not domain:
+        return ""
+    if len(domain) > 253 or not _CUSTOM_DOMAIN_RE.fullmatch(domain):
+        raise HTTPException(
+            status_code=400,
+            detail="Custom domain must be a valid hostname (e.g. city.example.gov) without scheme, port, or path",
+        )
+    return domain
+
+
 def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[str, str] | None:
     if not is_multi_tenant():
         return ("default", "public")
@@ -280,7 +299,7 @@ def list_tenants():
 def create_tenant(body: TenantCreateIn):
     slug = validate_tenant_slug(body.slug)
     schema = schema_for_slug(slug)
-    domain = _normalize_host(body.custom_domain)
+    domain = _validate_custom_domain(body.custom_domain)
     display_name = (body.display_name or "").strip() or slug.replace("_", " ").title()
 
     with raw_connection() as conn:
@@ -342,7 +361,7 @@ def update_tenant(slug: str, body: TenantUpdateIn):
         if not row:
             raise HTTPException(status_code=404, detail="Tenant not found")
         new_name = row[0] if body.display_name is None else body.display_name.strip()
-        new_dom = row[1] if body.custom_domain is None else _normalize_host(body.custom_domain)
+        new_dom = row[1] if body.custom_domain is None else _validate_custom_domain(body.custom_domain)
         new_status = row[2] if body.status is None else body.status
         if clean_slug == "default" and new_status != "active":
             raise HTTPException(status_code=400, detail="Default tenant cannot be suspended")

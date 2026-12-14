@@ -32,7 +32,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import require_admin, require_not_demo_mode
+from .auth import is_demo_mode, require_admin, require_infra_admin, require_not_demo_mode
 from .db import pool
 from .tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 
@@ -209,6 +209,8 @@ def _send_single_delivery(
 
 def dispatch_webhook_event(event_type: str, data: dict) -> None:
     """Best-effort asynchronous dispatch of an event to matching enabled outbound webhooks."""
+    if is_demo_mode():
+        return
     slug = get_current_tenant_slug() or "default"
     schema = get_current_tenant_schema() or "public"
     try:
@@ -286,7 +288,7 @@ def list_webhooks(_: dict = Depends(require_admin)):
 @router.post("/webhooks", status_code=201)
 def create_webhook(
     body: WebhookIn,
-    admin: dict = Depends(require_admin),
+    admin: dict = Depends(require_infra_admin),
     _demo: None = Depends(require_not_demo_mode),
 ):
     url = _validate_target_url(body.target_url)
@@ -299,7 +301,7 @@ def create_webhook(
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
             (body.name.strip(), url, secret, Jsonb(events), body.enabled, admin["username"]),
         ).fetchone()
-    record_audit(admin["username"], "integrations.webhook_create", f"Created webhook {body.name.strip()}")
+    record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row[0]), f"Created webhook {body.name.strip()}")
     out = _row_to_webhook(row)
     out["signing_secret"] = secret
     return out
@@ -309,7 +311,7 @@ def create_webhook(
 def update_webhook(
     webhook_id: int,
     body: WebhookPatch,
-    admin: dict = Depends(require_admin),
+    admin: dict = Depends(require_infra_admin),
     _demo: None = Depends(require_not_demo_mode),
 ):
     url = _validate_target_url(body.target_url) if body.target_url is not None else None
@@ -336,14 +338,14 @@ def update_webhook(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Webhook not found")
-    record_audit(admin["username"], "integrations.webhook_update", f"Updated webhook #{webhook_id}")
+    record_audit(admin["username"], "integrations.webhook_update", "outbound_webhook", str(webhook_id), f"Updated webhook #{webhook_id}")
     return _row_to_webhook(row)
 
 
 @router.delete("/webhooks/{webhook_id}")
 def delete_webhook(
     webhook_id: int,
-    admin: dict = Depends(require_admin),
+    admin: dict = Depends(require_infra_admin),
     _demo: None = Depends(require_not_demo_mode),
 ):
     with pool.connection() as conn:
@@ -353,14 +355,14 @@ def delete_webhook(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Webhook not found")
-    record_audit(admin["username"], "integrations.webhook_delete", f"Deleted webhook {row[1]}")
+    record_audit(admin["username"], "integrations.webhook_delete", "outbound_webhook", str(webhook_id), f"Deleted webhook {row[1]}")
     return {"deleted": True, "id": webhook_id}
 
 
 @router.post("/webhooks/{webhook_id}/test")
 def test_webhook(
     webhook_id: int,
-    admin: dict = Depends(require_admin),
+    admin: dict = Depends(require_infra_admin),
     _demo: None = Depends(require_not_demo_mode),
 ):
     with pool.connection() as conn:
@@ -377,5 +379,5 @@ def test_webhook(
         "data": {"webhook_id": row[0], "webhook_name": row[1], "message": "Test delivery from DocketHall"},
     }
     delivery = _send_single_delivery(row[0], row[2], row[3], "webhook.test", envelope)
-    record_audit(admin["username"], "integrations.webhook_test", f"Tested webhook #{webhook_id} (success={delivery['success']})")
+    record_audit(admin["username"], "integrations.webhook_test", "outbound_webhook", str(webhook_id), f"Tested webhook #{webhook_id} (success={delivery['success']})")
     return delivery

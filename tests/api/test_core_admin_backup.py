@@ -435,13 +435,22 @@ def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_clien
     assert relogin.status_code == 200, relogin.text
 
     # Verify restoring an archive without users.json skips orphaned permit_watchers safely
+    import hashlib
     buf = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as src_zf, zipfile.ZipFile(buf, "w") as dst_zf:
+        watchers_bytes = json.dumps([{"permit_id": 999999, "user_id": 999999, "added_by": "ghost", "created_at": "2026-01-01T00:00:00Z"}]).encode("utf-8")
         for item in src_zf.infolist():
             if item.filename == "data/users.json":
                 continue
             if item.filename == "data/permit_watchers.json":
-                dst_zf.writestr(item.filename, json.dumps([{"permit_id": 999999, "user_id": 999999, "added_by": "ghost", "created_at": "2026-01-01T00:00:00Z"}]))
+                dst_zf.writestr(item.filename, watchers_bytes)
+            elif item.filename == "manifest.json":
+                manifest_data = json.loads(src_zf.read(item.filename).decode("utf-8"))
+                tcs = manifest_data.get("table_checksums") or {}
+                tcs.pop("data/users.json", None)
+                tcs["data/permit_watchers.json"] = hashlib.sha256(watchers_bytes).hexdigest()
+                manifest_data["table_checksums"] = tcs
+                dst_zf.writestr(item.filename, json.dumps(manifest_data, indent=2))
             else:
                 dst_zf.writestr(item.filename, src_zf.read(item.filename))
     no_users_res = admin_client.post(
