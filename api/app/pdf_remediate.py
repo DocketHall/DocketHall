@@ -296,11 +296,15 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -
 
 
 def _read_bounded_storage_pdf(client, bucket: str, object_key: str) -> bytes:
-    obj = client.get_object(bucket, object_key)
+    from .storage import get_object_or_404
+
+    obj = get_object_or_404(bucket, object_key, detail="Stored PDF not found")
     try:
         raw = obj.read(_MAX_PDF_BYTES + 1)
     finally:
         obj.close()
+        if hasattr(obj, "release_conn"):
+            obj.release_conn()
     if len(raw) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="Stored PDF exceeds 50 MB limit")
     return raw

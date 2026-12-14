@@ -566,6 +566,12 @@ def update_my_contractor_profile(
         cur = _find_user_contractor_row(conn, user)
         if not cur:
             raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
+        cur_status = (cur[14] or "").strip().lower()
+        if cur_status in ("revoked", "suspended"):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Your contractor registration is {cur_status} and cannot be modified online; please contact City Hall for reinstatement.",
+            )
         lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date") if body.license_expires_at is not None else cur[8]
         ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date") if body.insurance_expires_at is not None else cur[11]
         bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date") if body.bond_expires_at is not None else cur[13]
@@ -648,10 +654,17 @@ async def upload_my_contractor_coi(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Allow a contractor to upload an updated Certificate of Insurance (sets status to pending for verification)."""
+    require_not_demo_mode("Uploading contractor COI")
     with pool.connection() as conn, conn.transaction():
         cur = _find_user_contractor_row(conn, user)
         if not cur:
             raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
+        cur_status = (cur[14] or "").strip().lower()
+        if cur_status in ("revoked", "suspended"):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Your contractor registration is {cur_status} and cannot be updated online; please contact City Hall for reinstatement.",
+            )
         cid = cur[0]
         doc_cnt = conn.execute(
             "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",

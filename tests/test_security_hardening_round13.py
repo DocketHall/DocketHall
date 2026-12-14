@@ -101,7 +101,7 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
         self.assertIn("def _validate_bill_amount(", src)
         self.assertIn('_validate_bill_amount(body.amount_due, field_name="amount_due"', src)
         self.assertIn('_validate_bill_amount(body.amount_paid, field_name="amount_paid"', src)
-        self.assertIn("Cannot delete a paid or tax-certified bill", src)
+        self.assertIn("Cannot delete a paid, rolled-over, or tax-certified bill", src)
         self.assertGreaterEqual(src.count("sync_utility_account_balance("), 5)
 
     def test_webhooks_use_bounded_executor_event_allowlist_and_delivery_pruning(self):

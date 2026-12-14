@@ -211,6 +211,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
 
     if name == "record_bill_payment":
         import math
+        from fastapi import HTTPException
         from ..auth import has_permission
         from ..payments.bills import apply_bill_payment
         ref = str(args["reference_number"]).strip()
@@ -220,7 +221,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not existing:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-        req_perm = "utilities.manage" if existing[1] == "utility" else "citations.manage"
+        req_perm = "utilities.manage" if existing[1] == "utility" else ("citations.manage" if existing[1] == "citation" else "settings.manage")
         if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
             return {"ok": False, "error": f"Insufficient permissions to record payment on {existing[1]} bill {ref}"}, None
         raw_amt = str(args["amount_paid"]).strip().lstrip("$").replace(",", "")
@@ -240,7 +241,10 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(valid_methods)}"}, None
         pref = str(args.get("payment_ref") or "").strip()
         notes = str(args.get("notes") or "").strip()
-        row = apply_bill_payment(conn, existing[0], pay_cents, method, pref, username, notes=notes)
+        try:
+            row = apply_bill_payment(conn, existing[0], pay_cents, method, pref, username, notes=notes)
+        except HTTPException as exc:
+            return {"ok": False, "error": str(exc.detail)}, None
         if not row:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
         route = "/app/utilities-manage" if row[2] == "utility" else "/app/billing-manage"
@@ -255,14 +259,17 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         from ..auth import has_permission
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
-            "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
+            "SELECT id, bill_type, payment_status FROM municipal_bills WHERE reference_number = %s",
             (ref,),
         ).fetchone()
         if not existing:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-        req_perm = "utilities.manage" if existing[1] == "utility" else "citations.manage"
+        req_perm = "utilities.manage" if existing[1] == "utility" else ("citations.manage" if existing[1] == "citation" else "settings.manage")
         if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
             return {"ok": False, "error": f"Insufficient permissions to update {existing[1]} bill {ref}"}, None
+        cur_status = ((existing[2] if len(existing) > 2 else None) or "").strip().lower()
+        if cur_status in ("paid", "certified_to_tax", "rolled_over") and args.get("amount_due") is not None:
+            return {"ok": False, "error": f"Cannot modify amount_due on a {cur_status} bill"}, None
         sets = [sql.SQL("updated_at = now()")]
         params = []
         if args.get("amount_due") is not None:
@@ -277,9 +284,9 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             params.append(f"{due_val:.2f}")
         if args.get("dispute_status") is not None:
             dstat = str(args["dispute_status"]).strip().lower()
-            valid_disputes = ("", "none", "contested", "upheld", "waived")
+            valid_disputes = ("", "none", "contested", "upheld", "dismissed", "waived")
             if dstat not in valid_disputes:
-                return {"ok": False, "error": f"Invalid dispute_status '{dstat}'. Must be one of: none, contested, upheld, waived"}, None
+                return {"ok": False, "error": f"Invalid dispute_status '{dstat}'. Must be one of: none, contested, upheld, dismissed, waived"}, None
             sets.append(sql.SQL("dispute_status = %s"))
             params.append("" if dstat == "none" else dstat)
         if args.get("notes") is not None:
