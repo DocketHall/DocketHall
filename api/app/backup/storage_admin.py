@@ -354,6 +354,8 @@ def delete_storage_object(
     record_audit(
         user["username"],
         "backup.storage_delete",
+        "storage_object",
+        clean_key,
         f"Deleted storage object {clean_key}" + (" (forced)" if ref_labels else ""),
     )
     return {"deleted": True, "key": clean_key, "was_referenced": bool(ref_labels)}
@@ -401,6 +403,8 @@ def purge_orphaned_storage(
     record_audit(
         user["username"],
         "backup.storage_purge",
+        "storage_object",
+        "orphans",
         f"Purged {deleted_count} orphaned storage object(s) ({freed_bytes} bytes, grace={body.grace_hours}h)",
     )
     return {

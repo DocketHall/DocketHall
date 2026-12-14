@@ -164,7 +164,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
             "updated_at = now()",
             (_PROVIDER_KEY, body.enabled, secret, tid, cfg_json, admin["username"]),
         )
-    record_audit(admin["username"], "integrations.o365_update", f"Updated M365 SSO (enabled={body.enabled})")
+    record_audit(admin["username"], "integrations.o365_update", "integration", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
     return get_o365_config(request, admin)
 
 
@@ -173,7 +173,7 @@ def delete_o365_config(admin: dict = Depends(require_admin)):
     require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = %s", (_PROVIDER_KEY,))
-    record_audit(admin["username"], "integrations.o365_delete", "Removed Microsoft 365 SSO configuration")
+    record_audit(admin["username"], "integrations.o365_delete", "integration", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
     return {"deleted": True}
 
 

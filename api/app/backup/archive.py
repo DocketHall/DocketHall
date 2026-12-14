@@ -360,10 +360,10 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                     rows = [{**r, "secret": ""} if "secret" in r else r for r in rows]
                 elif tname == "public_subscriptions":
                     rows = [{**r, "token": ""} if "token" in r else r for r in rows]
-                tbl_json = json.dumps(rows, indent=2)
-                tbl_path = f"data/{tname}.json"
-                zf.writestr(tbl_path, tbl_json)
-                table_checksums[tbl_path] = hashlib.sha256(tbl_json.encode("utf-8")).hexdigest()
+                arc_table = f"data/{tname}.json"
+                payload_bytes = json.dumps(rows, indent=2).encode("utf-8")
+                zf.writestr(arc_table, payload_bytes)
+                table_checksums[arc_table] = hashlib.sha256(payload_bytes).hexdigest()
 
             # 2. Human-readable agendas & attachments index
             items_by_agenda: dict[int, list[dict]] = {}
@@ -538,8 +538,8 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "exported_by": exported_by,
                 "includes_users": include_users,
                 "row_counts": {k: len(v) for k, v in table_data.items()},
-                "file_checksums": file_checksums,
                 "table_checksums": table_checksums,
+                "file_checksums": file_checksums,
                 "warnings": warnings,
             }
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
@@ -676,15 +676,9 @@ async def import_archive(
                         raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
                     file_keys_to_restore.append((arc_path, key))
 
-            table_checksums = manifest.get("table_checksums") or {}
-            for tbl_path, expected_sha in table_checksums.items():
-                if tbl_path not in names:
-                    raise HTTPException(status_code=400, detail=f"Archive missing table: {tbl_path}")
-                remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
-                actual_sha, member_bytes = _sha256_zip_member(zf, tbl_path, max_bytes=min(MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget))
-                if actual_sha != expected_sha:
-                    raise HTTPException(status_code=400, detail=f"Checksum mismatch for {tbl_path}")
-
+            raw_table_checksums = manifest.get("table_checksums")
+            if not isinstance(raw_table_checksums, dict) or not raw_table_checksums:
+                raise HTTPException(status_code=400, detail="Archive manifest is missing table_checksums")
             table_rows: dict[str, list[dict]] = {}
             has_users = ("data/users.json" in names) and (user["role"] == "admin")
             core_names = {t for t, _, _, _ in _CORE_TABLES}
@@ -697,9 +691,14 @@ async def import_archive(
                     if tname in core_names:
                         raise HTTPException(status_code=400, detail=f"Archive missing {path}")
                     continue
+                expected_tbl_sha = raw_table_checksums.get(path)
+                if not isinstance(expected_tbl_sha, str) or not expected_tbl_sha:
+                    raise HTTPException(status_code=400, detail=f"Archive manifest missing checksum for {path}")
                 remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
                 tbl_bytes = _read_zip_member_bounded(zf, path, min(MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget))
                 actual_decompressed += len(tbl_bytes)
+                if hashlib.sha256(tbl_bytes).hexdigest() != expected_tbl_sha:
+                    raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
                 table_rows[tname] = json.loads(tbl_bytes.decode("utf-8"))
 
             # Restore Postgres tables and upload binary files inside the same DB transaction
@@ -784,6 +783,13 @@ async def import_archive(
                         storage_client.put_object(bucket, key, mf, length=info.file_size, content_type=ctype)
                     restored_files += 1
 
+        record_audit(
+            user["username"],
+            "backup.imported",
+            "backup",
+            "archive",
+            f"Restored backup archive ({len(table_rows)} tables, {restored_files} files, includes_users={has_users})",
+        )
         return {
             "status": "restored",
             "restored_by": user["username"],
