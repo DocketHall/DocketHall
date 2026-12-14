@@ -816,6 +816,7 @@ async def upload_section_image(
     _: dict = Depends(require_permission("codification.manage")),
 ):
     """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
+    require_not_demo_mode("Uploading code section images")
     with pool.connection() as conn:
         exists = conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone()
         if not exists:

@@ -155,6 +155,9 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "add_agenda_item_attachment":
+        from ..auth import is_demo_mode
+        if is_demo_mode():
+            return {"ok": False, "error": "Adding agenda item attachments is disabled in demo mode"}, None
         from .. import agendas as _agendas
 
         ag_id = int(args["agenda_id"])
@@ -467,6 +470,9 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "update_urgent_alert":
+        from ..auth import is_demo_mode
+        if is_demo_mode():
+            return {"ok": False, "error": "Updating urgent alerts is disabled in demo mode"}, None
         enabled = bool(args.get("enabled", False))
         msg = str(args.get("message") or "").strip()
         conn.execute(

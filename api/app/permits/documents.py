@@ -85,6 +85,7 @@ async def upload_permit_document(
     revision_round: int = Form(1),
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    require_not_demo_mode("Uploading permit documents")
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
@@ -292,6 +293,7 @@ async def upload_historical_survey(
     notes: str = Form("", max_length=2000),
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Uploading parcel surveys")
     stype = survey_type.strip().lower()
     if stype not in _VALID_SURVEY_TYPES:
         stype = "other"

@@ -509,6 +509,9 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "update_branding":
+        from ..auth import is_demo_mode
+        if is_demo_mode():
+            return {"ok": False, "error": "Updating city branding is disabled in demo mode"}, None
         updates: list[sql.Composable] = []
         params = []
         for col in ("city_title", "meeting_time", "meeting_location", "footer_text"):
