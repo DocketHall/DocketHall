@@ -543,6 +543,12 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "warnings": warnings,
             }
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+            cred_notice = (
+                "\nSECURITY WARNING: This archive includes user password hashes (data/users.json).\n"
+                "Store it encrypted at rest and never share it over unencrypted channels.\n"
+                if include_users
+                else ""
+            )
             zf.writestr(
                 "README.txt",
                 "DocketHall Full Archive\n"
@@ -551,8 +557,9 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "                 council submissions (CSV), preferences, and templates.\n"
                 "- data/          Machine-reconstructible JSON table exports.\n"
                 "- files/         Uploaded document attachments and logo from object storage.\n"
-                "- manifest.json  Archive metadata and SHA-256 file checksums.\n\n"
-                "To restore onto a fresh DocketHall instance:\n"
+                "- manifest.json  Archive metadata and SHA-256 file checksums.\n"
+                + cred_notice
+                + "\nTo restore onto a fresh DocketHall instance:\n"
                 "Sign in as admin -> Manage Users -> Backup & Restore -> upload this .zip.\n",
             )
     except Exception:
@@ -563,10 +570,13 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
 
 
 @router.get("/export")
-def export_archive(user: dict = Depends(require_infra_admin)):
+def export_archive(
+    include_users: bool = True,
+    user: dict = Depends(require_infra_admin),
+):
     """Export all DocketHall data in a human-readable and machine-reconstructible .zip archive."""
     require_not_demo_mode("Backup export")
-    tmp_path = _build_backup_zip(include_users=True, exported_by=user["username"])
+    tmp_path = _build_backup_zip(include_users=include_users, exported_by=user["username"])
 
     with pool.connection() as conn:
         conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")

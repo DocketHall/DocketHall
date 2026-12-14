@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 
@@ -237,6 +237,7 @@ def list_pages(_: dict = Depends(require_permission("pages.manage"))):
 
 @router.post("", status_code=201)
 def create_page(body: PageIn, user: dict = Depends(require_permission("pages.manage"))):
+    require_not_demo_mode("Creating city pages")
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Page title is required")
@@ -262,6 +263,7 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
 
 @router.patch("/{page_id}")
 def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_permission("pages.manage"))):
+    require_not_demo_mode("Updating city pages")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_pages SET "
@@ -293,6 +295,7 @@ def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_perm
 
 @router.delete("/{page_id}")
 def delete_page(page_id: int, user: dict = Depends(require_permission("pages.manage"))):
+    require_not_demo_mode("Deleting city pages")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title", (page_id,)).fetchone()
         if not row:
@@ -406,6 +409,7 @@ def _validate_quick_link_url(raw: str) -> str:
 
 @router.post("/quick-links", status_code=201)
 def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission("pages.manage"))):
+    require_not_demo_mode("Creating quick links")
     label = body.label.strip()
     if not label:
         raise HTTPException(status_code=400, detail="Label and URL are required")
@@ -423,6 +427,7 @@ def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission
 
 @router.patch("/quick-links/{link_id}")
 def update_quick_link(link_id: int, body: QuickLinkPatch, _: dict = Depends(require_permission("pages.manage"))):
+    require_not_demo_mode("Updating quick links")
     clean_url = _validate_quick_link_url(body.url) if body.url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
@@ -450,6 +455,7 @@ def update_quick_link(link_id: int, body: QuickLinkPatch, _: dict = Depends(requ
 
 @router.delete("/quick-links/{link_id}")
 def delete_quick_link(link_id: int, _: dict = Depends(require_permission("pages.manage"))):
+    require_not_demo_mode("Deleting quick links")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_quick_links WHERE id = %s RETURNING id", (link_id,)).fetchone()
         if not row:

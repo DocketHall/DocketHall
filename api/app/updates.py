@@ -157,7 +157,10 @@ def trigger_system_upgrade(user: dict = Depends(require_infra_admin)):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(req_payload, f)
-        with open(os.path.join(UPGRADE_DIR, "status.json"), "w", encoding="utf-8") as f:
+        status_path = os.path.join(UPGRADE_DIR, "status.json")
+        s_flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+        s_fd = os.open(status_path, s_flags, 0o644)
+        with os.fdopen(s_fd, "w", encoding="utf-8") as f:
             json.dump(status_payload, f)
     except Exception:
         if os.path.exists(req_path):

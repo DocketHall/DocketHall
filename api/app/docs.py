@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import current_user, has_permission, require_permission
+from .auth import current_user, has_permission, require_not_demo_mode, require_permission
 from .db import pool
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
@@ -328,6 +328,7 @@ def delete_doc(
     doc_id: int,
     user: dict = Depends(require_permission("settings.manage")),
 ):
+    require_not_demo_mode("Deleting help documentation")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM core_help_docs WHERE id = %s RETURNING title", (doc_id,)).fetchone()
     if not row:

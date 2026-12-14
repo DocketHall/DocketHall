@@ -21,8 +21,7 @@ from psycopg import sql
 
 from ..auth import has_permission, is_demo_mode
 from ..rate_limit import SlidingWindowLimiter, get_client_ip
-from ..registry import is_module_enabled
-from ..registry import is_feature_enabled
+from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
 
 
 from .providers import _load_external_search_urls, _slugify
@@ -50,6 +49,24 @@ _SECONDARY_TOOL_ACCESS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
+_PUBLIC_TOOL_CARDS: dict[str, str] = {
+    "search_city_code": "codification",
+    "get_city_code_section": "codification",
+    "search_directory": "directory",
+    "list_faqs": "directory",
+    "list_calendar_events": "calendar",
+    "list_facilities": "calendar",
+    "list_forms": "forms",
+    "list_agendas": "agendas",
+    "search_agendas": "agendas",
+    "get_agenda_details": "agendas",
+    "list_notices": "notices",
+    "list_blog_posts": "blog",
+    "list_pages": "pages",
+    "search_records": "records",
+}
+
+
 def _check_tool_access(name: str, user: dict) -> str | None:
     """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
     policy = _TOOL_ACCESS.get(name)
@@ -63,6 +80,9 @@ def _check_tool_access(name: str, user: dict) -> str | None:
     if user.get("role") == "public":
         if name not in _PUBLIC_TOOL_NAMES:
             return "This tool is not available on the public portal."
+        card_id = _PUBLIC_TOOL_CARDS.get(name)
+        if card_id and not is_public_card_enabled(card_id):
+            return f"The '{card_id}' section is currently hidden on the public portal."
         return None
     if "__admin__" in perms:
         if user.get("role") != "admin":

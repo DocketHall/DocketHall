@@ -64,6 +64,7 @@ services:
       TENANT_BASE_DOMAIN: "${TENANT_BASE_DOMAIN:-}"
       ALLOW_TENANT_HEADER: "${ALLOW_TENANT_HEADER:-false}"
       # Prefer *_FILE (Docker secrets under /run/secrets/...) in production over plaintext env vars
+      ADMIN_INITIAL_PASSWORD_FILE: /run/secrets/admin_initial_password
       PLATFORM_ADMIN_TOKEN: "${PLATFORM_ADMIN_TOKEN:-}"
       PLATFORM_ADMIN_TOKEN_FILE: "${PLATFORM_ADMIN_TOKEN_FILE:-}"
       SESSION_SECRET: "${SESSION_SECRET:-}"
@@ -92,10 +93,15 @@ services:
       S3_ENDPOINT: seaweedfs:8333
       S3_SECURE: "false"
       S3_BUCKET: records
+      S3_ACCESS_KEY_FILE: /run/secrets/s3_access_key
+      S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key
       CIVICDESK_UPGRADE_DIR: /upgrade
       CIVICDESK_GITHUB_REPO: "${CIVICDESK_GITHUB_REPO:-DocketHall/DocketHall}"
     secrets:
       - postgres_password
+      - admin_initial_password
+      - s3_access_key
+      - s3_secret_key
     volumes:
       - records_data:/data/records
       - ${CIVICDESK_UPGRADE_SOURCE:-upgrade_data}:/upgrade
@@ -157,8 +163,10 @@ services:
   # ----------------------------------------------------------------- seaweedfs
   seaweedfs:
     image: chrislusf/seaweedfs:3.79
-    # Both S3 (:8333) and Filer (:8888) stay internal to the civicdesk overlay network.
-    command: "server -dir=/data -s3 -s3.port=8333 -filer -filer.port=8888 -master.volumeSizeLimitMB=1024"
+    # S3 (:8333) requires IAM auth via Swarm secret; Filer (:8888) is loopback-only.
+    command: "server -dir=/data -s3 -s3.port=8333 -s3.config=/run/secrets/seaweedfs_s3_config -filer -filer.port=8888 -filer.bindIp=127.0.0.1 -master.volumeSizeLimitMB=1024"
+    secrets:
+      - seaweedfs_s3_config
     volumes:
       - seaweedfs_data:/data
     cap_drop: [ALL]
@@ -178,6 +186,8 @@ networks:
   civicdesk:
     driver: overlay
     attachable: false
+    driver_opts:
+      encrypted: "true"
 
 volumes:
   records_data:
@@ -195,3 +205,15 @@ secrets:
   postgres_password:
     external: true
     name: ${CIVICDESK_SECRET_PREFIX:-}postgres_password
+  admin_initial_password:
+    external: true
+    name: ${CIVICDESK_SECRET_PREFIX:-}admin_initial_password
+  s3_access_key:
+    external: true
+    name: ${CIVICDESK_SECRET_PREFIX:-}s3_access_key
+  s3_secret_key:
+    external: true
+    name: ${CIVICDESK_SECRET_PREFIX:-}s3_secret_key
+  seaweedfs_s3_config:
+    external: true
+    name: ${CIVICDESK_SECRET_PREFIX:-}seaweedfs_s3_config

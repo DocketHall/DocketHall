@@ -17,12 +17,16 @@
 from __future__ import annotations
 
 from datetime import date
+import hashlib
+import hmac
 import json
 import logging
 import queue
 import re
+import secrets
 import sys
 import threading
+import time
 from typing import Annotated, Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -36,10 +40,11 @@ from ..ai_tools_ext import (
     describe_ext_action,
 )
 from ..audit import record_audit
-from ..auth import current_user, is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import _platform_signing_key, current_user, is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
 from ..external_search import normalize_external_urls
 from ..registry import is_feature_enabled, is_module_enabled
+from ..tenancy import get_current_tenant_slug
 from .declarations import *  # noqa: F401,F403
 from .providers import _stream_gemini_or_meta
 from .tool_helpers import *  # noqa: F401,F403
@@ -47,6 +52,52 @@ from .executor import _execute_tool
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
+
+_AI_CONFIRM_TTL_SEC = 900
+
+
+def _ai_confirm_payload(tool: str, args: dict[str, Any], user: dict, exp: int, jti: str) -> str:
+    slug = (get_current_tenant_slug() or "default").strip().lower()
+    uid = str(user.get("id", ""))
+    uname = str(user.get("username", ""))
+    canonical_args = json.dumps(args or {}, sort_keys=True, separators=(",", ":"))
+    return f"aic.{slug}.{uid}.{uname}.{exp}.{jti}.{tool}.{canonical_args}"
+
+
+def _sign_pending_action(tool: str, args: dict[str, Any], user: dict) -> str:
+    exp = int(time.time()) + _AI_CONFIRM_TTL_SEC
+    jti = secrets.token_urlsafe(16)
+    payload = _ai_confirm_payload(tool, args, user, exp, jti)
+    sig = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{exp}.{jti}.{sig}"
+
+
+def _parse_and_verify_pending_action(
+    tool: str, args: dict[str, Any], token: str, user: dict
+) -> tuple[int, str] | None:
+    if not token:
+        return None
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    exp_str, jti, sig = parts
+    if not jti or len(jti) > 64 or not sig:
+        return None
+    try:
+        exp = int(exp_str)
+    except ValueError:
+        return None
+    if exp < int(time.time()):
+        return None
+    payload = _ai_confirm_payload(tool, args, user, exp, jti)
+    expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    return (exp, jti)
+
+
+def _verify_pending_action(tool: str, args: dict[str, Any], token: str, user: dict) -> bool:
+    return _parse_and_verify_pending_action(tool, args, token, user) is not None
 
 
 def _pkg_fn(name: str, fallback):
@@ -529,11 +580,21 @@ def _run_ai_command(
                         }
                     else:
                         summary = _describe_proposed_action(fname, fargs)
-                        pending_actions.append({"tool": fname, "args": fargs, "summary": summary})
+                        pending_actions.append({
+                            "tool": fname,
+                            "args": fargs,
+                            "summary": summary,
+                            "confirm_token": _sign_pending_action(fname, fargs, user),
+                        })
                         result_obj = {"ok": True, "status": "pending_confirmation", "proposed": summary}
                 else:
                     summary = _describe_proposed_action(fname, fargs)
-                    pending_actions.append({"tool": fname, "args": fargs, "summary": summary})
+                    pending_actions.append({
+                        "tool": fname,
+                        "args": fargs,
+                        "summary": summary,
+                        "confirm_token": _sign_pending_action(fname, fargs, user),
+                    })
                     result_obj = {"ok": True, "status": "pending_confirmation", "proposed": summary}
             fn_resp_obj = {
                 "name": fname,
@@ -615,6 +676,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
 class AiPendingActionIn(BaseModel):
     tool: str = Field(..., max_length=100)
     args: dict[str, Any] = Field(default_factory=dict, max_length=50)
+    confirm_token: str = Field(..., min_length=16, max_length=256)
 
     @field_validator("args")
     @classmethod
@@ -627,7 +689,55 @@ class AiConfirmIn(BaseModel):
     pending_actions: list[AiPendingActionIn] = Field(..., min_length=1, max_length=50)
 
 
+def _ensure_ai_consumed_tokens_table(conn) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ai_consumed_confirm_tokens (
+            jti TEXT PRIMARY KEY,
+            expires_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ai_consumed_confirm_tokens_exp_idx
+            ON ai_consumed_confirm_tokens (expires_at);
+        """
+    )
+
+
+def _consume_pending_action_tokens(verified: list[tuple[int, str]]) -> None:
+    with pool.connection() as conn, conn.transaction():
+        _ensure_ai_consumed_tokens_table(conn)
+        conn.execute("DELETE FROM ai_consumed_confirm_tokens WHERE expires_at < now()")
+        for exp, jti in verified:
+            inserted = conn.execute(
+                "INSERT INTO ai_consumed_confirm_tokens (jti, expires_at) "
+                "VALUES (%s, to_timestamp(%s)) ON CONFLICT (jti) DO NOTHING RETURNING jti",
+                (jti, exp),
+            ).fetchone()
+            if not inserted:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Confirmation token has already been used. Please re-run the AI command to confirm again.",
+                )
+
+
 def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
+    verified: list[tuple[int, str]] = []
+    seen_jtis: set[str] = set()
+    for item in pending:
+        parsed = _parse_and_verify_pending_action(item.tool, item.args, item.confirm_token, user)
+        if parsed is None:
+            raise HTTPException(
+                status_code=403,
+                detail="Invalid or expired confirmation token. Please re-run the AI command to review and confirm the action.",
+            )
+        _, jti = parsed
+        if jti in seen_jtis:
+            raise HTTPException(
+                status_code=409,
+                detail="Duplicate confirmation token in request. Please re-run the AI command to confirm again.",
+            )
+        seen_jtis.add(jti)
+        verified.append(parsed)
+    _consume_pending_action_tokens(verified)
     actions: list[dict] = []
     errors: list[str] = []
     for item in pending:
@@ -783,6 +893,7 @@ def ensure_ai_assistant_schema() -> None:
     with pool.connection() as conn:
         _ensure_permit_ai_reviews_table(conn)
         _ensure_ai_daily_usage_table(conn)
+        _ensure_ai_consumed_tokens_table(conn)
 
 
 class PermitEvaluateIn(BaseModel):

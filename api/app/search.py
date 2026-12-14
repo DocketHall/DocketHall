@@ -352,7 +352,10 @@ def public_transparency_snapshot():
         if "records" in enabled:
             try:
                 with conn.transaction():
-                    rc = conn.execute("SELECT COUNT(*) FROM repository_documents WHERE is_public = TRUE").fetchone()[0]
+                    rc = conn.execute(
+                        "SELECT COUNT(*) FROM repository_documents "
+                        "WHERE is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < CURRENT_DATE::text)"
+                    ).fetchone()[0]
                     metrics.append({"label": "Published Public Records", "value": int(rc), "tab": "records"})
             except Exception:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)

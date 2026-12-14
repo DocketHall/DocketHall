@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
+from ..auth import require_not_demo_mode
 from ..db import pool
 from ..integrations import send_notification_email
 from ..registry import require_public_card_enabled
@@ -331,6 +332,7 @@ def update_staff_speaker(
 
 @router.delete("/{agenda_id}/speakers/{speaker_id}")
 def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting agenda speakers")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM agenda_speakers WHERE id = %s AND agenda_id = %s RETURNING id",

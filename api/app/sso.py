@@ -444,11 +444,18 @@ def o365_login_callback(
         if not row:
             if verified_email_claim and claim_verified and (not is_multi_tenant_cfg or bool(allowed_raw)):
                 row = conn.execute(
-                    "SELECT id, username, is_active FROM users WHERE LOWER(email) = %s AND email_verified = TRUE ORDER BY id ASC LIMIT 1",
+                    "SELECT id, username, is_active FROM users "
+                    "WHERE LOWER(email) = %s AND email_verified = TRUE "
+                    "AND (sso_subject = '' OR sso_subject IS NULL) "
+                    "ORDER BY id ASC LIMIT 1",
                     (verified_email_claim,),
                 ).fetchone()
                 if row:
-                    conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s", (sso_key, row[0]))
+                    conn.execute(
+                        "UPDATE users SET sso_subject = %s "
+                        "WHERE id = %s AND (sso_subject = '' OR sso_subject IS NULL)",
+                        (sso_key, row[0]),
+                    )
 
         if not row:
             if not cfg["auto_provision"]:

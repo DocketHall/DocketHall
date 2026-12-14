@@ -41,6 +41,24 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 DOMAIN="${DOMAIN:-}"
+if [ -n "$DOMAIN" ] && ! [[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+  echo "ERROR: Invalid DOMAIN '${DOMAIN}'. Must be a valid hostname." >&2
+  exit 1
+fi
+
+write_env_file() {
+  local target="$1"
+  shift
+  (
+    umask 077
+    install -m 600 /dev/null "$target"
+    while [ "$#" -ge 2 ]; do
+      printf '%s=%q\n' "$1" "$2"
+      shift 2
+    done > "$target"
+  )
+}
+
 INSTALL_DIR="${INSTALL_DIR:-/opt/civicdesk}"
 REPO_URL="${REPO_URL:-https://github.com/DocketHall/DocketHall.git}"
 export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}"
@@ -106,8 +124,45 @@ if command -v ufw >/dev/null 2>&1; then
   ufw allow 22/tcp >/dev/null 2>&1 || true
   ufw allow 80/tcp >/dev/null 2>&1 || true
   ufw allow 443/tcp >/dev/null 2>&1 || true
+  ufw deny "${CIVICDESK_PORT}/tcp" >/dev/null 2>&1 || true
   ufw --force enable >/dev/null 2>&1 || true
 fi
+
+# Block external access to the internal Nginx port (${CIVICDESK_PORT}) even if
+# Docker Swarm bypasses UFW via DOCKER-USER / iptables rules.
+cat >/usr/local/sbin/dockethall-firewall.sh <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+PORT="${CIVICDESK_PORT}"
+for ipt in iptables ip6tables; do
+  command -v "\$ipt" >/dev/null 2>&1 || continue
+  if "\$ipt" -L DOCKER-USER -n >/dev/null 2>&1; then
+    "\$ipt" -C DOCKER-USER ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
+      "\$ipt" -I DOCKER-USER 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
+  fi
+  "\$ipt" -C INPUT ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
+    "\$ipt" -I INPUT 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
+done
+EOF
+chmod 700 /usr/local/sbin/dockethall-firewall.sh
+/usr/local/sbin/dockethall-firewall.sh || true
+
+cat >/etc/systemd/system/dockethall-firewall.service <<'UNIT'
+[Unit]
+Description=DocketHall firewall rules for internal Swarm port
+After=docker.service ufw.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/dockethall-firewall.sh
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable dockethall-firewall.service >/dev/null 2>&1 || true
 
 echo "==> Syncing CivicDesk repository to ${INSTALL_DIR}"
 if [ -d "${INSTALL_DIR}/.git" ]; then
@@ -130,6 +185,7 @@ EOF
   systemctl reload caddy
 else
   export COOKIE_SECURE="${COOKIE_SECURE:-false}"
+  echo "WARNING: DOMAIN is not set — Caddy will serve plain HTTP on :80 with COOKIE_SECURE=false. Set DOMAIN for automatic HTTPS." >&2
   echo "==> Configuring Caddy HTTP reverse proxy on :80"
   cat >/etc/caddy/Caddyfile <<EOF
 :80 {
@@ -148,23 +204,28 @@ chmod 755 "$UPGRADE_DIR"
 touch "${UPGRADE_DIR}/.host-watcher-enabled"
 export CIVICDESK_UPGRADE_SOURCE="$UPGRADE_DIR"
 
-mkdir -p /etc/civicdesk /var/log/civicdesk
-chmod 700 /var/log/civicdesk
-cat >/etc/civicdesk/upgrade.env <<EOF
-DOMAIN=${DOMAIN:-}
-STORAGE_BACKEND=${STORAGE_BACKEND:-local}
-S3_REPLICAS=${S3_REPLICAS:-0}
-SEED_CITY_PROFILE=${SEED_CITY_PROFILE:-}
-MULTI_TENANT=${MULTI_TENANT:-false}
-TENANT_BASE_DOMAIN=${TENANT_BASE_DOMAIN:-}
-CIVICDESK_PULL_ONLY=${CIVICDESK_PULL_ONLY:-true}
-CIVICDESK_REGISTRY=${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}
-CIVICDESK_TAG=${CIVICDESK_TAG:-latest}
-CIVICDESK_UPGRADE_SOURCE=${UPGRADE_DIR}
-COOKIE_SECURE=${COOKIE_SECURE:-false}
-APP_BASE_URL=${APP_BASE_URL:-}
-EOF
-chmod 600 /etc/civicdesk/upgrade.env
+mkdir -p /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
+chmod 700 /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
+if [ -f "${INSTALL_DIR}/scripts/release-signing-key.asc" ]; then
+  GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import "${INSTALL_DIR}/scripts/release-signing-key.asc" >/dev/null 2>&1 || true
+elif [ -n "${CIVICDESK_RELEASE_GPG_KEY_URL:-}" ]; then
+  curl -fsSL "$CIVICDESK_RELEASE_GPG_KEY_URL" | GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import >/dev/null 2>&1 || true
+fi
+
+write_env_file /etc/civicdesk/upgrade.env \
+  DOMAIN "${DOMAIN:-}" \
+  STORAGE_BACKEND "${STORAGE_BACKEND:-local}" \
+  S3_REPLICAS "${S3_REPLICAS:-0}" \
+  SEED_CITY_PROFILE "${SEED_CITY_PROFILE:-}" \
+  MULTI_TENANT "${MULTI_TENANT:-false}" \
+  TENANT_BASE_DOMAIN "${TENANT_BASE_DOMAIN:-}" \
+  CIVICDESK_PULL_ONLY "${CIVICDESK_PULL_ONLY:-true}" \
+  CIVICDESK_REGISTRY "${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}" \
+  CIVICDESK_TAG "${CIVICDESK_TAG:-latest}" \
+  CIVICDESK_UPGRADE_SOURCE "${UPGRADE_DIR}" \
+  CIVICDESK_VERIFY_GIT_SIG "${CIVICDESK_VERIFY_GIT_SIG:-true}" \
+  COOKIE_SECURE "${COOKIE_SECURE:-false}" \
+  APP_BASE_URL "${APP_BASE_URL:-}"
 
 echo "==> Deploying CivicDesk stack"
 cd "$INSTALL_DIR"
@@ -250,13 +311,11 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now dockethall-maintenance.timer
 
-cat >/etc/civicdesk/backup.env <<EOF
-STACK_NAME=${STACK_NAME:-civicdesk}
-RESTIC_REPOSITORY=${RESTIC_REPOSITORY:-}
-RESTIC_PASSWORD=${RESTIC_PASSWORD:-}
-BACKUP_RCLONE_REMOTE=${BACKUP_RCLONE_REMOTE:-}
-EOF
-chmod 600 /etc/civicdesk/backup.env
+write_env_file /etc/civicdesk/backup.env \
+  STACK_NAME "${STACK_NAME:-civicdesk}" \
+  RESTIC_REPOSITORY "${RESTIC_REPOSITORY:-}" \
+  RESTIC_PASSWORD "${RESTIC_PASSWORD:-}" \
+  BACKUP_RCLONE_REMOTE "${BACKUP_RCLONE_REMOTE:-}"
 
 cat >/etc/cron.d/civicdesk <<EOF
 SHELL=/bin/bash

@@ -28,12 +28,13 @@ from psycopg.types.json import Jsonb
 
 from ..agendas import _bucket, _storage, _remove_storage_objects
 from ..audit import record_audit
-from ..auth import require_permission
+from ..auth import require_not_demo_mode, require_permission
 from ..blog_utils import (
     COMMENT_STATUSES,
     detect_safe_image_type,
     normalize_tags,
     post_included_in_rss,
+    strip_image_metadata,
 )
 from ..db import pool
 from ..integrations import send_notification_email
@@ -148,6 +149,7 @@ def update_category(
 @router.delete("/categories/{category_id}")
 def delete_category(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Delete a blog category, its posts/comments, and clean up stored images."""
+    require_not_demo_mode("Deleting blog categories")
     with pool.connection() as conn:
         cat_row = conn.execute(
             "SELECT id, name, image_key FROM blog_categories WHERE id = %s",
@@ -174,6 +176,7 @@ async def _upload_validated_image(file: UploadFile, prefix: str) -> tuple[str, s
     if not detected:
         raise HTTPException(status_code=400, detail="Only PNG, JPEG, GIF, or WEBP images are supported")
     ext, ctype = detected
+    raw = strip_image_metadata(raw, ext)
     orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"image.{ext}")) or f"image.{ext}"
     obj_key = tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}-{orig}")
     _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
@@ -213,6 +216,7 @@ async def upload_category_image(
 @router.delete("/categories/{category_id}/image")
 def delete_category_image(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Remove the header image from a blog category."""
+    require_not_demo_mode("Deleting blog category images")
     with pool.connection() as conn:
         existing = conn.execute(
             "SELECT image_key FROM blog_categories WHERE id = %s",
@@ -450,6 +454,7 @@ def update_post(
 @router.delete("/posts/{post_id}")
 def delete_post(post_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Delete a blog post and remove its uploaded cover image."""
+    require_not_demo_mode("Deleting blog posts")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM blog_posts WHERE id = %s RETURNING id, title, image_key",
@@ -498,6 +503,7 @@ async def upload_post_image(
 @router.delete("/posts/{post_id}/image")
 def delete_post_image(post_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Remove the featured cover image from a blog post."""
+    require_not_demo_mode("Deleting blog post images")
     with pool.connection() as conn:
         existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
         if not existing:
@@ -605,6 +611,7 @@ def moderate_comment(
 @router.delete("/comments/{comment_id}")
 def delete_comment(comment_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Permanently delete a blog comment."""
+    require_not_demo_mode("Deleting blog comments")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM blog_comments WHERE id = %s RETURNING id, author_name",

@@ -25,14 +25,15 @@ from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
-from .blog_utils import validate_optional_email
+from .blog_utils import strip_image_metadata, validate_optional_email
 
 from .agendas import _bucket, _storage
 from .audit import record_audit
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 from .integrations import send_notification_email
+from .storage import validate_document_upload
 from .tenancy import tenant_object_key
 
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
@@ -383,6 +384,7 @@ def delete_notice(
     notice_id: int,
     user: dict = Depends(require_permission("notices.manage")),
 ):
+    require_not_demo_mode("Deleting notices")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM city_notices WHERE id = %s RETURNING id, title, attachment_key",
@@ -421,23 +423,11 @@ async def upload_notice_attachment(
             raise HTTPException(status_code=404, detail="Notice not found")
         old_key = cur[0]
     orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
+    ctype = validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)
     ext = os.path.splitext(orig)[1].lower()
-    if ext not in _ALLOWED_NOTICE_EXTS:
-        raise HTTPException(status_code=400, detail="Unsupported attachment file type")
-    if ext == ".pdf" and not raw.startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF")
-    if ext == ".png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise HTTPException(status_code=400, detail="File is not a valid PNG")
-    if ext in (".jpg", ".jpeg") and not raw.startswith(b"\xff\xd8\xff"):
-        raise HTTPException(status_code=400, detail="File is not a valid JPEG")
-    if ext == ".webp" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
-        raise HTTPException(status_code=400, detail="File is not a valid WebP image")
-    if ext in (".docx", ".xlsx") and not raw.startswith(b"PK\x03\x04"):
-        raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
-    if ext in (".txt", ".csv") and b"\x00" in raw[:4096]:
-        raise HTTPException(status_code=400, detail="File is not valid text")
+    if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+        raw = strip_image_metadata(raw, ext)
     obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
-    ctype = file.content_type or "application/octet-stream"
     _storage().put_object(_bucket(), obj_key, __import__("io").BytesIO(raw), length=len(raw), content_type=ctype)
     public_url = f"/api/notices/public/{notice_id}/attachment"
     with pool.connection() as conn:
