@@ -29,6 +29,7 @@ from ..audit import record_audit
 from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode
 from ..blog_utils import strip_image_metadata
 from ..db import pool
+from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
@@ -315,15 +316,14 @@ async def upload_preferences_logo(
             raise HTTPException(status_code=400, detail="Unsupported image format; use PNG or JPEG")
 
         new_key = tenant_object_key(f"preferences/city_logo_{uuid.uuid4().hex[:12]}.{ext}")
-        _storage().put_object(
+        with staged_object(
+            _storage(),
             _bucket(),
             new_key,
             io.BytesIO(out_bytes),
             length=len(out_bytes),
             content_type=content_type,
-        )
-
-        try:
+        ):
             with pool.connection() as conn, conn.transaction():
                 old_row = conn.execute(
                     "SELECT city_logo_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
@@ -344,9 +344,6 @@ async def upload_preferences_logo(
                         conn=conn,
                     )
                 prefs = _load_preferences(conn)
-        except Exception:
-            _remove_storage_objects([new_key])
-            raise
 
         if old_key and old_key != new_key:
             _remove_storage_objects([old_key])
@@ -454,15 +451,14 @@ async def upload_preferences_hero(
             raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
 
         new_key = tenant_object_key(f"preferences/hero_banner_{uuid.uuid4().hex[:12]}.{ext}")
-        _storage().put_object(
+        with staged_object(
+            _storage(),
             _bucket(),
             new_key,
             io.BytesIO(out_bytes),
             length=len(out_bytes),
             content_type=content_type,
-        )
-
-        try:
+        ):
             with pool.connection() as conn, conn.transaction():
                 old_row = conn.execute(
                     "SELECT hero_image_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
@@ -483,9 +479,6 @@ async def upload_preferences_hero(
                         conn=conn,
                     )
                 prefs = _load_preferences(conn)
-        except Exception:
-            _remove_storage_objects([new_key])
-            raise
 
         if old_key and old_key != new_key:
             _remove_storage_objects([old_key])

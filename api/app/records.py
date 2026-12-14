@@ -40,6 +40,7 @@ from .storage import (
     get_object_or_404,
     read_object_limited,
     safe_inline_media_type,
+    staged_object,
     validate_document_upload,
 )
 from .tenancy import tenant_object_key
@@ -482,8 +483,7 @@ async def upload_foia_fulfillment_file(
     ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
     obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
-    try:
+    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         with pool.connection() as conn, conn.transaction():
             locked = conn.execute(
                 "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s FOR UPDATE",
@@ -500,9 +500,6 @@ async def upload_foia_fulfillment_file(
                 ).format(sql.SQL(_FOIA_COLS)),
                 (obj_key, orig_name, req_id),
             ).fetchone()
-    except Exception:
-        _remove_storage_objects([obj_key])
-        raise
     if old_key and old_key != obj_key:
         _remove_storage_objects([old_key])
     record_audit(user["username"], "records.foia_upload", f"{row[1]}: {orig_name}")
@@ -804,9 +801,7 @@ async def upload_record_file(
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
     obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     sha = hashlib.sha256(raw).hexdigest()
-    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
-
-    try:
+    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         with pool.connection() as conn, conn.transaction():
             locked = conn.execute(
                 "SELECT id FROM repository_documents WHERE id = %s FOR SHARE",
@@ -822,9 +817,6 @@ async def upload_record_file(
             )
             conn.execute("UPDATE repository_documents SET updated_at = now() WHERE id = %s", (doc_id,))
             return _get_record_or_404(conn, doc_id)
-    except Exception:
-        _remove_storage_objects([obj_key])
-        raise
 
 
 @router.get("/files/{file_id}/download")

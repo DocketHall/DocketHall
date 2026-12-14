@@ -28,11 +28,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import _bucket, _storage
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import strip_image_metadata
-from ..storage import validate_document_upload
+from ..storage import staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
 from ..integrations import send_notification_email
@@ -190,16 +190,15 @@ async def upload_complaint_document(
     sha = hashlib.sha256(raw).hexdigest()
     object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 
-    _storage().put_object(
+    uploader = user["username"] if user else "public"
+    with staged_object(
+        _storage(),
         _bucket(),
         object_key,
         io.BytesIO(raw),
         length=len(raw),
         content_type=ctype,
-    )
-
-    uploader = user["username"] if user else "public"
-    try:
+    ):
         with pool.connection() as conn:
             with conn.transaction():
                 locked = conn.execute(
@@ -246,9 +245,6 @@ async def upload_complaint_document(
                 can_view_private = bool(user and has_permission(user, "complaints.view_private"))
                 docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
                 act = _fetch_activity(conn, complaint_id, include_internal=is_staff)
-    except Exception:
-        _remove_storage_objects([object_key])
-        raise
 
     if is_staff or is_owner:
         return _serialize_private(

@@ -37,6 +37,7 @@ Detects recurring vulnerability classes audited across security hardening rounds
  17. Unbounded `float` Pydantic BaseModel fields missing `allow_inf_nan=False`.
  18. Unbounded `str` query parameters on `/public` route handlers missing `Query(..., max_length=...)`.
  19. Production & demo Nginx parity for `heavy_pdf` agenda PDFs and SSE `/api/ai/public/command/stream`.
+ 20. Raw `.put_object(` calls in transactional upload handlers instead of `staged_object(...)`.
 """
 
 from __future__ import annotations
@@ -464,6 +465,24 @@ def check_file(path: Path) -> list[str]:
                 findings.append(
                     f"{rel}:{node.lineno}: unbounded `for ... in resp:` over SSE stream; use bounded readline()"
                 )
+
+    # 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
+    _PUT_OBJECT_ALLOWLIST = {
+        ("agendas/packets_and_comments.py", "_get_or_render_packet_bytes"),
+        ("agendas/packets_and_comments.py", "_get_or_render_minutes_bytes"),
+        ("agendas/item_documents.py", "update_document"),
+        ("codification/routes.py", "upload_section_image"),
+    }
+    if rel != "storage.py" and not rel.startswith("backup/"):
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if (rel, node.name) in _PUT_OBJECT_ALLOWLIST:
+                    continue
+                for sub in _iter_same_scope_calls(node):
+                    if isinstance(sub.func, ast.Attribute) and sub.func.attr == "put_object":
+                        findings.append(
+                            f"{rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
+                        )
 
     return findings
 
