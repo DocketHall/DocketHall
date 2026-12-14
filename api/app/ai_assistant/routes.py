@@ -23,7 +23,7 @@ import queue
 import re
 import sys
 import threading
-from typing import Callable, Literal
+from typing import Annotated, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -58,7 +58,7 @@ class AiConfigIn(BaseModel):
     meta_api_key: str | None = Field(default=None, max_length=300)
     model: str = Field(default=DEFAULT_GEMINI_MODEL, max_length=100)
     daily_spend_limit_usd: float | None = Field(default=None, ge=0, le=10000)
-    external_search_urls: list[str] | None = Field(default=None, max_length=20)
+    external_search_urls: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=20)
 
 
 _SAFE_PAGE_ROUTE_RE = re.compile(r"^/?[A-Za-z0-9/_\-#?&=.]{1,199}$")

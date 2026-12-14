@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeHttpUrl } from '../safeUrl.js';
+import { isExternalHttpUrl, safeHttpUrl } from '../safeUrl.js';
 import { buildPermitPaymentUrl } from '../../modules/permits/paymentUrl.js';
 
 describe('safeHttpUrl', () => {
@@ -9,12 +9,17 @@ describe('safeHttpUrl', () => {
     expect(safeHttpUrl('/directory')).toBe('/directory');
   });
 
-  it('rejects javascript:, data:, vbscript:, and protocol-relative URLs', () => {
+  it('rejects javascript:, data:, vbscript:, control chars, and protocol-relative URLs', () => {
     expect(safeHttpUrl('javascript:alert(1)')).toBe('');
     expect(safeHttpUrl('  JaVaScRiPt:alert(1)')).toBe('');
     expect(safeHttpUrl('data:text/html,<script>alert(1)</script>')).toBe('');
     expect(safeHttpUrl('vbscript:msgbox(1)')).toBe('');
     expect(safeHttpUrl('//evil.example.com/phish')).toBe('');
+    expect(safeHttpUrl('/\t/evil.example.com/phish')).toBe('');
+    expect(safeHttpUrl('/\n/evil.example.com/phish')).toBe('');
+    expect(safeHttpUrl('/\r/evil.example.com/phish')).toBe('');
+    expect(safeHttpUrl('https://example.com/\x00foo')).toBe('');
+    expect(isExternalHttpUrl('https://example.com/\nfoo')).toBe(false);
   });
 
   it('prevents buildPermitPaymentUrl from returning javascript: URLs', () => {

@@ -25,9 +25,12 @@ Detects recurring vulnerability classes audited across security hardening rounds
   5. Unbounded `str` fields in Pydantic BaseModel subclasses in audited modules.
   6. Raw `urllib.request.urlopen` calls outside explicitly allowlisted modules.
   7. Dangerous dynamic execution primitives (`eval`, `exec`, `pickle.loads`, `shell=True`).
-  8. Unbounded `Form(...)` string parameters missing `max_length=...`.
+  8. Unbounded `Form(...)` string parameters missing `max_length=...` (positional, kwonly, or Annotated).
   9. Unbounded line-by-line iteration over HTTP/SSE responses (`for ... in resp:`).
- 10. Frontend URL checks using raw `/^https?:\/\//i.test(...)` instead of `safeHttpUrl`.
+ 10. Frontend URL checks using raw `/^https?:\/\//i.test(...)` or inline `startsWith('/')` instead of `safeHttpUrl`.
+ 11. Unbounded `list[str]` elements in Pydantic BaseModel subclasses in audited modules.
+ 12. Blocking PDF/OCR/subprocess calls directly inside `async def` handlers without `run_in_threadpool`.
+ 13. Frontend dangerous DOM/eval sinks (`dangerouslySetInnerHTML`, `.innerHTML`, `eval(`, `new Function(`).
 """
 
 from __future__ import annotations
@@ -112,6 +115,24 @@ def _is_str_annotation(ann: ast.AST | None) -> bool:
     return False
 
 
+def _is_unbounded_list_str_annotation(ann: ast.AST | None) -> bool:
+    """Return True if annotation is `list[str]` (or `list[str] | None` / `Optional[list[str]]`) without Annotated Field bounds."""
+    if ann is None:
+        return False
+    target = ann
+    if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+        sides = [ann.left, ann.right]
+        non_none = [s for s in sides if not (isinstance(s, ast.Constant) and s.value is None)]
+        if len(non_none) != 1:
+            return False
+        target = non_none[0]
+    elif isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name) and ann.value.id == "Optional":
+        target = ann.slice
+    if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name) and target.value.id in ("list", "List"):
+        return isinstance(target.slice, ast.Name) and target.slice.id == "str"
+    return False
+
+
 def _has_field_max_length(value: ast.AST | None, func_name: str = "Field") -> bool:
     if not isinstance(value, ast.Call):
         return False
@@ -134,6 +155,18 @@ def _call_name(node: ast.Call) -> str:
             parts.append(cur.id)
         return ".".join(reversed(parts))
     return ""
+
+
+def _iter_same_scope_calls(fn_node: ast.AST):
+    """Yield ast.Call nodes directly within fn_node, without descending into nested functions."""
+    stack = list(ast.iter_child_nodes(fn_node))
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if isinstance(cur, ast.Call):
+            yield cur
+        stack.extend(ast.iter_child_nodes(cur))
 
 
 def check_file(path: Path) -> list[str]:
@@ -250,20 +283,53 @@ def check_file(path: Path) -> list[str]:
                             findings.append(
                                 f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is an unbounded str field; add Field(..., max_length=...)"
                             )
+                        elif _is_unbounded_list_str_annotation(stmt.annotation):
+                            findings.append(
+                                f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
+                            )
 
-    # 8. Unbounded Form(...) string parameters across all route handlers
+    # 8. Unbounded Form(...) string parameters across all route handlers (positional, kwonly, Annotated)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            pairs: list[tuple[ast.arg, ast.AST | None]] = []
             args = node.args.args
             defaults = node.args.defaults
             offset = len(args) - len(defaults)
             for idx, default in enumerate(defaults):
+                pairs.append((args[offset + idx], default))
+            for arg, default in zip(node.args.kwonlyargs, node.args.kw_defaults):
+                pairs.append((arg, default))
+            for arg, default in pairs:
                 if isinstance(default, ast.Call) and _call_name(default) == "Form":
-                    arg = args[offset + idx]
                     if _is_str_annotation(arg.annotation) and not _has_field_max_length(default, "Form"):
                         findings.append(
                             f"{rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Form(...) string; add max_length=..."
                         )
+                ann = arg.annotation
+                if isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name) and ann.value.id == "Annotated":
+                    if isinstance(ann.slice, ast.Tuple) and len(ann.slice.elts) >= 2:
+                        base_ann = ann.slice.elts[0]
+                        for meta in ann.slice.elts[1:]:
+                            if isinstance(meta, ast.Call) and _call_name(meta) == "Form":
+                                if _is_str_annotation(base_ann) and not _has_field_max_length(meta, "Form"):
+                                    findings.append(
+                                        f"{rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Annotated Form(...) string; add max_length=..."
+                                    )
+
+    # 12. Blocking PDF/OCR/subprocess calls directly inside async def handlers
+    _BLOCKING_ASYNC_CALLS = {
+        "remediate_pdf_bytes",
+        "pdf_to_accessible_html",
+        "extract_pdf_document",
+        "subprocess.run",
+    }
+    for node in ast.walk(tree):
+        if isinstance(node, ast.AsyncFunctionDef):
+            for sub in _iter_same_scope_calls(node):
+                if _call_name(sub) in _BLOCKING_ASYNC_CALLS:
+                    findings.append(
+                        f"{rel}:{sub.lineno}: blocking call {_call_name(sub)}() inside async def {node.name}(); offload via run_in_threadpool()"
+                    )
 
     # 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
     for node in ast.walk(tree):
@@ -291,6 +357,8 @@ def check_file(path: Path) -> list[str]:
 
 
 _RAW_HTTP_TEST_RE = re.compile(r"/\^https\?:\\/\\//i\.test\(")
+_INLINE_SLASH_URL_RE = re.compile(r"startsWith\(\s*['\"]/['\"]\s*\)\s*&&\s*![^&]*startsWith\(\s*['\"]//['\"]\s*\)")
+_DANGEROUS_DOM_RE = re.compile(r"\bdangerouslySetInnerHTML\b|\.innerHTML\s*=|\beval\s*\(|\bnew\s+Function\s*\(")
 
 
 def check_frontend_file(path: Path) -> list[str]:
@@ -303,6 +371,14 @@ def check_frontend_file(path: Path) -> list[str]:
         if _RAW_HTTP_TEST_RE.search(line):
             findings.append(
                 f"{rel}:{lineno}: inline /^https?:\\/\\//i.test(...) URL check; use safeHttpUrl() from safeUrl.js"
+            )
+        if not rel.endswith("RichTextContent.jsx") and _INLINE_SLASH_URL_RE.search(line):
+            findings.append(
+                f"{rel}:{lineno}: inline startsWith('/') URL check; use safeHttpUrl() from safeUrl.js"
+            )
+        if _DANGEROUS_DOM_RE.search(line):
+            findings.append(
+                f"{rel}:{lineno}: dangerous DOM/eval sink found; avoid raw HTML/eval execution"
             )
     return findings
 
