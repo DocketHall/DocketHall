@@ -1908,6 +1908,7 @@ def mark_tax_certification_applied(
     user: dict = Depends(_require_utilities_staff),
 ):
     """Mark eligible delinquent utility balances as certified to property taxes for `year` and zero utility ledger balances."""
+    require_not_demo_mode("Certifying delinquent utility balances to property taxes")
     from datetime import date
     yr = year or date.today().year
     with pool.connection() as conn, conn.transaction():

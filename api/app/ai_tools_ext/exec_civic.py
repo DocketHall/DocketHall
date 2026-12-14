@@ -32,6 +32,9 @@ def _check_agenda_mutable(conn, agenda_id: int) -> str | None:
 
 def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
     if name == "delete_agenda_item":
+        from ..auth import is_demo_mode
+        if is_demo_mode():
+            return {"ok": False, "error": "Deleting agenda items is disabled in demo mode"}, None
         ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
         err = _check_agenda_mutable(conn, ag_id)
         if err:
@@ -135,18 +138,27 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "list_council_submissions":
+        from ..auth import has_permission
         lim = max(1, min(int(args.get("limit") or 12), 25))
         st = str(args.get("status") or "").strip().lower()
+        is_mgr = has_permission(user, "agendas.manage")
+        clauses: list[sql.Composable] = []
+        params: list = []
+        if not is_mgr:
+            clauses.append(sql.SQL("submitted_by = %s"))
+            params.append(user["id"])
         if st:
-            rows = conn.execute(
-                "SELECT id, title, section, submitted_username, status, target_date, description FROM council_submissions WHERE status = %s ORDER BY id DESC LIMIT %s",
-                (st, lim),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT id, title, section, submitted_username, status, target_date, description FROM council_submissions ORDER BY id DESC LIMIT %s",
-                (lim,),
-            ).fetchall()
+            clauses.append(sql.SQL("status = %s"))
+            params.append(st)
+        where_sql = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses) + sql.SQL(" ")) if clauses else sql.SQL("")
+        params.append(lim)
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT id, title, section, submitted_username, status, target_date, description "
+                "FROM council_submissions {}ORDER BY id DESC LIMIT %s"
+            ).format(where_sql),
+            tuple(params),
+        ).fetchall()
         return (
             {"ok": True, "submissions": [{"id": r[0], "title": r[1], "section": r[2], "submitted_by": r[3], "status": r[4], "target_date": r[5].isoformat() if r[5] else None, "description": (r[6] or "")[:500]} for r in rows]},
             None,
