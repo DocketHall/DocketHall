@@ -61,7 +61,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
         final_cats = {
             c["name"]
             for c in (cat_row[0] if cat_row and isinstance(cat_row[0], list) else [])
-            if isinstance(c, dict) and c.get("is_final") and c.get("name")
+            if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
         }
         ag_status = str(ag_exists[2] or "")
         if ag_exists[3] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
@@ -111,7 +111,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
         final_cats = {
             c["name"]
             for c in (cat_row[0] if cat_row and isinstance(cat_row[0], list) else [])
-            if isinstance(c, dict) and c.get("is_final") and c.get("name")
+            if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
         }
         ag_status = str(ag_exists[2] or "")
         if ag_exists[3] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
