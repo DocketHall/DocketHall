@@ -312,9 +312,9 @@ def update_notice(
     clear_exp = body.expires_at is not None and not body.expires_at.strip()
     clear_dead = body.deadline_at is not None and not body.deadline_at.strip()
     clear_pub = body.publish_at is not None and not body.publish_at.strip()
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT is_published, scheduled_publish_at FROM city_notices WHERE id = %s",
+            "SELECT is_published, scheduled_publish_at FROM city_notices WHERE id = %s FOR UPDATE",
             (notice_id,),
         ).fetchone()
         if not prev:

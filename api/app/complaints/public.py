@@ -546,12 +546,21 @@ def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_perm
 
 @router.patch("/work-orders/{wo_id}")
 def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.manage"))):
-    if body.status is not None and body.status.strip().lower() not in WO_STATUSES:
+    target_status = body.status.strip().lower() if body.status is not None else None
+    target_priority = body.priority.strip().lower() if body.priority is not None else None
+    if target_status is not None and target_status not in WO_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid work order status")
-    if body.priority is not None and body.priority.strip().lower() not in WO_PRIORITIES:
+    if target_priority is not None and target_priority not in WO_PRIORITIES:
         raise HTTPException(status_code=400, detail="Invalid work order priority")
-    comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if body.status == "completed" else sql.SQL("")
-    with pool.connection() as conn:
+    comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if target_status == "completed" else sql.SQL("")
+    with pool.connection() as conn, conn.transaction():
+        prev = conn.execute(
+            "SELECT status FROM public_works_orders WHERE id = %s FOR UPDATE",
+            (wo_id,),
+        ).fetchone()
+        if not prev:
+            raise HTTPException(status_code=404, detail="Work order not found")
+        prev_status = (prev[0] or "").strip().lower()
         row = conn.execute(
             sql.SQL(
                 "UPDATE public_works_orders SET "
@@ -566,8 +575,8 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 "WHERE id = %s RETURNING {}"
             ).format(comp_clause, sql.SQL(_WO_COLS)),
             (
-                body.status.strip().lower() if body.status is not None else None,
-                body.priority.strip().lower() if body.priority is not None else None,
+                target_status,
+                target_priority,
                 body.assigned_crew.strip() if body.assigned_crew is not None else None,
                 body.asset_id.strip() if body.asset_id is not None else None,
                 body.asset_record_id,
@@ -578,7 +587,10 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Work order not found")
-        if body.status == "completed" and row[19]:
+        new_status = (row[8] or "").strip().lower()
+        newly_completed = new_status == "completed" and prev_status != "completed"
+        status_changed = target_status is not None and new_status != prev_status
+        if newly_completed and row[19]:
             conn.execute(
                 "UPDATE municipal_assets SET "
                 "last_maintained_at = CURRENT_DATE, "
@@ -590,13 +602,13 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 (row[19],),
             )
     record_audit(user["username"], "complaints.wo_update", f"Updated {row[1]} -> {row[8]}")
-    if body.status == "completed":
+    if newly_completed:
         try:
             from ..webhooks import dispatch_webhook_event
             dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]})
         except Exception:
             pass
-    if row[12] and "@" in row[12] and body.status in ("in_progress", "completed"):
+    if status_changed and row[12] and "@" in row[12] and new_status in ("in_progress", "completed"):
         from ..integrations import send_direct_email
         send_direct_email(
             [row[12]],
