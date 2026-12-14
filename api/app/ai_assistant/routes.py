@@ -636,7 +636,8 @@ def _run_ai_command(
         final_text += advisory
         if on_event is not None:
             on_event("delta", {"text": advisory})
-    record_audit(username, "ai.command", f"Prompt: {prompt[:120]} | Proposed: {len(pending_actions)}")
+    if not public_mode:
+        record_audit(username, "ai.command", f"Prompt: {prompt[:120]} | Proposed: {len(pending_actions)}")
     return {
         "reply": final_text or "I couldn't find an answer or propose an action for that request.",
         "actions": [] if public_mode else actions,

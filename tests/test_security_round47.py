@@ -93,7 +93,7 @@ class TestRound47SavepointIsolationAndFailClosed(unittest.TestCase):
                     if self.fail_unexpected:
                         raise RuntimeError("transient connection failure")
                     raise UndefinedTable("relation permit_documents does not exist")
-                if "agenda_items" in sql:
+                if "agenda_documents" in sql:
                     return _FakeResult([("agendas/item1.pdf", "Item 1")])
                 return _FakeResult([])
 
@@ -126,16 +126,16 @@ class TestRound47SavepointIsolationAndFailClosed(unittest.TestCase):
                 return nullcontext()
 
             def execute(self, sql, params=None):
-                if "FROM agenda_items" in sql:
+                if "FROM agenda_documents" in sql:
                     if self.fail_unexpected:
                         raise RuntimeError("db error")
                     raise UndefinedTable("missing table")
                 if "FROM agendas" in sql:
-                    return _FakeResult([(1, "Meeting", "agendas/pkt.pdf")])
+                    return _FakeResult([(1, "agendas/pkt.pdf", "Meeting", "packet.pdf")])
                 return _FakeResult([])
 
         targets = pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=False))
-        self.assertTrue(any(t["storage_key"] == "agendas/pkt.pdf" for t in targets))
+        self.assertTrue(any(t["object_key"] == "agendas/pkt.pdf" for t in targets))
 
         with self.assertRaises(RuntimeError):
             pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=True))

@@ -74,7 +74,9 @@ class SecurityAuditRound22StaticTests(unittest.TestCase):
 
     def test_csv_imports_validate_emails_and_late_fees_guard_demo_mode(self):
         util_src = (API_APP / "utilities.py").read_text(encoding="utf-8")
-        self.assertIn('if raw and any(ord(c) < 32 or c == "\\x7f" for c in raw):', util_src)
+        blog_utils_src = (API_APP / "blog_utils.py").read_text(encoding="utf-8")
+        self.assertIn('any(ord(c) < 32 or c == "\\x7f" for c in val)', blog_utils_src)
+        self.assertIn("return validate_optional_email(raw)", util_src)
         self.assertIn('customer_email = _validate_optional_email(row.get("customer_email", ""))', util_src)
         self.assertIn('require_not_demo_mode("Sending utility late fee emails")', util_src)
 

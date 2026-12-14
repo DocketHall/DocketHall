@@ -28,7 +28,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..agendas import _bucket, _storage
+from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import strip_image_metadata
@@ -199,36 +199,56 @@ async def upload_complaint_document(
     )
 
     uploader = user["username"] if user else "public"
-    with pool.connection() as conn:
-        with conn.transaction():
-            conn.execute(
-                """
-                INSERT INTO complaint_documents
-                    (complaint_id, doc_category, is_confidential, title, filename,
-                     content_type, size_bytes, sha256, object_key, uploaded_by)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    complaint_id,
-                    cat,
-                    effective_confidential,
-                    title.strip() or safe_name,
-                    safe_name,
-                    ctype,
-                    len(raw),
-                    sha,
-                    object_key,
-                    uploader,
-                ),
-            )
-            conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
-            row = conn.execute(
-                sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
-                (complaint_id,),
-            ).fetchone()
-            can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-            docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
-            act = _fetch_activity(conn, complaint_id, include_internal=is_staff)
+    try:
+        with pool.connection() as conn:
+            with conn.transaction():
+                locked = conn.execute(
+                    "SELECT id FROM complaints WHERE id = %s FOR UPDATE",
+                    (complaint_id,),
+                ).fetchone()
+                if not locked:
+                    raise HTTPException(status_code=404, detail="Complaint not found")
+                if not (is_staff or is_owner):
+                    cur_cnt = conn.execute(
+                        "SELECT COUNT(*) FROM complaint_documents WHERE complaint_id = %s",
+                        (complaint_id,),
+                    ).fetchone()[0]
+                    if cur_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
+                        raise HTTPException(
+                            status_code=429,
+                            detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
+                        )
+                conn.execute(
+                    """
+                    INSERT INTO complaint_documents
+                        (complaint_id, doc_category, is_confidential, title, filename,
+                         content_type, size_bytes, sha256, object_key, uploaded_by)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        complaint_id,
+                        cat,
+                        effective_confidential,
+                        title.strip() or safe_name,
+                        safe_name,
+                        ctype,
+                        len(raw),
+                        sha,
+                        object_key,
+                        uploader,
+                    ),
+                )
+                conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
+                row = conn.execute(
+                    sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
+                    (complaint_id,),
+                ).fetchone()
+                can_view_private = bool(user and has_permission(user, "complaints.view_private"))
+                docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
+                act = _fetch_activity(conn, complaint_id, include_internal=is_staff)
+    except Exception:
+        _remove_storage_objects([object_key])
+        raise
 
     if is_staff or is_owner:
         return _serialize_private(
