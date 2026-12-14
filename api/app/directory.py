@@ -21,7 +21,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 
@@ -592,6 +592,7 @@ def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(req
 
 @router.delete("/contacts/{contact_id}")
 def delete_contact(contact_id: int, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Deleting directory contacts")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_directory_entries WHERE id = %s RETURNING id, name", (contact_id,)).fetchone()
         if not row:
@@ -656,6 +657,7 @@ def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permiss
 
 @router.delete("/faqs/{faq_id}")
 def delete_faq(faq_id: int, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Deleting FAQs")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_faqs WHERE id = %s RETURNING id", (faq_id,)).fetchone()
         if not row:
@@ -751,6 +753,7 @@ def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(
 
 @router.delete("/resources/{resource_id}")
 def delete_resource(resource_id: int, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Deleting community resources")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_community_resources WHERE id = %s RETURNING id, name", (resource_id,)).fetchone()
         if not row:
@@ -837,6 +840,7 @@ def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depe
 
 @router.delete("/boards/{board_id}")
 def delete_board_member(board_id: int, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Deleting board members")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_board_members WHERE id = %s RETURNING id", (board_id,)).fetchone()
         if not row:
@@ -960,6 +964,7 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
 
 @router.delete("/locations/{loc_id}")
 def delete_location(loc_id: int, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Deleting city locations")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_locations WHERE id = %s RETURNING id, name", (loc_id,)).fetchone()
         if not row:

@@ -254,7 +254,12 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
         clauses = [sql.SQL("1=1")]
         params: list = []
         if not has_permission(user, "notices.manage"):
-            clauses.append(sql.SQL("is_published = TRUE"))
+            clauses.append(
+                sql.SQL(
+                    "is_published = TRUE AND publish_at <= now() "
+                    "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)"
+                )
+            )
         elif st == "draft":
             clauses.append(sql.SQL("is_published = FALSE"))
         elif st == "published":

@@ -23,6 +23,7 @@ import os
 from psycopg import sql
 
 from ..auth import has_permission
+from ..registry import is_public_card_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _extract_document_text, _read_storage_object_limited
@@ -247,48 +248,61 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
     if name == "search_portal_info":
         q = str(args.get("query") or "").strip()
         terms = _extract_search_terms(q) or [q]
+        is_public_user = user.get("role") == "public"
         like_clauses_pages = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)") for _ in terms)
         p_params = [f"%{t}%" for t in terms for _ in range(3)]
         pages_pub = sql.SQL("") if has_permission(user, "pages.manage") else sql.SQL(" AND is_public = TRUE")
-        pages = conn.execute(
-            sql.SQL("SELECT slug, title, summary, body FROM city_pages WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
-                like_clauses_pages, pages_pub
-            ),
-            tuple(p_params),
-        ).fetchall()
+        if is_public_user and not is_public_card_enabled("pages"):
+            pages = []
+        else:
+            pages = conn.execute(
+                sql.SQL("SELECT slug, title, summary, body FROM city_pages WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
+                    like_clauses_pages, pages_pub
+                ),
+                tuple(p_params),
+            ).fetchall()
         like_clauses_faqs = sql.SQL(" OR ").join(sql.SQL("(question ILIKE %s OR answer ILIKE %s)") for _ in terms)
         f_params = [f"%{t}%" for t in terms for _ in range(2)]
         faqs_pub = sql.SQL("") if has_permission(user, "directory.manage") else sql.SQL(" AND is_public = TRUE")
-        faqs = conn.execute(
-            sql.SQL("SELECT question, answer FROM city_faqs WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
-                like_clauses_faqs, faqs_pub
-            ),
-            tuple(f_params),
-        ).fetchall()
+        if is_public_user and not is_public_card_enabled("directory"):
+            faqs = []
+        else:
+            faqs = conn.execute(
+                sql.SQL("SELECT question, answer FROM city_faqs WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
+                    like_clauses_faqs, faqs_pub
+                ),
+                tuple(f_params),
+            ).fetchall()
         like_clauses_notices = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)") for _ in terms)
         notices_pub = (
             sql.SQL("")
             if has_permission(user, "notices.manage")
-            else sql.SQL(" AND is_published = TRUE AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)")
+            else sql.SQL(" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)")
         )
-        notices = conn.execute(
-            sql.SQL("SELECT id, title, summary, body FROM city_notices WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
-                like_clauses_notices, notices_pub
-            ),
-            tuple(p_params),
-        ).fetchall()
+        if is_public_user and not is_public_card_enabled("notices"):
+            notices = []
+        else:
+            notices = conn.execute(
+                sql.SQL("SELECT id, title, summary, body FROM city_notices WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
+                    like_clauses_notices, notices_pub
+                ),
+                tuple(p_params),
+            ).fetchall()
         like_clauses_blog = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR lead_in ILIKE %s OR body ILIKE %s)") for _ in terms)
         blog_pub = (
             sql.SQL("")
             if has_permission(user, "blog.manage")
             else sql.SQL(" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)")
         )
-        posts = conn.execute(
-            sql.SQL("SELECT slug, title, lead_in, body FROM blog_posts WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
-                like_clauses_blog, blog_pub
-            ),
-            tuple(p_params),
-        ).fetchall()
+        if is_public_user and not is_public_card_enabled("blog"):
+            posts = []
+        else:
+            posts = conn.execute(
+                sql.SQL("SELECT slug, title, lead_in, body FROM blog_posts WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
+                    like_clauses_blog, blog_pub
+                ),
+                tuple(p_params),
+            ).fetchall()
         return (
             {
                 "ok": True,
@@ -591,7 +605,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         q = str(args.get("query") or "").strip()
         like = f"%{q}%"
         is_mgr = has_permission(user, "forms.manage")
-        pub_and = "" if is_mgr else " AND is_public = TRUE"
+        pub_and = "" if is_mgr else " AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE)"
         rows = conn.execute(
             "SELECT id, slug, title, form_kind, description, fields, allow_anonymous, closes_at, is_public, forward_emails "
             "FROM city_forms "
