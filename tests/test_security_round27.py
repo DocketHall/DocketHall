@@ -150,41 +150,48 @@ class TestRound27SecurityRuntimeTests(unittest.TestCase):
         from app.permits.models import validate_jsonb_payload
 
         # Valid payload passes
-        ok = validate_jsonb_payload({"a": [1, 2, {"b": "ok"}]}, field_name="custom_data")
+        ok = validate_jsonb_payload({"a": [1, 2, {"b": "ok"}]})
         self.assertEqual(ok["a"][2]["b"], "ok")
 
         # Oversized payload (> 64 KB) rejected
         with self.assertRaises(ValueError):
-            validate_jsonb_payload({"blob": "x" * (65 * 1024)}, field_name="custom_data")
+            validate_jsonb_payload({"blob": "x" * (65 * 1024)})
 
         # Excessive nesting depth (> 8) rejected
         nested: dict = {"leaf": 1}
         for _ in range(10):
             nested = {"child": nested}
         with self.assertRaises(ValueError):
-            validate_jsonb_payload(nested, field_name="custom_data")
+            validate_jsonb_payload(nested)
 
         # Too many top-level keys (> 100) rejected
         too_many_keys = {f"k{i}": i for i in range(101)}
         with self.assertRaises(ValueError):
-            validate_jsonb_payload(too_many_keys, field_name="custom_data")
+            validate_jsonb_payload(too_many_keys)
 
     def test_clean_planning_data_caps_strings_and_abutting_owners(self) -> None:
+        from fastapi import HTTPException
+
         from app.permits.helpers import _clean_planning_data
 
         raw = {
-            "parcel_number": "P" * 500,
-            "legal_description": "L" * 10000,
+            "zoning_district": "Z" * 500,
+            "conditions_of_approval": "C" * 12000,
             "abutting_owners": [
-                {"name": "N" * 500, "address": "A" * 1000, "parcel": "X" * 500} for _ in range(600)
+                {"name": "N" * 500, "address": "A" * 1000, "parcel_id": "X" * 500} for _ in range(5)
             ],
         }
         cleaned = _clean_planning_data(raw)
-        self.assertLessEqual(len(cleaned["parcel_number"]), 100)
-        self.assertLessEqual(len(cleaned["legal_description"]), 2000)
-        self.assertLessEqual(len(cleaned["abutting_owners"]), 500)
+        self.assertLessEqual(len(cleaned["zoning_district"]), 200)
+        self.assertLessEqual(len(cleaned["conditions_of_approval"]), 10000)
+        self.assertEqual(len(cleaned["abutting_owners"]), 5)
         self.assertLessEqual(len(cleaned["abutting_owners"][0]["name"]), 200)
-        self.assertLessEqual(len(cleaned["abutting_owners"][0]["address"]), 300)
+        self.assertLessEqual(len(cleaned["abutting_owners"][0]["address"]), 200)
+        self.assertLessEqual(len(cleaned["abutting_owners"][0]["parcel_id"]), 200)
+
+        with self.assertRaises(HTTPException) as ctx:
+            _clean_planning_data({"abutting_owners": [{"name": "N"} for _ in range(501)]})
+        self.assertEqual(ctx.exception.status_code, 400)
 
     def test_bounded_complex_models_reject_oversized_collections(self) -> None:
         from app.agendas.models import AgendaPreferencesIn, ItemPatch, ReorderItemsIn
@@ -233,19 +240,19 @@ class TestRound27SecurityRuntimeTests(unittest.TestCase):
 
         for bad in (float("nan"), float("inf"), float("-inf")):
             with self.assertRaises(ValidationError):
-                ParcelIn(parcel_number="123", latitude=bad)
+                ParcelIn(parcel_id="123", latitude=bad)
             with self.assertRaises(ValidationError):
                 FeeEntryIn(description="Permit fee", amount_dollars=bad)
             with self.assertRaises(ValidationError):
-                FeeCalculateIn(permit_type_id=1, valuation=bad)
+                FeeCalculateIn(valuation_dollars=bad)
             with self.assertRaises(ValidationError):
-                LedgerConfigIn(valuation_rate_per_1000=bad)
+                LedgerConfigIn(city_fee_split=bad)
             with self.assertRaises(ValidationError):
                 AiConfigIn(daily_spend_limit_usd=bad)
             with self.assertRaises(ValidationError):
-                UtilitySettingsIn(late_fee_percent=bad)
+                UtilitySettingsIn(late_penalty_pct=bad)
             with self.assertRaises(ValidationError):
-                ComplaintCreateIn(category="Roads", description="Pothole", latitude=bad)
+                ComplaintCreateIn(latitude=bad)
             with self.assertRaises(ValidationError):
                 LocationIn(name="City Hall", latitude=bad)
             with self.assertRaises(ValidationError):
