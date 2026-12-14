@@ -975,16 +975,40 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
     if body.vendor is not None:
         v = body.vendor.strip().lower()
         cur_cfg["vendor"] = v if v in ("lob", "postgrid", "custom_webhook") else "lob"
+    active_vendor = (cur_cfg.get("vendor") or "lob").strip().lower()
+    _VENDOR_DEFAULT_URLS = {
+        "lob": "https://api.lob.com/v1/letters",
+        "postgrid": "https://api.postgrid.com/print-mail/v1/letters",
+    }
+    _VENDOR_ALLOWED_HOSTS = {
+        "lob": {"api.lob.com"},
+        "postgrid": {"api.postgrid.com"},
+    }
     if body.api_url is not None:
         raw_api_url = body.api_url.strip()
         if raw_api_url:
             from .external_search import validate_public_url
 
+            parsed_url = urlparse(raw_api_url)
+            allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
+            if parsed_url.scheme != "https" and not (allow_http and parsed_url.scheme == "http"):
+                raise HTTPException(status_code=400, detail="Print & Mail API URL must use https://")
+            if active_vendor in _VENDOR_ALLOWED_HOSTS:
+                host = (parsed_url.hostname or "").strip().lower()
+                if host not in _VENDOR_ALLOWED_HOSTS[active_vendor]:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"API URL host must match official {active_vendor} endpoint ({', '.join(sorted(_VENDOR_ALLOWED_HOSTS[active_vendor]))})",
+                    )
             try:
                 raw_api_url = validate_public_url(raw_api_url, resolve_dns=True)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
-        cur_cfg["api_url"] = raw_api_url or "https://api.lob.com/v1/letters"
+        cur_cfg["api_url"] = raw_api_url or _VENDOR_DEFAULT_URLS.get(active_vendor, "https://api.lob.com/v1/letters")
+    elif active_vendor in _VENDOR_ALLOWED_HOSTS and cur_cfg.get("api_url"):
+        parsed_cur = urlparse(str(cur_cfg["api_url"]).strip())
+        if (parsed_cur.hostname or "").strip().lower() not in _VENDOR_ALLOWED_HOSTS[active_vendor]:
+            cur_cfg["api_url"] = _VENDOR_DEFAULT_URLS[active_vendor]
     for fld in ("from_name", "from_address_line1", "from_city", "from_state", "from_zip"):
         val = getattr(body, fld)
         if val is not None:

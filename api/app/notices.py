@@ -434,6 +434,8 @@ async def upload_notice_attachment(
         raise HTTPException(status_code=400, detail="File is not a valid WebP image")
     if ext in (".docx", ".xlsx") and not raw.startswith(b"PK\x03\x04"):
         raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
+    if ext in (".doc", ".xls") and not raw.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
     if ext in (".txt", ".csv") and b"\x00" in raw[:4096]:
         raise HTTPException(status_code=400, detail="File is not valid text")
     obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")

@@ -409,6 +409,7 @@ def send_email_bulletin(
 
 @router.delete("/{sub_id}")
 def delete_subscriber(sub_id: int, _: dict = Depends(require_permission("settings.manage"))):
+    require_not_demo_mode("Deleting subscribers")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM public_subscriptions WHERE id = %s RETURNING id", (sub_id,)
