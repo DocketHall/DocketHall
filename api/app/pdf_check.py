@@ -16,9 +16,11 @@
 """PDF accessibility / WCAG 2.1 AA & PDF/UA compliance checker."""
 import io
 import logging
+import threading
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 from pypdf import PdfReader
@@ -28,6 +30,7 @@ from .auth import current_user
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
 _MAX_CHECK_BYTES = 50 * 1024 * 1024
+_PDF_CHECK_SEMAPHORE = threading.Semaphore(4)
 
 
 def _require_authenticated(request: Request) -> dict:
@@ -260,7 +263,12 @@ async def check_uploaded_pdf(
     data = await file.read(_MAX_CHECK_BYTES + 1)
     if len(data) > _MAX_CHECK_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    return check_pdf_compliance(data, file.filename or "uploaded.pdf")
+    if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks. Please retry shortly.")
+    try:
+        return await run_in_threadpool(check_pdf_compliance, data, file.filename or "uploaded.pdf")
+    finally:
+        _PDF_CHECK_SEMAPHORE.release()
 
 
 from .pdf_remediate import router as _remediate_router  # noqa: E402

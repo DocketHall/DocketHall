@@ -300,8 +300,8 @@ def list_webhooks(_: dict = Depends(require_admin)):
 def create_webhook(
     body: WebhookIn,
     admin: dict = Depends(require_infra_admin),
-    _demo: None = Depends(require_not_demo_mode),
 ):
+    require_not_demo_mode("Creating webhooks")
     url = _validate_target_url(body.target_url)
     secret = body.secret.strip() or f"whsec_{secrets.token_hex(16)}"
     events = _validate_webhook_events(body.events, default_wildcard=True)
@@ -323,8 +323,8 @@ def update_webhook(
     webhook_id: int,
     body: WebhookPatch,
     admin: dict = Depends(require_infra_admin),
-    _demo: None = Depends(require_not_demo_mode),
 ):
+    require_not_demo_mode("Updating webhooks")
     url = _validate_target_url(body.target_url) if body.target_url is not None else None
     events_json = Jsonb(_validate_webhook_events(body.events, default_wildcard=False)) if body.events is not None else None
     with pool.connection() as conn:
@@ -357,8 +357,8 @@ def update_webhook(
 def delete_webhook(
     webhook_id: int,
     admin: dict = Depends(require_infra_admin),
-    _demo: None = Depends(require_not_demo_mode),
 ):
+    require_not_demo_mode("Deleting webhooks")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM outbound_webhooks WHERE id = %s RETURNING id, name",
@@ -374,8 +374,8 @@ def delete_webhook(
 def test_webhook(
     webhook_id: int,
     admin: dict = Depends(require_infra_admin),
-    _demo: None = Depends(require_not_demo_mode),
 ):
+    require_not_demo_mode("Testing webhooks")
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT id, name, target_url, secret FROM outbound_webhooks WHERE id = %s",
