@@ -278,6 +278,9 @@ def adopt_ordinance_to_code(
     """Adopt an ordinance agenda item and tag/update the corresponding City Code section."""
     if not has_permission(user, "codification.manage"):
         raise HTTPException(status_code=403, detail="Insufficient permissions: codification.manage required")
+    from ..registry import is_module_enabled
+    if not is_module_enabled("codification"):
+        raise HTTPException(status_code=404, detail='Module "codification" is disabled')
     sec_num = body.section_number.strip()
     if not sec_num:
         raise HTTPException(status_code=400, detail="section_number is required")
@@ -428,10 +431,10 @@ def archive_agenda_item_to_records(
         ).fetchall()
 
         copied = 0
-        from ..storage import read_object_limited
+        from ..storage import get_object_or_404, read_object_limited
 
         for _, d_title, fname, ctype, _sz, sha, src_key in doc_rows:
-            obj = _storage().get_object(_bucket(), src_key)
+            obj = get_object_or_404(_bucket(), src_key, detail="Document file not found in storage")
             try:
                 raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
             finally:
