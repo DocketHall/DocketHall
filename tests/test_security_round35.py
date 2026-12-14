@@ -129,7 +129,7 @@ class TestRound35PaymentAndBillStateIntegrity(unittest.TestCase):
     def test_permit_checkout_and_mark_paid_block_waived_and_terminal_permits(self):
         src, tree = _parse_file("payments/stripe_routes.py")
         mark_src = ast.get_source_segment(src, _find_func(tree, "_mark_item_paid")) or ""
-        self.assertIn("AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked')", mark_src)
+        self.assertIn("AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed')", mark_src)
 
         chk_src = ast.get_source_segment(src, _find_func(tree, "create_checkout_session")) or ""
         self.assertIn('if row[5] == "waived":', chk_src)

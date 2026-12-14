@@ -708,10 +708,24 @@ def update_facility(fac_id: int, body: FacilityPatch, _: dict = Depends(require_
 @router.delete("/facilities/{fac_id}")
 def delete_facility(fac_id: int, _: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting facilities")
-    with pool.connection() as conn:
-        row = conn.execute("DELETE FROM reservable_facilities WHERE id = %s RETURNING id", (fac_id,)).fetchone()
-        if not row:
+    with pool.connection() as conn, conn.transaction():
+        fac = conn.execute(
+            "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
+            (fac_id,),
+        ).fetchone()
+        if not fac:
             raise HTTPException(status_code=404, detail="Facility not found")
+        paid = conn.execute(
+            "SELECT 1 FROM facility_reservations "
+            "WHERE facility_id = %s AND LOWER(payment_status) = 'paid' LIMIT 1",
+            (fac_id,),
+        ).fetchone()
+        if paid:
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot delete a facility with paid reservations; deactivate it instead",
+            )
+        conn.execute("DELETE FROM reservable_facilities WHERE id = %s", (fac_id,))
     return {"deleted": True, "id": fac_id}
 
 

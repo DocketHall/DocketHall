@@ -819,35 +819,45 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         )
 
         delinq_sent = 0
+        pending_delinq_emails: list[tuple[str, str, str, str, str]] = []
         if send_emails:
             today_str = date.today().isoformat()
             delinq_cutoff = (date.today() - timedelta(days=max(1, delinq_days))).isoformat()
-            overdue = conn.execute(
-                sql.SQL(
-                    "SELECT {} FROM municipal_bills "
-                    "WHERE payment_status IN ('unpaid', 'partial') AND due_date <> '' AND due_date < %s "
-                    "AND bill_type = ANY(%s)"
-                ).format(sql.SQL(_BILL_COLS)),
-                (delinq_cutoff, sorted(enabled_bill_types)),
-            ).fetchall()
-            for r in overdue:
-                meta = dict(r[24]) if len(r) > 24 and isinstance(r[24], dict) else {}
-                if meta.get("last_delinquency_notice_date") == today_str:
-                    continue
-                if r[5] and "@" in r[5]:
-                    send_direct_email(
-                        [r[5]],
-                        f"[DocketHall] Delinquency Notice — {r[1]}",
-                        f"Hello {r[4] or 'Resident'},\n\nStatement {r[1]} (due {r[9]}) remains unpaid/partial. Current amount due: {r[8]}. Please remit payment promptly.",
-                        link_path="/#pay",
-                        request=request,
-                    )
+            with conn.transaction():
+                overdue = conn.execute(
+                    sql.SQL(
+                        "SELECT {} FROM municipal_bills "
+                        "WHERE payment_status IN ('unpaid', 'partial') AND due_date <> '' AND due_date < %s "
+                        "AND bill_type = ANY(%s) "
+                        "AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <> %s "
+                        "FOR UPDATE SKIP LOCKED"
+                    ).format(sql.SQL(_BILL_COLS)),
+                    (delinq_cutoff, sorted(enabled_bill_types), today_str),
+                ).fetchall()
+                for r in overdue:
+                    meta = dict(r[24]) if len(r) > 24 and isinstance(r[24], dict) else {}
+                    if meta.get("last_delinquency_notice_date") == today_str:
+                        continue
+                    if not (r[5] and "@" in r[5]):
+                        continue
                     meta["last_delinquency_notice_date"] = today_str
-                    conn.execute(
-                        "UPDATE municipal_bills SET statement_meta = %s::jsonb, updated_at = now() WHERE id = %s",
-                        (json.dumps(meta), r[0]),
-                    )
-                    delinq_sent += 1
+                    claimed = conn.execute(
+                        "UPDATE municipal_bills SET statement_meta = %s::jsonb, updated_at = now() "
+                        "WHERE id = %s AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <> %s "
+                        "RETURNING id",
+                        (json.dumps(meta), r[0], today_str),
+                    ).fetchone()
+                    if claimed:
+                        pending_delinq_emails.append((r[5], r[1], r[4], r[9], r[8]))
+        for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
+            send_direct_email(
+                [recipient],
+                f"[DocketHall] Delinquency Notice — {ref_num}",
+                f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
+                link_path="/#pay",
+                request=request,
+            )
+            delinq_sent += 1
     return {"enabled": True, "late_fees_applied": applied, "late_fee_emails": emailed, "delinquency_notices": delinq_sent}
 
 

@@ -351,14 +351,14 @@ def approve_council_submission_document(
     sub_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
     """Approve a pending post-acceptance attachment and add it to the agenda item."""
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT sd.id, sd.title, sd.filename, sd.content_type, sd.size_bytes, sd.sha256, "
             "       sd.object_key, sd.uploaded_by, sd.approval_status, "
             "       s.accepted_agenda_id, s.accepted_item_id "
             "FROM council_submission_documents sd "
             "JOIN council_submissions s ON s.id = sd.submission_id "
-            "WHERE sd.id = %s AND sd.submission_id = %s",
+            "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",
             (doc_id, sub_id),
         ).fetchone()
         if not row:
@@ -387,10 +387,10 @@ def decline_council_submission_document(
     sub_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
     """Decline a pending post-acceptance attachment on a council submission."""
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT approval_status FROM council_submission_documents "
-            "WHERE id = %s AND submission_id = %s",
+            "WHERE id = %s AND submission_id = %s FOR UPDATE",
             (doc_id, sub_id),
         ).fetchone()
         if not row:
@@ -411,11 +411,11 @@ def accept_council_submission(
     sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Accept a pending council submission onto an existing or newly created agenda."""
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
             "SELECT id, title, description, section, recommended_motion, fiscal_impact, "
             "       target_date, submitted_username, status, submitted_by "
-            "FROM council_submissions WHERE id = %s",
+            "FROM council_submissions WHERE id = %s FOR UPDATE",
             (sub_id,),
         ).fetchone()
         if not sub:
@@ -506,9 +506,9 @@ def decline_council_submission(
     sub_id: int, body: DeclineSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Decline a pending council submission."""
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
-            "SELECT status, title, submitted_by FROM council_submissions WHERE id = %s", (sub_id,)
+            "SELECT status, title, submitted_by FROM council_submissions WHERE id = %s FOR UPDATE", (sub_id,)
         ).fetchone()
         if not sub:
             raise HTTPException(status_code=404, detail="Submission not found")
@@ -550,9 +550,9 @@ def update_council_submission(
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Item title is required")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
-            "SELECT submitted_by, status FROM council_submissions WHERE id = %s",
+            "SELECT submitted_by, status FROM council_submissions WHERE id = %s FOR UPDATE",
             (sub_id,),
         ).fetchone()
         if not sub:
@@ -604,9 +604,9 @@ def update_council_submission(
 def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_staff_user)):
     """Delete a pending council submission and its object storage attachments."""
     require_not_demo_mode("Deleting council submissions")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
-            "SELECT submitted_by, status FROM council_submissions WHERE id = %s",
+            "SELECT submitted_by, status FROM council_submissions WHERE id = %s FOR UPDATE",
             (sub_id,),
         ).fetchone()
         if not sub:

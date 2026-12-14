@@ -478,14 +478,25 @@ def update_program(
 @router.delete("/programs/{program_id}")
 def delete_program(program_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting recreation programs")
-    with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM recreation_programs WHERE id = %s RETURNING id, title",
+    with pool.connection() as conn, conn.transaction():
+        prog = conn.execute(
+            "SELECT id, title FROM recreation_programs WHERE id = %s FOR UPDATE",
             (program_id,),
         ).fetchone()
-        if not row:
+        if not prog:
             raise HTTPException(status_code=404, detail="Program not found")
-    record_audit(user["username"], "calendar.program_delete", f"Deleted program {row[1]}")
+        paid = conn.execute(
+            "SELECT 1 FROM program_registrations "
+            "WHERE program_id = %s AND LOWER(payment_status) = 'paid' LIMIT 1",
+            (program_id,),
+        ).fetchone()
+        if paid:
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot delete a program with paid registrations; cancel or close it instead",
+            )
+        conn.execute("DELETE FROM recreation_programs WHERE id = %s", (program_id,))
+    record_audit(user["username"], "calendar.program_delete", f"Deleted program {prog[1]}")
     return {"deleted": True, "id": program_id}
 
 
