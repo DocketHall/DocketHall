@@ -423,7 +423,7 @@ def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
     require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
-            "SELECT reference_number, bill_type, account_number, payment_status FROM municipal_bills WHERE id = %s",
+            "SELECT reference_number, bill_type, account_number, payment_status FROM municipal_bills WHERE id = %s FOR UPDATE",
             (bill_id,),
         ).fetchone()
         if not existing:
@@ -645,44 +645,52 @@ def _apply_late_fees_impl(
     cutoff_str = (date.today() - timedelta(days=max(0, grace_days))).isoformat()
     applied = 0
     emailed = 0
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT {} FROM municipal_bills "
-            "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
-            "AND due_date <> '' AND due_date < %s AND bill_type = ANY(%s)"
-        ).format(sql.SQL(_BILL_COLS)),
-        (cutoff_str, sorted(allowed_bill_types)),
-    ).fetchall()
-    for r in rows:
-        cur_cents = _parse_cents(r[8])
-        paid_cents = _parse_cents(r[19] if len(r) > 19 else "")
-        remaining_cents = max(0, cur_cents - paid_cents)
-        if remaining_cents <= 0:
-            continue
-        fee_cents = flat_cents if flat_cents > 0 else int(round(remaining_cents * (pct / 100.0)))
-        if fee_cents <= 0:
-            continue
-        new_total_cents = cur_cents + fee_cents
-        items = list(r[18]) if len(r) > 18 and isinstance(r[18], list) else [{"label": r[7] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
-        items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
-        new_amt = f"${new_total_cents / 100:.2f}"
-        conn.execute(
-            "UPDATE municipal_bills SET amount_due = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() WHERE id = %s",
-            (new_amt, json.dumps(items), r[0]),
+    pending_emails: list[tuple[str, str, str, str, int, str]] = []
+    with conn.transaction():
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM municipal_bills "
+                "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
+                "AND due_date <> '' AND due_date < %s AND bill_type = ANY(%s) "
+                "FOR UPDATE SKIP LOCKED"
+            ).format(sql.SQL(_BILL_COLS)),
+            (cutoff_str, sorted(allowed_bill_types)),
+        ).fetchall()
+        for r in rows:
+            cur_cents = _parse_cents(r[8])
+            paid_cents = _parse_cents(r[19] if len(r) > 19 else "")
+            remaining_cents = max(0, cur_cents - paid_cents)
+            if remaining_cents <= 0:
+                continue
+            fee_cents = flat_cents if flat_cents > 0 else int(round(remaining_cents * (pct / 100.0)))
+            if fee_cents <= 0:
+                continue
+            new_total_cents = cur_cents + fee_cents
+            items = list(r[18]) if len(r) > 18 and isinstance(r[18], list) else [{"label": r[7] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
+            items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
+            new_amt = f"${new_total_cents / 100:.2f}"
+            updated = conn.execute(
+                "UPDATE municipal_bills SET amount_due = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
+                "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
+                (new_amt, json.dumps(items), r[0]),
+            ).fetchone()
+            if not updated:
+                continue
+            if r[2] == "utility" and r[3]:
+                from ..utilities import sync_utility_account_balance
+                sync_utility_account_balance(conn, r[3])
+            applied += 1
+            if send_emails and r[5] and "@" in r[5]:
+                pending_emails.append((r[5], r[1], r[4], r[9], fee_cents, new_amt))
+    for recipient, ref_num, payer_name, orig_due, fee_cents, new_amt in pending_emails:
+        send_direct_email(
+            [recipient],
+            f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}",
+            f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (originally due {orig_due}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.",
+            link_path="/#pay",
+            request=request,
         )
-        if r[2] == "utility" and r[3]:
-            from ..utilities import sync_utility_account_balance
-            sync_utility_account_balance(conn, r[3])
-        applied += 1
-        if send_emails and r[5] and "@" in r[5]:
-            send_direct_email(
-                [r[5]],
-                f"[DocketHall] Past-Due Notice & Late Fee — {r[1]}",
-                f"Hello {r[4] or 'Resident'},\n\nStatement {r[1]} (originally due {r[9]}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.",
-                link_path="/#pay",
-                request=request,
-            )
-            emailed += 1
+        emailed += 1
     if applied > 0:
         record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)")
     return applied, emailed
