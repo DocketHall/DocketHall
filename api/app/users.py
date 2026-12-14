@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, require_admin, require_not_demo_mode
+from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import get_all_registered_modules
 
@@ -44,16 +45,13 @@ def _validate_permissions(perms: list[str]) -> list[str]:
 
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}$")
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _validate_optional_email(raw_email: str) -> str:
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_email):
-        raise HTTPException(status_code=400, detail="Invalid email address")
-    clean = raw_email.strip()
-    if clean and (len(clean) > 254 or not _EMAIL_RE.match(clean)):
-        raise HTTPException(status_code=400, detail="Invalid email address")
-    return clean
+    try:
+        return validate_optional_email(raw_email)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid email address") from exc
 
 _LOWER = "abcdefghjkmnpqrstuvwxyz"
 _UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -150,8 +148,11 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin)):
                 "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title",
                 (username, clean_email, body.title.strip(), hash_password(password), body.role, Jsonb(clean_perms)),
             ).fetchone()
-    except UniqueViolation:
-        raise HTTPException(status_code=409, detail="Username already exists")
+    except UniqueViolation as exc:
+        constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
+        if "email" in constraint.lower() or "email" in str(exc).lower():
+            raise HTTPException(status_code=409, detail="Email address is already registered") from exc
+        raise HTTPException(status_code=409, detail="Username already exists") from exc
 
     user = _row_to_user(row)
     user["generated_password"] = password
@@ -170,62 +171,68 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
         if body.role is not None:
             raise HTTPException(status_code=400, detail="Cannot change your own role")
 
-    with pool.connection() as conn, conn.transaction():
-        existing = conn.execute(
-            "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
-        ).fetchone()
-        if not existing:
-            raise HTTPException(status_code=404, detail="User not found")
-        if existing[1] == "admin" and body.role is not None:
-            raise HTTPException(status_code=400, detail="Cannot change admin role")
-        if existing[1] == "admin" and body.is_active is False:
-            active_admins = conn.execute(
-                "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
-            ).fetchall()
-            if not any(r[0] != user_id for r in active_admins):
-                raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
+    try:
+        with pool.connection() as conn, conn.transaction():
+            existing = conn.execute(
+                "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
+            ).fetchone()
+            if not existing:
+                raise HTTPException(status_code=404, detail="User not found")
+            if existing[1] == "admin" and body.role is not None:
+                raise HTTPException(status_code=400, detail="Cannot change admin role")
+            if existing[1] == "admin" and body.is_active is False:
+                active_admins = conn.execute(
+                    "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
+                ).fetchall()
+                if not any(r[0] != user_id for r in active_admins):
+                    raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
 
-        new_email = _validate_optional_email(body.email) if body.email is not None else None
-        email_changed = False
-        if new_email is not None:
-            if new_email:
-                dup = conn.execute(
-                    "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> '' AND id <> %s",
-                    (new_email, user_id),
-                ).fetchone()
-                if dup:
-                    raise HTTPException(status_code=409, detail="Email address is already registered")
-            if new_email.lower() != (existing[2] or "").strip().lower():
-                email_changed = True
+            new_email = _validate_optional_email(body.email) if body.email is not None else None
+            email_changed = False
+            if new_email is not None:
+                if new_email:
+                    dup = conn.execute(
+                        "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> '' AND id <> %s",
+                        (new_email, user_id),
+                    ).fetchone()
+                    if dup:
+                        raise HTTPException(status_code=409, detail="Email address is already registered")
+                if new_email.lower() != (existing[2] or "").strip().lower():
+                    email_changed = True
 
-        if body.permissions is not None:
-            perms_param = Jsonb(_validate_permissions(body.permissions))
-        elif body.role is not None and body.role != existing[1]:
-            perms_param = Jsonb([])
-        else:
-            perms_param = None
-        row = conn.execute(
-            "UPDATE users SET "
-            "is_active = COALESCE(%s, is_active), "
-            "role = COALESCE(%s, role), "
-            "email = COALESCE(%s, email), "
-            "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
-            "title = COALESCE(%s, title), "
-            "permissions = COALESCE(%s, permissions) "
-            "WHERE id = %s "
-            "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title",
-            (
-                body.is_active,
-                body.role,
-                new_email,
-                email_changed,
-                body.title.strip() if body.title is not None else None,
-                perms_param,
-                user_id,
-            ),
-        ).fetchone()
-        if body.is_active is False:
-            conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            if body.permissions is not None:
+                perms_param = Jsonb(_validate_permissions(body.permissions))
+            elif body.role is not None and body.role != existing[1]:
+                perms_param = Jsonb([])
+            else:
+                perms_param = None
+            row = conn.execute(
+                "UPDATE users SET "
+                "is_active = COALESCE(%s, is_active), "
+                "role = COALESCE(%s, role), "
+                "email = COALESCE(%s, email), "
+                "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
+                "title = COALESCE(%s, title), "
+                "permissions = COALESCE(%s, permissions) "
+                "WHERE id = %s "
+                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title",
+                (
+                    body.is_active,
+                    body.role,
+                    new_email,
+                    email_changed,
+                    body.title.strip() if body.title is not None else None,
+                    perms_param,
+                    user_id,
+                ),
+            ).fetchone()
+            if body.is_active is False:
+                conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+    except UniqueViolation as exc:
+        constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
+        if "email" in constraint.lower() or "email" in str(exc).lower():
+            raise HTTPException(status_code=409, detail="Email address is already registered") from exc
+        raise HTTPException(status_code=409, detail="Username already exists") from exc
     updated = _row_to_user(row)
     record_audit(admin["username"], "user.updated", "users", user_id, f"Updated user '{updated['username']}' (role={updated['role']}, active={updated['is_active']})")
     return updated
