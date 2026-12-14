@@ -232,7 +232,11 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       const res = await api('/api/ai/confirm', {
         method: 'POST',
         body: JSON.stringify({
-          pending_actions: pendingActions.map((p) => ({ tool: p.tool, args: p.args || {} })),
+          pending_actions: pendingActions.map((p) => ({
+            tool: p.tool,
+            args: p.args || {},
+            confirm_token: p.confirm_token || '',
+          })),
         }),
       });
       const actions = Array.isArray(res?.actions) ? res.actions : [];
