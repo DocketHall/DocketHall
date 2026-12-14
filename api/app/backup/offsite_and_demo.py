@@ -52,7 +52,7 @@ def _load_backup_policy(conn) -> tuple[dict, str]:
     return cfg, secret
 
 
-def _validate_s3_endpoint(raw_endpoint: str) -> str:
+def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> str:
     s3_ep = (raw_endpoint or "").strip()
     if not s3_ep:
         return ""
@@ -91,9 +91,14 @@ def _validate_s3_endpoint(raw_endpoint: str) -> str:
                         raise
                     continue
         return s3_ep
+    if require_https and s3_ep.lower().startswith("http://"):
+        raise ValueError("Public S3 endpoints must use HTTPS (set ALLOW_PRIVATE_S3_ENDPOINT=true for local HTTP)")
     from ..external_search import validate_public_url
+    orig_ep = s3_ep
+    if "://" not in s3_ep:
+        s3_ep = f"https://{s3_ep}"
     validate_public_url(s3_ep, resolve_dns=True)
-    return s3_ep
+    return orig_ep
 
 
 def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
@@ -103,13 +108,17 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
     tenant = get_current_tenant_slug() or "default"
     full_prefix = f"{prefix}{tenant}/"
     if cfg.get("target_type") == "s3_compatible" and (cfg.get("s3_endpoint") or "").strip():
-        validated_ep = _validate_s3_endpoint(cfg["s3_endpoint"])
+        allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+        secure = bool(cfg.get("s3_secure", True))
+        if not secure and not allow_private:
+            raise ValueError("Public S3-compatible backups require TLS (s3_secure=true)")
+        validated_ep = _validate_s3_endpoint(cfg["s3_endpoint"], require_https=not allow_private)
         bucket = (cfg.get("s3_bucket") or "").strip() or _bucket()
         client = BotoS3StorageClient(
             validated_ep,
             access_key=(cfg.get("s3_access_key") or "").strip(),
             secret_key=secret,
-            secure=bool(cfg.get("s3_secure", True)),
+            secure=secure,
             assume_bucket_exists=True,
         )
         return client, bucket, full_prefix
@@ -209,9 +218,12 @@ def update_backup_policy(
     freq = body.schedule_frequency if body.schedule_frequency in ("daily", "weekly") else "daily"
     ttype = body.target_type if body.target_type in ("local_s3", "s3_compatible") else "local_s3"
     s3_ep = body.s3_endpoint.strip()
+    allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+    if ttype == "s3_compatible" and not body.s3_secure and not allow_private:
+        raise HTTPException(status_code=400, detail="Public S3-compatible backups require TLS (s3_secure=true)")
     if s3_ep:
         try:
-            _validate_s3_endpoint(s3_ep)
+            _validate_s3_endpoint(s3_ep, require_https=not allow_private)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     with pool.connection() as conn:

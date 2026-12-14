@@ -17,12 +17,15 @@
 from __future__ import annotations
 
 from datetime import date
+import hashlib
+import hmac
 import json
 import logging
 import queue
 import re
 import sys
 import threading
+import time
 from typing import Annotated, Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -36,10 +39,11 @@ from ..ai_tools_ext import (
     describe_ext_action,
 )
 from ..audit import record_audit
-from ..auth import current_user, is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import _platform_signing_key, current_user, is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
 from ..external_search import normalize_external_urls
 from ..registry import is_feature_enabled, is_module_enabled
+from ..tenancy import get_current_tenant_slug
 from .declarations import *  # noqa: F401,F403
 from .providers import _stream_gemini_or_meta
 from .tool_helpers import *  # noqa: F401,F403
@@ -47,6 +51,38 @@ from .executor import _execute_tool
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
+
+_AI_CONFIRM_TTL_SEC = 3600
+
+
+def _ai_confirm_payload(tool: str, args: dict[str, Any], user: dict, exp: int) -> str:
+    slug = (get_current_tenant_slug() or "default").strip().lower()
+    uid = str(user.get("id", ""))
+    uname = str(user.get("username", ""))
+    canonical_args = json.dumps(args or {}, sort_keys=True, separators=(",", ":"))
+    return f"aic.{slug}.{uid}.{uname}.{exp}.{tool}.{canonical_args}"
+
+
+def _sign_pending_action(tool: str, args: dict[str, Any], user: dict) -> str:
+    exp = int(time.time()) + _AI_CONFIRM_TTL_SEC
+    payload = _ai_confirm_payload(tool, args, user, exp)
+    sig = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def _verify_pending_action(tool: str, args: dict[str, Any], token: str, user: dict) -> bool:
+    if not token or "." not in token:
+        return False
+    exp_str, sig = token.split(".", 1)
+    try:
+        exp = int(exp_str)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    payload = _ai_confirm_payload(tool, args, user, exp)
+    expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, expected)
 
 
 def _pkg_fn(name: str, fallback):
@@ -529,11 +565,21 @@ def _run_ai_command(
                         }
                     else:
                         summary = _describe_proposed_action(fname, fargs)
-                        pending_actions.append({"tool": fname, "args": fargs, "summary": summary})
+                        pending_actions.append({
+                            "tool": fname,
+                            "args": fargs,
+                            "summary": summary,
+                            "confirm_token": _sign_pending_action(fname, fargs, user),
+                        })
                         result_obj = {"ok": True, "status": "pending_confirmation", "proposed": summary}
                 else:
                     summary = _describe_proposed_action(fname, fargs)
-                    pending_actions.append({"tool": fname, "args": fargs, "summary": summary})
+                    pending_actions.append({
+                        "tool": fname,
+                        "args": fargs,
+                        "summary": summary,
+                        "confirm_token": _sign_pending_action(fname, fargs, user),
+                    })
                     result_obj = {"ok": True, "status": "pending_confirmation", "proposed": summary}
             fn_resp_obj = {
                 "name": fname,
@@ -615,6 +661,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
 class AiPendingActionIn(BaseModel):
     tool: str = Field(..., max_length=100)
     args: dict[str, Any] = Field(default_factory=dict, max_length=50)
+    confirm_token: str = Field(..., min_length=16, max_length=256)
 
     @field_validator("args")
     @classmethod
@@ -628,6 +675,12 @@ class AiConfirmIn(BaseModel):
 
 
 def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
+    for item in pending:
+        if not _verify_pending_action(item.tool, item.args, item.confirm_token, user):
+            raise HTTPException(
+                status_code=403,
+                detail="Invalid or expired confirmation token. Please re-run the AI command to review and confirm the action.",
+            )
     actions: list[dict] = []
     errors: list[str] = []
     for item in pending:

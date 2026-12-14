@@ -49,7 +49,7 @@ class SecurityAuditRound22StaticTests(unittest.TestCase):
     def test_platform_signing_key_never_uses_static_empty_constant(self):
         auth_src = (API_APP / "auth.py").read_text(encoding="utf-8")
         self.assertIn("_PROCESS_FALLBACK_SIGNING_SECRET = secrets.token_hex(32)", auth_src)
-        self.assertIn("if not secret and not pw:", auth_src)
+        self.assertIn("if not secret:", auth_src)
 
     def test_complaints_use_per_complaint_upload_token_hash(self):
         schema_src = (API_APP / "complaints" / "schema.py").read_text(encoding="utf-8")
