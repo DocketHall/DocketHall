@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from .audit import record_audit
 from .db import raw_connection
 
 _SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
@@ -339,6 +340,7 @@ def create_tenant(body: TenantCreateIn):
                 finally:
                     conn.execute("SET search_path TO public")
 
+    record_audit("platform_admin", "tenant.create", "tenant", slug, f"Created tenant {slug} (domain={domain or 'none'})")
     return {
         "slug": slug,
         "schema_name": schema,
@@ -373,6 +375,13 @@ def update_tenant(slug: str, body: TenantUpdateIn):
             )
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Custom domain '{new_dom}' is already assigned to another tenant")
+    record_audit(
+        "platform_admin",
+        "tenant.update",
+        "tenant",
+        clean_slug,
+        f"Updated tenant {clean_slug} (status={new_status}, domain={new_dom or 'none'})",
+    )
     return {
         "slug": clean_slug,
         "display_name": new_name,
