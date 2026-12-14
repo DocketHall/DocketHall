@@ -1,13 +1,29 @@
+export function hasControlChars(s) {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
 /**
  * Validate that a URL uses an allowed http:, https:, or safe root-relative path
- * (never `javascript:`, `data:`, `vbscript:`, or protocol-relative `//`).
+ * (never `javascript:`, `data:`, `vbscript:`, control chars, or protocol-relative `//`).
  * Returns the trimmed URL or '' if unsafe.
  */
 export function safeHttpUrl(raw) {
   const s = String(raw || '').trim();
-  if (!s) return '';
+  if (!s || hasControlChars(s)) return '';
   if (s.startsWith('/') && !s.startsWith('//') && !s.includes('\\')) {
-    return s;
+    try {
+      const u = new URL(s, 'https://example.invalid');
+      if (u.origin === 'https://example.invalid') {
+        return s;
+      }
+    } catch {
+      return '';
+    }
+    return '';
   }
   try {
     const u = new URL(s);
@@ -25,7 +41,7 @@ export function safeHttpUrl(raw) {
  */
 export function isExternalHttpUrl(raw) {
   const s = String(raw || '').trim();
-  if (!s) return false;
+  if (!s || hasControlChars(s)) return false;
   try {
     const u = new URL(s);
     return u.protocol === 'http:' || u.protocol === 'https:';
