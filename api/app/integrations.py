@@ -18,7 +18,6 @@ import contextvars
 import json
 import logging
 import os
-import re
 import smtplib
 import threading
 import urllib.error
@@ -30,6 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from .audit import record_audit
 from .auth import (
     has_permission,
     is_managed_hosting,
@@ -38,6 +38,7 @@ from .auth import (
     require_not_demo_mode,
     require_permission,
 )
+from .blog_utils import validate_optional_email
 from .db import pool
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
@@ -295,7 +296,15 @@ def update_google_cloud_config(body: GoogleCloudConfigIn, admin: dict = Depends(
                 """,
                 (new_enabled, new_key, new_project, validated_param, new_status, admin["username"]),
             )
-        return _load_google_cloud_state(conn)
+        state = _load_google_cloud_state(conn)
+    record_audit(
+        admin["username"],
+        "integrations.google_cloud_updated",
+        "core_integrations",
+        "google_cloud",
+        f"Updated Google Cloud integration (enabled={new_enabled})",
+    )
+    return state
 
 
 @router.post("/google-cloud/validate")
@@ -332,11 +341,19 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
 
 
 @router.delete("/google-cloud")
-def delete_google_cloud_config(_: dict = Depends(require_infra_admin)):
+def delete_google_cloud_config(admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Removing Google Cloud configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'google_cloud'")
-        return _load_google_cloud_state(conn)
+        state = _load_google_cloud_state(conn)
+    record_audit(
+        admin["username"],
+        "integrations.google_cloud_deleted",
+        "core_integrations",
+        "google_cloud",
+        "Deleted Google Cloud integration",
+    )
+    return state
 
 
 # ------------------------------------------------------------------ Outgoing SMTP & Per-Module Notification Routing
@@ -721,7 +738,6 @@ class EmailConfigIn(BaseModel):
     enabled: bool | None = None
 
 
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _MAX_NOTIFICATION_RECIPIENTS = 25
 _MAX_NOTIFICATION_USER_IDS = 50
 
@@ -733,8 +749,10 @@ def _parse_and_validate_email_list(raw: str, *, field_label: str, max_count: int
     if len(emails) > max_count:
         raise HTTPException(status_code=400, detail=f"{field_label} may contain at most {max_count} email addresses")
     for em in emails:
-        if len(em) > 254 or not _EMAIL_RE.match(em):
-            raise HTTPException(status_code=400, detail=f"Invalid email address in {field_label}")
+        try:
+            validate_optional_email(em)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid email address in {field_label}") from exc
     return emails
 
 
@@ -822,7 +840,15 @@ def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_infra
             """,
             (new_enabled, new_pw, new_sender, Jsonb(cur_cfg), admin["username"]),
         )
-        return _load_email_state(conn)
+        state = _load_email_state(conn)
+    record_audit(
+        admin["username"],
+        "integrations.email_updated",
+        "core_integrations",
+        "gmail_smtp",
+        f"Updated SMTP email integration (enabled={new_enabled})",
+    )
+    return state
 
 
 @router.post("/email/test")
@@ -878,11 +904,19 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
 
 
 @router.delete("/email")
-def delete_email_config(_: dict = Depends(require_infra_admin)):
+def delete_email_config(admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Removing outgoing email configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
-        return _load_email_state(conn)
+        state = _load_email_state(conn)
+    record_audit(
+        admin["username"],
+        "integrations.email_deleted",
+        "core_integrations",
+        "gmail_smtp",
+        "Deleted SMTP email integration",
+    )
+    return state
 
 
 class PrintMailConfigIn(BaseModel):
@@ -1041,15 +1075,31 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
             """,
             (new_enabled, new_key, Jsonb(cur_cfg), admin["username"]),
         )
-        return _load_print_mail_state(conn)
+        state = _load_print_mail_state(conn)
+    record_audit(
+        admin["username"],
+        "integrations.print_mail_updated",
+        "core_integrations",
+        "print_mail",
+        f"Updated Print & Mail integration (vendor={active_vendor}, enabled={new_enabled})",
+    )
+    return state
 
 
 @router.delete("/print-mail")
-def delete_print_mail_config(_: dict = Depends(require_infra_admin)):
+def delete_print_mail_config(admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Removing Print & Mail configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
-        return _load_print_mail_state(conn)
+        state = _load_print_mail_state(conn)
+    record_audit(
+        admin["username"],
+        "integrations.print_mail_deleted",
+        "core_integrations",
+        "print_mail",
+        "Deleted Print & Mail integration",
+    )
+    return state
 
 
 @router.get("/notification-users")
@@ -1144,6 +1194,13 @@ def update_module_notifications(
                 """,
                 (Jsonb(all_rules), user["username"]),
             )
+    record_audit(
+        user["username"],
+        "integrations.notifications_updated",
+        "core_integrations",
+        module_id,
+        f"Updated notification routing for {module_id}",
+    )
     return get_module_notifications(module_id, user)
 
 

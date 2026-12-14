@@ -26,7 +26,6 @@ POST_COMMENT_OVERRIDES = ("inherit", "disabled", "moderated", "open")
 RSS_POLICIES = ("always_ask", "include", "exclude")
 COMMENT_STATUSES = ("pending", "approved", "rejected")
 
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -189,13 +188,13 @@ def validate_optional_email(raw: str) -> str:
 def validate_comment_input(author_name: str, author_email: str, body: str) -> tuple[str, str, str]:
     """Validate and clean a public blog comment submission."""
     name = " ".join((author_name or "").split()).strip()
-    email = (author_email or "").strip().lower()
     text = (body or "").strip()
     if len(name) < 1 or len(name) > 120:
         raise ValueError("Name is required and must be 120 characters or fewer.")
-    if email:
-        if len(email) > 254 or not _EMAIL_RE.match(email):
-            raise ValueError("Please enter a valid email address or leave email blank.")
+    try:
+        email = validate_optional_email(author_email).lower()
+    except ValueError as exc:
+        raise ValueError("Please enter a valid email address or leave email blank.") from exc
     if len(text) < 2 or len(text) > 4000:
         raise ValueError("Comment must be between 2 and 4,000 characters.")
     return name, email, text

@@ -150,9 +150,9 @@ def update_category(
 def delete_category(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Delete a blog category, its posts/comments, and clean up stored images."""
     require_not_demo_mode("Deleting blog categories")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cat_row = conn.execute(
-            "SELECT id, name, image_key FROM blog_categories WHERE id = %s",
+            "SELECT id, name, image_key FROM blog_categories WHERE id = %s FOR UPDATE",
             (category_id,),
         ).fetchone()
         if not cat_row:
@@ -198,17 +198,27 @@ async def upload_category_image(
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Blog category not found")
-        old_key = existing[0]
     obj_key, orig, _ = await _upload_validated_image(file, f"blog/categories/{category_id}")
-    with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE blog_categories SET image_key = %s, image_filename = %s, updated_at = now() "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_CAT_COLS)),
-            (obj_key, orig, category_id),
-        ).fetchone()
-    if old_key:
+    try:
+        with pool.connection() as conn, conn.transaction():
+            locked = conn.execute(
+                "SELECT image_key FROM blog_categories WHERE id = %s FOR UPDATE",
+                (category_id,),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Blog category not found")
+            old_key = locked[0]
+            row = conn.execute(
+                sql.SQL(
+                    "UPDATE blog_categories SET image_key = %s, image_filename = %s, updated_at = now() "
+                    "WHERE id = %s RETURNING {}"
+                ).format(sql.SQL(_CAT_COLS)),
+                (obj_key, orig, category_id),
+            ).fetchone()
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
+    if old_key and old_key != obj_key:
         _remove_storage_objects([old_key])
     record_audit(user["username"], "blog.category_image", f"Uploaded {orig} to category #{category_id}")
     return _row_to_category(row)
@@ -481,22 +491,32 @@ async def upload_post_image(
         existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Blog post not found")
-        old_key = existing[0]
     obj_key, orig, _ = await _upload_validated_image(file, f"blog/posts/{post_id}")
-    with pool.connection() as conn:
-        conn.execute(
-            "UPDATE blog_posts SET image_key = %s, image_filename = %s, updated_at = now() WHERE id = %s",
-            (obj_key, orig, post_id),
-        )
-        full_row = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM blog_posts p "
-                "JOIN blog_categories c ON c.id = p.category_id "
-                "{} WHERE p.id = %s"
-            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
-            (post_id,),
-        ).fetchone()
-    if old_key:
+    try:
+        with pool.connection() as conn, conn.transaction():
+            locked = conn.execute(
+                "SELECT image_key FROM blog_posts WHERE id = %s FOR UPDATE",
+                (post_id,),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Blog post not found")
+            old_key = locked[0]
+            conn.execute(
+                "UPDATE blog_posts SET image_key = %s, image_filename = %s, updated_at = now() WHERE id = %s",
+                (obj_key, orig, post_id),
+            )
+            full_row = conn.execute(
+                sql.SQL(
+                    "SELECT {} FROM blog_posts p "
+                    "JOIN blog_categories c ON c.id = p.category_id "
+                    "{} WHERE p.id = %s"
+                ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
+                (post_id,),
+            ).fetchone()
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
+    if old_key and old_key != obj_key:
         _remove_storage_objects([old_key])
     record_audit(user["username"], "blog.post_image", f"Uploaded {orig} to blog post #{post_id}")
     return _row_to_post(full_row)
