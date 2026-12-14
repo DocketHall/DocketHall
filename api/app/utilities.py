@@ -1735,6 +1735,7 @@ def apply_utility_late_fees(
             send_emails=send_emails,
             actor=user["username"],
             request=request,
+            allowed_bill_types={"utility"},
         )
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
 
