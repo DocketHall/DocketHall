@@ -42,7 +42,7 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
         self.assertIn("Finalized agenda packet PDF can only be reverted by an administrator", src)
         self.assertIn("Approved minutes PDF can only be reverted by an administrator", src)
         self.assertIn("Approved minutes cannot be overwritten with an auto-generated draft", src)
-        self.assertIn("Cannot add minutes approval item to a finalized agenda", src)
+        self.assertIn('_require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")', src)
 
     def test_subscriptions_throttle_confirm_email_gate_demo_and_block_unverified_sms(self):
         """Subscriptions must throttle confirmation emails, block demo dispatch, and never enable unverified SMS."""
