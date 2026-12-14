@@ -24,7 +24,7 @@ def test_notifications_role_based_pending_and_resolve(admin_client, anon_client)
             cur.execute("SELECT id FROM users WHERE username = 'res_notif'")
             res_id = cur.fetchone()[0]
             cur.execute(
-                "UPDATE users SET role = 'non_admin_staff', title = 'City Engineer' WHERE username = 'eng_notif'"
+                "UPDATE users SET role = 'non_admin_staff', title = 'City Engineer', permissions = '[\"permits.manage\"]'::jsonb WHERE username = 'eng_notif'"
             )
             cur.execute(
                 """
