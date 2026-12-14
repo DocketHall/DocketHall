@@ -274,6 +274,17 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
             _maybe_auto_issue_permit(conn, item_id, "stripe")
             return True
     elif item_type == "reservation":
+        prev = conn.execute(
+            "SELECT fee_amount FROM facility_reservations "
+            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+            "FOR UPDATE",
+            (item_id,),
+        ).fetchone()
+        if not prev:
+            return False
+        bal_cents = _parse_cents(prev[0])
+        if paid_amount_cents is not None and paid_amount_cents < bal_cents:
+            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         row = conn.execute(
             "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
             "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
@@ -282,6 +293,17 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         ).fetchone()
         return bool(row)
     elif item_type == "program_registration":
+        prev = conn.execute(
+            "SELECT fee_amount FROM program_registrations "
+            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+            "FOR UPDATE",
+            (item_id,),
+        ).fetchone()
+        if not prev:
+            return False
+        bal_cents = _parse_cents(prev[0])
+        if paid_amount_cents is not None and paid_amount_cents < bal_cents:
+            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         row = conn.execute(
             "UPDATE program_registrations SET payment_status = 'paid', updated_at = now() "
             "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "

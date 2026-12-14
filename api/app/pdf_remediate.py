@@ -27,6 +27,7 @@ import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
+from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
@@ -284,9 +285,10 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -
         if module_filter != "all" and module_filter.lower() != mod_label.lower():
             continue
         try:
-            rows = conn.execute(sql_query).fetchall()
-        except Exception:
-            logger.debug("Skipping PDF audit query %s", source_type, exc_info=True)
+            with conn.transaction():
+                rows = conn.execute(sql_query).fetchall()
+        except UndefinedTable:
+            logger.debug("Skipping unbootstrapped PDF audit query %s", source_type, exc_info=True)
             continue
         for sid, key, label, fname in rows:
             clean_key = (key or "").lstrip("/")

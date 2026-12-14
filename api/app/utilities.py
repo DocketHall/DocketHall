@@ -19,6 +19,7 @@ import io
 import json
 import base64
 import logging
+import math
 import re
 import urllib.error
 import urllib.request
@@ -27,6 +28,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from psycopg import sql
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -540,38 +542,42 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
     acct = body.account_number.strip()
     clean_email = _validate_optional_email(body.customer_email)
     with pool.connection() as conn:
-        if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (acct,)).fetchone():
+        try:
+            with conn.transaction():
+                if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (acct,)).fetchone():
+                    raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
+                r = conn.execute(
+                    sql.SQL(
+                        "INSERT INTO utility_accounts "
+                        "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                        "mailing_city, mailing_state, mailing_zip, paperless_only, "
+                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes, status, parcel_id, opened_at) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING {}"
+                    ).format(sql.SQL(_ACCOUNT_COLS)),
+                    (
+                        acct,
+                        body.customer_name.strip(),
+                        clean_email,
+                        body.mailing_address_line1.strip(),
+                        body.mailing_address_line2.strip(),
+                        body.mailing_city.strip(),
+                        body.mailing_state.strip(),
+                        body.mailing_zip.strip(),
+                        bool(body.paperless_only),
+                        body.service_address.strip(),
+                        body.billing_cycle.strip() or "1",
+                        body.meter_id.strip(),
+                        body.last_read_date.strip(),
+                        body.last_read_value,
+                        body.previous_balance,
+                        body.gl_account_code.strip(),
+                        body.notes.strip(),
+                        body.status if body.status in ("active", "pending", "closed") else "active",
+                        body.parcel_id.strip(),
+                    ),
+                ).fetchone()
+        except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
-        r = conn.execute(
-            sql.SQL(
-                "INSERT INTO utility_accounts "
-                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-                "mailing_city, mailing_state, mailing_zip, paperless_only, "
-                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes, status, parcel_id, opened_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING {}"
-            ).format(sql.SQL(_ACCOUNT_COLS)),
-            (
-                acct,
-                body.customer_name.strip(),
-                clean_email,
-                body.mailing_address_line1.strip(),
-                body.mailing_address_line2.strip(),
-                body.mailing_city.strip(),
-                body.mailing_state.strip(),
-                body.mailing_zip.strip(),
-                bool(body.paperless_only),
-                body.service_address.strip(),
-                body.billing_cycle.strip() or "1",
-                body.meter_id.strip(),
-                body.last_read_date.strip(),
-                body.last_read_value,
-                body.previous_balance,
-                body.gl_account_code.strip(),
-                body.notes.strip(),
-                body.status if body.status in ("active", "pending", "closed") else "active",
-                body.parcel_id.strip(),
-            ),
-        ).fetchone()
     record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}")
     return _row_to_account(r)
 
@@ -908,9 +914,12 @@ def _num_field(row: dict, key: str, default: float = 0.0) -> float:
     if not raw:
         return default
     try:
-        return float(raw)
+        val = float(raw)
     except ValueError:
         return default
+    if not math.isfinite(val) or abs(val) > 1_000_000_000:
+        raise ValueError(f"Invalid numeric value for {key}")
+    return val
 
 
 MAX_UTILITY_CSV_ROWS = 5000
@@ -962,23 +971,27 @@ async def import_utility_csv(
                     errors.append({"row": row_num, "error": "Invalid customer_email"})
                     continue
 
-                prev_read = _num_field(row, "prev_read", 0.0)
-                cur_read = _num_field(row, "cur_read", 0.0)
-                meter_cons = max(0.0, cur_read - prev_read)
-                total_cons_raw = row.get("total_consumption", "")
-                total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
+                try:
+                    prev_read = _num_field(row, "prev_read", 0.0)
+                    cur_read = _num_field(row, "cur_read", 0.0)
+                    meter_cons = max(0.0, cur_read - prev_read)
+                    total_cons_raw = row.get("total_consumption", "")
+                    total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
 
-                prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
-                if prev_bal_raw:
-                    prev_bal = _num_field(row, "previous_balance", 0.0)
-                else:
-                    ex_acct = conn.execute(
-                        "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
-                        (account_number,),
-                    ).fetchone()
-                    prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
-                pmt = _num_field(row, "payments", 0.0)
-                adj = _num_field(row, "adjustments", 0.0)
+                    prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
+                    if prev_bal_raw:
+                        prev_bal = _num_field(row, "previous_balance", 0.0)
+                    else:
+                        ex_acct = conn.execute(
+                            "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
+                            (account_number,),
+                        ).fetchone()
+                        prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
+                    pmt = _num_field(row, "payments", 0.0)
+                    adj = _num_field(row, "adjustments", 0.0)
+                except ValueError as exc:
+                    errors.append({"row": row_num, "error": str(exc)})
+                    continue
 
                 calc = calculate_utility_charges(
                     settings,
@@ -987,6 +1000,9 @@ async def import_utility_csv(
                     payments=pmt,
                     adjustments=adj,
                 )
+                if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
+                    errors.append({"row": row_num, "error": "Calculated total due cannot be negative"})
+                    continue
 
                 meter_id = row.get("meter_id", "")
                 prev_date = row.get("prev_date") or row.get("service_period_from", "")
@@ -1619,37 +1635,40 @@ def transfer_utility_account(
         if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (new_acct_num,)).fetchone():
             raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
 
-        new_r = conn.execute(
-            sql.SQL(
-                "INSERT INTO utility_accounts "
-                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-                "mailing_city, mailing_state, mailing_zip, paperless_only, "
-                "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
-                "previous_balance, gl_account_code, notes, status, parcel_id, opened_at, transferred_from_account_id) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, 'active', %s, now(), %s) "
-                "RETURNING {}"
-            ).format(sql.SQL(_ACCOUNT_COLS)),
-            (
-                new_acct_num,
-                body.new_customer_name.strip(),
-                _validate_optional_email(body.new_customer_email),
-                body.new_mailing_address_line1.strip() or old_acct["service_address"],
-                body.new_mailing_address_line2.strip(),
-                body.new_mailing_city.strip() or old_acct["mailing_city"],
-                body.new_mailing_state.strip() or old_acct["mailing_state"],
-                body.new_mailing_zip.strip() or old_acct["mailing_zip"],
-                bool(body.paperless_only),
-                old_acct["service_address"],
-                old_acct["billing_cycle"],
-                old_acct["meter_id"],
-                final_date,
-                final_read,
-                old_acct["gl_account_code"],
-                body.notes.strip() or f"Transferred from {old_acct['account_number']}",
-                old_acct["parcel_id"],
-                account_id,
-            ),
-        ).fetchone()
+        try:
+            new_r = conn.execute(
+                sql.SQL(
+                    "INSERT INTO utility_accounts "
+                    "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                    "mailing_city, mailing_state, mailing_zip, paperless_only, "
+                    "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
+                    "previous_balance, gl_account_code, notes, status, parcel_id, opened_at, transferred_from_account_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, 'active', %s, now(), %s) "
+                    "RETURNING {}"
+                ).format(sql.SQL(_ACCOUNT_COLS)),
+                (
+                    new_acct_num,
+                    body.new_customer_name.strip(),
+                    _validate_optional_email(body.new_customer_email),
+                    body.new_mailing_address_line1.strip() or old_acct["service_address"],
+                    body.new_mailing_address_line2.strip(),
+                    body.new_mailing_city.strip() or old_acct["mailing_city"],
+                    body.new_mailing_state.strip() or old_acct["mailing_state"],
+                    body.new_mailing_zip.strip() or old_acct["mailing_zip"],
+                    bool(body.paperless_only),
+                    old_acct["service_address"],
+                    old_acct["billing_cycle"],
+                    old_acct["meter_id"],
+                    final_date,
+                    final_read,
+                    old_acct["gl_account_code"],
+                    body.notes.strip() or f"Transferred from {old_acct['account_number']}",
+                    old_acct["parcel_id"],
+                    account_id,
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
     record_audit(
         user["username"],
         "utilities.transfer_account",

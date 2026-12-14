@@ -25,6 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from PIL import Image as PILImage
 
+from ..audit import record_audit
 from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode
 from ..blog_utils import strip_image_metadata
 from ..db import pool
@@ -104,7 +105,7 @@ def _validate_optional_http_url(url: str, field_label: str) -> str:
 
 
 @router.put("/preferences/general")
-def update_general_preferences(body: GeneralPreferencesIn, _: dict = Depends(get_staff_user)):
+def update_general_preferences(body: GeneralPreferencesIn, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Updating site branding and general preferences")
     alert_url = _validate_optional_http_url(body.alert_link_url, "Alert link URL")
     city_url = _validate_optional_http_url(body.city_website_url, "Main city website URL")
@@ -197,6 +198,16 @@ def update_general_preferences(body: GeneralPreferencesIn, _: dict = Depends(get
                 hidden_cards_json,
             ),
         )
+        actor = user.get("username", "") if isinstance(user, dict) else ""
+        if actor:
+            record_audit(
+                actor,
+                "branding.preferences_update",
+                "preferences",
+                "1",
+                "Updated site branding and general preferences",
+                conn=conn,
+            )
         return _load_preferences(conn)
 
 
@@ -209,6 +220,7 @@ def update_home_text(
     home_blog_style: str | None = None,
     home_blog_position: str | None = None,
     home_blog_heading: str | None = None,
+    actor: str = "",
 ) -> dict:
     """Update custom portal welcome text and/or main-page blog feed display preferences."""
     require_not_demo_mode("Updating portal home text")
@@ -251,6 +263,15 @@ def update_home_text(
                 clean_blog_heading,
             ),
         )
+        if actor:
+            record_audit(
+                actor,
+                "branding.home_text_update",
+                "preferences",
+                "1",
+                "Updated portal home text and blog settings",
+                conn=conn,
+            )
     return get_preferences_branding()
 
 
@@ -312,6 +333,16 @@ async def upload_preferences_logo(
                     "UPDATE agenda_preferences SET city_logo_key = %s, updated_at = now() WHERE id = 1",
                     (new_key,),
                 )
+                actor = _.get("username", "") if isinstance(_, dict) else ""
+                if actor:
+                    record_audit(
+                        actor,
+                        "branding.logo_upload",
+                        "preferences",
+                        "1",
+                        "Uploaded city logo",
+                        conn=conn,
+                    )
                 prefs = _load_preferences(conn)
         except Exception:
             _remove_storage_objects([new_key])
@@ -356,7 +387,7 @@ def get_preferences_logo():
 
 
 @router.delete("/preferences/logo")
-def delete_preferences_logo(_: dict = Depends(get_staff_user)):
+def delete_preferences_logo(user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting city logo")
     with pool.connection() as conn:
         old_row = conn.execute(
@@ -366,6 +397,16 @@ def delete_preferences_logo(_: dict = Depends(get_staff_user)):
         conn.execute(
             "UPDATE agenda_preferences SET city_logo_key = '', updated_at = now() WHERE id = 1"
         )
+        actor = user.get("username", "") if isinstance(user, dict) else ""
+        if actor:
+            record_audit(
+                actor,
+                "branding.logo_delete",
+                "preferences",
+                "1",
+                "Deleted city logo",
+                conn=conn,
+            )
         prefs = _load_preferences(conn)
 
     _remove_storage_objects([old_key] if old_key else [])
@@ -431,6 +472,16 @@ async def upload_preferences_hero(
                     "UPDATE agenda_preferences SET hero_image_key = %s, updated_at = now() WHERE id = 1",
                     (new_key,),
                 )
+                actor = _.get("username", "") if isinstance(_, dict) else ""
+                if actor:
+                    record_audit(
+                        actor,
+                        "branding.hero_upload",
+                        "preferences",
+                        "1",
+                        "Uploaded hero banner",
+                        conn=conn,
+                    )
                 prefs = _load_preferences(conn)
         except Exception:
             _remove_storage_objects([new_key])
@@ -476,7 +527,7 @@ def get_preferences_hero():
     )
 
 
-def delete_preferences_hero(_: dict = Depends(get_staff_user)):
+def delete_preferences_hero(user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting hero banner")
     with pool.connection() as conn:
         old_row = conn.execute(
@@ -486,6 +537,16 @@ def delete_preferences_hero(_: dict = Depends(get_staff_user)):
         conn.execute(
             "UPDATE agenda_preferences SET hero_image_key = '', updated_at = now() WHERE id = 1"
         )
+        actor = user.get("username", "") if isinstance(user, dict) else ""
+        if actor:
+            record_audit(
+                actor,
+                "branding.hero_delete",
+                "preferences",
+                "1",
+                "Deleted hero banner",
+                conn=conn,
+            )
         prefs = _load_preferences(conn)
 
     _remove_storage_objects([old_key] if old_key else [])
@@ -493,7 +554,7 @@ def delete_preferences_hero(_: dict = Depends(get_staff_user)):
 
 
 @router.put("/preferences")
-def update_preferences(body: AgendaPreferencesIn, _: dict = Depends(get_staff_user)):
+def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Updating agenda preferences")
     clean_bodies: list[str] = []
     seen: set[str] = set()
@@ -567,6 +628,16 @@ def update_preferences(body: AgendaPreferencesIn, _: dict = Depends(get_staff_us
             "updated_at = now()",
             vals,
         )
+        actor = user.get("username", "") if isinstance(user, dict) else ""
+        if actor:
+            record_audit(
+                actor,
+                "agendas.preferences_update",
+                "preferences",
+                "1",
+                "Updated agenda preferences",
+                conn=conn,
+            )
         return _load_preferences(conn)
 
 

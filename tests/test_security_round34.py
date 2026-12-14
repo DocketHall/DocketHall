@@ -113,8 +113,8 @@ class TestRound34StripeStateTransitionsAndDemoGuard(unittest.TestCase):
         self.assertIn("payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined')", fn_src)
         self.assertEqual(
             fn_src.count("payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined')"),
-            2,
-            "Both reservation and program_registration must guard against cancelled/declined and non-unpaid states",
+            4,
+            "Both SELECT FOR UPDATE and UPDATE for reservation and program_registration must guard against cancelled/declined and non-unpaid states",
         )
         self.assertEqual(
             fn_src.count("payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax')"),
