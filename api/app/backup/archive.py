@@ -339,6 +339,7 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
     tmp.close()
 
     file_checksums: dict[str, str] = {}
+    table_checksums: dict[str, str] = {}
     warnings: list[str] = []
 
     try:
@@ -359,7 +360,10 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                     rows = [{**r, "secret": ""} if "secret" in r else r for r in rows]
                 elif tname == "public_subscriptions":
                     rows = [{**r, "token": ""} if "token" in r else r for r in rows]
-                zf.writestr(f"data/{tname}.json", json.dumps(rows, indent=2))
+                tbl_json = json.dumps(rows, indent=2)
+                tbl_path = f"data/{tname}.json"
+                zf.writestr(tbl_path, tbl_json)
+                table_checksums[tbl_path] = hashlib.sha256(tbl_json.encode("utf-8")).hexdigest()
 
             # 2. Human-readable agendas & attachments index
             items_by_agenda: dict[int, list[dict]] = {}
@@ -535,9 +539,16 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "includes_users": include_users,
                 "row_counts": {k: len(v) for k, v in table_data.items()},
                 "file_checksums": file_checksums,
+                "table_checksums": table_checksums,
                 "warnings": warnings,
             }
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+            cred_notice = (
+                "\nSECURITY WARNING: This archive includes user password hashes (data/users.json).\n"
+                "Store it encrypted at rest and never share it over unencrypted channels.\n"
+                if include_users
+                else ""
+            )
             zf.writestr(
                 "README.txt",
                 "DocketHall Full Archive\n"
@@ -546,8 +557,9 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "                 council submissions (CSV), preferences, and templates.\n"
                 "- data/          Machine-reconstructible JSON table exports.\n"
                 "- files/         Uploaded document attachments and logo from object storage.\n"
-                "- manifest.json  Archive metadata and SHA-256 file checksums.\n\n"
-                "To restore onto a fresh DocketHall instance:\n"
+                "- manifest.json  Archive metadata and SHA-256 file checksums.\n"
+                + cred_notice
+                + "\nTo restore onto a fresh DocketHall instance:\n"
                 "Sign in as admin -> Manage Users -> Backup & Restore -> upload this .zip.\n",
             )
     except Exception:
@@ -558,10 +570,13 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
 
 
 @router.get("/export")
-def export_archive(user: dict = Depends(require_infra_admin)):
+def export_archive(
+    include_users: bool = True,
+    user: dict = Depends(require_infra_admin),
+):
     """Export all DocketHall data in a human-readable and machine-reconstructible .zip archive."""
     require_not_demo_mode("Backup export")
-    tmp_path = _build_backup_zip(include_users=True, exported_by=user["username"])
+    tmp_path = _build_backup_zip(include_users=include_users, exported_by=user["username"])
 
     with pool.connection() as conn:
         conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
@@ -660,6 +675,15 @@ async def import_archive(
                     if not key:
                         raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
                     file_keys_to_restore.append((arc_path, key))
+
+            table_checksums = manifest.get("table_checksums") or {}
+            for tbl_path, expected_sha in table_checksums.items():
+                if tbl_path not in names:
+                    raise HTTPException(status_code=400, detail=f"Archive missing table: {tbl_path}")
+                remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
+                actual_sha, member_bytes = _sha256_zip_member(zf, tbl_path, max_bytes=min(MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget))
+                if actual_sha != expected_sha:
+                    raise HTTPException(status_code=400, detail=f"Checksum mismatch for {tbl_path}")
 
             table_rows: dict[str, list[dict]] = {}
             has_users = ("data/users.json" in names) and (user["role"] == "admin")
