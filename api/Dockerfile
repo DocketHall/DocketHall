@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ARG CIVICDESK_COMMIT=unknown
 ENV PYTHONDONTWRITEBYTECODE=1 \
