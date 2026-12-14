@@ -404,8 +404,8 @@ class LocationIn(BaseModel):
     website_url: str = Field("", max_length=2048)
     amenities: str = Field("", max_length=2000)
     ada_accessible: bool = True
-    latitude: float | None = Field(None, ge=-90.0, le=90.0)
-    longitude: float | None = Field(None, ge=-180.0, le=180.0)
+    latitude: float | None = Field(None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(None, ge=-180.0, le=180.0, allow_inf_nan=False)
     sort_order: int = 0
     is_public: bool = True
 
@@ -421,8 +421,8 @@ class LocationPatch(BaseModel):
     website_url: str | None = Field(None, max_length=2048)
     amenities: str | None = Field(None, max_length=2000)
     ada_accessible: bool | None = None
-    latitude: float | None = Field(None, ge=-90.0, le=90.0)
-    longitude: float | None = Field(None, ge=-180.0, le=180.0)
+    latitude: float | None = Field(None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(None, ge=-180.0, le=180.0, allow_inf_nan=False)
     sort_order: int | None = None
     is_public: bool | None = None
 

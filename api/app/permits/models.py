@@ -15,10 +15,47 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Pydantic request and response models for the permits module."""
+import json
 from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+_MAX_JSONB_BYTES = 64 * 1024
+_MAX_JSONB_DEPTH = 8
+_MAX_JSONB_KEYS = 100
+
+
+def _check_json_depth(obj: Any, max_depth: int, _depth: int = 0) -> None:
+    if _depth > max_depth:
+        raise ValueError(f"JSON payload exceeds maximum nesting depth of {max_depth}")
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _check_json_depth(v, max_depth, _depth + 1)
+    elif isinstance(obj, list):
+        for item in obj:
+            _check_json_depth(item, max_depth, _depth + 1)
+
+
+def validate_jsonb_payload(
+    val: Any,
+    *,
+    max_bytes: int = _MAX_JSONB_BYTES,
+    max_depth: int = _MAX_JSONB_DEPTH,
+    max_keys: int = _MAX_JSONB_KEYS,
+) -> Any:
+    if val is None:
+        return None
+    if isinstance(val, dict) and len(val) > max_keys:
+        raise ValueError(f"JSON object exceeds maximum of {max_keys} keys")
+    _check_json_depth(val, max_depth)
+    try:
+        encoded = json.dumps(val, separators=(",", ":")).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Payload must be valid JSON") from exc
+    if len(encoded) > max_bytes:
+        raise ValueError(f"JSON payload exceeds maximum size of {max_bytes} bytes")
+    return val
 
 
 class PortalSettingsIn(BaseModel):
@@ -416,8 +453,8 @@ class PermitTypeIn(BaseModel):
     kind: Literal["construction", "annual_license"] = "construction"
     expiration_rule: Literal["none", "calendar_year", "one_year"] = "none"
     required_fields: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(["property_address"]), max_length=200)
-    custom_fields: list[dict[str, Any]] = []
-    workflow_template: list[dict[str, Any]] = []
+    custom_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    workflow_template: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
     pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] = "quote_required"
     base_fee_cents: int | None = None
     state_surcharge_cents: int = 0
@@ -425,6 +462,11 @@ class PermitTypeIn(BaseModel):
     requires_as_built: bool = False
     as_built_requirements_text: str = Field(default="", max_length=20000)
     as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] = "city_engineer"
+
+    @field_validator("custom_fields", "workflow_template")
+    @classmethod
+    def _validate_jsonb(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 class PermitTypePatch(BaseModel):
@@ -435,8 +477,8 @@ class PermitTypePatch(BaseModel):
     kind: Literal["construction", "annual_license"] | None = None
     expiration_rule: Literal["none", "calendar_year", "one_year"] | None = None
     required_fields: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
-    custom_fields: list[dict[str, Any]] | None = None
-    workflow_template: list[dict[str, Any]] | None = None
+    custom_fields: list[dict[str, Any]] | None = Field(default=None, max_length=100)
+    workflow_template: list[dict[str, Any]] | None = Field(default=None, max_length=50)
     pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] | None = None
     base_fee_cents: int | None = None
     state_surcharge_cents: int | None = None
@@ -444,6 +486,11 @@ class PermitTypePatch(BaseModel):
     requires_as_built: bool | None = None
     as_built_requirements_text: str | None = Field(default=None, max_length=20000)
     as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] | None = None
+
+    @field_validator("custom_fields", "workflow_template")
+    @classmethod
+    def _validate_jsonb(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 class PermitUseIn(BaseModel):
@@ -491,9 +538,14 @@ class PermitCreateIn(BaseModel):
     accepted_terms: bool = False
     save_as_draft: bool = False
     project_name: str = Field(default="", max_length=500)
-    custom_data: dict[str, Any] = {}
+    custom_data: dict[str, Any] = Field(default_factory=dict, max_length=100)
     prerequisite_permit_id: int | None = None
     related_permit_id: int | None = None
+
+    @field_validator("custom_data")
+    @classmethod
+    def _validate_custom_data(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 class PermitDraftPatchIn(BaseModel):
@@ -514,7 +566,12 @@ class PermitDraftPatchIn(BaseModel):
     estimated_value: str | None = Field(default=None, max_length=500)
     accepted_terms: bool | None = None
     project_name: str | None = Field(default=None, max_length=500)
-    custom_data: dict[str, Any] | None = None
+    custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
+
+    @field_validator("custom_data")
+    @classmethod
+    def _validate_custom_data(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 class PermitLinkIn(BaseModel):
@@ -544,11 +601,16 @@ class PermitPatchIn(BaseModel):
     project_description: str | None = Field(default=None, max_length=20000)
     estimated_value: str | None = Field(default=None, max_length=500)
     project_name: str | None = Field(default=None, max_length=500)
-    custom_data: dict[str, Any] | None = None
-    planning_data: dict[str, Any] | None = None
+    custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
+    planning_data: dict[str, Any] | None = Field(default=None, max_length=50)
     override_compliance: bool = False
     override_gates: bool = False
     override_unpaid_balance: bool = False
+
+    @field_validator("custom_data", "planning_data")
+    @classmethod
+    def _validate_jsonb(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired")
@@ -633,8 +695,8 @@ class ParcelIn(BaseModel):
     section: str = Field(default="", max_length=120)
     notes: str = Field(default="", max_length=20000)
     zoning_district: str = Field(default="", max_length=1000)
-    latitude: float | None = None
-    longitude: float | None = None
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
 
 class WorkflowStepIn(BaseModel):
@@ -658,7 +720,12 @@ class InspectionIn(BaseModel):
     inspector: str = Field(default="", max_length=1000)
     result: str = Field(default="scheduled", max_length=1000)
     notes: str = Field(default="", max_length=20000)
-    checklist: list[dict[str, Any]] | None = None
+    checklist: list[dict[str, Any]] | None = Field(default=None, max_length=100)
+
+    @field_validator("checklist")
+    @classmethod
+    def _validate_checklist(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 class InspectionPatch(BaseModel):
@@ -667,9 +734,14 @@ class InspectionPatch(BaseModel):
     inspector: str | None = Field(default=None, max_length=1000)
     result: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=20000)
-    checklist: list[dict[str, Any]] | None = None
+    checklist: list[dict[str, Any]] | None = Field(default=None, max_length=100)
     signature_data: str | None = Field(default=None, max_length=1000)
     signed_by: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("checklist")
+    @classmethod
+    def _validate_checklist(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 _INSPECTION_CHECKLIST_TEMPLATES: dict[str, list[str]] = {
@@ -749,7 +821,7 @@ class FeeEntryIn(BaseModel):
     entry_type: str = Field(default="fee", max_length=1000)
     category: str = Field(default="other", max_length=120)
     description: str = Field(..., max_length=20000)
-    amount_dollars: float
+    amount_dollars: float = Field(..., ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
     status: str = Field(default="unpaid", max_length=120)
     invoice_ref: str = Field(default="", max_length=1000)
     payment_method: str = Field(default="", max_length=1000)
@@ -759,7 +831,7 @@ class FeeEntryIn(BaseModel):
 
 class FeeEntryPatch(BaseModel):
     description: str | None = Field(default=None, max_length=20000)
-    amount_dollars: float | None = None
+    amount_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
     category: str | None = Field(default=None, max_length=120)
     status: str | None = Field(default=None, max_length=120)
     invoice_ref: str | None = Field(default=None, max_length=1000)

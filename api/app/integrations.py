@@ -750,7 +750,7 @@ class NotificationRuleIn(BaseModel):
 
 
 class ModuleNotificationsIn(BaseModel):
-    rules: dict[str, NotificationRuleIn] = Field(default_factory=dict)
+    rules: dict[str, NotificationRuleIn] = Field(default_factory=dict, max_length=100)
 
 
 @router.get("/email")

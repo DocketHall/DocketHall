@@ -273,8 +273,8 @@ class ComplaintCreateIn(BaseModel):
     ordinance_section: str = Field(default="", max_length=200)
     conduct_description: str = Field(..., max_length=5000)
     date_observed: str = Field(default="", max_length=64)
-    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
-    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
     @field_validator("complainant_email")
     @classmethod

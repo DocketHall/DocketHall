@@ -16,9 +16,9 @@
 """Staff agenda management and supporting document object storage."""
 """Pydantic request and response models for the agendas module."""
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_SECTIONS
 
@@ -69,15 +69,15 @@ TodoStatus = Literal["open", "in_progress", "done"]
 
 
 class BacklogItemIn(ItemIn):
-    target_body: str = ""
+    target_body: str = Field(default="", max_length=200000)
     target_date: date | None = None
     todo_status: TodoStatus = "open"
-    assigned_to: str = ""
+    assigned_to: str = Field(default="", max_length=500)
     recurrence: RecurrenceType = "none"
     recurrence_month: int | None = None
     source_agenda_id: int | None = None
     source_item_id: int | None = None
-    folder: str = ""
+    folder: str = Field(default="", max_length=500)
 
 
 class BacklogItemPatch(BaseModel):
@@ -129,10 +129,16 @@ class ItemPatch(BaseModel):
     minutes_vote: str | None = Field(default=None, max_length=1000)
     minutes_notes: str | None = Field(default=None, max_length=200000)
     video_timestamp: str | None = Field(default=None, max_length=64)
-    minutes_roll_call: list[dict[str, str]] | None = None
+    minutes_roll_call: list[dict[str, str]] | None = Field(default=None, max_length=100)
     ordinance_number: str | None = Field(default=None, max_length=500)
     direction: str | None = Field(default=None, max_length=64)
     position: int | None = None
+
+    @field_validator("minutes_roll_call")
+    @classmethod
+    def _bound_roll_call(cls, v: Any) -> Any:
+        from ..permits.models import validate_jsonb_payload
+        return validate_jsonb_payload(v, max_bytes=32 * 1024)
 
 
 class SaveTemplateIn(BaseModel):
@@ -140,7 +146,7 @@ class SaveTemplateIn(BaseModel):
 
 
 class ReorderItemsIn(BaseModel):
-    item_ids: list[int]
+    item_ids: list[int] = Field(..., max_length=500)
 
 
 class TextDocIn(BaseModel):
@@ -234,6 +240,6 @@ class AgendaPreferencesIn(BaseModel):
     footer_disclosures: str = Field(default="", max_length=20000)
     bodies: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_BODIES)), max_length=200)
     sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
-    categories: list[AgendaCategoryIn] = [AgendaCategoryIn(**c) for c in DEFAULT_CATEGORIES]
+    categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn(**c) for c in DEFAULT_CATEGORIES], max_length=100)
     posting_notice_hours: int = 72
 

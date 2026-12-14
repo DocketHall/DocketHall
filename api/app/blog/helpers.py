@@ -18,11 +18,11 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from psycopg import sql
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..blog_utils import (
     compute_post_status,
@@ -67,7 +67,7 @@ class PostIn(BaseModel):
     slug: str = Field(default="", max_length=120)
     lead_in: str = Field(default="", max_length=20000)
     body: str = Field(default="", max_length=200000)
-    tags: list[str] | str = []
+    tags: list[Annotated[str, Field(max_length=64)]] | Annotated[str, Field(max_length=1000)] = Field(default_factory=list, max_length=50)
     author_name: str = Field(default="", max_length=500)
     is_featured: bool = False
     is_published: bool = False
@@ -77,13 +77,22 @@ class PostIn(BaseModel):
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] = "inherit"
     notify_subscribers: bool = False
 
+    @field_validator("tags")
+    @classmethod
+    def _bound_tags(cls, v: list[str] | str) -> list[str] | str:
+        if isinstance(v, list) and len(v) > 50:
+            raise ValueError("At most 50 tags are allowed")
+        if isinstance(v, str) and len(v) > 1000:
+            raise ValueError("Tags string exceeds maximum length")
+        return v
+
 
 class PostPatch(BaseModel):
     category_id: int | None = None
     title: str | None = Field(default=None, max_length=500)
     lead_in: str | None = Field(default=None, max_length=20000)
     body: str | None = Field(default=None, max_length=200000)
-    tags: list[str] | str | None = None
+    tags: list[Annotated[str, Field(max_length=64)]] | Annotated[str, Field(max_length=1000)] | None = Field(default=None, max_length=50)
     author_name: str | None = Field(default=None, max_length=500)
     is_featured: bool | None = None
     is_published: bool | None = None
@@ -92,6 +101,15 @@ class PostPatch(BaseModel):
     include_in_rss: bool | None = None
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] | None = None
     notify_subscribers: bool = False
+
+    @field_validator("tags")
+    @classmethod
+    def _bound_tags(cls, v: list[str] | str | None) -> list[str] | str | None:
+        if isinstance(v, list) and len(v) > 50:
+            raise ValueError("At most 50 tags are allowed")
+        if isinstance(v, str) and len(v) > 1000:
+            raise ValueError("Tags string exceeds maximum length")
+        return v
 
 
 class CommentIn(BaseModel):

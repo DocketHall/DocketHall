@@ -537,7 +537,7 @@ async def import_bills_csv(
 
 class LateFeeIn(BaseModel):
     flat_fee: str = Field(default="10.00", max_length=32)
-    percent_fee: float = Field(default=0.0, ge=0.0, le=50.0)
+    percent_fee: float = Field(default=0.0, ge=0.0, le=50.0, allow_inf_nan=False)
     send_emails: bool = False
 
 
@@ -619,7 +619,7 @@ class BillingAutomationIn(BaseModel):
     auto_late_fees_enabled: bool = False
     grace_days: int = Field(default=5, ge=0, le=90)
     flat_fee: str = Field(default="$15.00", max_length=32)
-    percent_fee: float = Field(default=0.0, ge=0.0, le=50.0)
+    percent_fee: float = Field(default=0.0, ge=0.0, le=50.0, allow_inf_nan=False)
     delinquency_notice_days: int = Field(default=15, ge=1, le=180)
     send_emails: bool = True
 
