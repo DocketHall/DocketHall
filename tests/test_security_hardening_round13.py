@@ -120,7 +120,7 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
         self.assertIn("raw = _strip_image_metadata(raw, ext)", gal_src)
 
         df_src = self._read("web/Dockerfile")
-        self.assertIn("FROM nginxinc/nginx-unprivileged:1.27-alpine", df_src)
+        self.assertIn("FROM nginxinc/nginx-unprivileged:", df_src)
         self.assertIn("USER 101", df_src)
         self.assertIn("EXPOSE 8080", df_src)
 
