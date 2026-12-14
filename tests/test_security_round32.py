@@ -74,7 +74,7 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
 
     def test_ai_billing_tools_use_shared_payment_ledger_and_sync_utility_balance(self) -> None:
         bills = (ROOT / "api" / "app" / "payments" / "bills.py").read_text(encoding="utf-8")
-        helper_block = _func_block(bills, "def apply_bill_payment(", 2000)
+        helper_block = _func_block(bills, "def apply_bill_payment(", 2600)
         self.assertIn("INSERT INTO bill_transactions", helper_block)
         self.assertIn('next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"', helper_block)
         self.assertIn("sync_utility_account_balance(conn, row[3])", helper_block)

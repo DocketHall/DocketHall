@@ -236,12 +236,17 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
                 for r in sub_rows
             ]
 
+            allowed_bill_types = [
+                bt
+                for bt, mod in (("utility", "utilities"), ("citation", "citations"), ("license", "licensing"))
+                if mod in enabled
+            ] + ["misc"]
             b_rows = conn.execute(
                 "SELECT id, reference_number, bill_type, account_number, service_address, "
                 "description, amount_due, due_date, payment_status, created_at "
-                "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) "
+                "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) AND bill_type = ANY(%s) "
                 "ORDER BY (payment_status = 'unpaid') DESC, id DESC LIMIT 50",
-                (email,),
+                (email, allowed_bill_types),
             ).fetchall()
             bills = [
                 {
@@ -261,8 +266,18 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
 
     today_str = date.today().isoformat()
     open_permits = sum(1 for p in permits if p["status"] not in ("closed", "denied", "withdrawn", "expired"))
-    unpaid_permits = [p for p in permits if p["payment_status"] != "paid" and _has_payable_amount(p["fee_amount"])]
-    unpaid_reservations = [r for r in reservations if r["payment_status"] != "paid" and r["status"] != "cancelled" and _has_payable_amount(r["fee_amount"])]
+    unpaid_permits = [
+        p for p in permits
+        if p["payment_status"] == "unpaid"
+        and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked")
+        and _has_payable_amount(p["fee_amount"])
+    ]
+    unpaid_reservations = [
+        r for r in reservations
+        if r["payment_status"] == "unpaid"
+        and r["status"] not in ("cancelled", "declined")
+        and _has_payable_amount(r["fee_amount"])
+    ]
     unpaid_bills = [b for b in bills if b["payment_status"] == "unpaid" and _has_payable_amount(b["amount_due"])]
     open_complaints = sum(1 for c in complaints if c["status"] not in ("closed", "resolved", "dismissed"))
     upcoming_inspections = sum(

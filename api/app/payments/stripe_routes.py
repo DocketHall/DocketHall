@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_admin, require_not_demo_mode
 from ..db import pool
-from ..registry import is_public_card_enabled
+from ..registry import is_module_enabled, is_public_card_enabled
 from ..integrations import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
 
@@ -201,11 +201,17 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
     return row[0], row[1], row[3] or row[0], "#calendar", _parse_cents(row[2])
 
 
+_TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "cancelled", "revoked"})
+_BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
+
+
 def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool:
     if item_type == "permit":
         row = conn.execute(
             "UPDATE permits SET payment_status = 'paid', updated_at = now() "
-            "WHERE id = %s AND payment_status = 'unpaid' RETURNING permit_number",
+            "WHERE id = %s AND payment_status = 'unpaid' "
+            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked') "
+            "RETURNING permit_number",
             (item_id,),
         ).fetchone()
         if row:
@@ -298,10 +304,12 @@ def create_checkout_session(
 
     with pool.connection() as conn:
         if body.item_type == "permit":
+            if not is_module_enabled("permits"):
+                raise HTTPException(status_code=404, detail="Permits module is disabled")
             if not user:
                 raise HTTPException(status_code=401, detail="Sign in required to pay permit fee")
             row = conn.execute(
-                "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount, payment_status, applicant_user_id "
+                "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount, payment_status, applicant_user_id, status "
                 "FROM permits WHERE id = %s",
                 (body.item_id,),
             ).fetchone()
@@ -311,6 +319,12 @@ def create_checkout_session(
                 raise HTTPException(status_code=403, detail="Access denied")
             if row[5] == "paid":
                 raise HTTPException(status_code=400, detail="This permit fee is already paid")
+            if row[5] == "waived":
+                raise HTTPException(status_code=400, detail="This permit fee has been waived")
+            if row[5] != "unpaid":
+                raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{row[5]}'")
+            if (row[7] or "").strip().lower() in _TERMINAL_PERMIT_STATUSES:
+                raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} permit")
             cents = _parse_cents(row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this permit")
@@ -325,6 +339,9 @@ def create_checkout_session(
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Bill or citation not found")
+            bill_mod = _BILL_TYPE_MODULES.get(row[2])
+            if bill_mod and not is_module_enabled(bill_mod):
+                raise HTTPException(status_code=404, detail=f'Module "{bill_mod}" is disabled')
             is_billing_staff = bool(
                 user and any(has_permission(user, p) for p in ("utilities.manage", "citations.manage", "settings.manage"))
             )
@@ -360,6 +377,8 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
             cancel_url = f"{base}/?payment=cancelled#pay"
         elif body.item_type == "program_registration":
+            if not is_module_enabled("calendar"):
+                raise HTTPException(status_code=404, detail="Calendar module is disabled")
             row = conn.execute(
                 "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email, r.status "
                 "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
@@ -393,6 +412,8 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
             cancel_url = f"{base}/?payment=cancelled#calendar"
         else:
+            if not is_module_enabled("calendar"):
+                raise HTTPException(status_code=404, detail="Calendar module is disabled")
             row = conn.execute(
                 "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email, status "
                 "FROM facility_reservations WHERE id = %s",

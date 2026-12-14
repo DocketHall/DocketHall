@@ -42,7 +42,10 @@ class SecurityAuditRound4StaticTests(unittest.TestCase):
 
         # 4. AI exec_admin bill-type permissions & user role update safeguards
         exec_admin = (ROOT / "api" / "app" / "ai_tools_ext" / "exec_admin.py").read_text(encoding="utf-8")
-        self.assertIn('req_perm = "utilities.manage" if existing[1] == "utility" else "citations.manage"', exec_admin)
+        self.assertIn(
+            'req_perm = "utilities.manage" if existing[1] == "utility" else ("citations.manage" if existing[1] == "citation" else "settings.manage")',
+            exec_admin,
+        )
         self.assertIn("if is_demo_mode():", exec_admin)
         self.assertIn("permissions = '[]'::jsonb", exec_admin)
         self.assertIn("DELETE FROM sessions WHERE user_id = %s", exec_admin)

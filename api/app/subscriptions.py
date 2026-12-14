@@ -27,11 +27,11 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import is_demo_mode, require_not_demo_mode, require_permission
+from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
 from .integrations import _send_smtp_mail, get_app_base_url
-from .registry import get_enabled_module_ids
+from .registry import get_enabled_module_ids, is_module_enabled
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -346,11 +346,25 @@ def _validate_bulletin_link(raw: str) -> str:
     raise HTTPException(status_code=400, detail="Bulletin link must start with https://, http://, or /")
 
 
+_TOPIC_BULLETIN_POLICY: dict[str, tuple[str | None, tuple[str, ...]]] = {
+    "all": (None, ("settings.manage",)),
+    "agendas": ("agendas", ("agendas.manage", "settings.manage")),
+    "codification": ("codification", ("codification.manage", "settings.manage")),
+    "records": ("records", ("records.manage", "settings.manage")),
+    "notices": ("communications", ("notices.manage", "settings.manage")),
+    "blog": ("communications", ("blog.manage", "settings.manage")),
+}
+
+
 @router.post("/bulletin")
 def send_email_bulletin(
     body: BulletinIn,
     request: Request,
-    user: dict = Depends(require_permission("settings.manage", "notices.manage", "agendas.manage", "blog.manage")),
+    user: dict = Depends(
+        require_permission(
+            "settings.manage", "notices.manage", "agendas.manage", "blog.manage", "codification.manage", "records.manage"
+        )
+    ),
 ):
     require_not_demo_mode("Sending email bulletins")
     subj = body.subject.strip()
@@ -358,8 +372,14 @@ def send_email_bulletin(
     if not subj or not msg_body:
         raise HTTPException(status_code=400, detail="Subject and message body are required")
     topic = (body.topic or "all").strip()
-    if topic != "all" and topic not in _VALID_TOPIC_IDS:
+    policy = _TOPIC_BULLETIN_POLICY.get(topic)
+    if policy is None:
         raise HTTPException(status_code=400, detail="Invalid subscriber topic")
+    mod_id, req_perms = policy
+    if mod_id and not is_module_enabled(mod_id):
+        raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
+    if not any(has_permission(user, p) for p in req_perms):
+        raise HTTPException(status_code=403, detail=f"Insufficient permissions to send bulletins for topic '{topic}'")
     clean_link = _validate_bulletin_link(body.link_path)
 
     with pool.connection() as conn:

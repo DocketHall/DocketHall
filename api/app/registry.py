@@ -155,8 +155,34 @@ def get_hidden_home_cards() -> set[str]:
     return set()
 
 
+_PUBLIC_CARD_MODULES: dict[str, str] = {
+    "agendas": "agendas",
+    "permits": "permits",
+    "codification": "codification",
+    "records": "records",
+    "complaints": "complaints",
+    "calendar": "calendar",
+    "utilities": "utilities",
+    "citations": "citations",
+    "licensing": "licensing",
+    "blog": "communications",
+    "notices": "communications",
+    "pages": "communications",
+    "forms": "communications",
+    "directory": "communications",
+    "gallery": "communications",
+    "bids": "communications",
+    "jobs": "communications",
+    "resources": "communications",
+}
+
+
 def is_public_card_enabled(card_id: str) -> bool:
-    return card_id.strip().lower() not in get_hidden_home_cards()
+    key = card_id.strip().lower()
+    mod_id = _PUBLIC_CARD_MODULES.get(key)
+    if mod_id and mod_id in _REGISTERED and not is_module_enabled(mod_id):
+        return False
+    return key not in get_hidden_home_cards()
 
 
 def require_public_card_enabled(card_id: str):
