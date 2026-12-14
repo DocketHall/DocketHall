@@ -174,6 +174,15 @@ def validate_optional_email(raw: str) -> str:
         return ""
     if len(clean) > 254 or not _STRICT_EMAIL_RE.match(clean):
         raise ValueError("Please enter a valid email address")
+    local, domain = clean.split("@", 1)
+    if (
+        ".." in clean
+        or local.startswith(".")
+        or local.endswith(".")
+        or domain.startswith(".")
+        or domain.endswith(".")
+    ):
+        raise ValueError("Please enter a valid email address")
     return clean
 
 
