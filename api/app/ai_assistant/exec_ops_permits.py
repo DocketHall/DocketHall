@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import logging
 import math
 import re
+import secrets
 
 from psycopg import sql
 
@@ -349,13 +350,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         is_staff_logger = user.get("role") not in ("applicant", "read_only")
         intake_channel = "staff_oral" if is_staff_logger else "portal"
         complainant_uid = None if is_staff_logger else (user.get("id") if isinstance(user.get("id"), int) and user.get("id") > 0 else None)
+        temp_cnum = f"CMP-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO complaints (complaint_number, intake_channel, is_anonymous, complainant_user_id, complainant_name, subject_property_address, ordinance_section, conduct_description) "
-            "VALUES ('TEMP', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (intake_channel, anon, complainant_uid, cname, addr, ord_sec, desc),
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (temp_cnum, intake_channel, anon, complainant_uid, cname, addr, ord_sec, desc),
         ).fetchone()
         cid = row[0]
-        cnum = f"CMP-{year}-{cid:04d}"
+        cnum = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
         conn.execute("UPDATE complaints SET complaint_number = %s WHERE id = %s", (cnum, cid))
         return (
             {"ok": True, "complaint_id": cid, "complaint_number": cnum, "property_address": addr},
@@ -370,13 +372,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         if prio not in ("low", "normal", "high", "urgent"):
             prio = "normal"
         year = datetime.now(timezone.utc).year
+        temp_wnum = f"WO-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO public_works_orders (work_order_number, category, location, description, priority) "
-            "VALUES ('TEMP', %s, %s, %s, %s) RETURNING id",
-            (cat, loc, desc, prio),
+            "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (temp_wnum, cat, loc, desc, prio),
         ).fetchone()
         wid = row[0]
-        wnum = f"WO-{year}-{wid:04d}"
+        wnum = f"WO-{year}-{wid:04d}-{secrets.token_hex(4).upper()}"
         conn.execute("UPDATE public_works_orders SET work_order_number = %s WHERE id = %s", (wnum, wid))
         return (
             {"ok": True, "work_order_id": wid, "work_order_number": wnum, "location": loc},
@@ -434,13 +437,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         due = str(args.get("due_date") or "").strip()
         desc = str(args.get("description") or "Quarterly Utility Bill").strip()
         year = datetime.now(timezone.utc).year
+        temp_ref = f"UTL-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO municipal_bills (reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, created_by) "
-            "VALUES ('TEMP', 'utility', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (acct, pname, addr, desc, amt, due, username),
+            "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (temp_ref, acct, pname, addr, desc, amt, due, username),
         ).fetchone()
         bid = row[0]
-        ref = f"UTL-{year}-{bid:04d}"
+        ref = f"UTL-{year}-{bid:04d}-{secrets.token_hex(4).upper()}"
         conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, bid))
         return (
             {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
@@ -461,13 +465,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         amt = f"{amt_val:.2f}"
         due = str(args.get("due_date") or "").strip()
         year = datetime.now(timezone.utc).year
+        temp_ref = f"CIT-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO municipal_bills (reference_number, bill_type, payer_name, service_address, description, amount_due, due_date, created_by) "
-            "VALUES ('TEMP', 'citation', %s, %s, %s, %s, %s, %s) RETURNING id",
-            (pname, addr, desc, amt, due, username),
+            "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s) RETURNING id",
+            (temp_ref, pname, addr, desc, amt, due, username),
         ).fetchone()
         cid = row[0]
-        ref = f"CIT-{year}-{cid:04d}"
+        ref = f"CIT-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
         conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, cid))
         return (
             {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
