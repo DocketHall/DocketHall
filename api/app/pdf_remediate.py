@@ -36,6 +36,7 @@ from .audit import record_audit
 from .auth import current_user, require_not_demo_mode, require_permission
 from .codification_parser.ocr_and_clean import extract_pdf_document
 from .db import pool
+from .registry import is_module_enabled
 from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
@@ -220,6 +221,16 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     }
 
 
+_SOURCE_TYPE_MODULE: dict[str, str] = {
+    "agenda_document": "agendas",
+    "agenda_packet": "agendas",
+    "agenda_minutes": "agendas",
+    "notice": "communications",
+    "codification": "codification",
+    "record": "records",
+}
+
+
 def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -> list[dict[str, Any]]:
     slug = get_current_tenant_slug() or "default"
     specs: list[tuple[str, str, str]] = [
@@ -267,6 +278,9 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -
 
     targets: list[dict[str, Any]] = []
     for source_type, mod_label, sql_query in specs:
+        mod_id = _SOURCE_TYPE_MODULE.get(source_type)
+        if mod_id and not is_module_enabled(mod_id):
+            continue
         if module_filter != "all" and module_filter.lower() != mod_label.lower():
             continue
         try:
@@ -353,6 +367,9 @@ def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, 
     spec = queries.get(source_type)
     if not spec:
         raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+    mod_id = _SOURCE_TYPE_MODULE.get(source_type)
+    if mod_id and not is_module_enabled(mod_id):
+        raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
     row = conn.execute(spec[0], (source_id,)).fetchone()
     if not row or not row[0] or not _is_key_in_current_tenant(row[0]):
         raise HTTPException(status_code=404, detail="Stored PDF record not found")
@@ -368,6 +385,7 @@ async def remediate_uploaded_pdf(
     _: dict = Depends(_require_authenticated),
 ):
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
+    require_not_demo_mode("Remediating PDFs")
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
@@ -401,6 +419,7 @@ async def convert_uploaded_pdf_to_html(
     _: dict = Depends(_require_authenticated),
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
+    require_not_demo_mode("Converting PDFs to accessible HTML")
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
@@ -504,9 +523,9 @@ class AuditRemediateIn(BaseModel):
 async def remediate_stored_pdf(
     body: AuditRemediateIn,
     user: dict = Depends(require_permission("settings.manage")),
-    _demo: None = Depends(require_not_demo_mode),
 ):
     """Remediate a stored PDF in-place in object storage and return before/after scores."""
+    require_not_demo_mode("Remediating stored PDFs")
     from .agendas.helpers import _require_agenda_not_finalized
 
     with pool.connection() as conn:
