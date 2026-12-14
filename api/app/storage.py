@@ -16,10 +16,14 @@
 """Object storage client: SeaweedFS/S3 via boto3 (default) or local filesystem (STORAGE_BACKEND=local)."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
+import logging
 import os
 import shutil
 from types import SimpleNamespace
+
+logger = logging.getLogger(__name__)
 
 
 class LocalObjectResponse:
@@ -574,4 +578,32 @@ def validate_document_upload(
     if ext == ".dxf" and b"\x00" in raw[:4096]:
         raise HTTPException(status_code=400, detail="File is not a valid DXF drawing")
     return _CANONICAL_EXT_MIME.get(ext, "application/octet-stream")
+
+
+@contextmanager
+def staged_object(
+    storage,
+    bucket_name: str,
+    object_name: str,
+    data,
+    *,
+    length: int = -1,
+    content_type: str = "application/octet-stream",
+):
+    """Upload an object and remove it automatically if an exception occurs before exit."""
+    storage.put_object(
+        bucket_name,
+        object_name,
+        data,
+        length=length,
+        content_type=content_type,
+    )
+    try:
+        yield object_name
+    except BaseException:
+        try:
+            storage.remove_object(bucket_name, object_name)
+        except Exception:
+            logger.exception("Failed to clean up staged object %s/%s", bucket_name, object_name)
+        raise
 

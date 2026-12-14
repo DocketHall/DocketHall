@@ -33,6 +33,7 @@ from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode
 from ..db import pool
+from ..storage import staged_object
 from ..integrations import send_notification_email
 from ..pdf_check import check_pdf_compliance
 from ..registry import require_public_card_enabled
@@ -330,30 +331,26 @@ def _upload_standalone_agenda_pdf(
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
 
     new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
-    _storage().put_object(_bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
-    extracted_text = _extract_pdf_text(raw)
+    with staged_object(_storage(), _bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
+        extracted_text = _extract_pdf_text(raw)
 
-    note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
-    old_key = ""
-    with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL("SELECT {} FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
-            (agenda_id,),
-        ).fetchone()
-        if not row:
-            try:
-                _storage().remove_object(_bucket(), new_key)
-            except Exception:
-                pass
-            raise HTTPException(status_code=404, detail="Agenda not found")
-        old_key = row[0] or ""
-        conn.execute(
-            sql.SQL(
-                "UPDATE agendas SET {} = %s, {} = %s, {} = %s, updated_at = now() WHERE id = %s"
-            ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
-            (new_key, orig_name, extracted_text, agenda_id),
-        )
-        _log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
+        note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
+        old_key = ""
+        with pool.connection() as conn:
+            row = conn.execute(
+                sql.SQL("SELECT {} FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
+                (agenda_id,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Agenda not found")
+            old_key = row[0] or ""
+            conn.execute(
+                sql.SQL(
+                    "UPDATE agendas SET {} = %s, {} = %s, {} = %s, updated_at = now() WHERE id = %s"
+                ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
+                (new_key, orig_name, extracted_text, agenda_id),
+            )
+            _log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
     if old_key and old_key != new_key:
         try:
@@ -867,20 +864,21 @@ def send_minutes_for_approval(
         new_item_id = item_row[0]
 
         obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/items/{new_item_id}/{uuid.uuid4().hex[:8]}_{filename}")
-        _storage().put_object(
+        with staged_object(
+            _storage(),
             _bucket(),
             obj_key,
             io.BytesIO(pdf_bytes),
             length=len(pdf_bytes),
             content_type="application/pdf",
-        )
-        conn.execute(
-            "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
-            (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, user["id"]),
-        )
-        conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
+        ):
+            conn.execute(
+                "INSERT INTO agenda_documents "
+                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
+                (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, user["id"]),
+            )
+            conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
 
     record_audit(
         user["username"],

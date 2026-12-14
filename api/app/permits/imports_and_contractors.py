@@ -33,7 +33,7 @@ from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..integrations import send_notification_email
-from ..storage import get_object_or_404, safe_inline_media_type, validate_document_upload
+from ..storage import get_object_or_404, safe_inline_media_type, staged_object, validate_document_upload
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
@@ -919,8 +919,7 @@ async def _store_contractor_coi_doc(
             raise HTTPException(status_code=404, detail="Contractor license not found")
 
     client = _storage()
-    client.put_object(_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype)
-    try:
+    with staged_object(client, _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype):
         with pool.connection() as conn, conn.transaction():
             locked = conn.execute(
                 "SELECT status FROM contractor_licenses WHERE id = %s FOR UPDATE",
@@ -977,9 +976,6 @@ async def _store_contractor_coi_doc(
                 ).fetchone()
             c = _row_to_contractor(row)
             _attach_contractor_documents(conn, [c])
-    except Exception:
-        _remove_storage_objects([obj_key])
-        raise
     record_audit(user["username"], "permits.contractor_coi_upload", f"Contractor #{contractor_id}: {orig_name} (v{next_round})")
     return c
 

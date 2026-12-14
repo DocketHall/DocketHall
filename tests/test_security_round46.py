@@ -166,7 +166,7 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
         comp_src = _func_source("api/app/complaints/enforcement.py", "upload_complaint_document")
         self.assertIn("SELECT id FROM complaints WHERE id = %s FOR UPDATE", comp_src)
         self.assertIn("MAX_PUBLIC_COMPLAINT_DOCS", comp_src)
-        self.assertIn("_remove_storage_objects([object_key])", comp_src)
+        self.assertIn("staged_object(", comp_src)
 
         for rel_path, fn_name, table in (
             ("api/app/blog/routes.py", "upload_category_image", "blog_categories"),
@@ -179,11 +179,11 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
             src = _func_source(rel_path, fn_name)
             self.assertIn("conn.transaction()", src, f"{fn_name} missing conn.transaction()")
             self.assertIn("FOR UPDATE", src, f"{fn_name} missing FOR UPDATE lock on {table}")
-            self.assertIn("_remove_storage_objects(", src, f"{fn_name} missing orphan cleanup")
+            self.assertIn("staged_object(", src, f"{fn_name} missing staged_object cleanup")
 
         perm_src = _func_source("api/app/permits/documents.py", "upload_permit_document")
         self.assertIn("conn.transaction()", perm_src)
-        self.assertIn("_remove_storage_objects([obj_key])", perm_src)
+        self.assertIn("staged_object(", perm_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_complaint_public_quota_recheck_cleans_up_orphan_on_race(self):
@@ -220,14 +220,13 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
 
         removed = []
         fake_storage = MagicMock()
+        fake_storage.remove_object.side_effect = lambda bkt, key: removed.append(key)
         with patch.object(enforcement, "require_not_demo_mode"), patch.object(
             enforcement, "current_user", return_value=None
         ), patch.object(enforcement.pool, "connection", side_effect=_fake_pool), patch.object(
             enforcement, "_storage", return_value=fake_storage
         ), patch.object(
             enforcement, "_bucket", return_value="test-bucket"
-        ), patch.object(
-            enforcement, "_remove_storage_objects", side_effect=lambda keys: removed.extend(keys)
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
@@ -269,14 +268,14 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
             yield conn
 
         removed_perm = []
+        perm_storage = MagicMock()
+        perm_storage.remove_object.side_effect = lambda bkt, key: removed_perm.append(key)
         with patch.object(permit_docs, "require_not_demo_mode"), patch.object(
             permit_docs, "_get_permit_or_404", return_value={"id": 5, "status": "submitted", "applicant_user_id": 1}
         ), patch.object(permit_docs, "_check_permit_access"), patch.object(
             permit_docs.pool, "connection", side_effect=lambda: _pool_of(_FailPermitConn())
-        ), patch.object(permit_docs, "_storage", return_value=MagicMock()), patch.object(
+        ), patch.object(permit_docs, "_storage", return_value=perm_storage), patch.object(
             permit_docs, "_bucket", return_value="bkt"
-        ), patch.object(
-            permit_docs, "_remove_storage_objects", side_effect=lambda keys: removed_perm.extend(keys)
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
@@ -308,12 +307,12 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
                 return res
 
         removed_blog = []
+        blog_storage = MagicMock()
+        blog_storage.remove_object.side_effect = lambda bkt, key: removed_blog.append(key)
         with patch.object(blog_routes, "require_not_demo_mode"), patch.object(
             blog_routes.pool, "connection", side_effect=lambda: _pool_of(_VanishedBlogConn())
-        ), patch.object(blog_routes, "_storage", return_value=MagicMock()), patch.object(
+        ), patch.object(blog_routes, "_storage", return_value=blog_storage), patch.object(
             blog_routes, "_bucket", return_value="bkt"
-        ), patch.object(
-            blog_routes, "_remove_storage_objects", side_effect=lambda keys: removed_blog.extend(keys)
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
@@ -340,12 +339,12 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
                 return res
 
         removed_foia = []
+        foia_storage = MagicMock()
+        foia_storage.remove_object.side_effect = lambda bkt, key: removed_foia.append(key)
         with patch.object(records, "require_not_demo_mode"), patch.object(
             records.pool, "connection", side_effect=lambda: _pool_of(_FailFoiaConn())
-        ), patch.object(records, "_storage", return_value=MagicMock()), patch.object(
+        ), patch.object(records, "_storage", return_value=foia_storage), patch.object(
             records, "_bucket", return_value="bkt"
-        ), patch.object(
-            records, "_remove_storage_objects", side_effect=lambda keys: removed_foia.extend(keys)
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
@@ -372,12 +371,12 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
                 return res
 
         removed_notice = []
+        notice_storage = MagicMock()
+        notice_storage.remove_object.side_effect = lambda bkt, key: removed_notice.append(key)
         with patch.object(notices, "require_not_demo_mode"), patch.object(
             notices.pool, "connection", side_effect=lambda: _pool_of(_VanishedNoticeConn())
-        ), patch.object(notices, "_storage", return_value=MagicMock()), patch.object(
+        ), patch.object(notices, "_storage", return_value=notice_storage), patch.object(
             notices, "_bucket", return_value="bkt"
-        ), patch.object(
-            notices, "_remove_storage_objects", side_effect=lambda keys: removed_notice.extend(keys)
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
@@ -400,12 +399,12 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
                 raise RuntimeError("pref db boom")
 
         removed_logo = []
+        logo_storage = MagicMock()
+        logo_storage.remove_object.side_effect = lambda bkt, key: removed_logo.append(key)
         with patch.object(preferences, "require_not_demo_mode"), patch.object(
             preferences.pool, "connection", side_effect=lambda: _pool_of(_FailPrefConn())
-        ), patch.object(preferences, "_storage", return_value=MagicMock()), patch.object(
+        ), patch.object(preferences, "_storage", return_value=logo_storage), patch.object(
             preferences, "_bucket", return_value="bkt"
-        ), patch.object(
-            preferences, "_remove_storage_objects", side_effect=lambda keys: removed_logo.extend(keys)
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
@@ -611,7 +610,7 @@ class TestRound46ParentDeletionLocking(unittest.TestCase):
         up_rec = _func_source("api/app/records.py", "upload_record_file")
         self.assertIn("conn.transaction()", up_rec)
         self.assertIn("SELECT id FROM repository_documents WHERE id = %s FOR SHARE", up_rec)
-        self.assertIn("_remove_storage_objects([obj_key])", up_rec)
+        self.assertIn("staged_object(", up_rec)
 
         del_cat = _func_source("api/app/blog/routes.py", "delete_category")
         self.assertIn("conn.transaction()", del_cat)
@@ -638,13 +637,13 @@ class TestRound46ParentDeletionLocking(unittest.TestCase):
             yield _VanishedParentConn()
 
         removed = []
+        rec_storage = MagicMock()
+        rec_storage.remove_object.side_effect = lambda bkt, key: removed.append(key)
         with patch.object(records, "require_not_demo_mode"), patch.object(
             records, "_get_record_or_404", return_value={"id": 11}
         ), patch.object(records.pool, "connection", side_effect=_fake_pool), patch.object(
-            records, "_storage", return_value=MagicMock()
-        ), patch.object(records, "_bucket", return_value="bkt"), patch.object(
-            records, "_remove_storage_objects", side_effect=lambda keys: removed.extend(keys)
-        ):
+            records, "_storage", return_value=rec_storage
+        ), patch.object(records, "_bucket", return_value="bkt"):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
                     records.upload_record_file(
