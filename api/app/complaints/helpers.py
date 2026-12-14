@@ -404,7 +404,7 @@ def _create_complaint_row(
                 ),
             ).fetchone()
             cid = inserted[0]
-            cnum = f"CMP-{year}-{cid:04d}"
+            cnum = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
             row = conn.execute(
                 sql.SQL("UPDATE complaints SET complaint_number = %s WHERE id = %s RETURNING {}").format(
                     sql.SQL(_SELECT_COLS)

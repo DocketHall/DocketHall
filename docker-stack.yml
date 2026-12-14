@@ -64,6 +64,7 @@ services:
       TENANT_BASE_DOMAIN: "${TENANT_BASE_DOMAIN:-}"
       ALLOW_TENANT_HEADER: "${ALLOW_TENANT_HEADER:-false}"
       # Prefer *_FILE (Docker secrets under /run/secrets/...) in production over plaintext env vars
+      ADMIN_INITIAL_PASSWORD_FILE: /run/secrets/admin_initial_password
       PLATFORM_ADMIN_TOKEN: "${PLATFORM_ADMIN_TOKEN:-}"
       PLATFORM_ADMIN_TOKEN_FILE: "${PLATFORM_ADMIN_TOKEN_FILE:-}"
       SESSION_SECRET: "${SESSION_SECRET:-}"
@@ -96,6 +97,7 @@ services:
       CIVICDESK_GITHUB_REPO: "${CIVICDESK_GITHUB_REPO:-DocketHall/DocketHall}"
     secrets:
       - postgres_password
+      - admin_initial_password
     volumes:
       - records_data:/data/records
       - ${CIVICDESK_UPGRADE_SOURCE:-upgrade_data}:/upgrade
@@ -195,3 +197,6 @@ secrets:
   postgres_password:
     external: true
     name: ${CIVICDESK_SECRET_PREFIX:-}postgres_password
+  admin_initial_password:
+    external: true
+    name: ${CIVICDESK_SECRET_PREFIX:-}admin_initial_password
