@@ -16,8 +16,10 @@
 """Role-aware pending action items & notification resolution endpoints."""
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import auth, integrations
 from .db import pool
@@ -42,11 +44,11 @@ def bootstrap() -> None:
 
 
 class ResolveOneIn(BaseModel):
-    item_key: str
+    item_key: str = Field(..., max_length=120)
 
 
 class ResolveManyIn(BaseModel):
-    item_keys: list[str]
+    item_keys: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=200)
 
 
 def _require_user(request: Request) -> dict:

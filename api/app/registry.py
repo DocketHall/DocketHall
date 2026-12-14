@@ -20,7 +20,7 @@ from typing import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import current_user, has_permission, require_admin
@@ -229,7 +229,7 @@ class ModuleToggleIn(BaseModel):
 
 
 class PresetApplyIn(BaseModel):
-    preset: str
+    preset: str = Field(..., max_length=1000)
 
 
 @router.get("/modules/public")

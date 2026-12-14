@@ -41,10 +41,10 @@ class AssetIn(BaseModel):
     condition: Literal["excellent", "good", "fair", "poor", "critical"] = "good"
     manufacturer: str = Field("", max_length=160)
     model_serial: str = Field("", max_length=160)
-    installed_date: str = ""
-    warranty_expires: str = ""
+    installed_date: str = Field(default="", max_length=64)
+    warranty_expires: str = Field(default="", max_length=64)
     maintenance_interval_days: int = Field(0, ge=0, le=3650)
-    last_maintained_at: str = ""
+    last_maintained_at: str = Field(default="", max_length=64)
     notes: str = Field("", max_length=2000)
 
 
@@ -57,10 +57,10 @@ class AssetPatch(BaseModel):
     condition: Literal["excellent", "good", "fair", "poor", "critical"] | None = None
     manufacturer: str | None = Field(None, max_length=160)
     model_serial: str | None = Field(None, max_length=160)
-    installed_date: str | None = None
-    warranty_expires: str | None = None
+    installed_date: str | None = Field(default=None, max_length=64)
+    warranty_expires: str | None = Field(default=None, max_length=64)
     maintenance_interval_days: int | None = Field(None, ge=0, le=3650)
-    last_maintained_at: str | None = None
+    last_maintained_at: str | None = Field(default=None, max_length=64)
     notes: str | None = Field(None, max_length=2000)
 
 
