@@ -21,6 +21,8 @@ from typing import Annotated, Any, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from ..blog_utils import validate_optional_email
+
 _MAX_JSONB_BYTES = 64 * 1024
 _MAX_JSONB_DEPTH = 8
 _MAX_JSONB_KEYS = 100
@@ -633,6 +635,11 @@ class ContractorIn(BaseModel):
     status: str = Field(default="active", max_length=120)
     notes: str = Field(default="", max_length=20000)
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class ContractorSelfRegisterIn(BaseModel):
     license_number: str = Field(..., max_length=500)
@@ -649,6 +656,11 @@ class ContractorSelfRegisterIn(BaseModel):
     bond_amount: str = Field(default="", max_length=500)
     bond_expires_at: str = Field(default="", max_length=64)
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class ContractorSelfPatchIn(BaseModel):
     license_number: str | None = Field(default=None, max_length=500)
@@ -664,6 +676,13 @@ class ContractorSelfPatchIn(BaseModel):
     insurance_expires_at: str | None = Field(default=None, max_length=64)
     bond_amount: str | None = Field(default=None, max_length=500)
     bond_expires_at: str | None = Field(default=None, max_length=64)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return validate_optional_email(v)
 
 
 class ContractorPatch(BaseModel):
@@ -682,6 +701,13 @@ class ContractorPatch(BaseModel):
     bond_expires_at: str | None = Field(default=None, max_length=64)
     status: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=20000)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return validate_optional_email(v)
 
 
 class ParcelIn(BaseModel):

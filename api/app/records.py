@@ -801,15 +801,19 @@ async def upload_record_file(
     sha = hashlib.sha256(raw).hexdigest()
     _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
 
-    with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO repository_files "
-            "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-            (doc_id, title.strip() or orig_name, orig_name, ctype, len(raw), sha, obj_key, user["username"]),
-        )
-        conn.execute("UPDATE repository_documents SET updated_at = now() WHERE id = %s", (doc_id,))
-        return _get_record_or_404(conn, doc_id)
+    try:
+        with pool.connection() as conn, conn.transaction():
+            conn.execute(
+                "INSERT INTO repository_files "
+                "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (doc_id, title.strip() or orig_name, orig_name, ctype, len(raw), sha, obj_key, user["username"]),
+            )
+            conn.execute("UPDATE repository_documents SET updated_at = now() WHERE id = %s", (doc_id,))
+            return _get_record_or_404(conn, doc_id)
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
 
 
 @router.get("/files/{file_id}/download")

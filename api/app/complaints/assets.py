@@ -297,7 +297,8 @@ def generate_due_pm_work_orders(user: dict = Depends(require_permission("complai
             "  SELECT 1 FROM public_works_orders w "
             "  WHERE w.asset_record_id = a.id AND w.status IN ('open', 'assigned', 'in_progress')"
             ") "
-            "ORDER BY a.next_maintenance_due ASC, a.id ASC"
+            "ORDER BY a.next_maintenance_due ASC, a.id ASC "
+            "FOR UPDATE OF a SKIP LOCKED"
         ).fetchall()
         for aid, tag, name, cat, loc, due_dt in due_rows:
             wo = _create_work_order_row(
