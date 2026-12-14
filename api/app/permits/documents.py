@@ -89,6 +89,11 @@ async def upload_permit_document(
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
+        if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Documents cannot be uploaded to a {permit['status']} permit",
+            )
         if inspection_id is not None:
             insp_ok = conn.execute(
                 "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
@@ -149,7 +154,11 @@ async def upload_permit_document(
                     (prop_id, permit_id, s_type, date.today(), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
                 )
         approver_emails: list[str] = []
-        if is_as_built_doc and permit.get("requires_as_built"):
+        if (
+            is_as_built_doc
+            and permit.get("requires_as_built")
+            and (permit.get("as_built_status") or "") in ("pending_submission", "revisions_required")
+        ):
             conn.execute(
                 "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
                 (permit_id,),

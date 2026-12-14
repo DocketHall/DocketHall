@@ -163,6 +163,25 @@ def get_public_payment_config():
     return {"enabled": True, "currency": secrets[2], "external_payment_url": ext_url}
 
 
+def _compute_permit_balance_cents(conn, permit_id: int, fallback_fee_amount: str) -> int:
+    """Compute remaining payable balance in cents from permit_fee_entries (or fallback fee_amount)."""
+    rows = conn.execute(
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
+        (permit_id,),
+    ).fetchall()
+    fees = sum(int(r[1] or 0) for r in rows if r[0] == "fee")
+    if fees > 0:
+        waivers = sum(int(r[1] or 0) for r in rows if r[0] == "waiver") + sum(
+            int(r[1] or 0) for r in rows if r[0] == "fee" and r[2] == "waived"
+        )
+        payments = max(
+            sum(int(r[1] or 0) for r in rows if r[0] == "payment"),
+            sum(int(r[1] or 0) for r in rows if r[0] == "fee" and r[2] == "paid"),
+        )
+        return max(0, fees - waivers - payments)
+    return _parse_cents(fallback_fee_amount)
+
+
 def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, str, str, int]:
     """Load (label, status, description, redirect_hash, expected_cents) for a payable item."""
     if item_type == "permit":
@@ -172,7 +191,7 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit not found")
-        return row[0], row[1], f"Permit {row[0]}", "#my-permits", _parse_cents(row[2])
+        return row[0], row[1], f"Permit {row[0]}", "#my-permits", _compute_permit_balance_cents(conn, item_id, row[2])
     if item_type == "bill":
         row = conn.execute(
             "SELECT reference_number, payment_status, amount_due, amount_paid, description FROM municipal_bills WHERE id = %s",
@@ -207,6 +226,22 @@ _BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license"
 
 def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool:
     if item_type == "permit":
+        prev = conn.execute(
+            "SELECT fee_amount FROM permits "
+            "WHERE id = %s AND payment_status = 'unpaid' "
+            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked') "
+            "FOR UPDATE",
+            (item_id,),
+        ).fetchone()
+        if not prev:
+            return False
+        bal_cents = _compute_permit_balance_cents(conn, item_id, prev[0])
+        has_fee_entries = bool(
+            conn.execute(
+                "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' LIMIT 1",
+                (item_id,),
+            ).fetchone()
+        )
         row = conn.execute(
             "UPDATE permits SET payment_status = 'paid', updated_at = now() "
             "WHERE id = %s AND payment_status = 'unpaid' "
@@ -215,6 +250,13 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
             (item_id,),
         ).fetchone()
         if row:
+            if has_fee_entries and bal_cents > 0:
+                conn.execute(
+                    "INSERT INTO permit_fee_entries "
+                    "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+                    "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
+                    (item_id, bal_cents, session_id),
+                )
             conn.execute(
                 "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
                 "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
@@ -325,7 +367,7 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{row[5]}'")
             if (row[7] or "").strip().lower() in _TERMINAL_PERMIT_STATUSES:
                 raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} permit")
-            cents = _parse_cents(row[4])
+            cents = _compute_permit_balance_cents(conn, body.item_id, row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this permit")
             desc = f"Permit {row[1]} — {row[2]}: {row[3]}"

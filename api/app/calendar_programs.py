@@ -270,12 +270,15 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         fee_str = (prog[6] or "$0.00").strip()
         pay_status = "waived" if _parse_money_cents(fee_str) == 0 else "unpaid"
 
+        yr = datetime.now(timezone.utc).year
+        tmp_num = f"REG-{yr}-{secrets.token_hex(6).upper()}"
         inserted = conn.execute(
             "INSERT INTO program_registrations "
             "(registration_number, program_id, participant_name, participant_age, guardian_name, "
             "contact_email, contact_phone, emergency_contact, notes, status, fee_amount, payment_status) "
-            "VALUES ('', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (
+                tmp_num,
                 program_id,
                 participant_name,
                 body.participant_age.strip(),
@@ -290,7 +293,6 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
             ),
         ).fetchone()
         reg_id = inserted[0]
-        yr = datetime.now(timezone.utc).year
         reg_num = f"REG-{yr}-{reg_id:04d}-{secrets.token_hex(4).upper()}"
         row = conn.execute(
             "UPDATE program_registrations SET registration_number = %s WHERE id = %s "

@@ -84,6 +84,7 @@ def reorder_items(
     agenda_id: int, body: ReorderItemsIn, _: dict = Depends(get_staff_user)
 ):
     with pool.connection() as conn:
+        _require_agenda_not_finalized(conn, agenda_id)
         existing = [
             r[0]
             for r in conn.execute(
@@ -268,6 +269,7 @@ def _copy_item_to_agenda(conn, src_item_id: int, target_agenda_id: int, position
 def delete_item(agenda_id: int, item_id: int, _: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn:
+        _require_agenda_not_finalized(conn, agenda_id)
         keys = [
             r[0]
             for r in conn.execute(
@@ -310,6 +312,8 @@ def move_item(
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        if not body.copy:
+            _require_agenda_not_finalized(conn, agenda_id)
         next_pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
@@ -343,6 +347,7 @@ def move_item_to_backlog(
         ag = conn.execute("SELECT body FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
+        _require_agenda_not_finalized(conn, agenda_id)
         it = conn.execute(
             "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -382,6 +387,8 @@ def move_section(
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        if not body.copy:
+            _require_agenda_not_finalized(conn, agenda_id)
         rows = conn.execute(
             "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id",
             (agenda_id, section_name),

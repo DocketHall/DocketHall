@@ -69,12 +69,13 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
 
         year = datetime.now(timezone.utc).year
         uid = user.get("id") if isinstance(user.get("id"), int) and user.get("id") > 0 else None
+        temp_pnum = f"PRM-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO permits "
             "(permit_number, applicant_user_id, applicant_username, permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
             " applicant_name, applicant_email, applicant_phone, property_address, project_description, fee_amount, accepted_terms, permit_kind, status) "
-            "VALUES ('TEMP', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s, 'submitted') RETURNING id",
-            (uid, username, t_id, u_id, t_name, u_name, app_name, app_email, app_phone, prop_addr, desc, fee_amt, t_kind or "construction"),
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s, 'submitted') RETURNING id",
+            (temp_pnum, uid, username, t_id, u_id, t_name, u_name, app_name, app_email, app_phone, prop_addr, desc, fee_amt, t_kind or "construction"),
         ).fetchone()
         pid = row[0]
         pnum = f"PRM-{year}-{pid:04d}"
@@ -393,10 +394,11 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         notes = str(args.get("notes") or "").strip()
         is_pub = bool(args.get("is_public", True))
         year = datetime.now(timezone.utc).year
+        temp_dnum = f"REC-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO repository_documents (doc_number, category, title, counterparty, notes, is_public, created_by) "
-            "VALUES ('TEMP', %s, %s, %s, %s, %s, %s) RETURNING id",
-            (cat, title, cp, notes, is_pub, username),
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (temp_dnum, cat, title, cp, notes, is_pub, username),
         ).fetchone()
         did = row[0]
         dnum = f"REC-{year}-{did:04d}"
@@ -407,10 +409,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "add_contractor_license":
+        from ..blog_utils import validate_optional_email
         bname = str(args.get("business_name") or "").strip()
         lnum = str(args.get("license_number") or "").strip()
         ltype = str(args.get("license_type") or "General Contractor").strip()
-        email = str(args.get("email") or "").strip()
+        try:
+            email = validate_optional_email(str(args.get("email") or ""))
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}, None
         phone = str(args.get("phone") or "").strip()
         row = conn.execute(
             "INSERT INTO contractor_licenses (business_name, license_number, license_type, email, phone) "
