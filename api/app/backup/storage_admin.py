@@ -20,6 +20,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _storage
@@ -135,52 +136,59 @@ def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:
     refs: dict[str, list[str]] = {}
     for sql_query, fmt in _KEY_REF_SPECS:
         try:
-            for key, label in conn.execute(sql_query).fetchall():
+            with conn.transaction():
+                rows = conn.execute(sql_query).fetchall()
+            for key, label in rows:
                 _add_ref(refs, key, fmt.format(label=label))
-        except Exception:
-            logger.debug("Skipping storage ref query %s", sql_query, exc_info=True)
+        except UndefinedTable:
+            logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
 
     # Inline markdown images embedded in City Code sections & revision history
     try:
-        for sec_id, sec_num, body in conn.execute(
-            "SELECT id, section_number, body FROM code_sections WHERE body LIKE '%/api/codification/images/%'"
-        ).fetchall():
+        with conn.transaction():
+            sec_rows = conn.execute(
+                "SELECT id, section_number, body FROM code_sections WHERE body LIKE '%/api/codification/images/%'"
+            ).fetchall()
+        for sec_id, sec_num, body in sec_rows:
             for img_sec_id, fname in _CODIF_INLINE_IMG_RE.findall(body or ""):
                 raw_key = f"codification/images/{img_sec_id}/{fname}"
                 label = f"City Code §{sec_num or sec_id} inline image"
                 _add_ref(refs, tenant_object_key(raw_key), label)
                 _add_ref(refs, raw_key, label)
-    except Exception:
+    except UndefinedTable:
         logger.debug("Skipping code_sections inline image scan", exc_info=True)
 
     try:
-        for sec_id, prev_body, new_body in conn.execute(
-            "SELECT section_id, previous_body, new_body FROM code_revisions "
-            "WHERE previous_body LIKE '%/api/codification/images/%' "
-            "OR new_body LIKE '%/api/codification/images/%'"
-        ).fetchall():
+        with conn.transaction():
+            rev_rows = conn.execute(
+                "SELECT section_id, previous_body, new_body FROM code_revisions "
+                "WHERE previous_body LIKE '%/api/codification/images/%' "
+                "OR new_body LIKE '%/api/codification/images/%'"
+            ).fetchall()
+        for sec_id, prev_body, new_body in rev_rows:
             for txt in (prev_body or "", new_body or ""):
                 for img_sec_id, fname in _CODIF_INLINE_IMG_RE.findall(txt):
                     raw_key = f"codification/images/{img_sec_id}/{fname}"
                     label = f"City Code revision history (section #{sec_id})"
                     _add_ref(refs, tenant_object_key(raw_key), label)
                     _add_ref(refs, raw_key, label)
-    except Exception:
+    except UndefinedTable:
         logger.debug("Skipping code_revisions inline image scan", exc_info=True)
 
     backup_prefix = "backups/"
     try:
-        row = conn.execute(
-            "SELECT config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
-        ).fetchone()
+        with conn.transaction():
+            row = conn.execute(
+                "SELECT config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
+            ).fetchone()
         if row and isinstance(row[0], dict):
             raw_prefix = (row[0].get("s3_prefix") or "backups/").strip().lstrip("/")
             if raw_prefix and not raw_prefix.endswith("/"):
                 raw_prefix += "/"
             if raw_prefix:
                 backup_prefix = raw_prefix
-    except Exception:
-        pass
+    except UndefinedTable:
+        logger.debug("Skipping core_integrations offsite backup prefix lookup", exc_info=True)
     tenant = get_current_tenant_slug() or "default"
     return refs, f"{backup_prefix}{tenant}/"
 

@@ -427,7 +427,7 @@ def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission
 
 
 @router.patch("/quick-links/{link_id}")
-def update_quick_link(link_id: int, body: QuickLinkPatch, _: dict = Depends(require_permission("pages.manage"))):
+def update_quick_link(link_id: int, body: QuickLinkPatch, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Updating quick links")
     clean_url = _validate_quick_link_url(body.url) if body.url is not None else None
     with pool.connection() as conn:
@@ -451,14 +451,16 @@ def update_quick_link(link_id: int, body: QuickLinkPatch, _: dict = Depends(requ
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Quick link not found")
+    record_audit(user["username"], "pages.quick_link_update", "quick_link", str(link_id), f"Updated quick link #{link_id}: {row[1]}")
     return _row_to_link(row)
 
 
 @router.delete("/quick-links/{link_id}")
-def delete_quick_link(link_id: int, _: dict = Depends(require_permission("pages.manage"))):
+def delete_quick_link(link_id: int, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Deleting quick links")
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM city_quick_links WHERE id = %s RETURNING id", (link_id,)).fetchone()
+        row = conn.execute("DELETE FROM city_quick_links WHERE id = %s RETURNING id, label", (link_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Quick link not found")
+    record_audit(user["username"], "pages.quick_link_delete", "quick_link", str(link_id), f"Deleted quick link #{link_id}: {row[1]}")
     return {"deleted": True, "id": link_id}

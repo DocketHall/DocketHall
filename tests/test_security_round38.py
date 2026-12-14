@@ -111,6 +111,10 @@ class TestRound38PdfAuditModuleEnablement(unittest.TestCase):
         executed_sql: list[str] = []
 
         class _FakeConn:
+            def transaction(self):
+                from contextlib import nullcontext
+                return nullcontext()
+
             def execute(self, q, params=()):
                 s = str(q)
                 executed_sql.append(s)

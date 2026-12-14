@@ -22,8 +22,10 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
+from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
 from .db import pool
@@ -641,76 +643,86 @@ def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
 
 
 @router.post("/facilities", status_code=201)
-def create_facility(body: FacilityIn, _: dict = Depends(require_permission("calendar.manage"))):
+def create_facility(body: FacilityIn, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Creating facilities")
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Facility name is required")
     with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING {}"
-            ).format(sql.SQL(_FAC_COLS)),
-            (
-                name,
-                body.description.strip(),
-                body.daily_fee.strip() or "$0.00",
-                body.hourly_fee.strip(),
-                body.deposit_amount.strip(),
-                body.capacity.strip(),
-                body.rules.strip(),
-                body.is_active,
-                body.sort_order,
-            ),
-        ).fetchone()
+        try:
+            with conn.transaction():
+                row = conn.execute(
+                    sql.SQL(
+                        "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "RETURNING {}"
+                    ).format(sql.SQL(_FAC_COLS)),
+                    (
+                        name,
+                        body.description.strip(),
+                        body.daily_fee.strip() or "$0.00",
+                        body.hourly_fee.strip(),
+                        body.deposit_amount.strip(),
+                        body.capacity.strip(),
+                        body.rules.strip(),
+                        body.is_active,
+                        body.sort_order,
+                    ),
+                ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists")
+    record_audit(user["username"], "calendar.facility_create", "facility", str(row[0]), f"Created facility {name}")
     return _row_to_facility(row)
 
 
 @router.patch("/facilities/{fac_id}")
-def update_facility(fac_id: int, body: FacilityPatch, _: dict = Depends(require_permission("calendar.manage"))):
+def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating facilities")
     with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE reservable_facilities SET "
-                "name = COALESCE(%s, name), "
-                "description = COALESCE(%s, description), "
-                "daily_fee = COALESCE(%s, daily_fee), "
-                "hourly_fee = COALESCE(%s, hourly_fee), "
-                "deposit_amount = COALESCE(%s, deposit_amount), "
-                "capacity = COALESCE(%s, capacity), "
-                "rules = COALESCE(%s, rules), "
-                "is_active = COALESCE(%s, is_active), "
-                "sort_order = COALESCE(%s, sort_order) "
-                "WHERE id = %s "
-                "RETURNING {}"
-            ).format(sql.SQL(_FAC_COLS)),
-            (
-                body.name.strip() if body.name is not None else None,
-                body.description.strip() if body.description is not None else None,
-                body.daily_fee.strip() if body.daily_fee is not None else None,
-                body.hourly_fee.strip() if body.hourly_fee is not None else None,
-                body.deposit_amount.strip() if body.deposit_amount is not None else None,
-                body.capacity.strip() if body.capacity is not None else None,
-                body.rules.strip() if body.rules is not None else None,
-                body.is_active,
-                body.sort_order,
-                fac_id,
-            ),
-        ).fetchone()
+        try:
+            with conn.transaction():
+                row = conn.execute(
+                    sql.SQL(
+                        "UPDATE reservable_facilities SET "
+                        "name = COALESCE(%s, name), "
+                        "description = COALESCE(%s, description), "
+                        "daily_fee = COALESCE(%s, daily_fee), "
+                        "hourly_fee = COALESCE(%s, hourly_fee), "
+                        "deposit_amount = COALESCE(%s, deposit_amount), "
+                        "capacity = COALESCE(%s, capacity), "
+                        "rules = COALESCE(%s, rules), "
+                        "is_active = COALESCE(%s, is_active), "
+                        "sort_order = COALESCE(%s, sort_order) "
+                        "WHERE id = %s "
+                        "RETURNING {}"
+                    ).format(sql.SQL(_FAC_COLS)),
+                    (
+                        body.name.strip() if body.name is not None else None,
+                        body.description.strip() if body.description is not None else None,
+                        body.daily_fee.strip() if body.daily_fee is not None else None,
+                        body.hourly_fee.strip() if body.hourly_fee is not None else None,
+                        body.deposit_amount.strip() if body.deposit_amount is not None else None,
+                        body.capacity.strip() if body.capacity is not None else None,
+                        body.rules.strip() if body.rules is not None else None,
+                        body.is_active,
+                        body.sort_order,
+                        fac_id,
+                    ),
+                ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail="A facility with that name already exists")
         if not row:
             raise HTTPException(status_code=404, detail="Facility not found")
+    record_audit(user["username"], "calendar.facility_update", "facility", str(fac_id), f"Updated facility {row[1]}")
     return _row_to_facility(row)
 
 
 @router.delete("/facilities/{fac_id}")
-def delete_facility(fac_id: int, _: dict = Depends(require_permission("calendar.manage"))):
+def delete_facility(fac_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting facilities")
     with pool.connection() as conn, conn.transaction():
         fac = conn.execute(
-            "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
+            "SELECT id, name FROM reservable_facilities WHERE id = %s FOR UPDATE",
             (fac_id,),
         ).fetchone()
         if not fac:
@@ -726,6 +738,7 @@ def delete_facility(fac_id: int, _: dict = Depends(require_permission("calendar.
                 detail="Cannot delete a facility with paid reservations; deactivate it instead",
             )
         conn.execute("DELETE FROM reservable_facilities WHERE id = %s", (fac_id,))
+    record_audit(user["username"], "calendar.facility_delete", "facility", str(fac_id), f"Deleted facility {fac[1]}")
     return {"deleted": True, "id": fac_id}
 
 
@@ -807,6 +820,13 @@ def update_reservation(
         ).fetchone()
         updated = _row_to_reservation(row)
 
+    record_audit(
+        user["username"],
+        "calendar.reservation_update",
+        "reservation",
+        str(res_id),
+        f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})",
+    )
     if body.status and body.status != cur["status"] and updated["requester_email"]:
         send_direct_email(
             [updated["requester_email"]],
@@ -821,11 +841,11 @@ def update_reservation(
 
 
 @router.delete("/reservations/{res_id}")
-def delete_reservation(res_id: int, _: dict = Depends(require_permission("calendar.manage"))):
+def delete_reservation(res_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservations")
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
-            "SELECT id, payment_status FROM facility_reservations WHERE id = %s FOR UPDATE",
+            "SELECT id, payment_status, reservation_number FROM facility_reservations WHERE id = %s FOR UPDATE",
             (res_id,),
         ).fetchone()
         if not cur:
@@ -833,6 +853,7 @@ def delete_reservation(res_id: int, _: dict = Depends(require_permission("calend
         if (cur[1] or "").lower() == "paid":
             raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
         conn.execute("DELETE FROM facility_reservations WHERE id = %s", (res_id,))
+    record_audit(user["username"], "calendar.reservation_delete", "reservation", str(res_id), f"Deleted reservation {cur[2]}")
     return {"deleted": True, "id": res_id}
 
 
