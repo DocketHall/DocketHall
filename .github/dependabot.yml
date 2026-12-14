@@ -4,32 +4,67 @@ updates:
     directory: "/api"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      python-deps:
+        patterns:
+          - "*"
 
   - package-ecosystem: "npm"
     directory: "/web"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      web-deps:
+        patterns:
+          - "*"
+    ignore:
+      # eslint-plugin-react@7.37.5 supports up to eslint ^9.7
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
+      - dependency-name: "@eslint/js"
+        versions: [">=10.0.0"]
+      # jsdom 31+ pulls undici incompatible with Node 20 CI
+      - dependency-name: "jsdom"
+        versions: [">=31.0.0"]
 
   - package-ecosystem: "npm"
     directory: "/e2e"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      e2e-deps:
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker"
     directory: "/api"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 2
+    groups:
+      api-docker:
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker"
     directory: "/web"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 2
+    groups:
+      web-docker:
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      github-actions:
+        patterns:
+          - "*"
