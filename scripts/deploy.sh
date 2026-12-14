@@ -67,10 +67,35 @@ ADMIN_PW_SECRET="${CIVICDESK_SECRET_PREFIX}admin_initial_password"
 if ! docker secret inspect "$ADMIN_PW_SECRET" >/dev/null 2>&1; then
   GENERATED_ADMIN_PW="${ADMIN_INITIAL_PASSWORD:-$(rand)}"
   create_secret "$ADMIN_PW_SECRET" "$GENERATED_ADMIN_PW"
-  echo "    initial 'admin' password (save this): ${GENERATED_ADMIN_PW}"
+  if [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
+    ADMIN_PW_OUT="/etc/civicdesk/initial-admin-password"
+  else
+    ADMIN_PW_OUT="./.initial-admin-password"
+  fi
+  (
+    umask 077
+    install -m 600 /dev/null "$ADMIN_PW_OUT"
+    printf '%s\n' "$GENERATED_ADMIN_PW" > "$ADMIN_PW_OUT"
+  )
+  echo "    initial 'admin' password written to ${ADMIN_PW_OUT} (mode 0600)"
 else
   echo "    secret $ADMIN_PW_SECRET exists"
 fi
+
+S3_ACCESS_SECRET="${CIVICDESK_SECRET_PREFIX}s3_access_key"
+S3_SECRET_SECRET="${CIVICDESK_SECRET_PREFIX}s3_secret_key"
+S3_CONFIG_SECRET="${CIVICDESK_SECRET_PREFIX}seaweedfs_s3_config"
+S3_ACCESS_VAL="${S3_ACCESS_KEY:-$(rand)}"
+S3_SECRET_VAL="${S3_SECRET_KEY:-$(rand)}"
+create_secret "$S3_ACCESS_SECRET" "$S3_ACCESS_VAL"
+create_secret "$S3_SECRET_SECRET" "$S3_SECRET_VAL"
+if ! docker secret inspect "$S3_CONFIG_SECRET" >/dev/null 2>&1; then
+  S3_CONFIG_JSON="$(printf '{"identities":[{"name":"civicdesk","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","List","Tagging","Write"]}]}' "$S3_ACCESS_VAL" "$S3_SECRET_VAL")"
+  create_secret "$S3_CONFIG_SECRET" "$S3_CONFIG_JSON"
+else
+  echo "    secret $S3_CONFIG_SECRET exists"
+fi
+
 if [ "${MANAGED_HOSTING:-false}" = "true" ] && [ -z "${SESSION_SECRET:-}" ]; then
   export SESSION_SECRET="$(rand)"
 fi

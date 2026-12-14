@@ -32,7 +32,8 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
-from ..auth import has_permission, require_permission
+from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -103,9 +104,9 @@ async def upload_permit_document(
 
     orig_name = (file.filename or "document").strip() or "document"
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
+    ctype = validate_document_upload(safe_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
     obj_key = tenant_object_key(f"permits/{permit_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     sha = hashlib.sha256(raw).hexdigest()
-    ctype = file.content_type or "application/octet-stream"
     clean_title = title.strip() or orig_name
     clean_cat = doc_category.strip() or "Other"
 
@@ -308,7 +309,7 @@ async def upload_historical_survey(
         if not exists:
             raise HTTPException(status_code=404, detail="Parcel not found")
     orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
-    ctype = file.content_type or "application/pdf"
+    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
     obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
     _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
     try:
@@ -457,6 +458,7 @@ def delete_permit_document(
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    require_not_demo_mode("Deleting permit documents")
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
