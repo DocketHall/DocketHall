@@ -580,17 +580,39 @@ def submit_draft_permit(
 
 @router.get("/export.csv")
 def export_permits_csv(
-    status: str | None = None,
-    q: str = "",
+    status: str | None = Query(None, max_length=64),
+    q: str = Query("", max_length=200),
     _: dict = Depends(require_permission("permits.manage")),
 ):
+    clauses = []
+    params: list = []
+    if status and status != "all":
+        clauses.append(sql.SQL("status = %s"))
+        params.append(status)
+    else:
+        clauses.append(sql.SQL("status <> 'draft'"))
+    ql = q.strip()
+    if ql:
+        like = f"%{ql}%"
+        clauses.append(
+            sql.SQL(
+                "(permit_number ILIKE %s OR permit_type_name ILIKE %s OR permit_use_name ILIKE %s "
+                "OR applicant_name ILIKE %s OR property_address ILIKE %s OR parcel_id ILIKE %s)"
+            )
+        )
+        params.extend([like] * 6)
+    where_sql = sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM permits ORDER BY created_at DESC, id DESC").format(sql.SQL(_PERMIT_COLS))
+            sql.SQL(
+                "SELECT permit_number, status, permit_type_name, permit_use_name, "
+                "       applicant_name, applicant_email, property_address, parcel_id, "
+                "       fee_amount, payment_status, assigned_to, issued_at, expires_at, created_at "
+                "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT 10000"
+            ).format(where_sql),
+            params,
         ).fetchall()
-        permits = _hydrate_permits(conn, rows, include_internal=False)
 
-    ql = q.strip().lower()
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow([
@@ -598,21 +620,14 @@ def export_permits_csv(
         "Applicant Name", "Applicant Email", "Property Address", "Parcel ID",
         "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Created At",
     ])
-    for p in permits:
-        if status and status != "all":
-            if p["status"] != status:
-                continue
-        elif p["status"] == "draft":
-            continue
-        if ql:
-            hay = f"{p['permit_number']} {p['permit_type_name']} {p['permit_use_name']} {p['applicant_name']} {p['property_address']} {p['parcel_id']}".lower()
-            if ql not in hay:
-                continue
+    for r in rows:
         w.writerow([
-            p["permit_number"], p["status"], p["permit_type_name"], p["permit_use_name"],
-            p["applicant_name"], p["applicant_email"], p["property_address"], p["parcel_id"],
-            p["fee_amount"], p["payment_status"], p["assigned_to"],
-            p["issued_at"] or "", p["expires_at"] or "", p["created_at"] or "",
+            r[0], r[1], r[2], r[3],
+            r[4], r[5], r[6], r[7],
+            r[8], r[9], r[10],
+            r[11].isoformat() if r[11] else "",
+            r[12].isoformat() if r[12] else "",
+            r[13].isoformat() if r[13] else "",
         ])
     return Response(
         content=buf.getvalue(),

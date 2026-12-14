@@ -225,7 +225,7 @@ router = APIRouter(prefix="/api", tags=["modules"])
 
 class ModuleToggleIn(BaseModel):
     enabled: bool | None = None
-    features: dict[str, bool] | None = None
+    features: dict[str, bool] | None = Field(default=None, max_length=100)
 
 
 class PresetApplyIn(BaseModel):

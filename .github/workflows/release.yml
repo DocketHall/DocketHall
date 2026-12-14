@@ -48,11 +48,12 @@ jobs:
             echo "tag=latest" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build and push api
+      - name: Build api image (local for Trivy scan)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./api
-          push: true
+          load: true
+          push: false
           build-args: |
             CIVICDESK_COMMIT=${{ github.sha }}
           tags: |
@@ -61,13 +62,38 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
-      - name: Build and push web
+      - name: Scan api image with Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.2 image \
+            --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
+            "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
+
+      - name: Push api image
+        run: |
+          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
+          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}"
+
+      - name: Build web image (local for Trivy scan)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./web
-          push: true
+          load: true
+          push: false
           tags: |
             ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}
             ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+
+      - name: Scan web image with Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.2 image \
+            --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
+            "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}"
+
+      - name: Push web image
+        run: |
+          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}"
+          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}"

@@ -81,7 +81,7 @@ class SecurityAuditRound22StaticTests(unittest.TestCase):
         bills_src = (API_APP / "payments" / "bills.py").read_text(encoding="utf-8")
         self.assertIn("validate_optional_email(row.get(\"payer_email\") or \"\")", bills_src)
         self.assertIn('require_not_demo_mode("Sending late fee emails")', bills_src)
-        self.assertIn("percent_fee: float = Field(default=0.0, ge=0.0, le=50.0)", bills_src)
+        self.assertIn("percent_fee: float = Field(default=0.0, ge=0.0, le=50.0, allow_inf_nan=False)", bills_src)
 
     def test_pdf_remediate_form_fields_bounded(self):
         pdf_src = (API_APP / "pdf_remediate.py").read_text(encoding="utf-8")
