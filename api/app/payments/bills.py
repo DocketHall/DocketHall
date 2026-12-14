@@ -26,7 +26,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
-from ..auth import require_not_demo_mode, require_permission
+from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -189,18 +189,46 @@ def _require_billing_staff(user: dict = Depends(require_permission("settings.man
     return user
 
 
+_ALL_BILL_TYPES = frozenset({"utility", "citation", "license", "misc"})
+_TERMINAL_BILL_STATUSES = frozenset({"paid", "certified_to_tax", "rolled_over"})
+_VALID_DISPUTE_STATUSES = frozenset({"", "none", "contested", "upheld", "dismissed", "waived"})
+
+
+def _allowed_bill_types(user: dict) -> set[str]:
+    if has_permission(user, "settings.manage"):
+        return set(_ALL_BILL_TYPES)
+    allowed: set[str] = set()
+    if has_permission(user, "utilities.manage"):
+        allowed.add("utility")
+    if has_permission(user, "citations.manage"):
+        allowed.add("citation")
+    return allowed
+
+
+def _require_bill_type_permission(user: dict, bill_type: str) -> None:
+    btype = (bill_type or "").strip().lower()
+    if btype not in _allowed_bill_types(user):
+        raise HTTPException(status_code=403, detail=f"Insufficient permissions for {btype or 'this'} billing")
+
+
 @router.get("/bills")
 def list_bills(
     bill_type: str = "",
     payment_status: str = "",
     q: str = "",
-    _: dict = Depends(_require_billing_staff),
+    user: dict = Depends(_require_billing_staff),
 ):
-    clauses = [sql.SQL("TRUE")]
-    params: list = []
+    allowed = _allowed_bill_types(user)
+    if not allowed:
+        return []
+    clauses = [sql.SQL("bill_type = ANY(%s)")]
+    params: list = [sorted(allowed)]
     if bill_type:
+        req_type = bill_type.strip().lower()
+        if req_type not in allowed:
+            raise HTTPException(status_code=403, detail=f"Insufficient permissions for {req_type} billing")
         clauses.append(sql.SQL("bill_type = %s"))
-        params.append(bill_type.strip())
+        params.append(req_type)
     if payment_status:
         clauses.append(sql.SQL("payment_status = %s"))
         params.append(payment_status.strip())
@@ -226,6 +254,7 @@ def list_bills(
 
 @router.post("/bills", status_code=201)
 def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
+    _require_bill_type_permission(user, body.bill_type)
     if _parse_cents(body.amount_due) <= 0:
         raise HTTPException(status_code=400, detail="Enter a positive dollar amount due (e.g. $45.00)")
     prefix_map = {"utility": "UTIL", "citation": "CIT", "license": "LIC", "misc": "FEE"}
@@ -323,30 +352,57 @@ def update_bill(
         _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
     if body.amount_paid is not None:
         _validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True)
-    sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
-    params: list = []
-    for field in (
-        "bill_type", "account_number", "payer_name", "payer_email",
-        "service_address", "description", "amount_due", "due_date",
-        "payment_method", "payment_ref", "notes", "amount_paid",
-        "dispute_status", "dispute_notes", "gl_account_code",
-    ):
-        val = getattr(body, field)
-        if val is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
-            params.append(val.strip())
-    if body.line_items is not None:
-        sets.append(sql.SQL("line_items = %s::jsonb"))
-        params.append(json.dumps(body.line_items))
-    if body.payment_status is not None:
-        sets.append(sql.SQL("payment_status = %s"))
-        params.append(body.payment_status)
-        if body.payment_status == "paid":
-            sets.append(sql.SQL("paid_at = COALESCE(paid_at, now())"))
-        elif body.payment_status == "unpaid":
-            sets.append(sql.SQL("paid_at = NULL"))
-    params.append(bill_id)
-    with pool.connection() as conn:
+    normalized_dispute: str | None = None
+    if body.dispute_status is not None:
+        dstat = body.dispute_status.strip().lower()
+        if dstat not in _VALID_DISPUTE_STATUSES:
+            raise HTTPException(status_code=400, detail="Invalid dispute_status (must be none, contested, upheld, dismissed, or waived)")
+        normalized_dispute = "" if dstat == "none" else dstat
+    with pool.connection() as conn, conn.transaction():
+        existing = conn.execute(
+            "SELECT bill_type, payment_status FROM municipal_bills WHERE id = %s FOR UPDATE",
+            (bill_id,),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        _require_bill_type_permission(user, existing[0])
+        if body.bill_type is not None and body.bill_type != existing[0]:
+            _require_bill_type_permission(user, body.bill_type)
+        cur_status = (existing[1] or "").strip().lower()
+        if cur_status in _TERMINAL_BILL_STATUSES and any(
+            v is not None
+            for v in (body.amount_due, body.amount_paid, body.payment_status, body.line_items, body.bill_type)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cannot modify financial or payment status fields on a {cur_status} bill",
+            )
+        sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
+        params: list = []
+        for field in (
+            "bill_type", "account_number", "payer_name", "payer_email",
+            "service_address", "description", "amount_due", "due_date",
+            "payment_method", "payment_ref", "notes", "amount_paid",
+            "dispute_notes", "gl_account_code",
+        ):
+            val = getattr(body, field)
+            if val is not None:
+                sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
+                params.append(val.strip())
+        if normalized_dispute is not None:
+            sets.append(sql.SQL("dispute_status = %s"))
+            params.append(normalized_dispute)
+        if body.line_items is not None:
+            sets.append(sql.SQL("line_items = %s::jsonb"))
+            params.append(json.dumps(body.line_items))
+        if body.payment_status is not None:
+            sets.append(sql.SQL("payment_status = %s"))
+            params.append(body.payment_status)
+            if body.payment_status == "paid":
+                sets.append(sql.SQL("paid_at = COALESCE(paid_at, now())"))
+            elif body.payment_status == "unpaid":
+                sets.append(sql.SQL("paid_at = NULL"))
+        params.append(bill_id)
         row = conn.execute(
             sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING {}").format(
                 sql.SQL(", ").join(sets), sql.SQL(_BILL_COLS)
@@ -372,8 +428,9 @@ def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
-        if (existing[3] or "").lower() in ("paid", "certified_to_tax"):
-            raise HTTPException(status_code=409, detail="Cannot delete a paid or tax-certified bill")
+        _require_bill_type_permission(user, existing[1])
+        if (existing[3] or "").lower() in _TERMINAL_BILL_STATUSES:
+            raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
         if existing[1] == "utility" and existing[2]:
             from ..utilities import sync_utility_account_balance
@@ -473,6 +530,7 @@ async def import_bills_csv(
             btype = (row.get("bill_type") or "utility").strip().lower()
             if btype not in ("utility", "citation", "license", "misc"):
                 btype = "utility"
+            _require_bill_type_permission(user, btype)
             amt = (row.get("amount_due") or "").strip()
             if _parse_cents(amt) <= 0:
                 skipped += 1
@@ -505,7 +563,9 @@ async def import_bills_csv(
                     )
                 created += 1
             else:
-                exists = conn.execute("SELECT id FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
+                exists = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
+                if exists:
+                    _require_bill_type_permission(user, exists[1])
                 conn.execute(
                     "INSERT INTO municipal_bills "
                     "(reference_number, bill_type, account_number, payer_name, payer_email, "
@@ -550,6 +610,7 @@ def _apply_late_fees_impl(
     send_emails: bool = True,
     actor: str = "system",
     request: Request | None = None,
+    allowed_bill_types: set[str] | None = None,
 ) -> tuple[int, int]:
     from datetime import date, timedelta
     from ..integrations import send_direct_email
@@ -557,13 +618,25 @@ def _apply_late_fees_impl(
     cutoff_str = (date.today() - timedelta(days=max(0, grace_days))).isoformat()
     applied = 0
     emailed = 0
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT {} FROM municipal_bills "
-            "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE AND due_date <> '' AND due_date < %s"
-        ).format(sql.SQL(_BILL_COLS)),
-        (cutoff_str,),
-    ).fetchall()
+    if allowed_bill_types is not None:
+        if not allowed_bill_types:
+            return 0, 0
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM municipal_bills "
+                "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
+                "AND due_date <> '' AND due_date < %s AND bill_type = ANY(%s)"
+            ).format(sql.SQL(_BILL_COLS)),
+            (cutoff_str, sorted(allowed_bill_types)),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM municipal_bills "
+                "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE AND due_date <> '' AND due_date < %s"
+            ).format(sql.SQL(_BILL_COLS)),
+            (cutoff_str,),
+        ).fetchall()
     for r in rows:
         cur_cents = _parse_cents(r[8])
         paid_cents = _parse_cents(r[19] if len(r) > 19 else "")
@@ -611,7 +684,14 @@ def apply_late_fees(
     pct = max(0.0, float(body.percent_fee or 0.0))
     with pool.connection() as conn:
         applied, emailed = _apply_late_fees_impl(
-            conn, flat_cents, pct, grace_days=0, send_emails=body.send_emails, actor=user["username"], request=request
+            conn,
+            flat_cents,
+            pct,
+            grace_days=0,
+            send_emails=body.send_emails,
+            actor=user["username"],
+            request=request,
+            allowed_bill_types=_allowed_bill_types(user),
         )
     return {"applied": applied, "emailed": emailed}
 
@@ -645,7 +725,7 @@ def get_billing_automation_settings(_: dict = Depends(_require_billing_staff)):
 
 
 @router.put("/automation-settings")
-def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(_require_billing_staff)):
+def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("settings.manage"))):
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
@@ -740,8 +820,12 @@ class RefundIn(BaseModel):
 
 
 @router.get("/bills/{bill_id}/transactions")
-def list_bill_transactions(bill_id: int, _: dict = Depends(_require_billing_staff)):
+def list_bill_transactions(bill_id: int, user: dict = Depends(_require_billing_staff)):
     with pool.connection() as conn:
+        brow = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
+        if not brow:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        _require_bill_type_permission(user, brow[0])
         rows = conn.execute(
             "SELECT id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by, created_at "
             "FROM bill_transactions WHERE bill_id = %s ORDER BY id DESC",
@@ -775,11 +859,14 @@ def apply_bill_payment(
 ):
     """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit."""
     r = conn.execute(
-        sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
+        sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
         (bill_id,),
     ).fetchone()
     if not r:
         return None
+    cur_status = (r[10] or "").strip().lower()
+    if cur_status in ("paid", "waived", "rolled_over", "certified_to_tax"):
+        raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status} bill")
     due_cents = _parse_cents(r[8])
     prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
     new_paid = prev_paid + pay_cents
@@ -827,6 +914,10 @@ def record_partial_or_full_payment(
     method = body.payment_method.strip() or "check"
     ref = body.payment_ref.strip()
     with pool.connection() as conn, conn.transaction():
+        brow = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
+        if not brow:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        _require_bill_type_permission(user, brow[0])
         row = apply_bill_payment(conn, bill_id, pay_cents, method, ref, user["username"])
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
@@ -847,11 +938,14 @@ def record_bill_refund(
     reason = body.reason.strip()
     with pool.connection() as conn, conn.transaction():
         r = conn.execute(
-            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
+            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
             (bill_id,),
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
+        _require_bill_type_permission(user, r[2])
+        if (r[10] or "").strip().lower() == "certified_to_tax":
+            raise HTTPException(status_code=409, detail="Cannot refund a bill certified to county property taxes")
         due_cents = _parse_cents(r[8])
         prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
         if prev_paid <= 0:

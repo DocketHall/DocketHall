@@ -15,15 +15,18 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
+from ..auth import has_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
-from ..registry import is_public_card_enabled
+from ..registry import is_module_enabled, is_public_card_enabled
 
 
-from .bills import _BILL_COLS, _require_billing_staff, _row_to_bill
+from .bills import _BILL_COLS, _allowed_bill_types, _require_bill_type_permission, _require_billing_staff, _row_to_bill
 from .schema import _parse_cents
 
 router = APIRouter()
@@ -331,7 +334,7 @@ def _render_bill_pdf(bill: dict) -> bytes:
 
 
 @router.get("/bills/{bill_id}/receipt.pdf")
-def download_staff_bill_pdf(bill_id: int, _: dict = Depends(_require_billing_staff)):
+def download_staff_bill_pdf(bill_id: int, user: dict = Depends(_require_billing_staff)):
     import re
     from fastapi.responses import Response
     with pool.connection() as conn:
@@ -341,6 +344,7 @@ def download_staff_bill_pdf(bill_id: int, _: dict = Depends(_require_billing_sta
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
+        _require_bill_type_permission(user, r[2])
         bill = _row_to_bill(r, include_private=True)
     pdf = _render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
@@ -388,28 +392,53 @@ def download_public_bill_pdf(reference_number: str):
     )
 
 
+def _parse_iso_date_param(raw: str, name: str) -> str:
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return ""
+    try:
+        return date.fromisoformat(cleaned).isoformat()
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD")
+
+
 def _query_reconciliation_rows(
     date_from: str = "",
     date_to: str = "",
     bill_type: str = "",
     payment_status: str = "",
+    *,
+    user: dict,
 ) -> list[dict]:
+    clean_from = _parse_iso_date_param(date_from, "date_from")
+    clean_to = _parse_iso_date_param(date_to, "date_to")
+    req_type = bill_type.strip().lower()
+    allowed_bills = _allowed_bill_types(user)
+    can_permits = is_module_enabled("permits") and (
+        has_permission(user, "settings.manage") or has_permission(user, "permits.manage")
+    )
+    if req_type == "permit":
+        if not can_permits:
+            raise HTTPException(status_code=403, detail="Insufficient permissions for permit reconciliation")
+    elif req_type:
+        _require_bill_type_permission(user, req_type)
+
     items: list[dict] = []
-    if bill_type.strip() != "permit":
-        clauses = [sql.SQL("TRUE")]
-        params: list = []
-        if bill_type.strip():
+    if req_type != "permit" and allowed_bills:
+        clauses = [sql.SQL("bill_type = ANY(%s)")]
+        params: list = [sorted(allowed_bills)]
+        if req_type:
             clauses.append(sql.SQL("bill_type = %s"))
-            params.append(bill_type.strip())
+            params.append(req_type)
         if payment_status.strip():
             clauses.append(sql.SQL("payment_status = %s"))
             params.append(payment_status.strip())
-        if date_from.strip():
+        if clean_from:
             clauses.append(sql.SQL("COALESCE(paid_at, created_at) >= %s::date"))
-            params.append(date_from.strip())
-        if date_to.strip():
+            params.append(clean_from)
+        if clean_to:
             clauses.append(sql.SQL("COALESCE(paid_at, created_at) < (%s::date + INTERVAL '1 day')"))
-            params.append(date_to.strip())
+            params.append(clean_to)
         with pool.connection() as conn:
             rows = conn.execute(
                 sql.SQL("SELECT {} FROM municipal_bills WHERE {} ORDER BY id DESC LIMIT 2000").format(
@@ -419,22 +448,22 @@ def _query_reconciliation_rows(
             ).fetchall()
         items.extend(_row_to_bill(r, include_private=True) for r in rows)
 
-    if not bill_type.strip() or bill_type.strip() == "permit":
+    if can_permits and (not req_type or req_type == "permit"):
         p_clauses = [sql.SQL("p.fee_amount != ''")]
         p_params: list = []
         if payment_status.strip():
             p_clauses.append(sql.SQL("p.payment_status = %s"))
             p_params.append(payment_status.strip())
-        if date_from.strip():
+        if clean_from:
             p_clauses.append(
                 sql.SQL("COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) >= %s::date")
             )
-            p_params.append(date_from.strip())
-        if date_to.strip():
+            p_params.append(clean_from)
+        if clean_to:
             p_clauses.append(
                 sql.SQL("COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) < (%s::date + INTERVAL '1 day')")
             )
-            p_params.append(date_to.strip())
+            p_params.append(clean_to)
         try:
             with pool.connection() as conn:
                 prows = conn.execute(
@@ -476,10 +505,10 @@ def get_gl_reconciliation(
     date_to: str = "",
     bill_type: str = "",
     payment_status: str = "",
-    _: dict = Depends(_require_billing_staff),
+    user: dict = Depends(_require_billing_staff),
 ):
     """Summarize billed and collected totals grouped by GL account code."""
-    items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status)
+    items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user)
     groups: dict[str, dict] = {}
     for b in items:
         gl = (b.get("gl_account_code") or "").strip() or "(Unassigned)"
@@ -514,13 +543,13 @@ def export_gl_reconciliation_csv(
     date_to: str = "",
     bill_type: str = "",
     payment_status: str = "",
-    _: dict = Depends(_require_billing_staff),
+    user: dict = Depends(_require_billing_staff),
 ):
     """Export accounting reconciliation batch CSV with GL account codes."""
     import io
     from fastapi.responses import Response
 
-    items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status)
+    items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user)
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow([
