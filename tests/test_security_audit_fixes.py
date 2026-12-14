@@ -150,8 +150,8 @@ class SecurityAuditStaticTests(unittest.TestCase):
             self.assertNotIn('headers={"Content-Disposition": f\'{disp}; filename="{filename}"\'', src)
 
         civic_tabs = (ROOT / "web" / "src" / "public" / "CivicRecordsPublicTabs.jsx").read_text(encoding="utf-8")
-        self.assertIn("/^https?:\\/\\//i.test(s.payment_url)", civic_tabs)
-        self.assertIn("/^https?:\\/\\//i.test(s.fee_schedule_url)", civic_tabs)
+        self.assertIn("isExternalHttpUrl(s.payment_url)", civic_tabs)
+        self.assertIn("safeHttpUrl(s.fee_schedule_url)", civic_tabs)
 
         ai_helpers = (ROOT / "api" / "app" / "ai_assistant" / "tool_helpers.py").read_text(encoding="utf-8")
         self.assertIn("SlidingWindowLimiter()", ai_helpers)

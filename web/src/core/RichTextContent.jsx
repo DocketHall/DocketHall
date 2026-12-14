@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { isExternalHttpUrl } from './safeUrl.js';
 
 function isSafeLinkUrl(raw) {
   const s = String(raw || '').trim();
@@ -66,7 +67,7 @@ function renderInline(text, keyPrefix = 'in') {
       const label = match[3];
       const href = match[4];
       if (isSafeLinkUrl(href)) {
-        const isExternal = /^https?:\/\//i.test(href);
+        const isExternal = isExternalHttpUrl(href);
         nodes.push(
           <a
             key={key}

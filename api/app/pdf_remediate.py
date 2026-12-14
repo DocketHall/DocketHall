@@ -20,6 +20,7 @@ import html
 import io
 import logging
 import os
+import threading
 from typing import Any
 
 import pymupdf as fitz
@@ -40,6 +41,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _MAX_PDF_BYTES = 50 * 1024 * 1024
+_PDF_OCR_SEMAPHORE = threading.Semaphore(2)
 
 
 def _require_authenticated(user: dict | None = Depends(current_user)) -> dict:
@@ -365,20 +367,25 @@ async def remediate_uploaded_pdf(
     if len(data) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
 
-    base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-    remediated_bytes, before, after, actions = remediate_pdf_bytes(
-        data,
-        title=title.strip() or base_name,
-        language=language,
-        run_ocr=run_ocr,
-    )
-    return {
-        "filename": f"{base_name}_accessible.pdf",
-        "before": before,
-        "after": after,
-        "actions_taken": actions,
-        "pdf_base64": base64.b64encode(remediated_bytes).decode("ascii"),
-    }
+    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
+    try:
+        base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+        remediated_bytes, before, after, actions = remediate_pdf_bytes(
+            data,
+            title=title.strip() or base_name,
+            language=language,
+            run_ocr=run_ocr,
+        )
+        return {
+            "filename": f"{base_name}_accessible.pdf",
+            "before": before,
+            "after": after,
+            "actions_taken": actions,
+            "pdf_base64": base64.b64encode(remediated_bytes).decode("ascii"),
+        }
+    finally:
+        _PDF_OCR_SEMAPHORE.release()
 
 
 @router.post("/accessible-html")
@@ -391,8 +398,13 @@ async def convert_uploaded_pdf_to_html(
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-    return pdf_to_accessible_html(data, title=title.strip() or base_name)
+    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
+    try:
+        base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+        return pdf_to_accessible_html(data, title=title.strip() or base_name)
+    finally:
+        _PDF_OCR_SEMAPHORE.release()
 
 
 _MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit request

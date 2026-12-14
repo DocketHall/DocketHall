@@ -19,6 +19,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import CustomFieldsRenderer from '../core/CustomFieldsRenderer.jsx';
 import RichTextContent from '../core/RichTextContent.jsx';
+import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 
 export function PagesPublicTab({ initialItemId = '', onItemChange }) {
@@ -54,9 +55,8 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
           <h2 style={{ margin: '0 0 .65rem' }}>Quick Links</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
             {data.quick_links.map((l) => {
-              const rawUrl = (l.url || '').trim();
-              const isExternal = /^https?:\/\//i.test(rawUrl);
-              const safeUrl = isExternal || (rawUrl.startsWith('/') && !rawUrl.startsWith('//')) ? rawUrl : '#';
+              const safeUrl = safeHttpUrl(l.url) || '#';
+              const isExternal = isExternalHttpUrl(safeUrl);
               return (
                 <a
                   key={l.id}

@@ -56,9 +56,9 @@ def _pkg_fn(name: str, fallback):
 class AiConfigIn(BaseModel):
     api_key: str | None = Field(default=None, max_length=300)
     meta_api_key: str | None = Field(default=None, max_length=300)
-    model: str = DEFAULT_GEMINI_MODEL
+    model: str = Field(default=DEFAULT_GEMINI_MODEL, max_length=100)
     daily_spend_limit_usd: float | None = Field(default=None, ge=0, le=10000)
-    external_search_urls: list[str] | None = None
+    external_search_urls: list[str] | None = Field(default=None, max_length=20)
 
 
 _SAFE_PAGE_ROUTE_RE = re.compile(r"^/?[A-Za-z0-9/_\-#?&=.]{1,199}$")
@@ -339,6 +339,7 @@ def _run_ai_command(
     public_mode: bool = False,
     allowed_tools: set[str] | None = None,
     on_event: Callable[[str, dict], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> dict:
     username = user["username"]
     api_key, model, _ = _pkg_fn("_load_gemini_config", _load_gemini_config)()
@@ -454,6 +455,8 @@ def _run_ai_command(
             return _pkg_fn("_call_gemini", _call_gemini)(api_key, model, model_payload)
         resp_data: dict = {"candidates": []}
         for ev in _pkg_fn("_stream_gemini_or_meta", _stream_gemini_or_meta)(api_key, model, model_payload):
+            if cancel_event is not None and cancel_event.is_set():
+                break
             if ev.get("type") == "text_delta":
                 on_event("delta", {"text": ev.get("text") or ""})
             elif ev.get("type") == "response":
@@ -461,6 +464,8 @@ def _run_ai_command(
         return resp_data
 
     for _ in range(8):
+        if cancel_event is not None and cancel_event.is_set():
+            break
         resp = _invoke_model({
             "systemInstruction": {"parts": [{"text": sys_instruction}]},
             "contents": contents,
@@ -608,7 +613,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
 
 
 class AiPendingActionIn(BaseModel):
-    tool: str
+    tool: str = Field(..., max_length=100)
     args: dict = Field(default_factory=dict)
 
 
@@ -638,6 +643,11 @@ def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> 
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}
 
 
+_PUBLIC_AI_STREAM_SEM = threading.Semaphore(4)
+_STAFF_AI_STREAM_SEM = threading.Semaphore(8)
+_MAX_SSE_QUEUE_ITEMS = 256
+
+
 def _sse_ai_stream(
     prompt: str,
     hist: list[dict],
@@ -647,15 +657,28 @@ def _sse_ai_stream(
     public_mode: bool = False,
     allowed_tools: set[str] | None = None,
 ) -> StreamingResponse:
-    q: queue.Queue[tuple[str, dict] | None] = queue.Queue()
+    sem = _PUBLIC_AI_STREAM_SEM if public_mode else _STAFF_AI_STREAM_SEM
+    if not sem.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent AI streams. Please try again shortly.")
+
+    q: queue.Queue[tuple[str, dict] | None] = queue.Queue(maxsize=_MAX_SSE_QUEUE_ITEMS)
+    cancel_ev = threading.Event()
 
     from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 
     tenant_slug = get_current_tenant_slug()
     tenant_schema = get_current_tenant_schema()
 
+    def _safe_put(item: tuple[str, dict] | None) -> None:
+        while not cancel_ev.is_set():
+            try:
+                q.put(item, timeout=0.5)
+                return
+            except queue.Full:
+                continue
+
     def _on_event(ev_name: str, data: dict) -> None:
-        q.put((ev_name, data))
+        _safe_put((ev_name, data))
 
     def _worker() -> None:
         try:
@@ -668,25 +691,40 @@ def _sse_ai_stream(
                     public_mode=public_mode,
                     allowed_tools=allowed_tools,
                     on_event=_on_event,
+                    cancel_event=cancel_ev,
                 )
-            q.put(("done", res))
+            if not cancel_ev.is_set():
+                _safe_put(("done", res))
         except HTTPException as exc:
-            q.put(("error", {"detail": exc.detail, "status_code": exc.status_code}))
+            if not cancel_ev.is_set():
+                _safe_put(("error", {"detail": exc.detail, "status_code": exc.status_code}))
         except Exception:
             logger.exception("AI streaming request failed (public_mode=%s)", public_mode)
-            q.put(("error", {"detail": "AI request failed", "status_code": 500}))
+            if not cancel_ev.is_set():
+                _safe_put(("error", {"detail": "AI request failed", "status_code": 500}))
         finally:
-            q.put(None)
+            try:
+                q.put_nowait(None)
+            except queue.Full:
+                pass
+            sem.release()
 
-    threading.Thread(target=_worker, daemon=True).start()
+    try:
+        threading.Thread(target=_worker, daemon=True).start()
+    except Exception:
+        sem.release()
+        raise
 
     async def _gen():
-        while True:
-            item = await run_in_threadpool(q.get)
-            if item is None:
-                break
-            ev_name, data = item
-            yield f"event: {ev_name}\ndata: {json.dumps(data)}\n\n"
+        try:
+            while True:
+                item = await run_in_threadpool(q.get)
+                if item is None:
+                    break
+                ev_name, data = item
+                yield f"event: {ev_name}\ndata: {json.dumps(data)}\n\n"
+        finally:
+            cancel_ev.set()
 
     return StreamingResponse(
         _gen(),
@@ -742,7 +780,7 @@ def ensure_ai_assistant_schema() -> None:
 
 
 class PermitEvaluateIn(BaseModel):
-    check_type: str = Field(..., pattern="^(completeness|code_check)$")
+    check_type: str = Field(..., max_length=32, pattern="^(completeness|code_check)$")
 
 
 def _permit_last_modified(conn, permit_id: int):

@@ -1471,18 +1471,20 @@ async def print_mail_webhook(request: Request):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
     provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
-    lob_sig_hdr = (request.headers.get("Lob-Signature") or "").strip()
-    lob_ts = (request.headers.get("Lob-Signature-Timestamp") or "").strip()
-    verified = bool(
-        vendor == "custom_webhook"
-        and provided_secret
-        and hmac.compare_digest(provided_secret, secret)
+    sig_hdr = (
+        (request.headers.get("Lob-Signature") or "").strip()
+        or (request.headers.get("X-Webhook-Signature") or "").strip()
     )
-    if not verified and lob_sig_hdr:
-        ts = lob_ts
+    ts_hdr = (
+        (request.headers.get("Lob-Signature-Timestamp") or "").strip()
+        or (request.headers.get("X-Webhook-Timestamp") or "").strip()
+    )
+    verified = False
+    if sig_hdr:
+        ts = ts_hdr
         v1_sigs: list[str] = []
         has_kv = False
-        for item in lob_sig_hdr.split(","):
+        for item in sig_hdr.split(","):
             if "=" in item:
                 has_kv = True
                 k, v = item.split("=", 1)
@@ -1492,8 +1494,8 @@ async def print_mail_webhook(request: Request):
                     ts = v
                 elif k == "v1" and v:
                     v1_sigs.append(v)
-        if not has_kv and lob_sig_hdr:
-            v1_sigs.append(lob_sig_hdr)
+        if not has_kv and sig_hdr:
+            v1_sigs.append(sig_hdr)
         if ts and v1_sigs:
             try:
                 if abs(time.time() - int(ts)) <= 300:
@@ -1502,6 +1504,14 @@ async def print_mail_webhook(request: Request):
                     verified = any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
             except ValueError:
                 verified = False
+    if (
+        not verified
+        and vendor == "custom_webhook"
+        and bool(cfg.get("allow_static_webhook_secret", False))
+        and provided_secret
+        and hmac.compare_digest(provided_secret, secret)
+    ):
+        verified = True
     if not verified:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
