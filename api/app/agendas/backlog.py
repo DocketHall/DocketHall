@@ -25,6 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 
 from ..agenda_pdf import render_single_document_pdf
+from ..auth import require_not_demo_mode
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .items import _copy_item_to_agenda
@@ -304,6 +305,7 @@ def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(
 
 @router.delete("/backlog/{item_id}")
 def delete_backlog_item(item_id: int, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting backlog items")
     with pool.connection() as conn:
         keys = [
             r[0]
@@ -369,6 +371,7 @@ async def upload_backlog_document(
 
 @router.delete("/backlog/{item_id}/documents/{doc_id}")
 def delete_backlog_document(item_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting backlog documents")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM agenda_documents d USING agenda_items i "

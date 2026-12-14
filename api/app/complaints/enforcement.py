@@ -31,6 +31,7 @@ from psycopg import sql
 from ..agendas import _bucket, _storage
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
+from ..blog_utils import strip_image_metadata
 from ..storage import validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
@@ -180,9 +181,12 @@ async def upload_complaint_document(
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
-    sha = hashlib.sha256(raw).hexdigest()
     safe_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "attachment")).strip("._") or "attachment"
     ctype = validate_document_upload(safe_name, raw)
+    ext = os.path.splitext(safe_name)[1].lower()
+    if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+        raw = strip_image_metadata(raw, ext)
+    sha = hashlib.sha256(raw).hexdigest()
     object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 
     _storage().put_object(

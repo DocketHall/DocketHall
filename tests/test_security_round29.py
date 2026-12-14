@@ -62,9 +62,11 @@ class TestRound29SecurityStaticTests(unittest.TestCase):
         self.assertIn("require_not_demo_mode(", block)
 
     def test_notice_upload_validates_ole2_magic_bytes(self) -> None:
-        src = (ROOT / "api" / "app" / "notices.py").read_text(encoding="utf-8")
-        self.assertIn('(".doc", ".xls")', src)
-        self.assertIn("xd0", src)
+        notices_src = (ROOT / "api" / "app" / "notices.py").read_text(encoding="utf-8")
+        self.assertIn("validate_document_upload(", notices_src)
+        storage_src = (ROOT / "api" / "app" / "storage.py").read_text(encoding="utf-8")
+        self.assertIn('(".doc", ".xls")', storage_src)
+        self.assertIn("xd0", storage_src)
 
     def test_webhooks_require_https_and_emit_timestamped_signature_v2(self) -> None:
         src = (ROOT / "api" / "app" / "webhooks.py").read_text(encoding="utf-8")

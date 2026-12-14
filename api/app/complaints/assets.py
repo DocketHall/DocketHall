@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
-from ..auth import require_permission
+from ..auth import require_not_demo_mode, require_permission
 from ..db import pool
 
 router = APIRouter()
@@ -267,6 +267,7 @@ def update_asset(
 
 @router.delete("/assets/{asset_id}")
 def delete_asset(asset_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+    require_not_demo_mode("Deleting municipal assets")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM municipal_assets WHERE id = %s RETURNING asset_tag",

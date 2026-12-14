@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from ..audit import record_audit
-from ..auth import has_permission
+from ..auth import has_permission, require_not_demo_mode
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -562,6 +562,7 @@ def update_document(
 def delete_document(
     agenda_id: int, item_id: int, doc_id: int, _: dict = Depends(get_staff_user)
 ):
+    require_not_demo_mode("Deleting agenda documents")
     with pool.connection() as conn:
         _require_agenda_not_finalized(conn, agenda_id)
         row = conn.execute(

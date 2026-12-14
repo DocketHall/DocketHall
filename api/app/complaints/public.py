@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..blog_utils import validate_optional_email
-from ..auth import current_user, has_permission, require_permission
+from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..integrations import send_notification_email
@@ -609,6 +609,7 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
 
 @router.delete("/work-orders/{wo_id}")
 def delete_work_order(wo_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+    require_not_demo_mode("Deleting work orders")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM public_works_orders WHERE id = %s RETURNING work_order_number", (wo_id,)).fetchone()
         if not row:

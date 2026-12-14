@@ -38,7 +38,7 @@ from ..codification_parser import (
 )
 from ..db import pool
 from ..tenancy import tenant_object_key
-from .routes import _norm_node_type
+from .routes import _norm_node_type, _validate_optional_source_pdf_url
 from .schema import (
     MAX_CODE_PDF_BYTES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
@@ -88,7 +88,7 @@ def _upsert_section_tree(
         ord_ref = str(sec.get("ordinance_ref") or "").strip()
         eff_date = str(sec.get("effective_date") or "").strip()
         summary = str(sec.get("summary") or "").strip()
-        src_url = str(sec.get("source_pdf_url") or "").strip()
+        src_url = _validate_optional_source_pdf_url(str(sec.get("source_pdf_url") or ""))
         child_nodes = sec.get("children") if isinstance(sec.get("children"), list) else []
 
         existing_sec = conn.execute(
@@ -382,6 +382,7 @@ async def extract_section_pdf_text(
     enable_ocr: bool = True,
     _: dict = Depends(require_permission("codification.manage")),
 ):
+    require_not_demo_mode("Extracting section PDF text")
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT object_key, source_pdf_url FROM code_sections WHERE id = %s", (section_id,)

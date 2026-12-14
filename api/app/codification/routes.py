@@ -37,8 +37,8 @@ from reportlab.platypus import Image as RLImage, PageBreak, Paragraph, SimpleDoc
 
 from ..agenda_pdf import apply_pdf_accessibility_metadata
 from ..agendas import _bucket, _remove_storage_objects, _storage
-from ..auth import current_user, has_permission, require_permission
-from ..blog_utils import detect_safe_image_type
+from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
+from ..blog_utils import detect_safe_image_type, strip_image_metadata
 from ..db import pool
 from ..integrations import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
@@ -628,6 +628,7 @@ def _collect_section_image_keys(section_ids: list[int]) -> list[str]:
 
 @router.delete("/chapters/{chapter_id}")
 def delete_chapter(chapter_id: int, _: dict = Depends(require_permission("codification.manage"))):
+    require_not_demo_mode("Deleting code chapters")
     with pool.connection() as conn:
         sec_rows = conn.execute(
             "SELECT id, object_key FROM code_sections WHERE chapter_id = %s", (chapter_id,)
@@ -785,6 +786,7 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
 
 @router.delete("/sections/{section_id}")
 def delete_section(section_id: int, _: dict = Depends(require_permission("codification.manage"))):
+    require_not_demo_mode("Deleting code sections")
     with pool.connection() as conn:
         sec_rows = conn.execute(
             "WITH RECURSIVE sub AS ("
@@ -823,6 +825,7 @@ async def upload_section_image(
     if not detected:
         raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
     ext, mime = detected
+    data = strip_image_metadata(data, ext)
     fname = f"{uuid.uuid4().hex[:12]}.{ext}"
     key = tenant_object_key(f"codification/images/{section_id}/{fname}")
     _storage().put_object(_bucket(), key, io.BytesIO(data), length=len(data), content_type=mime)

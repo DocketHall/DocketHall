@@ -97,9 +97,11 @@ class SecurityAuditRound7Tests(unittest.TestCase):
 
         notices_src = (API_APP / "notices.py").read_text(encoding="utf-8")
         upload_block = notices_src.split("async def upload_notice_attachment(", 1)[1].split("def download_notice_attachment(", 1)[0]
-        self.assertIn('raw.startswith(b"%PDF-")', upload_block)
-        self.assertIn('raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n")', upload_block)
-        self.assertIn('raw.startswith(b"\\xff\\xd8\\xff")', upload_block)
+        self.assertIn("validate_document_upload(", upload_block)
+        storage_src = (API_APP / "storage.py").read_text(encoding="utf-8")
+        self.assertIn('raw.startswith(b"%PDF-")', storage_src)
+        self.assertIn('raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n")', storage_src)
+        self.assertIn('raw.startswith(b"\\xff\\xd8\\xff")', storage_src)
 
         nginx_src = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
         self.assertIn("records/requests/public-download/[^/]+", nginx_src)
