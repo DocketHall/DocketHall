@@ -209,7 +209,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "update_council_submission":
         sid = int(args["submission_id"])
         sub = conn.execute(
-            "SELECT id, submitted_by, status, title FROM council_submissions WHERE id = %s",
+            "SELECT id, submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE",
             (sid,),
         ).fetchone()
         if not sub:
@@ -248,7 +248,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         sid = int(args["submission_id"])
         dec = str(args["decision"]).strip().lower()
         note = str(args.get("review_note") or "").strip()
-        sub = conn.execute("SELECT id, title, description, section, recommended_motion, fiscal_impact, status FROM council_submissions WHERE id = %s", (sid,)).fetchone()
+        sub = conn.execute("SELECT id, title, description, section, recommended_motion, fiscal_impact, status FROM council_submissions WHERE id = %s FOR UPDATE", (sid,)).fetchone()
         if not sub:
             return {"ok": False, "error": f"Submission #{sid} not found"}, None
         if sub[6] != "pending":
@@ -293,10 +293,12 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         it = conn.execute("SELECT title, description FROM agenda_items WHERE id = %s AND agenda_id = %s", (item_id, ag_id)).fetchone()
         if not it:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
+        import secrets
         year = datetime.now(timezone.utc).year
+        tmp_doc_num = f"DOC-{year}-TMP-{secrets.token_hex(4).upper()}"
         row = conn.execute(
-            "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES ('TEMP', %s, %s, %s, TRUE, %s) RETURNING id",
-            (cat, it[0], it[1] or "", username),
+            "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES (%s, %s, %s, %s, TRUE, %s) RETURNING id",
+            (tmp_doc_num, cat, it[0], it[1] or "", username),
         ).fetchone()
         dnum = f"DOC-{year}-{row[0]:04d}"
         conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, row[0]))
@@ -346,9 +348,12 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "add_permit_fee":
         import math
         pnum = str(args["permit_number"]).strip()
-        p = conn.execute("SELECT id FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
+        p = conn.execute("SELECT id, status FROM permits WHERE permit_number = %s FOR UPDATE", (pnum,)).fetchone()
         if not p:
             return {"ok": False, "error": f"Permit {pnum} not found"}, None
+        p_status = (p[1] or "").strip().lower()
+        if p_status in {"denied", "withdrawn", "expired", "closed"}:
+            return {"ok": False, "error": f"Cannot modify fee ledger on a {p_status} permit"}, None
         try:
             amt = float(args["amount_dollars"])
         except (TypeError, ValueError):
