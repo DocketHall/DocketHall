@@ -50,37 +50,27 @@ AUTH_DEP_NAMES = {
     "_require_utilities_staff",
 }
 
-# Explicit, audited allowlist of routes that intentionally do not declare a FastAPI
-# auth dependency (either public portal/auth/webhook endpoints or endpoints that enforce
-# conditional auth inline via ``current_user(request)``).
-# Adding a new unauthenticated route MUST be consciously added here and reviewed.
-PUBLIC_AND_INLINE_AUTH_ROUTES: set[tuple[str, str]] = {
+# Truly public routes (portal, health, login/SSO, public lookups, signed webhooks).
+PUBLIC_ROUTES: set[tuple[str, str]] = {
     # Health / readiness
     ("GET", "/api/health"),
     ("GET", "/api/ready"),
-    # Auth / SSO / session lifecycle (change-password & me check current_user inline)
+    # Auth / SSO / session lifecycle
     ("POST", "/api/login"),
     ("POST", "/api/logout"),
     ("POST", "/api/register"),
     ("POST", "/api/demo-login"),
-    ("POST", "/api/change-password"),
-    ("GET", "/api/me"),
     ("POST", "/api/password-reset/request"),
     ("POST", "/api/password-reset/confirm"),
     ("GET", "/api/auth/sso-providers"),
     ("GET", "/api/auth/o365/login"),
     ("GET", "/api/auth/o365/callback"),
-    # Branding, modules, help docs & notifications (list_docs, list_modules, notifications check current_user inline)
+    # Public branding, modules & help docs
     ("GET", "/api/branding"),
     ("GET", "/api/branding/hero"),
     ("GET", "/api/branding/logo"),
-    ("GET", "/api/modules"),
     ("GET", "/api/modules/public"),
-    ("GET", "/api/docs"),
     ("GET", "/api/docs/public"),
-    ("GET", "/api/notifications/pending"),
-    ("POST", "/api/notifications/resolve"),
-    ("POST", "/api/notifications/resolve-all"),
     # Public portal search, transparency & OpenGraph share cards
     ("GET", "/api/public/search"),
     ("GET", "/api/public/share-card"),
@@ -117,20 +107,15 @@ PUBLIC_AND_INLINE_AUTH_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/calendar/programs/public"),
     ("GET", "/api/calendar/programs/registrations/public-lookup"),
     ("POST", "/api/calendar/programs/{program_id}/register"),
-    # Public Codification (section PDF & images check card flag / inline codification.manage)
+    # Public Codification
     ("GET", "/api/codification/public"),
     ("GET", "/api/codification/public/full.pdf"),
-    ("GET", "/api/codification/sections/{section_id}/pdf"),
-    ("GET", "/api/codification/images/{section_id}/{filename}"),
-    # Public Complaints & 311 (settings & document upload/download check card flag / inline auth)
-    ("GET", "/api/complaints/settings"),
+    # Public Complaints & 311
     ("POST", "/api/complaints/public"),
     ("GET", "/api/complaints/public-log"),
     ("GET", "/api/complaints/public-lookup"),
     ("POST", "/api/complaints/work-orders/public"),
     ("GET", "/api/complaints/work-orders/public-lookup"),
-    ("GET", "/api/complaints/documents/{doc_id}/download"),
-    ("POST", "/api/complaints/{complaint_id}/documents"),
     # Public Directory, Forms, Gallery, Notices, Pages, Permits, Records, Subscriptions
     ("GET", "/api/directory/public"),
     ("GET", "/api/directory/locations/public"),
@@ -154,16 +139,36 @@ PUBLIC_AND_INLINE_AUTH_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/subscriptions/topics"),
     ("POST", "/api/subscriptions/subscribe"),
     ("GET", "/api/subscriptions/unsubscribe"),
-    # Public Payments & Signed Webhooks (checkout verifies reference_number or inline auth)
+    # Public Payments & Signed Webhooks
     ("GET", "/api/payments/config"),
     ("GET", "/api/payments/bills/public-lookup"),
     ("POST", "/api/payments/public/bills/contest"),
     ("GET", "/api/payments/public/bills/{reference_number}/receipt.pdf"),
-    ("POST", "/api/payments/checkout"),
     ("POST", "/api/payments/verify-session"),
     ("POST", "/api/payments/webhook"),
     ("POST", "/api/utilities/mail-webhook"),
 }
+
+# Routes that enforce conditional auth / card-flag / token checks inline via `current_user(request)`
+# rather than a FastAPI Depends(...) guard. Keep this list minimal and prefer explicit Depends(...).
+INLINE_AUTH_ROUTES: set[tuple[str, str]] = {
+    ("POST", "/api/change-password"),
+    ("GET", "/api/me"),
+    ("GET", "/api/modules"),
+    ("GET", "/api/docs"),
+    ("GET", "/api/notifications/pending"),
+    ("POST", "/api/notifications/resolve"),
+    ("POST", "/api/notifications/resolve-all"),
+    ("GET", "/api/codification/sections/{section_id}/pdf"),
+    ("GET", "/api/codification/images/{section_id}/{filename}"),
+    ("GET", "/api/complaints/settings"),
+    ("GET", "/api/complaints/documents/{doc_id}/download"),
+    ("POST", "/api/complaints/{complaint_id}/documents"),
+    ("POST", "/api/payments/checkout"),
+}
+
+# Combined allowlist; adding any new unauthenticated route MUST be consciously added and reviewed.
+PUBLIC_AND_INLINE_AUTH_ROUTES: set[tuple[str, str]] = PUBLIC_ROUTES | INLINE_AUTH_ROUTES
 
 _MOUNT_PREFIX_BY_PKG = {
     "agendas": "/api/agendas",

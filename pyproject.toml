@@ -3,7 +3,7 @@ target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "B", "W"]
+select = ["E", "F", "B", "W", "S"]
 ignore = [
     "B008",   # FastAPI Depends()/Query()/File() in function defaults
     "B904",   # raise HTTPException(...) without from err
@@ -13,7 +13,15 @@ ignore = [
     "E741",   # ambiguous variable name
     "F403",   # star imports used in package __init__.py / sub-routers
     "F405",   # names from star imports
+    "S110",   # try-except-pass in non-critical cleanup/fallback paths
+    "S112",   # try-except-continue in parser/scanner loops
+    "S310",   # urllib.request.urlopen is guarded by scripts/security_guard.py (ssrf_safe_urlopen)
+    "S608",   # psycopg.sql.SQL(f"...") composition using sql.Identifier/static fragments
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "api/app/**/__init__.py" = ["F401"]
+"api/app/auth.py" = ["S105"]
+"api/app/codification_parser/ocr_and_clean.py" = ["S603", "S607"]
+"scripts/**" = ["S603", "S607"]
+"tests/**" = ["S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]

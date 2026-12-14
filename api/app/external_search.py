@@ -216,6 +216,20 @@ def ssrf_safe_urlopen(
     return opener.open(req_or_url, timeout=timeout)
 
 
+def read_bounded_bytes(resp, max_bytes: int = _MAX_FETCH_BYTES) -> bytes:
+    """Read at most *max_bytes* from an HTTP response object, raising ValueError if exceeded."""
+    chunk_size = min(65536, max_bytes + 1)
+    buf = bytearray()
+    while len(buf) <= max_bytes:
+        chunk = resp.read(min(chunk_size, max_bytes + 1 - len(buf)))
+        if not chunk:
+            break
+        buf.extend(chunk)
+    if len(buf) > max_bytes:
+        raise ValueError(f"Response body exceeded maximum allowed size ({max_bytes} bytes)")
+    return bytes(buf)
+
+
 def _fetch_text(url: str, *, allowed_hosts: set[str]) -> tuple[str, str]:
     """Fetch URL if its host is in allowed_hosts and resolves to a public IP."""
     parsed = urllib.parse.urlparse(url)
@@ -228,7 +242,7 @@ def _fetch_text(url: str, *, allowed_hosts: set[str]) -> tuple[str, str]:
         if final_host not in allowed_hosts:
             return "", ""
         ctype = (resp.headers.get("Content-Type") or "").lower()
-        data = resp.read(_MAX_FETCH_BYTES)
+        data = read_bounded_bytes(resp, _MAX_FETCH_BYTES)
     return data.decode("utf-8", errors="replace"), ctype
 
 
