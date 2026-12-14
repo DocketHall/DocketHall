@@ -474,10 +474,11 @@ def list_registered_contractors(
     return out
 
 
-def _find_user_contractor_row(conn, user: dict):
+def _find_user_contractor_row(conn, user: dict, *, for_update: bool = False):
     """Look up the contractor_licenses row linked to `user` (by user_id, or by verified email)."""
+    lock = " FOR UPDATE" if for_update else ""
     row = conn.execute(
-        sql.SQL("SELECT {} FROM contractor_licenses WHERE user_id = %s LIMIT 1").format(sql.SQL(_CONTRACTOR_COLS)),
+        sql.SQL(f"SELECT {{}} FROM contractor_licenses WHERE user_id = %s LIMIT 1{lock}").format(sql.SQL(_CONTRACTOR_COLS)),
         (user["id"],),
     ).fetchone()
     if row:
@@ -486,9 +487,9 @@ def _find_user_contractor_row(conn, user: dict):
     if u_email and user.get("email_verified"):
         row = conn.execute(
             sql.SQL(
-                "SELECT {} FROM contractor_licenses "
-                "WHERE user_id IS NULL AND LOWER(email) = LOWER(%s) "
-                "ORDER BY id ASC LIMIT 1"
+                f"SELECT {{}} FROM contractor_licenses "
+                f"WHERE user_id IS NULL AND LOWER(email) = LOWER(%s) "
+                f"ORDER BY id ASC LIMIT 1{lock}"
             ).format(sql.SQL(_CONTRACTOR_COLS)),
             (u_email,),
         ).fetchone()
@@ -577,7 +578,7 @@ def update_my_contractor_profile(
 ):
     """Allow a contractor to update their registration; compliance-sensitive changes move status to pending."""
     with pool.connection() as conn, conn.transaction():
-        cur = _find_user_contractor_row(conn, user)
+        cur = _find_user_contractor_row(conn, user, for_update=True)
         if not cur:
             raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
         cur_status = (cur[14] or "").strip().lower()
@@ -689,16 +690,16 @@ async def upload_my_contractor_coi(
                 status_code=400,
                 detail=f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached",
             )
-    c = await _store_contractor_coi_doc(cid, file, "Certificate of Insurance", True, user)
-    with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            sql.SQL("UPDATE contractor_licenses SET status = 'pending', updated_at = now() WHERE id = %s RETURNING {}").format(
-                sql.SQL(_CONTRACTOR_COLS)
-            ),
-            (cid,),
-        ).fetchone()
-        c = _row_to_contractor(row)
-        _attach_contractor_documents(conn, [c])
+    c = await _store_contractor_coi_doc(
+        cid,
+        file,
+        "Certificate of Insurance",
+        True,
+        user,
+        max_docs=MAX_SELF_CONTRACTOR_DOCS,
+        set_pending_status=True,
+        reject_suspended=True,
+    )
     from ..rate_limit import is_rate_limiting_enabled, rate_limiter
     from ..tenancy import get_current_tenant_slug
 
@@ -896,6 +897,10 @@ async def _store_contractor_coi_doc(
     doc_category: str,
     supersede_existing: bool,
     user: dict,
+    *,
+    max_docs: int | None = None,
+    set_pending_status: bool = False,
+    reject_suspended: bool = False,
 ) -> dict:
     require_not_demo_mode("Uploading contractor documents")
     data = await file.read(MAX_PERMIT_DOC_BYTES + 1)
@@ -915,31 +920,66 @@ async def _store_contractor_coi_doc(
 
     client = _storage()
     client.put_object(_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype)
-    with pool.connection() as conn, conn.transaction():
-        max_round = conn.execute(
-            "SELECT COALESCE(MAX(revision_round), 0) FROM contractor_documents WHERE contractor_id = %s AND doc_category = %s",
-            (contractor_id, doc_category),
-        ).fetchone()[0]
-        next_round = int(max_round or 0) + 1
-        if supersede_existing:
-            conn.execute(
-                "UPDATE contractor_documents SET is_superseded = TRUE "
-                "WHERE contractor_id = %s AND doc_category = %s AND COALESCE(is_superseded, FALSE) = FALSE",
+    try:
+        with pool.connection() as conn, conn.transaction():
+            locked = conn.execute(
+                "SELECT status FROM contractor_licenses WHERE id = %s FOR UPDATE",
+                (contractor_id,),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Contractor license not found")
+            locked_status = (locked[0] or "").strip().lower()
+            if reject_suspended and locked_status in ("revoked", "suspended"):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Your contractor registration is {locked_status} and cannot be updated online; please contact City Hall for reinstatement.",
+                )
+            if max_docs is not None:
+                doc_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
+                    (contractor_id,),
+                ).fetchone()[0]
+                if doc_cnt >= max_docs:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Maximum of {max_docs} uploaded documents per contractor reached",
+                    )
+            max_round = conn.execute(
+                "SELECT COALESCE(MAX(revision_round), 0) FROM contractor_documents WHERE contractor_id = %s AND doc_category = %s",
                 (contractor_id, doc_category),
+            ).fetchone()[0]
+            next_round = int(max_round or 0) + 1
+            if supersede_existing:
+                conn.execute(
+                    "UPDATE contractor_documents SET is_superseded = TRUE "
+                    "WHERE contractor_id = %s AND doc_category = %s AND COALESCE(is_superseded, FALSE) = FALSE",
+                    (contractor_id, doc_category),
+                )
+            conn.execute(
+                "INSERT INTO contractor_documents "
+                "(contractor_id, doc_category, title, filename, content_type, size_bytes, object_key, uploaded_by, revision_round, is_superseded) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)",
+                (contractor_id, doc_category, orig_name, orig_name, ctype, len(data), obj_key, user["username"], next_round),
             )
-        conn.execute(
-            "INSERT INTO contractor_documents "
-            "(contractor_id, doc_category, title, filename, content_type, size_bytes, object_key, uploaded_by, revision_round, is_superseded) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)",
-            (contractor_id, doc_category, orig_name, orig_name, ctype, len(data), obj_key, user["username"], next_round),
-        )
-        _sync_contractor_active_coi(conn, contractor_id)
-        row = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
-            (contractor_id,),
-        ).fetchone()
-        c = _row_to_contractor(row)
-        _attach_contractor_documents(conn, [c])
+            _sync_contractor_active_coi(conn, contractor_id)
+            if set_pending_status:
+                row = conn.execute(
+                    sql.SQL(
+                        "UPDATE contractor_licenses SET status = 'pending', updated_at = now() "
+                        "WHERE id = %s RETURNING {}"
+                    ).format(sql.SQL(_CONTRACTOR_COLS)),
+                    (contractor_id,),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
+                    (contractor_id,),
+                ).fetchone()
+            c = _row_to_contractor(row)
+            _attach_contractor_documents(conn, [c])
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
     record_audit(user["username"], "permits.contractor_coi_upload", f"Contractor #{contractor_id}: {orig_name} (v{next_round})")
     return c
 

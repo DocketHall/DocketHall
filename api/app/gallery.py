@@ -489,29 +489,36 @@ async def upload_photo(
     obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
     _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
 
-    with pool.connection() as conn:
-        row = conn.execute(
-            f"INSERT INTO photo_items "
-            f"(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
-            f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_PHOTO_COLS}",
-            (
-                album_id,
-                clean_title,
-                clean_alt,
-                caption.strip(),
-                credit.strip(),
-                obj_key,
-                orig,
-                ctype,
-                len(raw),
-                bool(is_published),
-                pub_ts,
-                exp_dt,
-                user["username"],
-            ),
-        ).fetchone()
-        if set_as_cover or alb[2] is None:
-            conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
+    try:
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                f"INSERT INTO photo_items "
+                f"(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
+                f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_PHOTO_COLS}",
+                (
+                    album_id,
+                    clean_title,
+                    clean_alt,
+                    caption.strip(),
+                    credit.strip(),
+                    obj_key,
+                    orig,
+                    ctype,
+                    len(raw),
+                    bool(is_published),
+                    pub_ts,
+                    exp_dt,
+                    user["username"],
+                ),
+            ).fetchone()
+            if set_as_cover or alb[2] is None:
+                conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
+    except Exception:
+        try:
+            _storage().remove_object(_bucket(), obj_key)
+        except Exception:
+            pass
+        raise
 
     record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
     return _photo_dict(row, alb[1])
