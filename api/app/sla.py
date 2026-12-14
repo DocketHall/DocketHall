@@ -20,10 +20,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
-from .auth import current_user, has_permission, require_permission
+from .auth import current_user, has_permission, require_not_demo_mode, require_permission
 from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .integrations import send_direct_email, send_notification_email
+from .registry import is_module_enabled
 
 router = APIRouter(prefix="/api/sla", tags=["sla"])
 
@@ -122,7 +123,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
 
     # 1. FOIA / Public Records Requests
     r_foia = rules.get("foia_deadline")
-    if (allowed_modules is None or "records" in allowed_modules) and r_foia and r_foia["enabled"] and _table_exists(conn, "public_records_requests"):
+    if (allowed_modules is None or "records" in allowed_modules) and is_module_enabled("records") and r_foia and r_foia["enabled"] and _table_exists(conn, "public_records_requests"):
         rows = conn.execute(
             "SELECT id, request_number, subject, department, status, due_date, assigned_to, created_at "
             "FROM public_records_requests "
@@ -156,7 +157,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
 
     # 2. 311 / Complaints
     r_comp = rules.get("complaint_resolution")
-    if (allowed_modules is None or "complaints" in allowed_modules) and r_comp and r_comp["enabled"] and _table_exists(conn, "complaints"):
+    if (allowed_modules is None or "complaints" in allowed_modules) and is_module_enabled("complaints") and r_comp and r_comp["enabled"] and _table_exists(conn, "complaints"):
         rows = conn.execute(
             "SELECT id, complaint_number, subject_property_address, ordinance_section, "
             "status, assigned_to, nov_compliance_deadline, reinspection_date, created_at "
@@ -195,7 +196,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
 
     # 3. Stalled Permit Reviews
     r_perm = rules.get("permit_review")
-    if (allowed_modules is None or "permits" in allowed_modules) and r_perm and r_perm["enabled"] and _table_exists(conn, "permits"):
+    if (allowed_modules is None or "permits" in allowed_modules) and is_module_enabled("permits") and r_perm and r_perm["enabled"] and _table_exists(conn, "permits"):
         rows = conn.execute(
             "SELECT id, permit_number, property_address, permit_type_name, status, "
             "COALESCE(updated_at, created_at) "
@@ -233,6 +234,8 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
     warning_count = sum(1 for a in alerts if a["severity"] == "warning")
     by_rule = {}
     for rk, rule in rules.items():
+        if not is_module_enabled(rule["module_id"]):
+            continue
         if allowed_modules is not None and rule["module_id"] not in allowed_modules:
             continue
         by_rule[rk] = {
@@ -280,10 +283,29 @@ class SlaRulePatch(BaseModel):
         return normalize_forward_emails(v)
 
 
+def _permitted_sla_modules(user: dict) -> set[str] | None:
+    if has_permission(user, "settings.manage"):
+        return None
+    allowed: set[str] = set()
+    if has_permission(user, "records.manage"):
+        allowed.add("records")
+    if has_permission(user, "complaints.manage"):
+        allowed.add("complaints")
+    if has_permission(user, "permits.manage"):
+        allowed.add("permits")
+    return allowed
+
+
 @router.get("/rules")
-def list_sla_rules(_: dict = Depends(_require_sla_viewer)):
+def list_sla_rules(user: dict = Depends(_require_sla_viewer)):
+    allowed_modules = _permitted_sla_modules(user)
     with pool.connection() as conn:
         rules = list(_load_rules_map(conn).values())
+    if allowed_modules is not None:
+        rules = [
+            r for r in rules
+            if r["module_id"] in allowed_modules and is_module_enabled(r["module_id"])
+        ]
     return {"rules": rules}
 
 
@@ -293,6 +315,7 @@ def update_sla_rule(
     body: SlaRulePatch,
     user: dict = Depends(require_permission("settings.manage")),
 ):
+    require_not_demo_mode("Updating SLA rules")
     if body.target_days is not None and (body.target_days < 1 or body.target_days > 365):
         raise HTTPException(status_code=400, detail="Target days must be between 1 and 365")
     if body.warning_days is not None and (body.warning_days < 0 or body.warning_days > 90):
@@ -327,16 +350,7 @@ def update_sla_rule(
 
 @router.get("/alerts")
 def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
-    if has_permission(user, "settings.manage"):
-        allowed_modules = None
-    else:
-        allowed_modules = set()
-        if has_permission(user, "records.manage"):
-            allowed_modules.add("records")
-        if has_permission(user, "complaints.manage"):
-            allowed_modules.add("complaints")
-        if has_permission(user, "permits.manage"):
-            allowed_modules.add("permits")
+    allowed_modules = _permitted_sla_modules(user)
     with pool.connection() as conn:
         return evaluate_sla_alerts(conn, allowed_modules=allowed_modules)
 
@@ -352,7 +366,7 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
     emailed_rules: list[str] = []
     summary_lines: list[str] = []
     for rk, rule in rules.items():
-        if not rule["enabled"] or not rule["auto_escalate"]:
+        if not rule["enabled"] or not rule["auto_escalate"] or not is_module_enabled(rule["module_id"]):
             continue
         r_alerts = [a for a in alerts if a["rule_key"] == rk]
         if not r_alerts:
@@ -400,6 +414,7 @@ def trigger_sla_digest(
     request: Request,
     user: dict = Depends(require_permission("settings.manage")),
 ):
+    require_not_demo_mode("Running SLA escalation digest")
     res = run_sla_escalation_digest(request=request)
     record_audit(
         user["username"],

@@ -478,11 +478,13 @@ def get_section_pdf(section_id: int, request: Request):
 
     safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
     if row[6]:
-        from ..storage import safe_inline_media_type
+        from ..storage import get_object_or_404, read_object_limited, safe_inline_media_type
+        resp = get_object_or_404(_bucket(), row[6], detail="Stored PDF not found")
         try:
-            data = _read_storage_limited(_storage().get_object(_bucket(), row[6]), MAX_CODE_PDF_BYTES)
-        except ValueError:
-            raise HTTPException(status_code=413, detail="Stored PDF exceeds size limit")
+            data = read_object_limited(resp, MAX_CODE_PDF_BYTES, detail="Stored PDF exceeds size limit")
+        finally:
+            resp.close()
+            resp.release_conn()
         media_type, disp = safe_inline_media_type(data, "application/pdf")
         return Response(
             content=data,

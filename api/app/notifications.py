@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from . import auth, integrations
 from .db import pool
+from .registry import is_module_enabled
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -82,6 +83,10 @@ def _snippet(text: str, limit: int = 90) -> str:
     return clean
 
 
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+
+
 @router.get("/pending")
 def list_pending_notifications(request: Request):
     """Return unresolved action items tailored to the signed-in user's role & permissions."""
@@ -99,6 +104,16 @@ def list_pending_notifications(request: Request):
     can_manage_blog = auth.has_permission(user, "blog.manage")
     can_manage_notices = auth.has_permission(user, "notices.manage")
     can_manage_citations = auth.has_permission(user, "citations.manage")
+
+    permits_enabled = is_module_enabled("permits")
+    agendas_enabled = is_module_enabled("agendas")
+    complaints_enabled = is_module_enabled("complaints")
+    calendar_enabled = is_module_enabled("calendar")
+    records_enabled = is_module_enabled("records")
+    forms_enabled = is_module_enabled("forms")
+    blog_enabled = is_module_enabled("blog")
+    notices_enabled = is_module_enabled("notices")
+    citations_enabled = is_module_enabled("citations")
 
     items: list[dict] = []
     with pool.connection() as conn:
@@ -120,7 +135,7 @@ def list_pending_notifications(request: Request):
             has_council_subs = _table_exists(cur, "council_submissions")
 
             # 1. Resident / Applicant own-permit action items
-            if has_permits and (is_resident or not can_manage_permits):
+            if permits_enabled and has_permits and (is_resident or not can_manage_permits):
                 cur.execute(
                     """
                     SELECT id, permit_number, property_address, permit_type_name,
@@ -205,8 +220,9 @@ def list_pending_notifications(request: Request):
                         })
 
             # 2. Staff / Reviewer: workflow steps routed to them
-            if not is_resident and has_steps and has_permits:
-                title_pattern = f"%{user_title.strip()}%" if user_title.strip() else ""
+            if permits_enabled and not is_resident and can_manage_permits and has_steps and has_permits:
+                clean_title = user_title.strip()
+                title_pattern = f"%{_escape_like(clean_title)}%" if clean_title else ""
                 cur.execute(
                     """
                     SELECT ws.id, ws.permit_id, p.permit_number, p.property_address,
@@ -220,7 +236,7 @@ def list_pending_notifications(request: Request):
                         OR (
                           %s <> ''
                           AND ws.assigned_to = ''
-                          AND (ws.department ILIKE %s OR ws.step_name ILIKE %s)
+                          AND (ws.department ILIKE %s ESCAPE '\\' OR ws.step_name ILIKE %s ESCAPE '\\')
                         )
                       )
                     ORDER BY ws.created_at DESC
@@ -242,7 +258,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 3. Clerk / Admin permit queue & feedback
-            if not is_resident and has_permits:
+            if permits_enabled and not is_resident and has_permits:
                 if integrations.should_show_gavel_event(routing, "permits_submitted", uid, can_manage_permits):
                     cur.execute(
                         """
@@ -319,7 +335,7 @@ def list_pending_notifications(request: Request):
                         })
 
             # 4. Clerk: pending agenda item proposals, public comments & speaker sign-ups
-            if not is_resident and has_council_subs and integrations.should_show_gavel_event(routing, "agendas_council_submission", uid, can_manage_agendas):
+            if agendas_enabled and not is_resident and has_council_subs and integrations.should_show_gavel_event(routing, "agendas_council_submission", uid, can_manage_agendas):
                 cur.execute(
                     """
                     SELECT id, title, submitted_username, target_date, created_at
@@ -342,7 +358,7 @@ def list_pending_notifications(request: Request):
                         "created_at": created_at.isoformat() if created_at else "",
                     })
 
-            if not is_resident and _table_exists(cur, "agenda_public_comments") and integrations.should_show_gavel_event(routing, "agendas_public_comment", uid, can_manage_agendas):
+            if agendas_enabled and not is_resident and _table_exists(cur, "agenda_public_comments") and integrations.should_show_gavel_event(routing, "agendas_public_comment", uid, can_manage_agendas):
                 cur.execute(
                     """
                     SELECT c.id, c.agenda_id, a.title, c.author_name, c.body, c.created_at
@@ -365,7 +381,7 @@ def list_pending_notifications(request: Request):
                         "created_at": created_at.isoformat() if created_at else "",
                     })
 
-            if not is_resident and _table_exists(cur, "agenda_speakers") and integrations.should_show_gavel_event(routing, "agendas_speaker_signup", uid, can_manage_agendas):
+            if agendas_enabled and not is_resident and _table_exists(cur, "agenda_speakers") and integrations.should_show_gavel_event(routing, "agendas_speaker_signup", uid, can_manage_agendas):
                 cur.execute(
                     """
                     SELECT s.id, s.agenda_id, a.title, s.speaker_name, s.stance, s.topic_note, s.created_at
@@ -389,7 +405,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 5. Complaints & 311 / Public Works Orders
-            if not is_resident and _table_exists(cur, "complaints") and integrations.should_show_gavel_event(routing, "complaints_submitted", uid, can_manage_complaints):
+            if complaints_enabled and not is_resident and _table_exists(cur, "complaints") and integrations.should_show_gavel_event(routing, "complaints_submitted", uid, can_manage_complaints):
                 can_view_private_complaints = auth.has_permission(user, "complaints.view_private")
                 cur.execute(
                     """
@@ -415,7 +431,7 @@ def list_pending_notifications(request: Request):
                         "created_at": created_at.isoformat() if created_at else "",
                     })
 
-            if not is_resident and _table_exists(cur, "public_works_orders") and integrations.should_show_gavel_event(routing, "complaints_work_order", uid, can_manage_complaints):
+            if complaints_enabled and not is_resident and _table_exists(cur, "public_works_orders") and integrations.should_show_gavel_event(routing, "complaints_work_order", uid, can_manage_complaints):
                 cur.execute(
                     """
                     SELECT id, work_order_number, category, location, description, priority, created_at
@@ -439,7 +455,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 6. Calendar: facility reservations & program registrations
-            if not is_resident and _table_exists(cur, "facility_reservations") and integrations.should_show_gavel_event(routing, "calendar_reservation_requested", uid, can_manage_calendar):
+            if calendar_enabled and not is_resident and _table_exists(cur, "facility_reservations") and integrations.should_show_gavel_event(routing, "calendar_reservation_requested", uid, can_manage_calendar):
                 cur.execute(
                     """
                     SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at
@@ -462,7 +478,7 @@ def list_pending_notifications(request: Request):
                         "created_at": created_at.isoformat() if created_at else "",
                     })
 
-            if not is_resident and _table_exists(cur, "program_registrations") and integrations.should_show_gavel_event(routing, "calendar_program_registration", uid, can_manage_calendar):
+            if calendar_enabled and not is_resident and _table_exists(cur, "program_registrations") and integrations.should_show_gavel_event(routing, "calendar_program_registration", uid, can_manage_calendar):
                 cur.execute(
                     """
                     SELECT r.id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
@@ -486,7 +502,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 7. Records / FOIA requests
-            if not is_resident and _table_exists(cur, "public_records_requests") and integrations.should_show_gavel_event(routing, "records_foia", uid, can_manage_records):
+            if records_enabled and not is_resident and _table_exists(cur, "public_records_requests") and integrations.should_show_gavel_event(routing, "records_foia", uid, can_manage_records):
                 cur.execute(
                     """
                     SELECT id, request_number, subject, requester_name, created_at
@@ -509,7 +525,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 8. Custom Forms & Polls submissions
-            if not is_resident and _table_exists(cur, "city_form_submissions") and integrations.should_show_gavel_event(routing, "forms_submitted", uid, can_manage_forms):
+            if forms_enabled and not is_resident and _table_exists(cur, "city_form_submissions") and integrations.should_show_gavel_event(routing, "forms_submitted", uid, can_manage_forms):
                 cur.execute(
                     """
                     SELECT s.id, s.form_id, f.title, s.submitter_name, s.submitter_email, s.created_at
@@ -534,7 +550,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 9. Blog comments awaiting moderation
-            if not is_resident and _table_exists(cur, "blog_comments") and integrations.should_show_gavel_event(routing, "blog_comment_pending", uid, can_manage_blog):
+            if blog_enabled and not is_resident and _table_exists(cur, "blog_comments") and integrations.should_show_gavel_event(routing, "blog_comment_pending", uid, can_manage_blog):
                 cur.execute(
                     """
                     SELECT c.id, p.title, c.author_name, c.body, c.created_at
@@ -558,7 +574,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 10. Notices / Bids / Jobs public responses
-            if not is_resident and _table_exists(cur, "city_notice_responses") and integrations.should_show_gavel_event(routing, "notices_responses", uid, can_manage_notices):
+            if notices_enabled and not is_resident and _table_exists(cur, "city_notice_responses") and integrations.should_show_gavel_event(routing, "notices_responses", uid, can_manage_notices):
                 cur.execute(
                     """
                     SELECT r.id, r.notice_id, n.title, r.response_type, r.applicant_name, r.created_at
@@ -583,7 +599,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 11. Contested citations
-            if not is_resident and _table_exists(cur, "municipal_bills") and integrations.should_show_gavel_event(routing, "citations_contested", uid, can_manage_citations):
+            if citations_enabled and not is_resident and _table_exists(cur, "municipal_bills") and integrations.should_show_gavel_event(routing, "citations_contested", uid, can_manage_citations):
                 cur.execute(
                     """
                     SELECT id, reference_number, description, dispute_notes, updated_at

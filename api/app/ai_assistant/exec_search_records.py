@@ -19,6 +19,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 import logging
 import os
+import secrets
 
 from psycopg import sql
 
@@ -716,6 +717,8 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         )
 
     if name == "create_facility_reservation":
+        from fastapi import HTTPException
+        from ..calendar_mod import _find_reservation_conflict, _parse_hhmm_minutes
         fname_req = str(args.get("facility_name") or "").strip()
         ev_date = date.fromisoformat(str(args["event_date"]).strip())
         ev_title = str(args.get("event_title") or "Park / Facility Reservation").strip()
@@ -732,17 +735,35 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 "error": f"Active facility matching '{fname_req}' not found. Ask the user if they would like to create it first.",
             }, None
         rental_mode = "hourly" if (st_time or en_time) else "full_day"
+        if rental_mode == "hourly":
+            if not st_time or not en_time:
+                return {"ok": False, "error": "Both start_time and end_time (HH:MM) are required for hourly rentals."}, None
+            try:
+                st_min = _parse_hhmm_minutes(st_time, "Start time")
+                en_min = _parse_hhmm_minutes(en_time, "End time")
+            except HTTPException as exc:
+                return {"ok": False, "error": str(exc.detail)}, None
+            if en_min <= st_min:
+                return {"ok": False, "error": "End time must be after start time."}, None
+            st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
+            en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
+        conflict = _find_reservation_conflict(
+            conn, fac[0], ev_date, rental_mode, st_time, en_time, include_pending=True
+        )
+        if conflict:
+            return {"ok": False, "error": f"Cannot reserve: {fac[1]} {conflict[1]}"}, None
         fee_amt = fac[3] if (rental_mode == "hourly" and fac[3]) else fac[2]
         year = datetime.now(timezone.utc).year
+        temp_num = f"RES-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO facility_reservations "
             "(reservation_number, facility_id, facility_name, event_date, event_title, requester_name, "
             "requester_email, requester_phone, notes, fee_amount, rental_mode, start_time, end_time, status) "
-            "VALUES ('TEMP', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') RETURNING id",
-            (fac[0], fac[1], ev_date, ev_title, req_name, req_email, req_phone, notes, fee_amt, rental_mode, st_time, en_time),
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') RETURNING id",
+            (temp_num, fac[0], fac[1], ev_date, ev_title, req_name, req_email, req_phone, notes, fee_amt, rental_mode, st_time, en_time),
         ).fetchone()
         rid = row[0]
-        rnum = f"RES-{year}-{rid:04d}"
+        rnum = f"RES-{year}-{rid:04d}-{secrets.token_hex(4).upper()}"
         conn.execute("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s", (rnum, rid))
         return (
             {"ok": True, "reservation_id": rid, "reservation_number": rnum, "facility_name": fac[1], "event_date": ev_date.isoformat(), "status": "pending"},
