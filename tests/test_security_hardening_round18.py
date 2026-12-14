@@ -44,7 +44,7 @@ class SecurityAuditRound18StaticGuards(unittest.TestCase):
         self.assertIn("email: str = Field(default=\"\", max_length=254)", src)
         self.assertIn("identifier: str = Field(..., max_length=254)", src)
         self.assertIn("token: str = Field(..., max_length=256)", src)
-        self.assertIn("not _EMAIL_RE.match(clean_email)", src)
+        self.assertIn("clean_email = validate_optional_email(body.email)", src)
 
     def test_stripe_webhook_caps_body_and_hardens_external_payment_url(self):
         """POST /api/payments/webhook must stream with 1 MiB cap; external_payment_url must block control chars and backslashes."""

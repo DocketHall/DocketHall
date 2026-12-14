@@ -116,7 +116,7 @@ class TestRound29SecurityRuntimeTests(unittest.TestCase):
 
         with mock.patch.dict(os.environ, {"DEMO_MODE": "true"}, clear=False):
             with self.assertRaises(HTTPException) as ctx:
-                delete_subscriber(1, _={"username": "admin"})
+                delete_subscriber(1, user={"username": "admin"})
             self.assertEqual(ctx.exception.status_code, 403)
 
 

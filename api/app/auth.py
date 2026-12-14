@@ -183,6 +183,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_default_password BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_subject TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS users_lower_email_uniq ON users (LOWER(email)) WHERE email <> '';
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash  TEXT PRIMARY KEY,          -- sha256 of the cookie value; raw token never stored
     user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -289,9 +290,6 @@ def bootstrap() -> None:
 
 # ------------------------------------------------------------------ routes
 router = APIRouter(prefix="/api")
-
-
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class LoginIn(BaseModel):
@@ -507,7 +505,6 @@ def demo_login(body: DemoLoginIn, response: Response):
 @router.post("/register", status_code=201)
 def register(body: RegisterIn, response: Response):
     """Self-service registration for citizen/contractor permit applicants."""
-    import re
     from psycopg.errors import UniqueViolation
 
     username = body.username.strip()
@@ -519,9 +516,12 @@ def register(body: RegisterIn, response: Response):
     if len(body.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
-    clean_email = body.email.strip()
-    if clean_email and (len(clean_email) > 254 or not _EMAIL_RE.match(clean_email)):
-        raise HTTPException(status_code=400, detail="Invalid email address format")
+    from .blog_utils import validate_optional_email
+
+    try:
+        clean_email = validate_optional_email(body.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid email address format") from exc
     try:
         with pool.connection() as conn:
             if clean_email:
@@ -542,8 +542,11 @@ def register(body: RegisterIn, response: Response):
                 "VALUES (%s, %s, now() + %s)",
                 (_token_hash(token), row[0], SESSION_TTL),
             )
-    except UniqueViolation:
-        raise HTTPException(status_code=409, detail="Username is already taken")
+    except UniqueViolation as exc:
+        constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
+        if "email" in constraint.lower() or "email" in str(exc).lower():
+            raise HTTPException(status_code=409, detail="Email address is already registered") from exc
+        raise HTTPException(status_code=409, detail="Username is already taken") from exc
 
     response.set_cookie(
         SESSION_COOKIE, token,

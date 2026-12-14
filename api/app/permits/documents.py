@@ -124,58 +124,62 @@ async def upload_permit_document(
         content_type=ctype,
     )
 
-    with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO permit_documents "
-            "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (permit_id, clean_cat, clean_title, orig_name, ctype, len(raw), sha, obj_key, user["username"], inspection_id, max(1, revision_round)),
-        )
-        conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Document Uploaded', %s, %s)",
-            (permit_id, user["username"], f"{clean_cat}: {orig_name}"),
-        )
-        if not has_permission(user, "permits.manage"):
-            _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
-        is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
-        is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
-        if is_survey_doc:
-            prop_id = _find_or_create_parcel_for_permit(
-                conn, permit, allow_create=has_permission(user, "permits.manage")
-            )
-            if prop_id is not None:
-                s_type = "as_built" if is_as_built_doc else "boundary"
-                conn.execute(
-                    "INSERT INTO property_surveys "
-                    "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-                    "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
-                    (prop_id, permit_id, s_type, date.today(), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
-                )
-        approver_emails: list[str] = []
-        if (
-            is_as_built_doc
-            and permit.get("requires_as_built")
-            and (permit.get("as_built_status") or "") in ("pending_submission", "revisions_required")
-        ):
+    try:
+        with pool.connection() as conn, conn.transaction():
             conn.execute(
-                "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
-                (permit_id,),
+                "INSERT INTO permit_documents "
+                "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (permit_id, clean_cat, clean_title, orig_name, ctype, len(raw), sha, obj_key, user["username"], inspection_id, max(1, revision_round)),
             )
+            conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                "VALUES (%s, 'As-Built Submitted', %s, %s)",
-                (permit_id, user["username"], f"As-built drawing uploaded ({orig_name}); awaiting review."),
+                "VALUES (%s, 'Document Uploaded', %s, %s)",
+                (permit_id, user["username"], f"{clean_cat}: {orig_name}"),
             )
-            approver_role = (permit.get("as_built_approver_role") or "city_engineer").replace("_", " ").strip()
-            approver_rows = conn.execute(
-                "SELECT email FROM users WHERE is_active = TRUE AND email <> '' "
-                "AND (LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
-                (f"%{approver_role.lower()}%", (permit.get("as_built_approver_role") or "").lower()),
-            ).fetchall()
-            approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
-        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+            if not has_permission(user, "permits.manage"):
+                _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+            is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
+            is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
+            if is_survey_doc:
+                prop_id = _find_or_create_parcel_for_permit(
+                    conn, permit, allow_create=has_permission(user, "permits.manage")
+                )
+                if prop_id is not None:
+                    s_type = "as_built" if is_as_built_doc else "boundary"
+                    conn.execute(
+                        "INSERT INTO property_surveys "
+                        "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+                        "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
+                        (prop_id, permit_id, s_type, date.today(), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
+                    )
+            approver_emails: list[str] = []
+            if (
+                is_as_built_doc
+                and permit.get("requires_as_built")
+                and (permit.get("as_built_status") or "") in ("pending_submission", "revisions_required")
+            ):
+                conn.execute(
+                    "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
+                    (permit_id,),
+                )
+                conn.execute(
+                    "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                    "VALUES (%s, 'As-Built Submitted', %s, %s)",
+                    (permit_id, user["username"], f"As-built drawing uploaded ({orig_name}); awaiting review."),
+                )
+                approver_role = (permit.get("as_built_approver_role") or "city_engineer").replace("_", " ").strip()
+                approver_rows = conn.execute(
+                    "SELECT email FROM users WHERE is_active = TRUE AND email <> '' "
+                    "AND (LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
+                    (f"%{approver_role.lower()}%", (permit.get("as_built_approver_role") or "").lower()),
+                ).fetchall()
+                approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
+            updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
     if approver_emails:
         send_direct_email(
             approver_emails,

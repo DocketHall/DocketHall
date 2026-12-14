@@ -18,6 +18,7 @@ from datetime import date
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -28,8 +29,6 @@ from .payments.schema import _get_external_payment_url
 from .registry import get_enabled_module_ids
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
-
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _require_authenticated(request: Request) -> dict:
@@ -50,18 +49,21 @@ def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authe
         email = validate_optional_email(body.email or "")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    with pool.connection() as conn:
-        if email:
-            dup = conn.execute(
-                "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
-                (email, user["id"]),
-            ).fetchone()
-            if dup:
-                raise HTTPException(status_code=409, detail="Email address is already in use")
-        conn.execute(
-            "UPDATE users SET email = %s, email_verified = CASE WHEN LOWER(email) = LOWER(%s) THEN email_verified ELSE FALSE END WHERE id = %s",
-            (email, email, user["id"]),
-        )
+    try:
+        with pool.connection() as conn:
+            if email:
+                dup = conn.execute(
+                    "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
+                    (email, user["id"]),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(status_code=409, detail="Email address is already in use")
+            conn.execute(
+                "UPDATE users SET email = %s, email_verified = CASE WHEN LOWER(email) = LOWER(%s) THEN email_verified ELSE FALSE END WHERE id = %s",
+                (email, email, user["id"]),
+            )
+    except UniqueViolation as exc:
+        raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated profile email")
     return {"id": user["id"], "username": user["username"], "role": user["role"], "email": email}
 
