@@ -227,6 +227,17 @@ def _get_record_or_404(conn, doc_id: int) -> dict:
     return _hydrate_records(conn, [row])[0]
 
 
+def _validate_optional_iso_date(val: str | None, field_name: str) -> str:
+    clean = (val or "").strip()
+    if not clean:
+        return ""
+    try:
+        date.fromisoformat(clean)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid {field_name} (expected YYYY-MM-DD)") from exc
+    return clean
+
+
 def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
     if not rec.get("is_public"):
         return False
@@ -236,7 +247,8 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
             if exp_d < (today or date.today()):
                 return False
         except ValueError:
-            logger.warning("Records notification or storage cleanup failed", exc_info=True)
+            logger.warning("Malformed expiration_date on auto-unpublishing record; failing closed")
+            return False
     return True
 
 
@@ -652,6 +664,8 @@ def create_record(
         raise HTTPException(status_code=400, detail="Title is required")
     if body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
+    eff_date = _validate_optional_iso_date(body.effective_date, "effective_date")
+    exp_date = _validate_optional_iso_date(body.expiration_date, "expiration_date")
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -664,8 +678,8 @@ def create_record(
                 body.category.strip() or "Resolution",
                 body.title.strip(),
                 body.counterparty.strip(),
-                body.effective_date.strip(),
-                body.expiration_date.strip(),
+                eff_date,
+                exp_date,
                 max(0, int(body.renewal_notice_days)),
                 body.status,
                 body.tags.strip(),
@@ -700,6 +714,8 @@ def update_record(
 ):
     if body.status is not None and body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
+    eff_date = _validate_optional_iso_date(body.effective_date, "effective_date") if body.effective_date is not None else None
+    exp_date = _validate_optional_iso_date(body.expiration_date, "expiration_date") if body.expiration_date is not None else None
     with pool.connection() as conn:
         prev = conn.execute("SELECT is_public FROM repository_documents WHERE id = %s", (doc_id,)).fetchone()
         was_public = bool(prev and prev[0])
@@ -724,8 +740,8 @@ def update_record(
                 (body.category.strip() or None) if body.category is not None else None,
                 (body.title.strip() or None) if body.title is not None else None,
                 body.counterparty.strip() if body.counterparty is not None else None,
-                body.effective_date.strip() if body.effective_date is not None else None,
-                body.expiration_date.strip() if body.expiration_date is not None else None,
+                eff_date,
+                exp_date,
                 max(0, int(body.renewal_notice_days)) if body.renewal_notice_days is not None else None,
                 body.status,
                 body.tags.strip() if body.tags is not None else None,
