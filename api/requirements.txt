@@ -9,5 +9,5 @@ pillow>=10.0,<12
 boto3>=1.35,<2
 python-multipart>=0.0.9,<0.1
 weasyprint>=62.0,<65
-cryptography>=42.0,<45
+cryptography>=51.0.1,<52
 defusedxml>=0.7.1,<0.8
