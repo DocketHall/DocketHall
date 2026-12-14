@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
-from .auth import current_user, has_permission, require_not_demo_mode, require_permission
+from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .integrations import send_direct_email, send_notification_email
@@ -356,6 +356,8 @@ def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
 
 
 def run_sla_escalation_digest(request: Request | None = None) -> dict:
+    if is_demo_mode():
+        return {"sent": False, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
     with pool.connection() as conn:
         rules = _load_rules_map(conn)
         res = evaluate_sla_alerts(conn)

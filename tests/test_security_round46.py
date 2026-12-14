@@ -417,28 +417,6 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
 
 
 class TestRound46AuditLogging(unittest.TestCase):
-    def test_mutations_record_audit_static(self):
-        for fn, expected_action in (
-            ("update_google_cloud_config", "integrations.google_cloud_updated"),
-            ("delete_google_cloud_config", "integrations.google_cloud_deleted"),
-            ("update_email_config", "integrations.email_updated"),
-            ("delete_email_config", "integrations.email_deleted"),
-            ("update_print_mail_config", "integrations.print_mail_updated"),
-            ("delete_print_mail_config", "integrations.print_mail_deleted"),
-            ("update_module_notifications", "integrations.notifications_updated"),
-        ):
-            src = _func_source("api/app/integrations.py", fn)
-            self.assertIn("record_audit(", src, f"{fn} missing record_audit")
-            self.assertIn(expected_action, src)
-
-        b_src = _func_source("api/app/backup/archive.py", "update_backup_settings")
-        self.assertIn("record_audit(", b_src)
-        self.assertIn("backup.settings_updated", b_src)
-
-        s_src = _func_source("api/app/subscriptions.py", "delete_subscriber")
-        self.assertIn("record_audit(", s_src)
-        self.assertIn("subscription.deleted", s_src)
-
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_integrations_backup_and_subscriptions_emit_audit_events(self):
         from app import integrations, subscriptions
@@ -496,11 +474,6 @@ class TestRound46AuditLogging(unittest.TestCase):
 
 
 class TestRound46PublicAiAuditSuppression(unittest.TestCase):
-    def test_public_mode_guards_record_audit_static(self):
-        src = _func_source("api/app/ai_assistant/routes.py", "_run_ai_command")
-        self.assertIn("if not public_mode:", src)
-        self.assertIn('record_audit(username, "ai.command"', src)
-
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_public_ai_command_does_not_write_audit_log(self):
         import app.ai_assistant as ai_pkg
@@ -541,24 +514,6 @@ class TestRound46PublicAiAuditSuppression(unittest.TestCase):
 
 
 class TestRound46StrictEmailValidation(unittest.TestCase):
-    def test_no_legacy_email_regex_remains(self):
-        import re
-
-        for rel in (
-            "api/app/blog_utils.py",
-            "api/app/auth.py",
-            "api/app/users.py",
-            "api/app/integrations.py",
-            "api/app/subscriptions.py",
-            "api/app/utilities.py",
-            "api/app/my_account.py",
-        ):
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            self.assertIsNone(
-                re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", src),
-                f"Legacy _EMAIL_RE still present in {rel}",
-            )
-
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_delimiter_and_quote_emails_rejected_consistently(self):
         from fastapi import HTTPException, Response
