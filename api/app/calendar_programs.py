@@ -24,10 +24,11 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
+from .blog_utils import validate_optional_email
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .integrations import send_direct_email, send_notification_email
@@ -81,7 +82,6 @@ CREATE INDEX IF NOT EXISTS idx_program_registrations_program
 """
 
 _MONEY_RE = re.compile(r"([0-9]+(?:\.[0-9]{1,2})?)")
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _parse_date_opt(val: str | None, label: str = "Date") -> date | None:
@@ -209,6 +209,11 @@ class PublicProgramRegisterIn(BaseModel):
     emergency_contact: str = Field("", max_length=200)
     notes: str = Field("", max_length=2000)
 
+    @field_validator("contact_email")
+    @classmethod
+    def _check_contact_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class RegistrationPatch(BaseModel):
     status: Literal["confirmed", "waitlisted", "cancelled"] | None = None
@@ -243,8 +248,6 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
     if not participant_name:
         raise HTTPException(status_code=400, detail="Participant name is required")
     contact_email = body.contact_email.strip()
-    if contact_email and (len(contact_email) > 254 or not _EMAIL_RE.match(contact_email)):
-        raise HTTPException(status_code=400, detail="Please enter a valid contact email address")
     if not contact_email and not body.contact_phone.strip():
         raise HTTPException(status_code=400, detail="Please provide a contact email or phone number")
 
@@ -563,6 +566,17 @@ def update_program_registration(
 ):
     promoted_reg_num = ""
     with pool.connection() as conn, conn.transaction():
+        # Lock parent recreation_programs row before child program_registrations to match register_for_program lock order
+        prog_ref = conn.execute(
+            "SELECT program_id FROM program_registrations WHERE id = %s",
+            (reg_id,),
+        ).fetchone()
+        if not prog_ref:
+            raise HTTPException(status_code=404, detail="Registration not found")
+        prog = conn.execute(
+            "SELECT capacity FROM recreation_programs WHERE id = %s FOR UPDATE",
+            (prog_ref[0],),
+        ).fetchone()
         cur = conn.execute(
             "SELECT program_id, status FROM program_registrations WHERE id = %s FOR UPDATE",
             (reg_id,),
@@ -591,10 +605,6 @@ def update_program_registration(
 
         # Auto-promote earliest waitlisted participant when a confirmed spot opens
         if old_status == "confirmed" and body.status == "cancelled":
-            prog = conn.execute(
-                "SELECT capacity FROM recreation_programs WHERE id = %s FOR UPDATE",
-                (prog_id,),
-            ).fetchone()
             cap = int(prog[0] or 0) if prog else 0
             confirmed_cnt = conn.execute(
                 "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
@@ -626,6 +636,17 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
     require_not_demo_mode("Deleting program registrations")
     promoted_reg_num = ""
     with pool.connection() as conn, conn.transaction():
+        # Lock parent recreation_programs row before child program_registrations to match register_for_program lock order
+        prog_ref = conn.execute(
+            "SELECT program_id FROM program_registrations WHERE id = %s",
+            (reg_id,),
+        ).fetchone()
+        if not prog_ref:
+            raise HTTPException(status_code=404, detail="Registration not found")
+        prog = conn.execute(
+            "SELECT capacity FROM recreation_programs WHERE id = %s FOR UPDATE",
+            (prog_ref[0],),
+        ).fetchone()
         cur = conn.execute(
             "SELECT id, registration_number, program_id, status, payment_status "
             "FROM program_registrations WHERE id = %s FOR UPDATE",
@@ -638,10 +659,6 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
         prog_id, old_status = cur[2], cur[3]
         conn.execute("DELETE FROM program_registrations WHERE id = %s", (reg_id,))
         if old_status == "confirmed":
-            prog = conn.execute(
-                "SELECT capacity FROM recreation_programs WHERE id = %s FOR UPDATE",
-                (prog_id,),
-            ).fetchone()
             cap = int(prog[0] or 0) if prog else 0
             confirmed_cnt = conn.execute(
                 "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
