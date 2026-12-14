@@ -46,23 +46,16 @@ ROOT = Path(__file__).resolve().parent.parent
 API_APP = ROOT / "api" / "app"
 WEB_SRC = ROOT / "web" / "src"
 
-# Modules whose Pydantic input models have been audited for bounded string fields.
-BOUNDED_MODEL_MODULES = {
-    "ai_assistant/routes.py",
-    "auth.py",
-    "backup/archive.py",
-    "backup/offsite_and_demo.py",
-    "calendar_mod.py",
-    "codification/url_discovery.py",
-    "directory.py",
-    "forms.py",
-    "gallery.py",
-    "integrations.py",
-    "my_account.py",
-    "pages.py",
-    "payments/bills.py",
-    "payments/stripe_routes.py",
-    "tenancy.py",
+BOUNDED_TYPE_NAMES = {
+    "ShortStr",
+    "NameStr",
+    "TitleStr",
+    "UrlStr",
+    "EmailStr",
+    "TextStr",
+    "LongTextStr",
+    "BoundedStrList",
+    "BoundedUrlList",
 }
 
 # Modules explicitly allowlisted to call urllib.request.urlopen (hardcoded vendor hosts / OIDC / SSRF wrapper).
@@ -105,8 +98,10 @@ def _is_str_annotation(ann: ast.AST | None) -> bool:
     """Return True if annotation is `str` or `str | None` / `Optional[str]`."""
     if ann is None:
         return False
-    if isinstance(ann, ast.Name) and ann.id == "str":
-        return True
+    if isinstance(ann, ast.Name):
+        if ann.id in BOUNDED_TYPE_NAMES:
+            return False
+        return ann.id == "str"
     if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
         sides = [ann.left, ann.right]
         has_str = any(isinstance(s, ast.Name) and s.id == "str" for s in sides)
@@ -220,6 +215,12 @@ def check_file(path: Path) -> list[str]:
                     f"{rel}:{node.lineno}: raw urllib.request.urlopen() outside allowlist; use ssrf_safe_urlopen()"
                 )
 
+            # 6b. Raw storage client outside storage.py
+            if cname == "get_raw_storage_client" and rel != "storage.py":
+                findings.append(
+                    f"{rel}:{node.lineno}: get_raw_storage_client() outside storage.py; use get_storage_client() (TenantStorage)"
+                )
+
             # 7. Dangerous primitives
             if cname in ("eval", "exec", "pickle.loads", "pickle.load"):
                 findings.append(f"{rel}:{node.lineno}: dangerous call {cname}() is forbidden")
@@ -241,7 +242,7 @@ def check_file(path: Path) -> list[str]:
 
                 if isinstance(headers_node, ast.Dict):
                     header_keys: dict[str, ast.AST] = {}
-                    for k, v in zip(headers_node.keys, headers_node.values):
+                    for k, v in zip(headers_node.keys, headers_node.values):  # noqa: B905
                         if isinstance(k, ast.Constant) and isinstance(k.value, str):
                             header_keys[k.value.lower()] = v
 
@@ -298,7 +299,7 @@ def check_file(path: Path) -> list[str]:
             offset = len(args) - len(defaults)
             for idx, default in enumerate(defaults):
                 pairs.append((args[offset + idx], default))
-            for arg, default in zip(node.args.kwonlyargs, node.args.kw_defaults):
+            for arg, default in zip(node.args.kwonlyargs, node.args.kw_defaults):  # noqa: B905
                 pairs.append((arg, default))
             for arg, default in pairs:
                 if isinstance(default, ast.Call) and _call_name(default) == "Form":
