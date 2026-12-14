@@ -23,7 +23,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import current_user, has_permission, require_admin
+from .auth import current_user, has_permission, require_admin, require_not_demo_mode
 from .db import pool
 
 
@@ -354,6 +354,7 @@ def list_module_presets(_: dict = Depends(require_admin)):
 
 @router.post("/modules/admin/preset")
 def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin)):
+    require_not_demo_mode("Applying module presets")
     preset = MODULE_PRESETS.get(body.preset)
     if not preset:
         raise HTTPException(status_code=400, detail="Unknown preset")
@@ -383,6 +384,7 @@ def toggle_module_admin(
     body: ModuleToggleIn,
     admin: dict = Depends(require_admin),
 ):
+    require_not_demo_mode("Toggling modules")
     if module_id not in _REGISTERED:
         raise HTTPException(status_code=404, detail="Module not found")
     mod = _REGISTERED[module_id]

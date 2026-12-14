@@ -334,9 +334,9 @@ def delete_storage_object(
     key: str = Query(..., min_length=1, max_length=512),
     force: bool = Query(False),
     user: dict = Depends(require_infra_admin),
-    _demo: None = Depends(require_not_demo_mode),
 ):
     """Delete a specific storage object. Refuses referenced objects unless force=true."""
+    require_not_demo_mode("Deleting storage objects")
     clean_key = _validate_tenant_key(key)
     with pool.connection() as conn:
         refs, backup_prefix = _collect_referenced_keys(conn)
@@ -370,9 +370,9 @@ class PurgeOrphansIn(BaseModel):
 def purge_orphaned_storage(
     body: PurgeOrphansIn,
     user: dict = Depends(require_infra_admin),
-    _demo: None = Depends(require_not_demo_mode),
 ):
     """Preview or delete all unreferenced storage objects older than grace_hours."""
+    require_not_demo_mode("Purging orphaned storage")
     with pool.connection() as conn:
         _, items = _scan_storage(conn, body.grace_hours)
     orphans = [it for it in items if it["status"] == "orphaned"]
