@@ -15,6 +15,7 @@
 
 """Staff agenda management and supporting document object storage."""
 """Agendas sub-router module."""
+from contextlib import ExitStack
 import hashlib
 import io
 import logging
@@ -30,6 +31,7 @@ from ..agenda_pdf import render_legislative_document_pdf, render_single_document
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode
 from ..db import pool
+from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
@@ -86,31 +88,32 @@ async def upload_document(
                 (item_id,),
             ).fetchone()[0]
             object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
-            _storage().put_object(
+            with staged_object(
+                _storage(),
                 _bucket(),
                 object_key,
                 io.BytesIO(data),
                 length=len(data),
                 content_type=content_type,
-            )
-            conn.execute(
-                "INSERT INTO agenda_documents "
-                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (
-                    item_id,
-                    next_pos,
-                    doc_title,
-                    safe_name,
-                    content_type,
-                    len(data),
-                    digest,
-                    object_key,
-                    user["id"],
-                ),
-            )
-            _touch_agenda(conn, agenda_id)
-            return _load_agenda(conn, agenda_id)
+            ):
+                conn.execute(
+                    "INSERT INTO agenda_documents "
+                    "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        item_id,
+                        next_pos,
+                        doc_title,
+                        safe_name,
+                        content_type,
+                        len(data),
+                        digest,
+                        object_key,
+                        user["id"],
+                    ),
+                )
+                _touch_agenda(conn, agenda_id)
+                return _load_agenda(conn, agenda_id)
 
     return await run_in_threadpool(_store_document)
 
@@ -148,31 +151,32 @@ def create_text_document(
             (item_id,),
         ).fetchone()[0]
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
-        _storage().put_object(
+        with staged_object(
+            _storage(),
             _bucket(),
             object_key,
             io.BytesIO(data),
             length=len(data),
             content_type="text/plain; charset=utf-8",
-        )
-        conn.execute(
-            "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                item_id,
-                next_pos,
-                doc_title,
-                safe_name,
-                "text/plain; charset=utf-8",
-                len(data),
-                digest,
-                object_key,
-                user["id"],
-            ),
-        )
-        _touch_agenda(conn, agenda_id)
-        return _load_agenda(conn, agenda_id)
+        ):
+            conn.execute(
+                "INSERT INTO agenda_documents "
+                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    item_id,
+                    next_pos,
+                    doc_title,
+                    safe_name,
+                    "text/plain; charset=utf-8",
+                    len(data),
+                    digest,
+                    object_key,
+                    user["id"],
+                ),
+            )
+            _touch_agenda(conn, agenda_id)
+            return _load_agenda(conn, agenda_id)
 
 
 @router.post("/{agenda_id}/items/{item_id}/generate-document", status_code=201)
@@ -233,41 +237,41 @@ def generate_document_from_template(
         safe_name = f"{slug[:60]}.pdf"
         digest = hashlib.sha256(pdf_bytes).hexdigest()
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
-        _storage().put_object(
+        with staged_object(
+            _storage(),
             _bucket(),
             object_key,
             io.BytesIO(pdf_bytes),
             length=len(pdf_bytes),
             content_type="application/pdf",
-        )
-
-        next_pos = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-            (item_id,),
-        ).fetchone()[0]
-        conn.execute(
-            "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                item_id,
-                next_pos,
-                label,
-                safe_name,
-                "application/pdf",
-                len(pdf_bytes),
-                digest,
-                object_key,
-                user["id"],
-            ),
-        )
-        if doc_num:
+        ):
+            next_pos = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+                (item_id,),
+            ).fetchone()[0]
             conn.execute(
-                "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
-                (doc_num, item_id, agenda_id),
+                "INSERT INTO agenda_documents "
+                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    item_id,
+                    next_pos,
+                    label,
+                    safe_name,
+                    "application/pdf",
+                    len(pdf_bytes),
+                    digest,
+                    object_key,
+                    user["id"],
+                ),
             )
-        _touch_agenda(conn, agenda_id)
-        return _load_agenda(conn, agenda_id)
+            if doc_num:
+                conn.execute(
+                    "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
+                    (doc_num, item_id, agenda_id),
+                )
+            _touch_agenda(conn, agenda_id)
+            return _load_agenda(conn, agenda_id)
 
 
 @router.post("/{agenda_id}/items/{item_id}/adopt-to-code")
@@ -435,32 +439,42 @@ def archive_agenda_item_to_records(
         copied = 0
         from ..storage import get_object_or_404, read_object_limited
 
-        for _, d_title, fname, ctype, _sz, sha, src_key in doc_rows:
-            obj = get_object_or_404(_bucket(), src_key, detail="Document file not found in storage")
-            try:
-                raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
-            finally:
-                obj.close()
-                obj.release_conn()
-            safe_name = _SAFE_NAME_RE.sub("_", fname or "document").strip("._") or "document"
-            dest_key = tenant_object_key(f"records/{rec_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-            _storage().put_object(_bucket(), dest_key, io.BytesIO(raw), length=len(raw), content_type=ctype or "application/octet-stream")
-            conn.execute(
-                "INSERT INTO repository_files "
-                "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                (rec_id, d_title or fname, fname, ctype or "application/octet-stream", len(raw), sha or hashlib.sha256(raw).hexdigest(), dest_key, user["username"]),
-            )
-            copied += 1
+        with ExitStack() as stack:
+            for _, d_title, fname, ctype, _sz, sha, src_key in doc_rows:
+                obj = get_object_or_404(_bucket(), src_key, detail="Document file not found in storage")
+                try:
+                    raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
+                finally:
+                    obj.close()
+                    obj.release_conn()
+                safe_name = _SAFE_NAME_RE.sub("_", fname or "document").strip("._") or "document"
+                dest_key = tenant_object_key(f"records/{rec_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+                stack.enter_context(
+                    staged_object(
+                        _storage(),
+                        _bucket(),
+                        dest_key,
+                        io.BytesIO(raw),
+                        length=len(raw),
+                        content_type=ctype or "application/octet-stream",
+                    )
+                )
+                conn.execute(
+                    "INSERT INTO repository_files "
+                    "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    (rec_id, d_title or fname, fname, ctype or "application/octet-stream", len(raw), sha or hashlib.sha256(raw).hexdigest(), dest_key, user["username"]),
+                )
+                copied += 1
 
-        _log_agenda_event(
-            conn,
-            agenda_id,
-            "item_archived_to_records",
-            user["username"],
-            f"Archived '{rec_title}' to Public Records ({rec_cat}, {copied} file(s))",
-        )
-        _touch_agenda(conn, agenda_id)
+            _log_agenda_event(
+                conn,
+                agenda_id,
+                "item_archived_to_records",
+                user["username"],
+                f"Archived '{rec_title}' to Public Records ({rec_cat}, {copied} file(s))",
+            )
+            _touch_agenda(conn, agenda_id)
 
     record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)")
     return {

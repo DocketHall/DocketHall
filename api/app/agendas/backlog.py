@@ -27,6 +27,7 @@ from fastapi.responses import Response, StreamingResponse
 from ..agenda_pdf import render_single_document_pdf
 from ..auth import require_not_demo_mode
 from ..db import pool
+from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .items import _copy_item_to_agenda
 from .models import *  # noqa: F401,F403
@@ -352,20 +353,21 @@ async def upload_backlog_document(
                 (item_id,),
             ).fetchone()[0]
             object_key = tenant_object_key(f"backlog/{item_id}/{digest[:12]}_{safe_name}")
-            _storage().put_object(
+            with staged_object(
+                _storage(),
                 _bucket(),
                 object_key,
                 io.BytesIO(data),
                 length=len(data),
                 content_type=content_type,
-            )
-            conn.execute(
-                "INSERT INTO agenda_documents "
-                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (item_id, next_pos, doc_title, safe_name, content_type, len(data), digest, object_key, user["id"]),
-            )
-            return _load_backlog(conn)
+            ):
+                conn.execute(
+                    "INSERT INTO agenda_documents "
+                    "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (item_id, next_pos, doc_title, safe_name, content_type, len(data), digest, object_key, user["id"]),
+                )
+                return _load_backlog(conn)
 
     return await run_in_threadpool(_store)
 

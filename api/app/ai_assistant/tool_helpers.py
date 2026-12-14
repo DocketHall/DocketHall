@@ -67,11 +67,25 @@ _PUBLIC_TOOL_CARDS: dict[str, str] = {
 }
 
 
+_DEMO_BLOCKED_TOOLS = frozenset({
+    "search_external_website",
+    "toggle_module",
+    "update_branding",
+    "set_alert_banner",
+    "delete_calendar_event",
+    "update_user_role",
+    "delete_agenda_item",
+    "merge_agenda_items",
+})
+
+
 def _check_tool_access(name: str, user: dict) -> str | None:
     """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
     policy = _TOOL_ACCESS.get(name)
     if policy is None:
         return f"Unknown or unauthorized tool: {name}"
+    if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:
+        return f"'{name}' is disabled in Demo Mode."
     mod_id, perms = policy
     if mod_id and not is_module_enabled(mod_id):
         return f"The '{mod_id}' module is currently disabled."
