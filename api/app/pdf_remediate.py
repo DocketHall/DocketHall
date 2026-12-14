@@ -497,7 +497,7 @@ class AuditRemediateIn(BaseModel):
 
 
 @router.post("/audit/remediate")
-def remediate_stored_pdf(
+async def remediate_stored_pdf(
     body: AuditRemediateIn,
     user: dict = Depends(require_permission("settings.manage")),
     _demo: None = Depends(require_not_demo_mode),
@@ -510,23 +510,31 @@ def remediate_stored_pdf(
         if target.get("agenda_id") is not None:
             _require_agenda_not_finalized(conn, int(target["agenda_id"]))
 
-    client = _storage()
-    bucket = _bucket()
-    raw = _read_bounded_storage_pdf(client, bucket, target["object_key"])
+    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
+    try:
+        client = _storage()
+        bucket = _bucket()
+        raw = await run_in_threadpool(_read_bounded_storage_pdf, client, bucket, target["object_key"])
 
-    remediated_bytes, before, after, actions = remediate_pdf_bytes(
-        raw,
-        title=body.title.strip() or target["default_title"],
-        language=body.language,
-        run_ocr=body.run_ocr,
-    )
-    client.put_object(
-        bucket,
-        target["object_key"],
-        io.BytesIO(remediated_bytes),
-        length=len(remediated_bytes),
-        content_type="application/pdf",
-    )
+        remediated_bytes, before, after, actions = await run_in_threadpool(
+            remediate_pdf_bytes,
+            raw,
+            title=body.title.strip() or target["default_title"],
+            language=body.language,
+            run_ocr=body.run_ocr,
+        )
+        await run_in_threadpool(
+            client.put_object,
+            bucket,
+            target["object_key"],
+            io.BytesIO(remediated_bytes),
+            len(remediated_bytes),
+            "application/pdf",
+        )
+    finally:
+        _PDF_OCR_SEMAPHORE.release()
+
     if target["size_table"]:
         with pool.connection() as conn:
             conn.execute(
@@ -554,7 +562,7 @@ def remediate_stored_pdf(
 
 
 @router.get("/audit/{source_type}/{source_id}/html")
-def stored_pdf_accessible_html(
+async def stored_pdf_accessible_html(
     source_type: str,
     source_id: int,
     _: dict = Depends(require_permission("settings.manage")),
@@ -562,5 +570,10 @@ def stored_pdf_accessible_html(
     """Return an accessible semantic HTML companion view for a stored PDF."""
     with pool.connection() as conn:
         target = _resolve_single_target(conn, source_type, source_id)
-    raw = _read_bounded_storage_pdf(_storage(), _bucket(), target["object_key"])
-    return pdf_to_accessible_html(raw, title=target["default_title"])
+    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
+    try:
+        raw = await run_in_threadpool(_read_bounded_storage_pdf, _storage(), _bucket(), target["object_key"])
+        return await run_in_threadpool(pdf_to_accessible_html, raw, title=target["default_title"])
+    finally:
+        _PDF_OCR_SEMAPHORE.release()

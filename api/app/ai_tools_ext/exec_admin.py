@@ -20,6 +20,9 @@ from psycopg import sql
 
 def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
     if name == "delete_calendar_event":
+        from ..auth import is_demo_mode
+        if is_demo_mode():
+            return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
         eid = int(args["event_id"])
         row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (eid,)).fetchone()
         if not row:
@@ -209,6 +212,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "record_bill_payment":
         import math
         from ..auth import has_permission
+        from ..payments.bills import apply_bill_payment
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
             "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
@@ -226,29 +230,28 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": "Invalid amount_paid: must be a numeric amount"}, None
         if not math.isfinite(amt_val) or amt_val <= 0 or amt_val > 1_000_000.0:
             return {"ok": False, "error": "amount_paid must be a finite value between $0.01 and $1,000,000"}, None
-        amt = f"{amt_val:.2f}"
+        pay_cents = int(round(amt_val * 100))
+        if pay_cents <= 0:
+            return {"ok": False, "error": "amount_paid must be a finite value between $0.01 and $1,000,000"}, None
+        amt = f"{pay_cents / 100:.2f}"
         method = str(args.get("payment_method") or "check").strip().lower()
         valid_methods = ("cash", "check", "card", "ach", "stripe", "online", "money_order", "other")
         if method not in valid_methods:
             return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(valid_methods)}"}, None
         pref = str(args.get("payment_ref") or "").strip()
         notes = str(args.get("notes") or "").strip()
-        row = conn.execute(
-            "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = %s, payment_method = %s, payment_ref = %s, "
-            "paid_at = now(), notes = COALESCE(NULLIF(%s, ''), notes), updated_at = now() "
-            "WHERE id = %s RETURNING id, reference_number, bill_type, payer_name",
-            (amt, method, pref, notes, existing[0]),
-        ).fetchone()
+        row = apply_bill_payment(conn, existing[0], pay_cents, method, pref, username, notes=notes)
         if not row:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
         route = "/app/utilities-manage" if row[2] == "utility" else "/app/billing-manage"
         return (
-            {"ok": True, "bill_id": row[0], "reference_number": row[1], "payment_status": "paid", "amount_paid": amt},
-            {"tool": name, "summary": f"Recorded ${amt} payment on {row[1]} ({row[3]})", "route": route},
+            {"ok": True, "bill_id": row[0], "reference_number": row[1], "payment_status": row[10], "amount_paid": row[19]},
+            {"tool": name, "summary": f"Recorded ${amt} payment on {row[1]} ({row[4]})", "route": route},
         )
 
     if name == "update_bill":
         import math
+        from ..audit import record_audit
         from ..auth import has_permission
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
@@ -287,13 +290,17 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             params.append(str(args["due_date"]).strip())
         params.append(existing[0])
         row = conn.execute(
-            sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING id, reference_number, bill_type").format(
+            sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING id, reference_number, bill_type, account_number").format(
                 sql.SQL(", ").join(sets)
             ),
             tuple(params),
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+        if row[2] == "utility" and row[3]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, row[3])
+        record_audit(username, "bill.updated", "municipal_bills", row[0], f"Updated bill {row[1]} via AI assistant")
         route = "/app/utilities-manage" if row[2] == "utility" else "/app/billing-manage"
         return (
             {"ok": True, "bill_id": row[0], "reference_number": row[1]},

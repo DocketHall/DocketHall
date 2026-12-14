@@ -24,7 +24,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import require_public_card_enabled
@@ -637,6 +637,7 @@ def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
 
 @router.post("/facilities", status_code=201)
 def create_facility(body: FacilityIn, _: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Creating facilities")
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Facility name is required")
@@ -664,6 +665,7 @@ def create_facility(body: FacilityIn, _: dict = Depends(require_permission("cale
 
 @router.patch("/facilities/{fac_id}")
 def update_facility(fac_id: int, body: FacilityPatch, _: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Updating facilities")
     with pool.connection() as conn:
         row = conn.execute(
             sql.SQL(
@@ -700,6 +702,7 @@ def update_facility(fac_id: int, body: FacilityPatch, _: dict = Depends(require_
 
 @router.delete("/facilities/{fac_id}")
 def delete_facility(fac_id: int, _: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Deleting facilities")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM reservable_facilities WHERE id = %s RETURNING id", (fac_id,)).fetchone()
         if not row:
@@ -793,6 +796,7 @@ def update_reservation(
 
 @router.delete("/reservations/{res_id}")
 def delete_reservation(res_id: int, _: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Deleting reservations")
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
             "SELECT id, payment_status FROM facility_reservations WHERE id = %s FOR UPDATE",
@@ -818,6 +822,7 @@ def list_calendar_events(_: dict = Depends(require_permission("calendar.manage")
 
 @router.post("/events", status_code=201)
 def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Creating calendar events")
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Event title is required")
@@ -846,6 +851,7 @@ class CalendarEventPatch(BaseModel):
 
 @router.patch("/events/{ev_id}")
 def update_calendar_event(ev_id: int, body: CalendarEventPatch, _: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Updating calendar events")
     sets: list[sql.Composable] = []
     params: list = []
     if body.title is not None:
@@ -894,6 +900,7 @@ def update_calendar_event(ev_id: int, body: CalendarEventPatch, _: dict = Depend
 
 @router.delete("/events/{ev_id}")
 def delete_calendar_event(ev_id: int, _: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Deleting calendar events")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING id", (ev_id,)).fetchone()
         if not row:

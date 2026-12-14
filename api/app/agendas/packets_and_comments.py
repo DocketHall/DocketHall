@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 
 from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
 from ..audit import record_audit
-from ..auth import current_user, has_permission
+from ..auth import current_user, has_permission, require_not_demo_mode
 from ..db import pool
 from ..integrations import send_notification_email
 from ..pdf_check import check_pdf_compliance
@@ -419,6 +419,7 @@ def clear_uploaded_agenda_packet_pdf(
     user: dict = Depends(get_staff_user),
 ):
     """Remove the standalone uploaded packet PDF and revert to assembled packet generation."""
+    require_not_demo_mode("Deleting uploaded agenda packets")
     return _clear_standalone_agenda_pdf(agenda_id, user, "packet")
 
 
@@ -438,6 +439,7 @@ def clear_uploaded_minutes_pdf(
     user: dict = Depends(get_staff_user),
 ):
     """Remove the standalone uploaded minutes PDF and revert to generated minutes PDF."""
+    require_not_demo_mode("Deleting uploaded minutes PDFs")
     return _clear_standalone_agenda_pdf(agenda_id, user, "minutes")
 
 
@@ -728,6 +730,7 @@ def delete_agenda_comment(
     comment_id: int,
     user: dict = Depends(get_staff_user),
 ):
+    require_not_demo_mode("Deleting agenda public comments")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM agenda_public_comments WHERE id = %s AND agenda_id = %s RETURNING id",

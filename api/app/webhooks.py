@@ -20,7 +20,9 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import secrets
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -102,8 +104,11 @@ def _validate_target_url(raw: str) -> str:
 
     url = (raw or "").strip()
     parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise HTTPException(status_code=400, detail="Webhook URL must start with http:// or https://")
+    allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
+    allowed_schemes = ("http", "https") if allow_http else ("https",)
+    if parsed.scheme not in allowed_schemes or not parsed.netloc:
+        detail = "Webhook URL must start with http:// or https://" if allow_http else "Webhook URL must use https://"
+        raise HTTPException(status_code=400, detail=detail)
     try:
         return validate_public_url(url, resolve_dns=True)
     except ValueError as exc:
@@ -157,14 +162,20 @@ def _send_single_delivery(
     envelope: dict,
 ) -> dict:
     raw_body = json.dumps(envelope, default=str).encode("utf-8")
+    ts = str(int(time.time()))
     headers = {
         "Content-Type": "application/json",
         "User-Agent": "DocketHall-Webhook/1.0",
         "X-DocketHall-Event": event_type,
+        "X-DocketHall-Timestamp": ts,
     }
     if secret:
         sig = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
         headers["X-DocketHall-Signature"] = f"sha256={sig}"
+        ts_sig = hmac.new(
+            secret.encode("utf-8"), f"{ts}.".encode("utf-8") + raw_body, hashlib.sha256
+        ).hexdigest()
+        headers["X-DocketHall-Signature-V2"] = f"t={ts},v1={ts_sig}"
 
     status_code: int | None = None
     resp_text = ""

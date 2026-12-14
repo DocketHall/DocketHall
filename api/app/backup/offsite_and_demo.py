@@ -15,6 +15,7 @@
 
 import logging
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -52,7 +53,7 @@ def _load_backup_policy(conn) -> tuple[dict, str]:
     return cfg, secret
 
 
-def _validate_s3_endpoint(raw_endpoint: str) -> str:
+def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> str:
     s3_ep = (raw_endpoint or "").strip()
     if not s3_ep:
         return ""
@@ -91,29 +92,67 @@ def _validate_s3_endpoint(raw_endpoint: str) -> str:
                         raise
                     continue
         return s3_ep
+    if require_https and s3_ep.lower().startswith("http://"):
+        raise ValueError("Public S3 endpoints must use HTTPS (set ALLOW_PRIVATE_S3_ENDPOINT=true for local HTTP)")
     from ..external_search import validate_public_url
+    orig_ep = s3_ep
+    if "://" not in s3_ep:
+        s3_ep = f"https://{s3_ep}"
     validate_public_url(s3_ep, resolve_dns=True)
-    return s3_ep
+    return orig_ep
+
+
+_S3_BUCKET_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,61}[a-zA-Z0-9]$")
+
+
+def _validate_s3_bucket(raw_bucket: str) -> str:
+    clean = (raw_bucket or "").strip()
+    if not clean:
+        return ""
+    if (
+        "/" in clean
+        or "\\" in clean
+        or ".." in clean
+        or any(ord(c) < 32 or c == "\x7f" for c in clean)
+        or not _S3_BUCKET_RE.match(clean)
+    ):
+        raise ValueError("Invalid S3 bucket name")
+    return clean
+
+
+def _validate_s3_prefix(raw_prefix: str) -> str:
+    raw = raw_prefix or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in raw) or "\\" in raw:
+        raise ValueError("Invalid S3 prefix")
+    clean = raw.strip().lstrip("/")
+    if any(part in (".", "..") for part in clean.split("/") if part):
+        raise ValueError("Invalid S3 prefix")
+    return clean or "backups/"
 
 
 def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
-    prefix = (cfg.get("s3_prefix") or "backups/").strip().lstrip("/")
+    prefix = _validate_s3_prefix(cfg.get("s3_prefix") or "backups/")
     if prefix and not prefix.endswith("/"):
         prefix += "/"
     tenant = get_current_tenant_slug() or "default"
     full_prefix = f"{prefix}{tenant}/"
+    raw_bucket = (cfg.get("s3_bucket") or "").strip()
+    bucket = _validate_s3_bucket(raw_bucket) if raw_bucket else _bucket()
     if cfg.get("target_type") == "s3_compatible" and (cfg.get("s3_endpoint") or "").strip():
-        validated_ep = _validate_s3_endpoint(cfg["s3_endpoint"])
-        bucket = (cfg.get("s3_bucket") or "").strip() or _bucket()
+        allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+        secure = bool(cfg.get("s3_secure", True))
+        if not secure and not allow_private:
+            raise ValueError("Public S3-compatible backups require TLS (s3_secure=true)")
+        validated_ep = _validate_s3_endpoint(cfg["s3_endpoint"], require_https=not allow_private)
         client = BotoS3StorageClient(
             validated_ep,
             access_key=(cfg.get("s3_access_key") or "").strip(),
             secret_key=secret,
-            secure=bool(cfg.get("s3_secure", True)),
+            secure=secure,
             assume_bucket_exists=True,
         )
         return client, bucket, full_prefix
-    return _storage(), (cfg.get("s3_bucket") or "").strip() or _bucket(), full_prefix
+    return _storage(), bucket, full_prefix
 
 
 class BackupPolicyIn(BaseModel):
@@ -209,11 +248,19 @@ def update_backup_policy(
     freq = body.schedule_frequency if body.schedule_frequency in ("daily", "weekly") else "daily"
     ttype = body.target_type if body.target_type in ("local_s3", "s3_compatible") else "local_s3"
     s3_ep = body.s3_endpoint.strip()
+    allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+    if ttype == "s3_compatible" and not body.s3_secure and not allow_private:
+        raise HTTPException(status_code=400, detail="Public S3-compatible backups require TLS (s3_secure=true)")
     if s3_ep:
         try:
-            _validate_s3_endpoint(s3_ep)
+            _validate_s3_endpoint(s3_ep, require_https=not allow_private)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        clean_bucket = _validate_s3_bucket(body.s3_bucket)
+        clean_prefix = _validate_s3_prefix(body.s3_prefix)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     with pool.connection() as conn:
         cur_cfg, cur_secret = _load_backup_policy(conn)
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret
@@ -223,8 +270,8 @@ def update_backup_policy(
             "schedule_frequency": freq,
             "target_type": ttype,
             "s3_endpoint": body.s3_endpoint.strip(),
-            "s3_bucket": body.s3_bucket.strip(),
-            "s3_prefix": body.s3_prefix.strip() or "backups/",
+            "s3_bucket": clean_bucket,
+            "s3_prefix": clean_prefix,
             "s3_access_key": body.s3_access_key.strip(),
             "s3_secure": bool(body.s3_secure),
             "retain_backups_count": body.retain_backups_count,

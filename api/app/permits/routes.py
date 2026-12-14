@@ -31,7 +31,7 @@ from psycopg import sql
 
 from ..agendas import _remove_storage_objects
 from ..audit import record_audit
-from ..auth import effective_permissions, has_permission, require_permission
+from ..auth import effective_permissions, has_permission, require_not_demo_mode, require_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
@@ -873,6 +873,7 @@ def update_permit(
 
 @router.delete("/{permit_id}")
 def delete_permit(permit_id: int, user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
+    require_not_demo_mode("Deleting permits")
     with pool.connection() as conn:
         cur_row = conn.execute(
             "SELECT id, applicant_user_id, status FROM permits WHERE id = %s",
@@ -996,6 +997,7 @@ def delete_permit_link(
     link_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    require_not_demo_mode("Deleting permit links")
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn, conn.transaction():
         cur = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -1210,6 +1212,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
 
 @router.delete("/admin/types/{type_id}")
 def delete_permit_type(type_id: int, _: dict = Depends(require_permission("permits.manage"))):
+    require_not_demo_mode("Deleting permit types")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM permit_types WHERE id = %s RETURNING id", (type_id,)).fetchone()
         if not row:
@@ -1292,6 +1295,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, _: dict = Depends(requi
 
 @router.delete("/admin/uses/{use_id}")
 def delete_permit_use(use_id: int, _: dict = Depends(require_permission("permits.manage"))):
+    require_not_demo_mode("Deleting permit uses")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM permit_uses WHERE id = %s RETURNING id", (use_id,)).fetchone()
         if not row:

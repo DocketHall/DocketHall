@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Object storage client: SeaweedFS/S3 via boto3 (default) or local filesystem (STORAGE_BACKEND=local)."""
+from __future__ import annotations
+
 from datetime import datetime, timezone
 import os
 import shutil
@@ -84,21 +86,25 @@ class LocalStorageClient:
         self.base_dir = os.path.realpath(base_dir)
         os.makedirs(self.base_dir, exist_ok=True)
 
-    def _resolve(self, bucket: str, object_name: str) -> str:
+    def _resolve_bucket(self, bucket: str) -> str:
         clean_bucket = (bucket or "records").strip().strip("/")
         if (
             not clean_bucket
             or "/" in clean_bucket
             or "\\" in clean_bucket
             or clean_bucket in (".", "..")
-            or any(ord(c) < 32 for c in clean_bucket)
+            or any(ord(c) < 32 or c == "\x7f" for c in clean_bucket)
         ):
             raise ValueError(f"Unsafe storage bucket: {bucket!r}")
-        clean_key = _validate_safe_object_path(object_name)
         bucket_root = os.path.realpath(os.path.join(self.base_dir, clean_bucket))
         base_prefix = self.base_dir.rstrip(os.sep) + os.sep
         if not bucket_root.startswith(base_prefix):
             raise ValueError(f"Unsafe storage bucket: {bucket!r}")
+        return bucket_root
+
+    def _resolve(self, bucket: str, object_name: str) -> str:
+        bucket_root = self._resolve_bucket(bucket)
+        clean_key = _validate_safe_object_path(object_name)
         target = os.path.realpath(os.path.join(bucket_root, clean_key))
         bucket_prefix = bucket_root.rstrip(os.sep) + os.sep
         if not target.startswith(bucket_prefix):
@@ -106,19 +112,18 @@ class LocalStorageClient:
         return target
 
     def bucket_exists(self, bucket_name: str) -> bool:
-        clean = (bucket_name or "records").strip().strip("/")
-        return os.path.isdir(os.path.join(self.base_dir, clean))
+        root = self._resolve_bucket(bucket_name)
+        return os.path.isdir(root)
 
     def make_bucket(self, bucket_name: str) -> None:
-        clean = (bucket_name or "records").strip().strip("/")
-        os.makedirs(os.path.join(self.base_dir, clean), exist_ok=True)
+        root = self._resolve_bucket(bucket_name)
+        os.makedirs(root, exist_ok=True)
 
     def list_objects(self, bucket_name: str, prefix: str = "", recursive: bool = True):
-        clean = (bucket_name or "records").strip().strip("/")
-        root = os.path.join(self.base_dir, clean)
+        root = self._resolve_bucket(bucket_name)
         if not os.path.isdir(root):
             return []
-        norm_prefix = (prefix or "").lstrip("/")
+        norm_prefix = _validate_safe_object_path(prefix, allow_empty=True)
         out = []
         for dirpath, _, filenames in os.walk(root):
             for fname in filenames:
@@ -478,4 +483,95 @@ def safe_inline_media_type(data: bytes, declared_ctype: str) -> tuple[str, str]:
             if not any(m in low for m in _ACTIVE_TEXT_MARKERS):
                 return ("text/plain; charset=utf-8", "inline")
     return ("application/octet-stream", "attachment")
+
+
+ALLOWED_DOCUMENT_EXTS: frozenset[str] = frozenset({
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".gif",
+    ".txt",
+    ".csv",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".heic",
+})
+
+ALLOWED_PERMIT_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset({
+    ".dwg",
+    ".dxf",
+})
+
+ALLOWED_RECORDS_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset({
+    ".zip",
+})
+
+_CANONICAL_EXT_MIME: dict[str, str] = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".heic": "image/heic",
+    ".dwg": "application/acad",
+    ".dxf": "application/dxf",
+    ".zip": "application/zip",
+}
+
+
+def validate_document_upload(
+    filename: str,
+    raw: bytes,
+    *,
+    allowed_exts: frozenset[str] | set[str] | None = None,
+) -> str:
+    """Validate uploaded document extension and leading magic bytes.
+
+    Returns a canonical MIME type derived from the verified extension, or raises
+    HTTP 400 if the file extension is disallowed or magic bytes do not match.
+    """
+    from fastapi import HTTPException
+
+    exts = allowed_exts if allowed_exts is not None else ALLOWED_DOCUMENT_EXTS
+    ext = os.path.splitext(os.path.basename(filename or ""))[1].lower()
+    if not ext or ext not in exts:
+        raise HTTPException(status_code=400, detail="Unsupported document file type")
+    if ext == ".pdf" and not raw.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="File is not a valid PDF")
+    if ext == ".png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise HTTPException(status_code=400, detail="File is not a valid PNG")
+    if ext in (".jpg", ".jpeg") and not raw.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(status_code=400, detail="File is not a valid JPEG")
+    if ext == ".gif" and not raw.startswith((b"GIF87a", b"GIF89a")):
+        raise HTTPException(status_code=400, detail="File is not a valid GIF")
+    if ext == ".webp" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+        raise HTTPException(status_code=400, detail="File is not a valid WebP image")
+    if ext == ".heic" and not (len(raw) >= 12 and raw[4:8] == b"ftyp"):
+        raise HTTPException(status_code=400, detail="File is not a valid HEIC image")
+    if ext in (".docx", ".xlsx") and not raw.startswith(b"PK\x03\x04"):
+        raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
+    if ext == ".zip" and not raw.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+        raise HTTPException(status_code=400, detail="File is not a valid ZIP archive")
+    if ext in (".doc", ".xls") and not raw.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
+    if ext in (".txt", ".csv"):
+        head = raw[:4096]
+        if b"\x00" in head or any(m in head.lower() for m in _ACTIVE_TEXT_MARKERS):
+            raise HTTPException(status_code=400, detail="File is not valid plain text")
+    if ext == ".dwg" and not raw.startswith(b"AC10"):
+        raise HTTPException(status_code=400, detail="File is not a valid DWG drawing")
+    if ext == ".dxf" and b"\x00" in raw[:4096]:
+        raise HTTPException(status_code=400, detail="File is not a valid DXF drawing")
+    return _CANONICAL_EXT_MIME.get(ext, "application/octet-stream")
 

@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from .agendas import _bucket, _storage
 from .audit import record_audit
 from .auth import current_user, has_permission, require_not_demo_mode, require_permission
-from .blog_utils import detect_safe_image_type
+from .blog_utils import detect_safe_image_type, strip_image_metadata
 from .db import pool
 from .registry import require_public_card_enabled
 from .storage import get_object_or_404, read_object_limited
@@ -447,35 +447,7 @@ def list_photos(
         return [_photo_dict(r[:17], r[17]) for r in rows]
 
 
-def _strip_image_metadata(raw: bytes, ext: str) -> bytes:
-    """Strip EXIF/GPS/camera metadata from uploaded images while preserving orientation."""
-    try:
-        from PIL import Image, ImageOps
-    except ImportError:
-        return raw
-    try:
-        with Image.open(io.BytesIO(raw)) as img:
-            if getattr(img, "is_animated", False):
-                return raw
-            transposed = ImageOps.exif_transpose(img)
-            out = io.BytesIO()
-            fmt_ext = ext.lower().lstrip(".")
-            if fmt_ext in ("jpg", "jpeg"):
-                if transposed.mode not in ("RGB", "L"):
-                    transposed = transposed.convert("RGB")
-                transposed.save(out, format="JPEG", quality=90, optimize=True)
-            elif fmt_ext == "png":
-                transposed.save(out, format="PNG", optimize=True)
-            elif fmt_ext == "webp":
-                transposed.save(out, format="WEBP", quality=90)
-            elif fmt_ext == "gif":
-                transposed.save(out, format="GIF")
-            else:
-                return raw
-            stripped = out.getvalue()
-            return stripped if stripped else raw
-    except Exception:
-        return raw
+_strip_image_metadata = strip_image_metadata
 
 
 @router.post("/albums/{album_id}/photos", status_code=201)

@@ -116,7 +116,9 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
     def test_gallery_strips_exif_and_web_container_is_non_root(self):
         """gallery.py must strip EXIF metadata and web/Dockerfile must run non-root nginx on 8080."""
         gal_src = self._read("api/app/gallery.py")
-        self.assertIn("def _strip_image_metadata(", gal_src)
+        blog_utils_src = self._read("api/app/blog_utils.py")
+        self.assertIn("def strip_image_metadata(", blog_utils_src)
+        self.assertIn("strip_image_metadata", gal_src)
         self.assertIn("raw = _strip_image_metadata(raw, ext)", gal_src)
 
         df_src = self._read("web/Dockerfile")
