@@ -35,7 +35,7 @@ class SecurityAuditRound20StaticGuards(unittest.TestCase):
         self.assertIn('category: str = Query("", max_length=80)', cal_src)
         self.assertIn('registration_number: str = Query(..., min_length=3, max_length=64)', cal_src)
         self.assertIn("max_length=254", cal_src)
-        self.assertIn("_EMAIL_RE", cal_src)
+        self.assertIn("validate_optional_email", cal_src)
 
         enf_src = self._read("api/app/complaints/enforcement.py")
         self.assertIn('complaint_number: str = Query("", max_length=64)', enf_src)

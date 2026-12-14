@@ -234,6 +234,7 @@ class TestRound45OrphanedStorageCleanup(unittest.TestCase):
 
         with (
             patch.object(records, "require_not_demo_mode"),
+            patch.object(records, "_get_record_or_404", return_value={"id": 1}),
             patch.object(records, "validate_document_upload", return_value="application/pdf"),
             patch.object(records, "_storage", return_value=fake_storage),
             patch.object(records, "_bucket", return_value="bucket"),
@@ -241,7 +242,7 @@ class TestRound45OrphanedStorageCleanup(unittest.TestCase):
             patch.object(records.pool, "connection", side_effect=_fake_pool),
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(records.upload_record_file(1, fake_file, {"username": "staff"}))
+                asyncio.run(records.upload_record_file(1, fake_file, title="", user={"username": "staff"}))
             self.assertEqual(mock_rm.call_count, 1)
 
 
