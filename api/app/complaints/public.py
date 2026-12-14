@@ -23,6 +23,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
+from typing import Annotated
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
@@ -44,7 +45,7 @@ class ComplaintSettingsIn(BaseModel):
     code_citation: str = Field(default="", max_length=200)
     privacy_statute: str = Field(default="", max_length=200)
     max_compliance_days: int = 60
-    ordinance_presets: list[str] = Field(default_factory=lambda: list(_DEFAULT_ORDINANCE_PRESETS), max_length=200)
+    ordinance_presets: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(_DEFAULT_ORDINANCE_PRESETS), max_length=200)
 
 
 @router.get("/settings")

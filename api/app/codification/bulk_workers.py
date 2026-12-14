@@ -261,7 +261,7 @@ async def bulk_import_linked_pdfs(
 
 class BulkSectionActionIn(BaseModel):
     section_ids: list[int] = Field(..., max_length=500)
-    action: str
+    action: str = Field(..., max_length=120)
     include_descendants: bool = True
     target_chapter_id: int | None = None
     enable_ocr: bool = True

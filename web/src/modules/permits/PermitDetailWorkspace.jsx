@@ -18,6 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import { buildPermitPaymentUrl, hasPayableFee } from './paymentUrl.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
@@ -87,7 +88,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         method: 'POST',
         body: JSON.stringify({ item_type: 'permit', item_id: permit.id }),
       });
-      if (res?.checkout_url) window.location.href = res.checkout_url;
+      const safeUrl = safeHttpUrl(res?.checkout_url);
+      if (safeUrl) window.location.href = safeUrl;
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
