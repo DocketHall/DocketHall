@@ -288,6 +288,17 @@ class TestRound24RuntimeHardening(unittest.TestCase):
             res_ok = asyncio.run(utilities.print_mail_webhook(req_static_ok))
             self.assertTrue(res_ok["ok"])
 
+    def test_pdf_remediate_uses_threadpool_and_safe_url_blocks_ctrl_chars(self):
+        src = (ROOT / "api" / "app" / "pdf_remediate.py").read_text(encoding="utf-8")
+        self.assertIn("await run_in_threadpool(", src)
+
+        safe_url_src = (ROOT / "web" / "src" / "core" / "safeUrl.js").read_text(encoding="utf-8")
+        self.assertIn("hasControlChars", safe_url_src)
+
+    def test_ai_config_external_search_urls_elements_bounded(self):
+        ai_src = (ROOT / "api" / "app" / "ai_assistant" / "routes.py").read_text(encoding="utf-8")
+        self.assertIn("list[Annotated[str, Field(max_length=500)]]", ai_src)
+
 
 if __name__ == "__main__":
     unittest.main()
