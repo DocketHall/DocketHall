@@ -35,7 +35,12 @@ from .pdf_check import check_pdf_compliance
 from .auth import require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
-from .storage import read_object_limited, safe_inline_media_type
+from .storage import (
+    ALLOWED_RECORDS_DOCUMENT_EXTS,
+    read_object_limited,
+    safe_inline_media_type,
+    validate_document_upload,
+)
 from .tenancy import tenant_object_key
 
 logger = logging.getLogger(__name__)
@@ -462,9 +467,10 @@ async def upload_foia_fulfillment_file(
             raise HTTPException(status_code=404, detail="Records request not found")
         old_key = cur[0]
     orig_name = (file.filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
+    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
     obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=file.content_type or "application/octet-stream")
+    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
     with pool.connection() as conn:
         row = conn.execute(
             sql.SQL(
@@ -585,6 +591,7 @@ def update_foia_request(
 
 @router.delete("/requests/{req_id}")
 def delete_foia_request(req_id: int, user: dict = Depends(require_permission("records.manage"))):
+    require_not_demo_mode("Deleting FOIA requests")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM public_records_requests WHERE id = %s RETURNING request_number, fulfillment_object_key",
@@ -741,6 +748,7 @@ def update_record(
 
 @router.delete("/{doc_id}")
 def delete_record(doc_id: int, _: dict = Depends(require_permission("records.manage"))):
+    require_not_demo_mode("Deleting repository records")
     with pool.connection() as conn:
         keys = [
             r[0]
@@ -770,10 +778,10 @@ async def upload_record_file(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
     orig_name = (file.filename or "document").strip() or "document"
+    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
     obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     sha = hashlib.sha256(raw).hexdigest()
-    ctype = file.content_type or "application/octet-stream"
     _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
 
     with pool.connection() as conn:
@@ -844,6 +852,7 @@ def delete_record_file(
     file_id: int,
     _: dict = Depends(require_permission("records.manage")),
 ):
+    require_not_demo_mode("Deleting repository files")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM repository_files WHERE id = %s AND document_id = %s RETURNING object_key",

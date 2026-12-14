@@ -85,12 +85,34 @@ fi
 S3_ACCESS_SECRET="${CIVICDESK_SECRET_PREFIX}s3_access_key"
 S3_SECRET_SECRET="${CIVICDESK_SECRET_PREFIX}s3_secret_key"
 S3_CONFIG_SECRET="${CIVICDESK_SECRET_PREFIX}seaweedfs_s3_config"
+HAS_S3_ACCESS=0
+HAS_S3_SECRET=0
+HAS_S3_CONFIG=0
+docker secret inspect "$S3_ACCESS_SECRET" >/dev/null 2>&1 && HAS_S3_ACCESS=1 || true
+docker secret inspect "$S3_SECRET_SECRET" >/dev/null 2>&1 && HAS_S3_SECRET=1 || true
+docker secret inspect "$S3_CONFIG_SECRET" >/dev/null 2>&1 && HAS_S3_CONFIG=1 || true
+
+if [ "$HAS_S3_CONFIG" -eq 0 ] && { [ "$HAS_S3_ACCESS" -eq 1 ] || [ "$HAS_S3_SECRET" -eq 1 ]; }; then
+  if [ -z "${S3_ACCESS_KEY:-}" ] || [ -z "${S3_SECRET_KEY:-}" ]; then
+    echo "ERROR: ${S3_ACCESS_SECRET}/${S3_SECRET_SECRET} already exist, but ${S3_CONFIG_SECRET} is missing." >&2
+    echo "       Supply matching S3_ACCESS_KEY and S3_SECRET_KEY env vars or remove all three secrets to regenerate." >&2
+    exit 1
+  fi
+fi
+
 S3_ACCESS_VAL="${S3_ACCESS_KEY:-$(rand)}"
 S3_SECRET_VAL="${S3_SECRET_KEY:-$(rand)}"
 create_secret "$S3_ACCESS_SECRET" "$S3_ACCESS_VAL"
 create_secret "$S3_SECRET_SECRET" "$S3_SECRET_VAL"
-if ! docker secret inspect "$S3_CONFIG_SECRET" >/dev/null 2>&1; then
-  S3_CONFIG_JSON="$(printf '{"identities":[{"name":"civicdesk","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","List","Tagging","Write"]}]}' "$S3_ACCESS_VAL" "$S3_SECRET_VAL")"
+if [ "$HAS_S3_CONFIG" -eq 0 ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    S3_CONFIG_JSON="$(S3_ACCESS_VAL="$S3_ACCESS_VAL" S3_SECRET_VAL="$S3_SECRET_VAL" python3 -c 'import json, os; print(json.dumps({"identities": [{"name": "civicdesk", "credentials": [{"accessKey": os.environ["S3_ACCESS_VAL"], "secretKey": os.environ["S3_SECRET_VAL"]}], "actions": ["Admin", "Read", "List", "Tagging", "Write"]}]}, separators=(",", ":")))')"
+  elif command -v jq >/dev/null 2>&1; then
+    S3_CONFIG_JSON="$(jq -cn --arg ak "$S3_ACCESS_VAL" --arg sk "$S3_SECRET_VAL" '{identities:[{name:"civicdesk",credentials:[{accessKey:$ak,secretKey:$sk}],actions:["Admin","Read","List","Tagging","Write"]}]}')"
+  else
+    echo "ERROR: python3 or jq is required to safely encode ${S3_CONFIG_SECRET} JSON." >&2
+    exit 1
+  fi
   create_secret "$S3_CONFIG_SECRET" "$S3_CONFIG_JSON"
 else
   echo "    secret $S3_CONFIG_SECRET exists"
