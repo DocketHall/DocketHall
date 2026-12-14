@@ -61,6 +61,9 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "ERROR: Working tree is dirty; refusing automated upgrade."
   exit 1
 fi
+if [ -d /etc/civicdesk/gnupg ]; then
+  export GNUPGHOME=/etc/civicdesk/gnupg
+fi
 git fetch --prune --tags
 # Verify git commit signatures by default; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
 if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
