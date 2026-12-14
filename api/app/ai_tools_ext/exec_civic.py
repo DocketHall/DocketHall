@@ -51,6 +51,9 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "merge_agenda_items":
+        from ..auth import is_demo_mode
+        if is_demo_mode():
+            return {"ok": False, "error": "Merging agenda items is disabled in demo mode"}, None
         ag_id = int(args["agenda_id"])
         err = _check_agenda_mutable(conn, ag_id)
         if err:
@@ -697,8 +700,25 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "update_code_section":
         sid = args.get("section_id")
         snum = str(args.get("section_number") or "").strip()
-        where = sql.SQL("id = %s") if sid is not None else sql.SQL("LOWER(section_number) = LOWER(%s)")
-        key_val = int(sid) if sid is not None else snum
+        if sid is None and not snum:
+            return {"ok": False, "error": "Either section_id or section_number is required"}, None
+        if sid is not None:
+            matches = conn.execute(
+                "SELECT id, section_number, title, body, ordinance_ref, effective_date "
+                "FROM code_sections WHERE id = %s",
+                (int(sid),),
+            ).fetchall()
+        else:
+            matches = conn.execute(
+                "SELECT id, section_number, title, body, ordinance_ref, effective_date "
+                "FROM code_sections WHERE LOWER(section_number) = LOWER(%s) LIMIT 2",
+                (snum,),
+            ).fetchall()
+        if not matches:
+            return {"ok": False, "error": "Code section not found"}, None
+        if len(matches) > 1:
+            return {"ok": False, "error": f"Multiple code sections match '{snum}'; specify section_id"}, None
+        target_id, _, _, prev_body, prev_ord, prev_eff = matches[0]
         sets, params = [sql.SQL("updated_at = now()")], []
         for k in ("title", "body", "summary", "ordinance_ref"):
             if args.get(k) is not None:
@@ -707,15 +727,31 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if args.get("is_published") is not None:
             sets.append(sql.SQL("is_published = %s"))
             params.append(bool(args["is_published"]))
-        params.append(key_val)
+        params.append(target_id)
         row = conn.execute(
-            sql.SQL("UPDATE code_sections SET {} WHERE {} RETURNING id, section_number, title").format(
-                sql.SQL(", ").join(sets), where
-            ),
+            sql.SQL(
+                "UPDATE code_sections SET {} WHERE id = %s "
+                "RETURNING id, section_number, title, body, ordinance_ref, effective_date"
+            ).format(sql.SQL(", ").join(sets)),
             tuple(params),
         ).fetchone()
         if not row:
             return {"ok": False, "error": "Code section not found"}, None
+        if any(args.get(k) is not None for k in ("body", "title", "ordinance_ref")):
+            conn.execute(
+                "INSERT INTO code_revisions "
+                "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (
+                    target_id,
+                    row[4] if row[4] is not None else (prev_ord or ""),
+                    row[5] if row[5] is not None else (prev_eff or ""),
+                    "Section updated via AI assistant",
+                    prev_body or "",
+                    row[3] if row[3] is not None else (prev_body or ""),
+                    username,
+                ),
+            )
         return (
             {"ok": True, "section_id": row[0], "section_number": row[1], "title": row[2]},
             {"tool": name, "summary": f"Updated code section {row[1]}: {row[2]}", "route": "/app/codification"},
