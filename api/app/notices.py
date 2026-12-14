@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .blog_utils import strip_image_metadata, validate_optional_email
 
-from .agendas import _bucket, _storage
+from .agendas import _bucket, _remove_storage_objects, _storage
 from .audit import record_audit
 from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
@@ -453,7 +453,6 @@ async def upload_notice_attachment(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Notice not found")
-        old_key = cur[0]
     orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
     ctype = validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)
     ext = os.path.splitext(orig)[1].lower()
@@ -462,25 +461,27 @@ async def upload_notice_attachment(
     obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
     _storage().put_object(_bucket(), obj_key, __import__("io").BytesIO(raw), length=len(raw), content_type=ctype)
     public_url = f"/api/notices/public/{notice_id}/attachment"
-    with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, updated_at = now() "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_COLS)),
-            (obj_key, orig, public_url, notice_id),
-        ).fetchone()
-        if not row:
-            try:
-                _storage().remove_object(_bucket(), obj_key)
-            except Exception:
-                pass
-            raise HTTPException(status_code=404, detail="Notice not found")
+    try:
+        with pool.connection() as conn, conn.transaction():
+            locked = conn.execute(
+                "SELECT attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
+                (notice_id,),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Notice not found")
+            old_key = locked[0]
+            row = conn.execute(
+                sql.SQL(
+                    "UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, updated_at = now() "
+                    "WHERE id = %s RETURNING {}"
+                ).format(sql.SQL(_COLS)),
+                (obj_key, orig, public_url, notice_id),
+            ).fetchone()
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
     if old_key and old_key != obj_key:
-        try:
-            _storage().remove_object(_bucket(), old_key)
-        except Exception:
-            pass
+        _remove_storage_objects([old_key])
     record_audit(user["username"], "notice.attachment", f"Uploaded {orig} to notice #{notice_id}")
     return _row_to_notice(row)
 

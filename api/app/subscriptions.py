@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .blog_utils import validate_optional_email
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
 from .integrations import _send_smtp_mail, get_app_base_url
@@ -35,8 +36,6 @@ from .registry import get_enabled_module_ids, is_module_enabled
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
-
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 PUBLIC_TOPICS = [
     {
@@ -208,8 +207,11 @@ def list_public_topics():
 
 @router.post("/subscribe")
 def subscribe(body: SubscribeIn, request: Request):
-    email = body.email.strip().lower()
-    if not _EMAIL_RE.match(email) or len(email) > 254:
+    try:
+        email = validate_optional_email(body.email).lower()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address") from exc
+    if not email:
         raise HTTPException(status_code=400, detail="Please enter a valid email address")
     enabled = set(get_enabled_module_ids())
     allowed = {t["id"] for t in PUBLIC_TOPICS if t["module_id"] in enabled}
@@ -428,12 +430,19 @@ def send_email_bulletin(
 
 
 @router.delete("/{sub_id}")
-def delete_subscriber(sub_id: int, _: dict = Depends(require_permission("settings.manage"))):
+def delete_subscriber(sub_id: int, user: dict = Depends(require_permission("settings.manage"))):
     require_not_demo_mode("Deleting subscribers")
     with pool.connection() as conn:
         row = conn.execute(
-            "DELETE FROM public_subscriptions WHERE id = %s RETURNING id", (sub_id,)
+            "DELETE FROM public_subscriptions WHERE id = %s RETURNING id, email, topic", (sub_id,)
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Subscriber not found")
+    record_audit(
+        user["username"],
+        "subscription.deleted",
+        "public_subscriptions",
+        str(sub_id),
+        f"Deleted subscriber #{sub_id} ({row[1]}, topic={row[2]})",
+    )
     return {"ok": True}
