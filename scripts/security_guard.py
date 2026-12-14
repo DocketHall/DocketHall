@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Static AST security guard for DocketHall CI.
+r"""Static AST security guard for DocketHall CI.
 
 Detects recurring vulnerability classes audited across security hardening rounds:
   1. Sensitive backup/infra endpoints missing require_infra_admin or require_not_demo_mode.
@@ -25,19 +25,25 @@ Detects recurring vulnerability classes audited across security hardening rounds
   5. Unbounded `str` fields in Pydantic BaseModel subclasses in audited modules.
   6. Raw `urllib.request.urlopen` calls outside explicitly allowlisted modules.
   7. Dangerous dynamic execution primitives (`eval`, `exec`, `pickle.loads`, `shell=True`).
+  8. Unbounded `Form(...)` string parameters missing `max_length=...`.
+  9. Unbounded line-by-line iteration over HTTP/SSE responses (`for ... in resp:`).
+ 10. Frontend URL checks using raw `/^https?:\/\//i.test(...)` instead of `safeHttpUrl`.
 """
 
 from __future__ import annotations
 
 import ast
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 API_APP = ROOT / "api" / "app"
+WEB_SRC = ROOT / "web" / "src"
 
 # Modules whose Pydantic input models have been audited for bounded string fields.
 BOUNDED_MODEL_MODULES = {
+    "ai_assistant/routes.py",
     "auth.py",
     "backup/archive.py",
     "backup/offsite_and_demo.py",
@@ -106,11 +112,11 @@ def _is_str_annotation(ann: ast.AST | None) -> bool:
     return False
 
 
-def _has_field_max_length(value: ast.AST | None) -> bool:
+def _has_field_max_length(value: ast.AST | None, func_name: str = "Field") -> bool:
     if not isinstance(value, ast.Call):
         return False
     func = value.func
-    if not (isinstance(func, ast.Name) and func.id == "Field"):
+    if not (isinstance(func, ast.Name) and func.id == func_name):
         return False
     return any(kw.arg == "max_length" for kw in value.keywords)
 
@@ -245,6 +251,59 @@ def check_file(path: Path) -> list[str]:
                                 f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is an unbounded str field; add Field(..., max_length=...)"
                             )
 
+    # 8. Unbounded Form(...) string parameters across all route handlers
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = node.args.args
+            defaults = node.args.defaults
+            offset = len(args) - len(defaults)
+            for idx, default in enumerate(defaults):
+                if isinstance(default, ast.Call) and _call_name(default) == "Form":
+                    arg = args[offset + idx]
+                    if _is_str_annotation(arg.annotation) and not _has_field_max_length(default, "Form"):
+                        findings.append(
+                            f"{rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Form(...) string; add max_length=..."
+                        )
+
+    # 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.With):
+            urlopen_vars: set[str] = set()
+            for item in node.items:
+                if isinstance(item.context_expr, ast.Call):
+                    cname = _call_name(item.context_expr)
+                    if cname in ("urllib.request.urlopen", "ssrf_safe_urlopen") and isinstance(item.optional_vars, ast.Name):
+                        urlopen_vars.add(item.optional_vars.id)
+            if urlopen_vars:
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.For) and isinstance(sub.iter, ast.Name) and sub.iter.id in urlopen_vars:
+                        findings.append(
+                            f"{rel}:{sub.lineno}: unbounded `for ... in {sub.iter.id}:` over HTTP response; read with explicit byte cap"
+                        )
+    if rel == "ai_assistant/providers.py":
+        for node in ast.walk(tree):
+            if isinstance(node, ast.For) and isinstance(node.iter, ast.Name) and node.iter.id == "resp":
+                findings.append(
+                    f"{rel}:{node.lineno}: unbounded `for ... in resp:` over SSE stream; use bounded readline()"
+                )
+
+    return findings
+
+
+_RAW_HTTP_TEST_RE = re.compile(r"/\^https\?:\\/\\//i\.test\(")
+
+
+def check_frontend_file(path: Path) -> list[str]:
+    rel = path.relative_to(ROOT).as_posix()
+    if rel.endswith("safeUrl.js") or ".test." in path.name or "__tests__" in path.parts:
+        return []
+    src = path.read_text(encoding="utf-8")
+    findings: list[str] = []
+    for lineno, line in enumerate(src.splitlines(), start=1):
+        if _RAW_HTTP_TEST_RE.search(line):
+            findings.append(
+                f"{rel}:{lineno}: inline /^https?:\\/\\//i.test(...) URL check; use safeHttpUrl() from safeUrl.js"
+            )
     return findings
 
 
@@ -252,6 +311,10 @@ def main() -> int:
     all_findings: list[str] = []
     for path in sorted(API_APP.rglob("*.py")):
         all_findings.extend(check_file(path))
+    if WEB_SRC.is_dir():
+        for ext in ("*.js", "*.jsx"):
+            for path in sorted(WEB_SRC.rglob(ext)):
+                all_findings.extend(check_frontend_file(path))
 
     if all_findings:
         print("Security guard check FAILED with the following findings:", file=sys.stderr)

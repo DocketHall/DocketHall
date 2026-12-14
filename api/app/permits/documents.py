@@ -78,8 +78,8 @@ async def upload_permit_document(
     permit_id: int,
     request: Request,
     file: UploadFile = File(...),
-    doc_category: str = Form("Other"),
-    title: str = Form(""),
+    doc_category: str = Form("Other", max_length=120),
+    title: str = Form("", max_length=300),
     inspection_id: int | None = Form(None),
     revision_round: int = Form(1),
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -285,10 +285,10 @@ def lookup_property_surveys(
 async def upload_historical_survey(
     parcel_db_id: int,
     file: UploadFile = File(...),
-    survey_type: str = Form("boundary"),
-    survey_date: str = Form(""),
-    surveyor_name: str = Form(""),
-    notes: str = Form(""),
+    survey_type: str = Form("boundary", max_length=64),
+    survey_date: str = Form("", max_length=32),
+    surveyor_name: str = Form("", max_length=200),
+    notes: str = Form("", max_length=2000),
     user: dict = Depends(require_permission("permits.manage")),
 ):
     stype = survey_type.strip().lower()

@@ -228,7 +228,13 @@ def _list_tenant_objects() -> list:
 
 def _validate_tenant_key(key: str) -> str:
     clean = (key or "").strip().lstrip("/")
-    if not clean or ".." in clean.split("/"):
+    if (
+        not clean
+        or "\\" in clean
+        or "//" in clean
+        or any(ord(c) < 32 or ord(c) == 127 for c in clean)
+        or ".." in clean.split("/")
+    ):
         raise HTTPException(status_code=400, detail="Invalid storage object key")
     slug = get_current_tenant_slug() or "default"
     if slug == "default":

@@ -613,7 +613,7 @@ async def import_code_pdfs(
     split_children: bool = Form(True),
     enable_ocr: bool = Form(True),
     publish_immediately: bool = Form(True),
-    override_tree_json: str | None = Form(None),
+    override_tree_json: str | None = Form(None, max_length=2 * 1024 * 1024),
     user: dict = Depends(require_permission("codification.manage")),
 ):
     require_not_demo_mode("Bulk PDF code import")

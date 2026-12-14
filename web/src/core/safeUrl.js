@@ -19,3 +19,17 @@ export function safeHttpUrl(raw) {
   }
   return '';
 }
+
+/**
+ * Return true iff `raw` parses as an absolute http: or https: URL.
+ */
+export function isExternalHttpUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return false;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
