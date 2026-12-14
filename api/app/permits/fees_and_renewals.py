@@ -32,7 +32,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..audit import record_audit
-from ..auth import require_permission
+from ..auth import require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email
 from .models import *  # noqa: F401,F403
@@ -203,6 +203,7 @@ def delete_fee_entry(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Deleting permit fee entries")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM permit_fee_entries WHERE id = %s AND permit_id = %s RETURNING description, amount_cents",

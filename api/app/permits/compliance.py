@@ -31,7 +31,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..audit import record_audit
-from ..auth import has_permission, require_permission
+from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
 from .models import *  # noqa: F401,F403
@@ -359,6 +359,7 @@ def get_compliance_certificate_pdf(
 
 @router.delete("/compliance-programs/{prog_id}")
 def delete_compliance_program(prog_id: int, user: dict = Depends(require_permission("permits.manage"))):
+    require_not_demo_mode("Deleting compliance programs")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM recurring_compliance_programs WHERE id = %s RETURNING id, property_address",

@@ -608,6 +608,7 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
 
 @router.delete("/accounts/{account_id}")
 def delete_utility_account(account_id: int, user: dict = Depends(_require_utilities_staff)):
+    require_not_demo_mode("Deleting utility accounts")
     with pool.connection() as conn:
         r = conn.execute("DELETE FROM utility_accounts WHERE id = %s RETURNING account_number", (account_id,)).fetchone()
         if not r:

@@ -364,6 +364,7 @@ def update_bill(
 
 @router.delete("/bills/{bill_id}")
 def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
+    require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
             "SELECT reference_number, bill_type, account_number, payment_status FROM municipal_bills WHERE id = %s",
@@ -762,6 +763,58 @@ def list_bill_transactions(bill_id: int, _: dict = Depends(_require_billing_staf
     ]
 
 
+def apply_bill_payment(
+    conn,
+    bill_id: int,
+    pay_cents: int,
+    method: str,
+    payment_ref: str,
+    actor_username: str,
+    *,
+    notes: str = "",
+):
+    """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit."""
+    r = conn.execute(
+        sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
+        (bill_id,),
+    ).fetchone()
+    if not r:
+        return None
+    due_cents = _parse_cents(r[8])
+    prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
+    new_paid = prev_paid + pay_cents
+    next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"
+    row = conn.execute(
+        sql.SQL(
+            "UPDATE municipal_bills SET "
+            "amount_paid = %s, payment_method = %s, payment_ref = %s, "
+            "payment_status = %s, "
+            "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
+            "notes = COALESCE(NULLIF(%s, ''), notes), "
+            "updated_at = now() WHERE id = %s RETURNING {}"
+        ).format(sql.SQL(_BILL_COLS)),
+        (
+            f"${new_paid / 100:.2f}",
+            method,
+            payment_ref,
+            next_status,
+            next_status,
+            notes,
+            bill_id,
+        ),
+    ).fetchone()
+    conn.execute(
+        "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
+        "VALUES (%s, 'payment', %s, %s, %s, %s)",
+        (bill_id, pay_cents, method, payment_ref, actor_username),
+    )
+    if row[2] == "utility" and row[3]:
+        from ..utilities import sync_utility_account_balance
+        sync_utility_account_balance(conn, row[3])
+    record_audit(actor_username, "bill.payment_recorded", f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
+    return row
+
+
 @router.post("/bills/{bill_id}/record-payment")
 def record_partial_or_full_payment(
     bill_id: int,
@@ -774,42 +827,9 @@ def record_partial_or_full_payment(
     method = body.payment_method.strip() or "check"
     ref = body.payment_ref.strip()
     with pool.connection() as conn, conn.transaction():
-        r = conn.execute(
-            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
-            (bill_id,),
-        ).fetchone()
-        if not r:
+        row = apply_bill_payment(conn, bill_id, pay_cents, method, ref, user["username"])
+        if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
-        due_cents = _parse_cents(r[8])
-        prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
-        new_paid = prev_paid + pay_cents
-        next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE municipal_bills SET "
-                "amount_paid = %s, payment_method = %s, payment_ref = %s, "
-                "payment_status = %s, "
-                "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
-                "updated_at = now() WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_BILL_COLS)),
-            (
-                f"${new_paid / 100:.2f}",
-                method,
-                ref,
-                next_status,
-                next_status,
-                bill_id,
-            ),
-        ).fetchone()
-        conn.execute(
-            "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
-            "VALUES (%s, 'payment', %s, %s, %s, %s)",
-            (bill_id, pay_cents, method, ref, user["username"]),
-        )
-        if row[2] == "utility" and row[3]:
-            from ..utilities import sync_utility_account_balance
-            sync_utility_account_balance(conn, row[3])
-    record_audit(user["username"], "bill.payment_recorded", f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
     return _row_to_bill(row, include_private=True)
 
 

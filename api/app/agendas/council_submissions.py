@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ..auth import has_permission
+from ..auth import has_permission, require_not_demo_mode
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
 from ..tenancy import tenant_object_key
@@ -602,6 +602,7 @@ def update_council_submission(
 @router.delete("/council/submissions/{sub_id}")
 def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_staff_user)):
     """Delete a pending council submission and its object storage attachments."""
+    require_not_demo_mode("Deleting council submissions")
     with pool.connection() as conn:
         sub = conn.execute(
             "SELECT submitted_by, status FROM council_submissions WHERE id = %s",
