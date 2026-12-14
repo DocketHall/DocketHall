@@ -18,7 +18,7 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import current_user, has_permission, require_permission
@@ -183,12 +183,12 @@ def bootstrap() -> None:
 
 
 class DocIn(BaseModel):
-    slug: str = ""
-    title: str
-    category: str = "General"
+    slug: str = Field(default="", max_length=120)
+    title: str = Field(..., max_length=500)
+    category: str = Field(default="General", max_length=120)
     audience: Literal["all", "public", "council", "staff", "admin"] = "all"
     sort_order: int = 100
-    body: str = ""
+    body: str = Field(default="", max_length=200000)
     is_published: bool = True
 
 

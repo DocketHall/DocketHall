@@ -15,19 +15,19 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Pydantic request and response models for the permits module."""
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class PortalSettingsIn(BaseModel):
-    general_instructions: str = ""
-    required_documents_note: str = ""
-    fee_schedule_url: str = ""
-    fee_schedule_label: str = ""
-    payment_instructions: str = ""
-    payment_url: str = ""
+    general_instructions: str = Field(default="", max_length=20000)
+    required_documents_note: str = Field(default="", max_length=1000)
+    fee_schedule_url: str = Field(default="", max_length=2000)
+    fee_schedule_label: str = Field(default="", max_length=500)
+    payment_instructions: str = Field(default="", max_length=20000)
+    payment_url: str = Field(default="", max_length=2000)
 
 
 _REQUIRED_FIELD_LABELS = {
@@ -409,13 +409,13 @@ def _clean_required_fields(fields: list[str] | None) -> list[str] | None:
 
 
 class PermitTypeIn(BaseModel):
-    name: str
-    description: str = ""
+    name: str = Field(..., max_length=500)
+    description: str = Field(default="", max_length=20000)
     sort_order: int = 0
     is_active: bool = True
     kind: Literal["construction", "annual_license"] = "construction"
     expiration_rule: Literal["none", "calendar_year", "one_year"] = "none"
-    required_fields: list[str] = ["property_address"]
+    required_fields: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(["property_address"]), max_length=200)
     custom_fields: list[dict[str, Any]] = []
     workflow_template: list[dict[str, Any]] = []
     pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] = "quote_required"
@@ -423,18 +423,18 @@ class PermitTypeIn(BaseModel):
     state_surcharge_cents: int = 0
     auto_issue_on_payment: bool = False
     requires_as_built: bool = False
-    as_built_requirements_text: str = ""
+    as_built_requirements_text: str = Field(default="", max_length=20000)
     as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] = "city_engineer"
 
 
 class PermitTypePatch(BaseModel):
-    name: str | None = None
-    description: str | None = None
+    name: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=20000)
     sort_order: int | None = None
     is_active: bool | None = None
     kind: Literal["construction", "annual_license"] | None = None
     expiration_rule: Literal["none", "calendar_year", "one_year"] | None = None
-    required_fields: list[str] | None = None
+    required_fields: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
     custom_fields: list[dict[str, Any]] | None = None
     workflow_template: list[dict[str, Any]] | None = None
     pricing_mode: Literal["fixed_instant", "base_plus_review", "quote_required"] | None = None
@@ -442,55 +442,55 @@ class PermitTypePatch(BaseModel):
     state_surcharge_cents: int | None = None
     auto_issue_on_payment: bool | None = None
     requires_as_built: bool | None = None
-    as_built_requirements_text: str | None = None
+    as_built_requirements_text: str | None = Field(default=None, max_length=20000)
     as_built_approver_role: Literal["building_inspector", "city_engineer", "zoning_admin", "clerk"] | None = None
 
 
 class PermitUseIn(BaseModel):
     permit_type_id: int
-    name: str
-    description: str = ""
-    fee_amount: str = ""
+    name: str = Field(..., max_length=500)
+    description: str = Field(default="", max_length=20000)
+    fee_amount: str = Field(default="", max_length=500)
     requires_plans: bool = False
     requires_coi: bool = False
     requires_survey: bool = False
     sort_order: int = 0
     is_active: bool = True
-    gl_account_code: str = ""
+    gl_account_code: str = Field(default="", max_length=1000)
 
 
 class PermitUsePatch(BaseModel):
     permit_type_id: int | None = None
-    name: str | None = None
-    description: str | None = None
-    fee_amount: str | None = None
+    name: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=20000)
+    fee_amount: str | None = Field(default=None, max_length=500)
     requires_plans: bool | None = None
     requires_coi: bool | None = None
     requires_survey: bool | None = None
     sort_order: int | None = None
     is_active: bool | None = None
-    gl_account_code: str | None = None
+    gl_account_code: str | None = Field(default=None, max_length=1000)
 
 
 class PermitCreateIn(BaseModel):
     permit_type_id: int
     permit_use_id: int
-    applicant_name: str = ""
-    applicant_email: str = ""
-    applicant_phone: str = ""
-    property_address: str = ""
-    building_name: str = ""
-    suite_name: str = ""
-    parcel_id: str = ""
-    owner_name: str = ""
+    applicant_name: str = Field(default="", max_length=500)
+    applicant_email: str = Field(default="", max_length=254)
+    applicant_phone: str = Field(default="", max_length=40)
+    property_address: str = Field(default="", max_length=500)
+    building_name: str = Field(default="", max_length=500)
+    suite_name: str = Field(default="", max_length=500)
+    parcel_id: str = Field(default="", max_length=500)
+    owner_name: str = Field(default="", max_length=500)
     contractor_id: int | None = None
-    contractor_name: str = ""
-    contractor_license: str = ""
-    project_description: str = ""
-    estimated_value: str = ""
+    contractor_name: str = Field(default="", max_length=500)
+    contractor_license: str = Field(default="", max_length=500)
+    project_description: str = Field(default="", max_length=20000)
+    estimated_value: str = Field(default="", max_length=500)
     accepted_terms: bool = False
     save_as_draft: bool = False
-    project_name: str = ""
+    project_name: str = Field(default="", max_length=500)
     custom_data: dict[str, Any] = {}
     prerequisite_permit_id: int | None = None
     related_permit_id: int | None = None
@@ -499,51 +499,51 @@ class PermitCreateIn(BaseModel):
 class PermitDraftPatchIn(BaseModel):
     permit_type_id: int | None = None
     permit_use_id: int | None = None
-    applicant_name: str | None = None
-    applicant_email: str | None = None
-    applicant_phone: str | None = None
-    property_address: str | None = None
-    building_name: str | None = None
-    suite_name: str | None = None
-    parcel_id: str | None = None
-    owner_name: str | None = None
+    applicant_name: str | None = Field(default=None, max_length=500)
+    applicant_email: str | None = Field(default=None, max_length=254)
+    applicant_phone: str | None = Field(default=None, max_length=40)
+    property_address: str | None = Field(default=None, max_length=500)
+    building_name: str | None = Field(default=None, max_length=500)
+    suite_name: str | None = Field(default=None, max_length=500)
+    parcel_id: str | None = Field(default=None, max_length=500)
+    owner_name: str | None = Field(default=None, max_length=500)
     contractor_id: int | None = None
-    contractor_name: str | None = None
-    contractor_license: str | None = None
-    project_description: str | None = None
-    estimated_value: str | None = None
+    contractor_name: str | None = Field(default=None, max_length=500)
+    contractor_license: str | None = Field(default=None, max_length=500)
+    project_description: str | None = Field(default=None, max_length=20000)
+    estimated_value: str | None = Field(default=None, max_length=500)
     accepted_terms: bool | None = None
-    project_name: str | None = None
+    project_name: str | None = Field(default=None, max_length=500)
     custom_data: dict[str, Any] | None = None
 
 
 class PermitLinkIn(BaseModel):
     related_permit_id: int
     relationship: Literal["enabled_by", "enables", "related"] = "enabled_by"
-    notes: str = ""
+    notes: str = Field(default="", max_length=20000)
 
 
 class PermitPatchIn(BaseModel):
-    status: str | None = None
-    fee_amount: str | None = None
-    payment_status: str | None = None
-    review_notes: str | None = None
-    assigned_to: str | None = None
-    expires_at: str | None = None
-    applicant_name: str | None = None
-    applicant_email: str | None = None
-    applicant_phone: str | None = None
-    property_address: str | None = None
-    building_name: str | None = None
-    suite_name: str | None = None
-    parcel_id: str | None = None
-    owner_name: str | None = None
+    status: str | None = Field(default=None, max_length=120)
+    fee_amount: str | None = Field(default=None, max_length=500)
+    payment_status: str | None = Field(default=None, max_length=1000)
+    review_notes: str | None = Field(default=None, max_length=20000)
+    assigned_to: str | None = Field(default=None, max_length=500)
+    expires_at: str | None = Field(default=None, max_length=64)
+    applicant_name: str | None = Field(default=None, max_length=500)
+    applicant_email: str | None = Field(default=None, max_length=254)
+    applicant_phone: str | None = Field(default=None, max_length=40)
+    property_address: str | None = Field(default=None, max_length=500)
+    building_name: str | None = Field(default=None, max_length=500)
+    suite_name: str | None = Field(default=None, max_length=500)
+    parcel_id: str | None = Field(default=None, max_length=500)
+    owner_name: str | None = Field(default=None, max_length=500)
     contractor_id: int | None = None
-    contractor_name: str | None = None
-    contractor_license: str | None = None
-    project_description: str | None = None
-    estimated_value: str | None = None
-    project_name: str | None = None
+    contractor_name: str | None = Field(default=None, max_length=500)
+    contractor_license: str | None = Field(default=None, max_length=500)
+    project_description: str | None = Field(default=None, max_length=20000)
+    estimated_value: str | None = Field(default=None, max_length=500)
+    project_name: str | None = Field(default=None, max_length=500)
     custom_data: dict[str, Any] | None = None
     planning_data: dict[str, Any] | None = None
     override_compliance: bool = False
@@ -555,121 +555,121 @@ CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired")
 
 
 class ContractorIn(BaseModel):
-    license_number: str
-    business_name: str
-    license_type: str = "General Contractor"
-    contact_name: str = ""
-    email: str = ""
-    phone: str = ""
-    address: str = ""
-    license_expires_at: str = ""
-    insurance_carrier: str = ""
-    insurance_policy_no: str = ""
-    insurance_expires_at: str = ""
-    bond_amount: str = ""
-    bond_expires_at: str = ""
-    status: str = "active"
-    notes: str = ""
+    license_number: str = Field(..., max_length=500)
+    business_name: str = Field(..., max_length=500)
+    license_type: str = Field(default="General Contractor", max_length=500)
+    contact_name: str = Field(default="", max_length=500)
+    email: str = Field(default="", max_length=254)
+    phone: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=500)
+    license_expires_at: str = Field(default="", max_length=64)
+    insurance_carrier: str = Field(default="", max_length=1000)
+    insurance_policy_no: str = Field(default="", max_length=1000)
+    insurance_expires_at: str = Field(default="", max_length=64)
+    bond_amount: str = Field(default="", max_length=500)
+    bond_expires_at: str = Field(default="", max_length=64)
+    status: str = Field(default="active", max_length=120)
+    notes: str = Field(default="", max_length=20000)
 
 
 class ContractorSelfRegisterIn(BaseModel):
-    license_number: str
-    business_name: str
-    license_type: str = "General Contractor"
-    contact_name: str = ""
-    email: str = ""
-    phone: str = ""
-    address: str = ""
-    license_expires_at: str = ""
-    insurance_carrier: str = ""
-    insurance_policy_no: str = ""
-    insurance_expires_at: str = ""
-    bond_amount: str = ""
-    bond_expires_at: str = ""
+    license_number: str = Field(..., max_length=500)
+    business_name: str = Field(..., max_length=500)
+    license_type: str = Field(default="General Contractor", max_length=500)
+    contact_name: str = Field(default="", max_length=500)
+    email: str = Field(default="", max_length=254)
+    phone: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=500)
+    license_expires_at: str = Field(default="", max_length=64)
+    insurance_carrier: str = Field(default="", max_length=1000)
+    insurance_policy_no: str = Field(default="", max_length=1000)
+    insurance_expires_at: str = Field(default="", max_length=64)
+    bond_amount: str = Field(default="", max_length=500)
+    bond_expires_at: str = Field(default="", max_length=64)
 
 
 class ContractorSelfPatchIn(BaseModel):
-    license_number: str | None = None
-    business_name: str | None = None
-    license_type: str | None = None
-    contact_name: str | None = None
-    email: str | None = None
-    phone: str | None = None
-    address: str | None = None
-    license_expires_at: str | None = None
-    insurance_carrier: str | None = None
-    insurance_policy_no: str | None = None
-    insurance_expires_at: str | None = None
-    bond_amount: str | None = None
-    bond_expires_at: str | None = None
+    license_number: str | None = Field(default=None, max_length=500)
+    business_name: str | None = Field(default=None, max_length=500)
+    license_type: str | None = Field(default=None, max_length=500)
+    contact_name: str | None = Field(default=None, max_length=500)
+    email: str | None = Field(default=None, max_length=254)
+    phone: str | None = Field(default=None, max_length=40)
+    address: str | None = Field(default=None, max_length=500)
+    license_expires_at: str | None = Field(default=None, max_length=64)
+    insurance_carrier: str | None = Field(default=None, max_length=1000)
+    insurance_policy_no: str | None = Field(default=None, max_length=1000)
+    insurance_expires_at: str | None = Field(default=None, max_length=64)
+    bond_amount: str | None = Field(default=None, max_length=500)
+    bond_expires_at: str | None = Field(default=None, max_length=64)
 
 
 class ContractorPatch(BaseModel):
-    license_number: str | None = None
-    business_name: str | None = None
-    license_type: str | None = None
-    contact_name: str | None = None
-    email: str | None = None
-    phone: str | None = None
-    address: str | None = None
-    license_expires_at: str | None = None
-    insurance_carrier: str | None = None
-    insurance_policy_no: str | None = None
-    insurance_expires_at: str | None = None
-    bond_amount: str | None = None
-    bond_expires_at: str | None = None
-    status: str | None = None
-    notes: str | None = None
+    license_number: str | None = Field(default=None, max_length=500)
+    business_name: str | None = Field(default=None, max_length=500)
+    license_type: str | None = Field(default=None, max_length=500)
+    contact_name: str | None = Field(default=None, max_length=500)
+    email: str | None = Field(default=None, max_length=254)
+    phone: str | None = Field(default=None, max_length=40)
+    address: str | None = Field(default=None, max_length=500)
+    license_expires_at: str | None = Field(default=None, max_length=64)
+    insurance_carrier: str | None = Field(default=None, max_length=1000)
+    insurance_policy_no: str | None = Field(default=None, max_length=1000)
+    insurance_expires_at: str | None = Field(default=None, max_length=64)
+    bond_amount: str | None = Field(default=None, max_length=500)
+    bond_expires_at: str | None = Field(default=None, max_length=64)
+    status: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=20000)
 
 
 class ParcelIn(BaseModel):
-    parcel_id: str
-    address: str = ""
-    building_name: str = ""
-    suite_name: str = ""
-    owner_name: str = ""
-    lot: str = ""
-    block: str = ""
-    section: str = ""
-    notes: str = ""
-    zoning_district: str = ""
+    parcel_id: str = Field(..., max_length=500)
+    address: str = Field(default="", max_length=500)
+    building_name: str = Field(default="", max_length=500)
+    suite_name: str = Field(default="", max_length=500)
+    owner_name: str = Field(default="", max_length=500)
+    lot: str = Field(default="", max_length=1000)
+    block: str = Field(default="", max_length=1000)
+    section: str = Field(default="", max_length=120)
+    notes: str = Field(default="", max_length=20000)
+    zoning_district: str = Field(default="", max_length=1000)
     latitude: float | None = None
     longitude: float | None = None
 
 
 class WorkflowStepIn(BaseModel):
-    step_name: str
-    department: str = ""
-    assigned_to: str = ""
-    status: str = "pending"
-    notes: str = ""
+    step_name: str = Field(..., max_length=500)
+    department: str = Field(default="", max_length=500)
+    assigned_to: str = Field(default="", max_length=500)
+    status: str = Field(default="pending", max_length=120)
+    notes: str = Field(default="", max_length=20000)
 
 
 class WorkflowStepPatch(BaseModel):
-    status: str | None = None
-    assigned_to: str | None = None
-    notes: str | None = None
+    status: str | None = Field(default=None, max_length=120)
+    assigned_to: str | None = Field(default=None, max_length=500)
+    notes: str | None = Field(default=None, max_length=20000)
 
 
 class InspectionIn(BaseModel):
-    inspection_type: str
-    scheduled_date: str = ""
-    requested_window: str = ""
-    inspector: str = ""
-    result: str = "scheduled"
-    notes: str = ""
+    inspection_type: str = Field(..., max_length=1000)
+    scheduled_date: str = Field(default="", max_length=64)
+    requested_window: str = Field(default="", max_length=1000)
+    inspector: str = Field(default="", max_length=1000)
+    result: str = Field(default="scheduled", max_length=1000)
+    notes: str = Field(default="", max_length=20000)
     checklist: list[dict[str, Any]] | None = None
 
 
 class InspectionPatch(BaseModel):
-    scheduled_date: str | None = None
-    requested_window: str | None = None
-    inspector: str | None = None
-    result: str | None = None
-    notes: str | None = None
+    scheduled_date: str | None = Field(default=None, max_length=64)
+    requested_window: str | None = Field(default=None, max_length=1000)
+    inspector: str | None = Field(default=None, max_length=1000)
+    result: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=20000)
     checklist: list[dict[str, Any]] | None = None
-    signature_data: str | None = None
-    signed_by: str | None = None
+    signature_data: str | None = Field(default=None, max_length=1000)
+    signed_by: str | None = Field(default=None, max_length=1000)
 
 
 _INSPECTION_CHECKLIST_TEMPLATES: dict[str, list[str]] = {
@@ -736,7 +736,7 @@ def _clean_checklist(raw: list[dict[str, Any]] | None) -> list[dict[str, str]]:
 
 
 class PermitMessageIn(BaseModel):
-    body: str
+    body: str = Field(..., max_length=200000)
     is_internal: bool = False
 
 
@@ -746,24 +746,24 @@ FEE_ITEM_STATUSES = ("unpaid", "paid", "waived")
 
 
 class FeeEntryIn(BaseModel):
-    entry_type: str = "fee"
-    category: str = "other"
-    description: str
+    entry_type: str = Field(default="fee", max_length=1000)
+    category: str = Field(default="other", max_length=120)
+    description: str = Field(..., max_length=20000)
     amount_dollars: float
-    status: str = "unpaid"
-    invoice_ref: str = ""
-    payment_method: str = ""
-    reference_number: str = ""
-    notes: str = ""
+    status: str = Field(default="unpaid", max_length=120)
+    invoice_ref: str = Field(default="", max_length=1000)
+    payment_method: str = Field(default="", max_length=1000)
+    reference_number: str = Field(default="", max_length=500)
+    notes: str = Field(default="", max_length=20000)
 
 
 class FeeEntryPatch(BaseModel):
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=20000)
     amount_dollars: float | None = None
-    category: str | None = None
-    status: str | None = None
-    invoice_ref: str | None = None
-    notes: str | None = None
+    category: str | None = Field(default=None, max_length=120)
+    status: str | None = Field(default=None, max_length=120)
+    invoice_ref: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=20000)
 
 
 COMPLIANCE_PROGRAM_STATUSES = ("active", "non_compliant", "suspended", "inactive")
@@ -772,50 +772,50 @@ COMPLIANCE_RESULTS = ("pending", "passed", "failed", "conditional")
 
 class AsBuiltReviewIn(BaseModel):
     action: Literal["approve", "request_revisions"]
-    notes: str = ""
+    notes: str = Field(default="", max_length=20000)
 
 
 class ComplianceProgramIn(BaseModel):
-    program_type: str = "Rental Housing"
-    property_address: str
-    parcel_id: str = ""
+    program_type: str = Field(default="Rental Housing", max_length=1000)
+    property_address: str = Field(..., max_length=500)
+    parcel_id: str = Field(default="", max_length=500)
     unit_count: int = 1
-    owner_name: str = ""
-    local_agent_name: str = ""
-    local_agent_phone: str = ""
-    local_agent_email: str = ""
+    owner_name: str = Field(default="", max_length=500)
+    local_agent_name: str = Field(default="", max_length=500)
+    local_agent_phone: str = Field(default="", max_length=40)
+    local_agent_email: str = Field(default="", max_length=254)
     cycle_months: int = 12
-    last_inspected_date: str = ""
-    next_inspection_date: str = ""
-    last_result: str = "pending"
-    inspector: str = ""
-    certificate_number: str = ""
-    status: str = "active"
-    notes: str = ""
+    last_inspected_date: str = Field(default="", max_length=64)
+    next_inspection_date: str = Field(default="", max_length=64)
+    last_result: str = Field(default="pending", max_length=1000)
+    inspector: str = Field(default="", max_length=1000)
+    certificate_number: str = Field(default="", max_length=500)
+    status: str = Field(default="active", max_length=120)
+    notes: str = Field(default="", max_length=20000)
 
 
 class ComplianceProgramPatch(BaseModel):
-    program_type: str | None = None
-    property_address: str | None = None
-    parcel_id: str | None = None
+    program_type: str | None = Field(default=None, max_length=1000)
+    property_address: str | None = Field(default=None, max_length=500)
+    parcel_id: str | None = Field(default=None, max_length=500)
     unit_count: int | None = None
-    owner_name: str | None = None
-    local_agent_name: str | None = None
-    local_agent_phone: str | None = None
-    local_agent_email: str | None = None
+    owner_name: str | None = Field(default=None, max_length=500)
+    local_agent_name: str | None = Field(default=None, max_length=500)
+    local_agent_phone: str | None = Field(default=None, max_length=40)
+    local_agent_email: str | None = Field(default=None, max_length=254)
     cycle_months: int | None = None
-    last_inspected_date: str | None = None
-    next_inspection_date: str | None = None
-    last_result: str | None = None
-    inspector: str | None = None
-    certificate_number: str | None = None
-    status: str | None = None
-    notes: str | None = None
+    last_inspected_date: str | None = Field(default=None, max_length=64)
+    next_inspection_date: str | None = Field(default=None, max_length=64)
+    last_result: str | None = Field(default=None, max_length=1000)
+    inspector: str | None = Field(default=None, max_length=1000)
+    certificate_number: str | None = Field(default=None, max_length=500)
+    status: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=20000)
 
 
 class ComplianceRecordInspectionIn(BaseModel):
-    result: str = "passed"
-    inspected_date: str = ""
-    inspector: str = ""
-    notes: str = ""
+    result: str = Field(default="passed", max_length=1000)
+    inspected_date: str = Field(default="", max_length=64)
+    inspector: str = Field(default="", max_length=1000)
+    notes: str = Field(default="", max_length=20000)
 

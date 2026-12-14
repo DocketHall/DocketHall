@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { safeHttpUrl } from '../core/safeUrl.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -100,8 +101,9 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.checkout_url) throw new Error(d.detail || 'Unable to start payment');
-      window.location.href = d.checkout_url;
+      const safeUrl = safeHttpUrl(d?.checkout_url);
+      if (!r.ok || !safeUrl) throw new Error(d.detail || 'Unable to start payment');
+      window.location.href = safeUrl;
     } catch (err) {
       setRegMsg({ isError: true, text: err.message || 'Payment failed' });
       setPaying(false);

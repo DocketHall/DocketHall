@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ROLE_LABELS, api, formatDate, formatTime12h } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
+import { safeHttpUrl } from './safeUrl.js';
 import ContractorProfileCard from '../modules/permits/ContractorProfileCard.jsx';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 
@@ -131,8 +132,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         method: 'POST',
         body: JSON.stringify({ item_type: item.item_type, item_id: item.item_id }),
       });
-      if (res?.checkout_url) {
-        window.location.href = res.checkout_url;
+      const safeUrl = safeHttpUrl(res?.checkout_url);
+      if (safeUrl) {
+        window.location.href = safeUrl;
       } else {
         showToast('Unable to start online checkout', 'error');
       }

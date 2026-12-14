@@ -54,9 +54,10 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
   const s = catalog.settings || {};
 
   function handleApply(typeId, useId) {
-    const target = `/app/permits-apply?type=${typeId}&use=${useId}`;
+    const target = `/app/permits-apply?type=${encodeURIComponent(typeId)}&use=${encodeURIComponent(useId)}`;
     if (me) {
-      location.href = target;
+      const safeUrl = safeHttpUrl(target);
+      if (safeUrl) location.href = safeUrl;
     } else {
       onRequireAuth(target, false, 'Sign in or create a free applicant account to submit and track permit applications.');
     }

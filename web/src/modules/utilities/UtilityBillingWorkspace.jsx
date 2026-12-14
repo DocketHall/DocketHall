@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import UtilityAccountsTab from './UtilityAccountsTab.jsx';
@@ -217,8 +218,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
         method: 'POST',
         body: JSON.stringify({ item_type: 'bill', item_id: bill.id }),
       });
-      if (res.checkout_url) {
-        window.location.href = res.checkout_url;
+      const safeUrl = safeHttpUrl(res?.checkout_url);
+      if (safeUrl) {
+        window.location.href = safeUrl;
       }
     } catch (err) {
       showToast(err.message || 'Failed to start online payment', 'error');

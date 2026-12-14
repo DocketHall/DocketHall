@@ -23,6 +23,7 @@ from html import escape as _html_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
+from typing import Annotated
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -192,7 +193,7 @@ def notify_topic_subscribers(
 
 class SubscribeIn(BaseModel):
     email: str = Field(..., max_length=254)
-    topics: list[str] = Field(..., max_length=20)
+    topics: list[Annotated[str, Field(max_length=500)]] = Field(..., max_length=20)
     phone: str = Field(default="", max_length=32)
     sms_enabled: bool = False
 

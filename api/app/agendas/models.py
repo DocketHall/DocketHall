@@ -16,44 +16,44 @@
 """Staff agenda management and supporting document object storage."""
 """Pydantic request and response models for the agendas module."""
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_SECTIONS
 
 
 class AgendaIn(BaseModel):
-    title: str
-    body: str
+    title: str = Field(..., max_length=500)
+    body: str = Field(..., max_length=200000)
     meeting_date: date
-    meeting_time: str | None = None
+    meeting_time: str | None = Field(default=None, max_length=64)
     template_id: int | None = None
-    media_url: str | None = None
+    media_url: str | None = Field(default=None, max_length=2000)
     media_type: Literal["", "video", "audio"] | None = None
 
 
 class AgendaPatch(BaseModel):
-    title: str | None = None
-    body: str | None = None
+    title: str | None = Field(default=None, max_length=500)
+    body: str | None = Field(default=None, max_length=200000)
     meeting_date: date | None = None
-    meeting_time: str | None = None
-    status: str | None = None
-    minutes_attendance: str | None = None
-    minutes_notes: str | None = None
-    media_url: str | None = None
+    meeting_time: str | None = Field(default=None, max_length=64)
+    status: str | None = Field(default=None, max_length=120)
+    minutes_attendance: str | None = Field(default=None, max_length=20000)
+    minutes_notes: str | None = Field(default=None, max_length=200000)
+    media_url: str | None = Field(default=None, max_length=2000)
     media_type: Literal["", "video", "audio"] | None = None
     minutes_status: Literal["draft", "approved"] | None = None
-    scheduled_publish_at: str | None = None
+    scheduled_publish_at: str | None = Field(default=None, max_length=64)
 
 
 class ItemIn(BaseModel):
-    title: str
-    description: str = ""
-    section: str = ""
-    presenter: str = ""
-    recommended_motion: str = ""
-    fiscal_impact: str = ""
+    title: str = Field(..., max_length=500)
+    description: str = Field(default="", max_length=20000)
+    section: str = Field(default="", max_length=120)
+    presenter: str = Field(default="", max_length=500)
+    recommended_motion: str = Field(default="", max_length=20000)
+    fiscal_impact: str = Field(default="", max_length=500)
     revision_status: Literal["", "revised", "addendum"] = ""
 
 
@@ -81,22 +81,22 @@ class BacklogItemIn(ItemIn):
 
 
 class BacklogItemPatch(BaseModel):
-    title: str | None = None
-    description: str | None = None
-    section: str | None = None
-    presenter: str | None = None
-    recommended_motion: str | None = None
-    fiscal_impact: str | None = None
+    title: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=20000)
+    section: str | None = Field(default=None, max_length=120)
+    presenter: str | None = Field(default=None, max_length=500)
+    recommended_motion: str | None = Field(default=None, max_length=20000)
+    fiscal_impact: str | None = Field(default=None, max_length=500)
     revision_status: Literal["", "revised", "addendum"] | None = None
-    target_body: str | None = None
+    target_body: str | None = Field(default=None, max_length=200000)
     target_date: date | None = None
     clear_target_date: bool = False
     todo_status: TodoStatus | None = None
-    assigned_to: str | None = None
+    assigned_to: str | None = Field(default=None, max_length=500)
     recurrence: RecurrenceType | None = None
     recurrence_month: int | None = None
     advance_recurring: bool = True
-    folder: str | None = None
+    folder: str | None = Field(default=None, max_length=500)
 
 
 class MoveItemIn(BaseModel):
@@ -105,38 +105,38 @@ class MoveItemIn(BaseModel):
 
 
 class MoveSectionIn(BaseModel):
-    section: str
+    section: str = Field(..., max_length=120)
     target_agenda_id: int
     copy: bool = False
 
 
 class MoveToBacklogIn(BaseModel):
-    target_body: str | None = None
+    target_body: str | None = Field(default=None, max_length=200000)
     target_date: date | None = None
 
 
 class ItemPatch(BaseModel):
-    title: str | None = None
-    description: str | None = None
-    section: str | None = None
-    presenter: str | None = None
-    recommended_motion: str | None = None
-    fiscal_impact: str | None = None
+    title: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=20000)
+    section: str | None = Field(default=None, max_length=120)
+    presenter: str | None = Field(default=None, max_length=500)
+    recommended_motion: str | None = Field(default=None, max_length=20000)
+    fiscal_impact: str | None = Field(default=None, max_length=500)
     revision_status: Literal["", "revised", "addendum"] | None = None
-    minutes_action: str | None = None
-    minutes_motion_by: str | None = None
-    minutes_second_by: str | None = None
-    minutes_vote: str | None = None
-    minutes_notes: str | None = None
-    video_timestamp: str | None = None
+    minutes_action: str | None = Field(default=None, max_length=1000)
+    minutes_motion_by: str | None = Field(default=None, max_length=20000)
+    minutes_second_by: str | None = Field(default=None, max_length=1000)
+    minutes_vote: str | None = Field(default=None, max_length=1000)
+    minutes_notes: str | None = Field(default=None, max_length=200000)
+    video_timestamp: str | None = Field(default=None, max_length=64)
     minutes_roll_call: list[dict[str, str]] | None = None
-    ordinance_number: str | None = None
-    direction: str | None = None  # "up" | "down"
+    ordinance_number: str | None = Field(default=None, max_length=500)
+    direction: str | None = Field(default=None, max_length=64)
     position: int | None = None
 
 
 class SaveTemplateIn(BaseModel):
-    name: str
+    name: str = Field(..., max_length=500)
 
 
 class ReorderItemsIn(BaseModel):
@@ -144,96 +144,96 @@ class ReorderItemsIn(BaseModel):
 
 
 class TextDocIn(BaseModel):
-    title: str
-    content: str
+    title: str = Field(..., max_length=500)
+    content: str = Field(..., max_length=200000)
 
 
 class DocTemplateIn(BaseModel):
-    name: str
+    name: str = Field(..., max_length=500)
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
-    description: str = ""
-    body_template: str
+    description: str = Field(default="", max_length=20000)
+    body_template: str = Field(..., max_length=200000)
 
 
 class DocTemplatePatch(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=500)
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] | None = None
-    description: str | None = None
-    body_template: str | None = None
+    description: str | None = Field(default=None, max_length=20000)
+    body_template: str | None = Field(default=None, max_length=200000)
 
 
 class GenerateDocIn(BaseModel):
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
-    doc_number: str = ""
-    title: str
-    body: str
-    effective_date: str = ""
-    signatory_primary: str = "Mayor"
-    signatory_secondary: str = "City Clerk"
+    doc_number: str = Field(default="", max_length=500)
+    title: str = Field(..., max_length=500)
+    body: str = Field(..., max_length=200000)
+    effective_date: str = Field(default="", max_length=64)
+    signatory_primary: str = Field(default="Mayor", max_length=500)
+    signatory_secondary: str = Field(default="City Clerk", max_length=500)
 
 
 class AdoptToCodeIn(BaseModel):
     chapter_id: int
-    section_number: str
-    section_title: str = ""
-    body: str = ""
-    ordinance_number: str = ""
-    effective_date: str = ""
-    change_summary: str = ""
+    section_number: str = Field(..., max_length=500)
+    section_title: str = Field(default="", max_length=500)
+    body: str = Field(default="", max_length=200000)
+    ordinance_number: str = Field(default="", max_length=500)
+    effective_date: str = Field(default="", max_length=64)
+    change_summary: str = Field(default="", max_length=20000)
     is_published: bool = True
 
 
 class DocPatch(BaseModel):
-    title: str | None = None
-    content: str | None = None
+    title: str | None = Field(default=None, max_length=500)
+    content: str | None = Field(default=None, max_length=200000)
     position: int | None = None
     target_item_id: int | None = None
 
 
 class AgendaCategoryIn(BaseModel):
-    name: str
+    name: str = Field(..., max_length=500)
     warn_on_leave: bool = False
 
 
 class GeneralPreferencesIn(BaseModel):
-    city_title: str = ""
+    city_title: str = Field(default="", max_length=500)
     alert_enabled: bool = False
     alert_level: Literal["danger", "warning", "info"] = "danger"
-    alert_title: str = ""
-    alert_message: str = ""
-    alert_link_url: str = ""
-    alert_link_label: str = ""
-    footer_text: str = ""
-    city_website_url: str = ""
-    city_website_label: str = ""
-    directory_url: str = ""
-    directory_label: str = ""
-    theme_primary: str = "#2563eb"
-    theme_secondary: str = "#1d4ed8"
-    theme_tint: str = "#e6f0ff"
-    theme_bg: str = "#f3f5f8"
-    theme_surface: str = "#ffffff"
-    theme_header_bg: str = "#ffffff"
-    home_heading: str = ""
-    home_intro_body: str = ""
+    alert_title: str = Field(default="", max_length=500)
+    alert_message: str = Field(default="", max_length=20000)
+    alert_link_url: str = Field(default="", max_length=2000)
+    alert_link_label: str = Field(default="", max_length=2000)
+    footer_text: str = Field(default="", max_length=20000)
+    city_website_url: str = Field(default="", max_length=2000)
+    city_website_label: str = Field(default="", max_length=500)
+    directory_url: str = Field(default="", max_length=2000)
+    directory_label: str = Field(default="", max_length=500)
+    theme_primary: str = Field(default="#2563eb", max_length=32)
+    theme_secondary: str = Field(default="#1d4ed8", max_length=32)
+    theme_tint: str = Field(default="#e6f0ff", max_length=32)
+    theme_bg: str = Field(default="#f3f5f8", max_length=32)
+    theme_surface: str = Field(default="#ffffff", max_length=32)
+    theme_header_bg: str = Field(default="#ffffff", max_length=32)
+    home_heading: str = Field(default="", max_length=500)
+    home_intro_body: str = Field(default="", max_length=200000)
     home_blog_enabled: bool | None = None
     home_blog_count: int | None = None
     home_blog_style: Literal["cards", "full"] | None = None
     home_blog_position: Literal["above_services", "below_services"] | None = None
-    home_blog_heading: str | None = None
-    home_hidden_cards: list[str] | None = None
+    home_blog_heading: str | None = Field(default=None, max_length=500)
+    home_hidden_cards: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
 
 
 class AgendaPreferencesIn(BaseModel):
     include_item_cover_sheets: bool = True
     include_page_numbers: bool = True
-    city_name: str = ""
-    meeting_location: str = ""
-    meeting_time: str = ""
-    other_notes: str = ""
-    footer_disclosures: str = ""
-    bodies: list[str] = list(DEFAULT_BODIES)
-    sections: list[str] = list(DEFAULT_SECTIONS)
+    city_name: str = Field(default="", max_length=500)
+    meeting_location: str = Field(default="", max_length=500)
+    meeting_time: str = Field(default="", max_length=64)
+    other_notes: str = Field(default="", max_length=20000)
+    footer_disclosures: str = Field(default="", max_length=20000)
+    bodies: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_BODIES)), max_length=200)
+    sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
     categories: list[AgendaCategoryIn] = [AgendaCategoryIn(**c) for c in DEFAULT_CATEGORIES]
     posting_notice_hours: int = 72
 

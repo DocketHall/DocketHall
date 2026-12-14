@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
+from typing import Annotated
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -249,7 +250,7 @@ class WebhookIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=160)
     target_url: str = Field(..., min_length=8, max_length=500)
     secret: str = Field("", max_length=200)
-    events: list[str] = Field(default_factory=lambda: ["*"], max_length=20)
+    events: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: ["*"], max_length=20)
     enabled: bool = True
 
 
@@ -257,7 +258,7 @@ class WebhookPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=160)
     target_url: str | None = Field(None, min_length=8, max_length=500)
     secret: str | None = Field(None, max_length=200)
-    events: list[str] | None = Field(default=None, max_length=20)
+    events: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=20)
     enabled: bool | None = None
 
 

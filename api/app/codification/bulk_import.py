@@ -434,7 +434,7 @@ async def extract_section_pdf_text(
 
 
 class SectionBodyIn(BaseModel):
-    body: str | None = None
+    body: str | None = Field(default=None, max_length=200000)
 
 
 @router.post("/sections/{section_id}/reformat")

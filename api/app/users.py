@@ -16,7 +16,7 @@
 """Admin user management endpoints."""
 import re
 import secrets
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import UniqueViolation
@@ -102,7 +102,7 @@ class CreateUserIn(BaseModel):
     role: UserRole
     email: str = Field("", max_length=254)
     title: str = Field("", max_length=120)
-    permissions: list[str] = Field(default_factory=list, max_length=100)
+    permissions: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=100)
 
 
 class UpdateUserIn(BaseModel):
@@ -110,7 +110,7 @@ class UpdateUserIn(BaseModel):
     role: UserRole | None = None
     email: str | None = Field(None, max_length=254)
     title: str | None = Field(None, max_length=120)
-    permissions: list[str] | None = Field(None, max_length=100)
+    permissions: list[Annotated[str, Field(max_length=500)]] | None = Field(None, max_length=100)
 
 
 @router.get("")

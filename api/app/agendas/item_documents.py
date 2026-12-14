@@ -24,7 +24,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from ..audit import record_audit
@@ -361,14 +361,14 @@ def adopt_ordinance_to_code(
 
 
 class ArchiveToRecordsIn(BaseModel):
-    doc_number: str = ""
-    category: str = "Resolution"
-    title: str = ""
-    counterparty: str = ""
-    effective_date: str = ""
-    expiration_date: str = ""
+    doc_number: str = Field(default="", max_length=500)
+    category: str = Field(default="Resolution", max_length=120)
+    title: str = Field(default="", max_length=500)
+    counterparty: str = Field(default="", max_length=500)
+    effective_date: str = Field(default="", max_length=64)
+    expiration_date: str = Field(default="", max_length=64)
     is_public: bool = True
-    notes: str = ""
+    notes: str = Field(default="", max_length=20000)
 
 
 @router.post("/{agenda_id}/items/{item_id}/archive-to-records", status_code=201)

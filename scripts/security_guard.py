@@ -22,15 +22,17 @@ Detects recurring vulnerability classes audited across security hardening rounds
      or missing X-Content-Type-Options: nosniff.
   3. Weak URL validators using startswith("http") without urlparse/validate_public_url.
   4. Naive email-list splitting with `"@" in` instead of a strict email validator.
-  5. Unbounded `str` fields in Pydantic BaseModel subclasses in audited modules.
+  5. Unbounded `str` fields in Pydantic BaseModel subclasses across all backend modules.
   6. Raw `urllib.request.urlopen` calls outside explicitly allowlisted modules.
   7. Dangerous dynamic execution primitives (`eval`, `exec`, `pickle.loads`, `shell=True`).
   8. Unbounded `Form(...)` string parameters missing `max_length=...` (positional, kwonly, or Annotated).
   9. Unbounded line-by-line iteration over HTTP/SSE responses (`for ... in resp:`).
  10. Frontend URL checks using raw `/^https?:\/\//i.test(...)` or inline `startsWith('/')` instead of `safeHttpUrl`.
- 11. Unbounded `list[str]` elements in Pydantic BaseModel subclasses in audited modules.
+ 11. Unbounded `list[str]` elements in Pydantic BaseModel subclasses across all backend modules.
  12. Blocking PDF/OCR/subprocess calls directly inside `async def` handlers without `run_in_threadpool`.
  13. Frontend dangerous DOM/eval sinks (`dangerouslySetInnerHTML`, `.innerHTML`, `eval(`, `new Function(`).
+ 14. Frontend unvalidated `window.location.href = ...` redirects without `safeHttpUrl()`.
+ 15. Required rate-limit coverage for `/api/change-password` and `/api/records/public/files/{id}/download`.
 """
 
 from __future__ import annotations
@@ -267,26 +269,25 @@ def check_file(path: Path) -> list[str]:
                         f"{rel}:{node.lineno}: naive email-list splitting using '@' check; use strict email validator"
                     )
 
-    # 5. Unbounded Pydantic BaseModel str fields in audited modules
-    if rel in BOUNDED_MODEL_MODULES:
-        for node in tree.body:
-            if isinstance(node, ast.ClassDef):
-                base_names = {
-                    (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "")
-                    for b in node.bases
-                }
-                if "BaseModel" not in base_names:
-                    continue
-                for stmt in node.body:
-                    if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
-                        if _is_str_annotation(stmt.annotation) and not _has_field_max_length(stmt.value):
-                            findings.append(
-                                f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is an unbounded str field; add Field(..., max_length=...)"
-                            )
-                        elif _is_unbounded_list_str_annotation(stmt.annotation):
-                            findings.append(
-                                f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
-                            )
+    # 5 & 11. Unbounded Pydantic BaseModel str and list[str] fields across all backend modules
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            base_names = {
+                (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "")
+                for b in node.bases
+            }
+            if "BaseModel" not in base_names:
+                continue
+            for stmt in node.body:
+                if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+                    if _is_str_annotation(stmt.annotation) and not _has_field_max_length(stmt.value):
+                        findings.append(
+                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is an unbounded str field; add Field(..., max_length=...)"
+                        )
+                    elif _is_unbounded_list_str_annotation(stmt.annotation):
+                        findings.append(
+                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
+                        )
 
     # 8. Unbounded Form(...) string parameters across all route handlers (positional, kwonly, Annotated)
     for node in ast.walk(tree):
@@ -359,6 +360,8 @@ def check_file(path: Path) -> list[str]:
 _RAW_HTTP_TEST_RE = re.compile(r"/\^https\?:\\/\\//i\.test\(")
 _INLINE_SLASH_URL_RE = re.compile(r"startsWith\(\s*['\"]/['\"]\s*\)\s*&&\s*![^&]*startsWith\(\s*['\"]//['\"]\s*\)")
 _DANGEROUS_DOM_RE = re.compile(r"\bdangerouslySetInnerHTML\b|\.innerHTML\s*=|\beval\s*\(|\bnew\s+Function\s*\(")
+_LOC_HREF_ASSIGN_RE = re.compile(r"\b(?:window\.)?location\.href\s*=\s*([^;\n]+)")
+_SAFE_LOC_RHS_RE = re.compile(r"^(?:['\"`]/|safeHttpUrl\s*\(|safe[A-Za-z0-9_]*Url\b)")
 
 
 def check_frontend_file(path: Path) -> list[str]:
@@ -380,6 +383,32 @@ def check_frontend_file(path: Path) -> list[str]:
             findings.append(
                 f"{rel}:{lineno}: dangerous DOM/eval sink found; avoid raw HTML/eval execution"
             )
+        m_loc = _LOC_HREF_ASSIGN_RE.search(line)
+        if m_loc:
+            rhs = m_loc.group(1).strip()
+            if not _SAFE_LOC_RHS_RE.match(rhs):
+                findings.append(
+                    f"{rel}:{lineno}: unvalidated location.href assignment ({rhs}); validate via safeHttpUrl() first"
+                )
+    return findings
+
+
+def check_rate_limit_configs() -> list[str]:
+    findings: list[str] = []
+    rl_path = API_APP / "rate_limit.py"
+    if rl_path.is_file():
+        rl_src = rl_path.read_text(encoding="utf-8")
+        if '"/api/change-password"' not in rl_src:
+            findings.append("api/app/rate_limit.py: missing rate-limit rule for POST /api/change-password")
+    for cfg_rel in ("web/nginx.conf", "web/nginx.demo.conf"):
+        cfg_path = ROOT / cfg_rel
+        if not cfg_path.is_file():
+            continue
+        cfg_src = cfg_path.read_text(encoding="utf-8")
+        if "change-password" not in cfg_src:
+            findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/change-password")
+        if "records/public/files/[0-9]+/download" not in cfg_src:
+            findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/records/public/files/{{id}}/download")
     return findings
 
 
@@ -391,6 +420,7 @@ def main() -> int:
         for ext in ("*.js", "*.jsx"):
             for path in sorted(WEB_SRC.rglob(ext)):
                 all_findings.extend(check_frontend_file(path))
+    all_findings.extend(check_rate_limit_configs())
 
     if all_findings:
         print("Security guard check FAILED with the following findings:", file=sys.stderr)

@@ -174,9 +174,9 @@ class ProgramIn(BaseModel):
     location: str = Field("", max_length=200)
     age_group: str = Field("", max_length=100)
     schedule_summary: str = Field("", max_length=240)
-    start_date: str
-    end_date: str = ""
-    registration_deadline: str = ""
+    start_date: str = Field(..., max_length=64)
+    end_date: str = Field(default="", max_length=64)
+    registration_deadline: str = Field(default="", max_length=64)
     capacity: int = Field(20, ge=0, le=10000)
     fee_amount: str = Field("$0.00", max_length=40)
     is_public: bool = True
@@ -184,18 +184,18 @@ class ProgramIn(BaseModel):
 
 
 class ProgramPatch(BaseModel):
-    title: str | None = None
-    category: str | None = None
-    description: str | None = None
-    instructor: str | None = None
-    location: str | None = None
-    age_group: str | None = None
-    schedule_summary: str | None = None
-    start_date: str | None = None
-    end_date: str | None = None
-    registration_deadline: str | None = None
+    title: str | None = Field(default=None, max_length=500)
+    category: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=20000)
+    instructor: str | None = Field(default=None, max_length=500)
+    location: str | None = Field(default=None, max_length=500)
+    age_group: str | None = Field(default=None, max_length=500)
+    schedule_summary: str | None = Field(default=None, max_length=20000)
+    start_date: str | None = Field(default=None, max_length=64)
+    end_date: str | None = Field(default=None, max_length=64)
+    registration_deadline: str | None = Field(default=None, max_length=64)
     capacity: int | None = Field(None, ge=0, le=10000)
-    fee_amount: str | None = None
+    fee_amount: str | None = Field(default=None, max_length=500)
     is_public: bool | None = None
     status: Literal["open", "closed", "cancelled"] | None = None
 
@@ -213,7 +213,7 @@ class PublicProgramRegisterIn(BaseModel):
 class RegistrationPatch(BaseModel):
     status: Literal["confirmed", "waitlisted", "cancelled"] | None = None
     payment_status: Literal["unpaid", "paid", "waived"] | None = None
-    staff_notes: str | None = None
+    staff_notes: str | None = Field(default=None, max_length=20000)
 
 
 @router.get("/programs/public", dependencies=[Depends(require_public_card_enabled("calendar"))])

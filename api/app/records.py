@@ -311,6 +311,7 @@ def download_public_file(file_id: int):
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=300",
         },
     )
 
@@ -518,8 +519,8 @@ def download_foia_fulfillment_file(request_number: str):
 
 @router.get("/requests")
 def list_foia_requests(
-    status: str = "",
-    q: str = "",
+    status: str = Query("", max_length=64),
+    q: str = Query("", max_length=120),
     _: dict = Depends(require_permission("records.view", "records.manage")),
 ):
     st = status.strip().lower()
@@ -603,9 +604,9 @@ def delete_foia_request(req_id: int, user: dict = Depends(require_permission("re
 # ------------------------------------------------------------------ staff endpoints
 @router.get("")
 def list_records(
-    q: str = "",
-    category: str = "",
-    status: str = "",
+    q: str = Query("", max_length=120),
+    category: str = Query("", max_length=120),
+    status: str = Query("", max_length=64),
     expiring_only: bool = False,
     _: dict = Depends(require_permission("records.view", "records.manage")),
 ):
