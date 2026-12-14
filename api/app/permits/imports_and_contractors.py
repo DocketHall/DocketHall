@@ -928,7 +928,7 @@ async def upload_contractor_coi(
 async def upload_contractor_document(
     contractor_id: int,
     file: UploadFile = File(...),
-    doc_category: str = Form("Certificate of Insurance"),
+    doc_category: str = Form("Certificate of Insurance", max_length=120),
     supersede_existing: bool = Form(True),
     user: dict = Depends(require_permission("permits.manage")),
 ):

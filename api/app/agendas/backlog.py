@@ -327,7 +327,7 @@ def delete_backlog_item(item_id: int, _: dict = Depends(get_staff_user)):
 async def upload_backlog_document(
     item_id: int,
     file: UploadFile = File(...),
-    title: str = Form(""),
+    title: str = Form("", max_length=300),
     user: dict = Depends(get_staff_user),
 ):
     data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")

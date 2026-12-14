@@ -756,7 +756,7 @@ def delete_record(doc_id: int, _: dict = Depends(require_permission("records.man
 async def upload_record_file(
     doc_id: int,
     file: UploadFile = File(...),
-    title: str = Form(""),
+    title: str = Form("", max_length=300),
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading repository files")

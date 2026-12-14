@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 _MAX_UPSTREAM_JSON_BYTES = 4 * 1024 * 1024
 _MAX_UPSTREAM_ERR_BYTES = 65536
+_MAX_SSE_LINE_BYTES = 256 * 1024
+_MAX_SSE_TOTAL_BYTES = 8 * 1024 * 1024
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEMO_GEMINI_MODEL = "gemini-3.5-flash-lite"
@@ -398,10 +400,32 @@ def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: boo
 
 
 def _iter_sse_json(resp):
-    """Yield parsed JSON objects from an HTTP SSE response stream."""
+    """Yield parsed JSON objects from an HTTP SSE response stream with strict size bounds."""
     data_lines: list[str] = []
-    for raw_line in resp:
-        line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+    total_bytes = 0
+    readline_fn = getattr(resp, "readline", None)
+    resp_iter = None if callable(readline_fn) else iter(resp)
+
+    while True:
+        if callable(readline_fn):
+            raw_line = readline_fn(_MAX_SSE_LINE_BYTES + 1)
+            if not raw_line:
+                break
+        else:
+            try:
+                raw_line = next(resp_iter)
+            except StopIteration:
+                break
+        if len(raw_line) > _MAX_SSE_LINE_BYTES:
+            raise ValueError("AI provider stream line exceeded size limit")
+        total_bytes += len(raw_line)
+        if total_bytes > _MAX_SSE_TOTAL_BYTES:
+            raise ValueError("AI provider stream exceeded total size limit")
+        line = (
+            raw_line.decode("utf-8", errors="replace")
+            if isinstance(raw_line, (bytes, bytearray))
+            else str(raw_line)
+        ).rstrip("\r\n")
         if not line:
             if data_lines:
                 joined = "\n".join(data_lines).strip()

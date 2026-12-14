@@ -286,7 +286,7 @@ def _attach_submission_doc_to_item(
 async def upload_council_submission_document(
     sub_id: int,
     file: UploadFile = File(...),
-    title: str = Form(""),
+    title: str = Form("", max_length=300),
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
