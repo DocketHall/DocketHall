@@ -42,12 +42,16 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         notes = str(args.get("staff_notes") or "").strip()
         cur = conn.execute(
             "SELECT facility_id, facility_name, event_date, rental_mode, start_time, end_time "
-            "FROM facility_reservations WHERE id = %s",
+            "FROM facility_reservations WHERE id = %s FOR UPDATE",
             (rid,),
         ).fetchone()
         if not cur:
             return {"ok": False, "error": f"Reservation #{rid} not found"}, None
         if st == "approved":
+            conn.execute(
+                "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
+                (cur[0],),
+            ).fetchone()
             conflict = _find_reservation_conflict(
                 conn, cur[0], cur[2], cur[3], cur[4], cur[5], exclude_id=rid
             )
