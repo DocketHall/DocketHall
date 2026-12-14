@@ -31,7 +31,7 @@ from .agendas import _bucket, _storage
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .db import pool
-from .registry import require_public_card_enabled
+from .registry import is_module_enabled, require_public_card_enabled
 from .integrations import send_notification_email
 from .storage import validate_document_upload
 from .tenancy import tenant_object_key
@@ -385,6 +385,8 @@ def update_notice(
 
 def run_scheduled_publishing(request: Request | None = None) -> int:
     """Publish draft notices whose explicit scheduled_publish_at timestamp has arrived."""
+    if not is_module_enabled("communications"):
+        return 0
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(

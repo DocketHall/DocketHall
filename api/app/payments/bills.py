@@ -26,11 +26,11 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from ..blog_utils import validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
-from ..registry import is_public_card_enabled, require_public_card_enabled
+from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
 
 
 from .schema import _parse_cents
@@ -726,6 +726,7 @@ def get_billing_automation_settings(_: dict = Depends(_require_billing_staff)):
 
 @router.put("/automation-settings")
 def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("settings.manage"))):
+    require_not_demo_mode("Updating billing automation settings")
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
@@ -757,6 +758,18 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
     from datetime import date, timedelta
     from ..integrations import send_direct_email
 
+    if is_demo_mode():
+        return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
+    enabled_bill_types: set[str] = set()
+    if is_module_enabled("utilities"):
+        enabled_bill_types.add("utility")
+    if is_module_enabled("citations"):
+        enabled_bill_types.add("citation")
+    if is_module_enabled("licensing") or is_module_enabled("permits"):
+        enabled_bill_types.update({"license", "misc"})
+    if not enabled_bill_types:
+        return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
+
     with pool.connection() as conn:
         cfg = conn.execute(
             "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
@@ -771,7 +784,14 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         send_emails = bool(cfg[5])
 
         applied, emailed = _apply_late_fees_impl(
-            conn, flat_cents, pct, grace_days=grace_days, send_emails=send_emails, actor="system", request=request
+            conn,
+            flat_cents,
+            pct,
+            grace_days=grace_days,
+            send_emails=send_emails,
+            actor="system",
+            request=request,
+            allowed_bill_types=enabled_bill_types,
         )
 
         delinq_sent = 0
@@ -781,9 +801,10 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
             overdue = conn.execute(
                 sql.SQL(
                     "SELECT {} FROM municipal_bills "
-                    "WHERE payment_status IN ('unpaid', 'partial') AND due_date <> '' AND due_date < %s"
+                    "WHERE payment_status IN ('unpaid', 'partial') AND due_date <> '' AND due_date < %s "
+                    "AND bill_type = ANY(%s)"
                 ).format(sql.SQL(_BILL_COLS)),
-                (delinq_cutoff,),
+                (delinq_cutoff, sorted(enabled_bill_types)),
             ).fetchall()
             for r in overdue:
                 meta = dict(r[24]) if len(r) > 24 and isinstance(r[24], dict) else {}

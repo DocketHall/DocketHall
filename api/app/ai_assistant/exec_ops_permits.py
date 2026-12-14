@@ -480,7 +480,11 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "toggle_module":
+        from ..audit import record_audit
+        from ..auth import is_demo_mode
         from ..registry import get_all_registered_modules
+        if is_demo_mode():
+            return {"ok": False, "error": "Toggling modules is disabled in demo mode"}, None
         mid = str(args.get("module_id") or "").strip().lower()
         valid_modules = {m.id for m in get_all_registered_modules()}
         if mid not in valid_modules:
@@ -490,6 +494,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             "INSERT INTO core_modules (module_id, enabled, updated_at) VALUES (%s, %s, now()) "
             "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()",
             (mid, en),
+        )
+        record_audit(
+            username,
+            "module.enabled" if en else "module.disabled",
+            "modules",
+            mid,
+            f"{'Enabled' if en else 'Disabled'} module '{mid}' via AI assistant",
+            conn=conn,
         )
         return (
             {"ok": True, "module_id": mid, "enabled": en},
