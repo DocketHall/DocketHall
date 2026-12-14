@@ -21,7 +21,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..audit import record_audit
-from ..auth import require_not_demo_mode
+from ..auth import is_demo_mode, require_not_demo_mode
 from ..db import pool
 from ..integrations import send_notification_email
 from ..registry import is_module_enabled, require_public_card_enabled
@@ -370,7 +370,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
 
 def run_scheduled_publishing(request: Request | None = None) -> int:
     """Auto-finalize agendas whose scheduled_publish_at timestamp has arrived."""
-    if not is_module_enabled("agendas"):
+    if is_demo_mode() or not is_module_enabled("agendas"):
         return 0
     with pool.connection() as conn:
         rows = conn.execute(
