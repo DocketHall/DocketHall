@@ -539,6 +539,8 @@ def remediate_stored_pdf(
     record_audit(
         user["username"],
         "pdf.remediate",
+        body.source_type,
+        str(body.source_id),
         f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%)",
     )
     return {

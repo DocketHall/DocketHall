@@ -100,6 +100,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/blog/rss.xml", 30, 60),
     ("POST", "/api/utilities/accounts/apply", 15, 300),
     ("POST", "/api/utilities/mail-webhook", 60, 60),
+    ("POST", "/api/integrations/webhooks", 20, 60),
 ]
 
 

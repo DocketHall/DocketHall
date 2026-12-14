@@ -164,7 +164,7 @@ def trigger_system_upgrade(user: dict = Depends(require_infra_admin)):
             os.unlink(req_path)
         raise
     try:
-        record_audit(user.get("username", "admin"), "system.upgrade_requested", "Requested in-app DocketHall upgrade")
+        record_audit(user.get("username", "admin"), "system.upgrade_requested", "system", "upgrade", "Requested in-app DocketHall upgrade")
     except Exception:
         pass
     return {"queued": True, "upgrade_status": status_payload}

@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Platform-wide administration and compliance audit log."""
+import re
+
 from fastapi import APIRouter, Depends, Query
 from psycopg import sql
 
@@ -21,6 +23,7 @@ from .auth import require_admin
 from .db import pool
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
+_TARGET_TYPE_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS core_audit_log (
@@ -45,7 +48,7 @@ def bootstrap() -> None:
 def record_audit(
     actor_username: str,
     action: str,
-    target_type: str,
+    target_type: str = "",
     target_id: str | int = "",
     summary: str = "",
     *,
@@ -53,22 +56,39 @@ def record_audit(
 ) -> None:
     """Best-effort audit log insert; never breaks the caller mutation."""
     try:
+        clean_actor = (actor_username or "").strip()
+        clean_action = (action or "").strip()
+        clean_target_type = (target_type or "").strip()
+        clean_target_id = str(target_id).strip() if target_id is not None else ""
+        clean_summary = (summary or "").strip()
+
+        # Normalize legacy 3-argument callers that pass a free-form summary as target_type.
+        if (
+            not clean_summary
+            and not clean_target_id
+            and clean_target_type
+            and not _TARGET_TYPE_RE.match(clean_target_type)
+        ):
+            clean_summary = clean_target_type
+            derived = clean_action.split(".", 1)[0].strip().lower()
+            clean_target_type = derived if _TARGET_TYPE_RE.match(derived) else ""
+
         params = (
-            (actor_username or "").strip(),
-            action.strip(),
-            target_type.strip(),
-            str(target_id) if target_id is not None else "",
-            summary.strip(),
+            clean_actor,
+            clean_action,
+            clean_target_type,
+            clean_target_id,
+            clean_summary,
         )
-        sql = (
+        sql_stmt = (
             "INSERT INTO core_audit_log (actor_username, action, target_type, target_id, summary) "
             "VALUES (%s, %s, %s, %s, %s)"
         )
         if conn is not None:
-            conn.execute(sql, params)
+            conn.execute(sql_stmt, params)
         else:
             with pool.connection() as c:
-                c.execute(sql, params)
+                c.execute(sql_stmt, params)
     except Exception:
         pass
 
@@ -88,9 +108,11 @@ def list_audit_log(
     if q.strip():
         like = f"%{q.strip()}%"
         clauses.append(
-            sql.SQL("(actor_username ILIKE %s OR action ILIKE %s OR target_id ILIKE %s OR summary ILIKE %s)")
+            sql.SQL(
+                "(actor_username ILIKE %s OR action ILIKE %s OR target_type ILIKE %s OR target_id ILIKE %s OR summary ILIKE %s)"
+            )
         )
-        params.extend([like, like, like, like])
+        params.extend([like, like, like, like, like])
     where_sql = sql.SQL(" AND ").join(clauses)
     params.append(limit)
 

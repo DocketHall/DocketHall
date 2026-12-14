@@ -581,7 +581,7 @@ def me(request: Request):
 
 
 @router.post("/change-password")
-def change_password(body: ChangePasswordIn, request: Request):
+def change_password(body: ChangePasswordIn, request: Request, response: Response):
     """Allow any logged-in user to change only their own password."""
     require_not_demo_mode("Changing passwords")
     user = current_user(request)
@@ -608,7 +608,6 @@ def change_password(body: ChangePasswordIn, request: Request):
             status_code=400, detail="New password must differ from current password"
         )
 
-    token = request.cookies.get(SESSION_COOKIE, "")
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT password_hash FROM users WHERE id = %s AND is_active",
@@ -624,11 +623,22 @@ def change_password(body: ChangePasswordIn, request: Request):
             "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
             (hash_password(body.new_password), body.new_password == "admin", user["id"]),
         )
-        # Keep the current session alive; revoke any other active sessions.
+        # Rotate session token: revoke all existing sessions and issue a fresh cookie.
+        conn.execute("DELETE FROM sessions WHERE user_id = %s", (user["id"],))
+        new_token = secrets.token_urlsafe(32)
         conn.execute(
-            "DELETE FROM sessions WHERE user_id = %s AND token_hash <> %s",
-            (user["id"], _token_hash(token)),
+            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
+            (_token_hash(new_token), user["id"], SESSION_TTL),
         )
+        from .audit import record_audit
+
+        record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
+
+    response.set_cookie(
+        SESSION_COOKIE, new_token,
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
+    )
     return {"ok": True}
 
 
