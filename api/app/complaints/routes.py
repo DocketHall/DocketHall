@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..auth import has_permission, require_permission
+from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 
 
@@ -263,6 +263,7 @@ def delete_reinspection(
     reinsp_id: int,
     user: dict = Depends(require_permission("complaints.manage")),
 ):
+    require_not_demo_mode("Deleting reinspections")
     with pool.connection() as conn:
         conn.execute(
             "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s",

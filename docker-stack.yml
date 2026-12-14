@@ -186,6 +186,8 @@ networks:
   civicdesk:
     driver: overlay
     attachable: false
+    driver_opts:
+      encrypted: "true"
 
 volumes:
   records_data:

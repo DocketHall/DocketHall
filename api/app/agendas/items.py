@@ -23,6 +23,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
+from ..auth import require_not_demo_mode
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -265,6 +266,7 @@ def _copy_item_to_agenda(conn, src_item_id: int, target_agenda_id: int, position
 
 @router.delete("/{agenda_id}/items/{item_id}")
 def delete_item(agenda_id: int, item_id: int, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn:
         keys = [
             r[0]

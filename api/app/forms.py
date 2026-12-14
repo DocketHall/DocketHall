@@ -34,7 +34,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .audit import record_audit
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import require_public_card_enabled
@@ -667,6 +667,7 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
 
 @router.delete("/{form_id}")
 def delete_form(form_id: int, user: dict = Depends(require_permission("forms.manage"))):
+    require_not_demo_mode("Deleting forms")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM city_forms WHERE id = %s RETURNING id, title", (form_id,)).fetchone()
         if not row:

@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ..auth import has_permission, require_permission
+from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled
@@ -440,6 +440,7 @@ def delete_workflow_step(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Deleting permit workflow steps")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s RETURNING step_name",
@@ -660,6 +661,7 @@ def delete_inspection(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Deleting permit inspections")
     _require_inspections_enabled()
     with pool.connection() as conn:
         row = conn.execute(

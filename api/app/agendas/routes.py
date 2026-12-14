@@ -21,6 +21,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..audit import record_audit
+from ..auth import require_not_demo_mode
 from ..db import pool
 from ..integrations import send_notification_email
 from ..registry import require_public_card_enabled
@@ -471,6 +472,7 @@ def save_agenda_as_template(
 
 @router.delete("/{agenda_id}")
 def delete_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting agendas")
     with pool.connection() as conn:
         ag = conn.execute(
             "SELECT title, body, meeting_date FROM agendas WHERE id = %s",

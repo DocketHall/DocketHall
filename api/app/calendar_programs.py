@@ -27,7 +27,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import require_permission
+from .auth import require_not_demo_mode, require_permission
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .integrations import send_direct_email, send_notification_email
@@ -475,6 +475,7 @@ def update_program(
 
 @router.delete("/programs/{program_id}")
 def delete_program(program_id: int, user: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Deleting recreation programs")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM recreation_programs WHERE id = %s RETURNING id, title",
@@ -609,6 +610,7 @@ def update_program_registration(
 
 @router.delete("/programs/registrations/{reg_id}")
 def delete_program_registration(reg_id: int, user: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Deleting program registrations")
     promoted_reg_num = ""
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(

@@ -25,7 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from PIL import Image as PILImage
 
-from ..auth import is_demo_mode, is_managed_hosting
+from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode
 from ..blog_utils import strip_image_metadata
 from ..db import pool
 from ..tenancy import tenant_object_key
@@ -350,6 +350,7 @@ def get_preferences_logo():
 
 @router.delete("/preferences/logo")
 def delete_preferences_logo(_: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting city logo")
     with pool.connection() as conn:
         old_row = conn.execute(
             "SELECT city_logo_key FROM agenda_preferences WHERE id = 1"
@@ -579,6 +580,7 @@ def list_templates(_: dict = Depends(get_staff_user)):
 
 @router.delete("/templates/{template_id}")
 def delete_template(template_id: int, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting agenda templates")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM agenda_templates WHERE id = %s RETURNING id", (template_id,)
@@ -670,6 +672,7 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
 
 @router.delete("/doc-templates/{tpl_id}")
 def delete_doc_template(tpl_id: int, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting document templates")
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM document_templates WHERE id = %s AND is_system = FALSE RETURNING id",
