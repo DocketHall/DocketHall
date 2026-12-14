@@ -170,14 +170,20 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
         if body.role is not None:
             raise HTTPException(status_code=400, detail="Cannot change your own role")
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
-            "SELECT id, role, email FROM users WHERE id = %s", (user_id,)
+            "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="User not found")
         if existing[1] == "admin" and body.role is not None:
             raise HTTPException(status_code=400, detail="Cannot change admin role")
+        if existing[1] == "admin" and body.is_active is False:
+            active_admins = conn.execute(
+                "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
+            ).fetchall()
+            if not any(r[0] != user_id for r in active_admins):
+                raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
 
         new_email = _validate_optional_email(body.email) if body.email is not None else None
         email_changed = False
@@ -246,11 +252,14 @@ def delete_user(user_id: int, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Deleting user accounts")
     if user_id == admin["id"]:
         raise HTTPException(status_code=400, detail="Cannot remove your own account")
-    with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM users WHERE id = %s RETURNING id, username", (user_id,)
+    with pool.connection() as conn, conn.transaction():
+        target = conn.execute(
+            "SELECT id, username, role FROM users WHERE id = %s FOR UPDATE", (user_id,)
         ).fetchone()
-        if not row:
+        if not target:
             raise HTTPException(status_code=404, detail="User not found")
-    record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{row[1]}'")
+        if target[2] == "admin":
+            raise HTTPException(status_code=400, detail="Cannot delete an administrator account")
+        conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
+    record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target[1]}'")
     return {"deleted": True, "id": user_id}
