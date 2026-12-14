@@ -38,6 +38,10 @@ Detects recurring vulnerability classes audited across security hardening rounds
  18. Unbounded `str` query parameters on `/public` route handlers missing `Query(..., max_length=...)`.
  19. Production & demo Nginx parity for `heavy_pdf` agenda PDFs and SSE `/api/ai/public/command/stream`.
  20. Raw `.put_object(` calls in transactional upload handlers instead of `staged_object(...)`.
+ 21. Legacy `_EMAIL_RE` regexes in `api/app/` (must use canonical `EmailStr` / `validate_optional_email`).
+ 22. `Depends(require_not_demo_mode)` dependency usage (must call `require_not_demo_mode()` or use middleware).
+ 23. Structural Demo-Mode invariants in `main.py` and `ai_assistant/tool_helpers.py`.
+ 24. Public AI command audit-log suppression (`if not public_mode: record_audit(...)`).
 """
 
 from __future__ import annotations
@@ -484,6 +488,25 @@ def check_file(path: Path) -> list[str]:
                             f"{rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
                         )
 
+    # 21. Legacy _EMAIL_RE regexes
+    if re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", src):
+        findings.append(
+            f"{rel}: legacy _EMAIL_RE found; use canonical EmailStr / validate_optional_email from app.models"
+        )
+
+    # 22. Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _call_name(node) == "Depends" and node.args:
+            arg0 = node.args[0]
+            if isinstance(arg0, ast.Name) and arg0.id == "require_not_demo_mode":
+                findings.append(
+                    f"{rel}:{node.lineno}: Depends(require_not_demo_mode) is forbidden; call require_not_demo_mode() directly or use middleware"
+                )
+            elif isinstance(arg0, ast.Call) and _call_name(arg0) == "require_not_demo_mode":
+                findings.append(
+                    f"{rel}:{node.lineno}: Depends(require_not_demo_mode(...)) is forbidden; call require_not_demo_mode() directly"
+                )
+
     return findings
 
 
@@ -546,6 +569,35 @@ def check_rate_limit_configs() -> list[str]:
     return findings
 
 
+def check_structural_invariants() -> list[str]:
+    findings: list[str] = []
+
+    main_path = API_APP / "main.py"
+    if main_path.is_file():
+        main_src = main_path.read_text(encoding="utf-8")
+        if "def demo_mode_infra_guard_middleware" not in main_src:
+            findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
+        if "def _run_daily_jobs_for_all_tenants" in main_src:
+            idx = main_src.index("def _run_daily_jobs_for_all_tenants")
+            snippet = main_src[idx : idx + 200]
+            if "auth.is_demo_mode()" not in snippet:
+                findings.append("api/app/main.py: _run_daily_jobs_for_all_tenants must short-circuit on auth.is_demo_mode()")
+
+    th_path = API_APP / "ai_assistant" / "tool_helpers.py"
+    if th_path.is_file():
+        th_src = th_path.read_text(encoding="utf-8")
+        if "_DEMO_BLOCKED_TOOLS" not in th_src or "if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:" not in th_src:
+            findings.append("api/app/ai_assistant/tool_helpers.py: _check_tool_access must enforce _DEMO_BLOCKED_TOOLS")
+
+    ai_routes_path = API_APP / "ai_assistant" / "routes.py"
+    if ai_routes_path.is_file():
+        ai_src = ai_routes_path.read_text(encoding="utf-8")
+        if "if not public_mode:" not in ai_src:
+            findings.append("api/app/ai_assistant/routes.py: _run_ai_command must guard record_audit with `if not public_mode:`")
+
+    return findings
+
+
 def main() -> int:
     all_findings: list[str] = []
     for path in sorted(API_APP.rglob("*.py")):
@@ -555,6 +607,7 @@ def main() -> int:
             for path in sorted(WEB_SRC.rglob(ext)):
                 all_findings.extend(check_frontend_file(path))
     all_findings.extend(check_rate_limit_configs())
+    all_findings.extend(check_structural_invariants())
 
     if all_findings:
         print("Security guard check FAILED with the following findings:", file=sys.stderr)
