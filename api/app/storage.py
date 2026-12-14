@@ -506,6 +506,10 @@ ALLOWED_PERMIT_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset
     ".dxf",
 })
 
+ALLOWED_RECORDS_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset({
+    ".zip",
+})
+
 _CANONICAL_EXT_MIME: dict[str, str] = {
     ".pdf": "application/pdf",
     ".png": "image/png",
@@ -522,6 +526,7 @@ _CANONICAL_EXT_MIME: dict[str, str] = {
     ".heic": "image/heic",
     ".dwg": "application/acad",
     ".dxf": "application/dxf",
+    ".zip": "application/zip",
 }
 
 
@@ -556,6 +561,8 @@ def validate_document_upload(
         raise HTTPException(status_code=400, detail="File is not a valid HEIC image")
     if ext in (".docx", ".xlsx") and not raw.startswith(b"PK\x03\x04"):
         raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
+    if ext == ".zip" and not raw.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+        raise HTTPException(status_code=400, detail="File is not a valid ZIP archive")
     if ext in (".doc", ".xls") and not raw.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
         raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
     if ext in (".txt", ".csv"):

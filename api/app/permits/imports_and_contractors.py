@@ -32,7 +32,7 @@ from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_notification_email
-from ..storage import get_object_or_404, safe_inline_media_type
+from ..storage import get_object_or_404, safe_inline_media_type, validate_document_upload
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
@@ -128,6 +128,7 @@ def create_or_update_parcel(body: ParcelIn, _: dict = Depends(require_permission
 
 @router.delete("/parcels/{parcel_pk}")
 def delete_parcel(parcel_pk: int, _: dict = Depends(require_permission("permits.manage"))):
+    require_not_demo_mode("Deleting parcels")
     with pool.connection() as conn:
         row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id", (parcel_pk,)).fetchone()
         if not row:
@@ -834,6 +835,7 @@ def update_contractor(
 
 @router.delete("/contractors/{contractor_id}")
 def delete_contractor(contractor_id: int, user: dict = Depends(require_permission("permits.manage"))):
+    require_not_demo_mode("Deleting contractors")
     with pool.connection() as conn:
         lic_row = conn.execute(
             "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
@@ -875,7 +877,7 @@ async def _store_contractor_coi_doc(
         raise HTTPException(status_code=413, detail=f"File exceeds {MAX_PERMIT_DOC_BYTES // (1024 * 1024)} MB limit")
     orig_name = os.path.basename(file.filename or "coi.pdf")
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name) or "coi.pdf"
-    ctype = file.content_type or "application/octet-stream"
+    ctype = validate_document_upload(orig_name, data)
     obj_key = tenant_object_key(f"contractors/{contractor_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
 
     with pool.connection() as conn:
@@ -1001,6 +1003,7 @@ def delete_contractor_document(
     doc_id: int,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Deleting contractor documents")
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "DELETE FROM contractor_documents WHERE id = %s AND contractor_id = %s RETURNING object_key, filename",
@@ -1058,6 +1061,7 @@ def delete_contractor_coi(
     contractor_id: int,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Deleting contractor certificates of insurance")
     with pool.connection() as conn:
         cur = conn.execute(
             "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
