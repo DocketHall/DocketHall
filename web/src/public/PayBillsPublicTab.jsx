@@ -19,6 +19,7 @@
 import React, { useEffect, useState } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import { formatDate } from '../core/api.js';
+import { safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 
@@ -99,10 +100,11 @@ export default function PayBillsPublicTab({ billType = '' }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.checkout_url) {
+      const safeUrl = safeHttpUrl(d?.checkout_url);
+      if (!r.ok || !safeUrl) {
         throw new Error(d.detail || 'Unable to start online checkout');
       }
-      window.location.href = d.checkout_url;
+      window.location.href = safeUrl;
     } catch (ex) {
       setErr(ex.message || 'Checkout failed');
       setPayingId(null);

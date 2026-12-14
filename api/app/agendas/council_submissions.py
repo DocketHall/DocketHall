@@ -24,7 +24,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..auth import has_permission
 from ..db import pool
@@ -54,24 +54,24 @@ logger = logging.getLogger(__name__)
 
 
 class CouncilSubmissionIn(BaseModel):
-    title: str
-    description: str = ""
-    section: str = ""
-    recommended_motion: str = ""
-    fiscal_impact: str = ""
+    title: str = Field(..., max_length=500)
+    description: str = Field(default="", max_length=20000)
+    section: str = Field(default="", max_length=120)
+    recommended_motion: str = Field(default="", max_length=20000)
+    fiscal_impact: str = Field(default="", max_length=500)
     target_agenda_id: int | None = None
     target_date: date | None = None
-    target_note: str = ""
+    target_note: str = Field(default="", max_length=1000)
 
 
 class AcceptSubmissionIn(BaseModel):
     agenda_id: int | None = None
-    new_agenda_title: str | None = None
+    new_agenda_title: str | None = Field(default=None, max_length=500)
     new_agenda_date: date | None = None
 
 
 class DeclineSubmissionIn(BaseModel):
-    review_note: str = ""
+    review_note: str = Field(default="", max_length=1000)
 
 
 @router.get("/council/targets")

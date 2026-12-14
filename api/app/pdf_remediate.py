@@ -489,7 +489,7 @@ def audit_stored_pdfs(
 
 
 class AuditRemediateIn(BaseModel):
-    source_type: str
+    source_type: str = Field(..., max_length=1000)
     source_id: int
     title: str = Field("", max_length=240)
     language: str = Field("en-US", max_length=24)

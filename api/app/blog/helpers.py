@@ -37,10 +37,10 @@ _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 class CategoryIn(BaseModel):
-    name: str
-    slug: str = ""
-    description: str = ""
-    header_text: str = ""
+    name: str = Field(..., max_length=500)
+    slug: str = Field(default="", max_length=120)
+    description: str = Field(default="", max_length=20000)
+    header_text: str = Field(default="", max_length=20000)
     comment_policy: Literal["disabled", "moderated", "open"] = "moderated"
     allow_subscriptions: bool = True
     rss_policy: Literal["always_ask", "include", "exclude"] = "always_ask"
@@ -50,9 +50,9 @@ class CategoryIn(BaseModel):
 
 
 class CategoryPatch(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    header_text: str | None = None
+    name: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=20000)
+    header_text: str | None = Field(default=None, max_length=20000)
     comment_policy: Literal["disabled", "moderated", "open"] | None = None
     allow_subscriptions: bool | None = None
     rss_policy: Literal["always_ask", "include", "exclude"] | None = None
@@ -63,16 +63,16 @@ class CategoryPatch(BaseModel):
 
 class PostIn(BaseModel):
     category_id: int
-    title: str
-    slug: str = ""
-    lead_in: str = ""
-    body: str = ""
+    title: str = Field(..., max_length=500)
+    slug: str = Field(default="", max_length=120)
+    lead_in: str = Field(default="", max_length=20000)
+    body: str = Field(default="", max_length=200000)
     tags: list[str] | str = []
-    author_name: str = ""
+    author_name: str = Field(default="", max_length=500)
     is_featured: bool = False
     is_published: bool = False
-    publish_at: str | None = None
-    expires_at: str | None = None
+    publish_at: str | None = Field(default=None, max_length=64)
+    expires_at: str | None = Field(default=None, max_length=64)
     include_in_rss: bool = True
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] = "inherit"
     notify_subscribers: bool = False
@@ -80,15 +80,15 @@ class PostIn(BaseModel):
 
 class PostPatch(BaseModel):
     category_id: int | None = None
-    title: str | None = None
-    lead_in: str | None = None
-    body: str | None = None
+    title: str | None = Field(default=None, max_length=500)
+    lead_in: str | None = Field(default=None, max_length=20000)
+    body: str | None = Field(default=None, max_length=200000)
     tags: list[str] | str | None = None
-    author_name: str | None = None
+    author_name: str | None = Field(default=None, max_length=500)
     is_featured: bool | None = None
     is_published: bool | None = None
-    publish_at: str | None = None
-    expires_at: str | None = None
+    publish_at: str | None = Field(default=None, max_length=64)
+    expires_at: str | None = Field(default=None, max_length=64)
     include_in_rss: bool | None = None
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] | None = None
     notify_subscribers: bool = False

@@ -18,6 +18,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatTime12h } from '../core/api.js';
+import { safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 
@@ -410,7 +411,8 @@ export default function CalendarPublicTab({ features = {} }) {
                       });
                       const data = await r.json().catch(() => ({}));
                       if (!r.ok) throw new Error(data.detail || 'Could not start checkout');
-                      if (data.checkout_url) window.location.href = data.checkout_url;
+                      const safeUrl = safeHttpUrl(data?.checkout_url);
+                      if (safeUrl) window.location.href = safeUrl;
                     } catch (err) {
                       setMsg({ text: err.message, isError: true });
                     } finally {

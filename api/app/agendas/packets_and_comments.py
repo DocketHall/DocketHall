@@ -554,7 +554,7 @@ def check_agenda_minutes_pdf_compliance(
 
 class PublicCommentIn(BaseModel):
     agenda_item_id: int | None = None
-    author_name: str = ""
+    author_name: str = Field(default="", max_length=200)
     author_address: str = Field(default="", max_length=300)
     body: str = Field(..., max_length=5000)
 
@@ -798,9 +798,9 @@ def generate_minutes_draft(
 
 class SendMinutesForApprovalIn(BaseModel):
     target_agenda_id: int
-    section: str = "Consent Agenda"
-    title: str = ""
-    recommended_motion: str = ""
+    section: str = Field(default="Consent Agenda", max_length=120)
+    title: str = Field(default="", max_length=300)
+    recommended_motion: str = Field(default="", max_length=2000)
 
 
 @router.post("/{agenda_id}/minutes/send-for-approval", status_code=201)

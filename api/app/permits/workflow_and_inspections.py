@@ -24,7 +24,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..auth import has_permission, require_permission
 from ..db import pool
@@ -64,8 +64,8 @@ class PermitWatchersIn(BaseModel):
 class SendForReviewIn(BaseModel):
     user_id: int | None = None
     user_ids: list[int] = []
-    message: str = ""
-    step_name: str = ""
+    message: str = Field(default="", max_length=20000)
+    step_name: str = Field(default="", max_length=500)
     step_id: int | None = None
 
 

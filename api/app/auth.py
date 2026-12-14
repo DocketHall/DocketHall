@@ -587,6 +587,18 @@ def change_password(body: ChangePasswordIn, request: Request):
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
+
+    client_ip = get_client_ip(request)
+    rl_on = is_rate_limiting_enabled()
+    if rl_on:
+        locked_for = login_tracker.is_locked(user["username"], client_ip)
+        if locked_for > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed password attempts. Try again in {locked_for} seconds.",
+                headers={"Retry-After": str(locked_for)},
+            )
     if len(body.new_password) < 8:
         raise HTTPException(
             status_code=400, detail="New password must be at least 8 characters"
@@ -603,7 +615,11 @@ def change_password(body: ChangePasswordIn, request: Request):
             (user["id"],),
         ).fetchone()
         if not (row and verify_password(body.current_password, row[0])):
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
             raise HTTPException(status_code=400, detail="Current password is incorrect")
+        if rl_on:
+            login_tracker.clear(user["username"], client_ip)
         conn.execute(
             "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
             (hash_password(body.new_password), body.new_password == "admin", user["id"]),

@@ -17,7 +17,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import agendas
 from .auth import require_permission
@@ -31,13 +31,13 @@ def get_branding():
 
 
 class HomeTextIn(BaseModel):
-    home_heading: str | None = None
-    home_intro_body: str | None = None
+    home_heading: str | None = Field(default=None, max_length=500)
+    home_intro_body: str | None = Field(default=None, max_length=200000)
     home_blog_enabled: bool | None = None
     home_blog_count: int | None = None
     home_blog_style: Literal["cards", "full"] | None = None
     home_blog_position: Literal["above_services", "below_services"] | None = None
-    home_blog_heading: str | None = None
+    home_blog_heading: str | None = Field(default=None, max_length=500)
 
 
 @router.put("")

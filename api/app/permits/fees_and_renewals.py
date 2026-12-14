@@ -25,7 +25,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
@@ -519,9 +519,9 @@ def push_permit_to_agenda_backlog(
 
 class RenewalsGenerateIn(BaseModel):
     days_ahead: int = 60
-    default_license_fee: str = "100.00"
-    default_compliance_fee: str = "75.00"
-    default_contractor_fee: str = "100.00"
+    default_license_fee: str = Field(default="100.00", max_length=500)
+    default_compliance_fee: str = Field(default="75.00", max_length=500)
+    default_contractor_fee: str = Field(default="100.00", max_length=500)
     send_emails: bool = True
 
 
