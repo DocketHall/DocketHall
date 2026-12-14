@@ -21,6 +21,8 @@ from typing import Annotated, Any, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from ..blog_utils import validate_optional_email
+
 _MAX_JSONB_BYTES = 64 * 1024
 _MAX_JSONB_DEPTH = 8
 _MAX_JSONB_KEYS = 100
@@ -865,6 +867,11 @@ class ComplianceProgramIn(BaseModel):
     status: str = Field(default="active", max_length=120)
     notes: str = Field(default="", max_length=20000)
 
+    @field_validator("local_agent_email")
+    @classmethod
+    def _validate_agent_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class ComplianceProgramPatch(BaseModel):
     program_type: str | None = Field(default=None, max_length=1000)
@@ -883,6 +890,13 @@ class ComplianceProgramPatch(BaseModel):
     certificate_number: str | None = Field(default=None, max_length=500)
     status: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=20000)
+
+    @field_validator("local_agent_email")
+    @classmethod
+    def _validate_agent_email(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return validate_optional_email(v)
 
 
 class ComplianceRecordInspectionIn(BaseModel):

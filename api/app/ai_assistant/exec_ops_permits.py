@@ -16,7 +16,7 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import logging
 import math
 import re
@@ -24,7 +24,9 @@ import secrets
 
 from psycopg import sql
 
+from ..audit import record_audit
 from ..auth import has_permission
+from ..blog_utils import validate_optional_email
 from ..registry import is_feature_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
@@ -39,13 +41,16 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         req_use = str(args.get("permit_use_name") or "").strip()
         prop_addr = str(args.get("property_address") or "").strip()
         app_name = str(args.get("applicant_name") or username or "Admin Intake").strip()
-        app_email = str(args.get("applicant_email") or "").strip()
+        try:
+            app_email = validate_optional_email(str(args.get("applicant_email") or ""))
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}, None
         app_phone = str(args.get("applicant_phone") or "").strip()
         desc = str(args.get("description") or "").strip()
 
         t_row = conn.execute(
-            "SELECT id, name, kind FROM permit_types WHERE LOWER(name) = LOWER(%s) "
-            "UNION ALL SELECT id, name, kind FROM permit_types WHERE name ILIKE %s LIMIT 1",
+            "SELECT id, name, kind FROM permit_types WHERE is_active = TRUE AND LOWER(name) = LOWER(%s) "
+            "UNION ALL SELECT id, name, kind FROM permit_types WHERE is_active = TRUE AND name ILIKE %s LIMIT 1",
             (req_type, f"%{req_type}%"),
         ).fetchone()
         if not t_row:
@@ -55,12 +60,12 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         u_row = None
         if req_use:
             u_row = conn.execute(
-                "SELECT id, name, fee_amount FROM permit_uses WHERE permit_type_id = %s AND (LOWER(name) = LOWER(%s) OR name ILIKE %s) LIMIT 1",
+                "SELECT id, name, fee_amount FROM permit_uses WHERE permit_type_id = %s AND is_active = TRUE AND (LOWER(name) = LOWER(%s) OR name ILIKE %s) LIMIT 1",
                 (t_id, req_use, f"%{req_use}%"),
             ).fetchone()
         if not u_row:
             u_row = conn.execute(
-                "SELECT id, name, fee_amount FROM permit_uses WHERE permit_type_id = %s ORDER BY sort_order ASC, id ASC LIMIT 1",
+                "SELECT id, name, fee_amount FROM permit_uses WHERE permit_type_id = %s AND is_active = TRUE ORDER BY sort_order ASC, id ASC LIMIT 1",
                 (t_id,),
             ).fetchone()
         u_id = u_row[0] if u_row else None
@@ -86,25 +91,104 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "update_permit_status":
+        from ..permits.helpers import (
+            _check_contractor_compliance,
+            _get_permit_or_404,
+            _maybe_trigger_as_built_pending,
+        )
         from ..permits.schema import PERMIT_STATUSES
         pnum = str(args.get("permit_number") or "").strip()
         status = str(args.get("status") or "").strip().lower()
         if status not in PERMIT_STATUSES:
             return {"ok": False, "error": f"Invalid permit status '{status}'. Must be one of: {', '.join(PERMIT_STATUSES)}"}, None
         notes = str(args.get("notes") or "").strip()
-        row = conn.execute(
-            "UPDATE permits SET status = %s, review_notes = CASE WHEN %s <> '' THEN %s ELSE review_notes END, "
-            "reviewed_by = %s, updated_at = now() WHERE UPPER(permit_number) = UPPER(%s) RETURNING id, permit_number, status",
-            (status, notes, notes, username, pnum),
+        p_lock = conn.execute(
+            "SELECT id FROM permits WHERE UPPER(permit_number) = UPPER(%s) FOR UPDATE",
+            (pnum,),
         ).fetchone()
-        if not row:
+        if not p_lock:
             return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
+        pid = p_lock[0]
+        cur = _get_permit_or_404(conn, pid, include_internal=True)
+        if status == "closed":
+            if cur.get("requires_as_built") and cur.get("as_built_status") != "approved":
+                return {"ok": False, "error": "Waiting on approved As-Built drawing."}, None
+            bal_cents = int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0)
+            if bal_cents > 0:
+                return {
+                    "ok": False,
+                    "error": f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or override in Permits Review.",
+                }, None
+        if status == "issued" and cur.get("unmet_prerequisites"):
+            prereq_list = ", ".join(p["permit_number"] for p in cur["unmet_prerequisites"])
+            return {
+                "ok": False,
+                "error": f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
+            }, None
+        if status == "issued" and (cur.get("contractor_id") is not None or (cur.get("contractor_license") or "").strip()):
+            comp = _check_contractor_compliance(
+                conn,
+                cur.get("contractor_license") or "",
+                contractor_id=cur.get("contractor_id"),
+            )
+            if comp["matched"] and not comp["compliant"]:
+                return {
+                    "ok": False,
+                    "error": "Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
+                }, None
+        issued_clause = sql.SQL(", issued_at = COALESCE(issued_at, now())") if status == "issued" else sql.SQL("")
+        closed_clause = sql.SQL(", closed_at = COALESCE(closed_at, now())") if status == "closed" else sql.SQL("")
+        exp_clause = sql.SQL("")
+        exp_params: tuple = ()
+        if status == "issued" and not cur.get("expires_at") and cur.get("permit_type_id"):
+            rule_row = conn.execute(
+                "SELECT expiration_rule FROM permit_types WHERE id = %s",
+                (cur["permit_type_id"],),
+            ).fetchone()
+            rule = rule_row[0] if rule_row else "none"
+            if rule == "calendar_year":
+                exp_clause = sql.SQL(", expires_at = %s")
+                exp_params = (f"{date.today().year}-12-31",)
+            elif rule == "one_year":
+                exp_clause = sql.SQL(", expires_at = %s")
+                exp_params = ((date.today() + timedelta(days=365)).isoformat(),)
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE permits SET status = %s, review_notes = CASE WHEN %s <> '' THEN %s ELSE review_notes END, "
+                "reviewed_by = %s, updated_at = now(){}{}{} WHERE id = %s RETURNING id, permit_number, status"
+            ).format(issued_clause, closed_clause, exp_clause),
+            (status, notes, notes, username, *exp_params, pid),
+        ).fetchone()
+        if status == "issued":
+            _maybe_trigger_as_built_pending(conn, pid)
+        if status != cur["status"]:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, %s, %s, %s)",
+                (pid, f"Status -> {status}", username, notes),
+            )
+            record_audit(
+                username,
+                "permit.status_changed",
+                "permits",
+                row[1],
+                f"{row[1]}: {cur['status']} -> {status}",
+                conn=conn,
+            )
+        elif notes and notes != (cur.get("review_notes") or ""):
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'Review Updated', %s, %s)",
+                (pid, username, notes),
+            )
         return (
             {"ok": True, "permit_number": row[1], "status": row[2]},
             {"tool": name, "summary": f"Updated {row[1]} status to {row[2]}", "route": "/app/permits-review"},
         )
 
     if name == "schedule_inspection":
+        if not is_feature_enabled("permits", "inspections"):
+            return {"ok": False, "error": "Permit inspections are disabled in Modules -> City Permitting."}, None
         pnum = str(args.get("permit_number") or "").strip()
         itype = str(args.get("inspection_type") or "Site Inspection").strip()
         sdate = str(args.get("scheduled_date") or "").strip()
@@ -409,7 +493,6 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "add_contractor_license":
-        from ..blog_utils import validate_optional_email
         bname = str(args.get("business_name") or "").strip()
         lnum = str(args.get("license_number") or "").strip()
         ltype = str(args.get("license_type") or "General Contractor").strip()
@@ -486,7 +569,6 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         )
 
     if name == "toggle_module":
-        from ..audit import record_audit
         from ..auth import is_demo_mode
         from ..registry import get_all_registered_modules
         if is_demo_mode():

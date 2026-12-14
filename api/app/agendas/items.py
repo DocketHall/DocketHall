@@ -108,7 +108,15 @@ def reorder_items(
 def update_item(
     agenda_id: int, item_id: int, body: ItemPatch, _: dict = Depends(get_staff_user)
 ):
+    only_minutes = (
+        body.title is None and body.description is None and body.section is None
+        and body.presenter is None and body.recommended_motion is None
+        and body.fiscal_impact is None and body.revision_status is None
+        and body.position is None and body.direction is None
+    )
     with pool.connection() as conn:
+        if not only_minutes:
+            _require_agenda_not_finalized(conn, agenda_id)
         cur = conn.execute(
             "SELECT id, position FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -224,12 +232,6 @@ def update_item(
                     (pos, neighbor[0]),
                 )
 
-        only_minutes = (
-            body.title is None and body.description is None and body.section is None
-            and body.presenter is None and body.recommended_motion is None
-            and body.fiscal_impact is None and body.revision_status is None
-            and body.position is None and body.direction is None
-        )
         _touch_agenda(conn, agenda_id, mark_amended=not only_minutes)
         return _load_agenda(conn, agenda_id)
 
