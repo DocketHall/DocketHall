@@ -24,6 +24,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /srv
 
 RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 update \
+ && apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 upgrade -y --no-install-recommends \
  && apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 install -y --no-install-recommends \
     libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
     libgdk-pixbuf-2.0-0 shared-mime-info fonts-liberation \
@@ -31,7 +32,9 @@ RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+ && pip uninstall -y pip setuptools wheel || true \
+ && rm -rf /usr/local/lib/python*/ensurepip /usr/local/lib/python*/site-packages/pip* /usr/local/lib/python*/site-packages/setuptools*
 
 # Non-root user; pre-create the records dir so the named volume inherits ownership.
 RUN useradd --system --uid 10001 app \
