@@ -71,6 +71,9 @@ class TestRound37RoleDemotionResetsExplicitPermissions(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
+            def transaction(self):
+                return self
+
             def execute(self, q, params=()):
                 s = str(q)
                 executed.append((s, params))

@@ -188,7 +188,7 @@ class SecurityAuditRound12RuntimeTests(unittest.TestCase):
         from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
 
         fake_conn = mock.MagicMock()
-        fake_conn.execute.return_value.fetchone.return_value = (42,)
+        fake_conn.execute.return_value.fetchone.return_value = (42, "issued")
         user = {"id": 1, "username": "clerk", "role": "admin"}
 
         for bad_args in (
