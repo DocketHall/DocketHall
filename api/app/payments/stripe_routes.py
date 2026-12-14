@@ -150,6 +150,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
                 "updated_by = EXCLUDED.updated_by, updated_at = now()",
                 (new_enabled, new_sk, new_pk, Jsonb(new_cfg), cur_val_at, new_status, admin["username"]),
             )
+        record_audit(admin["username"], "integrations.stripe_update", "integration", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
         return _load_stripe_row(conn)
 
 
@@ -220,22 +221,24 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
     return row[0], row[1], row[3] or row[0], "#calendar", _parse_cents(row[2])
 
 
-_TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "cancelled", "revoked"})
+_TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "cancelled", "revoked", "closed"})
 _BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
 
 
-def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool:
+def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:
     if item_type == "permit":
         prev = conn.execute(
             "SELECT fee_amount FROM permits "
             "WHERE id = %s AND payment_status = 'unpaid' "
-            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked') "
+            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
             "FOR UPDATE",
             (item_id,),
         ).fetchone()
         if not prev:
             return False
         bal_cents = _compute_permit_balance_cents(conn, item_id, prev[0])
+        if paid_amount_cents is not None and paid_amount_cents < bal_cents:
+            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         has_fee_entries = bool(
             conn.execute(
                 "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' LIMIT 1",
@@ -245,7 +248,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
         row = conn.execute(
             "UPDATE permits SET payment_status = 'paid', updated_at = now() "
             "WHERE id = %s AND payment_status = 'unpaid' "
-            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked') "
+            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
             "RETURNING permit_number",
             (item_id,),
         ).fetchone()
@@ -296,6 +299,8 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
         if not prev:
             return False
         pay_cents = max(0, _parse_cents(prev[0]) - _parse_cents(prev[1]))
+        if paid_amount_cents is not None and paid_amount_cents < pay_cents:
+            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         row = conn.execute(
             "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = amount_due, paid_at = now(), "
             "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
@@ -531,12 +536,12 @@ def verify_checkout_session(body: VerifySessionIn):
         sess_currency = (session.get("currency") or "").strip().lower()
         if sess_currency and expected_currency and sess_currency != expected_currency.strip().lower():
             raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
             raw_total = session.get("amount_total")
             if raw_total is None or int(raw_total) < expected_cents:
                 raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-            changed = _mark_item_paid(conn, item_type, item_id, sid)
+            changed = _mark_item_paid(conn, item_type, item_id, sid, paid_amount_cents=int(raw_total))
         if changed:
             record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via {sid}")
     return {"paid": paid, "item_type": item_type, "item_id": item_id}
@@ -614,12 +619,12 @@ async def stripe_webhook(request: Request):
                     obj_currency = (obj.get("currency") or "").strip().lower()
                     if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
                         raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
-                    with pool.connection() as conn:
+                    with pool.connection() as conn, conn.transaction():
                         _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
                         raw_total = obj.get("amount_total")
                         if raw_total is None or int(raw_total) < expected_cents:
                             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-                        changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"))
+                        changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"), paid_amount_cents=int(raw_total))
                     if changed:
                         record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
     return {"received": True}

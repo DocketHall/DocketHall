@@ -70,13 +70,21 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_directory_entry":
+        from ..blog_utils import validate_optional_email
         eid = args.get("entry_id")
         nmatch = str(args.get("name_match") or "").strip()
         where = sql.SQL("id = %s") if eid is not None else sql.SQL("LOWER(trim(name)) = LOWER(%s)")
         key_val = int(eid) if eid is not None else nmatch
         sets: list[sql.Composable] = []
         params: list = []
-        for k in ("title_role", "department", "email", "phone", "office_hours"):
+        if args.get("email") is not None:
+            try:
+                clean_email = validate_optional_email(str(args["email"]))
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}, None
+            sets.append(sql.SQL("email = %s"))
+            params.append(clean_email)
+        for k in ("title_role", "department", "phone", "office_hours"):
             if args.get(k) is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
                 params.append(str(args[k]).strip())
@@ -258,12 +266,13 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_bill":
+        from datetime import date
         import math
         from ..audit import record_audit
         from ..auth import has_permission
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
-            "SELECT id, bill_type, payment_status FROM municipal_bills WHERE reference_number = %s",
+            "SELECT id, bill_type, payment_status FROM municipal_bills WHERE reference_number = %s FOR UPDATE",
             (ref,),
         ).fetchone()
         if not existing:
@@ -297,8 +306,13 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             sets.append(sql.SQL("notes = %s"))
             params.append(str(args["notes"]).strip())
         if args.get("due_date"):
+            raw_due_date = str(args["due_date"]).strip()
+            try:
+                date.fromisoformat(raw_due_date)
+            except ValueError:
+                return {"ok": False, "error": "Invalid due_date (expected YYYY-MM-DD)"}, None
             sets.append(sql.SQL("due_date = %s"))
-            params.append(str(args["due_date"]).strip())
+            params.append(raw_due_date)
         params.append(existing[0])
         row = conn.execute(
             sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING id, reference_number, bill_type, account_number").format(
@@ -336,7 +350,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": "User role changes are disabled in demo mode"}, None
         uname = str(args["username"]).strip()
         target = conn.execute(
-            "SELECT id, username, role, is_active FROM users WHERE username = %s",
+            "SELECT id, username, role, is_active FROM users WHERE username = %s FOR UPDATE",
             (uname,),
         ).fetchone()
         if not target:
@@ -354,11 +368,10 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             if new_role is not None and new_role != "admin":
                 return {"ok": False, "error": "Cannot change an administrator's role via the AI assistant"}, None
             if new_active is False:
-                other_admins = conn.execute(
-                    "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = TRUE AND id != %s",
-                    (target_id,),
-                ).fetchone()[0]
-                if other_admins == 0:
+                active_admins = conn.execute(
+                    "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
+                ).fetchall()
+                if not any(r[0] != target_id for r in active_admins):
                     return {"ok": False, "error": "Cannot disable the last active administrator"}, None
         sets = []
         params = []
