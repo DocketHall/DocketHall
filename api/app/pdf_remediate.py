@@ -25,6 +25,7 @@ from typing import Any
 
 import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
@@ -371,7 +372,8 @@ async def remediate_uploaded_pdf(
         raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
     try:
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-        remediated_bytes, before, after, actions = remediate_pdf_bytes(
+        remediated_bytes, before, after, actions = await run_in_threadpool(
+            remediate_pdf_bytes,
             data,
             title=title.strip() or base_name,
             language=language,
@@ -402,7 +404,7 @@ async def convert_uploaded_pdf_to_html(
         raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
     try:
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-        return pdf_to_accessible_html(data, title=title.strip() or base_name)
+        return await run_in_threadpool(pdf_to_accessible_html, data, title=title.strip() or base_name)
     finally:
         _PDF_OCR_SEMAPHORE.release()
 

@@ -16,17 +16,17 @@
  */
 
 import React from 'react';
-import { isExternalHttpUrl } from './safeUrl.js';
+import { hasControlChars, isExternalHttpUrl } from './safeUrl.js';
 
 function isSafeLinkUrl(raw) {
   const s = String(raw || '').trim();
-  if (!s || s.startsWith('//') || s.includes('\\') || /%5c/i.test(s)) return false;
+  if (!s || hasControlChars(s) || s.startsWith('//') || s.includes('\\') || /%5c/i.test(s)) return false;
   return /^(https?:\/\/|mailto:|\/|#)/i.test(s);
 }
 
 function isSafeImageUrl(raw) {
   const s = String(raw || '').trim();
-  if (!s || s.startsWith('//') || s.includes('\\') || /%5c/i.test(s)) return false;
+  if (!s || hasControlChars(s) || s.startsWith('//') || s.includes('\\') || /%5c/i.test(s)) return false;
   return /^(https?:\/\/|\/)/i.test(s);
 }
 
