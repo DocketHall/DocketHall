@@ -883,6 +883,7 @@ async def _store_contractor_coi_doc(
     supersede_existing: bool,
     user: dict,
 ) -> dict:
+    require_not_demo_mode("Uploading contractor documents")
     data = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if not data:
         raise HTTPException(status_code=400, detail="Empty file")

@@ -138,6 +138,7 @@ async def upload_complaint_document(
     is_confidential: bool = Form(False),
     upload_token: str = Form("", max_length=256),
 ):
+    require_not_demo_mode("Uploading complaint documents")
     user = current_user(request)
     cat = doc_category.strip().lower()
     if cat not in VALID_DOC_CATEGORIES:

@@ -290,6 +290,7 @@ async def upload_council_submission_document(
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
+    require_not_demo_mode("Uploading council submission documents")
     data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
     safe_name, content_type = _validate_doc(file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
