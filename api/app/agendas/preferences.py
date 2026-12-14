@@ -323,26 +323,30 @@ async def upload_preferences_logo(
             content_type=content_type,
         )
 
-        with pool.connection() as conn:
-            old_row = conn.execute(
-                "SELECT city_logo_key FROM agenda_preferences WHERE id = 1"
-            ).fetchone()
-            old_key = old_row[0] if old_row else ""
-            conn.execute(
-                "UPDATE agenda_preferences SET city_logo_key = %s, updated_at = now() WHERE id = 1",
-                (new_key,),
-            )
-            actor = _.get("username", "") if isinstance(_, dict) else ""
-            if actor:
-                record_audit(
-                    actor,
-                    "branding.logo_upload",
-                    "preferences",
-                    "1",
-                    "Uploaded city logo",
-                    conn=conn,
+        try:
+            with pool.connection() as conn, conn.transaction():
+                old_row = conn.execute(
+                    "SELECT city_logo_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
+                ).fetchone()
+                old_key = old_row[0] if old_row else ""
+                conn.execute(
+                    "UPDATE agenda_preferences SET city_logo_key = %s, updated_at = now() WHERE id = 1",
+                    (new_key,),
                 )
-            prefs = _load_preferences(conn)
+                actor = _.get("username", "") if isinstance(_, dict) else ""
+                if actor:
+                    record_audit(
+                        actor,
+                        "branding.logo_upload",
+                        "preferences",
+                        "1",
+                        "Uploaded city logo",
+                        conn=conn,
+                    )
+                prefs = _load_preferences(conn)
+        except Exception:
+            _remove_storage_objects([new_key])
+            raise
 
         if old_key and old_key != new_key:
             _remove_storage_objects([old_key])
@@ -458,26 +462,30 @@ async def upload_preferences_hero(
             content_type=content_type,
         )
 
-        with pool.connection() as conn:
-            old_row = conn.execute(
-                "SELECT hero_image_key FROM agenda_preferences WHERE id = 1"
-            ).fetchone()
-            old_key = old_row[0] if old_row else ""
-            conn.execute(
-                "UPDATE agenda_preferences SET hero_image_key = %s, updated_at = now() WHERE id = 1",
-                (new_key,),
-            )
-            actor = _.get("username", "") if isinstance(_, dict) else ""
-            if actor:
-                record_audit(
-                    actor,
-                    "branding.hero_upload",
-                    "preferences",
-                    "1",
-                    "Uploaded hero banner",
-                    conn=conn,
+        try:
+            with pool.connection() as conn, conn.transaction():
+                old_row = conn.execute(
+                    "SELECT hero_image_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
+                ).fetchone()
+                old_key = old_row[0] if old_row else ""
+                conn.execute(
+                    "UPDATE agenda_preferences SET hero_image_key = %s, updated_at = now() WHERE id = 1",
+                    (new_key,),
                 )
-            prefs = _load_preferences(conn)
+                actor = _.get("username", "") if isinstance(_, dict) else ""
+                if actor:
+                    record_audit(
+                        actor,
+                        "branding.hero_upload",
+                        "preferences",
+                        "1",
+                        "Uploaded hero banner",
+                        conn=conn,
+                    )
+                prefs = _load_preferences(conn)
+        except Exception:
+            _remove_storage_objects([new_key])
+            raise
 
         if old_key and old_key != new_key:
             _remove_storage_objects([old_key])

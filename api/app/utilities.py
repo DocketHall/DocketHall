@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .blog_utils import validate_optional_email
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import is_public_card_enabled
@@ -41,20 +42,15 @@ from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_sta
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
 
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _MAX_PRINT_MAIL_RESP_BYTES = 1024 * 1024
 _MAX_PRINT_MAIL_ERR_BYTES = 65536
 
 
 def _validate_optional_email(raw: str) -> str:
-    if raw and any(ord(c) < 32 or c == "\x7f" for c in raw):
-        raise HTTPException(status_code=400, detail="Please enter a valid email address")
-    val = (raw or "").strip()
-    if not val:
-        return ""
-    if len(val) > 254 or not _EMAIL_RE.match(val):
-        raise HTTPException(status_code=400, detail="Please enter a valid email address")
-    return val
+    try:
+        return validate_optional_email(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address") from exc
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS utility_billing_settings (

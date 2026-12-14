@@ -478,32 +478,33 @@ async def upload_foia_fulfillment_file(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Records request not found")
-        old_key = cur[0]
     orig_name = (file.filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
     ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
     obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
-    with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
-                "status = CASE WHEN status IN ('submitted','in_review') THEN 'ready' ELSE status END, updated_at = now() "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_FOIA_COLS)),
-            (obj_key, orig_name, req_id),
-        ).fetchone()
-        if not row:
-            try:
-                _storage().remove_object(_bucket(), obj_key)
-            except Exception:
-                logger.warning("Records notification or storage cleanup failed", exc_info=True)
-            raise HTTPException(status_code=404, detail="Records request not found")
+    try:
+        with pool.connection() as conn, conn.transaction():
+            locked = conn.execute(
+                "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s FOR UPDATE",
+                (req_id,),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Records request not found")
+            old_key = locked[0]
+            row = conn.execute(
+                sql.SQL(
+                    "UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
+                    "status = CASE WHEN status IN ('submitted','in_review') THEN 'ready' ELSE status END, updated_at = now() "
+                    "WHERE id = %s RETURNING {}"
+                ).format(sql.SQL(_FOIA_COLS)),
+                (obj_key, orig_name, req_id),
+            ).fetchone()
+    except Exception:
+        _remove_storage_objects([obj_key])
+        raise
     if old_key and old_key != obj_key:
-        try:
-            _storage().remove_object(_bucket(), old_key)
-        except Exception:
-            logger.warning("Records notification or storage cleanup failed", exc_info=True)
+        _remove_storage_objects([old_key])
     record_audit(user["username"], "records.foia_upload", f"{row[1]}: {orig_name}")
     return _row_to_foia(row)
 
@@ -766,14 +767,18 @@ def update_record(
 @router.delete("/{doc_id}")
 def delete_record(doc_id: int, _: dict = Depends(require_permission("records.manage"))):
     require_not_demo_mode("Deleting repository records")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        parent = conn.execute(
+            "SELECT id FROM repository_documents WHERE id = %s FOR UPDATE",
+            (doc_id,),
+        ).fetchone()
+        if not parent:
+            raise HTTPException(status_code=404, detail="Repository record not found")
         keys = [
             r[0]
             for r in conn.execute("SELECT object_key FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()
         ]
-        row = conn.execute("DELETE FROM repository_documents WHERE id = %s RETURNING id", (doc_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Repository record not found")
+        conn.execute("DELETE FROM repository_documents WHERE id = %s", (doc_id,))
     _remove_storage_objects(keys)
     return {"deleted": True, "id": doc_id}
 
@@ -803,6 +808,12 @@ async def upload_record_file(
 
     try:
         with pool.connection() as conn, conn.transaction():
+            locked = conn.execute(
+                "SELECT id FROM repository_documents WHERE id = %s FOR SHARE",
+                (doc_id,),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Repository record not found")
             conn.execute(
                 "INSERT INTO repository_files "
                 "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "

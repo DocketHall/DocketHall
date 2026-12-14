@@ -315,7 +315,7 @@ def get_backup_status(_: dict = Depends(require_admin)):
 
 
 @router.put("/settings")
-def update_backup_settings(body: BackupSettingsIn, _: dict = Depends(require_admin)):
+def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require_admin)):
     """Update the backup reminder interval in days (0 disables the reminder)."""
     require_not_demo_mode("Updating backup settings")
     with pool.connection() as conn:
@@ -323,7 +323,15 @@ def update_backup_settings(body: BackupSettingsIn, _: dict = Depends(require_adm
             "UPDATE agenda_preferences SET backup_reminder_days = %s, updated_at = now() WHERE id = 1",
             (body.reminder_days,),
         )
-        return _load_backup_status(conn)
+        status = _load_backup_status(conn)
+    record_audit(
+        admin["username"],
+        "backup.settings_updated",
+        "backup",
+        "settings",
+        f"Updated backup reminder interval to {body.reminder_days} day(s)",
+    )
+    return status
 
 
 def _build_backup_zip(include_users: bool, exported_by: str) -> str:
