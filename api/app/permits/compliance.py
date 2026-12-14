@@ -34,6 +34,7 @@ from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
+from ..registry import is_module_enabled
 from .models import *  # noqa: F401,F403
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
@@ -643,6 +644,8 @@ def send_compliance_program_reminders(
 
 
 def run_daily_compliance_digest(request: Request | None = None) -> dict:
+    if not is_module_enabled("permits"):
+        return {"sent": False, "items": 0}
     from .reports import _build_operational_report
 
     with pool.connection() as conn:

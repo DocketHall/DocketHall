@@ -25,7 +25,7 @@ from psycopg.types.json import Jsonb
 
 from ..agendas import _bucket, _storage
 from ..audit import record_audit
-from ..auth import require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug
@@ -295,6 +295,8 @@ def update_backup_policy(
 
 
 def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:
+    if is_demo_mode():
+        return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn:
         cfg, secret = _load_backup_policy(conn)
     if not force and not cfg.get("enabled"):
@@ -391,6 +393,8 @@ def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", 
 
 
 def run_retention_policies(actor_username: str = "system", force: bool = False) -> dict:
+    if is_demo_mode():
+        return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn:
         cfg, secret = _load_backup_policy(conn)
         if not force and not cfg.get("retention_enabled"):

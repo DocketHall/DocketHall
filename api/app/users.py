@@ -192,11 +192,12 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             if new_email.lower() != (existing[2] or "").strip().lower():
                 email_changed = True
 
-        perms_param = (
-            Jsonb(_validate_permissions(body.permissions))
-            if body.permissions is not None
-            else None
-        )
+        if body.permissions is not None:
+            perms_param = Jsonb(_validate_permissions(body.permissions))
+        elif body.role is not None and body.role != existing[1]:
+            perms_param = Jsonb([])
+        else:
+            perms_param = None
         row = conn.execute(
             "UPDATE users SET "
             "is_active = COALESCE(%s, is_active), "

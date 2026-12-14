@@ -32,7 +32,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email
 from ..registry import is_module_enabled
@@ -652,6 +652,15 @@ def run_recurring_renewals(
     actor_username: str = "system",
     request: Request | None = None,
 ) -> dict:
+    if not is_module_enabled("permits") or is_demo_mode():
+        return {
+            "days_ahead": days_ahead,
+            "total_upcoming": 0,
+            "created_bills": 0,
+            "skipped_existing": 0,
+            "emailed": 0,
+            "items": [],
+        }
     with pool.connection() as conn:
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
@@ -744,6 +753,7 @@ def generate_recurring_renewals(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Generating recurring renewals")
     res = run_recurring_renewals(
         days_ahead=body.days_ahead,
         default_license_fee=body.default_license_fee,
