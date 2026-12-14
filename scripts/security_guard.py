@@ -42,6 +42,9 @@ Detects recurring vulnerability classes audited across security hardening rounds
  22. `Depends(require_not_demo_mode)` dependency usage (must call `require_not_demo_mode()` or use middleware).
  23. Structural Demo-Mode invariants in `main.py` and `ai_assistant/tool_helpers.py`.
  24. Public AI command audit-log suppression (`if not public_mode: record_audit(...)`).
+ 25. Scheduled/background job `is_demo_mode` & `is_module_enabled` invariants.
+ 26. Admin/infra mutating endpoints must emit `record_audit(...)`.
+ 27. Row-locking (`FOR UPDATE` / `SKIP LOCKED`) invariants on critical payment & user mutations.
 """
 
 from __future__ import annotations
@@ -507,6 +510,34 @@ def check_file(path: Path) -> list[str]:
                     f"{rel}:{node.lineno}: Depends(require_not_demo_mode(...)) is forbidden; call require_not_demo_mode() directly"
                 )
 
+    # 26. Admin/infra mutating endpoints must emit record_audit(...)
+    _AUDIT_REQUIRED_FILES = {
+        "users.py",
+        "integrations.py",
+        "webhooks.py",
+        "updates.py",
+        "registry.py",
+        "backup/archive.py",
+        "backup/offsite_and_demo.py",
+        "backup/storage_admin.py",
+    }
+    _AUDIT_ALLOWLIST = {
+        ("integrations.py", "validate_google_cloud_key"),
+        ("integrations.py", "test_email_config"),
+    }
+    if rel in _AUDIT_REQUIRED_FILES:
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                decs = [ast.unparse(d) for d in node.decorator_list]
+                if any(m in d for d in decs for m in (".post(", ".put(", ".patch(", ".delete(")):
+                    if (rel, node.name) in _AUDIT_ALLOWLIST:
+                        continue
+                    fsrc = ast.get_source_segment(src, node) or ""
+                    if "record_audit(" not in fsrc:
+                        findings.append(
+                            f"{rel}:{node.lineno}: mutating admin route {node.name}() must call record_audit()"
+                        )
+
     return findings
 
 
@@ -594,6 +625,60 @@ def check_structural_invariants() -> list[str]:
         ai_src = ai_routes_path.read_text(encoding="utf-8")
         if "if not public_mode:" not in ai_src:
             findings.append("api/app/ai_assistant/routes.py: _run_ai_command must guard record_audit with `if not public_mode:`")
+
+    # 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
+    _JOB_CHECKS = (
+        ("payments/bills.py", "run_daily_late_fees_and_delinquency", True, True),
+        ("permits/compliance.py", "run_daily_compliance_digest", True, True),
+        ("permits/fees_and_renewals.py", "run_recurring_renewals", True, True),
+        ("notices.py", "run_scheduled_publishing", True, True),
+        ("agendas/routes.py", "run_scheduled_publishing", True, True),
+        ("sla.py", "run_sla_escalation_digest", True, True),
+        ("backup/offsite_and_demo.py", "run_scheduled_offsite_backup", True, False),
+        ("backup/offsite_and_demo.py", "run_retention_policies", True, False),
+    )
+    for rel_path, fn_name, req_demo, req_mod in _JOB_CHECKS:
+        fpath = API_APP / rel_path
+        if not fpath.is_file():
+            continue
+        fsrc = fpath.read_text(encoding="utf-8")
+        ftree = ast.parse(fsrc)
+        fn_node = next(
+            (n for n in ast.walk(ftree) if isinstance(n, ast.FunctionDef) and n.name == fn_name),
+            None,
+        )
+        if fn_node is None:
+            findings.append(f"api/app/{rel_path}: missing scheduled job {fn_name}()")
+            continue
+        fn_seg = ast.get_source_segment(fsrc, fn_node) or ""
+        if req_demo and "is_demo_mode()" not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must check is_demo_mode()")
+        if req_mod and "is_module_enabled(" not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must check is_module_enabled()")
+
+    # 27. Row-locking invariants on critical payment & user mutations
+    _ROW_LOCK_CHECKS = (
+        ("payments/stripe_routes.py", "_settle_checkout_session"),
+        ("payments/bills.py", "_apply_late_fees_impl"),
+        ("payments/bills.py", "delete_bill"),
+        ("users.py", "update_user"),
+        ("users.py", "delete_user"),
+    )
+    for rel_path, fn_name in _ROW_LOCK_CHECKS:
+        fpath = API_APP / rel_path
+        if not fpath.is_file():
+            continue
+        fsrc = fpath.read_text(encoding="utf-8")
+        ftree = ast.parse(fsrc)
+        fn_node = next(
+            (n for n in ast.walk(ftree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == fn_name),
+            None,
+        )
+        if fn_node is None:
+            continue
+        fn_seg = ast.get_source_segment(fsrc, fn_node) or ""
+        if "FOR UPDATE" not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must use row-level FOR UPDATE locking")
 
     return findings
 
