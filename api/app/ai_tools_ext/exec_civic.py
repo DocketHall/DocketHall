@@ -236,6 +236,8 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         sub = conn.execute("SELECT id, title, description, section, recommended_motion, fiscal_impact, status FROM council_submissions WHERE id = %s", (sid,)).fetchone()
         if not sub:
             return {"ok": False, "error": f"Submission #{sid} not found"}, None
+        if sub[6] != "pending":
+            return {"ok": False, "error": f"Submission #{sid} has already been {sub[6]}"}, None
         if dec == "decline":
             conn.execute(
                 "UPDATE council_submissions SET status = 'declined', reviewed_by = %s, reviewed_username = %s, review_note = %s, reviewed_at = now() WHERE id = %s",

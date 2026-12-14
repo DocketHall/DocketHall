@@ -58,9 +58,9 @@ logger = logging.getLogger(__name__)
 
 
 def _fetch_storage_bytes(object_key: str) -> bytes:
-    from ..storage import read_object_limited
+    from ..storage import get_object_or_404, read_object_limited
 
-    obj = _storage().get_object(_bucket(), object_key)
+    obj = get_object_or_404(_bucket(), object_key, detail="Agenda file not found")
     try:
         return read_object_limited(obj, 100 * 1024 * 1024, detail="Agenda file exceeds size limit")
     finally:

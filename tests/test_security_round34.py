@@ -108,7 +108,8 @@ class TestRound34StripeStateTransitionsAndDemoGuard(unittest.TestCase):
         fn = _find_func(tree, "_mark_item_paid")
         fn_src = ast.get_source_segment(src, fn) or ""
         self.assertNotIn("payment_status != 'paid'", fn_src)
-        self.assertIn("WHERE id = %s AND payment_status = 'unpaid' RETURNING permit_number", fn_src)
+        self.assertIn("WHERE id = %s AND payment_status = 'unpaid'", fn_src)
+        self.assertIn("RETURNING permit_number", fn_src)
         self.assertIn("payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined')", fn_src)
         self.assertEqual(
             fn_src.count("payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined')"),

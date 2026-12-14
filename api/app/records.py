@@ -37,6 +37,7 @@ from .db import pool
 from .registry import require_public_card_enabled
 from .storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
+    get_object_or_404,
     read_object_limited,
     safe_inline_media_type,
     validate_document_upload,
@@ -302,7 +303,7 @@ def download_public_file(file_id: int):
             {"is_public": bool(row[3]), "auto_unpublish_on_expire": bool(row[4]), "expiration_date": row[5] or ""},
         ):
             raise HTTPException(status_code=404, detail="File not found")
-    obj = _storage().get_object(_bucket(), row[2])
+    obj = get_object_or_404(_bucket(), row[2], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
@@ -505,7 +506,7 @@ def download_foia_fulfillment_file(request_number: str):
         ).fetchone()
     if not row or not row[0] or row[2] not in ("ready", "fulfilled"):
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
-    obj = _storage().get_object(_bucket(), row[0])
+    obj = get_object_or_404(_bucket(), row[0], detail="Fulfillment file not available")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="Fulfillment file exceeds size limit")
     finally:
@@ -806,7 +807,7 @@ def download_record_file(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-    obj = _storage().get_object(_bucket(), row[2])
+    obj = get_object_or_404(_bucket(), row[2], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
@@ -837,7 +838,7 @@ def check_record_file_compliance(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-    obj = _storage().get_object(_bucket(), row[2])
+    obj = get_object_or_404(_bucket(), row[2], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:

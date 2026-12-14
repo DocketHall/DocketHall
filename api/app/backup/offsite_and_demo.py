@@ -471,7 +471,7 @@ def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
 
 
 @router.post("/run-retention")
-def trigger_retention_policies(user: dict = Depends(require_permission("settings.manage"))):
+def trigger_retention_policies(user: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Running retention pruning")
     res = run_retention_policies(actor_username=user["username"], force=True)
     record_audit(
