@@ -98,11 +98,12 @@ jobs:
           tags: civicdesk-web:ci
           cache-from: type=gha,scope=ci-web
           cache-to: type=gha,mode=max,scope=ci-web
-      - name: Scan container images for HIGH/CRITICAL CVEs (advisory)
-        continue-on-error: true
+      - name: Scan API container image for HIGH/CRITICAL CVEs
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-api:ci
+      - name: Scan Web container image for HIGH/CRITICAL CVEs
+        run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-web:ci
       - name: Boot isolated Docker stack
