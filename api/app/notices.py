@@ -442,6 +442,7 @@ async def upload_notice_attachment(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("notices.manage")),
 ):
+    require_not_demo_mode("Uploading notice attachments")
     raw = await file.read(_MAX_NOTICE_BYTES + 1)
     if not raw or len(raw) > _MAX_NOTICE_BYTES:
         raise HTTPException(status_code=400, detail="File must be non-empty and under 25 MB")

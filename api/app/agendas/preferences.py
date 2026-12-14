@@ -105,6 +105,7 @@ def _validate_optional_http_url(url: str, field_label: str) -> str:
 
 @router.put("/preferences/general")
 def update_general_preferences(body: GeneralPreferencesIn, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Updating site branding and general preferences")
     alert_url = _validate_optional_http_url(body.alert_link_url, "Alert link URL")
     city_url = _validate_optional_http_url(body.city_website_url, "Main city website URL")
     directory_url = _validate_optional_http_url(body.directory_url, "Contact / Directory URL")
@@ -210,6 +211,7 @@ def update_home_text(
     home_blog_heading: str | None = None,
 ) -> dict:
     """Update custom portal welcome text and/or main-page blog feed display preferences."""
+    require_not_demo_mode("Updating portal home text")
     if home_blog_count is not None and not (1 <= int(home_blog_count) <= 20):
         raise HTTPException(status_code=400, detail="Main page blog entry count must be between 1 and 20")
     clean_heading = home_heading.strip() if home_heading is not None else None
@@ -260,6 +262,7 @@ async def upload_preferences_logo(
     file: UploadFile = File(...),
     _: dict = Depends(get_staff_user),
 ):
+    require_not_demo_mode("Uploading city logo")
     raw = await _read_upload_limited(file, MAX_LOGO_BYTES, "5 MB")
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded logo file is empty")
@@ -377,6 +380,7 @@ async def upload_preferences_hero(
     file: UploadFile = File(...),
     _: dict = Depends(get_staff_user),
 ):
+    require_not_demo_mode("Uploading hero banner")
     raw = await _read_upload_limited(file, 10 * 1024 * 1024, "10 MB")
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded hero image file is empty")
@@ -465,6 +469,7 @@ def get_preferences_hero():
 
 
 def delete_preferences_hero(_: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Deleting hero banner")
     with pool.connection() as conn:
         old_row = conn.execute(
             "SELECT hero_image_key FROM agenda_preferences WHERE id = 1"
@@ -481,6 +486,7 @@ def delete_preferences_hero(_: dict = Depends(get_staff_user)):
 
 @router.put("/preferences")
 def update_preferences(body: AgendaPreferencesIn, _: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Updating agenda preferences")
     clean_bodies: list[str] = []
     seen: set[str] = set()
     for b in body.bodies:

@@ -297,6 +297,7 @@ def _upload_standalone_agenda_pdf(
     kind: Literal["packet", "minutes"],
 ) -> dict:
     """Validate, store, and attach a pre-built standalone PDF (packet or minutes) to an agenda."""
+    require_not_demo_mode(f"Uploading agenda {kind} PDF")
     cfg = _STANDALONE_PDF_KINDS[kind]
     raw = file.file.read(100 * 1024 * 1024 + 1)
     if not raw:

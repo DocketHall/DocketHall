@@ -64,6 +64,7 @@ async def upload_document(
     title: str = Form("", max_length=300),
     user: dict = Depends(get_staff_user),
 ):
+    require_not_demo_mode("Uploading agenda documents")
     data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
@@ -121,6 +122,7 @@ def create_text_document(
     body: TextDocIn,
     user: dict = Depends(get_staff_user),
 ):
+    require_not_demo_mode("Creating agenda text documents")
     doc_title = body.title.strip()
     text = body.content.strip()
     if not doc_title:
