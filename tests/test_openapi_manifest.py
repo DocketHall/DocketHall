@@ -32,6 +32,17 @@ except Exception:
     _HAS_APP = False
 
 
+def _iter_api_routes(fastapi_app):
+    """Yield (path, methods, name) for all APIRoutes, supporting FastAPI 0.168+ _IncludedRouter."""
+    for route in fastapi_app.routes:
+        if isinstance(route, APIRoute):
+            yield route.path, route.methods or (), route.name
+        elif hasattr(route, "effective_route_contexts"):
+            for ctx in route.effective_route_contexts():
+                if isinstance(ctx.original_route, APIRoute):
+                    yield ctx.path_format, ctx.original_route.methods or (), ctx.original_route.name
+
+
 @unittest.skipUnless(_HAS_APP, "FastAPI/API dependencies not installed on host")
 class OpenApiManifestTest(unittest.TestCase):
     def test_openapi_schema_builds_cleanly(self):
@@ -42,21 +53,19 @@ class OpenApiManifestTest(unittest.TestCase):
     def test_no_duplicate_method_path_routes(self):
         seen = {}
         duplicates = []
-        for route in app.routes:
-            if not isinstance(route, APIRoute):
-                continue
-            for method in route.methods or ():
+        for path, methods, name in _iter_api_routes(app):
+            for method in methods:
                 if method in ("HEAD", "OPTIONS"):
                     continue
-                key = (method, route.path)
+                key = (method, path)
                 if key in seen:
-                    duplicates.append((key, seen[key], route.name))
+                    duplicates.append((key, seen[key], name))
                 else:
-                    seen[key] = route.name
+                    seen[key] = name
         self.assertEqual(duplicates, [], f"Duplicate routes detected: {duplicates}")
 
     def test_expected_router_prefixes_present(self):
-        paths = {r.path for r in app.routes if isinstance(r, APIRoute)}
+        paths = {path for path, _, _ in _iter_api_routes(app)}
         expected_prefixes = (
             "/api/health",
             "/api/login",

@@ -202,9 +202,12 @@ def _restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
     """Allow only inline data:image/ URIs during WeasyPrint PDF rendering; block file:// and network fetches."""
     clean = str(url or "").strip()
     if clean.lower().startswith("data:image/"):
-        from weasyprint import default_url_fetcher
-        return default_url_fetcher(clean, *args, **kwargs)
+        from weasyprint import URLFetcher
+        return URLFetcher(allowed_protocols=("data",)).fetch(clean, *args, **kwargs)
     raise ValueError(f"Blocked external or file URL in PDF rendering: {clean[:80]}")
+
+
+_restricted_weasyprint_url_fetcher._fail_on_errors = False
 
 
 def _logo_html(logo_bytes: bytes | None) -> str:
