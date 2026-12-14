@@ -55,6 +55,24 @@ from .helpers import (
 
 router = APIRouter()
 
+_TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "closed"})
+
+
+def _lock_mutable_permit(conn, permit_id: int) -> None:
+    row = conn.execute("SELECT status FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Permit not found")
+    if (row[0] or "").strip().lower() in _TERMINAL_PERMIT_STATUSES:
+        raise HTTPException(status_code=409, detail="Cannot modify fee ledger on a closed, denied, withdrawn, or expired permit")
+
+
+def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str, *, action: str) -> None:
+    if (payment_method or "").strip().lower() == "stripe":
+        raise HTTPException(status_code=409, detail=f"Cannot {action} an online Stripe payment ledger entry")
+    if (entry_type or "").strip().lower() == "payment" and (status or "").strip().lower() == "paid":
+        raise HTTPException(status_code=409, detail=f"Cannot {action} a paid payment ledger entry")
+
+
 @router.post("/{permit_id}/fees", status_code=201)
 def add_fee_entry(
     permit_id: int,
@@ -77,8 +95,8 @@ def add_fee_entry(
     cents = int(round(body.amount_dollars * 100))
     if cents <= 0:
         raise HTTPException(status_code=400, detail="Amount must be greater than zero")
-    with pool.connection() as conn:
-        _get_permit_or_404(conn, permit_id)
+    with pool.connection() as conn, conn.transaction():
+        _lock_mutable_permit(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_fee_entries "
             "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
@@ -151,7 +169,15 @@ def update_fee_entry(
     new_cents = int(round(body.amount_dollars * 100)) if body.amount_dollars is not None else None
     if new_cents is not None and new_cents <= 0:
         raise HTTPException(status_code=400, detail="Amount must be greater than zero")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        _lock_mutable_permit(conn, permit_id)
+        existing = conn.execute(
+            "SELECT entry_type, status, payment_method FROM permit_fee_entries WHERE id = %s AND permit_id = %s FOR UPDATE",
+            (entry_id, permit_id),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+        _require_mutable_fee_entry(existing[0], existing[1], existing[2], action="modify")
         row = conn.execute(
             "UPDATE permit_fee_entries SET "
             "description = COALESCE(%s, description), "
@@ -205,13 +231,21 @@ def delete_fee_entry(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting permit fee entries")
-    with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM permit_fee_entries WHERE id = %s AND permit_id = %s RETURNING description, amount_cents",
+    with pool.connection() as conn, conn.transaction():
+        _lock_mutable_permit(conn, permit_id)
+        existing = conn.execute(
+            "SELECT entry_type, status, payment_method, description, amount_cents "
+            "FROM permit_fee_entries WHERE id = %s AND permit_id = %s FOR UPDATE",
             (entry_id, permit_id),
         ).fetchone()
-        if not row:
+        if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+        _require_mutable_fee_entry(existing[0], existing[1], existing[2], action="delete")
+        conn.execute(
+            "DELETE FROM permit_fee_entries WHERE id = %s AND permit_id = %s",
+            (entry_id, permit_id),
+        )
+        row = (existing[3], existing[4])
         _sync_permit_fee_totals(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
@@ -365,8 +399,8 @@ def calculate_permit_fees(
             "basis": basis_label,
         }
 
-    with pool.connection() as conn:
-        _get_permit_or_404(conn, permit_id)
+    with pool.connection() as conn, conn.transaction():
+        _lock_mutable_permit(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by) "
             "VALUES (%s, 'fee', %s, %s, %s)",
@@ -679,12 +713,12 @@ def run_recurring_renewals(
                 skipped_existing += 1
                 continue
             if bills_ok:
-                conn.execute(
+                inserted = conn.execute(
                     "INSERT INTO municipal_bills "
                     "(reference_number, bill_type, account_number, payer_name, payer_email, "
                     " service_address, description, amount_due, due_date, created_by) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT (reference_number) DO NOTHING",
+                    "ON CONFLICT (reference_number) DO NOTHING RETURNING id",
                     (
                         it["bill_reference"],
                         it["bill_type"],
@@ -697,7 +731,10 @@ def run_recurring_renewals(
                         it["expires_at"],
                         actor_username,
                     ),
-                )
+                ).fetchone()
+                if not inserted:
+                    skipped_existing += 1
+                    continue
                 created_bills += 1
                 it["bill_exists"] = True
                 it["payment_status"] = "unpaid"

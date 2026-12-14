@@ -30,9 +30,10 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import is_demo_mode, require_not_demo_mode, require_permission
+from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from .csv_utils import safe_csv_writer
 from .db import pool
+from .registry import is_public_card_enabled
 from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_statement_pdf, _row_to_bill
 
 logger = logging.getLogger(__name__)
@@ -609,11 +610,25 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
 @router.delete("/accounts/{account_id}")
 def delete_utility_account(account_id: int, user: dict = Depends(_require_utilities_staff)):
     require_not_demo_mode("Deleting utility accounts")
-    with pool.connection() as conn:
-        r = conn.execute("DELETE FROM utility_accounts WHERE id = %s RETURNING account_number", (account_id,)).fetchone()
-        if not r:
+    with pool.connection() as conn, conn.transaction():
+        existing = conn.execute(
+            "SELECT account_number, tax_certified_year FROM utility_accounts WHERE id = %s FOR UPDATE",
+            (account_id,),
+        ).fetchone()
+        if not existing:
             raise HTTPException(status_code=404, detail="Account not found")
-    record_audit(user["username"], "utilities.delete_account", "utility_account", str(account_id), f"Deleted utility account {r[0]}")
+        if existing[1] is not None:
+            raise HTTPException(status_code=409, detail="Cannot delete a utility account certified to property taxes")
+        open_bill = conn.execute(
+            "SELECT 1 FROM municipal_bills "
+            "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+            "AND payment_status IN ('unpaid', 'partial') LIMIT 1",
+            (existing[0],),
+        ).fetchone()
+        if open_bill:
+            raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
+        conn.execute("DELETE FROM utility_accounts WHERE id = %s", (account_id,))
+    record_audit(user["username"], "utilities.delete_account", "utility_account", str(account_id), f"Deleted utility account {existing[0]}")
     return {"deleted": True}
 
 
@@ -741,6 +756,8 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             pmt = _d(body.payments)
             adj = _d(body.adjustments)
             total_due_dec = (prev_bal - pmt + adj + cur_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if total_due_dec < Decimal("0"):
+                raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
             penalty_pct = _d(settings.get("late_penalty_pct") or 0)
             after_due_dec = (
                 (total_due_dec * (Decimal("1") + penalty_pct / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -750,6 +767,8 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             amount_due_str = _money(total_due_dec)
             after_due_str = _money(after_due_dec)
         else:
+            if _d(calc["total_due"]) < Decimal("0"):
+                raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
             line_items = calc["line_items"]
             amount_due_str = calc["total_due_display"]
             after_due_str = calc["after_due_date_amount"]
@@ -1393,6 +1412,15 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
             if not to_addr:
                 skipped_count += 1
                 continue
+            claimed = conn.execute(
+                "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'sending', updated_at = now() "
+                "WHERE id = %s AND COALESCE(mail_job_id, '') = '' AND COALESCE(mail_status, '') <> 'sending' "
+                "RETURNING id",
+                (vendor, b["id"]),
+            ).fetchone()
+            if not claimed:
+                skipped_count += 1
+                continue
             try:
                 pdf_bytes = _render_utility_statement_pdf(b)
                 job_id = _send_letter_to_print_mail_api(
@@ -1562,7 +1590,7 @@ def transfer_utility_account(
     """Close an outgoing resident's utility account at a meter/address and open a new account for the incoming resident."""
     with pool.connection() as conn, conn.transaction():
         old_r = conn.execute(
-            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s").format(sql.SQL(_ACCOUNT_COLS)),
+            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
             (account_id,),
         ).fetchone()
         if not old_r:
@@ -1633,6 +1661,8 @@ def apply_for_utility_account(
 ):
     """Submit a new resident utility account / service transfer application (pending clerk approval)."""
     require_not_demo_mode("Applying for utility accounts")
+    if not has_permission(user, "utilities.manage") and not is_public_card_enabled("utilities"):
+        raise HTTPException(status_code=404, detail="Utility account applications are currently disabled")
     acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn:
         r = conn.execute(
@@ -1672,7 +1702,7 @@ def approve_utility_account(
     """Approve a pending utility account application, optionally closing any prior active account at the same meter/address."""
     with pool.connection() as conn, conn.transaction():
         r = conn.execute(
-            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s").format(sql.SQL(_ACCOUNT_COLS)),
+            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
             (account_id,),
         ).fetchone()
         if not r:
@@ -1687,7 +1717,7 @@ def approve_utility_account(
                 "SELECT id, last_read_value, last_read_date, meter_id FROM utility_accounts "
                 "WHERE id <> %s AND status = 'active' "
                 "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
-                "ORDER BY id DESC LIMIT 1",
+                "ORDER BY id DESC LIMIT 1 FOR UPDATE",
                 (account_id, acct["meter_id"], acct["meter_id"], acct["service_address"], acct["service_address"]),
             ).fetchone()
             if prior:
@@ -1740,7 +1770,9 @@ def apply_utility_late_fees(
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
 
 
-def _load_tax_certification_rows(conn, year: int, include_certified: bool = False) -> tuple[dict, list[dict]]:
+def _load_tax_certification_rows(
+    conn, year: int, include_certified: bool = False, *, for_update: bool = False
+) -> tuple[dict, list[dict]]:
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     settings = _row_to_settings(sr)
@@ -1748,11 +1780,12 @@ def _load_tax_certification_rows(conn, year: int, include_certified: bool = Fals
     admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
 
     where_cert = "" if include_certified else "AND tax_certified_year IS NULL"
+    lock_clause = " FOR UPDATE" if for_update else ""
     rows = conn.execute(
         sql.SQL(
             f"SELECT {{}} FROM utility_accounts "
             f"WHERE previous_balance > %s {where_cert} "
-            f"ORDER BY parcel_id ASC, service_address ASC, account_number ASC"
+            f"ORDER BY parcel_id ASC, service_address ASC, account_number ASC{lock_clause}"
         ).format(sql.SQL(_ACCOUNT_COLS)),
         (min_bal,),
     ).fetchall()
@@ -1912,19 +1945,30 @@ def mark_tax_certification_applied(
     require_not_demo_mode("Certifying delinquent utility balances to property taxes")
     from datetime import date
     yr = year or date.today().year
+    certified_count = 0
     with pool.connection() as conn, conn.transaction():
-        _, items = _load_tax_certification_rows(conn, yr)
+        _, items = _load_tax_certification_rows(conn, yr, for_update=True)
         for it in items:
             conn.execute(
+                "SELECT id FROM municipal_bills "
+                "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+                "AND payment_status IN ('unpaid', 'partial') FOR UPDATE",
+                (it["account_number"],),
+            ).fetchall()
+            updated_acct = conn.execute(
                 "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
-                "previous_balance = 0, updated_at = now() WHERE id = %s",
+                "previous_balance = 0, updated_at = now() "
+                "WHERE id = %s AND tax_certified_year IS NULL RETURNING id",
                 (yr, it["account_id"]),
-            )
+            ).fetchone()
+            if not updated_acct:
+                continue
             conn.execute(
                 "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() "
                 "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
                 "AND payment_status IN ('unpaid', 'partial')",
                 (it["account_number"],),
             )
-    record_audit(user["username"], "utilities.certify_tax_roll", "tax_year", str(yr), f"Certified {len(items)} delinquent utility account(s) to {yr} property taxes")
-    return {"year": yr, "certified_count": len(items)}
+            certified_count += 1
+    record_audit(user["username"], "utilities.certify_tax_roll", "tax_year", str(yr), f"Certified {certified_count} delinquent utility account(s) to {yr} property taxes")
+    return {"year": yr, "certified_count": certified_count}

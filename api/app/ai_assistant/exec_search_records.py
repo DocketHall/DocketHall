@@ -24,6 +24,7 @@ import secrets
 from psycopg import sql
 
 from ..auth import has_permission
+from ..blog_utils import validate_optional_email
 from ..registry import is_public_card_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
@@ -330,7 +331,10 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         entry_name = str(args.get("name") or "").strip()
         role = str(args.get("title_role") or "").strip()
         dept = str(args.get("department") or "").strip()
-        email = str(args.get("email") or "").strip()
+        try:
+            email = validate_optional_email(str(args.get("email") or ""))
+        except ValueError:
+            return ({"ok": False, "error": "Please enter a valid email address"}, None)
         phone = str(args.get("phone") or "").strip()
         elected = bool(args.get("is_elected", False))
         row = conn.execute(
@@ -725,7 +729,10 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         req_name = str(args.get("requester_name") or username).strip() or username
         st_time = str(args.get("start_time") or "").strip()
         en_time = str(args.get("end_time") or "").strip()
-        req_email = str(args.get("requester_email") or "").strip()
+        try:
+            req_email = validate_optional_email(str(args.get("requester_email") or ""))
+        except ValueError:
+            return ({"ok": False, "error": "Please enter a valid requester email address"}, None)
         req_phone = str(args.get("requester_phone") or "").strip()
         notes = str(args.get("notes") or "").strip()
         fac = _find_active_facility(conn, fname_req)
@@ -747,6 +754,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 return {"ok": False, "error": "End time must be after start time."}, None
             st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
             en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
+        conn.execute("SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE", (fac[0],))
         conflict = _find_reservation_conflict(
             conn, fac[0], ev_date, rental_mode, st_time, en_time, include_pending=True
         )
