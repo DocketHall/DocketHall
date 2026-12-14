@@ -50,6 +50,7 @@ from .helpers import (
     _load_agenda,
     _load_preferences,
     _log_agenda_event,
+    _require_agenda_not_finalized,
 )
 
 router = APIRouter()
@@ -323,7 +324,7 @@ def _upload_standalone_agenda_pdf(
         if not pre:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if user.get("role") != "admin":
-            if kind == "packet" and _is_finalized_agenda({"status": pre[0], "finalized_at": pre[1]}):
+            if kind == "packet" and _is_council_finalized(conn, agenda_id):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
             if kind == "minutes" and (pre[2] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
@@ -381,7 +382,7 @@ def _clear_standalone_agenda_pdf(
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if user.get("role") != "admin":
-            if kind == "packet" and _is_finalized_agenda({"status": row[1], "finalized_at": row[2]}):
+            if kind == "packet" and _is_council_finalized(conn, agenda_id):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be reverted by an administrator")
             if kind == "minutes" and (row[3] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be reverted by an administrator")
@@ -816,6 +817,7 @@ def send_minutes_for_approval(
     user: dict = Depends(get_staff_user),
 ):
     """Create an agenda item on a subsequent agenda with this meeting's minutes PDF attached for approval."""
+    require_not_demo_mode("Sending minutes for approval")
     if body.target_agenda_id == agenda_id:
         raise HTTPException(status_code=400, detail="Select a different agenda to receive the minutes item.")
 
@@ -826,8 +828,7 @@ def send_minutes_for_approval(
         target = _load_agenda(conn, body.target_agenda_id)
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
-        if _is_finalized_agenda(target):
-            raise HTTPException(status_code=409, detail="Cannot add minutes approval item to a finalized agenda")
+        _require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
         prefs = _load_preferences(conn)
 
     pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)
