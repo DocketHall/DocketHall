@@ -237,15 +237,30 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
         ).fetchone()
         return bool(row)
     elif item_type == "bill":
+        prev = conn.execute(
+            "SELECT amount_due, amount_paid FROM municipal_bills "
+            "WHERE id = %s AND payment_status != 'paid' FOR UPDATE",
+            (item_id,),
+        ).fetchone()
+        if not prev:
+            return False
+        pay_cents = max(0, _parse_cents(prev[0]) - _parse_cents(prev[1]))
         row = conn.execute(
             "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = amount_due, paid_at = now(), "
             "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
             "WHERE id = %s AND payment_status != 'paid' RETURNING reference_number, bill_type, account_number",
             (session_id, item_id),
         ).fetchone()
-        if row and row[1] == "utility" and row[2]:
-            from ..utilities import sync_utility_account_balance
-            sync_utility_account_balance(conn, row[2])
+        if row:
+            if pay_cents > 0:
+                conn.execute(
+                    "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
+                    "VALUES (%s, 'payment', %s, 'stripe', %s, 'stripe')",
+                    (item_id, pay_cents, session_id),
+                )
+            if row[1] == "utility" and row[2]:
+                from ..utilities import sync_utility_account_balance
+                sync_utility_account_balance(conn, row[2])
         return bool(row)
     return False
 
@@ -455,7 +470,7 @@ def verify_checkout_session(body: VerifySessionIn):
                 raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
             changed = _mark_item_paid(conn, item_type, item_id, sid)
         if changed:
-            record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via {sid}")
+            record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via {sid}")
     return {"paid": paid, "item_type": item_type, "item_id": item_id}
 
 
@@ -538,7 +553,7 @@ async def stripe_webhook(request: Request):
                             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
                         changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"))
                     if changed:
-                        record_audit("stripe", f"payment.{item_type}_paid", f"{item_type} #{item_id} via webhook")
+                        record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
     return {"received": True}
 
 

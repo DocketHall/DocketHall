@@ -532,7 +532,7 @@ async def import_bills_csv(
                     request=request,
                 )
                 emailed += 1
-    record_audit(user["username"], "bill.import_csv", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
+    record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
     return {"created": created, "updated": updated, "skipped": skipped, "emailed": emailed}
 
 
@@ -595,7 +595,7 @@ def _apply_late_fees_impl(
             )
             emailed += 1
     if applied > 0:
-        record_audit(actor, "bill.apply_late_fees", f"Applied late fees to {applied} overdue bill(s)")
+        record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)")
     return applied, emailed
 
 
@@ -668,7 +668,7 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
                 body.send_emails,
             ),
         )
-    record_audit(user["username"], "billing.automation_updated", "Updated billing automation settings")
+    record_audit(user["username"], "billing.automation_updated", "billing_automation", "1", "Updated billing automation settings")
     return body.model_dump()
 
 
@@ -811,7 +811,7 @@ def apply_bill_payment(
     if row[2] == "utility" and row[3]:
         from ..utilities import sync_utility_account_balance
         sync_utility_account_balance(conn, row[3])
-    record_audit(actor_username, "bill.payment_recorded", f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
+    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
     return row
 
 
@@ -887,7 +887,7 @@ def record_bill_refund(
         if row[2] == "utility" and row[3]:
             from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, row[3])
-    record_audit(user["username"], "bill.refund_recorded", f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'})")
+    record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'})")
     return _row_to_bill(row, include_private=True)
 
 

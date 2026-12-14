@@ -1632,6 +1632,7 @@ def apply_for_utility_account(
     user: dict = Depends(require_permission("permits.submit", "utilities.manage")),
 ):
     """Submit a new resident utility account / service transfer application (pending clerk approval)."""
+    require_not_demo_mode("Applying for utility accounts")
     acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn:
         r = conn.execute(
