@@ -23,7 +23,7 @@ import os
 import re
 from xml.sax.saxutils import escape as _xml_escape
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from reportlab.lib import colors
@@ -317,10 +317,10 @@ def get_permit_receipt_pdf(
 
 
 class FeeCalculateIn(BaseModel):
-    valuation_dollars: float = 0.0
-    square_feet: float = 0.0
-    rate_per_sqft: float = 0.25
-    plan_review_pct: float = 65.0
+    valuation_dollars: float = Field(default=0.0, ge=0.0, le=1_000_000_000.0, allow_inf_nan=False)
+    square_feet: float = Field(default=0.0, ge=0.0, le=100_000_000.0, allow_inf_nan=False)
+    rate_per_sqft: float = Field(default=0.25, ge=0.0, le=100_000.0, allow_inf_nan=False)
+    plan_review_pct: float = Field(default=65.0, ge=0.0, le=1000.0, allow_inf_nan=False)
     add_to_ledger: bool = False
 
 
@@ -518,7 +518,7 @@ def push_permit_to_agenda_backlog(
 
 
 class RenewalsGenerateIn(BaseModel):
-    days_ahead: int = 60
+    days_ahead: int = Field(default=60, ge=1, le=365)
     default_license_fee: str = Field(default="100.00", max_length=500)
     default_compliance_fee: str = Field(default="75.00", max_length=500)
     default_contractor_fee: str = Field(default="100.00", max_length=500)
@@ -715,7 +715,7 @@ def run_recurring_renewals(
 
 @router.get("/renewals/upcoming")
 def list_upcoming_renewals(
-    days: int = 60,
+    days: int = Query(60, ge=1, le=365),
     _: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:

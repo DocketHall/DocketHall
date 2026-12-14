@@ -338,8 +338,8 @@ class WorkOrderIn(BaseModel):
     reporter_name: str = Field(default="", max_length=200)
     reporter_email: str = Field(default="", max_length=254)
     source_complaint_id: int | None = None
-    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
-    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
     @field_validator("reporter_email")
     @classmethod
@@ -454,8 +454,8 @@ class PublicWorkOrderIn(BaseModel):
     description: str = Field(..., max_length=5000)
     reporter_name: str = Field(default="", max_length=200)
     reporter_email: str = Field(default="", max_length=254)
-    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
-    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
     @field_validator("reporter_email")
     @classmethod

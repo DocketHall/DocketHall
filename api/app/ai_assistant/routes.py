@@ -23,12 +23,12 @@ import queue
 import re
 import sys
 import threading
-from typing import Annotated, Callable, Literal
+from typing import Annotated, Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from psycopg.types.json import Jsonb
 
 from ..ai_tools_ext import (
@@ -57,7 +57,7 @@ class AiConfigIn(BaseModel):
     api_key: str | None = Field(default=None, max_length=300)
     meta_api_key: str | None = Field(default=None, max_length=300)
     model: str = Field(default=DEFAULT_GEMINI_MODEL, max_length=100)
-    daily_spend_limit_usd: float | None = Field(default=None, ge=0, le=10000)
+    daily_spend_limit_usd: float | None = Field(default=None, ge=0, le=10000, allow_inf_nan=False)
     external_search_urls: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=20)
 
 
@@ -614,7 +614,13 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
 
 class AiPendingActionIn(BaseModel):
     tool: str = Field(..., max_length=100)
-    args: dict = Field(default_factory=dict)
+    args: dict[str, Any] = Field(default_factory=dict, max_length=50)
+
+    @field_validator("args")
+    @classmethod
+    def _bound_args(cls, v: Any) -> Any:
+        from ..permits.models import validate_jsonb_payload
+        return validate_jsonb_payload(v, max_bytes=32 * 1024)
 
 
 class AiConfirmIn(BaseModel):
