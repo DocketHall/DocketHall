@@ -14,6 +14,7 @@ import urllib.request
 _ALERT_LOCK = threading.Lock()
 _LAST_ALERT_AT: dict[tuple[str, str], float] = {}
 _ALERT_COOLDOWN_SEC = 60.0
+_MAX_ALERT_KEYS = 1000
 
 
 class JsonLogFormatter(logging.Formatter):
@@ -60,6 +61,14 @@ def send_error_alert(exc_type: str, message: str, path: str = "", request_id: st
         last = _LAST_ALERT_AT.get(key, 0.0)
         if now - last < _ALERT_COOLDOWN_SEC:
             return
+        if key not in _LAST_ALERT_AT and len(_LAST_ALERT_AT) >= _MAX_ALERT_KEYS:
+            expired = [k for k, ts in _LAST_ALERT_AT.items() if now - ts >= _ALERT_COOLDOWN_SEC]
+            for k in expired:
+                del _LAST_ALERT_AT[k]
+            if len(_LAST_ALERT_AT) >= _MAX_ALERT_KEYS:
+                oldest = sorted(_LAST_ALERT_AT.items(), key=lambda kv: kv[1])[: len(_LAST_ALERT_AT) - _MAX_ALERT_KEYS + 1]
+                for k, _ in oldest:
+                    del _LAST_ALERT_AT[k]
         _LAST_ALERT_AT[key] = now
 
     body = json.dumps({

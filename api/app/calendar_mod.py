@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 from .auth import require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
 from .db import pool
-from .registry import require_public_card_enabled
+from .registry import is_public_card_enabled, require_public_card_enabled
 from .integrations import send_direct_email, send_notification_email
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
@@ -278,15 +278,18 @@ def get_public_calendar(month: str = Query("", max_length=16)):
             (start_dt, end_dt),
         ).fetchall()
 
-        # Include finalized agendas automatically on the City Calendar
-        ag_rows = conn.execute(
-            "SELECT id, title, body, meeting_date, meeting_time "
-            "FROM agendas "
-            "WHERE (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%%') "
-            "  AND meeting_date >= %s AND meeting_date < %s "
-            "ORDER BY meeting_date ASC, id ASC",
-            (start_dt, end_dt),
-        ).fetchall()
+        # Include finalized agendas on the City Calendar only when Agendas is publicly enabled
+        if is_public_card_enabled("agendas"):
+            ag_rows = conn.execute(
+                "SELECT id, title, body, meeting_date, meeting_time "
+                "FROM agendas "
+                "WHERE (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%%') "
+                "  AND meeting_date >= %s AND meeting_date < %s "
+                "ORDER BY meeting_date ASC, id ASC",
+                (start_dt, end_dt),
+            ).fetchall()
+        else:
+            ag_rows = []
 
     items: list[dict] = []
     for r in ag_rows:
@@ -420,6 +423,8 @@ def _compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, dai
 
 @router.get("/public/ics", dependencies=[Depends(require_public_card_enabled("calendar"))])
 def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
+    if kind == "meeting" and not is_public_card_enabled("agendas"):
+        raise HTTPException(status_code=404, detail="Meeting not found")
     with pool.connection() as conn:
         if kind == "meeting":
             row = conn.execute(

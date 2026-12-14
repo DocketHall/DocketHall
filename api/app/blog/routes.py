@@ -190,6 +190,7 @@ async def upload_category_image(
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Upload a header image for a blog category."""
+    require_not_demo_mode("Uploading blog category images")
     with pool.connection() as conn:
         existing = conn.execute(
             "SELECT image_key FROM blog_categories WHERE id = %s",
@@ -475,6 +476,7 @@ async def upload_post_image(
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Upload a featured cover image for a blog post."""
+    require_not_demo_mode("Uploading blog post images")
     with pool.connection() as conn:
         existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
         if not existing:
