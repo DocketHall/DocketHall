@@ -732,6 +732,9 @@ def post_permit_message(
     return updated
 
 
+_RENEWABLE_PERMIT_STATUSES = frozenset({"approved", "issued", "closed", "expired"})
+
+
 @router.post("/{permit_id}/renew", status_code=201)
 def renew_permit(
     permit_id: int,
@@ -739,17 +742,34 @@ def renew_permit(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Clone an existing permit or annual license into a fresh renewal application."""
-    with pool.connection() as conn:
+    from .routes import _finalize_permit_submission, _validate_submission_fields
+
+    with pool.connection() as conn, conn.transaction():
         src = _get_permit_or_404(conn, permit_id)
         _check_permit_access(src, user)
-        fee_val = src["fee_amount"]
-        if src.get("permit_use_id"):
-            u_row = conn.execute(
-                "SELECT fee_amount FROM permit_uses WHERE id = %s",
-                (src["permit_use_id"],),
-            ).fetchone()
-            if u_row and u_row[0]:
-                fee_val = u_row[0]
+        if (src.get("status") or "").strip().lower() not in _RENEWABLE_PERMIT_STATUSES:
+            raise HTTPException(
+                status_code=400,
+                detail="Only approved, issued, closed, or expired permits can be renewed",
+            )
+        t_row = conn.execute(
+            "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
+            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
+            "FROM permit_types WHERE id = %s AND is_active = TRUE",
+            (src.get("permit_type_id"),),
+        ).fetchone()
+        if not t_row:
+            raise HTTPException(status_code=400, detail="Selected permit type is no longer active")
+        u_row = conn.execute(
+            "SELECT id, name, fee_amount FROM permit_uses "
+            "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
+            (src.get("permit_use_id"), src.get("permit_type_id")),
+        ).fetchone()
+        if not u_row:
+            raise HTTPException(status_code=400, detail="Selected permit use is no longer active")
+
+        custom_data = _validate_submission_fields(t_row, src)
+        fee_val = u_row[2] or src.get("fee_amount") or ""
 
         year = datetime.now(timezone.utc).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
@@ -759,18 +779,18 @@ def renew_permit(
             " permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
             " applicant_name, applicant_email, applicant_phone, "
             " property_address, building_name, suite_name, parcel_id, owner_name, "
-            " contractor_name, contractor_license, project_description, estimated_value, "
-            " accepted_terms, status, fee_amount, permit_kind, renewed_from_id) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'submitted', %s, %s, %s) "
+            " contractor_id, contractor_name, contractor_license, project_description, estimated_value, "
+            " accepted_terms, status, fee_amount, permit_kind, project_name, custom_data, renewed_from_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'submitted', %s, %s, %s, %s::jsonb, %s) "
             "RETURNING id",
             (
                 temp_num,
                 src["applicant_user_id"] or user["id"],
                 src["applicant_username"] or user["username"],
-                src["permit_type_id"],
-                src["permit_use_id"],
-                src["permit_type_name"],
-                src["permit_use_name"],
+                t_row[0],
+                u_row[0],
+                t_row[1],
+                u_row[1],
                 src["applicant_name"],
                 src["applicant_email"],
                 src["applicant_phone"],
@@ -779,18 +799,31 @@ def renew_permit(
                 src["suite_name"],
                 src["parcel_id"],
                 src["owner_name"],
+                src.get("contractor_id"),
                 src["contractor_name"],
                 src["contractor_license"],
                 src["project_description"],
                 src["estimated_value"],
-                fee_val or "",
-                src.get("permit_kind") or "construction",
+                bool(src.get("accepted_terms")),
+                fee_val,
+                t_row[2] or "construction",
+                src.get("project_name") or "",
+                json.dumps(custom_data),
                 permit_id,
             ),
         ).fetchone()
         new_id = row[0]
         final_num = f"PRM-{year}-{new_id:04d}"
         conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (final_num, new_id))
+        initial_reviewer_emails = _finalize_permit_submission(
+            conn,
+            new_id,
+            t_row,
+            u_row,
+            user,
+            contractor_id=src.get("contractor_id"),
+            contractor_license=src.get("contractor_license") or "",
+        )
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Renewal Submitted', %s, %s)",
@@ -799,16 +832,24 @@ def renew_permit(
         result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
+    for r_email, r_dept in initial_reviewer_emails:
+        _send_review_request_email(
+            r_email,
+            r_dept,
+            result,
+            user["username"],
+            request=request,
+        )
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
-        f"Renewal {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) was submitted by {user['username']}.",
+        f"Renewal {final_num} ({t_row[1]} — {u_row[1]}) was submitted by {user['username']}.",
         link_path=f"/app#permits-review/{new_id}",
         request=request,
     )
     if applicant_email:
         email_body = (
-            f"Your renewal application {final_num} ({src['permit_type_name']} — {src['permit_use_name']}) "
+            f"Your renewal application {final_num} ({t_row[1]} — {u_row[1]}) "
             f"from {src['permit_number']} has been received and is now in 'submitted' status."
         )
         if pay_ctx["payable"]:
