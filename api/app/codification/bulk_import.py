@@ -261,6 +261,7 @@ async def upload_section_pdf(
     enable_ocr: bool = Form(True),
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    require_not_demo_mode("Uploading code section PDFs")
     raw = await file.read(MAX_CODE_PDF_BYTES + 1)
     if len(raw) > MAX_CODE_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
@@ -633,12 +634,20 @@ async def import_code_pdfs(
     target_chap_info = _resolve_target_chapter(target_chapter_id)
 
     pdf_entries: list[tuple[str, str, bytes]] = []
+    total_pdf_bytes = 0
     for up in files:
         orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
         safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
         raw = await up.read(MAX_ZIP_UNCOMPRESSED_BYTES + 1 if orig_label.lower().endswith(".zip") else MAX_CODE_PDF_BYTES + 1)
         if orig_label.lower().endswith(".zip") or raw[:4] == b"PK\x03\x04":
             for inner_name, inner_bytes in _unpack_pdf_zip(raw, orig_label, warnings):
+                if len(pdf_entries) >= MAX_IMPORT_FILES:
+                    warnings.append(f"{inner_name}: skipped (exceeds {MAX_IMPORT_FILES}-file import limit)")
+                    break
+                if total_pdf_bytes + len(inner_bytes) > MAX_ZIP_UNCOMPRESSED_BYTES:
+                    warnings.append(f"{inner_name}: skipped (exceeds cumulative import size limit)")
+                    break
+                total_pdf_bytes += len(inner_bytes)
                 safe_inner = _SAFE_FILENAME_RE.sub("_", inner_name) or "section.pdf"
                 pdf_entries.append((inner_name, safe_inner, inner_bytes))
             continue
@@ -648,6 +657,13 @@ async def import_code_pdfs(
         if not raw.startswith(b"%PDF-"):
             warnings.append(f"{orig_label}: skipped (not a valid PDF)")
             continue
+        if len(pdf_entries) >= MAX_IMPORT_FILES:
+            warnings.append(f"{orig_label}: skipped (exceeds {MAX_IMPORT_FILES}-file import limit)")
+            continue
+        if total_pdf_bytes + len(raw) > MAX_ZIP_UNCOMPRESSED_BYTES:
+            warnings.append(f"{orig_label}: skipped (exceeds cumulative import size limit)")
+            continue
+        total_pdf_bytes += len(raw)
         pdf_entries.append((orig_label, safe_fname, raw))
 
     for orig_label, safe_fname, raw in pdf_entries:

@@ -23,7 +23,7 @@ COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         [
             "id", "title", "category", "summary", "body", "department",
             "contact_info", "attachment_url", "attachment_key", "attachment_filename",
-            "publish_at", "expires_at",
+            "publish_at", "scheduled_publish_at", "expires_at",
             "deadline_at", "is_pinned", "is_published", "created_by",
             "created_at", "updated_at",
         ],
