@@ -522,6 +522,7 @@ async def import_bills_csv(
     skipped = 0
     emailed = 0
     processed_rows = 0
+    affected_utility_accounts: set[str] = set()
     with pool.connection() as conn:
         for row in reader:
             processed_rows += 1
@@ -562,11 +563,20 @@ async def import_bills_csv(
                         (ref, inserted[0]),
                     )
                 created += 1
+                if btype == "utility" and acct:
+                    affected_utility_accounts.add(acct)
             else:
-                exists = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
+                exists = conn.execute(
+                    "SELECT id, bill_type, payment_status, account_number "
+                    "FROM municipal_bills WHERE reference_number = %s",
+                    (ref,),
+                ).fetchone()
                 if exists:
                     _require_bill_type_permission(user, exists[1])
-                conn.execute(
+                    if (exists[2] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
+                        skipped += 1
+                        continue
+                upserted = conn.execute(
                     "INSERT INTO municipal_bills "
                     "(reference_number, bill_type, account_number, payer_name, payer_email, "
                     " service_address, description, amount_due, due_date, created_by) "
@@ -576,13 +586,22 @@ async def import_bills_csv(
                     "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
                     "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
                     "amount_due = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due ELSE municipal_bills.amount_due END, "
-                    "due_date = EXCLUDED.due_date, updated_at = now()",
+                    "due_date = EXCLUDED.due_date, updated_at = now() "
+                    "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
+                    "RETURNING id",
                     (ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
-                )
+                ).fetchone()
+                if not upserted:
+                    skipped += 1
+                    continue
                 if exists:
                     updated += 1
+                    if exists[1] == "utility" and exists[3]:
+                        affected_utility_accounts.add(exists[3])
                 else:
                     created += 1
+                if btype == "utility" and acct:
+                    affected_utility_accounts.add(acct)
             if send_emails and pemail and "@" in pemail and emailed < MAX_BILLS_CSV_EMAILS:
                 send_direct_email(
                     [pemail],
@@ -592,6 +611,10 @@ async def import_bills_csv(
                     request=request,
                 )
                 emailed += 1
+        if affected_utility_accounts:
+            from ..utilities import sync_utility_account_balance
+            for util_acct in sorted(affected_utility_accounts):
+                sync_utility_account_balance(conn, util_acct)
     record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
     return {"created": created, "updated": updated, "skipped": skipped, "emailed": emailed}
 
@@ -610,33 +633,26 @@ def _apply_late_fees_impl(
     send_emails: bool = True,
     actor: str = "system",
     request: Request | None = None,
-    allowed_bill_types: set[str] | None = None,
+    allowed_bill_types: set[str] | frozenset[str] | None = None,
 ) -> tuple[int, int]:
     from datetime import date, timedelta
     from ..integrations import send_direct_email
 
+    if allowed_bill_types is None:
+        raise ValueError("allowed_bill_types must be explicitly provided")
+    if not allowed_bill_types:
+        return 0, 0
     cutoff_str = (date.today() - timedelta(days=max(0, grace_days))).isoformat()
     applied = 0
     emailed = 0
-    if allowed_bill_types is not None:
-        if not allowed_bill_types:
-            return 0, 0
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM municipal_bills "
-                "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
-                "AND due_date <> '' AND due_date < %s AND bill_type = ANY(%s)"
-            ).format(sql.SQL(_BILL_COLS)),
-            (cutoff_str, sorted(allowed_bill_types)),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM municipal_bills "
-                "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE AND due_date <> '' AND due_date < %s"
-            ).format(sql.SQL(_BILL_COLS)),
-            (cutoff_str,),
-        ).fetchall()
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT {} FROM municipal_bills "
+            "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
+            "AND due_date <> '' AND due_date < %s AND bill_type = ANY(%s)"
+        ).format(sql.SQL(_BILL_COLS)),
+        (cutoff_str, sorted(allowed_bill_types)),
+    ).fetchall()
     for r in rows:
         cur_cents = _parse_cents(r[8])
         paid_cents = _parse_cents(r[19] if len(r) > 19 else "")

@@ -273,6 +273,13 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (agenda_id,)).fetchone():
             raise HTTPException(status_code=404, detail="Agenda not found")
+        if body.agenda_item_id is not None:
+            it = conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (body.agenda_item_id, agenda_id),
+            ).fetchone()
+            if not it:
+                raise HTTPException(status_code=400, detail="Selected agenda item does not belong to this agenda")
         next_ord = conn.execute(
             "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
             (agenda_id,),
