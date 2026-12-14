@@ -298,14 +298,23 @@ class RouteAuthAllowlistTests(unittest.TestCase):
 
         unauth: set[tuple[str, str]] = set()
         for route in app.routes:
-            if not isinstance(route, APIRoute):
-                continue
-            dep_names = _collect_live_dep_names(route.dependant)
-            if dep_names & AUTH_DEP_NAMES:
-                continue
-            norm_path = route.path.rstrip("/") or "/"
-            for method in (route.methods or set()) - {"HEAD", "OPTIONS"}:
-                unauth.add((method.upper(), norm_path))
+            if isinstance(route, APIRoute):
+                dep_names = _collect_live_dep_names(route.dependant)
+                if dep_names & AUTH_DEP_NAMES:
+                    continue
+                norm_path = route.path.rstrip("/") or "/"
+                for method in (route.methods or set()) - {"HEAD", "OPTIONS"}:
+                    unauth.add((method.upper(), norm_path))
+            elif hasattr(route, "effective_route_contexts"):
+                for ctx in route.effective_route_contexts():
+                    if not isinstance(ctx.original_route, APIRoute):
+                        continue
+                    dep_names = _collect_live_dep_names(ctx.dependant)
+                    if dep_names & AUTH_DEP_NAMES:
+                        continue
+                    norm_path = ctx.path_format.rstrip("/") or "/"
+                    for method in (ctx.original_route.methods or set()) - {"HEAD", "OPTIONS"}:
+                        unauth.add((method.upper(), norm_path))
 
         unexpected = sorted(unauth - PUBLIC_AND_INLINE_AUTH_ROUTES)
         stale = sorted(PUBLIC_AND_INLINE_AUTH_ROUTES - unauth)

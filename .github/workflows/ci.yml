@@ -43,8 +43,7 @@ jobs:
         run: |
           python scripts/security_guard.py
           ruff check api/app tests/ scripts/
-      - name: Audit Python dependencies (advisory until legacy pins are upgraded)
-        continue-on-error: true
+      - name: Audit Python dependencies
         run: pip-audit -r api/requirements.txt
       - name: Run Python unit & static tests
         run: python -m unittest discover -s tests -v
