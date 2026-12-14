@@ -42,26 +42,7 @@ except ImportError:
 
 
 class TestRound38NoDependsRequireNotDemoMode(unittest.TestCase):
-    """Finding 1: Never pass require_not_demo_mode directly to Depends(...)."""
-
-    def test_no_depends_require_not_demo_mode_anywhere_in_app(self):
-        offenders: list[str] = []
-        for py_file in sorted(APP_ROOT.rglob("*.py")):
-            src = py_file.read_text(encoding="utf-8")
-            tree = ast.parse(src, filename=str(py_file))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call):
-                    fn = node.func
-                    is_depends = (isinstance(fn, ast.Name) and fn.id == "Depends") or (
-                        isinstance(fn, ast.Attribute) and fn.attr == "Depends"
-                    )
-                    if is_depends and node.args:
-                        arg0 = node.args[0]
-                        if (isinstance(arg0, ast.Name) and arg0.id == "require_not_demo_mode") or (
-                            isinstance(arg0, ast.Attribute) and arg0.attr == "require_not_demo_mode"
-                        ):
-                            offenders.append(f"{py_file.relative_to(REPO_ROOT)}:{node.lineno}")
-        self.assertEqual(offenders, [], f"Found Depends(require_not_demo_mode) at: {offenders}")
+    """Finding 1: Never pass require_not_demo_mode directly to Depends(...) (enforced in security_guard.py)."""
 
     def test_webhooks_and_pdf_remediate_call_require_not_demo_mode_directly(self):
         wh_src, wh_tree = _parse_file("webhooks.py")
