@@ -515,7 +515,8 @@ def _clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
         "planning_commission_date", "public_hearing_date",
         "neighbor_notice_sent_date", "council_hearing_date", "conditions_of_approval",
     ):
-        v = str(raw.get(k) or "").strip()
+        max_len = 10000 if k == "conditions_of_approval" else 200
+        v = str(raw.get(k) or "").strip()[:max_len]
         if k.endswith("_date") and v:
             try:
                 date.fromisoformat(v)
@@ -527,12 +528,14 @@ def _clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
         out["agenda_backlog_id"] = int(raw["agenda_backlog_id"])
     abut = []
     if isinstance(raw.get("abutting_owners"), list):
-        for entry in raw["abutting_owners"]:
+        if len(raw["abutting_owners"]) > 500:
+            raise HTTPException(status_code=400, detail="Abutting owners list exceeds maximum of 500 entries")
+        for entry in raw["abutting_owners"][:500]:
             if not isinstance(entry, dict):
                 continue
-            nm = str(entry.get("name") or "").strip()
-            ad = str(entry.get("address") or "").strip()
-            pid = str(entry.get("parcel_id") or "").strip()
+            nm = str(entry.get("name") or "").strip()[:200]
+            ad = str(entry.get("address") or "").strip()[:200]
+            pid = str(entry.get("parcel_id") or "").strip()[:200]
             if nm or ad:
                 abut.append({"name": nm, "address": ad, "parcel_id": pid})
     out["abutting_owners"] = abut

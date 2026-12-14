@@ -91,8 +91,8 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
 
         comp_src = self._read("api/app/complaints/public.py")
         self.assertIn("description: str = Field(..., max_length=5000)", comp_src)
-        self.assertIn("latitude: float | None = Field(default=None, ge=-90.0, le=90.0)", comp_src)
-        self.assertIn("longitude: float | None = Field(default=None, ge=-180.0, le=180.0)", comp_src)
+        self.assertIn("latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)", comp_src)
+        self.assertIn("longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)", comp_src)
         self.assertIn("math.isfinite(v)", comp_src)
 
     def test_bills_validate_amounts_sync_utility_balances_and_guard_paid_deletes(self):

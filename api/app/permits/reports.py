@@ -26,7 +26,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..audit import record_audit
 from ..auth import require_permission
@@ -239,9 +239,9 @@ DEFAULT_LEDGER_CONFIG = {
 
 
 class LedgerConfigIn(BaseModel):
-    city_fee_split: float = 0.75
-    plan_check_split: float = 0.75
-    surcharge_rate: float = 0.0005
+    city_fee_split: float = Field(default=0.75, ge=0.0, le=1.0, allow_inf_nan=False)
+    plan_check_split: float = Field(default=0.75, ge=0.0, le=1.0, allow_inf_nan=False)
+    surcharge_rate: float = Field(default=0.0005, ge=0.0, le=0.1, allow_inf_nan=False)
     include_valuation: bool = True
     include_city_fee_split: bool = True
     include_plan_check: bool = True
@@ -587,7 +587,8 @@ def _build_assessor_rows(
             "       p.permit_type_name, p.permit_use_name, p.project_description, "
             "       p.estimated_value, p.issued_at, p.closed_at, p.status "
             "FROM permits p WHERE {} "
-            "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC"
+            "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
+            "LIMIT 10000"
         ).format(where_sql),
         params,
     ).fetchall()
@@ -611,8 +612,8 @@ def _build_assessor_rows(
 @router.get("/reports/assessor")
 def get_assessor_report(
     date_field: Literal["issued", "closed"] = "issued",
-    start_date: str = "",
-    end_date: str = "",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
     status: Literal["issued", "closed", "all"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
@@ -626,8 +627,8 @@ def get_assessor_report(
 @router.get("/reports/assessor.csv")
 def export_assessor_report_csv(
     date_field: Literal["issued", "closed"] = "issued",
-    start_date: str = "",
-    end_date: str = "",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
     status: Literal["issued", "closed", "all"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
@@ -714,8 +715,8 @@ def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], d
 @router.get("/reports/assessor.pdf")
 def export_assessor_report_pdf(
     date_field: Literal["issued", "closed"] = "issued",
-    start_date: str = "",
-    end_date: str = "",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
     status: Literal["issued", "closed", "all"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
@@ -778,7 +779,8 @@ def _build_inspector_rows(
             "       p.contractor_name, p.permit_type_name, p.permit_use_name, p.project_description, "
             "       p.issued_at, p.as_built_status, p.review_notes, p.status, p.assigned_to "
             "FROM permits p WHERE {} "
-            "ORDER BY p.status ASC, p.property_address ASC, p.id DESC"
+            "ORDER BY p.status ASC, p.property_address ASC, p.id DESC "
+            "LIMIT 10000"
         ).format(where_sql),
         params,
     ).fetchall()
@@ -822,10 +824,10 @@ def _build_inspector_rows(
 
 @router.get("/reports/inspector")
 def get_inspector_report(
-    inspector: str = "",
+    inspector: str = Query("", max_length=120),
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
-    start_date: str = "",
-    end_date: str = "",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
@@ -837,10 +839,10 @@ def get_inspector_report(
 
 @router.get("/reports/inspector.csv")
 def export_inspector_report_csv(
-    inspector: str = "",
+    inspector: str = Query("", max_length=120),
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
-    start_date: str = "",
-    end_date: str = "",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
@@ -882,10 +884,10 @@ def export_inspector_report_csv(
 
 @router.get("/reports/inspector.pdf")
 def export_inspector_report_pdf(
-    inspector: str = "",
+    inspector: str = Query("", max_length=120),
     status: Literal["issued", "inspection_requested", "as_built_pending", "all"] = "all",
-    start_date: str = "",
-    end_date: str = "",
+    start_date: str = Query("", max_length=32),
+    end_date: str = Query("", max_length=32),
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)

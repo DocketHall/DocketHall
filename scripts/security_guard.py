@@ -33,6 +33,10 @@ Detects recurring vulnerability classes audited across security hardening rounds
  13. Frontend dangerous DOM/eval sinks (`dangerouslySetInnerHTML`, `.innerHTML`, `eval(`, `new Function(`).
  14. Frontend unvalidated `window.location.href = ...` redirects without `safeHttpUrl()`.
  15. Required rate-limit coverage for `/api/change-password` and `/api/records/public/files/{id}/download`.
+ 16. Unbounded complex (`dict`, `list[...]`, `list[...] | str`) Pydantic BaseModel fields missing `max_length`.
+ 17. Unbounded `float` Pydantic BaseModel fields missing `allow_inf_nan=False`.
+ 18. Unbounded `str` query parameters on `/public` route handlers missing `Query(..., max_length=...)`.
+ 19. Production & demo Nginx parity for `heavy_pdf` agenda PDFs and SSE `/api/ai/public/command/stream`.
 """
 
 from __future__ import annotations
@@ -130,13 +134,65 @@ def _is_unbounded_list_str_annotation(ann: ast.AST | None) -> bool:
     return False
 
 
-def _has_field_max_length(value: ast.AST | None, func_name: str = "Field") -> bool:
+def _unwrap_optional(ann: ast.AST | None) -> ast.AST | None:
+    if ann is None:
+        return None
+    if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+        sides = [ann.left, ann.right]
+        non_none = [s for s in sides if not (isinstance(s, ast.Constant) and s.value is None)]
+        if len(non_none) == 1:
+            return non_none[0]
+    if isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name) and ann.value.id == "Optional":
+        return ann.slice
+    return ann
+
+
+def _is_float_annotation(ann: ast.AST | None) -> bool:
+    target = _unwrap_optional(ann)
+    return isinstance(target, ast.Name) and target.id == "float"
+
+
+def _is_complex_collection_annotation(ann: ast.AST | None) -> bool:
+    """Return True if annotation is dict, dict[...], list[...], or union containing list/dict."""
+    if ann is None:
+        return False
+    if isinstance(ann, ast.Name):
+        if ann.id in BOUNDED_TYPE_NAMES:
+            return False
+        return ann.id in ("dict", "Dict", "list", "List")
+    if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+        return _is_complex_collection_annotation(ann.left) or _is_complex_collection_annotation(ann.right)
+    if isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name):
+        if ann.value.id == "Optional":
+            return _is_complex_collection_annotation(ann.slice)
+        if ann.value.id in ("dict", "Dict", "list", "List"):
+            return True
+    return False
+
+
+def _has_field_kwarg(value: ast.AST | None, kwarg: str, func_name: str = "Field") -> bool:
     if not isinstance(value, ast.Call):
         return False
     func = value.func
     if not (isinstance(func, ast.Name) and func.id == func_name):
         return False
-    return any(kw.arg == "max_length" for kw in value.keywords)
+    return any(kw.arg == kwarg for kw in value.keywords)
+
+
+def _has_field_max_length(value: ast.AST | None, func_name: str = "Field") -> bool:
+    return _has_field_kwarg(value, "max_length", func_name)
+
+
+def _has_field_allow_inf_nan_false(value: ast.AST | None) -> bool:
+    if not isinstance(value, ast.Call):
+        return False
+    func = value.func
+    if not (isinstance(func, ast.Name) and func.id == "Field"):
+        return False
+    return any(
+        kw.arg == "allow_inf_nan" and isinstance(kw.value, ast.Constant) and kw.value.value is False
+        for kw in value.keywords
+    )
 
 
 def _call_name(node: ast.Call) -> str:
@@ -270,15 +326,23 @@ def check_file(path: Path) -> list[str]:
                         f"{rel}:{node.lineno}: naive email-list splitting using '@' check; use strict email validator"
                     )
 
-    # 5 & 11. Unbounded Pydantic BaseModel str and list[str] fields across all backend modules
+    # 5, 11, 16, 17. Unbounded Pydantic BaseModel fields across all backend modules
+    pydantic_classes: set[str] = {"BaseModel"}
+    changed = True
+    while changed:
+        changed = False
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef) and node.name not in pydantic_classes:
+                base_names = {
+                    (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "")
+                    for b in node.bases
+                }
+                if base_names & pydantic_classes:
+                    pydantic_classes.add(node.name)
+                    changed = True
+
     for node in tree.body:
-        if isinstance(node, ast.ClassDef):
-            base_names = {
-                (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "")
-                for b in node.bases
-            }
-            if "BaseModel" not in base_names:
-                continue
+        if isinstance(node, ast.ClassDef) and node.name in pydantic_classes:
             for stmt in node.body:
                 if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
                     if _is_str_annotation(stmt.annotation) and not _has_field_max_length(stmt.value):
@@ -288,6 +352,14 @@ def check_file(path: Path) -> list[str]:
                     elif _is_unbounded_list_str_annotation(stmt.annotation):
                         findings.append(
                             f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
+                        )
+                    elif _is_complex_collection_annotation(stmt.annotation) and not _has_field_max_length(stmt.value):
+                        findings.append(
+                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is an unbounded dict/list field; add Field(..., max_length=...)"
+                        )
+                    elif _is_float_annotation(stmt.annotation) and not _has_field_allow_inf_nan_false(stmt.value):
+                        findings.append(
+                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is a float field missing allow_inf_nan=False; add Field(..., allow_inf_nan=False)"
                         )
 
     # 8. Unbounded Form(...) string parameters across all route handlers (positional, kwonly, Annotated)
@@ -317,6 +389,44 @@ def check_file(path: Path) -> list[str]:
                                     findings.append(
                                         f"{rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Annotated Form(...) string; add max_length=..."
                                     )
+
+            # 18. Unbounded str query parameters on /public route handlers
+            public_paths: list[str] = []
+            for dec in node.decorator_list:
+                if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute):
+                    if dec.func.attr in ("get", "post", "put", "patch", "delete"):
+                        if dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
+                            if "/public" in dec.args[0].value:
+                                public_paths.append(dec.args[0].value)
+            if public_paths:
+                path_params = set()
+                for p in public_paths:
+                    path_params.update(re.findall(r"\{([^}:]+)", p))
+                all_param_pairs: list[tuple[ast.arg, ast.AST | None]] = []
+                p_args = node.args.args
+                p_defs = node.args.defaults
+                p_off = len(p_args) - len(p_defs)
+                for i, a in enumerate(p_args):
+                    d = p_defs[i - p_off] if i >= p_off else None
+                    all_param_pairs.append((a, d))
+                for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults):  # noqa: B905
+                    all_param_pairs.append((a, d))
+                for a, d in all_param_pairs:
+                    if a.arg in path_params:
+                        continue
+                    if not _is_str_annotation(a.annotation):
+                        continue
+                    if isinstance(d, ast.Call) and _call_name(d) in ("Depends", "Form", "Body", "Header", "Cookie", "File", "Path"):
+                        continue
+                    if isinstance(d, ast.Call) and _call_name(d) == "Query":
+                        if not _has_field_max_length(d, "Query"):
+                            findings.append(
+                                f"{rel}:{a.lineno}: public route {node.name}({a.arg}) uses Query(...) without max_length=..."
+                            )
+                    else:
+                        findings.append(
+                            f"{rel}:{a.lineno}: public route {node.name}({a.arg}) uses unbounded str query parameter; add Query(..., max_length=...)"
+                        )
 
     # 12. Blocking PDF/OCR/subprocess calls directly inside async def handlers
     _BLOCKING_ASYNC_CALLS = {
@@ -410,6 +520,10 @@ def check_rate_limit_configs() -> list[str]:
             findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/change-password")
         if "records/public/files/[0-9]+/download" not in cfg_src:
             findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/records/public/files/{{id}}/download")
+        if "agendas/public/[0-9]+/(packet|minutes)\\.pdf" not in cfg_src or "zone=heavy_pdf" not in cfg_src:
+            findings.append(f"{cfg_rel}: missing heavy_pdf rate-limit coverage for /api/agendas/public/{{id}}/(packet|minutes).pdf")
+        if "location = /api/ai/public/command/stream" not in cfg_src or "proxy_buffering off;" not in cfg_src:
+            findings.append(f"{cfg_rel}: missing dedicated unbuffered SSE location = /api/ai/public/command/stream")
     return findings
 
 

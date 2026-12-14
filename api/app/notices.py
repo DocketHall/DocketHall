@@ -188,7 +188,10 @@ _COLS = (
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("notices"))])
-def list_public_notices(category: str | None = None, q: str = Query("", max_length=200)):
+def list_public_notices(
+    category: str | None = Query(None, max_length=64),
+    q: str = Query("", max_length=200),
+):
     clauses = [
         sql.SQL("is_published = TRUE"),
         sql.SQL("publish_at <= now()"),
@@ -216,8 +219,8 @@ def list_public_notices(category: str | None = None, q: str = Query("", max_leng
 
 @router.get("")
 def list_all_notices(
-    category: str | None = None,
-    q: str = "",
+    category: str | None = Query(None, max_length=64),
+    q: str = Query("", max_length=200),
     _: dict = Depends(require_permission("notices.manage")),
 ):
     clauses = []

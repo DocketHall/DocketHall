@@ -58,12 +58,12 @@ router = APIRouter()
 
 
 class PermitWatchersIn(BaseModel):
-    user_ids: list[int] = []
+    user_ids: list[int] = Field(default_factory=list, max_length=100)
 
 
 class SendForReviewIn(BaseModel):
     user_id: int | None = None
-    user_ids: list[int] = []
+    user_ids: list[int] = Field(default_factory=list, max_length=100)
     message: str = Field(default="", max_length=20000)
     step_name: str = Field(default="", max_length=500)
     step_id: int | None = None

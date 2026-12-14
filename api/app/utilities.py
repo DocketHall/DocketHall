@@ -378,20 +378,20 @@ class UtilitySettingsIn(BaseModel):
     remit_to_address_line2: str = Field("", max_length=200)
     promo_notice: str = Field("", max_length=2000)
     late_fee_mode: str = Field("percent", max_length=16)
-    late_penalty_pct: float = Field(default=5.0, ge=0, le=100)
-    late_fee_flat: float = Field(default=0.0, ge=0)
+    late_penalty_pct: float = Field(default=5.0, ge=0, le=100, allow_inf_nan=False)
+    late_fee_flat: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     late_fee_grace_days: int = Field(default=0, ge=0, le=90)
-    tax_cert_min_balance: float = Field(default=0.0, ge=0)
+    tax_cert_min_balance: float = Field(default=0.0, ge=0, le=10_000_000, allow_inf_nan=False)
     tax_cert_cutoff_month: int = Field(default=11, ge=1, le=12)
-    tax_cert_admin_fee: float = Field(default=0.0, ge=0)
+    tax_cert_admin_fee: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     tax_cert_county_name: str = Field("", max_length=160)
-    water_rate_per_unit: float = Field(default=0.0, ge=0)
-    water_unit_divisor: float = Field(default=1000.0, gt=0)
-    water_min_charge: float = Field(default=0.0, ge=0)
+    water_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    water_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    water_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     water_tiers: list[dict] = Field(default_factory=list, max_length=50)
-    sewer_rate_per_unit: float = Field(default=0.0, ge=0)
-    sewer_unit_divisor: float = Field(default=1000.0, gt=0)
-    sewer_min_charge: float = Field(default=0.0, ge=0)
+    sewer_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    sewer_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    sewer_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     fixed_charges: list[dict] = Field(default_factory=list, max_length=50)
     gl_account_code: str = Field("4000-UTIL", max_length=64)
 
@@ -470,8 +470,8 @@ class UtilityAccountIn(BaseModel):
     billing_cycle: str = Field("1", max_length=32)
     meter_id: str = Field("", max_length=64)
     last_read_date: str = Field("", max_length=32)
-    last_read_value: float = 0.0
-    previous_balance: float = 0.0
+    last_read_value: float = Field(default=0.0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    previous_balance: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
     gl_account_code: str = Field("", max_length=64)
     notes: str = Field("", max_length=2000)
     status: str = Field("active", max_length=16)
@@ -491,8 +491,8 @@ class UtilityAccountPatchIn(BaseModel):
     billing_cycle: str | None = Field(None, max_length=32)
     meter_id: str | None = Field(None, max_length=64)
     last_read_date: str | None = Field(None, max_length=32)
-    last_read_value: float | None = None
-    previous_balance: float | None = None
+    last_read_value: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    previous_balance: float | None = Field(default=None, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
     gl_account_code: str | None = Field(None, max_length=64)
     notes: str | None = Field(None, max_length=2000)
     status: str | None = Field(None, max_length=16)
@@ -508,7 +508,7 @@ class AccountTransferIn(BaseModel):
     new_mailing_state: str = Field("", max_length=40)
     new_mailing_zip: str = Field("", max_length=20)
     new_account_number: str = Field("", max_length=64)
-    final_read_value: float | None = None
+    final_read_value: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
     final_read_date: str = Field("", max_length=32)
     paperless_only: bool = False
     notes: str = Field("", max_length=2000)
@@ -617,11 +617,11 @@ def delete_utility_account(account_id: int, user: dict = Depends(_require_utilit
 
 
 class CalculatePreviewIn(BaseModel):
-    water_consumption: float = Field(default=0, ge=0)
-    sewer_consumption: float | None = Field(default=None, ge=0)
-    previous_balance: float = 0.0
-    payments: float = 0.0
-    adjustments: float = 0.0
+    water_consumption: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    sewer_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    previous_balance: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    payments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    adjustments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
 
 
 @router.post("/calculate")
@@ -644,9 +644,9 @@ class MeterReadingIn(BaseModel):
     meter_id: str = Field("", max_length=64)
     prev_date: str = Field("", max_length=32)
     cur_date: str = Field("", max_length=32)
-    prev_read: float = 0
-    cur_read: float = 0
-    consumption: float | None = None
+    prev_read: float = Field(default=0.0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    cur_read: float = Field(default=0.0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
 
 
 class GenerateBillIn(BaseModel):
@@ -662,12 +662,12 @@ class GenerateBillIn(BaseModel):
     due_date: str = Field("", max_length=32)
     service_period_from: str = Field("", max_length=32)
     service_period_to: str = Field("", max_length=32)
-    previous_balance: float = 0.0
-    payments: float = 0.0
-    adjustments: float = 0.0
+    previous_balance: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    payments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    adjustments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
     meter_readings: list[MeterReadingIn] = Field(default_factory=list, max_length=20)
-    total_consumption: float | None = None
-    sewer_consumption: float | None = None
+    total_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    sewer_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
     line_items_override: list[dict] | None = Field(default=None, max_length=100)
     gl_account_code: str = Field("", max_length=64)
 

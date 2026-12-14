@@ -161,7 +161,8 @@ class SecurityAuditStaticTests(unittest.TestCase):
             "agendas/public/[0-9]+/(comments|speakers)",
             "calendar/programs/[0-9]+/register",
             "gallery/public/photos/[0-9]+/like",
-            "ai/public/command(/stream)?",
+            "ai/public/command",
+            "location = /api/ai/public/command/stream",
         ):
             self.assertIn(pat, nginx_conf)
 
@@ -205,7 +206,8 @@ class SecurityAuditStaticTests(unittest.TestCase):
             "agendas/public/[0-9]+/(comments|speakers)",
             "calendar/programs/[0-9]+/register",
             "gallery/public/photos/[0-9]+/like",
-            "ai/public/command(/stream)?",
+            "ai/public/command",
+            "location = /api/ai/public/command/stream",
         ):
             self.assertIn(pat, demo_nginx)
 

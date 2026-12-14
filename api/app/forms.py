@@ -444,7 +444,7 @@ _MAX_FORM_RESPONSE_KEYS = 100
 class FormSubmitIn(BaseModel):
     submitter_name: str = Field("", max_length=160)
     submitter_email: str = Field("", max_length=200)
-    responses: dict[str, Any] = {}
+    responses: dict[str, Any] = Field(default_factory=dict, max_length=_MAX_FORM_RESPONSE_KEYS)
 
     @field_validator("submitter_email")
     @classmethod
@@ -722,7 +722,7 @@ def export_submissions_csv(form_id: int, _: dict = Depends(require_permission("f
         fields = list(f_row[1]) if isinstance(f_row[1], list) else []
         rows = conn.execute(
             "SELECT id, submitter_name, submitter_email, responses, status, created_at "
-            "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC",
+            "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT 10000",
             (form_id,),
         ).fetchall()
 
