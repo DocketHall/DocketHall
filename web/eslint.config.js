@@ -32,6 +32,41 @@ export default [
       'react/jsx-no-undef': 'error',
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
       'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'Avoid dangerouslySetInnerHTML; render structured React elements instead.',
+        },
+        {
+          selector: "AssignmentExpression[left.property.name='innerHTML']",
+          message: 'Avoid direct .innerHTML assignment; use textContent or React elements.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.{js,jsx}'],
+    ignores: ['src/core/safeUrl.js', 'src/**/*.test.{js,jsx}', 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'Avoid dangerouslySetInnerHTML; render structured React elements instead.',
+        },
+        {
+          selector: "AssignmentExpression[left.property.name='innerHTML']",
+          message: 'Avoid direct .innerHTML assignment; use textContent or React elements.',
+        },
+        {
+          selector: "CallExpression[callee.property.name='test'][callee.object.regex.pattern='^\\\\^https\\\\?:\\\\/\\\\/']",
+          message: 'Use safeHttpUrl() / isExternalHttpUrl() from core/safeUrl.js instead of inline HTTP regexes.',
+        },
+      ],
     },
   },
 ];
