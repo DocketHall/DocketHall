@@ -84,21 +84,25 @@ class LocalStorageClient:
         self.base_dir = os.path.realpath(base_dir)
         os.makedirs(self.base_dir, exist_ok=True)
 
-    def _resolve(self, bucket: str, object_name: str) -> str:
+    def _resolve_bucket(self, bucket: str) -> str:
         clean_bucket = (bucket or "records").strip().strip("/")
         if (
             not clean_bucket
             or "/" in clean_bucket
             or "\\" in clean_bucket
             or clean_bucket in (".", "..")
-            or any(ord(c) < 32 for c in clean_bucket)
+            or any(ord(c) < 32 or c == "\x7f" for c in clean_bucket)
         ):
             raise ValueError(f"Unsafe storage bucket: {bucket!r}")
-        clean_key = _validate_safe_object_path(object_name)
         bucket_root = os.path.realpath(os.path.join(self.base_dir, clean_bucket))
         base_prefix = self.base_dir.rstrip(os.sep) + os.sep
         if not bucket_root.startswith(base_prefix):
             raise ValueError(f"Unsafe storage bucket: {bucket!r}")
+        return bucket_root
+
+    def _resolve(self, bucket: str, object_name: str) -> str:
+        bucket_root = self._resolve_bucket(bucket)
+        clean_key = _validate_safe_object_path(object_name)
         target = os.path.realpath(os.path.join(bucket_root, clean_key))
         bucket_prefix = bucket_root.rstrip(os.sep) + os.sep
         if not target.startswith(bucket_prefix):
@@ -106,19 +110,18 @@ class LocalStorageClient:
         return target
 
     def bucket_exists(self, bucket_name: str) -> bool:
-        clean = (bucket_name or "records").strip().strip("/")
-        return os.path.isdir(os.path.join(self.base_dir, clean))
+        root = self._resolve_bucket(bucket_name)
+        return os.path.isdir(root)
 
     def make_bucket(self, bucket_name: str) -> None:
-        clean = (bucket_name or "records").strip().strip("/")
-        os.makedirs(os.path.join(self.base_dir, clean), exist_ok=True)
+        root = self._resolve_bucket(bucket_name)
+        os.makedirs(root, exist_ok=True)
 
     def list_objects(self, bucket_name: str, prefix: str = "", recursive: bool = True):
-        clean = (bucket_name or "records").strip().strip("/")
-        root = os.path.join(self.base_dir, clean)
+        root = self._resolve_bucket(bucket_name)
         if not os.path.isdir(root):
             return []
-        norm_prefix = (prefix or "").lstrip("/")
+        norm_prefix = _validate_safe_object_path(prefix, allow_empty=True)
         out = []
         for dirpath, _, filenames in os.walk(root):
             for fname in filenames:
