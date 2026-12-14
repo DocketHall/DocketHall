@@ -752,6 +752,17 @@ def update_reservation(
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     with pool.connection() as conn, conn.transaction():
+        if body.status == "approved":
+            fac_ref = conn.execute(
+                "SELECT facility_id FROM facility_reservations WHERE id = %s",
+                (res_id,),
+            ).fetchone()
+            if not fac_ref:
+                raise HTTPException(status_code=404, detail="Reservation not found")
+            conn.execute(
+                "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
+                (fac_ref[0],),
+            )
         cur_row = conn.execute(
             sql.SQL("SELECT {} FROM facility_reservations WHERE id = %s FOR UPDATE").format(sql.SQL(_RES_COLS)),
             (res_id,),
@@ -760,10 +771,6 @@ def update_reservation(
             raise HTTPException(status_code=404, detail="Reservation not found")
         cur = _row_to_reservation(cur_row)
         if body.status == "approved":
-            conn.execute(
-                "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
-                (cur["facility_id"],),
-            )
             conflict = _find_reservation_conflict(
                 conn,
                 cur["facility_id"],

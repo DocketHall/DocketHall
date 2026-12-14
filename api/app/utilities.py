@@ -690,7 +690,7 @@ class GenerateBillIn(BaseModel):
 
 @router.post("/generate-bill", status_code=201)
 def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = _row_to_settings(sr)
@@ -698,7 +698,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
         acct_row = None
         if body.account_id is not None:
             ar = conn.execute(
-                sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s").format(sql.SQL(_ACCOUNT_COLS)),
+                sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
                 (body.account_id,),
             ).fetchone()
             if not ar:
@@ -1197,7 +1197,12 @@ def _parse_city_state_zip(line2: str) -> tuple[str, str, str]:
 
 def _resolve_bill_mailing_address(conn, bill: dict) -> tuple[dict | None, str]:
     """Return (structured_to_dict, skip_reason) for a utility bill."""
-    if bill.get("mail_job_id"):
+    if bill.get("mail_job_id") or (bill.get("mail_status") or "").strip().lower() in (
+        "sending",
+        "mailed",
+        "in_transit",
+        "delivered",
+    ):
         return None, "already_mailed"
     meta = bill.get("statement_meta") or {}
     acct_num = (bill.get("account_number") or "").strip()
@@ -1383,6 +1388,7 @@ def preview_utility_batch_mail(batch_id: str, _: dict = Depends(_require_utiliti
 
 @router.post("/batches/{batch_id}/mail")
 def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_staff)):
+    require_not_demo_mode("Mailing utility statements")
     with pool.connection() as conn:
         enabled, vendor, api_key, cfg = _load_print_mail_runtime(conn)
         if not enabled or not api_key:
@@ -1412,12 +1418,14 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
             if not to_addr:
                 skipped_count += 1
                 continue
-            claimed = conn.execute(
-                "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'sending', updated_at = now() "
-                "WHERE id = %s AND COALESCE(mail_job_id, '') = '' AND COALESCE(mail_status, '') <> 'sending' "
-                "RETURNING id",
-                (vendor, b["id"]),
-            ).fetchone()
+            with conn.transaction():
+                claimed = conn.execute(
+                    "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'sending', updated_at = now() "
+                    "WHERE id = %s AND COALESCE(mail_job_id, '') = '' "
+                    "AND COALESCE(mail_status, '') NOT IN ('sending', 'mailed', 'in_transit', 'delivered') "
+                    "RETURNING id",
+                    (vendor, b["id"]),
+                ).fetchone()
             if not claimed:
                 skipped_count += 1
                 continue
@@ -1432,19 +1440,21 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
                     f"Utility Statement {b['reference_number']}",
                     b["reference_number"],
                 )
-                conn.execute(
-                    "UPDATE municipal_bills SET mail_provider = %s, mail_job_id = %s, "
-                    "mail_status = 'mailed', mailed_at = now(), updated_at = now() WHERE id = %s",
-                    (vendor, job_id, b["id"]),
-                )
+                with conn.transaction():
+                    conn.execute(
+                        "UPDATE municipal_bills SET mail_provider = %s, mail_job_id = %s, "
+                        "mail_status = 'mailed', mailed_at = now(), updated_at = now() WHERE id = %s",
+                        (vendor, job_id, b["id"]),
+                    )
                 sent_count += 1
             except Exception:
                 logger.warning("Print & Mail dispatch failed for bill %s", b["reference_number"], exc_info=True)
                 failed_count += 1
-                conn.execute(
-                    "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'failed', updated_at = now() WHERE id = %s",
-                    (vendor, b["id"]),
-                )
+                with conn.transaction():
+                    conn.execute(
+                        "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'failed', updated_at = now() WHERE id = %s",
+                        (vendor, b["id"]),
+                    )
                 errors.append({"reference_number": b["reference_number"], "error": "Print & Mail dispatch failed; check server logs"})
 
     record_audit(
@@ -1780,12 +1790,16 @@ def _load_tax_certification_rows(
     admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
 
     where_cert = "" if include_certified else "AND tax_certified_year IS NULL"
-    lock_clause = " FOR UPDATE" if for_update else ""
+    order_clause = (
+        "ORDER BY id ASC FOR UPDATE"
+        if for_update
+        else "ORDER BY parcel_id ASC, service_address ASC, account_number ASC"
+    )
     rows = conn.execute(
         sql.SQL(
             f"SELECT {{}} FROM utility_accounts "
             f"WHERE previous_balance > %s {where_cert} "
-            f"ORDER BY parcel_id ASC, service_address ASC, account_number ASC{lock_clause}"
+            f"{order_clause}"
         ).format(sql.SQL(_ACCOUNT_COLS)),
         (min_bal,),
     ).fetchall()
