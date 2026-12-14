@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -95,16 +96,25 @@ class TestRound28SecurityRuntimeTests(unittest.TestCase):
             clear=False,
         ):
             key = auth._platform_signing_key()
-            self.assertEqual(key, auth._PROCESS_FALLBACK_SIGNING_SECRET.encode("utf-8"))
+            expected = hashlib.sha256(
+                f"dockethall-platform-support:{auth._PROCESS_FALLBACK_SIGNING_SECRET}:weak-password".encode("utf-8")
+            ).digest()
+            static_pw_only = hashlib.sha256(b"dockethall-platform-support::weak-password").digest()
+            self.assertEqual(key, expected)
+            self.assertNotEqual(key, static_pw_only)
             self.assertGreaterEqual(len(key), 32)
 
     def test_offsite_s3_endpoint_requires_https_by_default(self) -> None:
+        import socket
         from app.backup.offsite_and_demo import _validate_s3_endpoint
 
-        with mock.patch.dict(os.environ, {"ALLOW_PRIVATE_S3_ENDPOINT": "false"}, clear=False):
-            with self.assertRaises(HTTPException) as ctx:
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        with (
+            mock.patch.dict(os.environ, {"ALLOW_PRIVATE_S3_ENDPOINT": "false"}, clear=False),
+            mock.patch("app.external_search.socket.getaddrinfo", return_value=public_addr),
+        ):
+            with self.assertRaises(ValueError):
                 _validate_s3_endpoint("http://s3.example.com", require_https=True)
-            self.assertEqual(ctx.exception.status_code, 400)
 
             res = _validate_s3_endpoint("https://s3.example.com", require_https=True)
             self.assertEqual(res, "https://s3.example.com")
@@ -113,27 +123,40 @@ class TestRound28SecurityRuntimeTests(unittest.TestCase):
         from app.backup.archive import _build_backup_zip
 
         fake_conn = mock.MagicMock()
-        fake_conn.execute.return_value.fetchall.return_value = []
-        fake_conn.execute.return_value.description = []
+        fake_pool = mock.MagicMock()
+        fake_pool.connection.return_value.__enter__.return_value = fake_conn
 
-        with mock.patch("app.backup.archive.list_objects", return_value=[]):
-            buf_no_users = _build_backup_zip(fake_conn, include_users=False)
-            with zipfile.ZipFile(io.BytesIO(buf_no_users.getvalue()), "r") as zf:
-                names = set(zf.namelist())
-                self.assertNotIn("data/users.json", names)
-                manifest = json.loads(zf.read("manifest.json"))
-                self.assertIn("table_checksums", manifest)
-                self.assertFalse(manifest["include_users"])
+        with (
+            mock.patch("app.backup.archive.pool", fake_pool),
+            mock.patch("app.backup.archive._fetch_table", return_value=[]),
+            mock.patch("app.backup.archive._storage", return_value=mock.MagicMock()),
+            mock.patch("app.backup.archive._bucket", return_value="test-bucket"),
+        ):
+            zip_no_users = _build_backup_zip(include_users=False, exported_by="admin")
+            try:
+                with zipfile.ZipFile(zip_no_users, "r") as zf:
+                    names = set(zf.namelist())
+                    self.assertNotIn("data/users.json", names)
+                    manifest = json.loads(zf.read("manifest.json"))
+                    self.assertIn("table_checksums", manifest)
+                    self.assertFalse(manifest["includes_users"])
+            finally:
+                if os.path.exists(zip_no_users):
+                    os.unlink(zip_no_users)
 
-            buf_with_users = _build_backup_zip(fake_conn, include_users=True)
-            with zipfile.ZipFile(io.BytesIO(buf_with_users.getvalue()), "r") as zf:
-                names = set(zf.namelist())
-                self.assertIn("data/users.json", names)
-                manifest = json.loads(zf.read("manifest.json"))
-                self.assertIn("data/users.json", manifest["table_checksums"])
-                self.assertTrue(manifest["include_users"])
-                readme = zf.read("README.txt").decode("utf-8")
-                self.assertIn("SECURITY WARNING", readme)
+            zip_with_users = _build_backup_zip(include_users=True, exported_by="admin")
+            try:
+                with zipfile.ZipFile(zip_with_users, "r") as zf:
+                    names = set(zf.namelist())
+                    self.assertIn("data/users.json", names)
+                    manifest = json.loads(zf.read("manifest.json"))
+                    self.assertIn("data/users.json", manifest["table_checksums"])
+                    self.assertTrue(manifest["includes_users"])
+                    readme = zf.read("README.txt").decode("utf-8")
+                    self.assertIn("SECURITY WARNING", readme)
+            finally:
+                if os.path.exists(zip_with_users):
+                    os.unlink(zip_with_users)
 
     def test_ai_confirm_token_rejects_tampering_and_cross_user_replay(self) -> None:
         from app.ai_assistant.routes import (
