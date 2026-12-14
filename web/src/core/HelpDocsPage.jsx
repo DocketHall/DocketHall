@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, hasPermission } from './api.js';
 import { DocketHallLogo } from './PublicChrome.jsx';
+import { safeHttpUrl } from './safeUrl.js';
 import { useToast } from './toast.jsx';
 
 const AUDIENCE_LABELS = {
@@ -47,9 +48,10 @@ function renderInline(text) {
       );
     } else if (tok.startsWith('[')) {
       const lm = tok.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
-      if (lm) {
+      const safeHref = lm ? safeHttpUrl(lm[2]) : '';
+      if (lm && safeHref) {
         tokens.push(
-          <a key={key++} href={lm[2]} target="_blank" rel="noreferrer" style={{ color: 'var(--cd-primary)' }}>
+          <a key={key++} href={safeHref} target="_blank" rel="noreferrer" style={{ color: 'var(--cd-primary)' }}>
             {lm[1]}
           </a>,
         );

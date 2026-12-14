@@ -19,6 +19,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatDate } from '../core/api.js';
 import RichTextContent from '../core/RichTextContent.jsx';
+import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 
 export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
@@ -127,8 +128,8 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                   key={`${item.module_id}-${idx}`}
                   type="button"
                   onClick={() => {
-                    if (item.href && item.href !== '/portal' && /^https?:\/\//i.test(item.href)) {
-                      window.open(item.href, '_blank', 'noreferrer');
+                    if (item.href && item.href !== '/portal' && isExternalHttpUrl(item.href)) {
+                      window.open(safeHttpUrl(item.href), '_blank', 'noreferrer');
                     } else if (item.href === '/portal') {
                       window.location.href = '/portal';
                     } else {

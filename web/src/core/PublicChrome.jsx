@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { safeHttpUrl } from './safeUrl.js';
 
 const ALERT_THEMES = {
   danger: { bg: '#fef2f2', border: '#ef4444', color: '#991b1b' },
@@ -26,7 +27,8 @@ const ALERT_THEMES = {
 export function UrgentAlertBanner({ branding }) {
   if (!branding?.alert_enabled || !branding?.alert_message?.trim()) return null;
   const theme = ALERT_THEMES[branding.alert_level] || ALERT_THEMES.danger;
-  const hasLink = Boolean(branding.alert_link_url && /^https?:\/\//i.test(branding.alert_link_url));
+  const safeAlertUrl = safeHttpUrl(branding.alert_link_url);
+  const hasLink = Boolean(safeAlertUrl);
   return (
     <div
       role="alert"
@@ -57,7 +59,7 @@ export function UrgentAlertBanner({ branding }) {
         </div>
         {hasLink && (
           <a
-            href={branding.alert_link_url}
+            href={safeAlertUrl}
             target="_blank"
             rel="noreferrer"
             style={{ color: theme.color, fontWeight: 700, textDecoration: 'underline', whiteSpace: 'nowrap' }}
@@ -102,8 +104,8 @@ export function PoweredByDocketHall() {
 
 export function PublicFooter({ branding }) {
   const footerText = (branding?.footer_text || '').trim();
-  const websiteUrl = (branding?.city_website_url || '').trim();
-  const hasSite = Boolean(websiteUrl && /^https?:\/\//i.test(websiteUrl));
+  const websiteUrl = safeHttpUrl(branding?.city_website_url);
+  const hasSite = Boolean(websiteUrl);
   const websiteLabel = (branding?.city_website_label || '').trim() || 'Visit Main City Website';
   return (
     <footer
@@ -158,8 +160,8 @@ export function PublicFooter({ branding }) {
 }
 
 export function DirectoryHeaderLink({ branding }) {
-  const url = (branding?.directory_url || '').trim();
-  if (!url || !/^https?:\/\//i.test(url)) return null;
+  const url = safeHttpUrl(branding?.directory_url);
+  if (!url) return null;
   const label = (branding?.directory_label || '').trim() || 'Contact / Directory';
   return (
     <a className="btn sm" href={url} target="_blank" rel="noreferrer">

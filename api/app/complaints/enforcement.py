@@ -131,10 +131,10 @@ async def upload_complaint_document(
     complaint_id: int,
     request: Request,
     file: UploadFile = File(...),
-    doc_category: str = Form("evidence"),
-    title: str = Form(""),
+    doc_category: str = Form("evidence", max_length=64),
+    title: str = Form("", max_length=240),
     is_confidential: bool = Form(False),
-    upload_token: str = Form(""),
+    upload_token: str = Form("", max_length=256),
 ):
     user = current_user(request)
     cat = doc_category.strip().lower()

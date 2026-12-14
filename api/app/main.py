@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager, contextmanager
 import asyncio
 import logging
 import os
+import re
 import time
 import uuid
 
@@ -186,9 +187,19 @@ async def origin_csrf_middleware(request: Request, call_next):
     return await call_next(request)
 
 
+_SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _resolve_request_id(raw: str | None) -> str:
+    val = (raw or "").strip()
+    if val and _SAFE_REQUEST_ID_RE.match(val):
+        return val
+    return uuid.uuid4().hex[:12]
+
+
 @app.middleware("http")
 async def observability_and_rate_limit_middleware(request: Request, call_next):
-    req_id = (request.headers.get("x-request-id") or "").strip() or uuid.uuid4().hex[:12]
+    req_id = _resolve_request_id(request.headers.get("x-request-id"))
     t0 = time.monotonic()
 
     if rate_limit.is_rate_limiting_enabled():
