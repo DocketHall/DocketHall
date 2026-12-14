@@ -462,18 +462,44 @@ def o365_login_callback(
                 no_acct_resp = RedirectResponse(url="/?sso_error=no_account", status_code=302)
                 no_acct_resp.delete_cookie(_STATE_COOKIE, path="/")
                 return no_acct_resp
-            base_uname = email.split("@", 1)[0][:32]
+            existing_email = conn.execute(
+                "SELECT 1 FROM users WHERE LOWER(email) = %s LIMIT 1",
+                (email,),
+            ).fetchone()
+            if existing_email:
+                conflict_resp = RedirectResponse(url="/?sso_error=email_conflict", status_code=302)
+                conflict_resp.delete_cookie(_STATE_COOKIE, path="/")
+                return conflict_resp
+            raw_local = email.split("@", 1)[0]
+            base_uname = re.sub(r"[^a-zA-Z0-9._-]+", "_", raw_local).strip("._-")[:32] or "user"
+            auto_email_verified = bool(verified_email_claim and claim_verified)
+            from psycopg.errors import UniqueViolation
+
             uname = base_uname
             suffix = 1
-            while conn.execute("SELECT 1 FROM users WHERE username = %s", (uname,)).fetchone():
-                uname = f"{base_uname[:26]}_{suffix}"
-                suffix += 1
-            auto_email_verified = bool(verified_email_claim and claim_verified)
-            row = conn.execute(
-                "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
-                "VALUES (%s, %s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
-                (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], sso_key, auto_email_verified),
-            ).fetchone()
+            for attempt in range(20):
+                if attempt > 0:
+                    uname = (
+                        f"{base_uname[:26]}_{suffix}"
+                        if attempt < 10
+                        else f"{base_uname[:23]}_{secrets.token_hex(4)}"
+                    )
+                    suffix += 1
+                try:
+                    with conn.transaction():
+                        row = conn.execute(
+                            "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
+                            "VALUES (%s, %s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
+                            (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], sso_key, auto_email_verified),
+                        ).fetchone()
+                    break
+                except UniqueViolation as exc:
+                    if "email" in str(exc).lower():
+                        conflict_resp = RedirectResponse(url="/?sso_error=email_conflict", status_code=302)
+                        conflict_resp.delete_cookie(_STATE_COOKIE, path="/")
+                        return conflict_resp
+            if not row:
+                raise HTTPException(status_code=409, detail="Unable to provision unique username for SSO user")
 
         if not row[2]:
             raise HTTPException(status_code=403, detail="Account is disabled")

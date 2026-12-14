@@ -700,7 +700,7 @@ def list_form_submissions(form_id: int, _: dict = Depends(require_permission("fo
 
 
 @router.patch("/submissions/{sub_id}")
-def update_submission(sub_id: int, body: SubmissionPatch, _: dict = Depends(require_permission("forms.manage"))):
+def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(require_permission("forms.manage"))):
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_form_submissions SET "
@@ -711,6 +711,7 @@ def update_submission(sub_id: int, body: SubmissionPatch, _: dict = Depends(requ
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Submission not found")
+    record_audit(user["username"], "form.submission_update", "form_submission", str(sub_id), f"Updated submission #{sub_id} (status={row[1]})")
     return {"id": row[0], "status": row[1], "staff_notes": row[2]}
 
 

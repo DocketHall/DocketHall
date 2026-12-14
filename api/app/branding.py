@@ -51,7 +51,7 @@ def update_branding(
 @router.put("/home-text")
 def update_branding_home_text(
     body: HomeTextIn,
-    _: dict = Depends(require_permission("settings.manage", "pages.manage", "blog.manage", "agendas.manage")),
+    user: dict = Depends(require_permission("settings.manage", "pages.manage", "blog.manage", "agendas.manage")),
 ):
     return agendas.update_home_text(
         body.home_heading,
@@ -61,6 +61,7 @@ def update_branding_home_text(
         home_blog_style=body.home_blog_style,
         home_blog_position=body.home_blog_position,
         home_blog_heading=body.home_blog_heading,
+        actor=user["username"],
     )
 
 
