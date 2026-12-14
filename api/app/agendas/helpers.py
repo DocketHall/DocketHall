@@ -85,7 +85,7 @@ def _require_agenda_not_finalized(conn, agenda_id: int, not_found_detail: str = 
     final_cats = {
         c["name"]
         for c in (cat_row[0] if cat_row and isinstance(cat_row[0], list) else [])
-        if isinstance(c, dict) and c.get("is_final") and c.get("name")
+        if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
     }
     ag_status = str(ag[0] or "")
     if ag[1] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:

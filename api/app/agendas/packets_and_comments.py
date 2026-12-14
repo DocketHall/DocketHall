@@ -749,6 +749,8 @@ def check_agenda_document_pdf_compliance(
     doc_id: int,
     user: dict = Depends(get_staff_user),
 ):
+    from .item_documents import view_document_as_pdf
+
     resp = view_document_as_pdf(agenda_id, doc_id, user)
     return check_pdf_compliance(resp.body, f"document_{doc_id}.pdf")
 

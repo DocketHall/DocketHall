@@ -450,6 +450,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_contractor_license":
+        from ..blog_utils import validate_optional_email
         from ..permits.models import CONTRACTOR_STATUSES
         cid = args.get("contractor_id")
         lnum = str(args.get("license_number") or "").strip()
@@ -462,10 +463,16 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
                 return {"ok": False, "error": f"Invalid status '{cstat}'. Must be one of: {', '.join(CONTRACTOR_STATUSES)}"}, None
             sets.append(sql.SQL("status = %s"))
             params.append(cstat)
-        for k in ("email", "phone"):
-            if args.get(k) is not None:
-                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-                params.append(str(args[k]).strip())
+        if args.get("email") is not None:
+            try:
+                clean_email = validate_optional_email(str(args["email"]))
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}, None
+            sets.append(sql.SQL("email = %s"))
+            params.append(clean_email)
+        if args.get("phone") is not None:
+            sets.append(sql.SQL("phone = %s"))
+            params.append(str(args["phone"]).strip())
         if not sets:
             return {"ok": False, "error": "No fields provided"}, None
         params.append(key_val)
@@ -536,6 +543,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
 
     if name == "update_complaint":
         from ..complaints import VALID_STATUSES
+        from ..complaints.schema import VALID_ENFORCEMENT_STAGES
         cnum = str(args["complaint_number"]).strip()
         sets, params = [sql.SQL("updated_at = now()")], []
         st = None
@@ -545,7 +553,13 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
                 return {"ok": False, "error": f"Invalid status '{st}'. Must be one of: {', '.join(sorted(VALID_STATUSES))}"}, None
             sets.append(sql.SQL("status = %s"))
             params.append(st)
-        for k in ("assigned_to", "enforcement_stage", "investigation_report", "final_resolution"):
+        if args.get("enforcement_stage") is not None:
+            estage = str(args["enforcement_stage"]).strip().lower()
+            if estage not in VALID_ENFORCEMENT_STAGES:
+                return {"ok": False, "error": f"Invalid enforcement_stage '{estage}'. Must be one of: {', '.join(sorted(VALID_ENFORCEMENT_STAGES))}"}, None
+            sets.append(sql.SQL("enforcement_stage = %s"))
+            params.append(estage)
+        for k in ("assigned_to", "investigation_report", "final_resolution"):
             if args.get(k) is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
                 params.append(str(args[k]).strip())

@@ -30,6 +30,7 @@ from psycopg import sql
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..integrations import send_notification_email
 from ..storage import get_object_or_404, safe_inline_media_type, validate_document_upload
@@ -265,6 +266,12 @@ def import_contractors_csv(
                     skipped += 1
                     errors.append(f"Row {idx}: invalid license_expires_at '{exp_raw}'")
                     continue
+            try:
+                clean_email = validate_optional_email(r.get("email", ""))
+            except ValueError as exc:
+                skipped += 1
+                errors.append(f"Row {idx}: {exc}")
+                continue
             existing = conn.execute(
                 "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
                 (lic,),
@@ -278,7 +285,7 @@ def import_contractors_csv(
                         biz,
                         r.get("license_type") or "General Contractor",
                         r.get("contact_name", ""),
-                        r.get("email", ""),
+                        clean_email,
                         r.get("phone", ""),
                         r.get("address", ""),
                         lic_exp,
@@ -296,7 +303,7 @@ def import_contractors_csv(
                         biz,
                         r.get("license_type") or "General Contractor",
                         r.get("contact_name", ""),
-                        r.get("email", ""),
+                        clean_email,
                         r.get("phone", ""),
                         r.get("address", ""),
                         lic_exp,
@@ -362,6 +369,12 @@ def import_historical_permits_csv(
             pay_st = (r.get("payment_status") or "paid").strip().lower()
             if pay_st not in ("unpaid", "paid", "waived"):
                 pay_st = "unpaid"
+            try:
+                clean_app_email = validate_optional_email(r.get("applicant_email", ""))
+            except ValueError as exc:
+                skipped += 1
+                errors.append(f"Row {idx}: {exc}")
+                continue
             pkind = (r.get("permit_kind") or "construction").strip().lower()
             if pkind not in ("construction", "annual_license"):
                 pkind = "construction"
@@ -379,7 +392,7 @@ def import_historical_permits_csv(
                     r.get("permit_type_name") or "Imported Permit",
                     r.get("permit_use_name", ""),
                     app_name or "Historical Record",
-                    r.get("applicant_email", ""),
+                    clean_app_email,
                     r.get("applicant_phone", ""),
                     prop_addr,
                     r.get("parcel_id", ""),
@@ -507,6 +520,7 @@ def self_register_contractor(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Allow a contractor account to submit a new contractor registration (pending staff approval)."""
+    require_not_demo_mode("Registering contractor profiles")
     lic = body.license_number.strip()
     biz = body.business_name.strip()
     if not lic or not biz:
@@ -937,6 +951,7 @@ async def upload_contractor_coi(
     supersede_existing: bool = Form(True),
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Uploading contractor COI")
     return await _store_contractor_coi_doc(contractor_id, file, "Certificate of Insurance", supersede_existing, user)
 
 
@@ -948,6 +963,7 @@ async def upload_contractor_document(
     supersede_existing: bool = Form(True),
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Uploading contractor documents")
     return await _store_contractor_coi_doc(
         contractor_id, file, doc_category.strip() or "Certificate of Insurance", supersede_existing, user
     )
