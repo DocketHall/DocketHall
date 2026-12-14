@@ -92,12 +92,11 @@ class SecurityAuditRound16StaticGuards(unittest.TestCase):
         self.assertIn("_sanitize_next_url(next)", start_src)
 
     def test_historical_survey_upload_validates_parcel_before_storage_and_cleans_up(self):
-        """upload_historical_survey must verify parcel existence before put_object and clean up on DB failure."""
+        """upload_historical_survey must verify parcel existence before staged_object and clean up on DB failure."""
         src = self._func_src("api/app/permits/documents.py", "upload_historical_survey")
         exists_idx = src.index("SELECT id FROM permit_parcels WHERE id = %s")
-        put_idx = src.index("_storage().put_object(")
-        self.assertLess(exists_idx, put_idx, "Parcel existence must be checked before S3 put_object")
-        self.assertIn("_remove_storage_objects([obj_key])", src)
+        put_idx = src.index("staged_object(")
+        self.assertLess(exists_idx, put_idx, "Parcel existence must be checked before S3 staged_object")
 
     def test_ai_tools_validate_amounts_and_enums_and_fix_foia_fee_column(self):
         """AI admin/civic tool executors must validate numeric amounts and enums, and update fee_estimate."""

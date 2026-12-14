@@ -135,7 +135,7 @@ class TestRound45ContractorHardening(unittest.TestCase):
         self.assertIn("reject_suspended", store_src)
         self.assertIn("max_docs", store_src)
         self.assertIn("set_pending_status", store_src)
-        self.assertIn("_remove_storage_objects([obj_key])", store_src)
+        self.assertIn("staged_object(", store_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_contractor_models_reject_invalid_email(self):
@@ -202,14 +202,10 @@ class TestRound45CalendarLockOrderAndEmailValidation(unittest.TestCase):
 class TestRound45OrphanedStorageCleanup(unittest.TestCase):
     def test_records_and_gallery_uploads_clean_up_object_on_db_error_static(self):
         rec_src = _func_source("api/app/records.py", "upload_record_file")
-        self.assertIn("put_object(", rec_src)
-        self.assertIn("_remove_storage_objects([obj_key])", rec_src)
-        self.assertLess(rec_src.index("put_object("), rec_src.index("_remove_storage_objects([obj_key])"))
+        self.assertIn("staged_object(", rec_src)
 
         gal_src = _func_source("api/app/gallery.py", "upload_photo")
-        self.assertIn("put_object(", gal_src)
-        self.assertIn("remove_object(", gal_src)
-        self.assertLess(gal_src.index("put_object("), gal_src.index("remove_object("))
+        self.assertIn("staged_object(", gal_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_upload_record_file_cleans_up_storage_when_db_insert_fails(self):
@@ -238,12 +234,11 @@ class TestRound45OrphanedStorageCleanup(unittest.TestCase):
             patch.object(records, "validate_document_upload", return_value="application/pdf"),
             patch.object(records, "_storage", return_value=fake_storage),
             patch.object(records, "_bucket", return_value="bucket"),
-            patch.object(records, "_remove_storage_objects") as mock_rm,
             patch.object(records.pool, "connection", side_effect=_fake_pool),
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(records.upload_record_file(1, fake_file, title="", user={"username": "staff"}))
-            self.assertEqual(mock_rm.call_count, 1)
+            self.assertEqual(fake_storage.remove_object.call_count, 1)
 
 
 if __name__ == "__main__":

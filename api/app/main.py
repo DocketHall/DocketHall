@@ -90,6 +90,8 @@ def _run_scheduled_publishing_for_all_tenants() -> None:
 
 
 def _run_daily_jobs_for_all_tenants() -> None:
+    if auth.is_demo_mode():
+        return
     with _advisory_lock(88002) as acquired:
         if not acquired:
             return
@@ -149,6 +151,28 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="DocketHall API", lifespan=lifespan)
+
+
+_DEMO_BLOCKED_MUTATION_PREFIXES = (
+    "/api/users",
+    "/api/branding",
+    "/api/integrations",
+    "/api/updates",
+    "/api/admin/webhooks",
+    "/api/backup",
+    "/api/modules/admin",
+)
+
+
+@app.middleware("http")
+async def demo_mode_infra_guard_middleware(request: Request, call_next):
+    if (
+        auth.is_demo_mode()
+        and request.method in ("POST", "PUT", "PATCH", "DELETE")
+        and any(request.url.path.startswith(prefix) for prefix in _DEMO_BLOCKED_MUTATION_PREFIXES)
+    ):
+        return JSONResponse(status_code=403, content={"detail": "This action is disabled in Demo Mode."})
+    return await call_next(request)
 
 
 @app.middleware("http")

@@ -37,6 +37,14 @@ Detects recurring vulnerability classes audited across security hardening rounds
  17. Unbounded `float` Pydantic BaseModel fields missing `allow_inf_nan=False`.
  18. Unbounded `str` query parameters on `/public` route handlers missing `Query(..., max_length=...)`.
  19. Production & demo Nginx parity for `heavy_pdf` agenda PDFs and SSE `/api/ai/public/command/stream`.
+ 20. Raw `.put_object(` calls in transactional upload handlers instead of `staged_object(...)`.
+ 21. Legacy `_EMAIL_RE` regexes in `api/app/` (must use canonical `EmailStr` / `validate_optional_email`).
+ 22. `Depends(require_not_demo_mode)` dependency usage (must call `require_not_demo_mode()` or use middleware).
+ 23. Structural Demo-Mode invariants in `main.py` and `ai_assistant/tool_helpers.py`.
+ 24. Public AI command audit-log suppression (`if not public_mode: record_audit(...)`).
+ 25. Scheduled/background job `is_demo_mode` & `is_module_enabled` invariants.
+ 26. Admin/infra mutating endpoints must emit `record_audit(...)`.
+ 27. Row-locking (`FOR UPDATE` / `SKIP LOCKED`) invariants on critical payment & user mutations.
 """
 
 from __future__ import annotations
@@ -465,6 +473,71 @@ def check_file(path: Path) -> list[str]:
                     f"{rel}:{node.lineno}: unbounded `for ... in resp:` over SSE stream; use bounded readline()"
                 )
 
+    # 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
+    _PUT_OBJECT_ALLOWLIST = {
+        ("agendas/packets_and_comments.py", "_get_or_render_packet_bytes"),
+        ("agendas/packets_and_comments.py", "_get_or_render_minutes_bytes"),
+        ("agendas/item_documents.py", "update_document"),
+        ("codification/routes.py", "upload_section_image"),
+    }
+    if rel != "storage.py" and not rel.startswith("backup/"):
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if (rel, node.name) in _PUT_OBJECT_ALLOWLIST:
+                    continue
+                for sub in _iter_same_scope_calls(node):
+                    if isinstance(sub.func, ast.Attribute) and sub.func.attr == "put_object":
+                        findings.append(
+                            f"{rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
+                        )
+
+    # 21. Legacy _EMAIL_RE regexes
+    if re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", src):
+        findings.append(
+            f"{rel}: legacy _EMAIL_RE found; use canonical EmailStr / validate_optional_email from app.models"
+        )
+
+    # 22. Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _call_name(node) == "Depends" and node.args:
+            arg0 = node.args[0]
+            if isinstance(arg0, ast.Name) and arg0.id == "require_not_demo_mode":
+                findings.append(
+                    f"{rel}:{node.lineno}: Depends(require_not_demo_mode) is forbidden; call require_not_demo_mode() directly or use middleware"
+                )
+            elif isinstance(arg0, ast.Call) and _call_name(arg0) == "require_not_demo_mode":
+                findings.append(
+                    f"{rel}:{node.lineno}: Depends(require_not_demo_mode(...)) is forbidden; call require_not_demo_mode() directly"
+                )
+
+    # 26. Admin/infra mutating endpoints must emit record_audit(...)
+    _AUDIT_REQUIRED_FILES = {
+        "users.py",
+        "integrations.py",
+        "webhooks.py",
+        "updates.py",
+        "registry.py",
+        "backup/archive.py",
+        "backup/offsite_and_demo.py",
+        "backup/storage_admin.py",
+    }
+    _AUDIT_ALLOWLIST = {
+        ("integrations.py", "validate_google_cloud_key"),
+        ("integrations.py", "test_email_config"),
+    }
+    if rel in _AUDIT_REQUIRED_FILES:
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                decs = [ast.unparse(d) for d in node.decorator_list]
+                if any(m in d for d in decs for m in (".post(", ".put(", ".patch(", ".delete(")):
+                    if (rel, node.name) in _AUDIT_ALLOWLIST:
+                        continue
+                    fsrc = ast.get_source_segment(src, node) or ""
+                    if "record_audit(" not in fsrc:
+                        findings.append(
+                            f"{rel}:{node.lineno}: mutating admin route {node.name}() must call record_audit()"
+                        )
+
     return findings
 
 
@@ -527,6 +600,89 @@ def check_rate_limit_configs() -> list[str]:
     return findings
 
 
+def check_structural_invariants() -> list[str]:
+    findings: list[str] = []
+
+    main_path = API_APP / "main.py"
+    if main_path.is_file():
+        main_src = main_path.read_text(encoding="utf-8")
+        if "def demo_mode_infra_guard_middleware" not in main_src:
+            findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
+        if "def _run_daily_jobs_for_all_tenants" in main_src:
+            idx = main_src.index("def _run_daily_jobs_for_all_tenants")
+            snippet = main_src[idx : idx + 200]
+            if "auth.is_demo_mode()" not in snippet:
+                findings.append("api/app/main.py: _run_daily_jobs_for_all_tenants must short-circuit on auth.is_demo_mode()")
+
+    th_path = API_APP / "ai_assistant" / "tool_helpers.py"
+    if th_path.is_file():
+        th_src = th_path.read_text(encoding="utf-8")
+        if "_DEMO_BLOCKED_TOOLS" not in th_src or "if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:" not in th_src:
+            findings.append("api/app/ai_assistant/tool_helpers.py: _check_tool_access must enforce _DEMO_BLOCKED_TOOLS")
+
+    ai_routes_path = API_APP / "ai_assistant" / "routes.py"
+    if ai_routes_path.is_file():
+        ai_src = ai_routes_path.read_text(encoding="utf-8")
+        if "if not public_mode:" not in ai_src:
+            findings.append("api/app/ai_assistant/routes.py: _run_ai_command must guard record_audit with `if not public_mode:`")
+
+    # 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
+    _JOB_CHECKS = (
+        ("payments/bills.py", "run_daily_late_fees_and_delinquency", True, True),
+        ("permits/compliance.py", "run_daily_compliance_digest", True, True),
+        ("permits/fees_and_renewals.py", "run_recurring_renewals", True, True),
+        ("notices.py", "run_scheduled_publishing", True, True),
+        ("agendas/routes.py", "run_scheduled_publishing", True, True),
+        ("sla.py", "run_sla_escalation_digest", True, True),
+        ("backup/offsite_and_demo.py", "run_scheduled_offsite_backup", True, False),
+        ("backup/offsite_and_demo.py", "run_retention_policies", True, False),
+    )
+    for rel_path, fn_name, req_demo, req_mod in _JOB_CHECKS:
+        fpath = API_APP / rel_path
+        if not fpath.is_file():
+            continue
+        fsrc = fpath.read_text(encoding="utf-8")
+        ftree = ast.parse(fsrc)
+        fn_node = next(
+            (n for n in ast.walk(ftree) if isinstance(n, ast.FunctionDef) and n.name == fn_name),
+            None,
+        )
+        if fn_node is None:
+            findings.append(f"api/app/{rel_path}: missing scheduled job {fn_name}()")
+            continue
+        fn_seg = ast.get_source_segment(fsrc, fn_node) or ""
+        if req_demo and "is_demo_mode()" not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must check is_demo_mode()")
+        if req_mod and "is_module_enabled(" not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must check is_module_enabled()")
+
+    # 27. Row-locking invariants on critical payment & user mutations
+    _ROW_LOCK_CHECKS = (
+        ("payments/stripe_routes.py", "_settle_checkout_session"),
+        ("payments/bills.py", "_apply_late_fees_impl"),
+        ("payments/bills.py", "delete_bill"),
+        ("users.py", "update_user"),
+        ("users.py", "delete_user"),
+    )
+    for rel_path, fn_name in _ROW_LOCK_CHECKS:
+        fpath = API_APP / rel_path
+        if not fpath.is_file():
+            continue
+        fsrc = fpath.read_text(encoding="utf-8")
+        ftree = ast.parse(fsrc)
+        fn_node = next(
+            (n for n in ast.walk(ftree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == fn_name),
+            None,
+        )
+        if fn_node is None:
+            continue
+        fn_seg = ast.get_source_segment(fsrc, fn_node) or ""
+        if "FOR UPDATE" not in fn_seg:
+            findings.append(f"api/app/{rel_path}: {fn_name}() must use row-level FOR UPDATE locking")
+
+    return findings
+
+
 def main() -> int:
     all_findings: list[str] = []
     for path in sorted(API_APP.rglob("*.py")):
@@ -536,6 +692,7 @@ def main() -> int:
             for path in sorted(WEB_SRC.rglob(ext)):
                 all_findings.extend(check_frontend_file(path))
     all_findings.extend(check_rate_limit_configs())
+    all_findings.extend(check_structural_invariants())
 
     if all_findings:
         print("Security guard check FAILED with the following findings:", file=sys.stderr)

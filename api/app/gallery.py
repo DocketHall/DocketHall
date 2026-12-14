@@ -32,7 +32,7 @@ from .auth import current_user, has_permission, require_not_demo_mode, require_p
 from .blog_utils import detect_safe_image_type, strip_image_metadata
 from .db import pool
 from .registry import require_public_card_enabled
-from .storage import get_object_or_404, read_object_limited
+from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
@@ -487,9 +487,7 @@ async def upload_photo(
     orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
     clean_title = title.strip() or os.path.splitext(orig)[0]
     obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
-    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
-
-    try:
+    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
                 f"INSERT INTO photo_items "
@@ -513,12 +511,6 @@ async def upload_photo(
             ).fetchone()
             if set_as_cover or alb[2] is None:
                 conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
-    except Exception:
-        try:
-            _storage().remove_object(_bucket(), obj_key)
-        except Exception:
-            pass
-        raise
 
     record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
     return _photo_dict(row, alb[1])

@@ -37,6 +37,7 @@ from ..codification_parser import (
     split_section_body_into_children,
 )
 from ..db import pool
+from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .routes import _norm_node_type, _validate_optional_source_pdf_url
 from .schema import (
@@ -155,9 +156,9 @@ def _upsert_section_tree(
                 raw_name, raw_bytes = raw_pair
                 obj_key = tenant_object_key(f"codification/{sec_id}/{uuid.uuid4().hex[:12]}_{raw_name}")
                 try:
-                    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw_bytes), length=len(raw_bytes), content_type="application/pdf")
-                    old_obj = existing_sec[8] if existing_sec else ""
-                    conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (obj_key, sec_id))
+                    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw_bytes), length=len(raw_bytes), content_type="application/pdf"):
+                        old_obj = existing_sec[8] if existing_sec else ""
+                        conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (obj_key, sec_id))
                     if old_obj:
                         _remove_storage_objects([old_obj])
                 except Exception:
@@ -270,78 +271,76 @@ async def upload_section_pdf(
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
     obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
-    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
+    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
+        parsed_body = ""
+        parsed_ord = ""
+        parsed_eff = ""
+        parsed_art = ""
+        parsed_children: list[dict] = []
+        used_ocr = False
+        ocr_pages: list[int] = []
+        pages = 0
 
-    parsed_body = ""
-    parsed_ord = ""
-    parsed_eff = ""
-    parsed_art = ""
-    parsed_children: list[dict] = []
-    used_ocr = False
-    ocr_pages: list[int] = []
-    pages = 0
+        if auto_extract:
+            try:
+                parsed = await run_in_threadpool(parse_code_pdf, raw, orig_name, split_children, enable_ocr)
+                pages = int(parsed.get("pages") or 0)
+                used_ocr = bool(parsed.get("used_ocr"))
+                ocr_pages = list(parsed.get("ocr_pages") or [])
+                all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
+                if len(all_secs) == 1:
+                    parsed_body = (all_secs[0].get("body") or "").strip()
+                    parsed_ord = all_secs[0].get("ordinance_ref") or ""
+                    parsed_eff = all_secs[0].get("effective_date") or ""
+                    parsed_art = all_secs[0].get("article") or ""
+                    parsed_children = list(all_secs[0].get("children") or [])
+                else:
+                    doc_info = await run_in_threadpool(extract_pdf_document, raw, enable_ocr)
+                    pages = int(doc_info.get("page_count") or pages)
+                    used_ocr = bool(doc_info.get("used_ocr"))
+                    ocr_pages = list(doc_info.get("ocr_pages") or [])
+                    parsed_body = clean_pdf_pages(doc_info["pages_text"])
+                    meta = extract_ordinance_metadata(parsed_body, orig_name)
+                    parsed_ord = meta["ordinance_ref"]
+                    parsed_eff = meta["effective_date"]
+            except Exception:
+                parsed_body = ""
 
-    if auto_extract:
-        try:
-            parsed = await run_in_threadpool(parse_code_pdf, raw, orig_name, split_children, enable_ocr)
-            pages = int(parsed.get("pages") or 0)
-            used_ocr = bool(parsed.get("used_ocr"))
-            ocr_pages = list(parsed.get("ocr_pages") or [])
-            all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
-            if len(all_secs) == 1:
-                parsed_body = (all_secs[0].get("body") or "").strip()
-                parsed_ord = all_secs[0].get("ordinance_ref") or ""
-                parsed_eff = all_secs[0].get("effective_date") or ""
-                parsed_art = all_secs[0].get("article") or ""
-                parsed_children = list(all_secs[0].get("children") or [])
+        children_created = 0
+        with pool.connection() as conn:
+            old = conn.execute(
+                "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type FROM code_sections WHERE id = %s",
+                (section_id,),
+            ).fetchone()
+            if not old:
+                raise HTTPException(status_code=404, detail="Section not found")
+            chap_id = old[0]
+            if parsed_body or parsed_children:
+                next_ord = old[3] or parsed_ord
+                next_eff = old[4] or parsed_eff
+                next_art = old[5] or parsed_art
+                next_ntype = "series" if parsed_children else (old[6] or "section")
+                conn.execute(
+                    "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
+                    (obj_key, next_ntype, parsed_body, next_ord, next_eff, next_art, section_id),
+                )
+                conn.execute(
+                    "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old[2], parsed_body, user["username"]),
+                )
+                if parsed_children:
+                    stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
+                    _upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
+                    children_created = stats["children_created"]
             else:
-                doc_info = await run_in_threadpool(extract_pdf_document, raw, enable_ocr)
-                pages = int(doc_info.get("page_count") or pages)
-                used_ocr = bool(doc_info.get("used_ocr"))
-                ocr_pages = list(doc_info.get("ocr_pages") or [])
-                parsed_body = clean_pdf_pages(doc_info["pages_text"])
-                meta = extract_ordinance_metadata(parsed_body, orig_name)
-                parsed_ord = meta["ordinance_ref"]
-                parsed_eff = meta["effective_date"]
-        except Exception:
-            parsed_body = ""
-
-    children_created = 0
-    with pool.connection() as conn:
-        old = conn.execute(
-            "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type FROM code_sections WHERE id = %s",
-            (section_id,),
-        ).fetchone()
-        if not old:
-            _remove_storage_objects([obj_key])
-            raise HTTPException(status_code=404, detail="Section not found")
-        chap_id = old[0]
-        if parsed_body or parsed_children:
-            next_ord = old[3] or parsed_ord
-            next_eff = old[4] or parsed_eff
-            next_art = old[5] or parsed_art
-            next_ntype = "series" if parsed_children else (old[6] or "section")
-            conn.execute(
-                "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
-                (obj_key, next_ntype, parsed_body, next_ord, next_eff, next_art, section_id),
-            )
-            conn.execute(
-                "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old[2], parsed_body, user["username"]),
-            )
-            if parsed_children:
-                stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
-                _upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
-                children_created = stats["children_created"]
-        else:
-            next_ord = old[3]
-            next_eff = old[4]
-            conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
-            conn.execute(
-                "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
-                (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
-            )
+                next_ord = old[3]
+                next_eff = old[4]
+                conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
+                conn.execute(
+                    "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
+                    (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
+                )
     if old[1]:
         _remove_storage_objects([old[1]])
     return {

@@ -33,7 +33,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..auth import has_permission, require_not_demo_mode, require_permission
-from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, validate_document_upload
+from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -116,15 +116,14 @@ async def upload_permit_document(
     clean_title = title.strip() or orig_name
     clean_cat = doc_category.strip() or "Other"
 
-    _storage().put_object(
+    with staged_object(
+        _storage(),
         _bucket(),
         obj_key,
         io.BytesIO(raw),
         length=len(raw),
         content_type=ctype,
-    )
-
-    try:
+    ):
         with pool.connection() as conn, conn.transaction():
             conn.execute(
                 "INSERT INTO permit_documents "
@@ -177,9 +176,6 @@ async def upload_permit_document(
                 ).fetchall()
                 approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
             updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    except Exception:
-        _remove_storage_objects([obj_key])
-        raise
     if approver_emails:
         send_direct_email(
             approver_emails,
@@ -326,8 +322,7 @@ async def upload_historical_survey(
     orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
     ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
     obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
-    _storage().put_object(_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype)
-    try:
+    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         with pool.connection() as conn:
             row = conn.execute(
                 "INSERT INTO property_surveys "
@@ -336,9 +331,6 @@ async def upload_historical_survey(
                 "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
                 (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
             ).fetchone()
-    except Exception:
-        _remove_storage_objects([obj_key])
-        raise
     return {
         "id": row[0],
         "property_id": row[1],

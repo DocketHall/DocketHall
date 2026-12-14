@@ -33,7 +33,7 @@ from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
 from .registry import is_module_enabled, require_public_card_enabled
 from .integrations import send_notification_email
-from .storage import validate_document_upload
+from .storage import staged_object, validate_document_upload
 from .tenancy import tenant_object_key
 
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
@@ -459,9 +459,8 @@ async def upload_notice_attachment(
     if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
         raw = strip_image_metadata(raw, ext)
     obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
-    _storage().put_object(_bucket(), obj_key, __import__("io").BytesIO(raw), length=len(raw), content_type=ctype)
     public_url = f"/api/notices/public/{notice_id}/attachment"
-    try:
+    with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(raw), length=len(raw), content_type=ctype):
         with pool.connection() as conn, conn.transaction():
             locked = conn.execute(
                 "SELECT attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
@@ -477,9 +476,6 @@ async def upload_notice_attachment(
                 ).format(sql.SQL(_COLS)),
                 (obj_key, orig, public_url, notice_id),
             ).fetchone()
-    except Exception:
-        _remove_storage_objects([obj_key])
-        raise
     if old_key and old_key != obj_key:
         _remove_storage_objects([old_key])
     record_audit(user["username"], "notice.attachment", f"Uploaded {orig} to notice #{notice_id}")

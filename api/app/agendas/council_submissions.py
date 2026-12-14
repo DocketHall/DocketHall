@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from ..auth import has_permission, require_not_demo_mode
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
+from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
@@ -313,35 +314,35 @@ async def upload_council_submission_document(
             if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
                 _require_agenda_not_finalized(conn, sub[2], "Target agenda not found")
             obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-            _storage().put_object(
-                _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=content_type
-            )
-            row = conn.execute(
-                "INSERT INTO council_submission_documents "
-                "(submission_id, title, filename, content_type, size_bytes, sha256, object_key, "
-                " uploaded_by, uploaded_username, approval_status) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at",
-                (
-                    sub_id, doc_title, safe_name, content_type, len(data), sha, obj_key,
-                    user["id"], user["username"], approval_status,
-                ),
-            ).fetchone()
+            with staged_object(
+                _storage(), _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=content_type
+            ):
+                row = conn.execute(
+                    "INSERT INTO council_submission_documents "
+                    "(submission_id, title, filename, content_type, size_bytes, sha256, object_key, "
+                    " uploaded_by, uploaded_username, approval_status) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at",
+                    (
+                        sub_id, doc_title, safe_name, content_type, len(data), sha, obj_key,
+                        user["id"], user["username"], approval_status,
+                    ),
+                ).fetchone()
 
-            if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
-                _attach_submission_doc_to_item(
-                    conn, row[0], doc_title, safe_name, content_type,
-                    len(data), sha, obj_key, sub[2], sub[3], user["id"],
-                )
+                if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
+                    _attach_submission_doc_to_item(
+                        conn, row[0], doc_title, safe_name, content_type,
+                        len(data), sha, obj_key, sub[2], sub[3], user["id"],
+                    )
 
-            return {
-                "id": row[0],
-                "title": doc_title,
-                "filename": safe_name,
-                "size_bytes": len(data),
-                "approval_status": approval_status,
-                "uploaded_username": user["username"],
-                "created_at": row[1].isoformat() if row[1] else None,
-            }
+                return {
+                    "id": row[0],
+                    "title": doc_title,
+                    "filename": safe_name,
+                    "size_bytes": len(data),
+                    "approval_status": approval_status,
+                    "uploaded_username": user["username"],
+                    "created_at": row[1].isoformat() if row[1] else None,
+                }
 
     return await run_in_threadpool(_store)
 
