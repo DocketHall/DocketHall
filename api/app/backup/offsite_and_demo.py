@@ -53,10 +53,10 @@ def _load_backup_policy(conn) -> tuple[dict, str]:
     return cfg, secret
 
 
-def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> str:
+def _resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False) -> tuple[str, str | None]:
     s3_ep = (raw_endpoint or "").strip()
     if not s3_ep:
-        return ""
+        return "", None
     allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
     if allow_private:
         import ipaddress
@@ -64,15 +64,19 @@ def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> 
         from urllib.parse import urlparse
 
         ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
+        if ep_parsed.username is not None or ep_parsed.password is not None:
+            raise ValueError("S3 endpoint must not contain embedded credentials")
         ep_host = (ep_parsed.hostname or "").strip().lower()
         if not ep_host or ep_host in ("localhost", "localhost.localdomain", "metadata.google.internal") or ep_host.endswith(".localhost"):
             raise ValueError("S3 endpoint cannot target localhost or metadata hosts")
+        pinned_ip: str | None = None
         try:
             ip = ipaddress.ip_address(ep_host)
             if getattr(ip, "ipv4_mapped", None):
                 ip = ip.ipv4_mapped
             if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
                 raise ValueError("S3 endpoint cannot target loopback or link-local IPs")
+            pinned_ip = str(ip)
         except ValueError as exc:
             if "cannot target" in str(exc):
                 raise
@@ -87,19 +91,26 @@ def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> 
                         rip = rip.ipv4_mapped
                     if rip.is_loopback or rip.is_link_local or rip.is_multicast or rip.is_unspecified:
                         raise ValueError("S3 endpoint resolves to a loopback or link-local IP")
+                    if pinned_ip is None:
+                        pinned_ip = str(rip)
                 except ValueError as iexc:
                     if "resolves to" in str(iexc):
                         raise
                     continue
-        return s3_ep
+        return s3_ep, pinned_ip
     if require_https and s3_ep.lower().startswith("http://"):
         raise ValueError("Public S3 endpoints must use HTTPS (set ALLOW_PRIVATE_S3_ENDPOINT=true for local HTTP)")
-    from ..external_search import validate_public_url
+    from ..external_search import _validate_and_resolve_public_url
     orig_ep = s3_ep
     if "://" not in s3_ep:
         s3_ep = f"https://{s3_ep}"
-    validate_public_url(s3_ep, resolve_dns=True)
-    return orig_ep
+    _, pinned_ip = _validate_and_resolve_public_url(s3_ep, resolve_dns=True)
+    return orig_ep, pinned_ip
+
+
+def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> str:
+    ep, _ = _resolve_s3_endpoint_target(raw_endpoint, require_https=require_https)
+    return ep
 
 
 _S3_BUCKET_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,61}[a-zA-Z0-9]$")
@@ -143,13 +154,14 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
         secure = bool(cfg.get("s3_secure", True))
         if not secure and not allow_private:
             raise ValueError("Public S3-compatible backups require TLS (s3_secure=true)")
-        validated_ep = _validate_s3_endpoint(cfg["s3_endpoint"], require_https=not allow_private)
+        validated_ep, pinned_ip = _resolve_s3_endpoint_target(cfg["s3_endpoint"], require_https=not allow_private)
         client = BotoS3StorageClient(
             validated_ep,
             access_key=(cfg.get("s3_access_key") or "").strip(),
             secret_key=secret,
             secure=secure,
             assume_bucket_exists=True,
+            pinned_ip=pinned_ip,
         )
         return client, bucket, full_prefix
     return _storage(), bucket, full_prefix
@@ -202,6 +214,7 @@ def download_offsite_snapshot(
     user: dict = Depends(require_infra_admin),
 ):
     """Download an offsite backup snapshot .zip by object key."""
+    require_not_demo_mode("Downloading offsite backup snapshots")
     if any(ord(c) < 32 or c == "\x7f" for c in key) or "\\" in key:
         raise HTTPException(status_code=400, detail="Invalid snapshot key")
     with pool.connection() as conn:

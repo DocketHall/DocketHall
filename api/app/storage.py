@@ -171,6 +171,36 @@ class LocalStorageClient:
         shutil.copyfile(src_path, dst_path)
 
 
+def _pin_botocore_client_to_ip(boto_client, pinned_ip: str) -> None:
+    """Pin a boto3 S3 client's urllib3 PoolManager sockets to a pre-validated IP (prevents DNS rebinding)."""
+    import socket
+    from urllib3 import connection as u3_conn
+    from urllib3 import connectionpool as u3_pool
+
+    manager = getattr(getattr(getattr(boto_client, "_endpoint", None), "http_session", None), "_manager", None)
+    if manager is None or not hasattr(manager, "pool_classes_by_scheme"):
+        return
+
+    class _PinnedHTTPConnection(u3_conn.HTTPConnection):
+        def _new_conn(self):
+            return socket.create_connection((pinned_ip, self.port), self.timeout, self.source_address)
+
+    class _PinnedHTTPSConnection(u3_conn.HTTPSConnection):
+        def _new_conn(self):
+            return socket.create_connection((pinned_ip, self.port), self.timeout, self.source_address)
+
+    class _PinnedHTTPConnectionPool(u3_pool.HTTPConnectionPool):
+        ConnectionCls = _PinnedHTTPConnection
+
+    class _PinnedHTTPSConnectionPool(u3_pool.HTTPSConnectionPool):
+        ConnectionCls = _PinnedHTTPSConnection
+
+    manager.pool_classes_by_scheme = {
+        "http": _PinnedHTTPConnectionPool,
+        "https": _PinnedHTTPSConnectionPool,
+    }
+
+
 class BotoS3StorageClient:
     """S3-compatible storage client backed by boto3 (SeaweedFS, AWS S3, R2, B2, etc.)."""
 
@@ -182,6 +212,7 @@ class BotoS3StorageClient:
         secret_key: str = "",
         secure: bool = False,
         assume_bucket_exists: bool = False,
+        pinned_ip: str | None = None,
     ):
         import boto3
         from botocore.client import Config
@@ -205,6 +236,8 @@ class BotoS3StorageClient:
                 response_checksum_validation="when_required",
             ),
         )
+        if pinned_ip:
+            _pin_botocore_client_to_ip(self._client, pinned_ip)
         self._ensured_buckets: set[str] = set()
 
     def bucket_exists(self, bucket_name: str) -> bool:

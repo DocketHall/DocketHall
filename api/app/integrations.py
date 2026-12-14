@@ -14,12 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Optional external integrations (e.g. Google Cloud API key configuration & validation)."""
+from concurrent.futures import ThreadPoolExecutor
 import contextvars
 import json
 import logging
 import os
 import smtplib
-import threading
 import urllib.error
 import urllib.request
 from email.message import EmailMessage
@@ -43,6 +43,7 @@ from .db import pool
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
+_EMAIL_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="smtp-mail")
 
 GOOGLE_DISCOVERY_URL = "https://www.googleapis.com/discovery/v1/apis?fields=kind"
 
@@ -679,7 +680,7 @@ def send_notification_email(
             logger.warning("Background notification email failed for event %s", event_key, exc_info=True)
 
     ctx = contextvars.copy_context()
-    threading.Thread(target=ctx.run, args=(_worker,), daemon=True).start()
+    _EMAIL_EXECUTOR.submit(ctx.run, _worker)
 
 
 def send_direct_email(
@@ -726,7 +727,7 @@ def send_direct_email(
             logger.warning("Background direct email failed", exc_info=True)
 
     ctx = contextvars.copy_context()
-    threading.Thread(target=ctx.run, args=(_worker,), daemon=True).start()
+    _EMAIL_EXECUTOR.submit(ctx.run, _worker)
 
 
 class EmailConfigIn(BaseModel):
