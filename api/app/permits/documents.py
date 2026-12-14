@@ -365,8 +365,8 @@ def download_property_survey(
             ).fetchone()
             if not owns:
                 raise HTTPException(status_code=403, detail="Access denied")
-    from ..storage import read_object_limited, safe_inline_media_type
-    resp = _storage().get_object(_bucket(), row[2])
+    from ..storage import get_object_or_404, read_object_limited, safe_inline_media_type
+    resp = get_object_or_404(_bucket(), row[2], detail="Survey file not found in storage")
     try:
         data = read_object_limited(resp, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:

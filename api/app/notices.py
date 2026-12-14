@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS city_notices (
     attachment_key  TEXT NOT NULL DEFAULT '',
     attachment_filename TEXT NOT NULL DEFAULT '',
     publish_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    scheduled_publish_at TIMESTAMPTZ,
     expires_at      DATE,
     deadline_at     DATE,
     is_pinned       BOOLEAN NOT NULL DEFAULT FALSE,
@@ -61,6 +62,7 @@ CREATE TABLE IF NOT EXISTS city_notices (
 );
 ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS attachment_key TEXT NOT NULL DEFAULT '';
 ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS attachment_filename TEXT NOT NULL DEFAULT '';
+ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS scheduled_publish_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS city_notices_cat_idx ON city_notices(category, is_published, publish_at DESC);
 CREATE TABLE IF NOT EXISTS city_notice_responses (
     id              BIGSERIAL PRIMARY KEY,
@@ -257,13 +259,14 @@ def create_notice(
     exp_date = _parse_optional_date(body.expires_at)
     dead_date = _parse_optional_date(body.deadline_at)
     pub_dt = _parse_optional_ts(body.publish_at)
+    sched_dt = pub_dt if (not body.is_published and pub_dt is not None) else None
     with pool.connection() as conn:
         row = conn.execute(
             sql.SQL(
                 "INSERT INTO city_notices "
                 "(title, category, summary, body, department, contact_info, attachment_url, "
-                " publish_at, expires_at, deadline_at, is_pinned, is_published, created_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s) "
+                " publish_at, scheduled_publish_at, expires_at, deadline_at, is_pinned, is_published, created_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s, %s) "
                 "RETURNING {}"
             ).format(sql.SQL(_COLS)),
             (
@@ -275,6 +278,7 @@ def create_notice(
                 body.contact_info.strip(),
                 _validate_attachment_url(body.attachment_url),
                 pub_dt,
+                sched_dt,
                 exp_date,
                 dead_date,
                 body.is_pinned,
@@ -304,11 +308,29 @@ def update_notice(
 ):
     exp_date = _parse_optional_date(body.expires_at) if body.expires_at is not None else None
     dead_date = _parse_optional_date(body.deadline_at) if body.deadline_at is not None else None
+    pub_dt = _parse_optional_ts(body.publish_at) if body.publish_at is not None else None
     clear_exp = body.expires_at is not None and not body.expires_at.strip()
     clear_dead = body.deadline_at is not None and not body.deadline_at.strip()
+    clear_pub = body.publish_at is not None and not body.publish_at.strip()
     with pool.connection() as conn:
-        prev = conn.execute("SELECT is_published FROM city_notices WHERE id = %s", (notice_id,)).fetchone()
-        was_published = bool(prev and prev[0])
+        prev = conn.execute(
+            "SELECT is_published, scheduled_publish_at FROM city_notices WHERE id = %s",
+            (notice_id,),
+        ).fetchone()
+        if not prev:
+            raise HTTPException(status_code=404, detail="Notice not found")
+        was_published = bool(prev[0])
+        target_published = body.is_published if body.is_published is not None else was_published
+        if target_published:
+            next_sched = None
+        elif clear_pub:
+            next_sched = None
+        elif pub_dt is not None:
+            next_sched = pub_dt
+        elif body.is_published is False:
+            next_sched = None
+        else:
+            next_sched = prev[1]
         row = conn.execute(
             sql.SQL(
                 "UPDATE city_notices SET "
@@ -319,6 +341,8 @@ def update_notice(
                 "department = COALESCE(%s, department), "
                 "contact_info = COALESCE(%s, contact_info), "
                 "attachment_url = COALESCE(%s, attachment_url), "
+                "publish_at = COALESCE(%s, publish_at), "
+                "scheduled_publish_at = %s, "
                 "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
                 "deadline_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, deadline_at) END, "
                 "is_pinned = COALESCE(%s, is_pinned), "
@@ -334,6 +358,8 @@ def update_notice(
                 body.department.strip() if body.department is not None else None,
                 body.contact_info.strip() if body.contact_info is not None else None,
                 _validate_attachment_url(body.attachment_url) if body.attachment_url is not None else None,
+                pub_dt,
+                next_sched,
                 clear_exp,
                 exp_date,
                 clear_dead,
@@ -358,12 +384,15 @@ def update_notice(
 
 
 def run_scheduled_publishing(request: Request | None = None) -> int:
-    """Publish draft notices whose scheduled publish_at timestamp has arrived."""
+    """Publish draft notices whose explicit scheduled_publish_at timestamp has arrived."""
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
-                "UPDATE city_notices SET is_published = TRUE, updated_at = now() "
-                "WHERE is_published = FALSE AND publish_at IS NOT NULL AND publish_at <= now() "
+                "UPDATE city_notices SET is_published = TRUE, "
+                "publish_at = COALESCE(scheduled_publish_at, now()), "
+                "scheduled_publish_at = NULL, updated_at = now() "
+                "WHERE is_published = FALSE AND scheduled_publish_at IS NOT NULL "
+                "AND scheduled_publish_at <= now() "
                 "RETURNING {}"
             ).format(sql.SQL(_COLS))
         ).fetchall()

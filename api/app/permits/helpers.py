@@ -814,7 +814,8 @@ def _notify_permit_staff(
             w_rows = conn.execute(
                 "SELECT u.email FROM permit_watchers pw "
                 "JOIN users u ON u.id = pw.user_id "
-                "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> ''",
+                "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> '' "
+                "AND u.role NOT IN ('applicant', 'read_only')",
                 (permit["id"],),
             ).fetchall()
         watcher_emails = [

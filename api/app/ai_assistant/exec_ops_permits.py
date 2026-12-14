@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import logging
+import math
 import re
 
 from psycopg import sql
@@ -422,7 +423,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         acct = str(args.get("account_number") or "").strip()
         pname = str(args.get("payer_name") or "").strip()
         addr = str(args.get("service_address") or "").strip()
-        amt = str(args.get("amount_due") or "0.00").strip().lstrip("$")
+        raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
+        try:
+            amt_val = float(raw_amt)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
+        if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
+            return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
+        amt = f"{amt_val:.2f}"
         due = str(args.get("due_date") or "").strip()
         desc = str(args.get("description") or "Quarterly Utility Bill").strip()
         year = datetime.now(timezone.utc).year
@@ -443,7 +451,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         pname = str(args.get("payer_name") or "").strip()
         addr = str(args.get("service_address") or "").strip()
         desc = str(args.get("description") or "").strip()
-        amt = str(args.get("amount_due") or "0.00").strip().lstrip("$")
+        raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
+        try:
+            amt_val = float(raw_amt)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
+        if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
+            return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
+        amt = f"{amt_val:.2f}"
         due = str(args.get("due_date") or "").strip()
         year = datetime.now(timezone.utc).year
         row = conn.execute(
