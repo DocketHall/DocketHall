@@ -205,7 +205,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
     if item_type == "permit":
         row = conn.execute(
             "UPDATE permits SET payment_status = 'paid', updated_at = now() "
-            "WHERE id = %s AND payment_status != 'paid' RETURNING permit_number",
+            "WHERE id = %s AND payment_status = 'unpaid' RETURNING permit_number",
             (item_id,),
         ).fetchone()
         if row:
@@ -225,21 +225,24 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
     elif item_type == "reservation":
         row = conn.execute(
             "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
-            "WHERE id = %s AND payment_status != 'paid' RETURNING reservation_number",
+            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+            "RETURNING reservation_number",
             (item_id,),
         ).fetchone()
         return bool(row)
     elif item_type == "program_registration":
         row = conn.execute(
             "UPDATE program_registrations SET payment_status = 'paid', updated_at = now() "
-            "WHERE id = %s AND payment_status != 'paid' RETURNING registration_number",
+            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+            "RETURNING registration_number",
             (item_id,),
         ).fetchone()
         return bool(row)
     elif item_type == "bill":
         prev = conn.execute(
             "SELECT amount_due, amount_paid FROM municipal_bills "
-            "WHERE id = %s AND payment_status != 'paid' FOR UPDATE",
+            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax') "
+            "FOR UPDATE",
             (item_id,),
         ).fetchone()
         if not prev:
@@ -248,7 +251,8 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str) -> bool
         row = conn.execute(
             "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = amount_due, paid_at = now(), "
             "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
-            "WHERE id = %s AND payment_status != 'paid' RETURNING reference_number, bill_type, account_number",
+            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax') "
+            "RETURNING reference_number, bill_type, account_number",
             (session_id, item_id),
         ).fetchone()
         if row:
@@ -443,6 +447,7 @@ def create_checkout_session(
 
 @router.post("/verify-session")
 def verify_checkout_session(body: VerifySessionIn):
+    require_not_demo_mode("Verifying online payments")
     secrets = _get_active_stripe_secrets()
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not enabled")

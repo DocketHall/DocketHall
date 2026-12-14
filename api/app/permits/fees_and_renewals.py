@@ -32,9 +32,10 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..audit import record_audit
-from ..auth import require_not_demo_mode, require_permission
+from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email
+from ..registry import is_module_enabled
 from .models import *  # noqa: F401,F403
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
@@ -481,6 +482,10 @@ def push_permit_to_agenda_backlog(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Create a Council/Commission Agenda Backlog item for a Planning & Zoning hearing."""
+    if not is_module_enabled("agendas"):
+        raise HTTPException(status_code=404, detail='Module "agendas" is disabled')
+    if not has_permission(user, "agendas.manage"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions: agendas.manage required")
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
         pd = dict(permit.get("planning_data") or {})

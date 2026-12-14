@@ -147,7 +147,8 @@ def send_permit_for_review(
         permit = _get_permit_or_404(conn, permit_id)
         for uid in target_ids:
             target = conn.execute(
-                "SELECT id, username, role, title, email FROM users WHERE id = %s AND is_active = TRUE",
+                "SELECT id, username, role, title, email FROM users "
+                "WHERE id = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                 (uid,),
             ).fetchone()
             if not target:
@@ -240,7 +241,8 @@ def update_permit_watchers(
             conn.execute("DELETE FROM permit_watchers WHERE permit_id = %s", (permit_id,))
             if clean_ids:
                 valid_rows = conn.execute(
-                    "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE",
+                    "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE "
+                    "AND role NOT IN ('applicant', 'read_only')",
                     (clean_ids,),
                 ).fetchall()
                 for (uid,) in valid_rows:

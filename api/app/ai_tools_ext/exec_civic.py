@@ -483,19 +483,37 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "record_compliance_inspection":
+        from datetime import timedelta
+        from ..permits.compliance import _add_months
         pid = int(args["program_id"])
-        res = str(args["result"]).strip().lower()
+        res = str(args.get("result") or "").strip().lower()
+        res = {"pass": "passed", "fail": "failed"}.get(res, res)
+        if res not in ("passed", "failed", "conditional"):
+            return {"ok": False, "error": f"Invalid inspection result '{res}'. Must be passed, failed, or conditional"}, None
         insp = str(args.get("inspector") or username).strip()
         notes = str(args.get("notes") or "").strip()
+        cur = conn.execute(
+            "SELECT cycle_months, certificate_number, status FROM recurring_compliance_programs WHERE id = %s",
+            (pid,),
+        ).fetchone()
+        if not cur:
+            return {"ok": False, "error": f"Compliance program #{pid} not found"}, None
+        insp_d = date.today()
+        cycle_months = cur[0] or 12
+        next_d = _add_months(insp_d, cycle_months) if res == "passed" else (insp_d + timedelta(days=30))
+        next_status = "active" if res == "passed" else ("non_compliant" if res == "failed" else cur[2])
+        cert_no = cur[1] or (f"CMP-{insp_d.year}-{pid:04d}" if res == "passed" else "")
         row = conn.execute(
-            "UPDATE recurring_compliance_programs SET last_inspected_date = CURRENT_DATE, last_result = %s, inspector = %s, "
-            "notes = COALESCE(NULLIF(%s, ''), notes), updated_at = now() WHERE id = %s RETURNING id, program_type, property_address",
-            (res, insp, notes, pid),
+            "UPDATE recurring_compliance_programs SET last_inspected_date = %s, next_inspection_date = %s, "
+            "last_result = %s, inspector = %s, status = %s, certificate_number = %s, "
+            "notes = COALESCE(NULLIF(%s, ''), notes), updated_at = now() "
+            "WHERE id = %s RETURNING id, program_type, property_address",
+            (insp_d, next_d, res, insp, next_status, cert_no, notes, pid),
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Compliance program #{pid} not found"}, None
         return (
-            {"ok": True, "program_id": row[0], "result": res},
+            {"ok": True, "program_id": row[0], "result": res, "status": next_status, "next_inspection_date": next_d.isoformat()},
             {"tool": name, "summary": f"Recorded {res} on {row[1]} ({row[2]})", "route": "/app/compliance-programs"},
         )
 

@@ -360,6 +360,7 @@ def list_legal_templates(_: dict = Depends(require_permission("pages.manage"))):
 
 @router.post("/seed-legal-templates")
 def seed_legal_templates(user: dict = Depends(require_permission("pages.manage"))):
+    require_not_demo_mode("Seeding legal template pages")
     created: list[str] = []
     skipped: list[str] = []
     with pool.connection() as conn:
