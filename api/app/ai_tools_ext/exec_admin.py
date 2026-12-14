@@ -20,6 +20,7 @@ from psycopg import sql
 
 def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
     if name == "delete_calendar_event":
+        from ..audit import record_audit
         from ..auth import is_demo_mode
         if is_demo_mode():
             return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
@@ -27,12 +28,14 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (eid,)).fetchone()
         if not row:
             return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
+        record_audit(username, "calendar.event_deleted", "calendar_events", eid, f"Deleted calendar event '{row[0]}' via AI assistant", conn=conn)
         return (
             {"ok": True, "deleted_event_id": eid},
             {"tool": name, "summary": f"Deleted calendar event '{row[0]}'", "route": "/app/calendar-manage"},
         )
 
     if name == "decide_facility_reservation":
+        from ..audit import record_audit
         from ..calendar_mod import RESERVATION_STATUSES, _find_reservation_conflict
         rid = int(args["reservation_id"])
         st = str(args["status"]).strip().lower()
@@ -40,6 +43,18 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if st not in RESERVATION_STATUSES:
             return {"ok": False, "error": f"Invalid status '{st}'. Must be one of: {', '.join(RESERVATION_STATUSES)}"}, None
         notes = str(args.get("staff_notes") or "").strip()
+        # Lock parent reservable_facilities before child facility_reservations to match calendar_mod.update_reservation.
+        fac_lookup = conn.execute(
+            "SELECT facility_id FROM facility_reservations WHERE id = %s",
+            (rid,),
+        ).fetchone()
+        if not fac_lookup:
+            return {"ok": False, "error": f"Reservation #{rid} not found"}, None
+        if st == "approved":
+            conn.execute(
+                "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
+                (fac_lookup[0],),
+            ).fetchone()
         cur = conn.execute(
             "SELECT facility_id, facility_name, event_date, rental_mode, start_time, end_time "
             "FROM facility_reservations WHERE id = %s FOR UPDATE",
@@ -48,10 +63,11 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if not cur:
             return {"ok": False, "error": f"Reservation #{rid} not found"}, None
         if st == "approved":
-            conn.execute(
-                "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
-                (cur[0],),
-            ).fetchone()
+            if cur[0] != fac_lookup[0]:
+                conn.execute(
+                    "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
+                    (cur[0],),
+                ).fetchone()
             conflict = _find_reservation_conflict(
                 conn, cur[0], cur[2], cur[3], cur[4], cur[5], exclude_id=rid
             )
@@ -64,12 +80,14 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Reservation #{rid} not found"}, None
+        record_audit(username, "reservation.updated", "facility_reservations", row[0], f"Set reservation {row[1]} to {row[2]} via AI assistant", conn=conn)
         return (
             {"ok": True, "reservation_id": row[0], "reservation_number": row[1], "status": row[2]},
             {"tool": name, "summary": f"Set reservation {row[1]} to {row[2]}", "route": "/app/calendar-manage"},
         )
 
     if name == "update_directory_entry":
+        from ..audit import record_audit
         from ..blog_utils import validate_optional_email
         eid = args.get("entry_id")
         nmatch = str(args.get("name_match") or "").strip()
@@ -102,6 +120,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": "Directory contact not found"}, None
+        record_audit(username, "directory.updated", "city_directory_entries", row[0], f"Updated directory contact '{row[1]}' via AI assistant", conn=conn)
         return (
             {"ok": True, "entry_id": row[0], "name": row[1]},
             {"tool": name, "summary": f"Updated directory contact '{row[1]}'", "route": "/app/directory-manage"},
@@ -134,6 +153,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "update_faq":
+        from ..audit import record_audit
         fid = int(args["faq_id"])
         sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
         params = []
@@ -153,6 +173,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"FAQ #{fid} not found"}, None
+        record_audit(username, "faq.updated", "city_faqs", row[0], f"Updated FAQ #{row[0]} via AI assistant", conn=conn)
         return (
             {"ok": True, "faq_id": row[0], "question": row[1]},
             {"tool": name, "summary": f"Updated FAQ #{row[0]}", "route": "/app/directory-manage"},
@@ -172,6 +193,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
 
     if name == "update_form":
         import json
+        from ..audit import record_audit
         from ..forms import _clean_fields, _parse_optional_date, normalize_forward_emails
         fid = args.get("form_id")
         fslug = str(args.get("slug") or "").strip()
@@ -216,6 +238,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": "Form not found"}, None
+        record_audit(username, "form.updated", "city_forms", row[0], f"Updated form '{row[2]}' via AI assistant", conn=conn)
         return (
             {"ok": True, "form_id": row[0], "slug": row[1], "title": row[2]},
             {"tool": name, "summary": f"Updated form '{row[2]}' (#{row[0]})", "route": "/app/forms-manage"},
@@ -425,7 +448,5 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             {"ok": True, "audit_log": [{"id": r[0], "actor": r[1], "action": r[2], "target_type": r[3], "summary": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
             None,
         )
-
-    return None
 
     return None

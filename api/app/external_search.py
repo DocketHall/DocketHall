@@ -62,6 +62,8 @@ def _validate_and_resolve_public_url(raw_url: str, *, resolve_dns: bool = True) 
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme.lower() not in ("http", "https"):
         raise ValueError(f"Unsupported URL scheme: {parsed.scheme}")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("URL must not contain embedded credentials")
     host = (parsed.hostname or "").strip().lower()
     if not host or host in _BLOCKED_HOSTS or host.endswith((".local", ".internal", ".localhost")):
         raise ValueError(f"Blocked or invalid host: {host or url}")

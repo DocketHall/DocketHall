@@ -94,7 +94,7 @@ class SecurityAuditRound6Tests(unittest.TestCase):
         self.assertIn('def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_admin)):', integ_src)
 
         backup_src = (API_APP / "backup" / "offsite_and_demo.py").read_text(encoding="utf-8")
-        self.assertIn("validate_public_url(s3_ep, resolve_dns=True)", backup_src)
+        self.assertIn("_validate_and_resolve_public_url(s3_ep, resolve_dns=True)", backup_src)
 
         gallery_src = (API_APP / "gallery.py").read_text(encoding="utf-8")
         self.assertIn('for card in ("gallery", "blog", "pages")', gallery_src)
