@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 # Capture a clean golden snapshot of the seeded demo database and local files.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SNAP_DIR="${SNAP_DIR:-/var/lib/dockethall-demo}"
 
 mkdir -p "$SNAP_DIR"
+chmod 700 "$SNAP_DIR"
 cd "$ROOT"
 
 echo "==> Dumping clean demo database to $SNAP_DIR/demo_seed.sql..."

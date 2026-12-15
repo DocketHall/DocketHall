@@ -217,7 +217,7 @@ echo "==> Setting up host-assisted in-app updater"
 UPGRADE_DIR="/var/lib/civicdesk-upgrade"
 mkdir -p "$UPGRADE_DIR"
 chown 10001:10001 "$UPGRADE_DIR"
-chmod 755 "$UPGRADE_DIR"
+chmod 700 "$UPGRADE_DIR"
 touch "${UPGRADE_DIR}/.host-watcher-enabled"
 export CIVICDESK_UPGRADE_SOURCE="$UPGRADE_DIR"
 

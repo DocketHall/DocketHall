@@ -44,6 +44,14 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     if (initialResetToken) {
       setMode('reset');
       setResetToken(initialResetToken);
+      if (typeof location !== 'undefined' && location.search.includes('reset=')) {
+        const sp = new URLSearchParams(location.search);
+        if (sp.has('reset')) {
+          sp.delete('reset');
+          const qs = sp.toString();
+          history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
+        }
+      }
     } else {
       setMode(initialRegister ? 'register' : 'login');
     }

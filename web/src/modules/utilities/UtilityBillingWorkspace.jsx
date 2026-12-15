@@ -137,16 +137,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/utilities/import-csv', {
+      const data = await api('/api/utilities/import-csv', {
         method: 'POST',
-        credentials: 'same-origin',
         body: fd,
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `CSV import failed (${res.status})`);
-      }
-      const data = await res.json();
       setBatchResult(data);
       showToast(`Generated ${data.created_count} utility statements (${data.batch_id})`, 'ok');
       if (csvInputRef.current) csvInputRef.current.value = '';
@@ -447,7 +441,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   {batchResult.errors?.length ? ` (${batchResult.errors.length} row errors)` : ''}.
                 </div>
                 <div className="actions" style={{ gap: '.4rem' }}>
-                  <a className="btn btn-sm btn-primary" href={batchResult.pdf_url} target="_blank" rel="noreferrer">
+                  <a className="btn btn-sm btn-primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
                     Download Combined Statements PDF ({batchResult.created_count} pages)
                   </a>
                   <button
@@ -485,7 +479,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{b.bill_count}</td>
                         <td>{b.paid_count} / {b.bill_count}</td>
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                          <a className="btn btn-sm btn-secondary" href={b.pdf_url} target="_blank" rel="noreferrer">
+                          <a className="btn btn-sm btn-secondary" href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
                             Download All Statements PDF
                           </a>
                           <button
