@@ -309,6 +309,8 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
             "/api/modules/public",
             "/api/codification/public",
             "/api/agendas/public",
+            "/api/calendar/public",
+            "/api/calendar/programs/public",
             "/api/records/public",
             "/api/public/transparency",
             "/api/blog/public",
