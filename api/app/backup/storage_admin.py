@@ -318,7 +318,7 @@ def list_storage_objects(
     status: str = Query("all", pattern="^(all|orphaned|referenced|recent)$"),
     q: str = Query("", max_length=200),
     grace_hours: int = Query(24, ge=0, le=720),
-    _: dict = Depends(require_permission("settings.manage")),
+    _: dict = Depends(require_infra_admin),
 ):
     """List object storage files, their reference status, and orphan summary."""
     with pool.connection() as conn:
@@ -392,6 +392,8 @@ def purge_orphaned_storage(
 ):
     """Preview or delete all unreferenced storage objects older than grace_hours."""
     require_not_demo_mode("Purging orphaned storage")
+    if not body.dry_run and body.grace_hours < 1:
+        raise HTTPException(status_code=400, detail="grace_hours must be at least 1 when dry_run is false")
     if not body.dry_run:
         require_recent_reauth(request)
     with pool.connection() as conn:
