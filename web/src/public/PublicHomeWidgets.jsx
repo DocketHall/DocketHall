@@ -288,7 +288,7 @@ export function NotifyMeCard({ t = (k) => k }) {
             <legend className="sr-only">Alert topics</legend>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
               {topics.map((tp) => (
-                <label key={tp.id} style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.9rem', cursor: 'pointer' }}>
+                <label key={tp.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', minHeight: 24, padding: '2px 0', fontSize: '.9rem', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     style={{ width: 'auto' }}
@@ -313,12 +313,12 @@ export function NotifyMeCard({ t = (k) => k }) {
             <input
               type="tel"
               aria-label="Mobile phone for SMS alerts"
-              placeholder={t('Mobile phone for SMS (optional)')}
+              placeholder={t('Mobile phone (optional)')}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               style={{ flex: 1, minWidth: 180 }}
             />
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.86rem' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 24, padding: '2px 0', fontSize: '.86rem' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={smsEnabled} onChange={(e) => setSmsEnabled(e.target.checked)} />
               <span>{t('SMS Alerts')}</span>
             </label>
