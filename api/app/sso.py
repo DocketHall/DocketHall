@@ -28,6 +28,7 @@ from .auth import (
     _token_hash,
     hash_password,
     require_admin,
+    require_admin_recent_reauth,
     require_not_demo_mode,
 )
 from .db import pool
@@ -132,7 +133,7 @@ def get_o365_config(request: Request, _: dict = Depends(require_admin)):
 
 
 @router.put("/api/integrations/o365")
-def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_admin)):
+def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Modifying Microsoft 365 SSO configuration")
     try:
         tid = _validate_o365_tenant_id(body.tenant_id)
@@ -169,7 +170,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
 
 
 @router.delete("/api/integrations/o365")
-def delete_o365_config(admin: dict = Depends(require_admin)):
+def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = %s", (_PROVIDER_KEY,))
@@ -412,11 +413,17 @@ def o365_login_callback(
         raise HTTPException(status_code=401, detail="Microsoft 365 token missing email, subject, or tenant")
     sso_key = _subject_key(token_tid, oid)
 
+    claim_verified = (
+        claims.get("xms_edov") in (True, 1, "1", "true", "True")
+        or claims.get("email_verified") is True
+    )
     allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
     is_multi_tenant_cfg = cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers")
+    if (is_multi_tenant_cfg or allowed_raw) and not (verified_email_claim and claim_verified):
+        raise HTTPException(status_code=403, detail="Verified email claim is required for Microsoft 365 SSO")
     if is_multi_tenant_cfg and cfg["auto_provision"] and not allowed_raw:
         raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
-    domain = email.split("@", 1)[1]
+    domain = (verified_email_claim if (is_multi_tenant_cfg or allowed_raw) else email).split("@", 1)[1]
     if allowed_raw and domain not in allowed_raw:
         raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
 
@@ -435,10 +442,6 @@ def o365_login_callback(
             if legacy:
                 conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (sso_key, legacy[0]))
                 row = legacy
-        claim_verified = (
-            claims.get("xms_edov") in (True, 1, "1", "true", "True")
-            or claims.get("email_verified") is True
-        )
         if not row:
             if verified_email_claim and claim_verified and (not is_multi_tenant_cfg or bool(allowed_raw)):
                 row = conn.execute(
@@ -461,6 +464,8 @@ def o365_login_callback(
                 no_acct_resp = RedirectResponse(url="/?sso_error=no_account", status_code=302)
                 no_acct_resp.delete_cookie(_STATE_COOKIE, path="/")
                 return no_acct_resp
+            if not (verified_email_claim and claim_verified):
+                raise HTTPException(status_code=403, detail="Verified email claim is required for SSO auto-provisioning")
             existing_email = conn.execute(
                 "SELECT 1 FROM users WHERE LOWER(email) = %s LIMIT 1",
                 (email,),
