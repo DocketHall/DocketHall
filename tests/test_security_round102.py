@@ -22,13 +22,6 @@ class SecurityRound102Tests(unittest.TestCase):
         observability._LAST_ALERT_AT.clear()
         sent_bodies: list[bytes] = []
 
-        class _FakeThread:
-            def __init__(self, target=None, daemon=None):
-                self._target = target
-
-            def start(self):
-                self._target()
-
         def _fake_urlopen(req, timeout=5, max_redirects=0):
             sent_bodies.append(req.data)
             cm = MagicMock()
@@ -38,7 +31,7 @@ class SecurityRound102Tests(unittest.TestCase):
         # Plaintext http:// rejected in production
         with (
             patch.dict(os.environ, {"ERROR_ALERT_WEBHOOK_URL": "http://alerts.example.com/hook", "ENVIRONMENT": "production"}, clear=False),
-            patch.object(observability.threading, "Thread", _FakeThread),
+            patch.object(observability._ALERT_EXECUTOR, "submit", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
             patch("api.app.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
         ):
             observability.send_error_alert("RuntimeError", "secret=abc123", path="/api/test", request_id="req1")
@@ -48,7 +41,7 @@ class SecurityRound102Tests(unittest.TestCase):
         observability._LAST_ALERT_AT.clear()
         with (
             patch.dict(os.environ, {"ERROR_ALERT_WEBHOOK_URL": "https://alerts.example.com/hook", "ENVIRONMENT": "production"}, clear=False),
-            patch.object(observability.threading, "Thread", _FakeThread),
+            patch.object(observability._ALERT_EXECUTOR, "submit", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
             patch("api.app.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
         ):
             observability.send_error_alert("RuntimeError", "SELECT * FROM users WHERE ssn='123-45-6789'", path="/api/test", request_id="req2")
