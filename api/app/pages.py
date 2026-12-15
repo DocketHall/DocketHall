@@ -208,17 +208,17 @@ def get_public_pages(q: str = Query("", max_length=200)):
             p_rows = conn.execute(
                 "SELECT id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at "
                 "FROM city_pages WHERE is_public = TRUE AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR category ILIKE %s) "
-                "ORDER BY sort_order ASC, title ASC",
+                "ORDER BY sort_order ASC, title ASC LIMIT 200",
                 (ql, ql, ql, ql),
             ).fetchall()
         else:
             p_rows = conn.execute(
                 "SELECT id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at "
-                "FROM city_pages WHERE is_public = TRUE ORDER BY sort_order ASC, title ASC"
+                "FROM city_pages WHERE is_public = TRUE ORDER BY sort_order ASC, title ASC LIMIT 200"
             ).fetchall()
         l_rows = conn.execute(
             "SELECT id, label, description, url, sort_order, is_public, created_at "
-            "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC"
+            "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC LIMIT 200"
         ).fetchall()
     return {
         "pages": [_row_to_page(r) for r in p_rows],
@@ -376,16 +376,16 @@ def seed_legal_templates(user: dict = Depends(require_permission("pages.manage")
     skipped: list[str] = []
     with pool.connection() as conn:
         for idx, tpl in enumerate(LEGAL_TEMPLATES):
-            exists = conn.execute("SELECT id FROM city_pages WHERE slug = %s", (tpl["slug"],)).fetchone()
-            if exists:
-                skipped.append(tpl["slug"])
-                continue
-            conn.execute(
+            row = conn.execute(
                 "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, TRUE, %s)",
+                "VALUES (%s, %s, %s, %s, %s, %s, TRUE, %s) "
+                "ON CONFLICT (slug) DO NOTHING RETURNING id",
                 (tpl["slug"], tpl["title"], tpl["summary"], tpl["body"], tpl["category"], 90 + idx, user["username"]),
-            )
-            created.append(tpl["slug"])
+            ).fetchone()
+            if row:
+                created.append(tpl["slug"])
+            else:
+                skipped.append(tpl["slug"])
     if created:
         record_audit(user["username"], "pages.seed_legal_templates", f"Created {', '.join(created)}")
     return {"created": created, "skipped": skipped}

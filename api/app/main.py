@@ -315,6 +315,8 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
             "/api/forms/public",
             "/api/public/transparency",
             "/api/blog/public",
+            "/api/gallery/public/albums",
+            "/api/pages/public",
             "/api/directory/public",
             "/api/directory/locations/public",
             "/api/docs/public",

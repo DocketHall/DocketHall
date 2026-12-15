@@ -252,6 +252,7 @@ def global_public_search(q: str = Query("", max_length=200)):
                             continue
                     except ValueError:
                         logger.debug("Optional search/metrics query skipped", exc_info=True)
+                        continue
                 results.append({
                     "module_id": "records",
                     "module_label": "Public Record",
@@ -667,5 +668,9 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
     )
     return HTMLResponse(
         content=html,
-        headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"},
+        headers={
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+            "Cache-Control": "public, max-age=60",
+            "Vary": "Host",
+        },
     )
