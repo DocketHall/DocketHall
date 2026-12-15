@@ -18,10 +18,11 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
+from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import require_public_card_enabled
 
@@ -194,6 +195,12 @@ def bootstrap() -> None:
 router = APIRouter(prefix="/api/directory", tags=["directory"])
 
 
+def _validate_email_field(v: str | None) -> str | None:
+    if v is None:
+        return None
+    return validate_optional_email(v)
+
+
 class ContactIn(BaseModel):
     name: str = Field(..., max_length=160)
     title_role: str = Field("", max_length=160)
@@ -205,6 +212,8 @@ class ContactIn(BaseModel):
     is_elected: bool = False
     sort_order: int = 0
     is_public: bool = True
+
+    _check_email = field_validator("email")(_validate_email_field)
 
 
 class ContactPatch(BaseModel):
@@ -218,6 +227,8 @@ class ContactPatch(BaseModel):
     is_elected: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
+
+    _check_email = field_validator("email")(_validate_email_field)
 
 
 class FaqIn(BaseModel):
@@ -249,6 +260,8 @@ class ResourceIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
+    _check_email = field_validator("email")(_validate_email_field)
+
 
 class ResourcePatch(BaseModel):
     name: str | None = Field(None, max_length=200)
@@ -262,6 +275,8 @@ class ResourcePatch(BaseModel):
     is_featured: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
+
+    _check_email = field_validator("email")(_validate_email_field)
 
 
 def _clean_optional_url(raw: str) -> str:
@@ -357,6 +372,8 @@ class BoardMemberIn(BaseModel):
     sort_order: int = 0
     notes: str = Field("", max_length=2000)
 
+    _check_email = field_validator("email")(_validate_email_field)
+
 
 class BoardMemberPatch(BaseModel):
     board_name: str | None = Field(None, max_length=160)
@@ -369,6 +386,8 @@ class BoardMemberPatch(BaseModel):
     is_public: bool | None = None
     sort_order: int | None = None
     notes: str | None = Field(None, max_length=2000)
+
+    _check_email = field_validator("email")(_validate_email_field)
 
 
 def _row_to_location(r) -> dict:
@@ -409,6 +428,8 @@ class LocationIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
+    _check_email = field_validator("email")(_validate_email_field)
+
 
 class LocationPatch(BaseModel):
     name: str | None = Field(None, max_length=200)
@@ -426,6 +447,8 @@ class LocationPatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
+    _check_email = field_validator("email")(_validate_email_field)
+
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("directory"))])
 def get_public_directory(q: str = Query("", max_length=200), resource_category: str = Query("", max_length=100)):
@@ -438,14 +461,14 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
                 "       is_elected, sort_order, is_public, created_at "
                 "FROM city_directory_entries "
                 "WHERE is_public = TRUE AND (name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s OR email ILIKE %s) "
-                "ORDER BY is_elected DESC, sort_order ASC, name ASC",
+                "ORDER BY is_elected DESC, sort_order ASC, name ASC LIMIT 200",
                 (ql, ql, ql, ql),
             ).fetchall()
             f_rows = conn.execute(
                 "SELECT id, question, answer, category, sort_order, is_public, created_at, updated_at "
                 "FROM city_faqs "
                 "WHERE is_public = TRUE AND (question ILIKE %s OR answer ILIKE %s OR category ILIKE %s) "
-                "ORDER BY category ASC, sort_order ASC, id ASC",
+                "ORDER BY category ASC, sort_order ASC, id ASC LIMIT 200",
                 (ql, ql, ql),
             ).fetchall()
             r_rows = conn.execute(
@@ -454,7 +477,7 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
                 "FROM city_community_resources "
                 "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
                 "AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
-                "ORDER BY is_featured DESC, sort_order ASC, name ASC",
+                "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 200",
                 (rc_filter, rc_filter, ql, ql, ql, ql),
             ).fetchall()
             b_rows = conn.execute(
@@ -462,7 +485,7 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
                 "       is_vacant, is_public, sort_order, notes, created_at "
                 "FROM city_board_members "
                 "WHERE is_public = TRUE AND (board_name ILIKE %s OR seat_name ILIKE %s OR member_name ILIKE %s) "
-                "ORDER BY board_name ASC, sort_order ASC, id ASC",
+                "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT 200",
                 (ql, ql, ql),
             ).fetchall()
             l_rows = conn.execute(
@@ -470,7 +493,7 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
                 "       amenities, ada_accessible, latitude, longitude, sort_order, is_public, created_at, updated_at "
                 "FROM city_locations "
                 "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s OR amenities ILIKE %s) "
-                "ORDER BY sort_order ASC, name ASC",
+                "ORDER BY sort_order ASC, name ASC LIMIT 200",
                 (ql, ql, ql, ql, ql),
             ).fetchall()
         else:
@@ -478,32 +501,32 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
                 "SELECT id, name, title_role, department, email, phone, office_hours, notes, "
                 "       is_elected, sort_order, is_public, created_at "
                 "FROM city_directory_entries WHERE is_public = TRUE "
-                "ORDER BY is_elected DESC, sort_order ASC, name ASC"
+                "ORDER BY is_elected DESC, sort_order ASC, name ASC LIMIT 200"
             ).fetchall()
             f_rows = conn.execute(
                 "SELECT id, question, answer, category, sort_order, is_public, created_at, updated_at "
                 "FROM city_faqs WHERE is_public = TRUE "
-                "ORDER BY category ASC, sort_order ASC, id ASC"
+                "ORDER BY category ASC, sort_order ASC, id ASC LIMIT 200"
             ).fetchall()
             r_rows = conn.execute(
                 "SELECT id, name, category, description, address, phone, email, website_url, hours, "
                 "       is_featured, sort_order, is_public, created_at, updated_at "
                 "FROM city_community_resources "
                 "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
-                "ORDER BY is_featured DESC, sort_order ASC, name ASC",
+                "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 200",
                 (rc_filter, rc_filter),
             ).fetchall()
             b_rows = conn.execute(
                 "SELECT id, board_name, seat_name, member_name, email, term_start, term_end, "
                 "       is_vacant, is_public, sort_order, notes, created_at "
                 "FROM city_board_members WHERE is_public = TRUE "
-                "ORDER BY board_name ASC, sort_order ASC, id ASC"
+                "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT 200"
             ).fetchall()
             l_rows = conn.execute(
                 "SELECT id, name, category, description, address, hours, phone, email, website_url, "
                 "       amenities, ada_accessible, latitude, longitude, sort_order, is_public, created_at, updated_at "
                 "FROM city_locations WHERE is_public = TRUE "
-                "ORDER BY sort_order ASC, name ASC"
+                "ORDER BY sort_order ASC, name ASC LIMIT 200"
             ).fetchall()
     return {
         "contacts": [_row_to_contact(r) for r in c_rows],
@@ -873,7 +896,7 @@ def list_public_locations(q: str = Query("", max_length=200), category: str = Qu
                 "SELECT {} FROM city_locations "
                 "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
                 "AND (%s = '%%' OR name ILIKE %s OR description ILIKE %s OR address ILIKE %s OR amenities ILIKE %s) "
-                "ORDER BY sort_order ASC, name ASC"
+                "ORDER BY sort_order ASC, name ASC LIMIT 200"
             ).format(sql.SQL(_LOC_COLS)),
             (cat, cat, ql, ql, ql, ql, ql),
         ).fetchall()
