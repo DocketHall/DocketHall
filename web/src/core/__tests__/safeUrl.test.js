@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExternalHttpUrl, safeHttpUrl } from '../safeUrl.js';
+import { isExternalHttpUrl, safeAppRedirectPath, safeHttpUrl } from '../safeUrl.js';
 import { buildPermitPaymentUrl } from '../../modules/permits/paymentUrl.js';
 
 describe('safeHttpUrl', () => {
@@ -24,5 +24,14 @@ describe('safeHttpUrl', () => {
 
   it('prevents buildPermitPaymentUrl from returning javascript: URLs', () => {
     expect(buildPermitPaymentUrl('javascript:alert(1)', { permit_number: 'P-1' })).toBe('');
+  });
+
+  it('validates /app redirect paths with path boundaries', () => {
+    expect(safeAppRedirectPath('/app')).toBe('/app');
+    expect(safeAppRedirectPath('/app/field-inspector?id=5#x')).toBe('/app/field-inspector?id=5#x');
+    expect(safeAppRedirectPath('/app-other')).toBe('/app');
+    expect(safeAppRedirectPath('/app\\evil')).toBe('/app');
+    expect(safeAppRedirectPath('/app\n/evil')).toBe('/app');
+    expect(safeAppRedirectPath('https://evil.example/app', '')).toBe('');
   });
 });

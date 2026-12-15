@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { safeAppRedirectPath } from '../core/safeUrl.js';
 
 export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }) {
   const dlgRef = useRef(null);
@@ -57,7 +58,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     if (!open && dlg.open) dlg.close();
   }, [open]);
 
-  const rawNext = nextUrl && nextUrl.startsWith('/app') ? nextUrl : '/app';
+  const rawNext = safeAppRedirectPath(nextUrl);
   const safeNext = rawNext.includes('#') ? rawNext : `${rawNext}${location.hash || ''}`;
 
   async function handleSubmit(e) {
