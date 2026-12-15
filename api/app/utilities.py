@@ -1763,6 +1763,10 @@ def transfer_utility_account(
     return {"closed_account_id": account_id, "new_account": _row_to_account(new_r)}
 
 
+_MAX_PENDING_UTILITY_APPS_PER_EMAIL = 10
+_MAX_PENDING_UTILITY_APPS_PER_ADDRESS = 3
+
+
 @router.post("/accounts/apply", status_code=201)
 def apply_for_utility_account(
     body: AccountApplicationIn,
@@ -1770,10 +1774,38 @@ def apply_for_utility_account(
 ):
     """Submit a new resident utility account / service transfer application (pending clerk approval)."""
     require_not_demo_mode("Applying for utility accounts")
-    if not has_permission(user, "utilities.manage") and not is_public_card_enabled("utilities"):
+    is_mgr = has_permission(user, "utilities.manage")
+    if not is_mgr and not is_public_card_enabled("utilities"):
         raise HTTPException(status_code=404, detail="Utility account applications are currently disabled")
+    clean_email = _validate_optional_email(body.customer_email or user.get("email") or "")
+    clean_addr = body.service_address.strip()
     acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        if not is_mgr:
+            if clean_addr:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_addr:{clean_addr.lower()}",))
+                addr_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM utility_accounts "
+                    "WHERE status = 'pending' AND LOWER(service_address) = LOWER(%s)",
+                    (clean_addr,),
+                ).fetchone()[0]
+                if int(addr_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_ADDRESS:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="Too many pending utility account applications for this service address",
+                    )
+            if clean_email:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_email:{clean_email.lower()}",))
+                email_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM utility_accounts "
+                    "WHERE status = 'pending' AND LOWER(customer_email) = LOWER(%s)",
+                    (clean_email,),
+                ).fetchone()[0]
+                if int(email_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_EMAIL:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="Too many pending utility account applications for this email address",
+                    )
         r = conn.execute(
             sql.SQL(
                 "INSERT INTO utility_accounts "
@@ -1785,20 +1817,20 @@ def apply_for_utility_account(
             (
                 acct_num,
                 body.customer_name.strip(),
-                _validate_optional_email(body.customer_email or user.get("email") or ""),
-                body.mailing_address_line1.strip() or body.service_address.strip(),
+                clean_email,
+                body.mailing_address_line1.strip() or clean_addr,
                 body.mailing_address_line2.strip(),
                 body.mailing_city.strip(),
                 body.mailing_state.strip(),
                 body.mailing_zip.strip(),
                 bool(body.paperless_only),
-                body.service_address.strip(),
+                clean_addr,
                 body.meter_id.strip(),
                 body.parcel_id.strip(),
                 body.notes.strip(),
             ),
         ).fetchone()
-    record_audit(user["username"], "utilities.apply_account", "utility_account", acct_num, f"Utility account application for {body.service_address.strip()}")
+    record_audit(user["username"], "utilities.apply_account", "utility_account", acct_num, f"Utility account application for {clean_addr}")
     return _row_to_account(r)
 
 
