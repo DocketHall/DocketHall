@@ -8,7 +8,7 @@ import pathlib
 import sys
 import types
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from starlette.responses import Response
 
