@@ -25,6 +25,7 @@ from xml.sax.saxutils import escape as _xml_escape
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
 from .blog_utils import validate_optional_email
@@ -494,12 +495,24 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         if not allow_anon and (not sname or not semail):
             raise HTTPException(status_code=400, detail="Name and email are required for this form")
 
-        resp = body.responses if isinstance(body.responses, dict) else {}
-        if len(resp) > _MAX_FORM_RESPONSE_KEYS:
+        raw_resp = body.responses if isinstance(body.responses, dict) else {}
+        if len(raw_resp) > _MAX_FORM_RESPONSE_KEYS:
             raise HTTPException(status_code=400, detail="Too many response fields")
-        serialized_resp = json.dumps(resp)
-        if len(serialized_resp.encode("utf-8")) > _MAX_FORM_RESPONSES_BYTES:
+        if len(json.dumps(raw_resp).encode("utf-8")) > _MAX_FORM_RESPONSES_BYTES:
             raise HTTPException(status_code=413, detail="Form submission payload exceeds 64 KB limit")
+        allowed_fields = {fld["key"]: fld for fld in fields if isinstance(fld, dict) and fld.get("key")}
+        resp: dict[str, Any] = {}
+        for k, v in raw_resp.items():
+            if k not in allowed_fields:
+                continue
+            fld = allowed_fields[k]
+            if fld.get("type") in ("select", "radio"):
+                opts = fld.get("options") or []
+                val_str = str(v or "").strip()
+                if val_str and opts and val_str not in opts:
+                    raise HTTPException(status_code=400, detail=f"Invalid option for '{fld.get('label', k)}'")
+            resp[k] = v
+        serialized_resp = json.dumps(resp)
         for fld in fields:
             if not fld.get("required"):
                 continue
@@ -530,25 +543,27 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
     fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
     if fwd_recipients:
         from .integrations import send_direct_email
-        lines = [
-            f"Form: {f_row[2]}",
-            f"Submission ID: #{s_row[0]}",
-            f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
-            "",
-            "Responses:",
-        ]
-        for fld in fields:
-            val = resp.get(fld["key"], "")
-            if isinstance(val, dict):
-                val = f"{val.get('answer', '')}: {val.get('explanation', '')}".strip(": ")
-            lines.append(f"- {fld.get('label', fld['key'])}: {val}")
-        send_direct_email(
-            fwd_recipients,
-            f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
-            "\n".join(lines),
-            link_path="/app#forms-manage",
-            request=request,
-        )
+        from .rate_limit import check_form_forward_email_rate_limit
+        if check_form_forward_email_rate_limit(form_id):
+            lines = [
+                f"Form: {f_row[2]}",
+                f"Submission ID: #{s_row[0]}",
+                f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
+                "",
+                "Responses:",
+            ]
+            for fld in fields:
+                val = resp.get(fld["key"], "")
+                if isinstance(val, dict):
+                    val = f"{val.get('answer', '')}: {val.get('explanation', '')}".strip(": ")
+                lines.append(f"- {fld.get('label', fld['key'])}: {val}")
+            send_direct_email(
+                fwd_recipients,
+                f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
+                "\n".join(lines),
+                link_path="/app#forms-manage",
+                request=request,
+            )
     if semail and "@" in semail:
         from .integrations import send_direct_email
         from .rate_limit import check_public_confirm_email_rate_limit
@@ -599,26 +614,36 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
     closes = _parse_optional_date(body.closes_at)
     with pool.connection() as conn:
         slug = base_slug
-        if conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
-            dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
-            slug = dated
-            n = 2
-            while conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
-                slug = f"{dated}-{n}"
-                n += 1
-        row = conn.execute(
-            sql.SQL(
-                "INSERT INTO city_forms "
-                "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
-                "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING {}"
-            ).format(sql.SQL(_FORM_COLS)),
-            (
-                slug, title, body.form_kind, body.description.strip(), json.dumps(fields),
-                body.allow_anonymous, body.show_poll_results, closes, body.is_public, body.sort_order, user["username"],
-                body.forward_emails.strip(),
-            ),
-        ).fetchone()
+        row = None
+        for _ in range(5):
+            if conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
+                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                slug = dated
+                n = 2
+                while conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
+                    slug = f"{dated}-{n}"
+                    n += 1
+            try:
+                with conn.transaction():
+                    row = conn.execute(
+                        sql.SQL(
+                            "INSERT INTO city_forms "
+                            "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
+                            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
+                            "RETURNING {}"
+                        ).format(sql.SQL(_FORM_COLS)),
+                        (
+                            slug, title, body.form_kind, body.description.strip(), json.dumps(fields),
+                            body.allow_anonymous, body.show_poll_results, closes, body.is_public, body.sort_order, user["username"],
+                            body.forward_emails.strip(),
+                        ),
+                    ).fetchone()
+                break
+            except UniqueViolation:
+                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                slug = f"{dated}-{n}" if "n" in locals() else dated
+        if row is None:
+            raise HTTPException(status_code=409, detail="Form slug already exists")
     record_audit(user["username"], "form.create", title)
     return _row_to_form(row, include_forward=True)
 

@@ -442,7 +442,8 @@ def _build_performance_metrics() -> dict:
                         "       COUNT(*), "
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')), "
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready') "
-                        "             AND (due_date = '' OR COALESCE(fulfilled_at, updated_at)::date <= NULLIF(due_date, '')::date)), "
+                        "             AND (due_date = '' OR (due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
+                        "                  AND COALESCE(fulfilled_at, updated_at)::date <= (CASE WHEN due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN due_date::date END)))), "
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0) "
                         "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) "
                         "FROM public_records_requests "
@@ -664,4 +665,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
         f"<meta name=\"twitter:description\" content=\"{d_esc}\">"
         f"</head><body><h1>{t_esc}</h1><p>{d_esc}</p><p><a href=\"{u_esc}\">Open in DocketHall</a></p></body></html>"
     )
-    return HTMLResponse(content=html)
+    return HTMLResponse(
+        content=html,
+        headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"},
+    )
