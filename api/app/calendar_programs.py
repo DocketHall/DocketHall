@@ -264,6 +264,16 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         if prog[4] and prog[4] < date.today():
             raise HTTPException(status_code=400, detail="Registration deadline has passed")
 
+        dup = conn.execute(
+            "SELECT 1 FROM program_registrations "
+            "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') "
+            "AND LOWER(participant_name) = LOWER(%s) "
+            "AND ((%s <> '' AND LOWER(contact_email) = LOWER(%s)) OR (%s = '' AND contact_phone = %s))",
+            (program_id, participant_name, contact_email, contact_email, contact_email, body.contact_phone.strip()),
+        ).fetchone()
+        if dup:
+            raise HTTPException(status_code=409, detail="This participant is already registered for this program")
+
         enrolled_cnt = conn.execute(
             "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
             (program_id,),
@@ -391,9 +401,16 @@ def lookup_public_registration(registration_number: str = Query(..., min_length=
 
 
 @router.get("/programs")
-def list_programs(_: dict = Depends(require_permission("calendar.manage"))):
+def list_programs(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(require_permission("calendar.manage")),
+):
     with pool.connection() as conn:
-        rows = conn.execute(_PROG_SELECT + "GROUP BY p.id ORDER BY p.start_date DESC, p.id DESC").fetchall()
+        rows = conn.execute(
+            _PROG_SELECT + "GROUP BY p.id ORDER BY p.start_date DESC, p.id DESC LIMIT %s OFFSET %s",
+            (limit, offset),
+        ).fetchall()
     return [_row_to_program(r) for r in rows]
 
 
@@ -518,6 +535,8 @@ def delete_program(program_id: int, user: dict = Depends(require_permission("cal
 @router.get("/programs/{program_id}/registrations")
 def list_program_registrations(
     program_id: int,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("calendar.manage")),
 ):
     with pool.connection() as conn:
@@ -531,8 +550,9 @@ def list_program_registrations(
             "p.title, p.schedule_summary, p.start_date "
             "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
             "WHERE r.program_id = %s "
-            "ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'waitlisted' THEN 1 ELSE 2 END, r.created_at ASC",
-            (program_id,),
+            "ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'waitlisted' THEN 1 ELSE 2 END, r.created_at ASC "
+            "LIMIT %s OFFSET %s",
+            (program_id, limit, offset),
         ).fetchall()
     return [_row_to_registration(r) for r in rows]
 
@@ -549,7 +569,7 @@ def export_program_roster_csv(
         rows = conn.execute(
             "SELECT registration_number, participant_name, participant_age, guardian_name, "
             "contact_email, contact_phone, emergency_contact, status, fee_amount, payment_status, notes, created_at "
-            "FROM program_registrations WHERE program_id = %s ORDER BY created_at ASC",
+            "FROM program_registrations WHERE program_id = %s ORDER BY created_at ASC LIMIT 10000",
             (program_id,),
         ).fetchall()
 

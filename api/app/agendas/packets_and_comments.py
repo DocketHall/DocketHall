@@ -243,6 +243,8 @@ def _build_packet_response(
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=60, stale-while-revalidate=300" if public_cache else "private, no-store",
     }
+    if public_cache:
+        headers["Vary"] = "Host"
     return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 
@@ -262,6 +264,8 @@ def _build_minutes_response(
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=60, stale-while-revalidate=300" if public_cache else "private, no-store",
     }
+    if public_cache:
+        headers["Vary"] = "Host"
     return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 
@@ -575,7 +579,7 @@ class CommentStatusPatch(BaseModel):
 
 
 @router.get("/public/{agenda_id}", dependencies=[Depends(require_public_card_enabled("agendas"))])
-def get_public_agenda_detail(agenda_id: int):
+def get_public_agenda_detail(agenda_id: int, response: Response):
     with pool.connection() as conn:
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
@@ -587,9 +591,11 @@ def get_public_agenda_detail(agenda_id: int):
             "FROM agenda_public_comments c "
             "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id "
             "WHERE c.agenda_id = %s AND c.status = 'approved' "
-            "ORDER BY c.id DESC",
+            "ORDER BY c.id DESC LIMIT 200",
             (agenda_id,),
         ).fetchall()
+    response.headers["Cache-Control"] = "public, max-age=15, stale-while-revalidate=30"
+    response.headers["Vary"] = "Host"
     return {
         "id": agenda["id"],
         "title": agenda["title"],
@@ -627,6 +633,24 @@ def get_public_agenda_detail(agenda_id: int):
     }
 
 
+_MAX_PUBLIC_COMMENTS_PER_AGENDA = 200
+_MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA = 10
+_COMMENT_NOTIFY_COOLDOWN_SECONDS = 300.0
+_COMMENT_NOTIFY_LAST: dict[tuple[str, int], float] = {}
+_COMMENT_NOTIFY_LOCK = __import__("threading").Lock()
+
+
+def _should_send_comment_notification(agenda_id: int) -> bool:
+    now = __import__("time").monotonic()
+    key = (get_current_tenant_slug() or "default", agenda_id)
+    with _COMMENT_NOTIFY_LOCK:
+        last = _COMMENT_NOTIFY_LAST.get(key, 0.0)
+        if now - last < _COMMENT_NOTIFY_COOLDOWN_SECONDS:
+            return False
+        _COMMENT_NOTIFY_LAST[key] = now
+        return True
+
+
 @router.post("/public/{agenda_id}/comments", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))])
 def submit_public_comment(
     agenda_id: int,
@@ -641,9 +665,22 @@ def submit_public_comment(
         raise HTTPException(status_code=400, detail="Please enter a comment of at least 3 characters")
     # Always attribute public comments to the authenticated account; never trust client-supplied author_name.
     author_name = user["username"]
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
+        conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
+        total_cnt = conn.execute(
+            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s",
+            (agenda_id,),
+        ).fetchone()[0]
+        if int(total_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:
+            raise HTTPException(status_code=429, detail="Public comment limit reached for this agenda")
+        user_cnt = conn.execute(
+            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND author_user_id = %s",
+            (agenda_id, user["id"]),
+        ).fetchone()[0]
+        if int(user_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA:
+            raise HTTPException(status_code=429, detail="You have reached the public comment limit for this agenda")
         item_title = ""
         if body.agenda_item_id is not None:
             ok = conn.execute(
@@ -669,13 +706,14 @@ def submit_public_comment(
             ),
         ).fetchone()
     record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row[0]}")
-    send_notification_email(
-        "agendas_public_comment",
-        f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
-        f"Author: {author_name}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
-        link_path=f"/app#agendas/{agenda_id}",
-        request=request,
-    )
+    if _should_send_comment_notification(agenda_id):
+        send_notification_email(
+            "agendas_public_comment",
+            f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
+            f"Author: {author_name}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
+            link_path=f"/app#agendas/{agenda_id}",
+            request=request,
+        )
     return {
         "id": row[0],
         "agenda_item_id": body.agenda_item_id,
