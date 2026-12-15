@@ -115,7 +115,8 @@ class TestRound31SecurityStaticTests(unittest.TestCase):
 
     def test_api_dockerfile_narrows_forwarded_allow_ips(self) -> None:
         dockerfile = (ROOT / "api" / "Dockerfile").read_text(encoding="utf-8")
-        self.assertIn("--forwarded-allow-ips=127.0.0.1,172.16.0.0/12", dockerfile)
+        self.assertIn('ENV FORWARDED_ALLOW_IPS="127.0.0.1,172.16.0.0/12"', dockerfile)
+        self.assertNotIn("--forwarded-allow-ips=", dockerfile)
         self.assertNotIn("10.0.0.0/8", dockerfile)
         self.assertNotIn("192.168.0.0/16", dockerfile)
 
