@@ -126,11 +126,18 @@ def schema_for_slug(slug: str) -> str:
 
 def tenant_object_key(key: str) -> str:
     """Prefix S3 object keys with tenants/<slug>/ in multi-tenant schemas."""
-    clean = (key or "").lstrip("/")
+    raw = key or ""
+    if "\\" in raw or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        raise ValueError("Invalid object key path")
+    clean = raw.lstrip("/")
     if not clean:
         return ""
+    if ".." in clean.split("/"):
+        raise ValueError("Invalid object key path")
     slug = get_current_tenant_slug()
     if slug == "default":
+        if clean.startswith("tenants/"):
+            raise ValueError("Cross-tenant object key is not permitted on default tenant")
         return clean
     prefix = f"tenants/{slug}/"
     return clean if clean.startswith(prefix) else f"{prefix}{clean}"
@@ -262,12 +269,15 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
             return None
 
         if host in ("localhost", "127.0.0.1"):
-            row = conn.execute(
-                "SELECT slug, schema_name FROM public.platform_tenants "
-                "WHERE slug = 'default' AND status = 'active'"
-            ).fetchone()
-            if row:
-                return (row[0], row[1])
+            from .auth import is_managed_hosting
+
+            if not is_managed_hosting():
+                row = conn.execute(
+                    "SELECT slug, schema_name FROM public.platform_tenants "
+                    "WHERE slug = 'default' AND status = 'active'"
+                ).fetchone()
+                if row:
+                    return (row[0], row[1])
 
     return None
 
@@ -347,7 +357,7 @@ def create_tenant(body: TenantCreateIn):
                         raise HTTPException(status_code=409, detail=f"Domain '{domain}' is already assigned")
                 conn.execute(
                     "INSERT INTO public.platform_tenants (slug, schema_name, display_name, custom_domain, status) "
-                    "VALUES (%s, %s, %s, %s, 'active')",
+                    "VALUES (%s, %s, %s, %s, 'provisioning')",
                     (slug, schema, display_name, domain),
                 )
                 conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
@@ -373,6 +383,12 @@ def create_tenant(body: TenantCreateIn):
                     )
                 finally:
                     conn.execute("SET search_path TO public")
+
+    with raw_connection() as conn:
+        conn.execute(
+            "UPDATE public.platform_tenants SET status = 'active' WHERE slug = %s",
+            (slug,),
+        )
 
     record_audit("platform_admin", "tenant.create", "tenant", slug, f"Created tenant {slug} (domain={domain or 'none'})")
     return {
