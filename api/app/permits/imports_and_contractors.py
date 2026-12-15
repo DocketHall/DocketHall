@@ -120,7 +120,7 @@ def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permiss
              body.owner_name.strip(), body.lot.strip(), body.block.strip(), body.section.strip(), body.notes.strip(),
              body.zoning_district.strip(), body.latitude, body.longitude),
         ).fetchone()
-    record_audit(user["username"], "permits.parcel_upserted", f"Parcel {pid}")
+    record_audit(user["username"], "permits.parcel_upserted", "permit_parcels", str(row[0]), f"Parcel {pid}")
     return {
         "id": row[0], "parcel_id": row[1], "address": row[2], "building_name": row[3],
         "suite_name": row[4], "owner_name": row[5], "lot": row[6], "block": row[7],
@@ -229,7 +229,7 @@ def import_parcels_csv(
                 ),
             )
             imported += 1
-    record_audit(user["username"], "permits.parcels_import_csv", f"Imported {imported} parcel(s), skipped {skipped}")
+    record_audit(user["username"], "permits.parcels_import_csv", "permit_parcels", "csv_import", f"Imported {imported} parcel(s), skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
@@ -321,7 +321,7 @@ def import_contractors_csv(
                     ),
                 )
             imported += 1
-    record_audit(user["username"], "permits.contractors_import_csv", f"Imported {imported} contractor(s), skipped {skipped}")
+    record_audit(user["username"], "permits.contractors_import_csv", "contractor_licenses", "csv_import", f"Imported {imported} contractor(s), skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
@@ -414,7 +414,7 @@ def import_historical_permits_csv(
                 ),
             )
             imported += 1
-    record_audit(user["username"], "permits.import_csv", f"Imported {imported} historical permit(s), skipped {skipped}")
+    record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {imported} historical permit(s), skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
@@ -545,6 +545,8 @@ def self_register_contractor(
     ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date")
     bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date")
 
+    from psycopg.errors import UniqueViolation
+
     with pool.connection() as conn, conn.transaction():
         existing = _find_user_contractor_row(conn, user)
         if existing:
@@ -555,26 +557,29 @@ def self_register_contractor(
         ).fetchone()
         if dup:
             raise HTTPException(status_code=409, detail=f"Contractor license '{lic}' is already registered")
-        row = conn.execute(
-            sql.SQL(
-                "INSERT INTO contractor_licenses "
-                "(license_number, business_name, license_type, contact_name, email, phone, address, "
-                " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                " bond_amount, bond_expires_at, status, user_id) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s) "
-                "RETURNING {}"
-            ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (
-                lic, biz, body.license_type.strip() or "General Contractor",
-                body.contact_name.strip(), (body.email or user.get("email") or "").strip(),
-                body.phone.strip(), body.address.strip(),
-                lic_exp, body.insurance_carrier.strip(), body.insurance_policy_no.strip(), ins_exp,
-                body.bond_amount.strip(), bond_exp, user["id"],
-            ),
-        ).fetchone()
+        try:
+            row = conn.execute(
+                sql.SQL(
+                    "INSERT INTO contractor_licenses "
+                    "(license_number, business_name, license_type, contact_name, email, phone, address, "
+                    " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
+                    " bond_amount, bond_expires_at, status, user_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s) "
+                    "RETURNING {}"
+                ).format(sql.SQL(_CONTRACTOR_COLS)),
+                (
+                    lic, biz, body.license_type.strip() or "General Contractor",
+                    body.contact_name.strip(), (body.email or user.get("email") or "").strip(),
+                    body.phone.strip(), body.address.strip(),
+                    lic_exp, body.insurance_carrier.strip(), body.insurance_policy_no.strip(), ins_exp,
+                    body.bond_amount.strip(), bond_exp, user["id"],
+                ),
+            ).fetchone()
+        except UniqueViolation as exc:
+            raise HTTPException(status_code=409, detail=f"Contractor license '{lic}' is already registered") from exc
         c = _row_to_contractor(row)
         _attach_contractor_documents(conn, [c])
-    record_audit(user["username"], "permits.contractor_self_register", f"{lic} ({biz})")
+        record_audit(user["username"], "permits.contractor_self_register", "contractor_licenses", str(c["id"]), f"{lic} ({biz})", conn=conn)
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Contractor Registration Pending Review: {biz}",
@@ -592,6 +597,7 @@ def update_my_contractor_profile(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Allow a contractor to update their registration; compliance-sensitive changes move status to pending."""
+    require_not_demo_mode("Updating contractor profiles")
     with pool.connection() as conn, conn.transaction():
         cur = _find_user_contractor_row(conn, user, for_update=True)
         if not cur:
@@ -662,15 +668,23 @@ def update_my_contractor_profile(
             raise
         c = _row_to_contractor(row)
         _attach_contractor_documents(conn, [c])
-    record_audit(user["username"], "permits.contractor_self_update", f"{c['license_number']} (status={next_status})")
+        record_audit(user["username"], "permits.contractor_self_update", "contractor_licenses", str(c["id"]), f"{c['license_number']} (status={next_status})", conn=conn)
     if compliance_changed:
-        send_notification_email(
-            "permits_submitted",
-            f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
-            f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
-            link_path="/app#contractors",
-            request=request,
-        )
+        from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+        from ..tenancy import get_current_tenant_slug
+
+        can_email = True
+        if is_rate_limiting_enabled():
+            tenant = (get_current_tenant_slug() or "default").lower().strip()
+            can_email, _, _ = rate_limiter.check("contractor_coi_email", f"{tenant}:{c['id']}", 2, 3600)
+        if can_email:
+            send_notification_email(
+                "permits_submitted",
+                f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
+                f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
+                link_path="/app#contractors",
+                request=request,
+            )
     return {"contractor": c}
 
 
@@ -785,6 +799,8 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
     lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date")
     ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date")
     bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date")
+    from psycopg.errors import UniqueViolation
+
     with pool.connection() as conn:
         exists = conn.execute(
             "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
@@ -792,32 +808,35 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
         ).fetchone()
         if exists:
             raise HTTPException(status_code=409, detail=f"License number {lic} already exists")
-        row = conn.execute(
-            "INSERT INTO contractor_licenses "
-            "(license_number, business_name, license_type, contact_name, email, phone, address, "
-            " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-            " bond_amount, bond_expires_at, status, notes) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            f"RETURNING {_CONTRACTOR_COLS}",
-            (
-                lic,
-                biz,
-                body.license_type.strip() or "General Contractor",
-                body.contact_name.strip(),
-                body.email.strip(),
-                body.phone.strip(),
-                body.address.strip(),
-                lic_exp,
-                body.insurance_carrier.strip(),
-                body.insurance_policy_no.strip(),
-                ins_exp,
-                body.bond_amount.strip(),
-                bond_exp,
-                status,
-                body.notes.strip(),
-            ),
-        ).fetchone()
-    record_audit(user["username"], "permits.contractor_create", f"{lic} ({biz})")
+        try:
+            row = conn.execute(
+                "INSERT INTO contractor_licenses "
+                "(license_number, business_name, license_type, contact_name, email, phone, address, "
+                " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
+                " bond_amount, bond_expires_at, status, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                f"RETURNING {_CONTRACTOR_COLS}",
+                (
+                    lic,
+                    biz,
+                    body.license_type.strip() or "General Contractor",
+                    body.contact_name.strip(),
+                    body.email.strip(),
+                    body.phone.strip(),
+                    body.address.strip(),
+                    lic_exp,
+                    body.insurance_carrier.strip(),
+                    body.insurance_policy_no.strip(),
+                    ins_exp,
+                    body.bond_amount.strip(),
+                    bond_exp,
+                    status,
+                    body.notes.strip(),
+                ),
+            ).fetchone()
+        except UniqueViolation as exc:
+            raise HTTPException(status_code=409, detail=f"License number {lic} already exists") from exc
+    record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row[0]), f"{lic} ({biz})")
     return _row_to_contractor(row)
 
 
@@ -882,7 +901,7 @@ def update_contractor(
             ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="Contractor license number already exists")
-    record_audit(user["username"], "permits.contractor_update", f"Updated contractor #{contractor_id}")
+        record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), f"Updated contractor #{contractor_id}", conn=conn)
     return _row_to_contractor(row)
 
 
@@ -912,7 +931,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
             raise HTTPException(status_code=404, detail="Contractor license not found")
     if keys:
         _remove_storage_objects(keys)
-    record_audit(user["username"], "permits.contractor_delete", f"Deleted {row[1]} ({row[2]})")
+    record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row[1]} ({row[2]})")
     return {"deleted": True, "id": contractor_id}
 
 
@@ -1002,7 +1021,7 @@ async def _store_contractor_coi_doc(
                     ).fetchone()
                 c = _row_to_contractor(row)
                 _attach_contractor_documents(conn, [c])
-        record_audit(user["username"], "permits.contractor_coi_upload", f"Contractor #{contractor_id}: {orig_name} (v{next_round})")
+                record_audit(user["username"], "permits.contractor_coi_upload", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id}: {orig_name} (v{next_round})", conn=conn)
         return c
 
     return await run_in_threadpool(_persist)
@@ -1091,7 +1110,7 @@ def toggle_contractor_document_superseded(
         ).fetchone()
         c = _row_to_contractor(crow)
         _attach_contractor_documents(conn, [c])
-    record_audit(user["username"], "permits.contractor_coi_supersede", f"Contractor #{contractor_id} {row[1]} -> superseded={row[2]}")
+        record_audit(user["username"], "permits.contractor_coi_supersede", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id} {row[1]} -> superseded={row[2]}", conn=conn)
     return c
 
 
@@ -1120,7 +1139,7 @@ def delete_contractor_document(
         _attach_contractor_documents(conn, [c])
     if row[0]:
         _remove_storage_objects([row[0]])
-    record_audit(user["username"], "permits.contractor_coi_delete", f"Deleted {row[1]} from contractor #{contractor_id}")
+    record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row[1]} from contractor #{contractor_id}")
     return c
 
 
@@ -1170,6 +1189,16 @@ def delete_contractor_coi(
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
         old_key = cur[0] or ""
+        if old_key:
+            conn.execute(
+                "DELETE FROM contractor_documents WHERE contractor_id = %s AND object_key = %s",
+                (contractor_id, old_key),
+            )
+        conn.execute(
+            "UPDATE contractor_documents SET is_superseded = TRUE "
+            "WHERE contractor_id = %s AND doc_category = 'COI' AND is_superseded = FALSE",
+            (contractor_id,),
+        )
         row = conn.execute(
             sql.SQL(
                 "UPDATE contractor_licenses SET "
@@ -1178,10 +1207,12 @@ def delete_contractor_coi(
             ).format(sql.SQL(_CONTRACTOR_COLS)),
             (contractor_id,),
         ).fetchone()
+        c = _row_to_contractor(row)
+        _attach_contractor_documents(conn, [c])
+        record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Removed COI for contractor #{contractor_id}", conn=conn)
     if old_key:
         _remove_storage_objects([old_key])
-    record_audit(user["username"], "permits.contractor_coi_delete", f"Removed COI for contractor #{contractor_id}")
-    return _row_to_contractor(row)
+    return c
 
 
 
