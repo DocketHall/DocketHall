@@ -72,7 +72,7 @@ def _strip_secret_config_keys(obj):
 _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "users",
-        ["id", "username", "email", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled"],
+        ["id", "username", "email", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step"],
         {"permissions"},
         True,
     ),
@@ -369,6 +369,11 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                     rows = [{**r, "secret": ""} if "secret" in r else r for r in rows]
                 elif tname == "public_subscriptions":
                     rows = [{**r, "token": ""} if "token" in r else r for r in rows]
+                elif tname == "users":
+                    rows = [
+                        {**r, "totp_secret": "", "totp_enabled": False, "totp_last_step": 0}
+                        for r in rows
+                    ]
                 arc_table = f"data/{tname}.json"
                 payload_bytes = json.dumps(rows, indent=2).encode("utf-8")
                 zf.writestr(arc_table, payload_bytes)

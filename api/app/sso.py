@@ -502,6 +502,14 @@ def o365_login_callback(
 
         if not row[2]:
             raise HTTPException(status_code=403, detail="Account is disabled")
+        totp_row = conn.execute(
+            "SELECT totp_enabled, totp_secret FROM users WHERE id = %s",
+            (row[0],),
+        ).fetchone()
+        if totp_row and totp_row[0] and totp_row[1]:
+            totp_resp = RedirectResponse(url="/?sso_error=totp_required", status_code=302)
+            totp_resp.delete_cookie(_STATE_COOKIE, path="/")
+            return totp_resp
 
         session_token = secrets.token_urlsafe(32)
         conn.execute(

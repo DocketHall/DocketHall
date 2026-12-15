@@ -252,7 +252,12 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         if rule:
             rule_key, limit, window = rule
             client_ip = rate_limit.get_client_ip(request)
-            allowed, remaining, retry_after = rate_limit.rate_limiter.check(rule_key, client_ip, limit, window)
+            if rate_limit.is_shared_rate_limiting_enabled():
+                allowed, remaining, retry_after = await run_in_threadpool(
+                    rate_limit.rate_limiter.check, rule_key, client_ip, limit, window
+                )
+            else:
+                allowed, remaining, retry_after = rate_limit.rate_limiter.check(rule_key, client_ip, limit, window)
             if not allowed:
                 return JSONResponse(
                     status_code=429,
