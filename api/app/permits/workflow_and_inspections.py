@@ -560,19 +560,9 @@ def add_inspection(
     if not checklist:
         checklist = _default_checklist_for(body.inspection_type)
     with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
-        if not is_mgr:
-            msg_row = conn.execute(
-                "SELECT COUNT(*) FROM permit_messages WHERE permit_id = %s",
-                (permit_id,),
-            ).fetchone()
-            msg_count = msg_row[0] if msg_row else 0
-            if isinstance(msg_count, int) and msg_count >= _MAX_MESSAGES_PER_PERMIT:
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})",
-                )
         if not is_mgr and permit["status"] not in ("approved", "issued"):
             raise HTTPException(
                 status_code=400,
@@ -762,6 +752,7 @@ def post_permit_message(
     is_mgr = has_permission(user, "permits.manage")
     internal = bool(body.is_internal and is_mgr)
     with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
         if not is_mgr:

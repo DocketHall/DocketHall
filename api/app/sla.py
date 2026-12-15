@@ -417,6 +417,17 @@ def trigger_sla_digest(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Running SLA escalation digest")
+    from .rate_limit import is_rate_limiting_enabled, rate_limiter
+    from .tenancy import get_current_tenant_slug
+
+    if is_rate_limiting_enabled():
+        tenant = (get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limiter.check("sla_escalation_digest", tenant, 1, 300)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="SLA escalation digest was recently sent. Please wait a few minutes before retrying.",
+            )
     res = run_sla_escalation_digest(request=request)
     record_audit(
         user["username"],
