@@ -346,17 +346,24 @@ def delete_storage_object(
     """Delete a specific storage object. Refuses referenced objects unless force=true."""
     require_not_demo_mode("Deleting storage objects")
     clean_key = _validate_tenant_key(key)
-    with pool.connection() as conn:
-        refs, backup_prefix = _collect_referenced_keys(conn)
-    ref_labels = list(refs.get(clean_key, []))
-    if clean_key.startswith(backup_prefix) or clean_key.startswith("backups/"):
-        ref_labels.append("Offsite backup snapshot")
+    def _check_refs(conn_obj) -> list[str]:
+        refs, backup_prefix = _collect_referenced_keys(conn_obj)
+        labels = list(refs.get(clean_key, []))
+        if clean_key.startswith(backup_prefix) or clean_key.startswith("backups/"):
+            labels.append("Offsite backup snapshot")
+        if labels and not force:
+            raise HTTPException(
+                status_code=409,
+                detail=f"File is still referenced by: {', '.join(labels[:3])}",
+            )
+        return labels
 
-    if ref_labels and not force:
-        raise HTTPException(
-            status_code=409,
-            detail=f"File is still referenced by: {', '.join(ref_labels[:3])}",
-        )
+    with pool.connection() as conn:
+        ref_labels = _check_refs(conn)
+    # Re-verify immediately prior to S3 deletion without holding a DB connection across S3 I/O.
+    if not force:
+        with pool.connection() as conn:
+            _check_refs(conn)
 
     _storage().remove_object(_bucket(), clean_key)
     record_audit(

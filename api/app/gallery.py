@@ -495,7 +495,10 @@ async def upload_photo(
         obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
         with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
             with pool.connection() as conn, conn.transaction():
-                locked_alb = conn.execute("SELECT id FROM photo_albums WHERE id = %s FOR SHARE", (album_id,)).fetchone()
+                locked_alb = conn.execute(
+                    "SELECT id, cover_photo_id FROM photo_albums WHERE id = %s FOR UPDATE",
+                    (album_id,),
+                ).fetchone()
                 if not locked_alb:
                     raise HTTPException(status_code=404, detail="Album not found")
                 row = conn.execute(
@@ -518,7 +521,7 @@ async def upload_photo(
                         user["username"],
                     ),
                 ).fetchone()
-                if set_as_cover or alb[2] is None:
+                if set_as_cover or locked_alb[1] is None:
                     conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
 
         record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
@@ -572,7 +575,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
 @router.delete("/photos/{photo_id}")
 def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Deleting gallery photos")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute("DELETE FROM photo_items WHERE id = %s RETURNING object_key, title, album_id", (photo_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Photo not found")
