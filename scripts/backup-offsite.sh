@@ -100,6 +100,13 @@ STAMP="$(date -u +%Y%m%d_%H%M%SZ)"
 DEST="${BACKUP_DIR}/${STAMP}"
 mkdir -p "$BACKUP_DIR" "$DEST"
 chmod 700 "$BACKUP_DIR" "$DEST"
+_INCOMPLETE_DEST="$DEST"
+cleanup_incomplete_dest() {
+  if [ -n "${_INCOMPLETE_DEST:-}" ] && [ -d "${_INCOMPLETE_DEST}" ]; then
+    rm -rf "${_INCOMPLETE_DEST}"
+  fi
+}
+trap cleanup_incomplete_dest EXIT
 
 echo "==> Dumping Postgres (${STACK_NAME}_db)"
 docker exec "$DB_CID" pg_dump -U civicdesk -d civicdesk -Fc > "${DEST}/postgres.dump"
@@ -119,6 +126,7 @@ test -s "${DEST}/storage_data.tar.gz"
   fi
 )
 
+_INCOMPLETE_DEST=""
 echo "==> Snapshot saved to ${DEST}"
 
 if [ -n "$BACKUP_RCLONE_REMOTE" ]; then
@@ -126,8 +134,20 @@ if [ -n "$BACKUP_RCLONE_REMOTE" ]; then
     echo "ERROR: BACKUP_RCLONE_REMOTE is set but rclone is not installed" >&2
     exit 1
   fi
-  echo "==> Syncing to ${BACKUP_RCLONE_REMOTE}/${STAMP}"
-  rclone copy "$DEST" "${BACKUP_RCLONE_REMOTE%/}/${STAMP}"
+  if [ -n "${BACKUP_GPG_PASSPHRASE:-}" ]; then
+    tar -C "$DEST" -cf - postgres.dump storage_data.tar.gz SHA256SUMS | \
+      gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$BACKUP_GPG_PASSPHRASE" \
+        -o "${DEST}/backup.tar.gpg"
+    chmod 600 "${DEST}/backup.tar.gpg"
+    echo "==> Syncing encrypted backup to ${BACKUP_RCLONE_REMOTE}/${STAMP}"
+    rclone copy "${DEST}/backup.tar.gpg" "${BACKUP_RCLONE_REMOTE%/}/${STAMP}"
+  elif [ "${ALLOW_UNENCRYPTED_OFFSITE:-false}" = "true" ]; then
+    echo "==> WARNING: Syncing unencrypted snapshot to ${BACKUP_RCLONE_REMOTE}/${STAMP}" >&2
+    rclone copy "$DEST" "${BACKUP_RCLONE_REMOTE%/}/${STAMP}"
+  else
+    echo "ERROR: Refusing unencrypted off-site upload via rclone. Set RESTIC_REPOSITORY, BACKUP_GPG_PASSPHRASE, or ALLOW_UNENCRYPTED_OFFSITE=true." >&2
+    exit 1
+  fi
 fi
 
 echo "==> Pruning local snapshots older than ${BACKUP_RETENTION_DAYS} days"
