@@ -667,7 +667,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             )}
             {isManager && permit.as_built_status !== 'approved' && (
               <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
-                <input
+                <input aria-label="Optional review note"
                   placeholder="Optional review note…"
                   value={asBuiltNote}
                   onChange={(e) => setAsBuiltNote(e.target.value)}

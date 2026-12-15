@@ -557,7 +557,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <p className="muted">No repository records match the current filters.</p>
           ) : (
             <>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Records table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>

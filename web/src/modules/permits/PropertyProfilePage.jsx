@@ -630,7 +630,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                         No saved parcels match &ldquo;{q}&rdquo;.
                       </div>
                     ) : (
-                      <table style={{ margin: 0 }}>
+                      <table aria-label="Property Profile table" style={{ margin: 0 }}>
                         <thead>
                           <tr><th scope="col">Address</th><th scope="col">Parcel ID</th><th scope="col">Owner</th></tr>
                         </thead>
@@ -645,7 +645,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                               }}
                               style={{ cursor: 'pointer' }}
                             >
-                              <td><strong>{pr.address || '—'}</strong></td>
+                              <td><button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setParcelId(pr.parcel_id || ''); setAddress(pr.address || ''); loadProfile(pr.parcel_id || '', pr.address || ''); }}><strong>{pr.address || pr.parcel_id || 'View property'}</strong></button></td>
                               <td><code>{pr.parcel_id}</code></td>
                               <td className="muted">{pr.owner_name || '—'}</td>
                             </tr>
@@ -789,7 +789,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.permits.length ? (
               <p className="muted">No permits linked to this property.</p>
             ) : (
-              <table>
+              <table aria-label="Permits ( )">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Contractor</th><th scope="col">Status</th><th scope="col">Submitted</th><th scope="col">Open</th></tr>
                 </thead>
@@ -891,7 +891,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!(profile.surveys || []).length ? (
               <p className="muted">No surveys on file for this property yet.</p>
             ) : (
-              <table>
+              <table aria-label="Property Profile table">
                 <thead>
                   <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
                 </thead>
@@ -919,7 +919,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.inspections.length ? (
               <p className="muted">No permit inspections recorded for this property.</p>
             ) : (
-              <table>
+              <table aria-label="Field Inspections ( )">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Inspection Type</th><th scope="col">Date</th><th scope="col">Inspector</th><th scope="col">Result</th><th scope="col">Notes</th></tr>
                 </thead>
@@ -944,7 +944,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.compliance_programs.length ? (
               <p className="muted">No Rental / STR / Fire recurring compliance programs on this property.</p>
             ) : (
-              <table>
+              <table aria-label="Recurring Compliance Programs ( )">
                 <thead>
                   <tr><th scope="col">Program</th><th scope="col">Owner / Agent</th><th scope="col">Next Due</th><th scope="col">Last Result</th><th scope="col">Status</th></tr>
                 </thead>
@@ -968,7 +968,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.code_enforcement.length ? (
               <p className="muted">No code enforcement cases on record for this address.</p>
             ) : (
-              <table>
+              <table aria-label="Code Enforcement Cases ( )">
                 <thead>
                   <tr><th scope="col">Case #</th><th scope="col">Ordinance</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Reinspection / NOV</th><th scope="col">Open</th></tr>
                 </thead>

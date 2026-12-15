@@ -249,7 +249,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           {!(p.by_type || []).length ? (
             <p className="muted">No permits recorded yet.</p>
           ) : (
-            <table>
+            <table aria-label="Permits by Type">
               <thead><tr><th scope="col">Permit Type</th><th scope="col" style={{ textAlign: 'right' }}>Count</th></tr></thead>
               <tbody>
                 {p.by_type.map((t) => (
@@ -456,7 +456,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           const cfg = doliData.config || ledgerCfg;
           return (
           <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ width: '100%', fontSize: '.84rem' }}>
+            <table aria-label="Permits Reports table" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
               <thead>
                 <tr>
                   <th scope="col">Permit #</th>
@@ -559,7 +559,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           <p className="muted">No permits match the selected assessor filters.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table>
+            <table aria-label="Permits Reports table">
               <thead>
                 <tr>
                   <th scope="col">Permit #</th><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th>
@@ -636,7 +636,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           <p className="muted">No active permits match the selected inspection filters.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table>
+            <table aria-label="Permits Reports table">
               <thead>
                 <tr>
                   <th scope="col">Permit #</th><th scope="col">Address</th><th scope="col">Applicant / Contractor</th>

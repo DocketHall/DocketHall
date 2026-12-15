@@ -151,7 +151,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
           <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
             <strong style={{ fontSize: '.86rem' }}>Roll-Call Votes</strong>
             <div style={{ display: 'flex', gap: '.35rem' }}>
-              <input
+              <input aria-label="Add councilmember"
                 style={{ width: 180 }}
                 placeholder="Add councilmember…"
                 value={newMember}
@@ -205,7 +205,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
         </div>
         <div className="actions">
           <button type="submit" className="btn sm primary" disabled={busy}>Save Item Minutes</button>
-          {msg.text && <span className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{msg.text}</span>}
+          {msg.text && <span role={msg.isError ? 'alert' : 'status'} className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{msg.text}</span>}
         </div>
       </form>
     </div>
@@ -478,7 +478,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
               </button>
             )}
             {msg.text && (
-              <span className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>
+              <span role={msg.isError ? 'alert' : 'status'} className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>
                 {msg.text}
                 {!msg.isError && sentTargetInfo?.target_agenda_id && (
                   <>
@@ -582,7 +582,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
           {!ordinances.length ? (
             <p className="muted" style={{ margin: 0 }}>No ordinances or resolutions recorded yet.</p>
           ) : (
-            <table>
+            <table aria-label="Ordinance & Resolution Passage History">
               <thead>
                 <tr><th scope="col">Ord / Res #</th><th scope="col">Title</th><th scope="col">Meeting</th><th scope="col">Motion / Second</th><th scope="col">Vote</th><th scope="col">Action</th></tr>
               </thead>

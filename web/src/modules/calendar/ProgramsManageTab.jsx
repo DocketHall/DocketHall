@@ -237,7 +237,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           <p className="muted">No programs created yet.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ width: '100%' }}>
+            <table aria-label="Programs & Activities ( )" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Program</th>
@@ -312,7 +312,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             <p className="muted">No registrations yet.</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%' }}>
+              <table aria-label="Roster" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
                     <th scope="col">Reg #</th>

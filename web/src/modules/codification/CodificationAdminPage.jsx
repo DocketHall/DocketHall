@@ -481,7 +481,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               </div>
             </summary>
             <div style={{ marginTop: '.85rem' }}>
-              <table>
+              <table aria-label="City Code Admin table">
                 <thead>
                   <tr><th scope="col" style={{ width: 32 }}></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
                 </thead>

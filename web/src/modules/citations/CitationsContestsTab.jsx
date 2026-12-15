@@ -128,7 +128,7 @@ export default function CitationsContestsTab() {
           <p className="muted">No citations match this filter.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Hearing Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
                   <th scope="col" align="left">Citation #</th>

@@ -264,7 +264,7 @@ export default function PdfAccessibilityPage() {
             <p className="muted" style={{ margin: 0 }}>No stored PDFs match the current filter.</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%' }}>
+              <table aria-label="Pdf Accessibility table" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
                     <th scope="col">Document</th>

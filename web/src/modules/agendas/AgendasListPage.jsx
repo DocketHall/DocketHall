@@ -35,7 +35,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
         <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
       ) : (
         <>
-          <table>
+          <table aria-label="( )">
             <thead>
               <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
             </thead>
@@ -169,7 +169,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
           </span>
         ) : (
           <>
-            <select style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label="Sel Agenda" style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
               ))}
@@ -177,8 +177,8 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
             </select>
             {selAgenda === '__new__' && (
               <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
-                <input placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
-                <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <input aria-label="New agenda title" placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
+                <input aria-label="New Date" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
               </div>
             )}
           </>
@@ -549,7 +549,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             {submissions.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>No pending council or staff proposals.</p>
             ) : (
-              <table>
+              <table aria-label="Council & Staff Proposals">
                 <thead>
                   <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>
                 </thead>

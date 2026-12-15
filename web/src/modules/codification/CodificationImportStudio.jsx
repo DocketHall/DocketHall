@@ -657,7 +657,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                 Or paste a list of direct PDF URLs (one per line)
               </summary>
               <div style={{ marginTop: '.45rem' }}>
-                <textarea
+                <textarea aria-label="Crawl Urls Text"
                   rows={4}
                   placeholder={'https://example.gov/code/Section-101.pdf\nhttps://example.gov/code/Section-102.pdf'}
                   value={crawlUrlsText}
@@ -707,7 +707,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                   </div>
                 </div>
                 <div style={{ maxHeight: 260, overflowY: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-                  <table>
+                  <table aria-label="City Code Import table">
                     <thead>
                       <tr><th scope="col" style={{ width: 32 }}></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
                     </thead>
@@ -715,7 +715,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                       {filteredUrls.map((it) => (
                         <tr key={it.url}>
                           <td>
-                            <input
+                            <input aria-label="Select city code import option"
                               type="checkbox"
                               style={{ width: 'auto' }}
                               checked={selectedUrls.has(it.url)}
@@ -794,7 +794,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
               </div>
             </div>
             {(importPreview.warnings || []).length > 0 && (
-              <div className="error-msg" style={{ marginBottom: '.5rem' }}>
+              <div role="alert" className="error-msg" style={{ marginBottom: '.5rem' }}>
                 {importPreview.warnings.join(' | ')}
               </div>
             )}

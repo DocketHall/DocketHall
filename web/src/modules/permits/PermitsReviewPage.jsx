@@ -164,7 +164,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           {!inspQueue.length ? (
             <p className="muted">No scheduled inspections in the queue.</p>
           ) : (
-            <table>
+            <table aria-label="Daily Inspection Queue (Scheduled)">
               <thead>
                 <tr>
                   <th scope="col">Date &amp; Window</th>
@@ -262,12 +262,12 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             <button type="submit" className="btn sm primary">Save Parcel</button>
           </form>
           <div className="field" style={{ maxWidth: '320px', marginBottom: '.6rem' }}>
-            <input type="search" placeholder="Search parcels..." value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
+            <input aria-label="Search parcels" type="search" placeholder="Search parcels..." value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
           </div>
           {!parcels.length ? (
             <p className="muted">No saved parcels yet.</p>
           ) : (
-            <table>
+            <table aria-label="Permits Review table">
               <thead>
                 <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
               </thead>
@@ -334,7 +334,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <p className="muted">No matching permit applications.</p>
         ) : (
           <>
-          <table>
+          <table aria-label="Permits Review table">
             <thead>
               <tr>
                 <th scope="col">Permit #</th>

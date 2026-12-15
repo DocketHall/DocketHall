@@ -183,7 +183,7 @@ export default function CustomFieldsRenderer({
                   </div>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.4rem' }}>{f.help_text}</div>}
                   <div style={{ overflowX: 'auto' }}>
-                    <table style={{ fontSize: '.82rem' }}>
+                    <table aria-label="Custom Fields Renderer table" style={{ fontSize: '.82rem' }}>
                       <thead>
                         <tr>
                           <th scope="col">Surface</th>

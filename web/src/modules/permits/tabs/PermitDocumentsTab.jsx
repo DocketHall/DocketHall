@@ -73,7 +73,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
         <p className="muted">No documents uploaded yet.</p>
       )}
       <div className="row" style={{ alignItems: 'center', marginTop: '.5rem' }}>
-        <select value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
+        <select aria-label="Doc Cat" value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>

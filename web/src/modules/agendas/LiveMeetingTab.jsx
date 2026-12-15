@@ -318,7 +318,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               >
                 {formatClock(remainingSec)}
               </div>
-              <input
+              <input aria-label="Speaker name (optional)"
                 placeholder="Speaker name (optional)"
                 value={speakerName}
                 onChange={(e) => setSpeakerName(e.target.value)}

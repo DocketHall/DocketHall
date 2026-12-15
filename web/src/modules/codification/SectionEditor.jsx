@@ -288,7 +288,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 )}
               </div>
             ) : (
-              <textarea
+              <textarea aria-label="Enter full codified ordinance text here"
                 ref={taRef}
                 rows={12}
                 placeholder="Enter full codified ordinance text here..."
@@ -461,7 +461,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
         {!revisions.length ? (
           <p className="muted">No revisions recorded yet.</p>
         ) : (
-          <table>
+          <table aria-label="City Code Revision History">
             <thead>
               <tr><th scope="col">Date</th><th scope="col">Ordinance</th><th scope="col">Effective</th><th scope="col">Summary</th><th scope="col">Edited By</th></tr>
             </thead>

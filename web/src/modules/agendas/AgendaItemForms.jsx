@@ -213,8 +213,8 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
           Save as New Template
         </button>
       </div>
-      {tplMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{tplMsg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      {tplMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{tplMsg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
     </form>
     {confirmDialog}
     </>
@@ -307,8 +307,8 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
         <textarea id="agendaitemforms-adopted-code-text" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       <button type="submit" className="btn sm primary">Adopt &amp; Tag City Code</button>
-      {statusMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      {statusMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
     </form>
   );
 }
@@ -401,8 +401,8 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           {busy ? 'Archiving…' : 'Archive to Public Records'}
         </button>
       </div>
-      {statusMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      {statusMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
     </form>
   );
 }

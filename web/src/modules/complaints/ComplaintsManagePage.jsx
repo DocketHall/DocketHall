@@ -368,14 +368,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <input
+        <input aria-label="Search #, property, complainant (staff only), ordinance"
           className="input"
           style={{ flex: '1 1 240px' }}
           placeholder="Search #, property, complainant (staff only), ordinance..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select
+        <select aria-label="Status Filter"
           className="input"
           style={{ width: 'auto' }}
           value={statusFilter}
@@ -396,7 +396,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
             <p className="muted">No complaints match the current filters.</p>
           ) : (
             <>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Complaints Manage table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>#</th>
@@ -755,14 +755,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   }
                 }}
               >
-                <input
+                <input aria-label="Inspect date"
                   type="date"
                   className="input"
                   style={{ width: 'auto' }}
                   value={reinspForm.inspect_date}
                   onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
                 />
-                <select
+                <select aria-label="Outcome"
                   className="input"
                   style={{ width: 'auto' }}
                   value={reinspForm.outcome}
@@ -773,7 +773,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <option value="non_compliant">Still Non-Compliant</option>
                   <option value="extended">Deadline Extended</option>
                 </select>
-                <input
+                <input aria-label="Field observations / notes"
                   className="input"
                   style={{ flex: '1 1 160px' }}
                   placeholder="Field observations / notes..."
@@ -824,7 +824,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               </summary>
               <div style={{ display: 'grid', gap: 8 }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select
+                <select aria-label="Doc Category"
                   className="input"
                   style={{ width: 'auto' }}
                   value={docCategory}
@@ -845,7 +845,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   />
                   <span>Confidential (exclude from public log)</span>
                 </label>
-                <input
+                <input aria-label="Upload file"
                   type="file"
                   multiple
                   disabled={uploading}
@@ -919,7 +919,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 }}
                 style={{ display: 'grid', gap: 6 }}
               >
-                <textarea
+                <textarea aria-label="Write an update for the complainant or an internal staff note"
                   rows={2}
                   placeholder="Write an update for the complainant or an internal staff note..."
                   value={msgText}

@@ -372,13 +372,13 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <h2 style={{ margin: 0 }}>All Posts ({items.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+            <select aria-label="Cat Filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
               <option value="">All Categories</option>
               {NOTICE_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
-            <input
+            <input aria-label="Search posts"
               placeholder="Search posts…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -391,7 +391,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           <p className="muted">No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</p>
         ) : (
           <>
-          <table>
+          <table aria-label="All Posts ( )">
             <thead>
               <tr>
                 <th scope="col">Title</th>
@@ -511,7 +511,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           {!respPanel.items.length ? (
             <p className="muted" style={{ margin: 0 }}>No responses submitted yet.</p>
           ) : (
-            <table>
+            <table aria-label="— ( )">
               <thead>
                 <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
               </thead>

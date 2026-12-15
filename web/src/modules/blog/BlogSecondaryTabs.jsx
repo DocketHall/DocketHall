@@ -178,7 +178,7 @@ export function BlogCategoriesTab({
 
           <div className="card">
             <h2>Blog Categories ({categories.length})</h2>
-            <table>
+            <table aria-label="Blog Categories ( )">
               <thead>
                 <tr>
                   <th scope="col">Name &amp; Description</th>
@@ -264,7 +264,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
           {commentData.items.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No comments in this queue.</p>
           ) : (
-            <table>
+            <table aria-label="Resident Comment Moderation">
               <thead>
                 <tr>
                   <th scope="col">Author</th>
