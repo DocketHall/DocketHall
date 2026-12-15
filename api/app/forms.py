@@ -481,6 +481,16 @@ def list_public_forms():
         return out
 
 
+def _format_response_value(val: Any) -> str:
+    if isinstance(val, dict):
+        if "answer" in val or "explanation" in val:
+            return f"{val.get('answer', '')}: {val.get('explanation', '')}".strip(": ")
+        return json.dumps(val)
+    if isinstance(val, list):
+        return json.dumps(val)
+    return str(val if val is not None else "")
+
+
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))])
 def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
     with pool.connection() as conn:
@@ -511,7 +521,16 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
             if k not in allowed_fields:
                 continue
             fld = allowed_fields[k]
-            if fld.get("type") in ("select", "radio"):
+            ftype = fld.get("type")
+            if ftype == "yes_no_explain":
+                if v is not None and not isinstance(v, dict):
+                    raise HTTPException(status_code=400, detail=f"Invalid value type for '{fld.get('label', k)}'")
+            elif ftype == "impervious_table":
+                if v is not None and not isinstance(v, (dict, list)):
+                    raise HTTPException(status_code=400, detail=f"Invalid value type for '{fld.get('label', k)}'")
+            elif v is not None and isinstance(v, (dict, list)):
+                raise HTTPException(status_code=400, detail=f"Invalid value type for '{fld.get('label', k)}'")
+            if ftype in ("select", "radio"):
                 opts = fld.get("options") or []
                 val_str = str(v or "").strip()
                 if val_str and opts and val_str not in opts:
@@ -558,9 +577,7 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
                 "Responses:",
             ]
             for fld in fields:
-                val = resp.get(fld["key"], "")
-                if isinstance(val, dict):
-                    val = f"{val.get('answer', '')}: {val.get('explanation', '')}".strip(": ")
+                val = _format_response_value(resp.get(fld["key"], ""))
                 lines.append(f"- {fld.get('label', fld['key'])}: {val}")
             send_direct_email(
                 fwd_recipients,
@@ -649,7 +666,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
                 slug = f"{dated}-{n}" if "n" in locals() else dated
         if row is None:
             raise HTTPException(status_code=409, detail="Form slug already exists")
-    record_audit(user["username"], "form.create", title)
+    record_audit(user["username"], "form.create", "city_forms", row[0], f"Created form '{title}'")
     return _row_to_form(row, include_forward=True)
 
 
@@ -693,7 +710,7 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
-    record_audit(user["username"], "form.update", f"Updated form #{form_id}")
+    record_audit(user["username"], "form.update", "city_forms", form_id, f"Updated form #{form_id}")
     return _row_to_form(row, include_forward=True)
 
 
@@ -704,7 +721,7 @@ def delete_form(form_id: int, user: dict = Depends(require_permission("forms.man
         row = conn.execute("DELETE FROM city_forms WHERE id = %s RETURNING id, title", (form_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
-    record_audit(user["username"], "form.delete", f"Deleted form #{form_id}: {row[1]}")
+    record_audit(user["username"], "form.delete", "city_forms", form_id, f"Deleted form #{form_id}: {row[1]}")
     return {"deleted": True, "id": form_id}
 
 
@@ -770,15 +787,16 @@ def export_submissions_csv(form_id: int, _: dict = Depends(require_permission("f
         resp = r[3] if isinstance(r[3], dict) else {}
         vals = []
         for k in keys:
-            v = resp.get(k, "")
-            if isinstance(v, dict):
-                v = f"{v.get('answer', '')}: {v.get('explanation', '')}".strip(": ")
-            vals.append(str(v))
+            vals.append(_format_response_value(resp.get(k, "")))
         w.writerow([r[0], r[5].isoformat() if r[5] else "", r[1], r[2], r[4], *vals])
     return Response(
         content=buf.getvalue().encode("utf-8"),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="form-{form_id}-submissions.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="form-{form_id}-submissions.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
