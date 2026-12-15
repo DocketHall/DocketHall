@@ -70,8 +70,13 @@ class TestRound27SecurityStaticTests(unittest.TestCase):
             self.assertIn("max_length=", reports_src[idx : idx + 400])
 
     def test_nginx_production_and_demo_pdf_and_sse_parity(self) -> None:
-        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
-        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
+        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
+        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8").replace(
+            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+        )
+        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8").replace(
+            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+        )
 
         self.assertIn("zone=heavy_pdf:", prod)
         self.assertIn("agendas/public/[0-9]+/(packet|minutes)\\.pdf", prod)

@@ -67,7 +67,7 @@ class SecurityAuditStaticTests(unittest.TestCase):
         self.assertNotIn("chrislusf/seaweedfs:latest", stack)
         self.assertIn("attachable: false", stack)
         self.assertIn("cap_drop: [ALL]", stack)
-        self.assertIn("SESSION_SECRET:", stack)
+        self.assertIn("SESSION_SECRET_FILE:", stack)
 
         upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
         self.assertIn("O_NOFOLLOW", upgrade)
@@ -156,7 +156,10 @@ class SecurityAuditStaticTests(unittest.TestCase):
         ai_helpers = (ROOT / "api" / "app" / "ai_assistant" / "tool_helpers.py").read_text(encoding="utf-8")
         self.assertIn("SlidingWindowLimiter()", ai_helpers)
 
-        nginx_conf = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
+        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
+        nginx_conf = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8").replace(
+            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+        )
         for pat in (
             "agendas/public/[0-9]+/(comments|speakers)",
             "calendar/programs/[0-9]+/register",
@@ -201,7 +204,10 @@ class SecurityAuditStaticTests(unittest.TestCase):
         self.assertIn('re.sub(r"[^A-Za-z0-9._-]+", "_", batch_id.strip()).strip("._") or "batch"', util_src)
         self.assertIn('_read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")', util_src)
 
-        demo_nginx = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
+        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
+        demo_nginx = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8").replace(
+            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+        )
         for pat in (
             "agendas/public/[0-9]+/(comments|speakers)",
             "calendar/programs/[0-9]+/register",

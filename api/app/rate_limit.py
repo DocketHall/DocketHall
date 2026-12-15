@@ -64,6 +64,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/password-reset", 5, 300),
     ("POST", "/api/change-password", 10, 300),
     ("POST", "/api/reauth", 10, 300),
+    ("POST", "/api/auth/totp", 10, 300),
     ("GET", "/api/auth/o365/login", 30, 60),
     ("GET", "/api/auth/o365/callback", 30, 60),
     ("POST", "/api/payments/checkout", 20, 60),

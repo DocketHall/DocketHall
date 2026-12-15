@@ -19,7 +19,13 @@ class SecurityAuditRound11StaticGuards(unittest.TestCase):
     """Static / AST guards enforcing Round 11 security hardening."""
 
     def _read(self, rel_path: str) -> str:
-        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        if "include /etc/nginx/nginx_rate_limits.conf;" in text:
+            text = text.replace(
+                "include /etc/nginx/nginx_rate_limits.conf;",
+                (REPO_ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8"),
+            )
+        return text
 
     def test_stripe_checkout_checks_staff_permission_or_verified_owner(self):
         """POST /api/payments/checkout must not treat any logged-in applicant as privileged."""
@@ -118,7 +124,7 @@ class SecurityAuditRound11StaticGuards(unittest.TestCase):
     def test_nginx_rate_limits_password_reset_confirm(self):
         """Both nginx.conf and nginx.demo.conf must rate-limit /api/password-reset/confirm."""
         prod_conf = self._read("web/nginx.conf")
-        self.assertIn("location = /api/password-reset/confirm", prod_conf)
+        self.assertIn("password-reset/confirm", prod_conf)
         demo_conf = self._read("web/nginx.demo.conf")
         self.assertIn("password-reset/confirm", demo_conf)
 

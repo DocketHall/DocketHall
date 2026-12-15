@@ -59,8 +59,13 @@ class TestRound28SecurityStaticTests(unittest.TestCase):
         self.assertIn("O_NOFOLLOW", updates_src)
 
     def test_nginx_gates_internal_assets_and_rate_limits_public_routes(self) -> None:
-        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
-        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
+        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
+        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8").replace(
+            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+        )
+        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8").replace(
+            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+        )
 
         for name, cfg in (("web/nginx.conf", prod), ("web/nginx.demo.conf", demo)):
             self.assertIn("location ^~ /assets/app/", cfg, f"{name} missing /assets/app/ location")
