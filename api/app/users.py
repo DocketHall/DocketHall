@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, require_admin, require_not_demo_mode
+from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, require_admin, require_admin_recent_reauth, require_not_demo_mode
 from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import get_all_registered_modules
@@ -122,7 +122,7 @@ def list_users(_: dict = Depends(require_admin)):
 
 
 @router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin)):
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Creating user accounts")
     username = body.username.strip()
     if not _USERNAME_RE.match(username):
@@ -144,7 +144,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin)):
                     raise HTTPException(status_code=409, detail="Email address is already registered")
             row = conn.execute(
                 "INSERT INTO users (username, email, title, password_hash, role, permissions, email_verified) "
-                "VALUES (%s, %s, %s, %s, %s, %s, TRUE) "
+                "VALUES (%s, %s, %s, %s, %s, %s, FALSE) "
                 "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title",
                 (username, clean_email, body.title.strip(), hash_password(password), body.role, Jsonb(clean_perms)),
             ).fetchone()
@@ -161,7 +161,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin)):
 
 
 @router.patch("/{user_id}")
-def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin)):
+def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Updating user accounts")
     if body.is_active is None and body.role is None and body.email is None and body.title is None and body.permissions is None:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -306,7 +306,7 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
 
 
 @router.delete("/{user_id}")
-def delete_user(user_id: int, admin: dict = Depends(require_admin)):
+def delete_user(user_id: int, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Deleting user accounts")
     if user_id == admin["id"]:
         raise HTTPException(status_code=400, detail="Cannot remove your own account")

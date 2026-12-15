@@ -25,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from .crypto import decrypt_secret, encrypt_secret
 from .db import pool, raw_connection
 
 SESSION_COOKIE = "cg_session"
@@ -223,6 +224,34 @@ CREATE TABLE IF NOT EXISTS public.revoked_platform_tokens (
 
 
 # ------------------------------------------------------------------ passwords
+_PRIVILEGED_ROLES = {"admin", "admin_staff", "non_admin_staff", "council_member"}
+_COMMON_BREACHED_PASSWORDS = {
+    "password",
+    "password123",
+    "12345678",
+    "123456789",
+    "123456789012",
+    "admin123",
+    "admin1234",
+    "qwerty123",
+    "welcome123",
+    "changeme",
+    "changeme123",
+    "dockethall",
+    "letmein123",
+}
+
+
+def validate_password_strength(password: str, username: str = "", *, role: str = "applicant") -> None:
+    min_len = 12 if role in _PRIVILEGED_ROLES else 8
+    if len(password) < min_len:
+        raise HTTPException(status_code=400, detail=f"Password must be at least {min_len} characters")
+    if username and password.strip().lower() == username.strip().lower():
+        raise HTTPException(status_code=400, detail="Password must not match username")
+    if password.strip().lower() in _COMMON_BREACHED_PASSWORDS:
+        raise HTTPException(status_code=400, detail="Password is too common; choose a stronger password")
+
+
 def hash_password(password: str) -> str:
     if len(password) > 1024:
         raise HTTPException(status_code=400, detail="Password exceeds maximum length of 1024 characters")
@@ -273,8 +302,17 @@ def bootstrap() -> None:
                     logging.getLogger(__name__).warning(
                         "ADMIN_INITIAL_PASSWORD unset in managed hosting; generated random non-default admin password."
                     )
-                else:
+                elif (
+                    is_demo_mode()
+                    or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1"
+                    or os.environ.get("ALLOW_DEFAULT_ADMIN_PASSWORD", "").strip().lower() in ("1", "true", "yes")
+                ):
                     initial_pw = "admin"
+                else:
+                    raise RuntimeError(
+                        "ADMIN_INITIAL_PASSWORD or ADMIN_INITIAL_PASSWORD_FILE must be configured before first startup "
+                        "(or set ALLOW_DEFAULT_ADMIN_PASSWORD=true for local development)"
+                    )
             conn.execute(
                 "INSERT INTO users (username, password_hash, role, is_default_password, email_verified) "
                 "VALUES (%s, %s, 'admin', %s, TRUE)",
@@ -319,6 +357,7 @@ def _totp_code(secret_b32: str, counter: int) -> str:
 
 
 def verify_totp_step(secret_b32: str, code: str, *, min_step: int = 0, window: int = 1) -> int | None:
+    secret_b32 = decrypt_secret(secret_b32)
     clean = (code or "").strip().replace(" ", "")
     if not secret_b32 or len(clean) != 6 or not clean.isdigit():
         return None
@@ -656,10 +695,7 @@ def register(body: RegisterIn, response: Response):
             status_code=400,
             detail="Username must be 2-64 characters (letters, digits, ., _, -).",
         )
-    if len(body.password) < 8:
-        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
-    if body.password.strip().lower() == username.lower():
-        raise HTTPException(status_code=400, detail="Password must not match username")
+    validate_password_strength(body.password, username, role="applicant")
     support_user, _ = _platform_support_creds()
     if support_user and username.lower() == support_user.lower():
         raise HTTPException(status_code=409, detail="Username is reserved")
@@ -836,7 +872,7 @@ def setup_totp(user: dict = Depends(require_admin)):
             )
         conn.execute(
             "UPDATE users SET totp_secret = %s, totp_enabled = FALSE WHERE id = %s",
-            (secret, user["id"]),
+            (encrypt_secret(secret), user["id"]),
         )
         from .audit import record_audit
         record_audit(user["username"], "auth.totp_setup", "users", str(user["id"]), "Initiated TOTP 2FA setup", conn=conn)
@@ -966,12 +1002,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
                 detail=f"Too many failed password attempts. Try again in {locked_for} seconds.",
                 headers={"Retry-After": str(locked_for)},
             )
-    if len(body.new_password) < 8:
-        raise HTTPException(
-            status_code=400, detail="New password must be at least 8 characters"
-        )
-    if body.new_password.strip().lower() == user["username"].lower():
-        raise HTTPException(status_code=400, detail="New password must not match username")
+    validate_password_strength(body.new_password, user["username"], role=user.get("role", "applicant"))
     if body.new_password == body.current_password:
         raise HTTPException(
             status_code=400, detail="New password must differ from current password"

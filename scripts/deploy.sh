@@ -74,6 +74,7 @@ rand() { { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom || true; } | head -c 32; }
 echo "==> Secrets"
 create_secret "${CIVICDESK_SECRET_PREFIX}postgres_password"   "${POSTGRES_PASSWORD:-$(rand)}"
 create_secret "${CIVICDESK_SECRET_PREFIX}session_secret"      "${SESSION_SECRET:-$(rand)}"
+create_secret "${CIVICDESK_SECRET_PREFIX}secrets_encryption_key" "${SECRETS_ENCRYPTION_KEY:-$(rand)}"
 create_secret "${CIVICDESK_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN_TOKEN:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"
