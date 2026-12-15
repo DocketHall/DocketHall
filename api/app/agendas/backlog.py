@@ -568,18 +568,23 @@ def assign_backlog_item(
             if copied_keys:
                 _remove_storage_objects(copied_keys)
             raise
-    with pool.connection() as conn:
-        if True:
-            _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-            next_pos = conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-                (body.target_agenda_id,),
-            ).fetchone()[0]
-            conn.execute(
-                "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
-                (body.target_agenda_id, next_pos, item_id),
-            )
-            _log_agenda_event(conn, body.target_agenda_id, f'added "{item[0]}" from Todos & Backlog', user["username"])
+    with pool.connection() as conn, conn.transaction():
+        item = conn.execute(
+            "SELECT title FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
+            (item_id,),
+        ).fetchone()
+        if not item:
+            raise HTTPException(status_code=404, detail="Backlog item not found")
+        _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        next_pos = conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+            (body.target_agenda_id,),
+        ).fetchone()[0]
+        conn.execute(
+            "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
+            (body.target_agenda_id, next_pos, item_id),
+        )
+        _log_agenda_event(conn, body.target_agenda_id, f'added "{item[0]}" from Todos & Backlog', user["username"])
         _touch_agenda(conn, body.target_agenda_id)
         return _load_backlog(conn)
 

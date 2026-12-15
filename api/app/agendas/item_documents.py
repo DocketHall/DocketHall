@@ -93,10 +93,10 @@ async def upload_document(
             length=len(data),
             content_type=content_type,
         ):
-            with pool.connection() as conn:
+            with pool.connection() as conn, conn.transaction():
                 _require_agenda_not_finalized(conn, agenda_id)
                 if not conn.execute(
-                    "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                    "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                     (item_id, agenda_id),
                 ).fetchone():
                     raise HTTPException(status_code=404, detail="Agenda item not found")
@@ -163,10 +163,10 @@ def create_text_document(
         length=len(data),
         content_type="text/plain; charset=utf-8",
     ):
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             _require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
@@ -262,10 +262,10 @@ def generate_document_from_template(
         length=len(pdf_bytes),
         content_type="application/pdf",
     ):
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             _require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
@@ -578,8 +578,12 @@ def update_document(
                 )
             )
 
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             _require_agenda_not_finalized(conn, agenda_id)
+            conn.execute(
+                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
+                (item_id, agenda_id),
+            ).fetchone()
             cur = conn.execute(
                 "SELECT d.id, d.position, d.filename, d.object_key, d.content_type FROM agenda_documents d "
                 "JOIN agenda_items i ON i.id = d.agenda_item_id "
@@ -593,7 +597,7 @@ def update_document(
             dest_item_id = item_id
             if body.target_item_id is not None and body.target_item_id != item_id:
                 if not conn.execute(
-                    "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                    "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                     (body.target_item_id, agenda_id),
                 ).fetchone():
                     raise HTTPException(status_code=404, detail="Target agenda item not found")
@@ -662,8 +666,12 @@ def delete_document(
     agenda_id: int, item_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
     require_not_demo_mode("Deleting agenda documents")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         _require_agenda_not_finalized(conn, agenda_id)
+        conn.execute(
+            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
+            (item_id, agenda_id),
+        ).fetchone()
         row = conn.execute(
             "DELETE FROM agenda_documents d USING agenda_items i "
             "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id = %s "

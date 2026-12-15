@@ -39,8 +39,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   // Public complaint filing state
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
-  const [complainantName, setComplainantName] = useState('');
-  const [complainantEmail, setComplainantEmail] = useState('');
+  const [complainantName, setComplainantName] = useState(() => me?.username || '');
+  const [complainantEmail, setComplainantEmail] = useState(() => me?.email || '');
+  const [woErr, setWoErr] = useState('');
   const [complainantPhone, setComplainantPhone] = useState('');
   const [complainantAddress, setComplainantAddress] = useState('');
   const [subjectProperty, setSubjectProperty] = useState('');
@@ -157,14 +158,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           </div>
         </div>
         <div className="actions">
-          <button type="button" className={`btn sm${subView === 'log' ? ' primary' : ''}`} onClick={() => setSubView('log')}>
+          <button type="button" aria-pressed={subView === 'log'} className={`btn sm${subView === 'log' ? ' primary' : ''}`} onClick={() => setSubView('log')}>
             Complaint Log Book
           </button>
-          <button type="button" className={`btn sm${subView === 'file' ? ' primary' : ''}`} onClick={() => setSubView('file')}>
+          <button type="button" aria-pressed={subView === 'file'} className={`btn sm${subView === 'file' ? ' primary' : ''}`} onClick={() => setSubView('file')}>
             + File a Complaint (No Account Required)
           </button>
           {features.work_orders !== false && (
-            <button type="button" className={`btn sm${subView === '311' ? ' primary' : ''}`} onClick={() => setSubView('311')}>
+            <button type="button" aria-pressed={subView === '311'} className={`btn sm${subView === '311' ? ' primary' : ''}`} onClick={() => setSubView('311')}>
               + 311 Service Request
             </button>
           )}
@@ -177,23 +178,32 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           style={{ display: 'grid', gap: 10 }}
           onSubmit={async (e) => {
             e.preventDefault();
+            setWoErr('');
             const payload = {
               ...woForm,
               latitude: woForm.latitude !== '' ? Number(woForm.latitude) : null,
               longitude: woForm.longitude !== '' ? Number(woForm.longitude) : null,
             };
-            const r = await fetch('/api/complaints/work-orders/public', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload),
-            });
-            if (r.ok) {
-              setWoDone(await r.json());
+            try {
+              const r = await fetch('/api/complaints/work-orders/public', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+              });
+              const data = await r.json().catch(() => ({}));
+              if (!r.ok) {
+                setWoErr(data.detail || 'Unable to submit 311 service request.');
+                return;
+              }
+              setWoDone(data);
               setWoForm({ category: 'Pothole / Street', location: '', description: '', reporter_name: '', reporter_email: '', latitude: '', longitude: '' });
+            } catch {
+              setWoErr('Network error submitting 311 service request. Please try again.');
             }
           }}
         >
           <h3 style={{ margin: 0 }}>Report a Public Works / 311 Issue</h3>
+          {woErr && <div className="error-msg" role="alert">{woErr}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
             <select aria-label="311 request category" value={woForm.category} onChange={(e) => setWoForm((f) => ({ ...f, category: e.target.value }))}>
               <option value="Pothole / Street">Pothole / Street</option>
@@ -248,7 +258,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               Check 311 Status
             </button>
             {woLookupRes && (
-              <span style={{ fontSize: '.88rem' }}>
+              <span role="status" aria-live="polite" style={{ fontSize: '.88rem' }}>
                 {woLookupRes.error ? woLookupRes.error : `${woLookupRes.work_order_number}: ${woLookupRes.status.replace('_', ' ')} (${woLookupRes.category}${woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})`}
               </span>
             )}
@@ -267,8 +277,8 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               </span>
             )}
           </div>
-          <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
-            <strong>Complainant Privacy &amp; Contact (Confidential — Never in Public Log)</strong>
+          <fieldset style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: 12, margin: 0, display: 'grid', gap: 8 }}>
+            <legend style={{ fontWeight: 700, padding: '0 .25rem' }}>Complainant Privacy &amp; Contact (Confidential — Never in Public Log)</legend>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
               <span>File anonymously (accepted at staff discretion)</span>
@@ -297,7 +307,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 </label>
               </div>
             )}
-          </div>
+          </fieldset>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Property / Location Involved</div>
@@ -351,7 +361,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             <div className="muted" style={{ fontSize: 12 }}>Supporting Photos or Documents (optional)</div>
             <input type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} />
           </label>
-          {formMsg.text && <div className={formMsg.isError ? 'error-msg' : 'ok-msg'} role="status">{formMsg.text}</div>}
+          {formMsg.text && <div className={formMsg.isError ? 'error-msg' : 'ok-msg'} role={formMsg.isError ? 'alert' : 'status'}>{formMsg.text}</div>}
           <div>
             <button type="submit" className="btn primary" disabled={submitting}>
               {submitting ? 'Submitting…' : 'Submit Complaint (No Fee)'}
@@ -392,14 +402,15 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
             <div style={{ overflowX: 'auto' }}>
               {loading ? (
-                <p className="muted">Loading complaint log…</p>
+                <p className="muted" role="status">Loading complaint log…</p>
               ) : !items.length ? (
-                <p className="muted">No complaints in the public log match your filters.</p>
+                <p className="muted" role="status">No complaints in the public log match your filters.</p>
               ) : (
                 <>
                 <table>
+                  <caption className="sr-only">Public complaint log</caption>
                   <thead>
-                    <tr><th>Complaint #</th><th>Received</th><th>Property / Subject</th><th>Ordinance</th><th>Status</th><th>Resolution</th></tr>
+                    <tr><th scope="col">Complaint #</th><th scope="col">Received</th><th scope="col">Property / Subject</th><th scope="col">Ordinance</th><th scope="col">Status</th><th scope="col">Resolution</th></tr>
                   </thead>
                   <tbody>
                     {pg.pageItems.map((c) => (

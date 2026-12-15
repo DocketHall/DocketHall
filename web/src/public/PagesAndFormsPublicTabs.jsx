@@ -98,9 +98,9 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
         </div>
 
         {loading ? (
-          <p className="muted">Loading city info pages…</p>
+          <p className="muted" role="status">Loading city info pages…</p>
         ) : data.pages.length === 0 ? (
-          <p className="muted">No city information pages published yet.</p>
+          <p className="muted" role="status">No city information pages published yet.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
             {data.pages.map((p) => {
@@ -115,6 +115,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-expanded={isOpen}
                       onClick={() => {
                         const nextOpen = isOpen ? null : p.id;
                         setOpenId(nextOpen);
@@ -208,9 +209,9 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
           <span>City Forms &amp; Community Opinion Polls</span>
         </h2>
         {loading ? (
-          <p className="muted">Loading forms &amp; polls…</p>
+          <p className="muted" role="status">Loading forms &amp; polls…</p>
         ) : forms.length === 0 ? (
-          <p className="muted">No active forms or polls right now.</p>
+          <p className="muted" role="status">No active forms or polls right now.</p>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.75rem' }}>
             {forms.map((frm) => (
@@ -243,6 +244,7 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
                       setResponses({});
                       setMsg({ text: '', isError: false });
                       onItemChange?.(String(frm.id));
+                      requestAnimationFrame(() => document.getElementById('pub-active-form-title')?.focus?.());
                     }}
                   >
                     {frm.form_kind === 'poll' ? 'Vote / View Poll' : 'Open Form'}
@@ -257,7 +259,7 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
       {activeForm && (
         <div className="card">
           <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 style={{ margin: 0 }}>{activeForm.title}</h2>
+            <h2 id="pub-active-form-title" tabIndex={-1} style={{ margin: 0 }}>{activeForm.title}</h2>
             <button type="button" className="btn sm" onClick={() => { setActiveFormId(null); onItemChange?.(''); }}>Close</button>
           </div>
           {activeForm.description && <p className="muted" style={{ marginTop: 0 }}>{activeForm.description}</p>}
@@ -283,7 +285,7 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
                 {busy ? 'Submitting…' : (activeForm.form_kind === 'poll' ? 'Submit Vote' : 'Submit Form')}
               </button>
             </div>
-            {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">{msg.text}</div>}
+            {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
           </form>
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (

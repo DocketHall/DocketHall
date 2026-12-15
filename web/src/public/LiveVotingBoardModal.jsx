@@ -64,6 +64,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
   return (
     <dialog
       ref={dlgRef}
+      aria-labelledby="live-voting-board-title"
       onCancel={(e) => { e.preventDefault(); onClose?.(); }}
       style={{
         maxWidth: 960,
@@ -91,7 +92,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
               {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
             </span>
           </div>
-          <h2 style={{ margin: '.15rem 0 0', color: '#fff', fontSize: '1.35rem' }}>
+          <h2 id="live-voting-board-title" style={{ margin: '.15rem 0 0', color: '#fff', fontSize: '1.35rem' }}>
             {board?.agenda_title || 'Council Meeting'}
           </h2>
           {(board?.meeting_date || board?.meeting_time) && (
@@ -107,7 +108,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       </div>
 
       {error && (
-        <div style={{ padding: '.6rem .8rem', background: '#450a0a', color: '#fecaca', borderRadius: 8, marginBottom: '.85rem' }}>
+        <div role="alert" style={{ padding: '.6rem .8rem', background: '#450a0a', color: '#fecaca', borderRadius: 8, marginBottom: '.85rem' }}>
           {error}
         </div>
       )}

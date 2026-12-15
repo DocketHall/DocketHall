@@ -217,7 +217,9 @@ export default function CalendarPublicTab({ features = {} }) {
                     style={{
                       background: 'none',
                       border: 'none',
-                      padding: 0,
+                      padding: '2px 4px',
+                      minWidth: 24,
+                      minHeight: 24,
                       margin: 0,
                       width: 'auto',
                       textAlign: 'left',
@@ -387,7 +389,7 @@ export default function CalendarPublicTab({ features = {} }) {
               </button>
             </div>
             {msg.text && (
-              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">
+              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>
                 {msg.text}
               </div>
             )}
@@ -456,7 +458,7 @@ export default function CalendarPublicTab({ features = {} }) {
             </form>
             {resLookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
             {resLookupRes && (
-              <div style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
+              <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
                 <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {resLookupRes.event_date}{' '}
                 <span className="badge draft">{resLookupRes.status}</span>{' '}
                 <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>

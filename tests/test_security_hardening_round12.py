@@ -92,13 +92,15 @@ class SecurityAuditRound12StaticGuards(unittest.TestCase):
     def test_nginx_configs_preserve_forwarded_proto_and_cap_public_bodies(self):
         """Both nginx configs must map $forwarded_proto consistently, cap public bodies, and rate-limit program lookup."""
         prod = self._read("web/nginx.conf")
-        self.assertIn("map $http_x_forwarded_proto $forwarded_proto", prod)
+        self.assertIn("geo $realip_remote_addr $trusted_proxy", prod)
+        self.assertIn('map "$trusted_proxy:$http_x_forwarded_proto" $forwarded_proto', prod)
         self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", prod)
         self.assertNotIn("proxy_set_header X-Forwarded-Proto $scheme;", prod)
         self.assertIn("client_max_body_size 128k;", prod)
 
         demo = self._read("web/nginx.demo.conf")
-        self.assertIn("map $http_x_forwarded_proto $forwarded_proto", demo)
+        self.assertIn("geo $realip_remote_addr $trusted_proxy", demo)
+        self.assertIn('map "$trusted_proxy:$http_x_forwarded_proto" $forwarded_proto', demo)
         self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", demo)
         self.assertNotIn("proxy_set_header X-Forwarded-Proto $scheme;", demo)
         self.assertIn("calendar/programs/registrations/public-lookup", demo)

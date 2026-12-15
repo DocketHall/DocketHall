@@ -24,6 +24,46 @@ export const ROLE_LABELS = {
   read_only: 'Read-Only',
 };
 
+const INSPECTOR_LOCAL_STORAGE_KEYS = [
+  'dockethall_inspector_queue_cache_v1',
+  'dockethall_inspector_parcels_v1',
+  'dockethall_inspector_drafts_v1',
+];
+
+const SESSION_STORAGE_KEYS = [
+  'civicdesk_permit_draft_id',
+  'civicdesk_permit_prefill',
+];
+
+const SHELL_CACHE_NAME = 'dockethall-shell-v1';
+
+/**
+ * Clear sensitive client-side session caches (offline field inspector data,
+ * permit draft/prefill session storage, and the authenticated app shell cache)
+ * on sign-out or session expiry.
+ */
+export function clearClientSessionCaches() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (const key of INSPECTOR_LOCAL_STORAGE_KEYS) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch { /* ignore storage errors */ }
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      for (const key of SESSION_STORAGE_KEYS) {
+        sessionStorage.removeItem(key);
+      }
+    }
+  } catch { /* ignore storage errors */ }
+  try {
+    if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
+      Promise.resolve(caches.delete(SHELL_CACHE_NAME)).catch(() => {});
+    }
+  } catch { /* ignore cache storage errors */ }
+}
+
 /**
  * Perform an authenticated JSON or FormData API request.
  * @template [T=any]
@@ -41,6 +81,7 @@ export async function api(path, opts = {}) {
     : opts.body;
   const r = await fetch(path, { credentials: 'same-origin', headers, ...opts, body });
   if (r.status === 401) {
+    clearClientSessionCaches();
     location.replace(`/?next=${encodeURIComponent('/app' + location.hash)}`);
     throw new Error('Session expired');
   }
