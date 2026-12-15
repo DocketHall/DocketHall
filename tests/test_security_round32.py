@@ -30,7 +30,7 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
 
         codif = (ROOT / "api" / "app" / "codification" / "routes.py").read_text(encoding="utf-8")
         ci_block = _func_block(codif, "async def upload_section_image(", 1400)
-        self.assertIn("strip_image_metadata(data, ext)", ci_block)
+        self.assertIn("strip_image_metadata(data, ext", ci_block)
 
         notices = (ROOT / "api" / "app" / "notices.py").read_text(encoding="utf-8")
         n_block = _func_block(notices, "async def upload_notice_attachment(", 1800)
