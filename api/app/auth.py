@@ -187,6 +187,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS users_lower_email_uniq ON users (LOWER(email)) WHERE email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS users_lower_username_uniq ON users (LOWER(username));
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash         TEXT PRIMARY KEY,          -- sha256 of the cookie value; raw token never stored
     user_id            BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -426,9 +427,8 @@ def require_infra_admin(request: Request) -> dict:
 REAUTH_TTL_SECONDS = 600
 
 
-def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
-    """Require that the current infra-admin session was recently password-confirmed."""
-    user = require_infra_admin(request)
+def _verify_recent_reauth_for_user(request: Request, user: dict, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+    """Verify that the given authenticated session was recently password/TOTP-confirmed."""
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
@@ -467,6 +467,18 @@ def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SE
             detail="Recent password confirmation required. Please re-authenticate and retry.",
         )
     return user
+
+
+def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+    """Require that the current infra-admin session was recently password-confirmed."""
+    user = require_infra_admin(request)
+    return _verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
+
+
+def require_admin_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+    """Require that the current admin session was recently password-confirmed."""
+    user = require_admin(request)
+    return _verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
 
 
 def require_permission(*perms: str):
@@ -648,6 +660,9 @@ def register(body: RegisterIn, response: Response):
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
     if body.password.strip().lower() == username.lower():
         raise HTTPException(status_code=400, detail="Password must not match username")
+    support_user, _ = _platform_support_creds()
+    if support_user and username.lower() == support_user.lower():
+        raise HTTPException(status_code=409, detail="Username is reserved")
 
     from .blog_utils import validate_optional_email
 
@@ -657,6 +672,12 @@ def register(body: RegisterIn, response: Response):
         raise HTTPException(status_code=400, detail="Invalid email address format") from exc
     try:
         with pool.connection() as conn:
+            dup_user = conn.execute(
+                "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
+                (username,),
+            ).fetchone()
+            if dup_user:
+                raise HTTPException(status_code=409, detail="Username is already taken")
             if clean_email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
@@ -712,6 +733,7 @@ def logout(request: Request, response: Response):
 
 class ReauthIn(BaseModel):
     password: str = Field(..., max_length=1024)
+    totp_code: str = Field("", max_length=16)
 
 
 @router.post("/reauth")
@@ -757,15 +779,35 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
         return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT password_hash FROM users WHERE id = %s AND is_active",
+            "SELECT password_hash, totp_enabled, totp_secret, totp_last_step FROM users WHERE id = %s AND is_active",
             (user["id"],),
         ).fetchone()
         if not row or not verify_password(body.password, row[0]):
             if rl_on:
                 login_tracker.record_failure(user["username"], client_ip)
             raise HTTPException(status_code=401, detail="Invalid password")
+        matched_step: int | None = None
+        if row[1] and row[2]:
+            if not (body.totp_code or "").strip():
+                if rl_on:
+                    login_tracker.record_failure(user["username"], client_ip)
+                raise HTTPException(
+                    status_code=401,
+                    detail="TOTP verification code required",
+                    headers={"X-TOTP-Required": "true"},
+                )
+            matched_step = verify_totp_step(row[2], body.totp_code, min_step=int(row[3] or 0))
+            if matched_step is None:
+                if rl_on:
+                    login_tracker.record_failure(user["username"], client_ip)
+                raise HTTPException(status_code=401, detail="Invalid TOTP verification code")
         if rl_on:
             login_tracker.clear(user["username"], client_ip)
+        if matched_step is not None:
+            conn.execute(
+                "UPDATE users SET totp_last_step = %s WHERE id = %s",
+                (matched_step, user["id"]),
+            )
         conn.execute(
             "UPDATE sessions SET reauthenticated_at = now() WHERE token_hash = %s",
             (_token_hash(token),),
