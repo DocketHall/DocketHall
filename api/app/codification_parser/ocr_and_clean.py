@@ -20,13 +20,20 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import io
+import math
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 
 MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "60"))
+MAX_OCR_SECONDS = float(os.environ.get("MAX_OCR_SECONDS", "120"))
+_MAX_OCR_PIXEL_SIDE = 3500
+_MAX_OCR_PIXEL_AREA = 12_000_000
+_DEFAULT_OCR_DPI = 200
 
 _PAGE_HDR_PATTERNS = [
     re.compile(r"^Code\s+\d+[A-Za-z]?\s*[-–—]\s*page\s+\d+.*$", re.IGNORECASE),
@@ -224,14 +231,40 @@ def _tesseract_available() -> bool:
     return bool(shutil.which("tesseract"))
 
 
-def _ocr_single_image(png_path: str) -> str:
-    env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
+def _compute_ocr_scale(width_pt: float, height_pt: float) -> float | None:
+    if (
+        not math.isfinite(width_pt)
+        or not math.isfinite(height_pt)
+        or width_pt <= 0
+        or height_pt <= 0
+    ):
+        return None
+    scale = _DEFAULT_OCR_DPI / 72.0
+    scale = min(scale, _MAX_OCR_PIXEL_SIDE / width_pt, _MAX_OCR_PIXEL_SIDE / height_pt)
+    scale = min(scale, math.sqrt(_MAX_OCR_PIXEL_AREA / (width_pt * height_pt)))
+    return scale if scale > 0 else None
+
+
+def _build_tesseract_env() -> dict[str, str]:
+    env: dict[str, str] = {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "OMP_THREAD_LIMIT": "1",
+    }
+    for key in ("LANG", "LC_ALL", "TESSDATA_PREFIX"):
+        val = os.environ.get(key)
+        if val:
+            env[key] = val
+    return env
+
+
+def _ocr_single_image(png_path: str, timeout: int = 45) -> str:
+    env = _build_tesseract_env()
     try:
         proc = subprocess.run(
             ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
             capture_output=True,
             text=True,
-            timeout=45,
+            timeout=max(1, int(timeout)),
             env=env,
             check=False,
         )
@@ -332,18 +365,54 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
                         )
                         flagged = flagged[:MAX_OCR_PAGES]
                     with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
-                        tasks: list[tuple[int, str, str]] = []
-                        for p_idx, reason in flagged:
-                            pix = doc[p_idx].get_pixmap(dpi=200, colorspace=fitz_mod.csGRAY)
+                        ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
+                        render_lock = threading.Lock()
+                        budget_exceeded = False
+                        skipped_degenerate = False
+
+                        def _ocr_page_task(item: tuple[int, str]) -> str:
+                            nonlocal budget_exceeded, skipped_degenerate
+                            p_idx, _reason = item
+                            remaining = ocr_deadline - time.monotonic()
+                            if remaining <= 0:
+                                budget_exceeded = True
+                                return ""
                             img_path = os.path.join(tmpdir, f"page_{p_idx}.png")
-                            pix.save(img_path)
-                            tasks.append((p_idx, reason, img_path))
+                            with render_lock:
+                                if time.monotonic() >= ocr_deadline:
+                                    budget_exceeded = True
+                                    return ""
+                                page_obj = doc[p_idx]
+                                rect = page_obj.rect
+                                scale = _compute_ocr_scale(float(rect.width), float(rect.height))
+                                if scale is None:
+                                    skipped_degenerate = True
+                                    return ""
+                                pix = page_obj.get_pixmap(
+                                    matrix=fitz_mod.Matrix(scale, scale),
+                                    colorspace=fitz_mod.csGRAY,
+                                )
+                                pix.save(img_path)
+                            try:
+                                rem_sec = max(1, min(45, int(ocr_deadline - time.monotonic()) + 1))
+                                return _ocr_single_image(img_path, timeout=rem_sec)
+                            finally:
+                                try:
+                                    if os.path.exists(img_path):
+                                        os.unlink(img_path)
+                                except OSError:
+                                    pass
 
-                        max_workers = min(2, max(1, len(tasks)))
+                        max_workers = min(2, max(1, len(flagged)))
                         with ThreadPoolExecutor(max_workers=max_workers) as ex:
-                            results = list(ex.map(lambda t: _ocr_single_image(t[2]), tasks))
+                            results = list(ex.map(_ocr_page_task, flagged))
 
-                        for (p_idx, reason, _), ocr_txt in zip(tasks, results, strict=False):
+                        if skipped_degenerate:
+                            warnings.append("Skipped one or more pages with invalid dimensions during OCR.")
+                        if budget_exceeded:
+                            warnings.append("OCR time budget exceeded; remaining scanned pages were skipped.")
+
+                        for (p_idx, reason), ocr_txt in zip(flagged, results):
                             clean_ocr = ocr_txt.strip()
                             if clean_ocr:
                                 pages_text[p_idx] = clean_ocr
@@ -358,6 +427,8 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
         from pypdf import PdfReader
 
         reader = PdfReader(io.BytesIO(raw_bytes))
+        if len(reader.pages) > 1000:
+            raise ValueError(f"PDF exceeds maximum supported page count ({len(reader.pages)} > 1000)")
         pages_text = [(p.extract_text() or "").strip() for p in reader.pages]
 
     return {
