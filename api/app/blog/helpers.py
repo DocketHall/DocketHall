@@ -227,7 +227,7 @@ _POST_COMMENT_COUNTS_JOIN = (
 )
 
 
-def _row_to_post(r) -> dict:
+def _row_to_post(r, public: bool = False) -> dict:
     has_img = bool(r[8])
     pub_at = r[12]
     exp_at = r[13]
@@ -235,7 +235,7 @@ def _row_to_post(r) -> dict:
     cat_pol = r[21]
     cat_rss = r[22]
     override = r[15]
-    return {
+    out = {
         "id": r[0],
         "category_id": r[1],
         "slug": r[2],
@@ -255,7 +255,6 @@ def _row_to_post(r) -> dict:
         "in_rss": post_included_in_rss(cat_rss, bool(r[14])),
         "comment_policy_override": override,
         "effective_comment_policy": effective_comment_policy(cat_pol, override),
-        "created_by": r[16],
         "created_at": r[17].isoformat() if r[17] else None,
         "updated_at": r[18].isoformat() if r[18] else None,
         "category_slug": r[19],
@@ -266,8 +265,11 @@ def _row_to_post(r) -> dict:
         "category_is_public": bool(r[24]),
         "computed_status": compute_post_status(is_pub, pub_at, exp_at),
         "approved_comment_count": int(r[25] or 0),
-        "pending_comment_count": int(r[26] or 0),
     }
+    if not public:
+        out["created_by"] = r[16]
+        out["pending_comment_count"] = int(r[26] or 0)
+    return out
 
 
 def _row_to_public_comment(r) -> dict:
