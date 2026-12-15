@@ -36,9 +36,10 @@ from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStrin
 
 from .agendas.schema import _bucket, _remove_storage_objects, _storage
 from .audit import record_audit
-from .auth import current_user, require_not_demo_mode, require_permission
+from .auth import require_not_demo_mode, require_permission
 from .codification_parser.ocr_and_clean import extract_pdf_document
 from .db import pool
+from .pdf_check import _TenantConcurrencyLimiter
 from .registry import is_module_enabled
 from .storage import staged_object
 from .tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
@@ -48,14 +49,7 @@ router = APIRouter()
 
 _MAX_PDF_BYTES = 50 * 1024 * 1024
 _PDF_OCR_SEMAPHORE = threading.Semaphore(2)
-
-
-def _require_authenticated(user: dict | None = Depends(current_user)) -> dict:
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    if user.get("role") in ("applicant", "read_only"):
-        raise HTTPException(status_code=403, detail="Staff or administrator access required")
-    return user
+_TENANT_OCR_LIMITER = _TenantConcurrencyLimiter(1)
 
 
 def _apply_ocr_text_layer(pdf_bytes: bytes) -> tuple[bytes, bool]:
@@ -108,10 +102,16 @@ def remediate_pdf_bytes(
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="File is not a valid PDF document")
 
-    reader_check = PdfReader(io.BytesIO(pdf_bytes))
-    if reader_check.is_encrypted:
+    try:
+        reader_check = PdfReader(io.BytesIO(pdf_bytes))
+        is_encrypted = reader_check.is_encrypted
+        page_count = 0 if is_encrypted else len(reader_check.pages)
+    except Exception as exc:
+        logger.warning("Unable to parse uploaded PDF: %s", exc)
+        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
+    if is_encrypted:
         raise HTTPException(status_code=400, detail="Encrypted PDFs cannot be remediated automatically")
-    if len(reader_check.pages) > 500:
+    if page_count > 500:
         raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
 
     before = check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
@@ -187,7 +187,16 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="File is not a valid PDF document")
 
-    if len(PdfReader(io.BytesIO(pdf_bytes)).pages) > 500:
+    try:
+        reader_check = PdfReader(io.BytesIO(pdf_bytes))
+        is_encrypted = reader_check.is_encrypted
+        page_count = 0 if is_encrypted else len(reader_check.pages)
+    except Exception as exc:
+        logger.warning("Unable to parse uploaded PDF: %s", exc)
+        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
+    if is_encrypted:
+        raise HTTPException(status_code=400, detail="Encrypted PDFs cannot be converted automatically")
+    if page_count > 500:
         raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
 
     extracted = extract_pdf_document(pdf_bytes, enable_ocr=True)
@@ -394,7 +403,7 @@ async def remediate_uploaded_pdf(
     title: str = Form("", max_length=240),
     language: str = Form("en-US", max_length=24),
     run_ocr: bool = Form(True),
-    _: dict = Depends(_require_authenticated),
+    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
 ):
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
     # audit-exempt: stateless uploaded-PDF remediation
@@ -403,33 +412,39 @@ async def remediate_uploaded_pdf(
     if len(data) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
 
-    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs for this organization. Please retry shortly.")
     try:
-        base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-        remediated_bytes, before, after, actions = await run_in_threadpool(
-            remediate_pdf_bytes,
-            data,
-            title=title.strip() or base_name,
-            language=language,
-            run_ocr=run_ocr,
-        )
-        return {
-            "filename": f"{base_name}_accessible.pdf",
-            "before": before,
-            "after": after,
-            "actions_taken": actions,
-            "pdf_base64": base64.b64encode(remediated_bytes).decode("ascii"),
-        }
+        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
+        try:
+            base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+            remediated_bytes, before, after, actions = await run_in_threadpool(
+                remediate_pdf_bytes,
+                data,
+                title=title.strip() or base_name,
+                language=language,
+                run_ocr=run_ocr,
+            )
+            return {
+                "filename": f"{base_name}_accessible.pdf",
+                "before": before,
+                "after": after,
+                "actions_taken": actions,
+                "pdf_base64": base64.b64encode(remediated_bytes).decode("ascii"),
+            }
+        finally:
+            _PDF_OCR_SEMAPHORE.release()
     finally:
-        _PDF_OCR_SEMAPHORE.release()
+        _TENANT_OCR_LIMITER.release(tenant_slug)
 
 
 @router.post("/accessible-html")
 async def convert_uploaded_pdf_to_html(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
-    _: dict = Depends(_require_authenticated),
+    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
@@ -437,13 +452,19 @@ async def convert_uploaded_pdf_to_html(
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs for this organization. Please retry shortly.")
     try:
-        base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
-        return await run_in_threadpool(pdf_to_accessible_html, data, title=title.strip() or base_name)
+        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
+        try:
+            base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
+            return await run_in_threadpool(pdf_to_accessible_html, data, title=title.strip() or base_name)
+        finally:
+            _PDF_OCR_SEMAPHORE.release()
     finally:
-        _PDF_OCR_SEMAPHORE.release()
+        _TENANT_OCR_LIMITER.release(tenant_slug)
 
 
 _MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit request
@@ -458,50 +479,56 @@ def audit_stored_pdfs(
     _: dict = Depends(require_permission("settings.manage")),
 ):
     """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
-    from .pdf_check import _PDF_CHECK_SEMAPHORE, check_pdf_compliance
+    from .pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 
-    if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-        raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
     try:
-        with pool.connection() as conn:
-            all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
-        targets = all_targets[offset : offset + limit]
+        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+        try:
+            with pool.connection() as conn:
+                all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
+            targets = all_targets[offset : offset + limit]
 
-        client = _storage()
-        bucket = _bucket()
-        items: list[dict[str, Any]] = []
-        bytes_read = 0
-        truncated = False
-        for t in targets:
-            if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
-                truncated = True
-                break
-            try:
-                raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
-                bytes_read += len(raw)
-                rep = check_pdf_compliance(raw, filename=t["filename"])
-            except HTTPException as exc:
-                rep = {
-                    "filename": t["filename"],
-                    "page_count": 0,
-                    "compliant": False,
-                    "summary": "Non-Compliant",
-                    "score": 0,
-                    "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc.detail)}],
-                }
-            except Exception:
-                logger.warning("Failed reading or checking stored PDF %s", t["object_key"], exc_info=True)
-                rep = {
-                    "filename": t["filename"],
-                    "page_count": 0,
-                    "compliant": False,
-                    "summary": "Non-Compliant",
-                    "score": 0,
-                    "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
-                }
-            items.append({**t, **rep})
+            client = _storage()
+            bucket = _bucket()
+            items: list[dict[str, Any]] = []
+            bytes_read = 0
+            truncated = False
+            for t in targets:
+                if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
+                    truncated = True
+                    break
+                try:
+                    raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
+                    bytes_read += len(raw)
+                    rep = check_pdf_compliance(raw, filename=t["filename"])
+                except HTTPException as exc:
+                    rep = {
+                        "filename": t["filename"],
+                        "page_count": 0,
+                        "compliant": False,
+                        "summary": "Non-Compliant",
+                        "score": 0,
+                        "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc.detail)}],
+                    }
+                except Exception:
+                    logger.warning("Failed reading or checking stored PDF %s", t["object_key"], exc_info=True)
+                    rep = {
+                        "filename": t["filename"],
+                        "page_count": 0,
+                        "compliant": False,
+                        "summary": "Non-Compliant",
+                        "score": 0,
+                        "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
+                    }
+                items.append({**t, **rep})
+        finally:
+            _PDF_CHECK_SEMAPHORE.release()
     finally:
-        _PDF_CHECK_SEMAPHORE.release()
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
 
     total = len(items)
     compliant_cnt = sum(1 for it in items if it["summary"] == "Compliant")
@@ -562,21 +589,27 @@ def remediate_stored_pdf(
         if target.get("agenda_id") is not None:
             _require_agenda_not_finalized(conn, int(target["agenda_id"]))
 
-    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs for this organization. Please retry shortly.")
     try:
-        client = _storage()
-        bucket = _bucket()
-        raw = _read_bounded_storage_pdf(client, bucket, target["object_key"])
+        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
+        try:
+            client = _storage()
+            bucket = _bucket()
+            raw = _read_bounded_storage_pdf(client, bucket, target["object_key"])
 
-        remediated_bytes, before, after, actions = remediate_pdf_bytes(
-            raw,
-            title=body.title.strip() or target["default_title"],
-            language=body.language,
-            run_ocr=body.run_ocr,
-        )
+            remediated_bytes, before, after, actions = remediate_pdf_bytes(
+                raw,
+                title=body.title.strip() or target["default_title"],
+                language=body.language,
+                run_ocr=body.run_ocr,
+            )
+        finally:
+            _PDF_OCR_SEMAPHORE.release()
     finally:
-        _PDF_OCR_SEMAPHORE.release()
+        _TENANT_OCR_LIMITER.release(tenant_slug)
 
     tbl, key_col, has_size_sha = _REMEDIATE_TARGET_TABLES[body.source_type]
     new_digest = hashlib.sha256(remediated_bytes).hexdigest()
@@ -586,6 +619,7 @@ def remediate_stored_pdf(
     new_key = tenant_object_key(f"{parent_dir}/{uuid.uuid4().hex[:12]}_{base_name}")
 
     old_key = ""
+    should_delete_old = False
     with staged_object(
         client,
         bucket,
@@ -620,6 +654,14 @@ def remediate_stored_pdf(
                     ),
                     (new_key, body.source_id),
                 )
+            if old_key and old_key != new_key:
+                remaining_ref = conn.execute(
+                    sql.SQL("SELECT 1 FROM {} WHERE ltrim({}, '/') = %s LIMIT 1").format(
+                        sql.Identifier(tbl), sql.Identifier(key_col)
+                    ),
+                    (old_key,),
+                ).fetchone()
+                should_delete_old = remaining_ref is None
             record_audit(
                 user["username"],
                 "pdf.remediate",
@@ -629,7 +671,7 @@ def remediate_stored_pdf(
                 conn=conn,
             )
 
-    if old_key and old_key != new_key:
+    if should_delete_old:
         _remove_storage_objects([old_key])
 
     return {
@@ -651,10 +693,16 @@ def stored_pdf_accessible_html(
     """Return an accessible semantic HTML companion view for a stored PDF."""
     with pool.connection() as conn:
         target = _resolve_single_target(conn, source_type, source_id)
-    if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs for this organization. Please retry shortly.")
     try:
-        raw = _read_bounded_storage_pdf(_storage(), _bucket(), target["object_key"])
-        return pdf_to_accessible_html(raw, title=target["default_title"])
+        if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
+        try:
+            raw = _read_bounded_storage_pdf(_storage(), _bucket(), target["object_key"])
+            return pdf_to_accessible_html(raw, title=target["default_title"])
+        finally:
+            _PDF_OCR_SEMAPHORE.release()
     finally:
-        _PDF_OCR_SEMAPHORE.release()
+        _TENANT_OCR_LIMITER.release(tenant_slug)

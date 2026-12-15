@@ -16,6 +16,7 @@
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
 import base64
 import csv
+import html
 import io
 import logging
 import re
@@ -33,6 +34,9 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 from reportlab.lib import colors
 
 logger = logging.getLogger(__name__)
+
+PILImage.MAX_IMAGE_PIXELS = 25_000_000
+_MAX_IMAGE_DIM = (2000, 2000)
 
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MAX_XML_MEMBER_BYTES = 10 * 1024 * 1024
@@ -98,7 +102,7 @@ def _extract_docx_paragraphs(data: bytes) -> list[str]:
 
 
 def _esc(text: str) -> str:
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return html.escape(text, quote=True)
 
 
 def _esc_multiline(text: str) -> str:
@@ -210,14 +214,20 @@ def _restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
 _restricted_weasyprint_url_fetcher._fail_on_errors = False
 
 
+def _image_bytes_to_png_b64(raw: bytes, max_dim: tuple[int, int] = _MAX_IMAGE_DIM) -> str:
+    """Decode image bytes, downsample to print-safe dimensions, and return base64-encoded PNG."""
+    with PILImage.open(io.BytesIO(raw)) as im:
+        im.thumbnail(max_dim)
+        buf = io.BytesIO()
+        im.convert("RGBA").save(buf, format="PNG")
+        return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def _logo_html(logo_bytes: bytes | None) -> str:
     if not logo_bytes:
         return ""
     try:
-        with PILImage.open(io.BytesIO(logo_bytes)) as im:
-            buf = io.BytesIO()
-            im.convert("RGBA").save(buf, format="PNG")
-            b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        b64 = _image_bytes_to_png_b64(logo_bytes)
         return f'<img class="logo" src="data:image/png;base64,{b64}" alt="City Logo" />'
     except Exception:
         return ""
@@ -476,10 +486,14 @@ def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     ]
     try:
         with PILImage.open(io.BytesIO(data)) as im:
+            im.thumbnail(_MAX_IMAGE_DIM)
             w_px, h_px = im.size
+            buf = io.BytesIO()
+            im.convert("RGBA").save(buf, format="PNG")
+            buf.seek(0)
         max_w, max_h = 6.8 * inch, 8.2 * inch
         scale = min(max_w / max(1, w_px), max_h / max(1, h_px))
-        flow.append(Image(io.BytesIO(data), width=w_px * scale, height=h_px * scale))
+        flow.append(Image(buf, width=w_px * scale, height=h_px * scale))
     except Exception:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
         flow.append(Paragraph("[Unable to embed image attachment]", styles["Normal"]))
