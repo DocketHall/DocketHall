@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Platform-wide administration and compliance audit log."""
+import logging
 import re
 
 from fastapi import APIRouter, Depends, Query
@@ -21,6 +22,8 @@ from psycopg import sql
 
 from .auth import require_admin
 from .db import pool
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
 _TARGET_TYPE_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
@@ -90,7 +93,7 @@ def record_audit(
             with pool.connection() as c:
                 c.execute(sql_stmt, params)
     except Exception:
-        pass
+        logger.warning("audit insert failed", exc_info=True)
 
 
 @router.get("")

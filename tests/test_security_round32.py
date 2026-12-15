@@ -91,11 +91,12 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
 
     def test_docker_stack_encrypts_swarm_overlay_network(self) -> None:
         stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        net_idx = stack.index("networks:\n  civicdesk:")
-        net_block = stack[net_idx : net_idx + 220]
-        self.assertIn("driver: overlay", net_block)
-        self.assertIn("driver_opts:", net_block)
-        self.assertIn('encrypted: "true"', net_block)
+        for net_name in ("frontend", "backend"):
+            net_idx = stack.index(f"  {net_name}:\n")
+            net_block = stack[net_idx : net_idx + 180]
+            self.assertIn("driver: overlay", net_block)
+            self.assertIn("driver_opts:", net_block)
+            self.assertIn('encrypted: "true"', net_block)
 
 
 if __name__ == "__main__":
