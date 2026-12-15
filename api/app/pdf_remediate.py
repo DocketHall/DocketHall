@@ -16,12 +16,14 @@
 """PDF WCAG 2.1 AA / ADA remediation, accessible HTML conversion, and site-wide audit."""
 
 import base64
+import hashlib
 import html
 import io
 import logging
 import os
 import threading
 from typing import Any
+import uuid
 
 import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -32,13 +34,14 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from .agendas.schema import _bucket, _storage
+from .agendas.schema import _bucket, _remove_storage_objects, _storage
 from .audit import record_audit
 from .auth import current_user, require_not_demo_mode, require_permission
 from .codification_parser.ocr_and_clean import extract_pdf_document
 from .db import pool
 from .registry import is_module_enabled
-from .tenancy import get_current_tenant_slug
+from .storage import staged_object
+from .tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -521,12 +524,22 @@ class AuditRemediateIn(BaseModel):
     run_ocr: bool = True
 
 
+_REMEDIATE_TARGET_TABLES: dict[str, tuple[str, str, bool]] = {
+    "agenda_document": ("agenda_documents", "object_key", True),
+    "agenda_packet": ("agendas", "uploaded_packet_key", False),
+    "agenda_minutes": ("agendas", "uploaded_minutes_key", False),
+    "notice": ("city_notices", "attachment_key", False),
+    "codification": ("code_sections", "object_key", False),
+    "record": ("repository_files", "object_key", True),
+}
+
+
 @router.post("/audit/remediate")
 async def remediate_stored_pdf(
     body: AuditRemediateIn,
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    """Remediate a stored PDF in-place in object storage and return before/after scores."""
+    """Remediate a stored PDF via staged object key and return before/after scores."""
     require_not_demo_mode("Remediating stored PDFs")
     from .agendas.helpers import _require_agenda_not_finalized
 
@@ -549,37 +562,70 @@ async def remediate_stored_pdf(
             language=body.language,
             run_ocr=body.run_ocr,
         )
-        await run_in_threadpool(
-            client.put_object,
-            bucket,
-            target["object_key"],
-            io.BytesIO(remediated_bytes),
-            len(remediated_bytes),
-            "application/pdf",
-        )
     finally:
         _PDF_OCR_SEMAPHORE.release()
 
-    if target["size_table"]:
-        with pool.connection() as conn:
-            conn.execute(
-                sql.SQL("UPDATE {} SET size_bytes = %s WHERE id = %s").format(
-                    sql.Identifier(target["size_table"])
-                ),
-                (len(remediated_bytes), body.source_id),
-            )
+    tbl, key_col, has_size_sha = _REMEDIATE_TARGET_TABLES[body.source_type]
+    new_digest = hashlib.sha256(remediated_bytes).hexdigest()
+    stripped_orig = strip_tenant_prefix(target["object_key"])
+    parent_dir = stripped_orig.rsplit("/", 1)[0] if "/" in stripped_orig else "remediated"
+    base_name = os.path.basename(stripped_orig) or "document.pdf"
+    new_key = tenant_object_key(f"{parent_dir}/{uuid.uuid4().hex[:12]}_{base_name}")
 
-    record_audit(
-        user["username"],
-        "pdf.remediate",
-        body.source_type,
-        str(body.source_id),
-        f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%)",
-    )
+    def _stage_and_commit() -> str:
+        old_key = ""
+        with staged_object(
+            client,
+            bucket,
+            new_key,
+            io.BytesIO(remediated_bytes),
+            length=len(remediated_bytes),
+            content_type="application/pdf",
+        ):
+            with pool.connection() as conn, conn.transaction():
+                row = conn.execute(
+                    sql.SQL("SELECT {} FROM {} WHERE id = %s FOR UPDATE").format(
+                        sql.Identifier(key_col), sql.Identifier(tbl)
+                    ),
+                    (body.source_id,),
+                ).fetchone()
+                if not row or not row[0]:
+                    raise HTTPException(status_code=404, detail="Stored PDF record not found")
+                old_key = row[0].lstrip("/")
+                if target.get("agenda_id") is not None:
+                    _require_agenda_not_finalized(conn, int(target["agenda_id"]))
+                if has_size_sha:
+                    conn.execute(
+                        sql.SQL("UPDATE {} SET {} = %s, size_bytes = %s, sha256 = %s WHERE id = %s").format(
+                            sql.Identifier(tbl), sql.Identifier(key_col)
+                        ),
+                        (new_key, len(remediated_bytes), new_digest, body.source_id),
+                    )
+                else:
+                    conn.execute(
+                        sql.SQL("UPDATE {} SET {} = %s WHERE id = %s").format(
+                            sql.Identifier(tbl), sql.Identifier(key_col)
+                        ),
+                        (new_key, body.source_id),
+                    )
+                record_audit(
+                    user["username"],
+                    "pdf.remediate",
+                    body.source_type,
+                    str(body.source_id),
+                    f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%)",
+                    conn=conn,
+                )
+        return old_key
+
+    old_key = await run_in_threadpool(_stage_and_commit)
+    if old_key and old_key != new_key:
+        await run_in_threadpool(_remove_storage_objects, [old_key])
+
     return {
         "source_type": body.source_type,
         "source_id": body.source_id,
-        "object_key": target["object_key"],
+        "object_key": new_key,
         "before": before,
         "after": after,
         "actions_taken": actions,

@@ -24,6 +24,7 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
@@ -472,38 +473,42 @@ async def upload_foia_fulfillment_file(
     raw = await file.read(MAX_REPO_FILE_BYTES + 1)
     if not raw or len(raw) > MAX_REPO_FILE_BYTES:
         raise HTTPException(status_code=400, detail="File empty or too large")
-    with pool.connection() as conn:
-        cur = conn.execute(
-            "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s",
-            (req_id,),
-        ).fetchone()
-        if not cur:
-            raise HTTPException(status_code=404, detail="Records request not found")
-    orig_name = (file.filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
-    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
-    safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
-    obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        with pool.connection() as conn, conn.transaction():
-            locked = conn.execute(
-                "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s FOR UPDATE",
+
+    def _store_foia() -> dict:
+        with pool.connection() as conn:
+            cur = conn.execute(
+                "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s",
                 (req_id,),
             ).fetchone()
-            if not locked:
+            if not cur:
                 raise HTTPException(status_code=404, detail="Records request not found")
-            old_key = locked[0]
-            row = conn.execute(
-                sql.SQL(
-                    "UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
-                    "status = CASE WHEN status IN ('submitted','in_review') THEN 'ready' ELSE status END, updated_at = now() "
-                    "WHERE id = %s RETURNING {}"
-                ).format(sql.SQL(_FOIA_COLS)),
-                (obj_key, orig_name, req_id),
-            ).fetchone()
-    if old_key and old_key != obj_key:
-        _remove_storage_objects([old_key])
-    record_audit(user["username"], "records.foia_upload", f"{row[1]}: {orig_name}")
-    return _row_to_foia(row)
+        orig_name = (file.filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
+        ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+        safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
+        obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+            with pool.connection() as conn, conn.transaction():
+                locked = conn.execute(
+                    "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s FOR UPDATE",
+                    (req_id,),
+                ).fetchone()
+                if not locked:
+                    raise HTTPException(status_code=404, detail="Records request not found")
+                old_key = locked[0]
+                row = conn.execute(
+                    sql.SQL(
+                        "UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
+                        "status = CASE WHEN status IN ('submitted','in_review') THEN 'ready' ELSE status END, updated_at = now() "
+                        "WHERE id = %s RETURNING {}"
+                    ).format(sql.SQL(_FOIA_COLS)),
+                    (obj_key, orig_name, req_id),
+                ).fetchone()
+        if old_key and old_key != obj_key:
+            _remove_storage_objects([old_key])
+        record_audit(user["username"], "records.foia_upload", f"{row[1]}: {orig_name}")
+        return _row_to_foia(row)
+
+    return await run_in_threadpool(_store_foia)
 
 
 @router.get("/requests/public-download/{request_number}", dependencies=[Depends(require_public_card_enabled("records"))])
@@ -791,36 +796,42 @@ async def upload_record_file(
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading repository files")
-    with pool.connection() as conn:
-        _get_record_or_404(conn, doc_id)
+    def _preflight_record() -> None:
+        with pool.connection() as conn:
+            _get_record_or_404(conn, doc_id)
+
+    await run_in_threadpool(_preflight_record)
     raw = await file.read(MAX_REPO_FILE_BYTES + 1)
     if len(raw) > MAX_REPO_FILE_BYTES:
         raise HTTPException(status_code=413, detail="File exceeds 50 MB limit")
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
-    orig_name = (file.filename or "document").strip() or "document"
-    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
-    safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
-    obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    sha = hashlib.sha256(raw).hexdigest()
-    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        with pool.connection() as conn, conn.transaction():
-            locked = conn.execute(
-                "SELECT id FROM repository_documents WHERE id = %s FOR SHARE",
-                (doc_id,),
-            ).fetchone()
-            if not locked:
-                raise HTTPException(status_code=404, detail="Repository record not found")
-            conn.execute(
-                "INSERT INTO repository_files "
-                "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                (doc_id, title.strip() or orig_name, orig_name, ctype, len(raw), sha, obj_key, user["username"]),
-            )
-            conn.execute("UPDATE repository_documents SET updated_at = now() WHERE id = %s", (doc_id,))
-            record_audit(user["username"], "records.file_uploaded", "repository_documents", doc_id, f"Uploaded file '{orig_name}' to record #{doc_id}", conn=conn)
-            return _get_record_or_404(conn, doc_id)
+    def _store_record_file() -> dict:
+        orig_name = (file.filename or "document").strip() or "document"
+        ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+        safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
+        obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+        sha = hashlib.sha256(raw).hexdigest()
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+            with pool.connection() as conn, conn.transaction():
+                locked = conn.execute(
+                    "SELECT id FROM repository_documents WHERE id = %s FOR SHARE",
+                    (doc_id,),
+                ).fetchone()
+                if not locked:
+                    raise HTTPException(status_code=404, detail="Repository record not found")
+                conn.execute(
+                    "INSERT INTO repository_files "
+                    "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    (doc_id, title.strip() or orig_name, orig_name, ctype, len(raw), sha, obj_key, user["username"]),
+                )
+                conn.execute("UPDATE repository_documents SET updated_at = now() WHERE id = %s", (doc_id,))
+                record_audit(user["username"], "records.file_uploaded", "repository_documents", doc_id, f"Uploaded file '{orig_name}' to record #{doc_id}", conn=conn)
+                return _get_record_or_404(conn, doc_id)
+
+    return await run_in_threadpool(_store_record_file)
 
 
 @router.get("/files/{file_id}/download")

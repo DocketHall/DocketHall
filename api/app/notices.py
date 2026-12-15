@@ -21,6 +21,7 @@ from typing import Literal
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
@@ -446,40 +447,43 @@ async def upload_notice_attachment(
     raw = await file.read(_MAX_NOTICE_BYTES + 1)
     if not raw or len(raw) > _MAX_NOTICE_BYTES:
         raise HTTPException(status_code=400, detail="File must be non-empty and under 25 MB")
-    with pool.connection() as conn:
-        cur = conn.execute(
-            "SELECT attachment_key FROM city_notices WHERE id = %s",
-            (notice_id,),
-        ).fetchone()
-        if not cur:
-            raise HTTPException(status_code=404, detail="Notice not found")
-    orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
-    ctype = validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)
-    ext = os.path.splitext(orig)[1].lower()
-    if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-        raw = strip_image_metadata(raw, ext)
-    obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
-    public_url = f"/api/notices/public/{notice_id}/attachment"
-    with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(raw), length=len(raw), content_type=ctype):
-        with pool.connection() as conn, conn.transaction():
-            locked = conn.execute(
-                "SELECT attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
+
+    def _store_notice_attachment() -> dict:
+        with pool.connection() as conn:
+            cur = conn.execute(
+                "SELECT attachment_key FROM city_notices WHERE id = %s",
                 (notice_id,),
             ).fetchone()
-            if not locked:
+            if not cur:
                 raise HTTPException(status_code=404, detail="Notice not found")
-            old_key = locked[0]
-            row = conn.execute(
-                sql.SQL(
-                    "UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, updated_at = now() "
-                    "WHERE id = %s RETURNING {}"
-                ).format(sql.SQL(_COLS)),
-                (obj_key, orig, public_url, notice_id),
-            ).fetchone()
-    if old_key and old_key != obj_key:
-        _remove_storage_objects([old_key])
-    record_audit(user["username"], "notice.attachment", f"Uploaded {orig} to notice #{notice_id}")
-    return _row_to_notice(row)
+        orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
+        ctype = validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)
+        ext = os.path.splitext(orig)[1].lower()
+        cleaned = strip_image_metadata(raw, ext) if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif") else raw
+        obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
+        public_url = f"/api/notices/public/{notice_id}/attachment"
+        with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):
+            with pool.connection() as conn, conn.transaction():
+                locked = conn.execute(
+                    "SELECT attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
+                    (notice_id,),
+                ).fetchone()
+                if not locked:
+                    raise HTTPException(status_code=404, detail="Notice not found")
+                old_key = locked[0]
+                row = conn.execute(
+                    sql.SQL(
+                        "UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, updated_at = now() "
+                        "WHERE id = %s RETURNING {}"
+                    ).format(sql.SQL(_COLS)),
+                    (obj_key, orig, public_url, notice_id),
+                ).fetchone()
+        if old_key and old_key != obj_key:
+            _remove_storage_objects([old_key])
+        record_audit(user["username"], "notice.attachment", f"Uploaded {orig} to notice #{notice_id}")
+        return _row_to_notice(row)
+
+    return await run_in_threadpool(_store_notice_attachment)
 
 
 @router.get("/public/{notice_id}/attachment", dependencies=[Depends(require_public_card_enabled("notices"))])

@@ -21,6 +21,7 @@ from typing import Literal
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
@@ -515,115 +516,119 @@ async def import_bills_csv(
         raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
     if len(raw) > MAX_BILLS_CSV_BYTES:
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
-    text = raw.decode("utf-8-sig", errors="replace")
-    reader = csv.DictReader(io.StringIO(text))
-    created = 0
-    updated = 0
-    skipped = 0
-    emailed = 0
-    processed_rows = 0
-    affected_utility_accounts: set[str] = set()
-    pending_emails: list[tuple[str, str, str]] = []
-    with pool.connection() as conn:
-        for row in reader:
-            processed_rows += 1
-            if processed_rows > MAX_BILLS_CSV_ROWS:
-                raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_BILLS_CSV_ROWS} rows")
-            btype = (row.get("bill_type") or "utility").strip().lower()
-            if btype not in ("utility", "citation", "license", "misc"):
-                btype = "utility"
-            _require_bill_type_permission(user, btype)
-            amt = (row.get("amount_due") or "").strip()
-            if _parse_cents(amt) <= 0:
-                skipped += 1
-                continue
-            acct = (row.get("account_number") or "").strip()
-            pname = (row.get("payer_name") or "").strip()
-            try:
-                pemail = validate_optional_email(row.get("payer_email") or "")
-            except ValueError:
-                skipped += 1
-                continue
-            addr = (row.get("service_address") or "").strip()
-            desc = (row.get("description") or "").strip()
-            due = (row.get("due_date") or "").strip()
-            ref = (row.get("reference_number") or "").strip().upper()
-            if not ref:
-                with conn.transaction():
-                    tmp_ref = f"{btype[:4].upper()}-TMP-{uuid.uuid4().hex[:8].upper()}"
-                    inserted = conn.execute(
+
+    def _run_import() -> dict:
+        text = raw.decode("utf-8-sig", errors="replace")
+        reader = csv.DictReader(io.StringIO(text))
+        created = 0
+        updated = 0
+        skipped = 0
+        emailed = 0
+        processed_rows = 0
+        affected_utility_accounts: set[str] = set()
+        pending_emails: list[tuple[str, str, str]] = []
+        with pool.connection() as conn:
+            for row in reader:
+                processed_rows += 1
+                if processed_rows > MAX_BILLS_CSV_ROWS:
+                    raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_BILLS_CSV_ROWS} rows")
+                btype = (row.get("bill_type") or "utility").strip().lower()
+                if btype not in ("utility", "citation", "license", "misc"):
+                    btype = "utility"
+                _require_bill_type_permission(user, btype)
+                amt = (row.get("amount_due") or "").strip()
+                if _parse_cents(amt) <= 0:
+                    skipped += 1
+                    continue
+                acct = (row.get("account_number") or "").strip()
+                pname = (row.get("payer_name") or "").strip()
+                try:
+                    pemail = validate_optional_email(row.get("payer_email") or "")
+                except ValueError:
+                    skipped += 1
+                    continue
+                addr = (row.get("service_address") or "").strip()
+                desc = (row.get("description") or "").strip()
+                due = (row.get("due_date") or "").strip()
+                ref = (row.get("reference_number") or "").strip().upper()
+                if not ref:
+                    with conn.transaction():
+                        tmp_ref = f"{btype[:4].upper()}-TMP-{uuid.uuid4().hex[:8].upper()}"
+                        inserted = conn.execute(
+                            "INSERT INTO municipal_bills "
+                            "(reference_number, bill_type, account_number, payer_name, payer_email, "
+                            " service_address, description, amount_due, due_date, created_by) "
+                            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                            (tmp_ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
+                        ).fetchone()
+                        ref = f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
+                        conn.execute(
+                            "UPDATE municipal_bills SET reference_number = %s WHERE id = %s",
+                            (ref, inserted[0]),
+                        )
+                    created += 1
+                    if btype == "utility" and acct:
+                        affected_utility_accounts.add(acct)
+                else:
+                    exists = conn.execute(
+                        "SELECT id, bill_type, payment_status, account_number "
+                        "FROM municipal_bills WHERE reference_number = %s",
+                        (ref,),
+                    ).fetchone()
+                    if exists:
+                        _require_bill_type_permission(user, exists[1])
+                        if (exists[2] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
+                            skipped += 1
+                            continue
+                    upserted = conn.execute(
                         "INSERT INTO municipal_bills "
                         "(reference_number, bill_type, account_number, payer_name, payer_email, "
                         " service_address, description, amount_due, due_date, created_by) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                        (tmp_ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "ON CONFLICT (reference_number) DO UPDATE SET "
+                        "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
+                        "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
+                        "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
+                        "amount_due = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due ELSE municipal_bills.amount_due END, "
+                        "due_date = EXCLUDED.due_date, updated_at = now() "
+                        "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
+                        "RETURNING id",
+                        (ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
                     ).fetchone()
-                    ref = f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
-                    conn.execute(
-                        "UPDATE municipal_bills SET reference_number = %s WHERE id = %s",
-                        (ref, inserted[0]),
-                    )
-                created += 1
-                if btype == "utility" and acct:
-                    affected_utility_accounts.add(acct)
-            else:
-                exists = conn.execute(
-                    "SELECT id, bill_type, payment_status, account_number "
-                    "FROM municipal_bills WHERE reference_number = %s",
-                    (ref,),
-                ).fetchone()
-                if exists:
-                    _require_bill_type_permission(user, exists[1])
-                    if (exists[2] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
+                    if not upserted:
                         skipped += 1
                         continue
-                upserted = conn.execute(
-                    "INSERT INTO municipal_bills "
-                    "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                    " service_address, description, amount_due, due_date, created_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT (reference_number) DO UPDATE SET "
-                    "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
-                    "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
-                    "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
-                    "amount_due = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due ELSE municipal_bills.amount_due END, "
-                    "due_date = EXCLUDED.due_date, updated_at = now() "
-                    "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
-                    "RETURNING id",
-                    (ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
-                ).fetchone()
-                if not upserted:
-                    skipped += 1
-                    continue
-                if exists:
-                    updated += 1
-                    if exists[1] == "utility" and exists[3]:
-                        affected_utility_accounts.add(exists[3])
-                else:
-                    created += 1
-                if btype == "utility" and acct:
-                    affected_utility_accounts.add(acct)
-            if send_emails and pemail and "@" in pemail and len(pending_emails) < MAX_BILLS_CSV_EMAILS:
-                pending_emails.append((
-                    pemail,
-                    f"[DocketHall] New {btype.title()} Statement — {ref}",
-                    f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\nLook up and pay online using Reference #{ref}.",
-                ))
-        if affected_utility_accounts:
-            from ..utilities import sync_utility_account_balance
-            for util_acct in sorted(affected_utility_accounts):
-                sync_utility_account_balance(conn, util_acct)
-    for recipient, subject, body_txt in pending_emails:
-        send_direct_email(
-            [recipient],
-            subject,
-            body_txt,
-            link_path="/#pay",
-            request=request,
-        )
-        emailed += 1
-    record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
-    return {"created": created, "updated": updated, "skipped": skipped, "emailed": emailed}
+                    if exists:
+                        updated += 1
+                        if exists[1] == "utility" and exists[3]:
+                            affected_utility_accounts.add(exists[3])
+                    else:
+                        created += 1
+                    if btype == "utility" and acct:
+                        affected_utility_accounts.add(acct)
+                if send_emails and pemail and "@" in pemail and len(pending_emails) < MAX_BILLS_CSV_EMAILS:
+                    pending_emails.append((
+                        pemail,
+                        f"[DocketHall] New {btype.title()} Statement — {ref}",
+                        f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\nLook up and pay online using Reference #{ref}.",
+                    ))
+            if affected_utility_accounts:
+                from ..utilities import sync_utility_account_balance
+                for util_acct in sorted(affected_utility_accounts):
+                    sync_utility_account_balance(conn, util_acct)
+        for recipient, subject, body_txt in pending_emails:
+            send_direct_email(
+                [recipient],
+                subject,
+                body_txt,
+                link_path="/#pay",
+                request=request,
+            )
+            emailed += 1
+        record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
+        return {"created": created, "updated": updated, "skipped": skipped, "emailed": emailed}
+
+    return await run_in_threadpool(_run_import)
 
 
 class LateFeeIn(BaseModel):
