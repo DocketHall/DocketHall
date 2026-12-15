@@ -23,6 +23,7 @@ import json
 import re
 import socket
 import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,9 +31,35 @@ import urllib.request
 _MAX_SITES = 10
 _MAX_FETCH_BYTES = 262144  # 256 KB per page
 _FETCH_TIMEOUT_SEC = 4.5
+_SEARCH_DEADLINE_SEC = 18.0
+_MAX_SITE_FETCH_ATTEMPTS = 4
 _USER_AGENT = "DocketHall-CivicAssistant/1.0"
 
 _BLOCKED_HOSTS = frozenset({"localhost", "localhost.localdomain", "metadata.google.internal"})
+_SKIP_ASSET_EXTS = (
+    ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico",
+    ".css", ".js", ".zip", ".gz", ".tar", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+    ".mp3", ".mp4", ".wav", ".avi",
+)
+_NAT64_WELL_KNOWN = ipaddress.ip_network("64:ff9b::/96")
+_NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
+_UNTRUSTED_CLOSE_TAG_RE = re.compile(r"</\s*untrusted_document_content\s*>", re.IGNORECASE)
+_UNTRUSTED_OPEN_TAG_RE = re.compile(r"<\s*untrusted_document_content\s*>", re.IGNORECASE)
+
+
+def _is_skippable_asset_url(url: str) -> bool:
+    path = (urllib.parse.urlparse(url).path or "").lower()
+    return path.endswith(_SKIP_ASSET_EXTS)
+
+
+def _neutralize_untrusted_tags(text: str) -> str:
+    s = _UNTRUSTED_CLOSE_TAG_RE.sub("[/untrusted_document_content]", text)
+    return _UNTRUSTED_OPEN_TAG_RE.sub("[untrusted_document_content]", s)
+
+
+def _sanitize_title(raw_title: str) -> str:
+    cleaned = re.sub(r"[\x00-\x1f\x7f<>]", " ", raw_title or "")
+    return re.sub(r"\s+", " ", cleaned).strip()[:200]
 
 
 def _is_public_ip(ip_str: str) -> bool:
@@ -42,6 +69,14 @@ def _is_public_ip(ip_str: str) -> bool:
         return False
     if getattr(ip, "ipv4_mapped", None):
         ip = ip.ipv4_mapped
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip in _NAT64_WELL_KNOWN or ip in _NAT64_LOCAL:
+            return False
+        if ip.sixtofour is not None:
+            return _is_public_ip(str(ip.sixtofour))
+        if ip.teredo is not None:
+            client_ip, server_ip = ip.teredo
+            return _is_public_ip(str(client_ip)) and _is_public_ip(str(server_ip))
     return bool(ip.is_global) and not (
         ip.is_private
         or ip.is_loopback
@@ -52,7 +87,12 @@ def _is_public_ip(ip_str: str) -> bool:
     )
 
 
-def _validate_and_resolve_public_url(raw_url: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:
+def _validate_and_resolve_public_url(
+    raw_url: str,
+    *,
+    resolve_dns: bool = True,
+    strip_query: bool = False,
+) -> tuple[str, str | None]:
     """Validate an external http(s) URL and return (normalized_url, pinned_public_ip)."""
     url = str(raw_url or "").strip()
     if not url:
@@ -64,7 +104,7 @@ def _validate_and_resolve_public_url(raw_url: str, *, resolve_dns: bool = True) 
         raise ValueError(f"Unsupported URL scheme: {parsed.scheme}")
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("URL must not contain embedded credentials")
-    host = (parsed.hostname or "").strip().lower()
+    host = (parsed.hostname or "").strip().rstrip(".").lower()
     if not host or host in _BLOCKED_HOSTS or host.endswith((".local", ".internal", ".localhost")):
         raise ValueError(f"Blocked or invalid host: {host or url}")
     pinned_ip: str | None = None
@@ -94,13 +134,14 @@ def _validate_and_resolve_public_url(raw_url: str, *, resolve_dns: bool = True) 
                     pinned_ip = addr
 
     clean_path = parsed.path or "/"
-    norm = urllib.parse.urlunparse((parsed.scheme.lower(), parsed.netloc, clean_path, "", "", ""))
+    norm_query = "" if strip_query else parsed.query
+    norm = urllib.parse.urlunparse((parsed.scheme.lower(), parsed.netloc, clean_path, "", norm_query, ""))
     return norm, pinned_ip
 
 
-def validate_public_url(raw_url: str, *, resolve_dns: bool = True) -> str:
+def validate_public_url(raw_url: str, *, resolve_dns: bool = True, strip_query: bool = False) -> str:
     """Validate and normalize an external http(s) URL, rejecting private/local targets."""
-    norm, _ = _validate_and_resolve_public_url(raw_url, resolve_dns=resolve_dns)
+    norm, _ = _validate_and_resolve_public_url(raw_url, resolve_dns=resolve_dns, strip_query=strip_query)
     return norm
 
 
@@ -184,6 +225,7 @@ def _build_pinned_opener(
             return self.do_open(_PinnedHTTPS, req)
 
     return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
         _PinnedHTTPHandler(),
         _PinnedHTTPSHandler(),
         _SSRFSafeRedirectHandler(
@@ -302,8 +344,11 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
 
     results: list[dict] = []
     errors: list[str] = []
+    deadline = time.monotonic() + _SEARCH_DEADLINE_SEC
 
     for base_url in targets[:5]:
+        if time.monotonic() >= deadline:
+            break
         parsed_base = urllib.parse.urlparse(base_url)
         base_host = (parsed_base.hostname or "").lower()
         allowed_hosts = {base_host}
@@ -322,39 +367,40 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
             if "json" in wp_ctype and wp_raw.strip().startswith("["):
                 for item in json.loads(wp_raw):
                     u = str(item.get("url") or "").strip()
-                    if u and u not in candidate_urls:
+                    if u and not _is_skippable_asset_url(u) and u not in candidate_urls:
                         candidate_urls.append(u)
         except Exception:
             pass
 
         # 1b. WordPress / standard HTML site search (/?s=...)
-        try:
-            search_url = f"{base_origin}/?s={urllib.parse.quote_plus(' '.join(terms[:4]))}"
-            s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts)
-            if s_html and ("html" in s_ctype or "<html" in s_html[:400].lower()):
-                main_m = re.search(r"<main[^>]*>([\s\S]*?)</main>", s_html, re.IGNORECASE)
-                search_scope = main_m.group(1) if main_m else s_html
-                for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', search_scope, re.IGNORECASE | re.DOTALL):
-                    href = html.unescape(m.group(1).strip())
-                    abs_url = urllib.parse.urljoin(base_url, href)
-                    p = urllib.parse.urlparse(abs_url)
-                    if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
-                        continue
-                    if p.query and "s=" in p.query:
-                        continue
-                    if any(abs_url.lower().endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".css", ".js", ".zip")):
-                        continue
-                    norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
-                    if norm_u != base_url and norm_u not in candidate_urls:
-                        candidate_urls.append(norm_u)
-                    if len(candidate_urls) >= 5:
-                        break
-        except Exception:
-            pass
+        if time.monotonic() < deadline:
+            try:
+                search_url = f"{base_origin}/?s={urllib.parse.quote_plus(' '.join(terms[:4]))}"
+                s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts)
+                if s_html and ("html" in s_ctype or "<html" in s_html[:400].lower()):
+                    main_m = re.search(r"<main[^>]*>([\s\S]*?)</main>", s_html, re.IGNORECASE)
+                    search_scope = main_m.group(1) if main_m else s_html
+                    for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', search_scope, re.IGNORECASE | re.DOTALL):
+                        href = html.unescape(m.group(1).strip())
+                        abs_url = urllib.parse.urljoin(base_url, href)
+                        p = urllib.parse.urlparse(abs_url)
+                        if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
+                            continue
+                        if p.query and "s=" in p.query:
+                            continue
+                        if _is_skippable_asset_url(abs_url):
+                            continue
+                        norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
+                        if norm_u != base_url and norm_u not in candidate_urls:
+                            candidate_urls.append(norm_u)
+                        if len(candidate_urls) >= 5:
+                            break
+            except Exception:
+                pass
 
         # 1c. Sitemap discovery (/wp-sitemap-posts-page-1.xml, /sitemap.xml)
         for sm_path in ("/wp-sitemap-posts-page-1.xml", "/sitemap.xml"):
-            if len(candidate_urls) >= 8:
+            if len(candidate_urls) >= 8 or time.monotonic() >= deadline:
                 break
             try:
                 sm_xml, _ = _fetch_text(f"{base_origin}{sm_path}", allowed_hosts=allowed_hosts)
@@ -363,7 +409,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                     for loc in re.findall(r"<loc>(.*?)</loc>", sm_xml):
                         u = html.unescape(loc.strip())
                         p = urllib.parse.urlparse(u)
-                        if (p.hostname or "").lower() not in allowed_hosts or u in candidate_urls:
+                        if (p.hostname or "").lower() not in allowed_hosts or _is_skippable_asset_url(u) or u in candidate_urls:
                             continue
                         sc = _score_text(u, terms)
                         if sc > 0:
@@ -379,51 +425,53 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
         # 2. Homepage link discovery (always include base_url too)
         if base_url not in candidate_urls:
             candidate_urls.append(base_url)
-        try:
-            home_html, _ = _fetch_text(base_url, allowed_hosts=allowed_hosts)
-            if home_html:
-                scored_links: list[tuple[int, str]] = []
-                seen_links: set[str] = set(candidate_urls)
-                for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', home_html, re.IGNORECASE | re.DOTALL):
-                    href = html.unescape(m.group(1).strip())
-                    anchor = re.sub(r"<[^>]+>", " ", m.group(2)).strip()
-                    abs_url = urllib.parse.urljoin(base_url, href)
-                    p = urllib.parse.urlparse(abs_url)
-                    if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
-                        continue
-                    if any(abs_url.lower().endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".css", ".js", ".zip")):
-                        continue
-                    norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
-                    if norm_u in seen_links:
-                        continue
-                    seen_links.add(norm_u)
-                    sc = _score_text(f"{norm_u} {anchor}", terms)
-                    if sc > 0:
-                        scored_links.append((sc, norm_u))
-                scored_links.sort(key=lambda x: x[0], reverse=True)
-                for _, u in scored_links[:4]:
-                    candidate_urls.append(u)
-        except Exception as exc:
-            errors.append(f"{base_url}: {exc}")
+        if time.monotonic() < deadline:
+            try:
+                home_html, _ = _fetch_text(base_url, allowed_hosts=allowed_hosts)
+                if home_html:
+                    scored_links: list[tuple[int, str]] = []
+                    seen_links: set[str] = set(candidate_urls)
+                    for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', home_html, re.IGNORECASE | re.DOTALL):
+                        href = html.unescape(m.group(1).strip())
+                        anchor = re.sub(r"<[^>]+>", " ", m.group(2)).strip()
+                        abs_url = urllib.parse.urljoin(base_url, href)
+                        p = urllib.parse.urlparse(abs_url)
+                        if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
+                            continue
+                        if _is_skippable_asset_url(abs_url):
+                            continue
+                        norm_u = urllib.parse.urlunparse((p.scheme.lower(), p.netloc, p.path or "/", "", p.query, ""))
+                        if norm_u in seen_links:
+                            continue
+                        seen_links.add(norm_u)
+                        sc = _score_text(f"{norm_u} {anchor}", terms)
+                        if sc > 0:
+                            scored_links.append((sc, norm_u))
+                    scored_links.sort(key=lambda x: x[0], reverse=True)
+                    for _, u in scored_links[:4]:
+                        candidate_urls.append(u)
+            except Exception as exc:
+                errors.append(f"{base_url}: {exc}")
 
         # 3. Fetch top candidate pages and extract relevant excerpts
-        fetched = 0
+        attempts = 0
         for page_url in candidate_urls:
-            if fetched >= 4:
+            if attempts >= _MAX_SITE_FETCH_ATTEMPTS or time.monotonic() >= deadline:
                 break
+            attempts += 1
             try:
                 body, ctype = _fetch_text(page_url, allowed_hosts=allowed_hosts)
                 if not body or ("html" not in ctype and "text" not in ctype and "<html" not in body[:400].lower()):
                     continue
-                fetched += 1
                 title, text = html_to_text(body)
                 score = _score_text(f"{title} {text}", terms)
                 if score > 0 or page_url == base_url:
-                    excerpt = extract_excerpt(text, terms).replace("</untrusted_document_content>", "[/untrusted_document_content]")
+                    excerpt = _neutralize_untrusted_tags(extract_excerpt(text, terms))
+                    clean_title = _sanitize_title(title) or page_url
                     results.append({
                         "site": base_url,
                         "url": page_url,
-                        "title": title or page_url,
+                        "title": clean_title,
                         "score": score,
                         "excerpt": f"<untrusted_document_content>\n{excerpt}\n</untrusted_document_content>",
                     })
