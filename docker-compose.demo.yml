@@ -23,6 +23,8 @@ services:
       - /var/run
     depends_on:
       - api
+    networks:
+      - frontend
     deploy:
       resources:
         limits:
@@ -33,7 +35,7 @@ services:
   api:
     build:
       context: ./api
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=127.0.0.1,172.16.0.0/12"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers"]
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
@@ -47,6 +49,7 @@ services:
       APP_BASE_URL: "${APP_BASE_URL:-https://demo.dockethall.com}"
       SEED_CITY_PROFILE: "${SEED_CITY_PROFILE:-millbrook}"
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12}"
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-127.0.0.1,172.16.0.0/12}"
     volumes:
       - ./secrets/postgres_password:/run/secrets/postgres_password:ro
       - records_data:/data/records
@@ -60,6 +63,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - frontend
+      - backend
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 15s
@@ -74,7 +80,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20", "-c", "work_mem=2MB"]
     environment:
       POSTGRES_DB: civicdesk
@@ -105,6 +111,13 @@ services:
           memory: 256M
           cpus: "0.75"
     restart: unless-stopped
+    networks:
+      - backend
+
+networks:
+  frontend:
+  backend:
+    internal: true
 
 volumes:
   pgdata:
