@@ -657,6 +657,51 @@ def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str, max_bytes: int = MAX_
     return h.hexdigest(), read_total
 
 
+def _has_unsafe_imported_url(tname: str, row: dict) -> bool:
+    """Return True if an imported webhook or integration row contains an unvalidated or private/loopback URL."""
+    from ..external_search import validate_public_url
+
+    if tname == "outbound_webhooks":
+        from ..webhooks import _validate_target_url
+        url = str(row.get("target_url") or "").strip()
+        if not url:
+            return False
+        try:
+            _validate_target_url(url)
+        except Exception:
+            return True
+        return False
+
+    if tname == "core_integrations":
+        cfg = row.get("config")
+        if not isinstance(cfg, dict):
+            return False
+        s3_ep = str(cfg.get("s3_endpoint") or "").strip()
+        if s3_ep:
+            from .offsite_and_demo import _resolve_s3_endpoint_target
+            try:
+                _resolve_s3_endpoint_target(s3_ep, require_https=False)
+            except Exception:
+                return True
+        for key in ("api_url", "webhook_url", "endpoint", "url"):
+            u = str(cfg.get(key) or "").strip()
+            if u:
+                try:
+                    validate_public_url(u)
+                except Exception:
+                    return True
+        ext_urls = cfg.get("external_search_urls")
+        if isinstance(ext_urls, list):
+            for u in ext_urls:
+                su = str(u or "").strip()
+                if su:
+                    try:
+                        validate_public_url(su)
+                    except Exception:
+                        return True
+    return False
+
+
 @router.post("/import")
 async def import_archive(
     file: UploadFile = File(...),
@@ -807,7 +852,7 @@ async def import_archive(
                                     v = tenant_object_key(strip_tenant_prefix(v))
                                 except ValueError as exc:
                                     raise HTTPException(status_code=400, detail=str(exc)) from exc
-                            if tname in ("outbound_webhooks", "core_integrations") and c == "enabled":
+                            if tname in ("outbound_webhooks", "core_integrations") and c == "enabled" and _has_unsafe_imported_url(tname, row):
                                 v = False
                             if c == "email" and v is None:
                                 v = ""
