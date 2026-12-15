@@ -54,7 +54,7 @@ class SecurityRound91Tests(unittest.TestCase):
             "auto_provision": True,
             "default_role": "admin_staff",
         }
-        conn = _FakeConn([])
+        conn = _FakeConn([[("n", "v", "/")]])
 
         @contextmanager
         def _fake_conn_ctx():
@@ -62,12 +62,11 @@ class SecurityRound91Tests(unittest.TestCase):
 
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         req = MagicMock()
-        req.cookies = {sso._STATE_COOKIE: "nonce1"}
+        req.cookies = {sso._STATE_COOKIE: "s"}
 
         with (
             patch.object(sso, "pool", fake_pool),
             patch.object(sso, "_load_o365_config", return_value=cfg),
-            patch.object(sso, "_pop_state", return_value={"verifier": "v", "nonce": "n"}),
             patch.object(sso, "get_app_base_url", return_value="https://city.gov"),
             patch.object(sso, "_exchange_o365_code", return_value={"id_token": "tok"}),
             patch.object(
@@ -79,7 +78,7 @@ class SecurityRound91Tests(unittest.TestCase):
         ):
             sso.o365_login_callback(req, code="c", state="s")
         self.assertEqual(ctx.exception.status_code, 403)
-        self.assertEqual(conn.executed, [])
+        self.assertEqual(len(conn.executed), 1)
 
     def test_o365_config_endpoints_require_admin_recent_reauth(self):
         put_route = next(r for r in sso.router.routes if getattr(r, "path", "") == "/api/integrations/o365" and "PUT" in (r.methods or set()))
