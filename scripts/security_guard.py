@@ -457,6 +457,23 @@ def check_file(path: Path) -> list[str]:
                         f"{rel}:{sub.lineno}: blocking call {_call_name(sub)}() inside async def {node.name}(); offload via run_in_threadpool()"
                     )
 
+    # 12b. Object-storage I/O or SMTP calls nested inside an open pool.connection() block
+    _IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.With) and any(
+            isinstance(item.context_expr, ast.Call)
+            and _call_name(item.context_expr) in ("pool.connection", "raw_connection")
+            for item in node.items
+        ):
+            for sub in _iter_same_scope_calls(node):
+                cname = _call_name(sub)
+                if cname in _IN_POOL_FORBIDDEN_CALLS or (
+                    isinstance(sub.func, ast.Attribute) and sub.func.attr == "copy_object"
+                ):
+                    findings.append(
+                        f"{rel}:{sub.lineno}: {cname or 'copy_object'}() inside with pool.connection(); move I/O outside DB checkout"
+                    )
+
     # 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
     for node in ast.walk(tree):
         if isinstance(node, ast.With):
