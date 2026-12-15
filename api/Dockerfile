@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-FROM python:3.13-slim
+FROM python:3.13-slim AS base
 
 ARG CIVICDESK_COMMIT=unknown
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -32,8 +32,14 @@ RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
- && pip uninstall -y pip setuptools wheel || true \
+RUN pip install --no-cache-dir -r requirements.txt
+
+FROM base AS dev
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir -r requirements-dev.txt
+
+FROM base AS prod
+RUN pip uninstall -y pip setuptools wheel || true \
  && rm -rf /usr/local/lib/python*/ensurepip /usr/local/lib/python*/site-packages/pip* /usr/local/lib/python*/site-packages/setuptools*
 
 # Non-root user; pre-create the records dir so the named volume inherits ownership.
