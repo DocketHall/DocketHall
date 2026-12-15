@@ -343,7 +343,9 @@ def get_compliance_certificate_pdf(
         ("PADDING", (0, 0), (-1, -1), 6),
     ]))
     story.append(tbl)
-    base_url = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+    from ..tenancy import resolve_tenant_base_url
+
+    base_url = resolve_tenant_base_url()
     verify_url = f"{base_url}/app/compliance-programs" if base_url else "/app/compliance-programs"
     story.extend(_qr_verification_block(f"Compliance Certificate {cert_num} — {p['property_address']}", verify_url, styles))
     doc.build(story)
