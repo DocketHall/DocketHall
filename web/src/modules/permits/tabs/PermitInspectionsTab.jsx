@@ -68,8 +68,8 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           }}
         >
           <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-            <label>Inspection Type</label>
-            <input
+            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type</label>
+            <input id="permitinspectionstab-inspection-type"
               list="civicdesk-insp-types"
               required
               placeholder="e.g. Footing, Framing, Electrical, Final Inspection"
@@ -86,12 +86,12 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
             </datalist>
           </div>
           <div className="field">
-            <label>Requested / Scheduled Date</label>
-            <input type="date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} />
+            <label htmlFor="permitinspectionstab-requested-scheduled-date">Requested / Scheduled Date</label>
+            <input id="permitinspectionstab-requested-scheduled-date" type="date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} />
           </div>
           <div className="field">
-            <label>Preferred Window</label>
-            <select value={inspWindow} onChange={(e) => setInspWindow(e.target.value)}>
+            <label htmlFor="permitinspectionstab-preferred-window">Preferred Window</label>
+            <select id="permitinspectionstab-preferred-window" value={inspWindow} onChange={(e) => setInspWindow(e.target.value)}>
               <option value="">Anytime</option>
               <option value="AM (8am–12pm)">AM (8am–12pm)</option>
               <option value="PM (12pm–4pm)">PM (12pm–4pm)</option>
@@ -99,13 +99,13 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           </div>
           {isManager && (
             <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-              <label>Inspector</label>
-              <input placeholder="Inspector name" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
+              <label htmlFor="permitinspectionstab-inspector">Inspector</label>
+              <input id="permitinspectionstab-inspector" placeholder="Inspector name" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
             </div>
           )}
           <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-            <label>Notes</label>
-            <input placeholder="Access instructions or notes" value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} />
+            <label htmlFor="permitinspectionstab-notes">Notes</label>
+            <input id="permitinspectionstab-notes" placeholder="Access instructions or notes" value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">{isManager ? 'Schedule Inspection' : 'Request Inspection'}</button>
         </form>
@@ -116,7 +116,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       ) : (
         <table>
           <thead>
-            <tr><th>Inspection</th><th>Date &amp; Window</th><th>Inspector</th><th>Checklist</th><th>Result</th><th>Notes</th>{isManager && <th>Actions</th>}</tr>
+            <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
           </thead>
           <tbody>
             {inspections.map((ins) => {
@@ -296,7 +296,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                               {docs.filter((d) => d.inspection_id === ins.id).map((d) => (
                                 <a key={d.id} className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">
                                   {d.filename} ({formatSize(d.size_bytes)})
-                                </a>
+                                <span className="sr-only"> (opens in new tab)</span></a>
                               ))}
                             </div>
                           )}

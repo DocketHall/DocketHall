@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import { ROLE_LABELS, api, formatDate } from './api.js';
 import { InlineEditable } from './InlineEditable.jsx';
@@ -186,11 +187,11 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         </div>
       )}
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
           Users Directory ({users.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
+        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
           + Add User
         </button>
       </div>
@@ -308,14 +309,14 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         <table>
           <thead>
             <tr>
-              <th>Username</th>
-              <th>Department / Title</th>
-              <th>Email</th>
-              <th>User Type</th>
-              <th>Module Grants</th>
-              <th>Status</th>
-              <th>Last Login</th>
-              <th>Actions</th>
+              <th scope="col">Username</th>
+              <th scope="col">Department / Title</th>
+              <th scope="col">Email</th>
+              <th scope="col">User Type</th>
+              <th scope="col">Module Grants</th>
+              <th scope="col">Status</th>
+              <th scope="col">Last Login</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>

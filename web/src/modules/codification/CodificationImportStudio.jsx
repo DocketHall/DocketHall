@@ -709,7 +709,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                 <div style={{ maxHeight: 260, overflowY: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
                   <table>
                     <thead>
-                      <tr><th style={{ width: 32 }}></th><th>Ch.</th><th>Sec.</th><th>Title / Link Label</th><th>Filename</th></tr>
+                      <tr><th scope="col" style={{ width: 32 }}></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
                     </thead>
                     <tbody>
                       {filteredUrls.map((it) => (

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
@@ -279,19 +280,19 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       </div>
 
       {!hideTabs && (
-        <div className="tabs">
-          <button type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
+        <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+          <button role="tab" aria-selected={tab === 'ledger'} tabIndex={tab === 'ledger' ? 0 : -1} type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
             Bills &amp; Ledger ({bills.length})
           </button>
           {fixedBillType !== 'utility' && (
-            <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+            <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
               + Create Bill / Fee
             </button>
           )}
-          <button type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
+          <button role="tab" aria-selected={tab === 'tools'} tabIndex={tab === 'tools' ? 0 : -1} type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
             {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
           </button>
-          <button type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
+          <button role="tab" aria-selected={tab === 'reconciliation'} tabIndex={tab === 'reconciliation' ? 0 : -1} type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
             GL &amp; Reconciliation
           </button>
         </div>
@@ -331,11 +332,11 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
             <table>
               <thead>
                 <tr>
-                  <th>GL Account Code</th>
-                  <th>Bills</th>
-                  <th>Total Billed</th>
-                  <th>Collected</th>
-                  <th>Outstanding</th>
+                  <th scope="col">GL Account Code</th>
+                  <th scope="col">Bills</th>
+                  <th scope="col">Total Billed</th>
+                  <th scope="col">Collected</th>
+                  <th scope="col">Outstanding</th>
                 </tr>
               </thead>
               <tbody>
@@ -497,14 +498,14 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
             <table>
               <thead>
                 <tr>
-                  <th>Reference #</th>
-                  <th>Type / Account</th>
-                  <th>Payer &amp; Address</th>
-                  <th>Description</th>
-                  <th>Amount</th>
-                  <th>Due</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th scope="col">Reference #</th>
+                  <th scope="col">Type / Account</th>
+                  <th scope="col">Payer &amp; Address</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Due</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -539,7 +540,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                       <div className="actions">
                         <a className="btn sm" href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                         {b.payment_status !== 'paid' && (
                           <>
                             <button type="button" className="btn sm" onClick={() => handleRecordPayment(b, 'payment')}>

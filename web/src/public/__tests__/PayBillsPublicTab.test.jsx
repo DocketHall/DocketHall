@@ -51,7 +51,7 @@ describe('PayBillsPublicTab workflows', () => {
 
     expect(await screen.findByText('CIT-2026-0055')).toBeInTheDocument();
 
-    const payLink = screen.getByRole('link', { name: 'Pay Online' });
+    const payLink = screen.getByRole('link', { name: /^Pay Online/i });
     expect(payLink.getAttribute('href')).toContain('Account=%7ECIT-2026-0055');
     expect(payLink.getAttribute('href')).toContain('Comments=CIT-2026-0055');
 

@@ -116,12 +116,12 @@ function PublicPermitsPortal() {
                 )}
                 <div className="actions">
                   {isExternalHttpUrl(s.payment_url) && (
-                    <a className="btn sm primary" href={safeHttpUrl(s.payment_url)} target="_blank" rel="noreferrer">Online Payment</a>
+                    <a className="btn sm primary" href={safeHttpUrl(s.payment_url)} target="_blank" rel="noreferrer">Online Payment<span className="sr-only"> (opens in new tab)</span></a>
                   )}
                   {safeHttpUrl(s.fee_schedule_url) && (
                     <a className="btn sm" href={safeHttpUrl(s.fee_schedule_url)} target="_blank" rel="noreferrer">
                       {s.fee_schedule_label || 'Fee Schedule'}
-                    </a>
+                    <span className="sr-only"> (opens in new tab)</span></a>
                   )}
                 </div>
               </div>
@@ -161,7 +161,7 @@ function PublicPermitsPortal() {
 
           <table>
             <thead>
-              <tr><th>Permit Type</th><th>Permit Application / Use</th><th>Requirements</th><th>Apply Online</th></tr>
+              <tr><th scope="col">Permit Type</th><th scope="col">Permit Application / Use</th><th scope="col">Requirements</th><th scope="col">Apply Online</th></tr>
             </thead>
             <tbody>
               {!pagedRows.length ? (
@@ -243,7 +243,7 @@ function PermitLookupCard() {
         ) : (
           <table>
             <thead>
-              <tr><th>Permit #</th><th>Type / Use</th><th>Property Address</th><th>Status</th></tr>
+              <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Property Address</th><th scope="col">Status</th></tr>
             </thead>
             <tbody>
               {rows.map((p) => (

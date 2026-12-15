@@ -131,13 +131,13 @@ export default function CitationsContestsTab() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
-                  <th align="left">Citation #</th>
-                  <th align="left">Recipient</th>
-                  <th align="left">Violation</th>
-                  <th align="right">Fine</th>
-                  <th align="left">Hearing Status</th>
-                  <th align="left">Contest Reason / Notes</th>
-                  <th align="right">Actions</th>
+                  <th scope="col" align="left">Citation #</th>
+                  <th scope="col" align="left">Recipient</th>
+                  <th scope="col" align="left">Violation</th>
+                  <th scope="col" align="right">Fine</th>
+                  <th scope="col" align="left">Hearing Status</th>
+                  <th scope="col" align="left">Contest Reason / Notes</th>
+                  <th scope="col" align="right">Actions</th>
                 </tr>
               </thead>
               <tbody>

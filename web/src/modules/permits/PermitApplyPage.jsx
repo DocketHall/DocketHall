@@ -257,7 +257,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         <h1 style={{ margin: 0 }}>
           {draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
         </h1>
-        <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Portal</a>
+        <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Portal<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       {catalog.settings?.required_documents_note && (
@@ -447,15 +447,15 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>
               <label htmlFor="perm-app-name">Applicant Full Name *</label>
-              <input id="perm-app-name" required value={applicantName} onChange={(e) => setApplicantName(e.target.value)} />
+              <input id="perm-app-name" autoComplete="name" required value={applicantName} onChange={(e) => setApplicantName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '180px' }}>
               <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' *' : ''}</label>
-              <input id="perm-app-email" type="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} />
+              <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>
               <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' *' : ''}</label>
-              <input id="perm-app-phone" required={isReq('applicant_phone')} value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value)} />
+              <input id="perm-app-phone" type="tel" autoComplete="tel" required={isReq('applicant_phone')} value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value)} />
             </div>
           </div>
 
@@ -508,7 +508,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '180px' }}>
                   <label htmlFor="perm-owner">Owner Name{isReq('owner_name') ? ' *' : ''}</label>
-                  <input id="perm-owner" required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
+                  <input id="perm-owner" autoComplete="name" required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '150px' }}>
                   <label htmlFor="perm-value">Estimated Project Value{isReq('estimated_value') ? ' *' : ''}</label>

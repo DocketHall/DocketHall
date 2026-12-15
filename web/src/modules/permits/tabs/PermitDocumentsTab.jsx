@@ -46,7 +46,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
                 <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
               </span>
               <div className="actions">
-                <a className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View</a>
+                <a className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View<span className="sr-only"> (opens in new tab)</span></a>
                 {isManager && (
                   <button
                     type="button"

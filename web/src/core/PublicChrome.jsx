@@ -64,7 +64,8 @@ export function UrgentAlertBanner({ branding }) {
             rel="noreferrer"
             style={{ color: theme.color, fontWeight: 700, textDecoration: 'underline', whiteSpace: 'nowrap' }}
           >
-            {branding.alert_link_label?.trim() || 'More Details'} &rarr;
+            {branding.alert_link_label?.trim() || 'More Details'} <span aria-hidden="true">&rarr;</span>
+            <span className="sr-only"> (opens in new tab)</span>
           </a>
         )}
       </div>
@@ -98,6 +99,7 @@ export function PoweredByDocketHall() {
         Powered by <strong style={{ color: '#0f172a', fontWeight: 700 }}>DocketHall</strong>
       </span>
       <span aria-hidden="true" style={{ color: 'var(--cd-primary, #1d4ed8)', fontWeight: 700 }}>&rarr;</span>
+      <span className="sr-only"> (opens in new tab)</span>
     </a>
   );
 }
@@ -139,7 +141,8 @@ export function PublicFooter({ branding }) {
             rel="noreferrer"
             style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
           >
-            {websiteLabel} &rarr;
+            {websiteLabel} <span aria-hidden="true">&rarr;</span>
+            <span className="sr-only"> (opens in new tab)</span>
           </a>
         )}
       </div>
@@ -166,6 +169,7 @@ export function DirectoryHeaderLink({ branding }) {
   return (
     <a className="btn sm" href={url} target="_blank" rel="noreferrer">
       {label}
+      <span className="sr-only"> (opens in new tab)</span>
     </a>
   );
 }
@@ -220,6 +224,7 @@ export function PublicHeader({
           >
             <DocketHallLogo size={24} />
             <span>{subtitle}</span>
+            <span className="sr-only"> (opens in new tab)</span>
           </a>
         ) : (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
@@ -259,7 +264,8 @@ export function DemoBanner({ demoMode }) {
         rel="noreferrer"
         style={{ color: '#fcd34d', fontWeight: 600, textDecoration: 'underline' }}
       >
-        Managed hosting &amp; pricing at www.dockethall.com &rarr;
+        Managed hosting &amp; pricing at www.dockethall.com <span aria-hidden="true">&rarr;</span>
+        <span className="sr-only"> (opens in new tab)</span>
       </a>
     </div>
   );

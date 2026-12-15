@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 export const TERM_GLOSSARY = {
   Variance: 'Permission to build slightly closer to a property line or outside a standard rule when a lot has a unique hardship.',
@@ -13,6 +13,7 @@ export const TERM_GLOSSARY = {
  */
 export default function TermTip({ term, tip, children }) {
   const [open, setOpen] = useState(false);
+  const tipId = useId();
   const explanation = tip || TERM_GLOSSARY[term] || '';
   if (!explanation) return <>{children || term}</>;
 
@@ -21,9 +22,8 @@ export default function TermTip({ term, tip, children }) {
       <button
         type="button"
         className="term-tip-btn"
-        title={explanation}
-        aria-label={`${term}: ${explanation}`}
         aria-expanded={open}
+        aria-describedby={open ? tipId : undefined}
         onClick={() => setOpen((o) => !o)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
@@ -36,7 +36,7 @@ export default function TermTip({ term, tip, children }) {
         {children || term}
       </button>
       {open && (
-        <span className="term-tip-popover" role="tooltip">
+        <span id={tipId} className="term-tip-popover" role="tooltip">
           {explanation}
         </span>
       )}

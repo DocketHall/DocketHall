@@ -250,7 +250,7 @@ export default function PermitsReportsPage({ onNavigate }) {
             <p className="muted">No permits recorded yet.</p>
           ) : (
             <table>
-              <thead><tr><th>Permit Type</th><th style={{ textAlign: 'right' }}>Count</th></tr></thead>
+              <thead><tr><th scope="col">Permit Type</th><th scope="col" style={{ textAlign: 'right' }}>Count</th></tr></thead>
               <tbody>
                 {p.by_type.map((t) => (
                   <tr key={t.type}><td>{t.type}</td><td style={{ textAlign: 'right', fontWeight: 600 }}>{t.count}</td></tr>
@@ -459,19 +459,19 @@ export default function PermitsReportsPage({ onNavigate }) {
             <table className="table" style={{ width: '100%', fontSize: '.84rem' }}>
               <thead>
                 <tr>
-                  <th>Permit #</th>
-                  <th>Permit Type</th>
-                  <th>Name / Contractor</th>
-                  <th>License #</th>
-                  <th>Project Address</th>
-                  <th>Date Issued</th>
-                  {cfg.include_valuation && <th style={{ textAlign: 'right' }}>Valuation</th>}
-                  <th style={{ textAlign: 'right' }}>City Fee</th>
-                  {cfg.include_city_fee_split && <th style={{ textAlign: 'right' }}>{cfg.city_fee_split}</th>}
-                  {cfg.include_plan_check && <th style={{ textAlign: 'right' }}>Plan Ck.</th>}
-                  {cfg.include_plan_check && cfg.include_plan_check_split && <th style={{ textAlign: 'right' }}>{cfg.plan_check_split}</th>}
-                  {cfg.include_surcharge && <th style={{ textAlign: 'right' }}>Surcharge</th>}
-                  {cfg.include_paid && <th style={{ textAlign: 'right' }}>Paid</th>}
+                  <th scope="col">Permit #</th>
+                  <th scope="col">Permit Type</th>
+                  <th scope="col">Name / Contractor</th>
+                  <th scope="col">License #</th>
+                  <th scope="col">Project Address</th>
+                  <th scope="col">Date Issued</th>
+                  {cfg.include_valuation && <th scope="col" style={{ textAlign: 'right' }}>Valuation</th>}
+                  <th scope="col" style={{ textAlign: 'right' }}>City Fee</th>
+                  {cfg.include_city_fee_split && <th scope="col" style={{ textAlign: 'right' }}>{cfg.city_fee_split}</th>}
+                  {cfg.include_plan_check && <th scope="col" style={{ textAlign: 'right' }}>Plan Ck.</th>}
+                  {cfg.include_plan_check && cfg.include_plan_check_split && <th scope="col" style={{ textAlign: 'right' }}>{cfg.plan_check_split}</th>}
+                  {cfg.include_surcharge && <th scope="col" style={{ textAlign: 'right' }}>Surcharge</th>}
+                  {cfg.include_paid && <th scope="col" style={{ textAlign: 'right' }}>Paid</th>}
                 </tr>
               </thead>
               <tbody>
@@ -525,28 +525,28 @@ export default function PermitsReportsPage({ onNavigate }) {
             </a>
             <a className="btn sm" href={`/api/permits/reports/assessor.pdf?${assessorQs}`} target="_blank" rel="noreferrer">
               Export PDF
-            </a>
+            <span className="sr-only"> (opens in new tab)</span></a>
           </div>
         </div>
         <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
           <div className="field" style={{ minWidth: 140 }}>
-            <label>Date Field</label>
-            <select value={assessorDateField} onChange={(e) => setAssessorDateField(e.target.value)}>
+            <label htmlFor="permitsreportspage-date-field">Date Field</label>
+            <select id="permitsreportspage-date-field" value={assessorDateField} onChange={(e) => setAssessorDateField(e.target.value)}>
               <option value="issued">Issued Date</option>
               <option value="closed">Closed Date</option>
             </select>
           </div>
           <div className="field" style={{ minWidth: 140 }}>
-            <label>From</label>
-            <input type="date" value={assessorStart} onChange={(e) => setAssessorStart(e.target.value)} />
+            <label htmlFor="permitsreportspage-from">From</label>
+            <input id="permitsreportspage-from" type="date" value={assessorStart} onChange={(e) => setAssessorStart(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: 140 }}>
-            <label>To</label>
-            <input type="date" value={assessorEnd} onChange={(e) => setAssessorEnd(e.target.value)} />
+            <label htmlFor="permitsreportspage-to">To</label>
+            <input id="permitsreportspage-to" type="date" value={assessorEnd} onChange={(e) => setAssessorEnd(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: 140 }}>
-            <label>Permit Status</label>
-            <select value={assessorStatus} onChange={(e) => setAssessorStatus(e.target.value)}>
+            <label htmlFor="permitsreportspage-permit-status">Permit Status</label>
+            <select id="permitsreportspage-permit-status" value={assessorStatus} onChange={(e) => setAssessorStatus(e.target.value)}>
               <option value="all">Issued &amp; Closed</option>
               <option value="issued">Issued Only</option>
               <option value="closed">Closed Only</option>
@@ -562,8 +562,8 @@ export default function PermitsReportsPage({ onNavigate }) {
             <table>
               <thead>
                 <tr>
-                  <th>Permit #</th><th>Parcel ID</th><th>Address</th><th>Owner</th>
-                  <th>Work Type</th><th>Valuation</th><th>Issued</th><th>Closed</th>
+                  <th scope="col">Permit #</th><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th>
+                  <th scope="col">Work Type</th><th scope="col">Valuation</th><th scope="col">Issued</th><th scope="col">Closed</th>
                 </tr>
               </thead>
               <tbody>
@@ -601,7 +601,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           <div className="actions">
             <a className="btn sm primary" href={`/api/permits/reports/inspector.pdf?${inspectorQs}`} target="_blank" rel="noreferrer">
               Export PDF
-            </a>
+            <span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm" href={`/api/permits/reports/inspector.csv?${inspectorQs}`} download="building-inspection-summary.csv">
               Export CSV
             </a>
@@ -609,12 +609,12 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
         <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
           <div className="field" style={{ minWidth: 160 }}>
-            <label>Assigned Inspector</label>
-            <input placeholder="All inspectors" value={inspFilter} onChange={(e) => setInspFilter(e.target.value)} />
+            <label htmlFor="permitsreportspage-assigned-inspector">Assigned Inspector</label>
+            <input id="permitsreportspage-assigned-inspector" placeholder="All inspectors" value={inspFilter} onChange={(e) => setInspFilter(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: 170 }}>
-            <label>Status Filter</label>
-            <select value={inspStatus} onChange={(e) => setInspStatus(e.target.value)}>
+            <label htmlFor="permitsreportspage-status-filter">Status Filter</label>
+            <select id="permitsreportspage-status-filter" value={inspStatus} onChange={(e) => setInspStatus(e.target.value)}>
               <option value="all">All Active</option>
               <option value="issued">Issued</option>
               <option value="inspection_requested">Inspection Requested</option>
@@ -622,12 +622,12 @@ export default function PermitsReportsPage({ onNavigate }) {
             </select>
           </div>
           <div className="field" style={{ minWidth: 140 }}>
-            <label>From (Optional)</label>
-            <input type="date" value={inspStart} onChange={(e) => setInspStart(e.target.value)} />
+            <label htmlFor="permitsreportspage-from-optional">From (Optional)</label>
+            <input id="permitsreportspage-from-optional" type="date" value={inspStart} onChange={(e) => setInspStart(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: 140 }}>
-            <label>To (Optional)</label>
-            <input type="date" value={inspEnd} onChange={(e) => setInspEnd(e.target.value)} />
+            <label htmlFor="permitsreportspage-to-optional">To (Optional)</label>
+            <input id="permitsreportspage-to-optional" type="date" value={inspEnd} onChange={(e) => setInspEnd(e.target.value)} />
           </div>
         </div>
         {inspLoading ? (
@@ -639,8 +639,8 @@ export default function PermitsReportsPage({ onNavigate }) {
             <table>
               <thead>
                 <tr>
-                  <th>Permit #</th><th>Address</th><th>Applicant / Contractor</th>
-                  <th>Permit Type</th><th>Issued</th><th>Pending Inspections</th><th>As-Built</th>
+                  <th scope="col">Permit #</th><th scope="col">Address</th><th scope="col">Applicant / Contractor</th>
+                  <th scope="col">Permit Type</th><th scope="col">Issued</th><th scope="col">Pending Inspections</th><th scope="col">As-Built</th>
                 </tr>
               </thead>
               <tbody>

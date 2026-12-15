@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -306,20 +307,20 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         </p>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'repository' ? ' active' : ''}`} onClick={() => setTab('repository')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'repository'} tabIndex={tab === 'repository' ? 0 : -1} type="button" className={`btn sm${tab === 'repository' ? ' active' : ''}`} onClick={() => setTab('repository')}>
           Document Repository ({items.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'foia' ? ' active' : ''}`} onClick={() => setTab('foia')}>
+        <button role="tab" aria-selected={tab === 'foia'} tabIndex={tab === 'foia' ? 0 : -1} type="button" className={`btn sm${tab === 'foia' ? ' active' : ''}`} onClick={() => setTab('foia')}>
           FOIA / Data Requests
         </button>
         {canManage && (
-          <button type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
+          <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
             + Add Record
           </button>
         )}
         {canManage && (
-          <button type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
+          <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
             Email Notifications
           </button>
         )}
@@ -559,13 +560,13 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: '8px 6px' }}>Doc #</th>
-                  <th style={{ padding: '8px 6px' }}>Title</th>
-                  <th style={{ padding: '8px 6px' }}>Category</th>
-                  <th style={{ padding: '8px 6px' }}>Counterparty</th>
-                  <th style={{ padding: '8px 6px' }}>Expires</th>
-                  <th style={{ padding: '8px 6px' }}>Status</th>
-                  <th style={{ padding: '8px 6px' }}>Files</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Title</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Category</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Counterparty</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Expires</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Files</th>
                 </tr>
               </thead>
               <tbody>
@@ -851,7 +852,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                           style={{ fontWeight: 500 }}
                         >
                           {f.filename}
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                         <div className="muted" style={{ fontSize: 12 }}>
                           {formatSize(f.size_bytes)} · {formatDate(f.created_at)}
                         </div>

@@ -217,11 +217,11 @@ export default function WebhooksTab() {
             <table className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th>Name &amp; URL</th>
-                  <th>Events</th>
-                  <th>Secret</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th scope="col">Name &amp; URL</th>
+                  <th scope="col">Events</th>
+                  <th scope="col">Secret</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -265,10 +265,10 @@ export default function WebhooksTab() {
             <table className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th>Time</th>
-                  <th>Endpoint</th>
-                  <th>Event</th>
-                  <th>Result</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Endpoint</th>
+                  <th scope="col">Event</th>
+                  <th scope="col">Result</th>
                 </tr>
               </thead>
               <tbody>

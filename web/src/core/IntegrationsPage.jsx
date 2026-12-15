@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -210,31 +211,31 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           Email (SMTP), Google Cloud, and AI Assistant credentials are managed by your hosting provider. You can still send test emails, manage Subscribers &amp; Bulletins, and configure Stripe payments and Microsoft 365 SSO.
         </div>
       )}
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'email' ? ' active' : ''}`} onClick={() => setTab('email')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'email'} tabIndex={tab === 'email' ? 0 : -1} type="button" className={`btn sm${tab === 'email' ? ' active' : ''}`} onClick={() => setTab('email')}>
           Outgoing Email (SMTP)
         </button>
-        <button type="button" className={`btn sm${tab === 'subscribers' ? ' active' : ''}`} onClick={() => setTab('subscribers')}>
+        <button role="tab" aria-selected={tab === 'subscribers'} tabIndex={tab === 'subscribers' ? 0 : -1} type="button" className={`btn sm${tab === 'subscribers' ? ' active' : ''}`} onClick={() => setTab('subscribers')}>
           Subscribers &amp; Bulletins ({(subData.subscribers || []).length})
         </button>
-        <button type="button" className={`btn sm${tab === 'payments' ? ' active' : ''}`} onClick={() => setTab('payments')}>
+        <button role="tab" aria-selected={tab === 'payments'} tabIndex={tab === 'payments' ? 0 : -1} type="button" className={`btn sm${tab === 'payments' ? ' active' : ''}`} onClick={() => setTab('payments')}>
           Payments (Stripe)
         </button>
-        <button type="button" className={`btn sm${tab === 'print_mail' ? ' active' : ''}`} onClick={() => setTab('print_mail')}>
+        <button role="tab" aria-selected={tab === 'print_mail'} tabIndex={tab === 'print_mail' ? 0 : -1} type="button" className={`btn sm${tab === 'print_mail' ? ' active' : ''}`} onClick={() => setTab('print_mail')}>
           Print &amp; Mail
         </button>
-        <button type="button" className={`btn sm${tab === 'webhooks' ? ' active' : ''}`} onClick={() => setTab('webhooks')}>
+        <button role="tab" aria-selected={tab === 'webhooks'} tabIndex={tab === 'webhooks' ? 0 : -1} type="button" className={`btn sm${tab === 'webhooks' ? ' active' : ''}`} onClick={() => setTab('webhooks')}>
           Webhooks
         </button>
-        <button type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
+        <button role="tab" aria-selected={tab === 'o365'} tabIndex={tab === 'o365' ? 0 : -1} type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
           Microsoft 365 SSO
         </button>
         {!isManagedLocked && (
           <>
-            <button type="button" className={`btn sm${tab === 'google' ? ' active' : ''}`} onClick={() => setTab('google')}>
+            <button role="tab" aria-selected={tab === 'google'} tabIndex={tab === 'google' ? 0 : -1} type="button" className={`btn sm${tab === 'google' ? ' active' : ''}`} onClick={() => setTab('google')}>
               Google Cloud
             </button>
-            <button type="button" className={`btn sm${tab === 'gemini' ? ' active' : ''}`} onClick={() => setTab('gemini')}>
+            <button role="tab" aria-selected={tab === 'gemini'} tabIndex={tab === 'gemini' ? 0 : -1} type="button" className={`btn sm${tab === 'gemini' ? ' active' : ''}`} onClick={() => setTab('gemini')}>
               AI Assistant
             </button>
           </>
@@ -714,7 +715,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             <h2 style={{ margin: 0 }}>Outgoing Email Server (SMTP)</h2>
             <p className="muted" style={{ margin: '4px 0 0' }}>
               Configure the municipal or organization SMTP server used to send notifications (e.g., Amazon SES, Microsoft 365, Google Workspace, SendGrid, or Gmail with an{' '}
-              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">App Password</a>).
+              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">App Password<span className="sr-only"> (opens in new tab)</span></a>).
               Configure who receives each notification type inside each module&apos;s Preferences page.
             </p>
           </div>
@@ -961,7 +962,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           <>
           <table>
             <thead>
-              <tr><th>Email</th><th>Topic</th><th>Status</th><th>Subscribed</th><th>Action</th></tr>
+              <tr><th scope="col">Email</th><th scope="col">Topic</th><th scope="col">Status</th><th scope="col">Subscribed</th><th scope="col">Action</th></tr>
             </thead>
             <tbody>
               {subPg.pageItems.map((s) => (

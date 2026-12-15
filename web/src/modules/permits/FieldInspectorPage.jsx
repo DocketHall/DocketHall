@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, todayIso } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -422,7 +423,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
       {!activeIns ? (
         <div className="card">
           <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div className="tabs" style={{ marginBottom: 0 }}>
+            <div className="tabs" style={{ marginBottom: 0 }} role="tablist" onKeyDown={handleTabListKeyDown}>
               {[
                 ['today', "Today's Queue"],
                 ['mine', 'Assigned to Me'],
@@ -430,7 +431,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                 ['map', 'Route Map'],
                 ['completed', 'Completed'],
               ].map(([k, lbl]) => (
-                <button
+                <button role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1}
                   key={k}
                   type="button"
                   className={`btn sm${tab === k ? ' active' : ''}`}

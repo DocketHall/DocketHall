@@ -167,12 +167,12 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             <table>
               <thead>
                 <tr>
-                  <th>Date &amp; Window</th>
-                  <th>Permit # &amp; Address</th>
-                  <th>Inspection Type</th>
-                  <th>Inspector</th>
-                  <th>Checklist</th>
-                  <th>Open</th>
+                  <th scope="col">Date &amp; Window</th>
+                  <th scope="col">Permit # &amp; Address</th>
+                  <th scope="col">Inspection Type</th>
+                  <th scope="col">Inspector</th>
+                  <th scope="col">Checklist</th>
+                  <th scope="col">Open</th>
                 </tr>
               </thead>
               <tbody>
@@ -228,36 +228,36 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             }}
           >
             <div className="field" style={{ minWidth: '140px' }}>
-              <label>Parcel ID *</label>
-              <input required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => setNewParcel(p => ({ ...p, parcel_id: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-parcel-id">Parcel ID *</label>
+              <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => setNewParcel(p => ({ ...p, parcel_id: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-              <label>Address</label>
-              <input placeholder="101 Main St" value={newParcel.address} onChange={(e) => setNewParcel(p => ({ ...p, address: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-address">Address</label>
+              <input id="permitsreviewpage-address" placeholder="101 Main St" value={newParcel.address} onChange={(e) => setNewParcel(p => ({ ...p, address: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '130px' }}>
-              <label>Owner Name</label>
-              <input value={newParcel.owner_name} onChange={(e) => setNewParcel(p => ({ ...p, owner_name: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-owner-name">Owner Name</label>
+              <input id="permitsreviewpage-owner-name" value={newParcel.owner_name} onChange={(e) => setNewParcel(p => ({ ...p, owner_name: e.target.value }))} />
             </div>
             <div className="field" style={{ minWidth: '110px' }}>
-              <label>Building</label>
-              <input value={newParcel.building_name} onChange={(e) => setNewParcel(p => ({ ...p, building_name: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-building">Building</label>
+              <input id="permitsreviewpage-building" value={newParcel.building_name} onChange={(e) => setNewParcel(p => ({ ...p, building_name: e.target.value }))} />
             </div>
             <div className="field" style={{ minWidth: '90px' }}>
-              <label>Suite/Unit</label>
-              <input value={newParcel.suite_name} onChange={(e) => setNewParcel(p => ({ ...p, suite_name: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-suite-unit">Suite/Unit</label>
+              <input id="permitsreviewpage-suite-unit" value={newParcel.suite_name} onChange={(e) => setNewParcel(p => ({ ...p, suite_name: e.target.value }))} />
             </div>
             <div className="field" style={{ minWidth: '120px' }}>
-              <label>Zoning</label>
-              <input placeholder="e.g. R-1" value={newParcel.zoning_district} onChange={(e) => setNewParcel(p => ({ ...p, zoning_district: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-zoning">Zoning</label>
+              <input id="permitsreviewpage-zoning" placeholder="e.g. R-1" value={newParcel.zoning_district} onChange={(e) => setNewParcel(p => ({ ...p, zoning_district: e.target.value }))} />
             </div>
             <div className="field" style={{ width: '95px' }}>
-              <label>Lat</label>
-              <input type="number" step="any" placeholder="45.0" value={newParcel.latitude} onChange={(e) => setNewParcel(p => ({ ...p, latitude: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-lat">Lat</label>
+              <input id="permitsreviewpage-lat" type="number" step="any" placeholder="45.0" value={newParcel.latitude} onChange={(e) => setNewParcel(p => ({ ...p, latitude: e.target.value }))} />
             </div>
             <div className="field" style={{ width: '95px' }}>
-              <label>Lon</label>
-              <input type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => setNewParcel(p => ({ ...p, longitude: e.target.value }))} />
+              <label htmlFor="permitsreviewpage-lon">Lon</label>
+              <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => setNewParcel(p => ({ ...p, longitude: e.target.value }))} />
             </div>
             <button type="submit" className="btn sm primary">Save Parcel</button>
           </form>
@@ -269,7 +269,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           ) : (
             <table>
               <thead>
-                <tr><th>Parcel ID</th><th>Address</th><th>Owner</th><th>Building / Unit</th><th>Actions</th></tr>
+                <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
               </thead>
               <tbody>
                 {parcels.map(pr => (
@@ -337,13 +337,13 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <table>
             <thead>
               <tr>
-                <th>Permit #</th>
-                <th>Permit Type / Use</th>
-                <th>Applicant</th>
-                <th>Location / Parcel</th>
-                <th>Status</th>
-                <th>Submitted</th>
-                <th>Actions</th>
+                <th scope="col">Permit #</th>
+                <th scope="col">Permit Type / Use</th>
+                <th scope="col">Applicant</th>
+                <th scope="col">Location / Parcel</th>
+                <th scope="col">Status</th>
+                <th scope="col">Submitted</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>

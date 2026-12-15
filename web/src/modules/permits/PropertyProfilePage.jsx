@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
@@ -348,11 +349,11 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0 }}>Interactive Parcel &amp; GIS Map</h2>
-                  <div className="tabs" style={{ margin: 0 }}>
-                    <button type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
+                  <div className="tabs" style={{ margin: 0 }} role="tablist" onKeyDown={handleTabListKeyDown}>
+                    <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
                       Interactive Map
                     </button>
-                    <button type="button" className={`btn sm${mapView === 'geojson' ? ' active' : ''}`} onClick={() => setMapView('geojson')}>
+                    <button role="tab" aria-selected={mapView === 'geojson'} tabIndex={mapView === 'geojson' ? 0 : -1} type="button" className={`btn sm${mapView === 'geojson' ? ' active' : ''}`} onClick={() => setMapView('geojson')}>
                       GeoJSON / Offline
                     </button>
                   </div>
@@ -370,7 +371,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       />
                       <a className="btn sm" href={googleOpenUrl} target="_blank" rel="noreferrer">
                         Open in Google Maps &rarr;
-                      </a>
+                      <span className="sr-only"> (opens in new tab)</span></a>
                     </>
                   )}
                   {mapView === 'geojson' && (
@@ -631,7 +632,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     ) : (
                       <table style={{ margin: 0 }}>
                         <thead>
-                          <tr><th>Address</th><th>Parcel ID</th><th>Owner</th></tr>
+                          <tr><th scope="col">Address</th><th scope="col">Parcel ID</th><th scope="col">Owner</th></tr>
                         </thead>
                         <tbody>
                           {parcelPg.pageItems.map((pr) => (
@@ -676,8 +677,8 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           </div>
           <div className="row" style={{ marginBottom: '.55rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Parcel ID *</label>
-              <input
+              <label htmlFor="propertyprofilepage-parcel-id">Parcel ID *</label>
+              <input id="propertyprofilepage-parcel-id"
                 required
                 value={editingParcel.parcel_id}
                 onChange={(e) => setEditingParcel((p) => ({ ...p, parcel_id: e.target.value }))}
@@ -685,16 +686,16 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               />
             </div>
             <div className="field" style={{ flex: 2, minWidth: 220 }}>
-              <label>Street Address</label>
-              <input
+              <label htmlFor="propertyprofilepage-street-address">Street Address</label>
+              <input id="propertyprofilepage-street-address"
                 value={editingParcel.address}
                 onChange={(e) => setEditingParcel((p) => ({ ...p, address: e.target.value }))}
                 placeholder="e.g. 127 WILDWOOD AVE"
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
-              <label>Owner Name</label>
-              <input
+              <label htmlFor="propertyprofilepage-owner-name">Owner Name</label>
+              <input id="propertyprofilepage-owner-name"
                 value={editingParcel.owner_name}
                 onChange={(e) => setEditingParcel((p) => ({ ...p, owner_name: e.target.value }))}
               />
@@ -702,29 +703,29 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           </div>
           <div className="row" style={{ marginBottom: '.55rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 110 }}>
-              <label>Zoning District</label>
-              <input
+              <label htmlFor="propertyprofilepage-zoning-district">Zoning District</label>
+              <input id="propertyprofilepage-zoning-district"
                 value={editingParcel.zoning_district}
                 onChange={(e) => setEditingParcel((p) => ({ ...p, zoning_district: e.target.value }))}
                 placeholder="e.g. R-1"
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 90 }}>
-              <label>Lot</label>
-              <input value={editingParcel.lot} onChange={(e) => setEditingParcel((p) => ({ ...p, lot: e.target.value }))} />
+              <label htmlFor="propertyprofilepage-lot">Lot</label>
+              <input id="propertyprofilepage-lot" value={editingParcel.lot} onChange={(e) => setEditingParcel((p) => ({ ...p, lot: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 90 }}>
-              <label>Block</label>
-              <input value={editingParcel.block} onChange={(e) => setEditingParcel((p) => ({ ...p, block: e.target.value }))} />
+              <label htmlFor="propertyprofilepage-block">Block</label>
+              <input id="propertyprofilepage-block" value={editingParcel.block} onChange={(e) => setEditingParcel((p) => ({ ...p, block: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 90 }}>
-              <label>Section</label>
-              <input value={editingParcel.section} onChange={(e) => setEditingParcel((p) => ({ ...p, section: e.target.value }))} />
+              <label htmlFor="propertyprofilepage-section">Section</label>
+              <input id="propertyprofilepage-section" value={editingParcel.section} onChange={(e) => setEditingParcel((p) => ({ ...p, section: e.target.value }))} />
             </div>
           </div>
           <div className="field" style={{ marginBottom: '.65rem' }}>
-            <label>Notes</label>
-            <input
+            <label htmlFor="propertyprofilepage-notes">Notes</label>
+            <input id="propertyprofilepage-notes"
               value={editingParcel.notes}
               onChange={(e) => setEditingParcel((p) => ({ ...p, notes: e.target.value }))}
               placeholder="Plat, acreage, easements, or property notes"
@@ -790,7 +791,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             ) : (
               <table>
                 <thead>
-                  <tr><th>Permit #</th><th>Type / Use</th><th>Contractor</th><th>Status</th><th>Submitted</th><th>Open</th></tr>
+                  <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Contractor</th><th scope="col">Status</th><th scope="col">Submitted</th><th scope="col">Open</th></tr>
                 </thead>
                 <tbody>
                   {profile.permits.map((p) => (
@@ -854,8 +855,8 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               >
                 <div className="row" style={{ marginBottom: '.5rem' }}>
                   <div className="field" style={{ flex: 1, minWidth: 150 }}>
-                    <label>Survey Type</label>
-                    <select value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
+                    <label htmlFor="propertyprofilepage-survey-type">Survey Type</label>
+                    <select id="propertyprofilepage-survey-type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
                       <option value="boundary">Boundary</option>
                       <option value="topographic">Topographic</option>
                       <option value="as_built">As-Built</option>
@@ -864,22 +865,22 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     </select>
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 140 }}>
-                    <label>Survey Date</label>
-                    <input type="date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} />
+                    <label htmlFor="propertyprofilepage-survey-date">Survey Date</label>
+                    <input id="propertyprofilepage-survey-date" type="date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 160 }}>
-                    <label>Surveyor / Firm</label>
-                    <input placeholder="e.g. Northwoods Surveying" value={surveyorName} onChange={(e) => setSurveyorName(e.target.value)} />
+                    <label htmlFor="propertyprofilepage-surveyor-firm">Surveyor / Firm</label>
+                    <input id="propertyprofilepage-surveyor-firm" placeholder="e.g. Northwoods Surveying" value={surveyorName} onChange={(e) => setSurveyorName(e.target.value)} />
                   </div>
                 </div>
                 <div className="row" style={{ alignItems: 'flex-end' }}>
                   <div className="field" style={{ flex: 2, minWidth: 180 }}>
-                    <label>Notes (optional)</label>
-                    <input placeholder="e.g. 2019 lot line & impervious calc" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
+                    <label htmlFor="propertyprofilepage-notes-optional">Notes (optional)</label>
+                    <input id="propertyprofilepage-notes-optional" placeholder="e.g. 2019 lot line & impervious calc" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                    <label>Survey PDF / File *</label>
-                    <input type="file" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
+                    <label htmlFor="propertyprofilepage-survey-pdf-file">Survey PDF / File *</label>
+                    <input id="propertyprofilepage-survey-pdf-file" type="file" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
                   </div>
                   <button type="submit" className="btn sm primary" disabled={surveyBusy || !surveyFile}>
                     {surveyBusy ? 'Uploading…' : 'Save Survey'}
@@ -892,7 +893,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             ) : (
               <table>
                 <thead>
-                  <tr><th>Survey Date</th><th>Type</th><th>Surveyor</th><th>Source Permit #</th><th>Download</th></tr>
+                  <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
                 </thead>
                 <tbody>
                   {profile.surveys.map((s) => (
@@ -904,7 +905,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       <td>
                         <a className="btn sm" href={`/api/permits/surveys/${s.id}/download`} target="_blank" rel="noreferrer">
                           Download PDF
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                       </td>
                     </tr>
                   ))}
@@ -920,7 +921,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             ) : (
               <table>
                 <thead>
-                  <tr><th>Permit #</th><th>Inspection Type</th><th>Date</th><th>Inspector</th><th>Result</th><th>Notes</th></tr>
+                  <tr><th scope="col">Permit #</th><th scope="col">Inspection Type</th><th scope="col">Date</th><th scope="col">Inspector</th><th scope="col">Result</th><th scope="col">Notes</th></tr>
                 </thead>
                 <tbody>
                   {profile.inspections.map((ins) => (
@@ -945,7 +946,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             ) : (
               <table>
                 <thead>
-                  <tr><th>Program</th><th>Owner / Agent</th><th>Next Due</th><th>Last Result</th><th>Status</th></tr>
+                  <tr><th scope="col">Program</th><th scope="col">Owner / Agent</th><th scope="col">Next Due</th><th scope="col">Last Result</th><th scope="col">Status</th></tr>
                 </thead>
                 <tbody>
                   {profile.compliance_programs.map((cp) => (
@@ -969,7 +970,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             ) : (
               <table>
                 <thead>
-                  <tr><th>Case #</th><th>Ordinance</th><th>Stage</th><th>Status</th><th>Reinspection / NOV</th><th>Open</th></tr>
+                  <tr><th scope="col">Case #</th><th scope="col">Ordinance</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Reinspection / NOV</th><th scope="col">Open</th></tr>
                 </thead>
                 <tbody>
                   {profile.code_enforcement.map((ce) => (

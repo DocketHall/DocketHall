@@ -173,8 +173,8 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
             }}
           >
             <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-              <label>Review Step</label>
-              <input placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
+              <label htmlFor="permitworkflowtab-review-step">Review Step</label>
+              <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '170px' }}>
               <label>Assignee</label>
@@ -203,7 +203,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         ) : (
           <table>
             <thead>
-              <tr><th>Step</th><th>Department / Title</th><th>Assignee</th><th>Status</th><th>Notes</th>{isManager && <th>Actions</th>}</tr>
+              <tr><th scope="col">Step</th><th scope="col">Department / Title</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
             </thead>
             <tbody>
               {workflow.map((w) => (

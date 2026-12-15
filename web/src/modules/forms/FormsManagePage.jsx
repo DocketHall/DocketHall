@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
-import { scrollBehavior } from '../../core/a11y.js';
+import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -240,14 +240,14 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     <section id="section-forms-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Forms &amp; Opinion Polls</h1>
-        <a href="/forms" target="_blank" rel="noreferrer" className="btn sm">View Public Forms &amp; Polls</a>
+        <a href="/forms" target="_blank" rel="noreferrer" className="btn sm">View Public Forms &amp; Polls<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
           Forms &amp; Polls ({forms.length})
         </button>
-        <button
+        <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'create' ? ' active' : ''}`}
           onClick={() => {
@@ -261,7 +261,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         >
           {editingId ? 'Edit Form / Poll' : '+ Create Form / Poll'}
         </button>
-        <button type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
+        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
           Email Notifications
         </button>
       </div>
@@ -445,7 +445,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         <h2>Configured Forms &amp; Polls ({forms.length})</h2>
         <table>
           <thead>
-            <tr><th>Title</th><th>Type</th><th>Submissions</th><th>Status</th><th style={{ width: 240 }}>Actions</th></tr>
+            <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
           </thead>
           <tbody>
             {forms.map((frm) => (
@@ -500,7 +500,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <h2 style={{ margin: 0 }}>Responses: {selectedForm.title} ({submissions.length})</h2>
             <div className="actions">
-              <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV</a>
+              <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV<span className="sr-only"> (opens in new tab)</span></a>
               <button
                 type="button"
                 className="btn sm"
@@ -521,7 +521,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             <>
             <table>
               <thead>
-                <tr><th>Submitted</th><th>Submitter</th><th>Responses</th><th>Status</th></tr>
+                <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>
               </thead>
               <tbody>
                 {subPg.pageItems.map((s) => (
@@ -563,7 +563,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                         style={{ marginLeft: '.4rem' }}
                       >
                         PDF
-                      </a>
+                      <span className="sr-only"> (opens in new tab)</span></a>
                       <div style={{ marginTop: '.35rem' }}>
                         <input
                           style={{ fontSize: '.78rem', padding: '3px 6px', width: 170 }}

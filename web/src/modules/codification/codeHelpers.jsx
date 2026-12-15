@@ -474,7 +474,7 @@ export function StructuredCodeBody({
                 <thead>
                   <tr style={{ background: 'var(--cd-tint, #f1f5f9)' }}>
                     {blk.headers.map((h, hIdx) => (
-                      <th
+                      <th scope="col"
                         key={hIdx}
                         style={{
                           textAlign: 'left',

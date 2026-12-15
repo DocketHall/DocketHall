@@ -79,34 +79,34 @@ export default function CalendarPrefsPage() {
         >
           <div className="row">
             <div className="field" style={{ flex: 2, minWidth: 200 }}>
-              <label>Facility Name *</label>
-              <input required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))} />
+              <label htmlFor="calendarprefspage-facility-name">Facility Name *</label>
+              <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))} />
             </div>
             <div className="field" style={{ minWidth: 110 }}>
-              <label>Daily Fee</label>
-              <input placeholder="$75.00" value={form.daily_fee} onChange={(e) => setForm(f => ({ ...f, daily_fee: e.target.value }))} />
+              <label htmlFor="calendarprefspage-daily-fee">Daily Fee</label>
+              <input id="calendarprefspage-daily-fee" placeholder="$75.00" value={form.daily_fee} onChange={(e) => setForm(f => ({ ...f, daily_fee: e.target.value }))} />
             </div>
             <div className="field" style={{ minWidth: 110 }}>
-              <label>Hourly Fee (opt.)</label>
-              <input placeholder="$25.00" value={form.hourly_fee} onChange={(e) => setForm(f => ({ ...f, hourly_fee: e.target.value }))} />
+              <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
+              <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" value={form.hourly_fee} onChange={(e) => setForm(f => ({ ...f, hourly_fee: e.target.value }))} />
             </div>
             <div className="field" style={{ minWidth: 115 }}>
-              <label>Deposit (opt.)</label>
-              <input placeholder="$100.00" value={form.deposit_amount} onChange={(e) => setForm(f => ({ ...f, deposit_amount: e.target.value }))} />
+              <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>
+              <input id="calendarprefspage-deposit-opt" placeholder="$100.00" value={form.deposit_amount} onChange={(e) => setForm(f => ({ ...f, deposit_amount: e.target.value }))} />
             </div>
             <div className="field" style={{ minWidth: 120 }}>
-              <label>Capacity (optional)</label>
-              <input placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => setForm(f => ({ ...f, capacity: e.target.value }))} />
+              <label htmlFor="calendarprefspage-capacity-optional">Capacity (optional)</label>
+              <input id="calendarprefspage-capacity-optional" placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => setForm(f => ({ ...f, capacity: e.target.value }))} />
             </div>
           </div>
           <div className="row">
             <div className="field" style={{ flex: 1, minWidth: 220 }}>
-              <label>Description</label>
-              <input placeholder="Brief description shown on Public Portal" value={form.description} onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))} />
+              <label htmlFor="calendarprefspage-description">Description</label>
+              <input id="calendarprefspage-description" placeholder="Brief description shown on Public Portal" value={form.description} onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 220 }}>
-              <label>Rental Rules / Notes</label>
-              <input placeholder="e.g. Key pickup at City Hall" value={form.rules} onChange={(e) => setForm(f => ({ ...f, rules: e.target.value }))} />
+              <label htmlFor="calendarprefspage-rental-rules-notes">Rental Rules / Notes</label>
+              <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" value={form.rules} onChange={(e) => setForm(f => ({ ...f, rules: e.target.value }))} />
             </div>
           </div>
           <div>
@@ -116,7 +116,7 @@ export default function CalendarPrefsPage() {
 
         <table>
           <thead>
-            <tr><th>Facility</th><th>Daily Fee</th><th>Hourly Fee</th><th>Deposit</th><th>Capacity</th><th>Status</th><th>Actions</th></tr>
+            <tr><th scope="col">Facility</th><th scope="col">Daily Fee</th><th scope="col">Hourly Fee</th><th scope="col">Deposit</th><th scope="col">Capacity</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
           </thead>
           <tbody>
             {facilities.map((fac) => (

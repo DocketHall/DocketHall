@@ -45,7 +45,7 @@ describe('BackupRestorePage', () => {
     render(<BackupRestorePage reminderDays={0} onRefreshBackupBanner={vi.fn()} onRestored={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Backup & Restore' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Launch & Demo Setup' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Launch & Demo Setup' }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'City Launch Readiness Checklist' })).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe('BackupRestorePage', () => {
     });
 
     render(<BackupRestorePage reminderDays={0} onRefreshBackupBanner={vi.fn()} onRestored={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Launch & Demo Setup' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Launch & Demo Setup' }));
 
     await waitFor(() => {
       expect(screen.getByText(/Database timeout/i)).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('BackupRestorePage', () => {
     });
 
     render(<BackupRestorePage reminderDays={0} onRefreshBackupBanner={vi.fn()} onRestored={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Scheduled Offsite (S3)' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Scheduled Offsite (S3)' }));
 
     await waitFor(() => {
       expect(screen.getByText('backups/default/dockethall_backup_20261120_215018.zip')).toBeInTheDocument();

@@ -64,7 +64,7 @@ describe('MyAccountPage workflows', () => {
     expect(screen.getByRole('button', { name: 'My Complaints (1) →' })).toBeInTheDocument();
 
     // Pre-filled CPTeller Pay Online links exist when Stripe is disabled
-    const payLinks = screen.getAllByRole('link', { name: 'Pay Online' });
+    const payLinks = screen.getAllByRole('link', { name: /^Pay Online/i });
     expect(payLinks.length).toBe(3);
     expect(payLinks[0].getAttribute('href')).toContain('Comments=PRM-2026-0042');
     expect(payLinks[2].getAttribute('href')).toContain('Comments=CIT-2026-0009');

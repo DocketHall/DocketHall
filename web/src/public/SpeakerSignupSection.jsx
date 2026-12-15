@@ -123,12 +123,16 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.5rem' }}>
           <input
             required
+            autoComplete="name"
             aria-label="Speaker name"
+            aria-invalid={Boolean(err)}
+            aria-describedby={err ? 'speaker-signup-err' : undefined}
             placeholder="Your Name *"
             value={speakerName}
             onChange={(e) => setSpeakerName(e.target.value)}
           />
           <input
+            autoComplete="organization"
             aria-label="Organization or neighborhood (optional)"
             placeholder="Organization / Neighborhood (optional)"
             value={organization}
@@ -136,7 +140,10 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
           />
           <input
             type="email"
+            autoComplete="email"
             aria-label="Speaker email (optional)"
+            aria-invalid={Boolean(err)}
+            aria-describedby={err ? 'speaker-signup-err' : undefined}
             placeholder="Email (optional)"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -161,7 +168,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
             onChange={(e) => setTopicNote(e.target.value)}
           />
         </div>
-        {err && <div role="alert" style={{ color: '#b91c1c', fontSize: '.85rem' }}>{err}</div>}
+        {err && <div id="speaker-signup-err" role="alert" style={{ color: '#b91c1c', fontSize: '.85rem' }}>{err}</div>}
         {msg && <div role="status" style={{ color: '#15803d', fontSize: '.85rem' }}>{msg}</div>}
         <div>
           <button type="submit" className="btn sm primary" disabled={submitting || !speakerName.trim()}>

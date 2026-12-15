@@ -111,13 +111,13 @@ export default function ComplaintLogPage({ initialId = null }) {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: '8px 6px' }}>Complaint #</th>
-                  <th style={{ padding: '8px 6px' }}>Received</th>
-                  <th style={{ padding: '8px 6px' }}>Channel</th>
-                  <th style={{ padding: '8px 6px' }}>Property / Subject</th>
-                  <th style={{ padding: '8px 6px' }}>Ordinance</th>
-                  <th style={{ padding: '8px 6px' }}>Status</th>
-                  <th style={{ padding: '8px 6px' }}>Resolution</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Complaint #</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Received</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Channel</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Property / Subject</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Resolution</th>
                 </tr>
               </thead>
               <tbody>
@@ -252,7 +252,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                         rel="noreferrer"
                       >
                         {d.filename}
-                      </a>{' '}
+                      <span className="sr-only"> (opens in new tab)</span></a>{' '}
                       <span className="muted" style={{ fontSize: 12 }}>
                         ({d.doc_category}, {formatSize(d.size_bytes)})
                       </span>

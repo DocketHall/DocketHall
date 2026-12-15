@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
 import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
 
@@ -48,6 +48,9 @@ export default function ActionGavel({ me, onNavigate }) {
   const [filter, setFilter] = useState('all');
   const [busyKey, setBusyKey] = useState('');
   const wrapRef = useRef(null);
+  const triggerRef = useRef(null);
+  const popoverRef = useRef(null);
+  const popoverId = useId();
 
   const loadPending = useCallback(async () => {
     if (!me) {
@@ -83,13 +86,17 @@ export default function ActionGavel({ me, onNavigate }) {
 
   useEffect(() => {
     if (!open) return undefined;
+    popoverRef.current?.focus?.();
     const onPointerDown = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) {
         setOpen(false);
       }
     };
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus?.();
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -155,9 +162,12 @@ export default function ActionGavel({ me, onNavigate }) {
   return (
     <div ref={wrapRef} className="gavel-wrap">
       <button
+        ref={triggerRef}
         type="button"
         className={`btn sm gavel-btn${count > 0 ? ' has-pending' : ''}${hasUrgent ? ' is-urgent' : ''}`}
+        aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? popoverId : undefined}
         aria-label={`Action items, ${count > 99 ? '99+' : count} pending`}
         title={count > 0 ? `${count} pending action item(s)` : 'Action items (all caught up)'}
         onClick={() => {
@@ -179,7 +189,14 @@ export default function ActionGavel({ me, onNavigate }) {
       </button>
 
       {open && (
-        <div className="gavel-popover" role="dialog" aria-label="Pending action items">
+        <div
+          ref={popoverRef}
+          id={popoverId}
+          tabIndex={-1}
+          className="gavel-popover"
+          role="dialog"
+          aria-label="Pending action items"
+        >
           <div className="between" style={{ padding: '.6rem .75rem', borderBottom: '1px solid #e2e8f0', gap: '.5rem' }}>
             <strong style={{ fontSize: '.92rem', color: '#0f172a' }}>
               Action Items ({count})

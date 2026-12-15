@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
-import { getLinkTextWarnings, scrollBehavior } from '../../core/a11y.js';
+import { getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 
@@ -162,15 +162,15 @@ export default function PagesManagePage({ initialTab = '' }) {
           >
             Seed Legal &amp; Accessibility Templates
           </button>
-          <a href="/pages" target="_blank" rel="noreferrer" className="btn sm">View Public Pages &amp; Links</a>
+          <a href="/pages" target="_blank" rel="noreferrer" className="btn sm">View Public Pages &amp; Links<span className="sr-only"> (opens in new tab)</span></a>
         </div>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'pages' ? ' active' : ''}`} onClick={() => setTab('pages')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'pages'} tabIndex={tab === 'pages' ? 0 : -1} type="button" className={`btn sm${tab === 'pages' ? ' active' : ''}`} onClick={() => setTab('pages')}>
           City Info Pages ({pages.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'links' ? ' active' : ''}`} onClick={() => setTab('links')}>
+        <button role="tab" aria-selected={tab === 'links'} tabIndex={tab === 'links' ? 0 : -1} type="button" className={`btn sm${tab === 'links' ? ' active' : ''}`} onClick={() => setTab('links')}>
           Quick Links ({links.length})
         </button>
       </div>
@@ -229,7 +229,7 @@ export default function PagesManagePage({ initialTab = '' }) {
             <h2>Published &amp; Draft Pages ({pages.length})</h2>
             <table>
               <thead>
-                <tr><th>Title</th><th>Category</th><th>Visibility</th><th style={{ width: 150 }}>Actions</th></tr>
+                <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
               </thead>
               <tbody>
                 {pages.map((p) => (
@@ -311,7 +311,7 @@ export default function PagesManagePage({ initialTab = '' }) {
             <h2>Quick Links ({links.length})</h2>
             <table>
               <thead>
-                <tr><th>Label</th><th>URL</th><th>Visibility</th><th style={{ width: 150 }}>Actions</th></tr>
+                <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
               </thead>
               <tbody>
                 {links.map((l) => (

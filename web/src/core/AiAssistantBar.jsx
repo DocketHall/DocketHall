@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { scrollBehavior } from './a11y.js';
+import { attachDialogA11y, scrollBehavior } from './a11y.js';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import { MarkdownMessage } from './MarkdownMessage.jsx';
@@ -43,6 +43,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   });
   const [minimized, setMinimized] = useState(true);
   const [pos, setPos] = useState(null);
+  const [dockSide, setDockSide] = useState('right');
   const [dragging, setDragging] = useState(false);
   const asideRef = useRef(null);
   const restoreBtnRef = useRef(null);
@@ -75,6 +76,11 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: busy ? 'auto' : scrollBehavior() });
   }, [messages, busy, minimized]);
+
+  useEffect(() => {
+    if (minimized) return undefined;
+    return attachDialogA11y(asideRef.current, () => setMinimized(true));
+  }, [minimized]);
 
   const messagesRef = useRef([]);
   const busyRef = useRef(false);
@@ -307,7 +313,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       <div
         style={{
           position: 'fixed',
-          right: '1rem',
+          ...(dockSide === 'left' ? { left: '1rem' } : { right: '1rem' }),
           bottom: '1rem',
           zIndex: 950,
         }}
@@ -316,6 +322,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           ref={restoreBtnRef}
           type="button"
           className="btn primary"
+          aria-haspopup="dialog"
+          aria-expanded={false}
           onClick={() => {
             setMinimized(false);
             requestAnimationFrame(() => minimizeBtnRef.current?.focus?.());
@@ -337,10 +345,16 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   return (
     <aside
       ref={asideRef}
+      role="dialog"
+      aria-modal="true"
       aria-label="AI Admin Assistant"
       style={{
         position: 'fixed',
-        ...(pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : { right: '1rem', bottom: '1rem' }),
+        ...(pos
+          ? { left: `${pos.x}px`, top: `${pos.y}px` }
+          : dockSide === 'left'
+            ? { left: '1rem', bottom: '1rem' }
+            : { right: '1rem', bottom: '1rem' }),
         width: 'min(420px, calc(100vw - 1.5rem))',
         maxHeight: 'min(560px, calc(100vh - 2rem))',
         zIndex: 950,
@@ -372,6 +386,19 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           <strong style={{ fontSize: '.9rem', display: 'block' }}>AI Admin Assistant</strong>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexShrink: 0 }}>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => {
+              setPos(null);
+              setDockSide((s) => (s === 'right' ? 'left' : 'right'));
+            }}
+            title={dockSide === 'right' ? 'Dock window on left' : 'Dock window on right'}
+            aria-label={dockSide === 'right' ? 'Dock AI Assistant on left' : 'Dock AI Assistant on right'}
+            style={{ fontSize: '.74rem' }}
+          >
+            {dockSide === 'right' ? 'Dock Left' : 'Dock Right'}
+          </button>
           {pos && (
             <button
               type="button"

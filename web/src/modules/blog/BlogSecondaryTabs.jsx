@@ -181,12 +181,12 @@ export function BlogCategoriesTab({
             <table>
               <thead>
                 <tr>
-                  <th>Name &amp; Description</th>
-                  <th>Comments</th>
-                  <th>RSS Policy</th>
-                  <th>Posts</th>
-                  <th>Visibility</th>
-                  <th style={{ width: 210 }}>Actions</th>
+                  <th scope="col">Name &amp; Description</th>
+                  <th scope="col">Comments</th>
+                  <th scope="col">RSS Policy</th>
+                  <th scope="col">Posts</th>
+                  <th scope="col">Visibility</th>
+                  <th scope="col" style={{ width: 210 }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -213,7 +213,7 @@ export function BlogCategoriesTab({
                           className="btn sm"
                         >
                           RSS
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                         <button type="button" className="btn sm" onClick={() => startEditCategory(c)}>Edit</button>
                         <button
                           type="button"
@@ -267,11 +267,11 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
             <table>
               <thead>
                 <tr>
-                  <th>Author</th>
-                  <th>Post</th>
-                  <th>Comment</th>
-                  <th>Status</th>
-                  <th style={{ width: 220 }}>Actions</th>
+                  <th scope="col">Author</th>
+                  <th scope="col">Post</th>
+                  <th scope="col">Comment</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" style={{ width: 220 }}>Actions</th>
                 </tr>
               </thead>
               <tbody>

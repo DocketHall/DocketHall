@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -311,14 +312,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       {tab !== 'work_orders' && tab !== 'assets' && (
-        <div className="tabs">
-          <button type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
+        <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+          <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1} type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
             Complaint Queue ({items.length})
           </button>
-          <button type="button" className={`btn sm${tab === 'reinspection' ? ' active' : ''}`} onClick={() => setTab('reinspection')}>
+          <button role="tab" aria-selected={tab === 'reinspection'} tabIndex={tab === 'reinspection' ? 0 : -1} type="button" className={`btn sm${tab === 'reinspection' ? ' active' : ''}`} onClick={() => setTab('reinspection')}>
             Reinspection &amp; Deadlines
           </button>
-          <button type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
+          <button role="tab" aria-selected={tab === 'intake'} tabIndex={tab === 'intake' ? 0 : -1} type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
             + Log Oral / Staff Complaint
           </button>
         </div>
@@ -398,11 +399,11 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: '8px 6px' }}>#</th>
-                  <th style={{ padding: '8px 6px' }}>Received</th>
-                  <th style={{ padding: '8px 6px' }}>Property</th>
-                  <th style={{ padding: '8px 6px' }}>Ordinance</th>
-                  <th style={{ padding: '8px 6px' }}>Status</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>#</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Received</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Property</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -647,7 +648,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     rel="noreferrer"
                   >
                     NOV / Citation PDF
-                  </a>
+                  <span className="sr-only"> (opens in new tab)</span></a>
                   <button
                     type="button"
                     className="btn"
@@ -858,7 +859,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <div key={d.id} style={{ fontSize: 13 }}>
                   <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
                     {d.filename}
-                  </a>{' '}
+                  <span className="sr-only"> (opens in new tab)</span></a>{' '}
                   <span className="muted">
                     ({d.doc_category}, {formatSize(d.size_bytes)})
                   </span>

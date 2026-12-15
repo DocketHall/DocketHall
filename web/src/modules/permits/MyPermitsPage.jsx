@@ -113,7 +113,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
             {safeHttpUrl(paymentInfo.url) && (
               <a className="btn sm primary" href={safeHttpUrl(paymentInfo.url)} target="_blank" rel="noreferrer">
                 Pay Online
-              </a>
+              <span className="sr-only"> (opens in new tab)</span></a>
             )}
           </div>
         </div>
@@ -129,14 +129,14 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
           <table>
             <thead>
               <tr>
-                <th>Application / Permit #</th>
-                <th>Parcel #</th>
-                <th>Unit ID</th>
-                <th>Location</th>
-                <th>Permit Type</th>
-                <th>Permit Use</th>
-                <th>Status</th>
-                <th>Actions</th>
+                <th scope="col">Application / Permit #</th>
+                <th scope="col">Parcel #</th>
+                <th scope="col">Unit ID</th>
+                <th scope="col">Location</th>
+                <th scope="col">Permit Type</th>
+                <th scope="col">Permit Use</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -197,7 +197,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                       ) : (
                         <>
                           <button type="button" className="btn sm primary" onClick={() => openPermit(p.id)}>Open</button>
-                          <a className="btn sm" href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
+                          <a className="btn sm" href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
                           {safeHttpUrl(paymentInfo.url) && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
                             <a
                               className="btn sm"
@@ -206,7 +206,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                               rel="noreferrer"
                             >
                               Pay
-                            </a>
+                            <span className="sr-only"> (opens in new tab)</span></a>
                           )}
                           {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
                             <button

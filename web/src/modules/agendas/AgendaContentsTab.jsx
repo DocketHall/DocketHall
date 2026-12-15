@@ -63,11 +63,11 @@ export default function AgendaContentsTab({ agenda }) {
                   <li key={d.id}>
                     <span>{item.position}.{d.position} {d.title} ({d.doc_type})</span>
                     <div className="actions">
-                      <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF</a>
+                      <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
                       {d.doc_type !== 'PDF' && (
                         <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">
                           Original ({d.doc_type})
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                       )}
                     </div>
                   </li>
