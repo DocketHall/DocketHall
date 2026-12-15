@@ -45,7 +45,7 @@ class Round103HardeningTest(unittest.TestCase):
 
     def test_boto_s3_client_omits_static_keys_when_iam_role_enabled(self):
         with patch.dict(os.environ, {"S3_USE_IAM_ROLE": "true"}, clear=False):
-            with patch.object(storage_mod.boto3, "client", return_value=MagicMock()) as mock_client:
+            with patch("boto3.client", return_value=MagicMock()) as mock_client:
                 storage_mod.BotoS3StorageClient("http://seaweedfs:8333", access_key="", secret_key="")
                 mock_client.assert_called_once()
                 _, kwargs = mock_client.call_args
@@ -102,8 +102,8 @@ class Round103HardeningTest(unittest.TestCase):
         fake_cm.__enter__.return_value = fake_conn
         fake_cm.__exit__.return_value = False
 
-        with patch.object(db_mod, "_raw_pool", return_value=MagicMock(connection=MagicMock(return_value=fake_cm))):
-            with patch.object(db_mod, "get_current_tenant_schema", return_value="tenant_a"):
+        with patch.object(db_mod, "_raw_pool", MagicMock(connection=MagicMock(return_value=fake_cm))):
+            with patch("app.tenancy.get_current_tenant_schema", return_value="tenant_a"):
                 with patch.object(db_mod.logger, "warning") as mock_warn:
                     with db_mod.pool.connection() as conn:
                         self.assertIs(conn, fake_conn)
