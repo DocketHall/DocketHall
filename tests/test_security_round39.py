@@ -59,12 +59,11 @@ class TestRound39BrandingAndAiDemoMode(unittest.TestCase):
         cms_src = (APP_ROOT / "ai_assistant" / "exec_agendas_cms.py").read_text(encoding="utf-8")
         ops_src = (APP_ROOT / "ai_assistant" / "exec_ops_permits.py").read_text(encoding="utf-8")
 
-        for tool_name, src in (
-            ("add_agenda_item_attachment", cms_src),
-            ("update_urgent_alert", cms_src),
-            ("update_branding", ops_src),
+        for tool_name, marker, src in (
+            ("add_agenda_item_attachment", "def add_agenda_item_attachment_tool(", cms_src),
+            ("update_urgent_alert", 'if name == "update_urgent_alert":', cms_src),
+            ("update_branding", 'if name == "update_branding":', ops_src),
         ):
-            marker = f'if name == "{tool_name}":'
             idx = src.find(marker)
             self.assertNotEqual(idx, -1, f"Missing AI handler {tool_name}")
             block = src[idx : idx + 350]
@@ -76,7 +75,7 @@ class TestRound39BrandingAndAiDemoMode(unittest.TestCase):
             sys.path.insert(0, str(API_ROOT))
         from fastapi import HTTPException
         from app.agendas import preferences
-        from app.ai_assistant.exec_agendas_cms import execute_agendas_cms_tool
+        from app.ai_assistant.exec_agendas_cms import add_agenda_item_attachment_tool, execute_agendas_cms_tool
         from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
 
         fake_file = MagicMock()
@@ -125,12 +124,9 @@ class TestRound39BrandingAndAiDemoMode(unittest.TestCase):
             self.assertIn("demo mode", res_alert["error"].lower())
             self.assertIsNone(card_alert)
 
-            res_attach, card_attach = execute_agendas_cms_tool(
-                _BoomConn(),
-                "add_agenda_item_attachment",
+            res_attach, card_attach = add_agenda_item_attachment_tool(
                 {"agenda_id": 1, "title": "Note", "content": "Body"},
                 {"id": 1, "username": "demo", "role": "admin"},
-                "demo",
             )
             self.assertFalse(res_attach["ok"])
             self.assertIn("demo mode", res_attach["error"].lower())
