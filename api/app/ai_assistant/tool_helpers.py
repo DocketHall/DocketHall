@@ -78,6 +78,7 @@ _DEMO_BLOCKED_TOOLS = frozenset({
     "update_user_role",
     "delete_agenda_item",
     "merge_agenda_items",
+    "archive_item_to_records",
 })
 
 
