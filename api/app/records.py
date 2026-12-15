@@ -693,6 +693,7 @@ def create_record(
             auto_num = f"REC-{year}-{doc_id:04d}"
             conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (auto_num, doc_id))
         rec = _get_record_or_404(conn, doc_id)
+        record_audit(user["username"], "records.created", "repository_documents", doc_id, f"Created record {rec['doc_number']}: {rec['title']}", conn=conn)
     if rec["is_public"]:
         notify_topic_subscribers(
             "records",
@@ -708,7 +709,7 @@ def create_record(
 def update_record(
     doc_id: int,
     body: RecordPatchIn,
-    _: dict = Depends(require_permission("records.manage")),
+    user: dict = Depends(require_permission("records.manage")),
 ):
     if body.status is not None and body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -752,6 +753,7 @@ def update_record(
         if not row:
             raise HTTPException(status_code=404, detail="Repository record not found")
         rec = _get_record_or_404(conn, doc_id)
+        record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
     if not was_public and rec.get("is_public"):
         try:
             from .subscriptions import notify_topic_subscribers
@@ -762,11 +764,11 @@ def update_record(
 
 
 @router.delete("/{doc_id}")
-def delete_record(doc_id: int, _: dict = Depends(require_permission("records.manage"))):
+def delete_record(doc_id: int, user: dict = Depends(require_permission("records.manage"))):
     require_not_demo_mode("Deleting repository records")
     with pool.connection() as conn, conn.transaction():
         parent = conn.execute(
-            "SELECT id FROM repository_documents WHERE id = %s FOR UPDATE",
+            "SELECT id, doc_number, title FROM repository_documents WHERE id = %s FOR UPDATE",
             (doc_id,),
         ).fetchone()
         if not parent:
@@ -776,6 +778,7 @@ def delete_record(doc_id: int, _: dict = Depends(require_permission("records.man
             for r in conn.execute("SELECT object_key FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()
         ]
         conn.execute("DELETE FROM repository_documents WHERE id = %s", (doc_id,))
+        record_audit(user["username"], "records.deleted", "repository_documents", doc_id, f"Deleted record {parent[1]}: {parent[2]}", conn=conn)
     _remove_storage_objects(keys)
     return {"deleted": True, "id": doc_id}
 
@@ -816,6 +819,7 @@ async def upload_record_file(
                 (doc_id, title.strip() or orig_name, orig_name, ctype, len(raw), sha, obj_key, user["username"]),
             )
             conn.execute("UPDATE repository_documents SET updated_at = now() WHERE id = %s", (doc_id,))
+            record_audit(user["username"], "records.file_uploaded", "repository_documents", doc_id, f"Uploaded file '{orig_name}' to record #{doc_id}", conn=conn)
             return _get_record_or_404(conn, doc_id)
 
 
@@ -874,15 +878,17 @@ def check_record_file_compliance(
 def delete_record_file(
     doc_id: int,
     file_id: int,
-    _: dict = Depends(require_permission("records.manage")),
+    user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Deleting repository files")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "DELETE FROM repository_files WHERE id = %s AND document_id = %s RETURNING object_key",
+            "DELETE FROM repository_files WHERE id = %s AND document_id = %s RETURNING object_key, filename",
             (file_id, doc_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-        _remove_storage_objects([row[0]])
-        return _get_record_or_404(conn, doc_id)
+        record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row[1]}' from record #{doc_id}", conn=conn)
+        rec = _get_record_or_404(conn, doc_id)
+    _remove_storage_objects([row[0]])
+    return rec

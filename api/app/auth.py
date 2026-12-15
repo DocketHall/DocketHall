@@ -716,19 +716,8 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
             ))
 
     if pending_emails:
-        if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
-            for to_list, subj, msg_body in pending_emails:
-                send_direct_email(to_list, subj, msg_body)
-        else:
-            import contextvars
-            import threading
-
-            def _dispatch_reset_emails() -> None:
-                for to_list, subj, msg_body in pending_emails:
-                    send_direct_email(to_list, subj, msg_body)
-
-            ctx = contextvars.copy_context()
-            threading.Thread(target=ctx.run, args=(_dispatch_reset_emails,), daemon=True).start()
+        for to_list, subj, msg_body in pending_emails:
+            send_direct_email(to_list, subj, msg_body)
     return generic
 
 
