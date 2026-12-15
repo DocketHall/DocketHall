@@ -224,7 +224,7 @@ def subscribe(body: SubscribeIn, request: Request):
     # Never activate outbound SMS directly from unauthenticated public signups without verification.
     sms_enabled = False
     tokens_by_topic: list[tuple[str, str]] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         for t in chosen:
             tok = secrets.token_urlsafe(24)
             row = conn.execute(
