@@ -822,11 +822,12 @@ def update_contractor(
     body: ContractorPatch,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    from psycopg.errors import UniqueViolation
     if body.status is not None and body.status.strip().lower() not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s FOR UPDATE").format(sql.SQL(_CONTRACTOR_COLS)),
             (contractor_id,),
         ).fetchone()
         if not cur:
@@ -834,45 +835,48 @@ def update_contractor(
         lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date") if body.license_expires_at is not None else cur[8]
         ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date") if body.insurance_expires_at is not None else cur[11]
         bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date") if body.bond_expires_at is not None else cur[13]
-        row = conn.execute(
-            "UPDATE contractor_licenses SET "
-            "license_number = COALESCE(%s, license_number), "
-            "business_name = COALESCE(%s, business_name), "
-            "license_type = COALESCE(%s, license_type), "
-            "contact_name = COALESCE(%s, contact_name), "
-            "email = COALESCE(%s, email), "
-            "phone = COALESCE(%s, phone), "
-            "address = COALESCE(%s, address), "
-            "license_expires_at = %s, "
-            "insurance_carrier = COALESCE(%s, insurance_carrier), "
-            "insurance_policy_no = COALESCE(%s, insurance_policy_no), "
-            "insurance_expires_at = %s, "
-            "bond_amount = COALESCE(%s, bond_amount), "
-            "bond_expires_at = %s, "
-            "status = COALESCE(%s, status), "
-            "notes = COALESCE(%s, notes), "
-            "updated_at = now() "
-            "WHERE id = %s "
-            f"RETURNING {_CONTRACTOR_COLS}",
-            (
-                body.license_number.strip() if body.license_number is not None else None,
-                body.business_name.strip() if body.business_name is not None else None,
-                body.license_type.strip() if body.license_type is not None else None,
-                body.contact_name.strip() if body.contact_name is not None else None,
-                body.email.strip() if body.email is not None else None,
-                body.phone.strip() if body.phone is not None else None,
-                body.address.strip() if body.address is not None else None,
-                lic_exp,
-                body.insurance_carrier.strip() if body.insurance_carrier is not None else None,
-                body.insurance_policy_no.strip() if body.insurance_policy_no is not None else None,
-                ins_exp,
-                body.bond_amount.strip() if body.bond_amount is not None else None,
-                bond_exp,
-                body.status.strip().lower() if body.status is not None else None,
-                body.notes.strip() if body.notes is not None else None,
-                contractor_id,
-            ),
-        ).fetchone()
+        try:
+            row = conn.execute(
+                "UPDATE contractor_licenses SET "
+                "license_number = COALESCE(%s, license_number), "
+                "business_name = COALESCE(%s, business_name), "
+                "license_type = COALESCE(%s, license_type), "
+                "contact_name = COALESCE(%s, contact_name), "
+                "email = COALESCE(%s, email), "
+                "phone = COALESCE(%s, phone), "
+                "address = COALESCE(%s, address), "
+                "license_expires_at = %s, "
+                "insurance_carrier = COALESCE(%s, insurance_carrier), "
+                "insurance_policy_no = COALESCE(%s, insurance_policy_no), "
+                "insurance_expires_at = %s, "
+                "bond_amount = COALESCE(%s, bond_amount), "
+                "bond_expires_at = %s, "
+                "status = COALESCE(%s, status), "
+                "notes = COALESCE(%s, notes), "
+                "updated_at = now() "
+                "WHERE id = %s "
+                f"RETURNING {_CONTRACTOR_COLS}",
+                (
+                    body.license_number.strip() if body.license_number is not None else None,
+                    body.business_name.strip() if body.business_name is not None else None,
+                    body.license_type.strip() if body.license_type is not None else None,
+                    body.contact_name.strip() if body.contact_name is not None else None,
+                    body.email.strip() if body.email is not None else None,
+                    body.phone.strip() if body.phone is not None else None,
+                    body.address.strip() if body.address is not None else None,
+                    lic_exp,
+                    body.insurance_carrier.strip() if body.insurance_carrier is not None else None,
+                    body.insurance_policy_no.strip() if body.insurance_policy_no is not None else None,
+                    ins_exp,
+                    body.bond_amount.strip() if body.bond_amount is not None else None,
+                    bond_exp,
+                    body.status.strip().lower() if body.status is not None else None,
+                    body.notes.strip() if body.notes is not None else None,
+                    contractor_id,
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail="Contractor license number already exists")
     record_audit(user["username"], "permits.contractor_update", f"Updated contractor #{contractor_id}")
     return _row_to_contractor(row)
 
@@ -880,9 +884,9 @@ def update_contractor(
 @router.delete("/contractors/{contractor_id}")
 def delete_contractor(contractor_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting contractors")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         lic_row = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
+            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not lic_row:
@@ -890,7 +894,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
         doc_keys = [
             r[0]
             for r in conn.execute(
-                "SELECT object_key FROM contractor_documents WHERE contractor_id = %s AND object_key <> ''",
+                "SELECT object_key FROM contractor_documents WHERE contractor_id = %s AND object_key <> '' FOR UPDATE",
                 (contractor_id,),
             ).fetchall()
         ]
@@ -1066,6 +1070,8 @@ def toggle_contractor_document_superseded(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn, conn.transaction():
+        if not conn.execute("SELECT id FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Contractor license not found")
         row = conn.execute(
             "UPDATE contractor_documents SET is_superseded = NOT is_superseded "
             "WHERE id = %s AND contractor_id = %s RETURNING id, filename, is_superseded",
@@ -1092,6 +1098,8 @@ def delete_contractor_document(
 ):
     require_not_demo_mode("Deleting contractor documents")
     with pool.connection() as conn, conn.transaction():
+        if not conn.execute("SELECT id FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Contractor license not found")
         row = conn.execute(
             "DELETE FROM contractor_documents WHERE id = %s AND contractor_id = %s RETURNING object_key, filename",
             (doc_id, contractor_id),
@@ -1149,9 +1157,9 @@ def delete_contractor_coi(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting contractor certificates of insurance")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
+            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not cur:

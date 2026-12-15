@@ -348,7 +348,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if row[2] == "utility" and row[3]:
             from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, row[3])
-        record_audit(username, "bill.updated", "municipal_bills", row[0], f"Updated bill {row[1]} via AI assistant")
+        record_audit(username, "bill.updated", "municipal_bills", row[0], f"Updated bill {row[1]} via AI assistant", conn=conn)
         route = "/app/utilities-manage" if row[2] == "utility" else "/app/billing-manage"
         return (
             {"ok": True, "bill_id": row[0], "reference_number": row[1]},
@@ -419,12 +419,14 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": f"User '{uname}' not found"}, None
         if new_active is False:
             conn.execute("DELETE FROM sessions WHERE user_id = %s", (target_id,))
+            conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (target_id,))
         record_audit(
             username,
             "user.update",
             "users",
             row[0],
             f"Updated user '{row[1]}' (role={row[2]}, is_active={row[3]}) via AI assistant",
+            conn=conn,
         )
         return (
             {"ok": True, "user_id": row[0], "username": row[1], "role": row[2], "is_active": row[3]},

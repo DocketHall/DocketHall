@@ -675,13 +675,16 @@ async def import_archive(
                 raw_file_checksums = {}
             if not isinstance(raw_file_checksums, dict):
                 raise HTTPException(status_code=400, detail="Archive manifest file_checksums must be an object")
-            file_keys_to_restore: list[tuple[str, str]] = []
+            file_keys_to_restore: list[tuple[str, str, int]] = []
             for arc_path, expected_sha in raw_file_checksums.items():
                 if arc_path not in names:
                     raise HTTPException(status_code=400, detail=f"Archive missing file: {arc_path}")
+                info = zf.getinfo(arc_path)
                 remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
                 actual_sha, member_bytes = _sha256_zip_member(zf, arc_path, max_bytes=remaining_budget)
                 actual_decompressed += member_bytes
+                if member_bytes != info.file_size:
+                    raise HTTPException(status_code=400, detail=f"Size mismatch for {arc_path}")
                 if actual_sha != expected_sha:
                     raise HTTPException(status_code=400, detail=f"Checksum mismatch for {arc_path}")
                 if arc_path.startswith("files/"):
@@ -693,7 +696,7 @@ async def import_archive(
                     key = tenant_object_key(stripped)
                     if not key:
                         raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
-                    file_keys_to_restore.append((arc_path, key))
+                    file_keys_to_restore.append((arc_path, key, member_bytes))
 
             raw_table_checksums = manifest.get("table_checksums")
             if not isinstance(raw_table_checksums, dict) or not raw_table_checksums:
@@ -806,11 +809,11 @@ async def import_archive(
             storage_client = _storage()
             bucket = _bucket()
             restored_files = 0
-            for arc_path, key in file_keys_to_restore:
+            for arc_path, key, verified_len in file_keys_to_restore:
                 info = zf.getinfo(arc_path)
                 ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
                 with zf.open(info, "r") as mf:
-                    storage_client.put_object(bucket, key, mf, length=info.file_size, content_type=ctype)
+                    storage_client.put_object(bucket, key, mf, length=verified_len, content_type=ctype)
                 restored_files += 1
 
         record_audit(

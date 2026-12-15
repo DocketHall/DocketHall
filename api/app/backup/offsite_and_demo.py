@@ -408,7 +408,7 @@ def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", 
 def run_retention_policies(actor_username: str = "system", force: bool = False) -> dict:
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cfg, secret = _load_backup_policy(conn)
         if not force and not cfg.get("retention_enabled"):
             return {"ran": False, "reason": "disabled"}
@@ -424,6 +424,13 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
 
         c_yrs = int(cfg.get("retention_complaints_years") or 0)
         if c_yrs > 0 and _table_ok("complaints"):
+            conn.execute(
+                "SELECT id FROM complaints "
+                "WHERE status IN ('resolved', 'dismissed') "
+                "AND updated_at < now() - make_interval(years => %s) "
+                "FOR UPDATE",
+                (c_yrs,),
+            ).fetchall()
             if _table_ok("complaint_documents"):
                 keys_to_remove.extend(
                     r[0]
@@ -433,7 +440,8 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
                         "JOIN complaints c ON c.id = cd.complaint_id "
                         "WHERE c.status IN ('resolved', 'dismissed') "
                         "AND c.updated_at < now() - make_interval(years => %s) "
-                        "AND cd.object_key <> ''",
+                        "AND cd.object_key <> '' "
+                        "FOR UPDATE OF cd",
                         (c_yrs,),
                     ).fetchall()
                 )
