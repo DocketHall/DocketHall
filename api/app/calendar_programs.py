@@ -241,6 +241,10 @@ def list_public_programs(category: str = Query("", max_length=80)):
     return [_row_to_program(r) for r in rows]
 
 
+_MAX_UNLIMITED_PROGRAM_REGISTRATIONS = 5000
+_MAX_REGISTRATIONS_PER_CONTACT = 10
+
+
 @router.post("/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("calendar"))])
 def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):
     """Register a participant for a public program (automatically waitlists if full)."""
@@ -274,11 +278,23 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         if dup:
             raise HTTPException(status_code=409, detail="This participant is already registered for this program")
 
+        contact_phone = body.contact_phone.strip()
+        contact_cnt = conn.execute(
+            "SELECT COUNT(*) FROM program_registrations "
+            "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') "
+            "AND ((%s <> '' AND LOWER(contact_email) = LOWER(%s)) OR (%s = '' AND contact_phone = %s))",
+            (program_id, contact_email, contact_email, contact_email, contact_phone),
+        ).fetchone()[0]
+        if contact_cnt >= _MAX_REGISTRATIONS_PER_CONTACT:
+            raise HTTPException(status_code=429, detail="Maximum registrations reached for this contact on this program")
+
         enrolled_cnt = conn.execute(
             "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
             (program_id,),
         ).fetchone()[0]
         capacity = int(prog[5] or 0)
+        if capacity == 0 and enrolled_cnt >= _MAX_UNLIMITED_PROGRAM_REGISTRATIONS:
+            raise HTTPException(status_code=409, detail="Program registration cap reached")
         if capacity > 0 and enrolled_cnt >= capacity:
             waitlist_cnt = conn.execute(
                 "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'waitlisted'",
@@ -446,7 +462,7 @@ def create_program(body: ProgramIn, user: dict = Depends(require_permission("cal
             ),
         ).fetchone()
         full = conn.execute(_PROG_SELECT + "WHERE p.id = %s GROUP BY p.id", (row[0],)).fetchone()
-    record_audit(user["username"], "calendar.program_create", f"Created program {body.title.strip()}")
+    record_audit(user["username"], "calendar.program_create", "recreation_programs", str(row[0]), f"Created program {body.title.strip()}")
     return _row_to_program(full)
 
 
@@ -457,6 +473,11 @@ def update_program(
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     require_not_demo_mode("Updating recreation programs")
+    clean_title = None
+    if body.title is not None:
+        clean_title = body.title.strip()
+        if not clean_title:
+            raise HTTPException(status_code=400, detail="Program title cannot be empty")
     s_date = _parse_date_opt(body.start_date, "start_date") if body.start_date is not None else None
     e_date = _parse_date_opt(body.end_date, "end_date") if body.end_date is not None else None
     d_date = _parse_date_opt(body.registration_deadline, "registration_deadline") if body.registration_deadline is not None else None
@@ -481,7 +502,7 @@ def update_program(
             "updated_at = now() "
             "WHERE id = %s RETURNING id",
             (
-                body.title.strip() if body.title is not None else None,
+                clean_title,
                 body.category.strip() if body.category is not None else None,
                 body.description.strip() if body.description is not None else None,
                 body.instructor.strip() if body.instructor is not None else None,
@@ -503,7 +524,7 @@ def update_program(
         if not row:
             raise HTTPException(status_code=404, detail="Program not found")
         full = conn.execute(_PROG_SELECT + "WHERE p.id = %s GROUP BY p.id", (program_id,)).fetchone()
-    record_audit(user["username"], "calendar.program_update", f"Updated program #{program_id}")
+    record_audit(user["username"], "calendar.program_update", "recreation_programs", str(program_id), f"Updated program #{program_id}")
     return _row_to_program(full)
 
 
@@ -528,7 +549,7 @@ def delete_program(program_id: int, user: dict = Depends(require_permission("cal
                 detail="Cannot delete a program with paid registrations; cancel or close it instead",
             )
         conn.execute("DELETE FROM recreation_programs WHERE id = %s", (program_id,))
-    record_audit(user["username"], "calendar.program_delete", f"Deleted program {prog[1]}")
+    record_audit(user["username"], "calendar.program_delete", "recreation_programs", str(program_id), f"Deleted program {prog[1]}")
     return {"deleted": True, "id": program_id}
 
 
@@ -560,7 +581,7 @@ def list_program_registrations(
 @router.get("/programs/{program_id}/registrations/export")
 def export_program_roster_csv(
     program_id: int,
-    _: dict = Depends(require_permission("calendar.manage")),
+    user: dict = Depends(require_permission("calendar.manage")),
 ):
     with pool.connection() as conn:
         prog = conn.execute("SELECT title FROM recreation_programs WHERE id = %s", (program_id,)).fetchone()
@@ -582,11 +603,22 @@ def export_program_roster_csv(
     for r in rows:
         w.writerow([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11].isoformat() if r[11] else ""])
     buf.seek(0)
+    record_audit(
+        user["username"],
+        "calendar.program_roster_export",
+        "recreation_programs",
+        str(program_id),
+        f"Exported roster CSV ({len(rows)} row(s)) for '{prog[0]}'",
+    )
     safe_slug = re.sub(r"[^A-Za-z0-9_-]+", "_", prog[0]).strip("_") or f"program_{program_id}"
     return StreamingResponse(
         iter([buf.getvalue()]),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{safe_slug}_roster.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_slug}_roster.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -657,7 +689,7 @@ def update_program_registration(
                     )
                     promoted_reg_num = nxt[1]
 
-    record_audit(user["username"], "calendar.registration_update", f"Updated registration #{reg_id}")
+    record_audit(user["username"], "calendar.registration_update", "program_registrations", str(reg_id), f"Updated registration #{reg_id}")
     out = _row_to_registration(row)
     if promoted_reg_num:
         out["promoted_registration_number"] = promoted_reg_num
@@ -710,7 +742,7 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
                         (nxt[0],),
                     )
                     promoted_reg_num = nxt[1]
-    record_audit(user["username"], "calendar.registration_delete", f"Deleted registration {cur[1]}")
+    record_audit(user["username"], "calendar.registration_delete", "program_registrations", str(reg_id), f"Deleted registration {cur[1]}")
     out = {"deleted": True, "id": reg_id}
     if promoted_reg_num:
         out["promoted_registration_number"] = promoted_reg_num
