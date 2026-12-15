@@ -287,8 +287,13 @@ def check_file(path: Path) -> list[str]:
                 )
 
             # 7. Dangerous primitives
-            if cname in ("eval", "exec", "pickle.loads", "pickle.load"):
+            if cname in ("eval", "exec", "pickle.loads", "pickle.load", "os.system", "os.popen", "marshal.loads"):
                 findings.append(f"{rel}:{node.lineno}: dangerous call {cname}() is forbidden")
+            if cname == "yaml.load" and not any(
+                kw.arg == "Loader" and isinstance(kw.value, ast.Attribute) and kw.value.attr == "SafeLoader"
+                for kw in node.keywords
+            ):
+                findings.append(f"{rel}:{node.lineno}: unsafe yaml.load() without SafeLoader is forbidden")
             if cname.startswith("subprocess.") and any(
                 kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
                 for kw in node.keywords

@@ -122,6 +122,9 @@ def list_public_speakers(agenda_id: int):
     return [_row_to_speaker(r, include_contact=False) for r in rows]
 
 
+MAX_PUBLIC_SPEAKERS_PER_AGENDA = 200
+
+
 @router.post("/public/{agenda_id}/speakers", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))])
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
@@ -131,6 +134,13 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
     with pool.connection() as conn, conn.transaction():
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Agenda not found")
+        conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
+        speaker_cnt = conn.execute(
+            "SELECT COUNT(*) FROM agenda_speakers WHERE agenda_id = %s",
+            (agenda_id,),
+        ).fetchone()[0]
+        if int(speaker_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_AGENDA:
+            raise HTTPException(status_code=429, detail="Public speaker sign-up limit reached for this agenda")
         if body.agenda_item_id is not None:
             it = conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",

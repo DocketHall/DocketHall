@@ -123,8 +123,9 @@ else
   echo "    secret $S3_CONFIG_SECRET exists"
 fi
 
-if [ "${MANAGED_HOSTING:-false}" = "true" ] && [ -z "${SESSION_SECRET:-}" ]; then
-  export SESSION_SECRET="$(rand)"
+if [ "$(uname -s)" = "Linux" ] && [ ! -x /usr/local/sbin/dockethall-firewall.sh ]; then
+  echo "WARNING: /usr/local/sbin/dockethall-firewall.sh not found; port ${CIVICDESK_PORT:-8080} is bound on 0.0.0.0 via Swarm host mode." >&2
+  echo "         Run scripts/install-vps.sh or configure a host firewall (UFW/DOCKER-USER) before exposing to untrusted networks." >&2
 fi
 
 # 3. Images

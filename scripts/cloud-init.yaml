@@ -13,4 +13,13 @@ runcmd:
     # Optional: export TENANT_BASE_DOMAIN="civicdesk.org"
     # Optional: export RESTIC_REPOSITORY="s3:s3.us-west-004.backblazeb2.com/my-bucket/civicdesk"
     # Optional: export RESTIC_PASSWORD="change-me-strong-password"
-    curl -fsSL https://raw.githubusercontent.com/DocketHall/DocketHall/main/scripts/install-vps.sh | bash
+    # Pin INSTALL_REF to a verified release tag or commit SHA and verify checksum before execution.
+    INSTALL_REF="${INSTALL_REF:-v1.0.0}"
+    INSTALL_URL="https://raw.githubusercontent.com/DocketHall/DocketHall/${INSTALL_REF}/scripts/install-vps.sh"
+    TMP_INSTALL="$(mktemp)"
+    curl -fsSL "$INSTALL_URL" -o "$TMP_INSTALL"
+    if [ -n "${INSTALL_SHA256:-}" ]; then
+      echo "${INSTALL_SHA256}  ${TMP_INSTALL}" | sha256sum -c -
+    fi
+    bash "$TMP_INSTALL"
+    rm -f "$TMP_INSTALL"
