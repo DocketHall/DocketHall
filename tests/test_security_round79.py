@@ -58,5 +58,5 @@ class SecurityRound79Tests(unittest.TestCase):
                 self.assertGreaterEqual(len(node.args), 5, f"Legacy 3-arg record_audit at line {node.lineno}")
 
         rep_src = (ROOT / "api" / "app" / "permits" / "reports.py").read_text(encoding="utf-8")
-        self.assertEqual(rep_src.count('"X-Content-Type-Options": "nosniff"'), 4)
-        self.assertEqual(rep_src.count('"Cache-Control": "private, no-store"'), 4)
+        self.assertEqual(rep_src.count('"X-Content-Type-Options": "nosniff"'), 6)
+        self.assertEqual(rep_src.count('"Cache-Control": "private, no-store"'), 6)
