@@ -19,11 +19,21 @@ if [ -d .git ]; then
     LOCAL_SHA="$(git rev-parse HEAD)"
     REMOTE_SHA="$(git rev-parse origin/main)"
     if [[ "$LOCAL_SHA" != "$REMOTE_SHA" ]]; then
-      echo "==> New commit detected ($LOCAL_SHA -> $REMOTE_SHA); pulling..."
-      if git pull --ff-only origin main; then
+      echo "==> New commit detected ($LOCAL_SHA -> $REMOTE_SHA); verifying..."
+      if [ -d /etc/civicdesk/gnupg ]; then
+        export GNUPGHOME=/etc/civicdesk/gnupg
+      fi
+      if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+        if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
+          echo "ERROR: CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}." >&2
+          exit 1
+        fi
+        git verify-commit origin/main
+      fi
+      if git merge --ff-only origin/main; then
         CODE_UPDATED=1
       else
-        echo "WARNING: git pull --ff-only failed; continuing with existing code" >&2
+        echo "WARNING: git merge --ff-only failed; continuing with existing code" >&2
       fi
     fi
   else

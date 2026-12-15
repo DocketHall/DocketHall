@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+import re
 import urllib.error
 import urllib.request
 
@@ -31,6 +32,7 @@ router = APIRouter(prefix="/api/system", tags=["system"])
 
 UPGRADE_DIR = os.environ.get("CIVICDESK_UPGRADE_DIR", "/upgrade")
 GITHUB_REPO = os.environ.get("CIVICDESK_GITHUB_REPO", "DocketHall/DocketHall").strip()
+_GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 
 
 def _current_commit() -> str:
@@ -45,29 +47,21 @@ def _read_upgrade_state() -> tuple[bool, dict, str]:
         and os.path.exists(os.path.join(UPGRADE_DIR, ".host-watcher-enabled"))
     )
     status_path = os.path.join(UPGRADE_DIR, "status.json")
-    log_path = os.path.join(UPGRADE_DIR, "upgrade.log")
     status_data: dict = {"state": "idle"}
-    if os.path.exists(status_path):
-        try:
-            with open(status_path, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-                if isinstance(loaded, dict):
-                    status_data = loaded
-        except Exception:
-            pass
-    log_tail = ""
-    if os.path.exists(log_path):
-        try:
-            with open(log_path, "r", encoding="utf-8", errors="replace") as f:
-                lines = f.readlines()[-80:]
-                log_tail = "".join(lines)
-        except Exception:
-            pass
-    return supported, status_data, log_tail
+    s_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(status_path, s_flags)
+        with os.fdopen(fd, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+            if isinstance(loaded, dict):
+                status_data = loaded
+    except Exception:
+        pass
+    return supported, status_data, ""
 
 
 def _fetch_github_commits(repo: str) -> tuple[list[dict], str]:
-    if not repo or "/" not in repo:
+    if not repo or not _GITHUB_REPO_RE.fullmatch(repo) or ".." in repo:
         return [], "Invalid GitHub repository configured"
     url = f"https://api.github.com/repos/{repo}/commits?per_page=5"
     req = urllib.request.Request(
