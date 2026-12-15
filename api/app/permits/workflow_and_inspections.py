@@ -289,7 +289,8 @@ def add_workflow_step(
         if body.status == "in_progress" and body.assigned_to.strip():
             _sync_assigned_to_from_workflow(conn, permit_id)
             u_row = conn.execute(
-                "SELECT email, title, role FROM users WHERE username = %s AND is_active = TRUE",
+                "SELECT email, title, role FROM users "
+                "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                 (body.assigned_to.strip(),),
             ).fetchone()
             if u_row:
@@ -376,7 +377,8 @@ def update_workflow_step(
                 )
                 if next_row[1]:
                     u_row = conn.execute(
-                        "SELECT email, title, role FROM users WHERE username = %s AND is_active = TRUE",
+                        "SELECT email, title, role FROM users "
+                        "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                         (next_row[1],),
                     ).fetchone()
                     if u_row:
@@ -392,7 +394,8 @@ def update_workflow_step(
             ).fetchone()
             if step_info and step_info[0]:
                 u_row = conn.execute(
-                    "SELECT email, title, role FROM users WHERE username = %s AND is_active = TRUE",
+                    "SELECT email, title, role FROM users "
+                    "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                     (step_info[0],),
                 ).fetchone()
                 if u_row:
