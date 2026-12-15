@@ -173,6 +173,12 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             path.endswith("/packet.pdf") or path.endswith("/minutes.pdf")
         ):
             return "/api/agendas/public/pdf", 20, 60
+        if path.startswith("/api/agendas/public/") and path.endswith("/live-board"):
+            return "/api/agendas/public/live-board", 60, 60
+        if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
+            return "/api/agendas/public/speakers", 60, 60
+        if path.startswith("/api/agendas/public/") and path.count("/") == 4:
+            return "/api/agendas/public/detail", 60, 60
         if path.startswith("/api/codification/sections/") and path.endswith("/pdf"):
             return "/api/codification/sections/pdf", 20, 60
     if m == "POST":

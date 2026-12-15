@@ -17,7 +17,7 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
@@ -108,7 +108,7 @@ def _tally_roll_call(roll_call: list) -> dict:
 
 
 @router.get("/public/{agenda_id}/speakers", dependencies=[Depends(require_public_card_enabled("agendas"))])
-def list_public_speakers(agenda_id: int):
+def list_public_speakers(agenda_id: int, response: Response):
     """Publicly list the speaker sign-up queue for a published agenda."""
     with pool.connection() as conn:
         if not _is_council_finalized(conn, agenda_id):
@@ -119,6 +119,8 @@ def list_public_speakers(agenda_id: int):
             "ORDER BY CASE s.status WHEN 'speaking' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, s.queue_order ASC, s.id ASC",
             (agenda_id,),
         ).fetchall()
+    response.headers["Cache-Control"] = "public, max-age=3, stale-while-revalidate=5"
+    response.headers["Vary"] = "Host"
     return [_row_to_speaker(r, include_contact=False) for r in rows]
 
 
@@ -180,7 +182,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
 
 
 @router.get("/public/{agenda_id}/live-board", dependencies=[Depends(require_public_card_enabled("agendas"))])
-def get_public_live_board(agenda_id: int):
+def get_public_live_board(agenda_id: int, response: Response):
     """Return live meeting item, roll-call vote tally, and speaker queue for the public Live Voting Board."""
     with pool.connection() as conn:
         if not _is_council_finalized(conn, agenda_id):
@@ -255,6 +257,8 @@ def get_public_live_board(agenda_id: int):
     active_speaker = next((s for s in speakers if s["status"] == "speaking"), None)
     waiting_speakers = [s for s in speakers if s["status"] == "waiting"]
 
+    response.headers["Cache-Control"] = "public, max-age=3, stale-while-revalidate=5"
+    response.headers["Vary"] = "Host"
     return {
         "agenda_id": ag[0],
         "agenda_title": ag[1],
@@ -318,7 +322,7 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
             ),
         ).fetchone()
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
-    record_audit(user["username"], "agenda.speaker_add", f"Added speaker {name} to agenda #{agenda_id}")
+    record_audit(user["username"], "agenda.speaker_add", "agendas", str(agenda_id), f"Added speaker {name} to agenda #{agenda_id}")
     return _row_to_speaker(full, include_contact=True)
 
 
@@ -349,7 +353,7 @@ def update_staff_speaker(
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (speaker_id,)).fetchone()
-    record_audit(user["username"], "agenda.speaker_update", f"Updated speaker #{speaker_id} ({body.status or 'edit'})")
+    record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({body.status or 'edit'})")
     return _row_to_speaker(full, include_contact=True)
 
 
@@ -363,7 +367,7 @@ def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(g
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
-    record_audit(user["username"], "agenda.speaker_delete", f"Removed speaker #{speaker_id}")
+    record_audit(user["username"], "agenda.speaker_delete", "agendas", str(agenda_id), f"Removed speaker #{speaker_id}")
     return {"deleted": True, "id": speaker_id}
 
 
@@ -389,5 +393,5 @@ def update_live_board(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
-    record_audit(user["username"], "agenda.live_board", f"Updated live board for agenda #{agenda_id}")
+    record_audit(user["username"], "agenda.live_board", "agendas", str(agenda_id), f"Updated live board for agenda #{agenda_id}")
     return {"agenda_id": row[0], "live_item_id": row[1], "live_board_active": bool(row[2])}
