@@ -323,7 +323,6 @@ def unsubscribe(token: str = Query(..., min_length=8, max_length=128)):
             "WHERE token = %s RETURNING email, topic",
             (token.strip(),),
         ).fetchone()
-    csp_headers = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"}
     if not row:
         return HTMLResponse(
             "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
