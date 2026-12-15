@@ -99,7 +99,7 @@ class SecurityRound90Tests(unittest.TestCase):
         ):
             res = asyncio.run(archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {}))
 
-        self.assertTrue(res["ok"])
+        self.assertEqual(res["status"], "restored")
         inserts = [(q, p) for q, p in conn.executed if "INSERT INTO" in q]
         int_insert = [p for q, p in inserts if '"core_integrations"' in q][0]
         wh_insert = [p for q, p in inserts if '"outbound_webhooks"' in q][0]
