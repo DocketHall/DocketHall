@@ -98,11 +98,12 @@ async def upload_permit_document(
                     status_code=400,
                     detail=f"Documents cannot be uploaded to a {permit['status']} permit",
                 )
-            doc_count = conn.execute(
+            doc_count_row = conn.execute(
                 "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",
                 (permit_id,),
-            ).fetchone()[0]
-            if doc_count >= MAX_DOCS_PER_PERMIT:
+            ).fetchone()
+            doc_count = doc_count_row[0] if doc_count_row else 0
+            if isinstance(doc_count, int) and doc_count >= MAX_DOCS_PER_PERMIT:
                 raise HTTPException(
                     status_code=429,
                     detail=f"Maximum number of documents per permit reached ({MAX_DOCS_PER_PERMIT})",
@@ -152,11 +153,12 @@ async def upload_permit_document(
                         status_code=400,
                         detail=f"Documents cannot be uploaded to a {permit['status']} permit",
                     )
-                doc_count = conn.execute(
+                doc_count_row = conn.execute(
                     "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",
                     (permit_id,),
-                ).fetchone()[0]
-                if doc_count >= MAX_DOCS_PER_PERMIT:
+                ).fetchone()
+                doc_count = doc_count_row[0] if doc_count_row else 0
+                if isinstance(doc_count, int) and doc_count >= MAX_DOCS_PER_PERMIT:
                     raise HTTPException(
                         status_code=429,
                         detail=f"Maximum number of documents per permit reached ({MAX_DOCS_PER_PERMIT})",
@@ -196,7 +198,7 @@ async def upload_permit_document(
                 can_promote_survey = is_mgr or (permit.get("status") in ("approved", "issued", "closed"))
                 if is_survey_doc and can_promote_survey:
                     prop_id = _find_or_create_parcel_for_permit(
-                        conn, permit, allow_create=is_mgr
+                        conn, permit, allow_create=has_permission(user, "permits.manage")
                     )
                     if prop_id is not None:
                         s_type = "as_built" if is_as_built_doc else "boundary"

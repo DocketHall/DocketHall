@@ -308,20 +308,22 @@ def create_permit(
         is_mgr = has_permission(user, "permits.manage")
         if not is_mgr:
             if is_draft:
-                draft_count = conn.execute(
+                draft_row = conn.execute(
                     "SELECT COUNT(*) FROM permits WHERE applicant_user_id = %s AND status = 'draft'",
                     (user["id"],),
-                ).fetchone()[0]
-                if draft_count >= _MAX_DRAFTS_PER_USER:
+                ).fetchone()
+                draft_count = draft_row[0] if draft_row else 0
+                if isinstance(draft_count, int) and draft_count >= _MAX_DRAFTS_PER_USER:
                     raise HTTPException(
                         status_code=429,
                         detail=f"Maximum number of draft permits reached ({_MAX_DRAFTS_PER_USER})",
                     )
-            active_count = conn.execute(
+            active_row = conn.execute(
                 "SELECT COUNT(*) FROM permits WHERE applicant_user_id = %s AND status NOT IN ('closed', 'withdrawn', 'expired', 'denied')",
                 (user["id"],),
-            ).fetchone()[0]
-            if active_count >= _MAX_ACTIVE_PERMITS_PER_USER:
+            ).fetchone()
+            active_count = active_row[0] if active_row else 0
+            if isinstance(active_count, int) and active_count >= _MAX_ACTIVE_PERMITS_PER_USER:
                 raise HTTPException(
                     status_code=429,
                     detail=f"Maximum number of active permits reached ({_MAX_ACTIVE_PERMITS_PER_USER})",
