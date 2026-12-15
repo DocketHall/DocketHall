@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
 from . import agendas
+from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 
 router = APIRouter(prefix="/api/branding", tags=["branding"])
@@ -83,7 +84,9 @@ def delete_branding_logo(
     user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
 ):
     require_not_demo_mode("Deleting branding logo")
-    return agendas.delete_preferences_logo(user)
+    res = agendas.delete_preferences_logo(user)
+    record_audit(user["username"], "branding.logo_deleted", "agenda_preferences", 1, "Deleted site branding logo")
+    return res
 
 
 @router.get("/hero")
@@ -104,4 +107,6 @@ def delete_branding_hero(
     user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
 ):
     require_not_demo_mode("Deleting branding hero image")
-    return agendas.delete_preferences_hero(user)
+    res = agendas.delete_preferences_hero(user)
+    record_audit(user["username"], "branding.hero_deleted", "agenda_preferences", 1, "Deleted site branding hero image")
+    return res

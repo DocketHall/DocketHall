@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 
@@ -265,16 +266,25 @@ def delete_reinspection(
 ):
     require_not_demo_mode("Deleting reinspections")
     with pool.connection() as conn:
-        conn.execute(
-            "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s",
+        del_row = conn.execute(
+            "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING id",
             (reinsp_id, complaint_id),
-        )
+        ).fetchone()
         row = conn.execute(
             sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
             (complaint_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Complaint not found")
+        if del_row:
+            record_audit(
+                user["username"],
+                "complaints.reinspection_deleted",
+                "complaint_reinspections",
+                reinsp_id,
+                f"Deleted reinspection #{reinsp_id} from complaint #{complaint_id}",
+                conn=conn,
+            )
         can_view_private = bool(user and has_permission(user, "complaints.view_private"))
         docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
         act = _fetch_activity(conn, complaint_id, include_internal=True)

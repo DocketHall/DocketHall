@@ -1046,6 +1046,14 @@ def delete_permit_link(
             "VALUES (%s, 'Unlinked Permit', %s, %s)",
             (permit_id, user["username"], f"Removed {link[3]} link #{link_id}"),
         )
+        record_audit(
+            user["username"],
+            "permits.link_deleted",
+            "permit_links",
+            link_id,
+            f"Removed {link[3]} link #{link_id} from permit #{permit_id}",
+            conn=conn,
+        )
         return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
