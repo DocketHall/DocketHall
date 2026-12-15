@@ -127,15 +127,20 @@ export function getThemeContrastWarnings(theme = {}) {
   return warnings;
 }
 
+export function sanitizeHexColor(raw, fallback) {
+  const s = String(raw || '').trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : fallback;
+}
+
 export function applyTheme(theme = {}) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement.style;
-  const primary = theme.theme_primary || DEFAULT_THEME.theme_primary;
-  const secondary = theme.theme_secondary || DEFAULT_THEME.theme_secondary;
-  const tint = theme.theme_tint || DEFAULT_THEME.theme_tint;
-  const bg = theme.theme_bg || DEFAULT_THEME.theme_bg;
-  const surface = theme.theme_surface || DEFAULT_THEME.theme_surface;
-  const headerBg = theme.theme_header_bg || DEFAULT_THEME.theme_header_bg;
+  const primary = sanitizeHexColor(theme.theme_primary, DEFAULT_THEME.theme_primary);
+  const secondary = sanitizeHexColor(theme.theme_secondary, DEFAULT_THEME.theme_secondary);
+  const tint = sanitizeHexColor(theme.theme_tint, DEFAULT_THEME.theme_tint);
+  const bg = sanitizeHexColor(theme.theme_bg, DEFAULT_THEME.theme_bg);
+  const surface = sanitizeHexColor(theme.theme_surface, DEFAULT_THEME.theme_surface);
+  const headerBg = sanitizeHexColor(theme.theme_header_bg, DEFAULT_THEME.theme_header_bg);
   const darkHeader = isDarkHex(headerBg);
 
   root.setProperty('--cd-primary', primary);

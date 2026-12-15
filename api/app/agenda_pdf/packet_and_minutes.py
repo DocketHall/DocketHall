@@ -16,6 +16,7 @@
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
 import csv
 import io
+import itertools
 import logging
 import os
 import re
@@ -384,10 +385,10 @@ def _render_full_html_packet(
                     )
                 elif dtype == "CSV":
                     txt = raw.decode("utf-8", errors="replace")
-                    rows = list(csv.reader(io.StringIO(txt)))
+                    rows = list(itertools.islice(csv.reader(io.StringIO(txt)), 200))
                     if rows:
                         parts.append('<table style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">')
-                        for r_idx, row in enumerate(rows[:200]):
+                        for r_idx, row in enumerate(rows):
                             tag = "th" if r_idx == 0 else "td"
                             cells = "".join(f'<{tag} style="border: 1px solid #cbd5e1; padding: 3pt 4pt; text-align: left;">{_esc(str(c)[:_MAX_CSV_CELL_CHARS])}</{tag}>' for c in row[:10])
                             parts.append(f"<tr>{cells}</tr>")

@@ -495,7 +495,10 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
     return Response(
         content=ics.encode("utf-8"),
         media_type="text/calendar",
-        headers={"Content-Disposition": f'attachment; filename="{kind}-{item_id}.ics"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{kind}-{item_id}.ics"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

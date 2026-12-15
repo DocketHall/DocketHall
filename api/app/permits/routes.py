@@ -1005,6 +1005,9 @@ def update_portal_settings(
         return _load_settings(conn)
 
 
+_MAX_LINKS_PER_PERMIT = int(os.environ.get("MAX_LINKS_PER_PERMIT", "25"))
+
+
 @router.post("/{permit_id}/links")
 def add_permit_link(
     permit_id: int,
@@ -1014,9 +1017,31 @@ def add_permit_link(
     if body.related_permit_id == permit_id:
         raise HTTPException(status_code=400, detail="Cannot link a permit to itself")
     is_mgr = has_permission(user, "permits.manage")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         cur = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         _check_permit_access(cur, user)
+        if not is_mgr:
+            if cur["status"] in ("denied", "withdrawn", "expired", "closed"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Cannot link permits on a {cur['status']} permit",
+                )
+            if body.relationship in ("enables", "enabled_by") and cur["status"] != "draft":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Prerequisite permit links can only be added by staff after submission",
+                )
+            link_row = conn.execute(
+                "SELECT COUNT(*) FROM permit_links WHERE source_permit_id = %s OR target_permit_id = %s",
+                (permit_id, permit_id),
+            ).fetchone()
+            link_count = link_row[0] if link_row else 0
+            if isinstance(link_count, int) and link_count >= _MAX_LINKS_PER_PERMIT:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum number of linked permits reached ({_MAX_LINKS_PER_PERMIT})",
+                )
         other = conn.execute(
             "SELECT id, applicant_user_id, permit_number FROM permits WHERE id = %s",
             (body.related_permit_id,),

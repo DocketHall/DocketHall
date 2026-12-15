@@ -213,7 +213,10 @@ async def upload_complaint_document(
         ctype = validate_document_upload(safe_name, raw)
         ext = os.path.splitext(safe_name)[1].lower()
         if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-            raw = strip_image_metadata(raw, ext)
+            try:
+                raw = strip_image_metadata(raw, ext, strict=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         sha = hashlib.sha256(raw).hexdigest()
         object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 
@@ -381,8 +384,7 @@ def post_complaint_message(
     internal = bool(body.is_internal and is_mgr)
     can_view_private = has_permission(user, "complaints.view_private")
 
-    with pool.connection() as conn:
-        with conn.transaction():
+    with pool.connection() as conn, conn.transaction():
             row = conn.execute(
                 sql.SQL("SELECT {} FROM complaints WHERE id = %s FOR UPDATE").format(sql.SQL(_SELECT_COLS)),
                 (complaint_id,),
@@ -477,8 +479,7 @@ def post_complaint_message(
 @router.delete("/{complaint_id}")
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
-    with pool.connection() as conn:
-        with conn.transaction():
+    with pool.connection() as conn, conn.transaction():
             locked = conn.execute(
                 "SELECT id, complaint_number FROM complaints WHERE id = %s FOR UPDATE",
                 (complaint_id,),
