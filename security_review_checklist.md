@@ -5,7 +5,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 ## A. Sync-vs-Async & DB Pool-Exhaustion Hazards
 - [x] **Default to synchronous `def` route handlers** for endpoints that do not need `await file.read(...)` or `StreamingResponse`; when `async def` is required, immediately delegate blocking work via `run_in_threadpool`.
 - [x] **Extend `scripts/security_guard.py` (Rule 12)** to flag `pool.connection()`, `_storage()`, `staged_object(`, or `send_direct_email(` directly inside `async def` handlers (outside a nested `def` passed to `run_in_threadpool`).
-- [ ] **Extend `scripts/security_guard.py` (Rule 12)** to flag `staged_object(`, `copy_object(`, or `send_direct_email(` nested inside a `with pool.connection()` block.
+- [x] **Extend `scripts/security_guard.py` (Rule 12)** to flag `staged_object(`, `copy_object(`, or `send_direct_email(` nested inside a `with pool.connection()` block.
 - [x] **Add DB pool checkout & statement timeouts** in [`api/app/db.py`](file:///Users/hankinsr/civic/civicdesk/api/app/db.py): configure `timeout=10.0` on `ConnectionPool` and set a Postgres `statement_timeout` (e.g., `options="-c statement_timeout=30000"`).
 
 ## B. Distributed Rate Limiting & Account Lockout
