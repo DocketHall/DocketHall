@@ -15,6 +15,8 @@
 
 """Public speaker sign-up queue and Live Electronic Voting Board endpoints."""
 
+import threading
+import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -26,6 +28,7 @@ from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..integrations import send_notification_email
 from ..registry import require_public_card_enabled
+from ..tenancy import get_current_tenant_slug
 from .helpers import _is_council_finalized, get_staff_user
 
 router = APIRouter()
@@ -125,6 +128,20 @@ def list_public_speakers(agenda_id: int, response: Response):
 
 
 MAX_PUBLIC_SPEAKERS_PER_AGENDA = 200
+_SPEAKER_NOTIFY_COOLDOWN_SECONDS = 300.0
+_SPEAKER_NOTIFY_LAST: dict[tuple[str, int], float] = {}
+_SPEAKER_NOTIFY_LOCK = threading.Lock()
+
+
+def _should_send_speaker_notification(agenda_id: int) -> bool:
+    now = time.monotonic()
+    key = (get_current_tenant_slug() or "default", agenda_id)
+    with _SPEAKER_NOTIFY_LOCK:
+        last = _SPEAKER_NOTIFY_LAST.get(key, 0.0)
+        if now - last < _SPEAKER_NOTIFY_COOLDOWN_SECONDS:
+            return False
+        _SPEAKER_NOTIFY_LAST[key] = now
+        return True
 
 
 @router.post("/public/{agenda_id}/speakers", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))])
@@ -171,13 +188,14 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             ),
         ).fetchone()
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
-    send_notification_email(
-        "agendas_speaker_signup",
-        f"[DocketHall] New Speaker Sign-up: {name}",
-        f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {body.stance}\nTopic: {body.topic_note.strip() or 'General'}",
-        link_path=f"/app#agendas/{agenda_id}/live",
-        request=request,
-    )
+    if _should_send_speaker_notification(agenda_id):
+        send_notification_email(
+            "agendas_speaker_signup",
+            f"[DocketHall] New Speaker Sign-up: {name}",
+            f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {body.stance}\nTopic: {body.topic_note.strip() or 'General'}",
+            link_path=f"/app#agendas/{agenda_id}/live",
+            request=request,
+        )
     return _row_to_speaker(full, include_contact=False)
 
 

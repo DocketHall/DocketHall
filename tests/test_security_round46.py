@@ -111,7 +111,7 @@ class TestRound46EmailUniqueness(unittest.TestCase):
         with patch.object(auth.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))):
             with self.assertRaises(HTTPException) as ctx:
                 auth.register(
-                    auth.RegisterIn(username="alice", password="password123", email="dup@example.com"),
+                    auth.RegisterIn(username="alice", password="StrongPass!2026", email="dup@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)
@@ -120,7 +120,7 @@ class TestRound46EmailUniqueness(unittest.TestCase):
         with patch.object(auth.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(uname_exc))):
             with self.assertRaises(HTTPException) as ctx:
                 auth.register(
-                    auth.RegisterIn(username="alice", password="password123", email="ok@example.com"),
+                    auth.RegisterIn(username="alice", password="StrongPass!2026", email="ok@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)

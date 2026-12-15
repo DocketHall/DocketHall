@@ -24,6 +24,7 @@ import urllib.request
 
 from fastapi import HTTPException
 
+from ..crypto import decrypt_secret
 from ..db import pool
 from ..integrations import _mask_key
 
@@ -173,8 +174,8 @@ def _load_stripe_row(conn) -> dict:
             "updated_at": None,
         }
     cfg = dict(row[3]) if isinstance(row[3], dict) else {}
-    sk = (row[1] or "").strip()
-    wh = (cfg.get("webhook_secret") or "").strip()
+    sk = decrypt_secret((row[1] or "").strip())
+    wh = decrypt_secret((cfg.get("webhook_secret") or "").strip())
     return {
         "provider": "stripe",
         "enabled": bool(row[0]),
@@ -199,11 +200,11 @@ def _get_active_stripe_secrets() -> tuple[str, str, str] | None:
         ).fetchone()
     if not row or not row[0]:
         return None
-    sk = (row[1] or "").strip()
+    sk = decrypt_secret((row[1] or "").strip())
     if not sk:
         return None
     cfg = dict(row[2]) if isinstance(row[2], dict) else {}
-    return sk, (cfg.get("webhook_secret") or "").strip(), (cfg.get("currency") or "usd").lower()
+    return sk, decrypt_secret((cfg.get("webhook_secret") or "").strip()), (cfg.get("currency") or "usd").lower()
 
 
 def _stripe_request(method: str, path: str, secret_key: str, form_data: dict | None = None) -> dict:

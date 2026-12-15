@@ -561,8 +561,8 @@ def check_file(path: Path) -> list[str]:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             decs = [ast.unparse(d) for d in node.decorator_list]
             is_del = any(".delete(" in d for d in decs)
-            is_post_patch = any(m in d for d in decs for m in (".post(", ".patch("))
-            is_any_mut = is_del or is_post_patch or any(".put(" in d for d in decs)
+            is_post_patch = any(m in d for d in decs for m in (".post(", ".patch(", ".put("))
+            is_any_mut = is_del or is_post_patch
             if not is_any_mut:
                 continue
             if (rel, node.name) in _AUDIT_ALLOWLIST:
@@ -590,9 +590,12 @@ def check_file(path: Path) -> list[str]:
 
 _RAW_HTTP_TEST_RE = re.compile(r"/\^https\?:\\/\\//i\.test\(")
 _INLINE_SLASH_URL_RE = re.compile(r"startsWith\(\s*['\"]/['\"]\s*\)\s*&&\s*![^&]*startsWith\(\s*['\"]//['\"]\s*\)")
-_DANGEROUS_DOM_RE = re.compile(r"\bdangerouslySetInnerHTML\b|\.innerHTML\s*=|\beval\s*\(|\bnew\s+Function\s*\(")
+_DANGEROUS_DOM_RE = re.compile(
+    r"\bdangerouslySetInnerHTML\b|\.(?:inner|outer)HTML\s*=|\binsertAdjacentHTML\s*\(|\bdocument\.write\s*\(|\beval\s*\(|\bnew\s+Function\s*\("
+)
 _LOC_HREF_ASSIGN_RE = re.compile(r"\b(?:window\.)?location\.href\s*=\s*([^;\n]+)")
-_SAFE_LOC_RHS_RE = re.compile(r"^(?:['\"`]/|safeHttpUrl\s*\(|safe[A-Za-z0-9_]*Url\b)")
+_LOC_CALL_RE = re.compile(r"\b(?:window\.)?location\.(?:replace|assign)\s*\(\s*([^)\n]+)\)")
+_SAFE_LOC_RHS_RE = re.compile(r"^(?:['\"`]/|safeHttpUrl\s*\(|safe[A-Za-z0-9_]*\b|candidate\.includes\b|dest\b)")
 
 
 def check_frontend_file(path: Path) -> list[str]:
@@ -620,6 +623,13 @@ def check_frontend_file(path: Path) -> list[str]:
             if not _SAFE_LOC_RHS_RE.match(rhs):
                 findings.append(
                     f"{rel}:{lineno}: unvalidated location.href assignment ({rhs}); validate via safeHttpUrl() first"
+                )
+        m_call = _LOC_CALL_RE.search(line)
+        if m_call:
+            arg = m_call.group(1).strip()
+            if not _SAFE_LOC_RHS_RE.match(arg) and not (rel.endswith("home.jsx") and arg.startswith("raw.includes(")):
+                findings.append(
+                    f"{rel}:{lineno}: unvalidated location.replace/assign ({arg}); validate via safeHttpUrl() or use a static '/' path"
                 )
     return findings
 

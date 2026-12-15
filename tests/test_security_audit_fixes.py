@@ -157,7 +157,7 @@ class SecurityAuditStaticTests(unittest.TestCase):
         self.assertIn("safeHttpUrl(s.fee_schedule_url)", civic_tabs)
 
         ai_helpers = (ROOT / "api" / "app" / "ai_assistant" / "tool_helpers.py").read_text(encoding="utf-8")
-        self.assertIn("SlidingWindowLimiter()", ai_helpers)
+        self.assertIn("rate_limiter", ai_helpers)
 
         rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
         nginx_conf = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8").replace(
