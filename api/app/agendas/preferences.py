@@ -300,11 +300,17 @@ async def upload_preferences_logo(
         if fmt == "JPEG":
             ext = "jpg"
             content_type = "image/jpeg"
-            out_bytes = strip_image_metadata(raw, ext)
+            try:
+                out_bytes = strip_image_metadata(raw, ext, strict=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         elif fmt == "PNG":
             ext = "png"
             content_type = "image/png"
-            out_bytes = strip_image_metadata(raw, ext)
+            try:
+                out_bytes = strip_image_metadata(raw, ext, strict=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         elif fmt in ("GIF", "WEBP", "BMP", "TIFF"):
             with PILImage.open(io.BytesIO(raw)) as im:
                 buf = io.BytesIO()
@@ -435,12 +441,13 @@ async def upload_preferences_hero(
         except Exception:
             raise HTTPException(status_code=400, detail="Uploaded file is not a valid image")
 
-        if fmt == "JPEG":
-            ext, content_type, out_bytes = "jpg", "image/jpeg", strip_image_metadata(raw, "jpg")
-        elif fmt == "PNG":
-            ext, content_type, out_bytes = "png", "image/png", strip_image_metadata(raw, "png")
-        elif fmt == "WEBP":
-            ext, content_type, out_bytes = "webp", "image/webp", strip_image_metadata(raw, "webp")
+        if fmt in ("JPEG", "PNG", "WEBP"):
+            ext = "jpg" if fmt == "JPEG" else fmt.lower()
+            content_type = "image/jpeg" if fmt == "JPEG" else f"image/{ext}"
+            try:
+                out_bytes = strip_image_metadata(raw, ext, strict=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         elif fmt in ("GIF", "BMP", "TIFF"):
             with PILImage.open(io.BytesIO(raw)) as im:
                 buf = io.BytesIO()

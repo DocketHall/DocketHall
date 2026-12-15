@@ -179,7 +179,11 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
 
 
 @router.put("/config")
-def save_ai_config(body: AiConfigIn, user: dict = Depends(require_recent_reauth)):
+def save_ai_config(
+    body: AiConfigIn,
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     _require_ai_module_enabled()
     require_not_demo_mode("Configuring AI Assistant keys")
     g_key, g_src, m_key, m_src, _, existing_limit = _load_provider_keys()

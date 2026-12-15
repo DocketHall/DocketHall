@@ -19,6 +19,7 @@ import contextvars
 import logging
 import re
 import secrets
+import threading
 from html import escape as _html_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -38,6 +39,28 @@ from .registry import get_enabled_module_ids, is_module_enabled
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
 _SUBSCRIPTION_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sub-mail")
+_SUBSCRIPTION_PENDING_SEM = threading.Semaphore(64)
+
+
+def _submit_subscription_job(fn) -> bool:
+    """Submit a background subscription mail job with bounded queue depth."""
+    if not _SUBSCRIPTION_PENDING_SEM.acquire(blocking=False):
+        logger.warning("Subscription mail queue full; dropping background job")
+        return False
+    ctx = contextvars.copy_context()
+
+    def _wrapped() -> None:
+        try:
+            ctx.run(fn)
+        finally:
+            _SUBSCRIPTION_PENDING_SEM.release()
+
+    try:
+        _SUBSCRIPTION_EXECUTOR.submit(_wrapped)
+        return True
+    except Exception:
+        _SUBSCRIPTION_PENDING_SEM.release()
+        raise
 
 PUBLIC_TOPICS = [
     {
@@ -188,8 +211,7 @@ def notify_topic_subscribers(
             except Exception:
                 logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
 
-    ctx = contextvars.copy_context()
-    _SUBSCRIPTION_EXECUTOR.submit(ctx.run, _worker)
+    _submit_subscription_job(_worker)
 
 
 class SubscribeIn(BaseModel):
@@ -273,8 +295,7 @@ def subscribe(body: SubscribeIn, request: Request):
             except Exception:
                 logger.warning("Subscriber confirmation email failed for %s", email, exc_info=True)
 
-        ctx = contextvars.copy_context()
-        _SUBSCRIPTION_EXECUTOR.submit(ctx.run, _confirm)
+        _submit_subscription_job(_confirm)
 
     return {
         "email": email,
@@ -286,6 +307,7 @@ def subscribe(body: SubscribeIn, request: Request):
 _HTML_SECURITY_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
 }
 
@@ -472,9 +494,14 @@ def send_email_bulletin(
             except Exception:
                 logger.warning("Subscriber confirmation email failed for %s", em, exc_info=True)
 
-    ctx = contextvars.copy_context()
-    _SUBSCRIPTION_EXECUTOR.submit(ctx.run, _bg)
-    record_audit(user["username"], "subscription.bulletin_sent", f"Topic={topic}, recipients={len(rows)}, subject={subj}")
+    _submit_subscription_job(_bg)
+    record_audit(
+        user["username"],
+        "subscription.bulletin_sent",
+        "public_subscriptions",
+        topic,
+        f"Topic={topic}, recipients={len(rows)}, subject={subj}",
+    )
     return {"queued": True, "recipient_count": len(rows)}
 
 

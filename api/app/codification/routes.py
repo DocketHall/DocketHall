@@ -909,7 +909,10 @@ async def upload_section_image(
         if not detected:
             raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
         ext, mime = detected
-        cleaned = strip_image_metadata(data, ext)
+        try:
+            cleaned = strip_image_metadata(data, ext, strict=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         fname = f"{uuid.uuid4().hex[:12]}.{ext}"
         key = tenant_object_key(f"codification/images/{section_id}/{fname}")
         with staged_object(_storage(), _bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):

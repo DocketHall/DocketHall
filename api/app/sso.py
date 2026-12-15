@@ -442,7 +442,7 @@ def o365_login_callback(
     if allowed_raw and domain not in allowed_raw:
         raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
 
         row = conn.execute(
             "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
