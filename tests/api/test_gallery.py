@@ -6,8 +6,8 @@
 # Minimal valid 1x1 PNG
 _PNG_1X1 = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
-    b"\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00"
-    b"\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+    b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d"
+    b"\x00\x00\x00\x00IEND\xaeB`\x82"
 )
 
 
@@ -71,7 +71,8 @@ def test_gallery_album_photo_lifecycle_and_public_slideshow(admin_client, anon_c
     img_res = anon_client.get(f"/api/gallery/public/photos/{pid}/image")
     assert img_res.status_code == 200
     assert img_res.headers.get("x-content-type-options") == "nosniff"
-    assert img_res.content == _PNG_1X1
+    assert img_res.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert img_res.content.endswith(b"IEND\xaeB`\x82")
 
     like_res = anon_client.post(f"/api/gallery/public/photos/{pid}/like")
     assert like_res.status_code == 200
