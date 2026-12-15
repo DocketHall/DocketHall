@@ -523,6 +523,7 @@ async def import_bills_csv(
     emailed = 0
     processed_rows = 0
     affected_utility_accounts: set[str] = set()
+    pending_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn:
         for row in reader:
             processed_rows += 1
@@ -602,19 +603,25 @@ async def import_bills_csv(
                     created += 1
                 if btype == "utility" and acct:
                     affected_utility_accounts.add(acct)
-            if send_emails and pemail and "@" in pemail and emailed < MAX_BILLS_CSV_EMAILS:
-                send_direct_email(
-                    [pemail],
+            if send_emails and pemail and "@" in pemail and len(pending_emails) < MAX_BILLS_CSV_EMAILS:
+                pending_emails.append((
+                    pemail,
                     f"[DocketHall] New {btype.title()} Statement — {ref}",
                     f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\nLook up and pay online using Reference #{ref}.",
-                    link_path="/#pay",
-                    request=request,
-                )
-                emailed += 1
+                ))
         if affected_utility_accounts:
             from ..utilities import sync_utility_account_balance
             for util_acct in sorted(affected_utility_accounts):
                 sync_utility_account_balance(conn, util_acct)
+    for recipient, subject, body_txt in pending_emails:
+        send_direct_email(
+            [recipient],
+            subject,
+            body_txt,
+            link_path="/#pay",
+            request=request,
+        )
+        emailed += 1
     record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
     return {"created": created, "updated": updated, "skipped": skipped, "emailed": emailed}
 
@@ -634,6 +641,7 @@ def _apply_late_fees_impl(
     actor: str = "system",
     request: Request | None = None,
     allowed_bill_types: set[str] | frozenset[str] | None = None,
+    deferred_emails: list[tuple[str, str, str]] | None = None,
 ) -> tuple[int, int]:
     from datetime import date, timedelta
     from ..integrations import send_direct_email
@@ -683,16 +691,21 @@ def _apply_late_fees_impl(
             if send_emails and r[5] and "@" in r[5]:
                 pending_emails.append((r[5], r[1], r[4], r[9], fee_cents, new_amt))
     for recipient, ref_num, payer_name, orig_due, fee_cents, new_amt in pending_emails:
-        send_direct_email(
-            [recipient],
-            f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}",
-            f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (originally due {orig_due}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.",
-            link_path="/#pay",
-            request=request,
-        )
+        subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
+        body_txt = f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (originally due {orig_due}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
+        if deferred_emails is not None:
+            deferred_emails.append((recipient, subj, body_txt))
+        else:
+            send_direct_email(
+                [recipient],
+                subj,
+                body_txt,
+                link_path="/#pay",
+                request=request,
+            )
         emailed += 1
     if applied > 0:
-        record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)")
+        record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)", conn=conn)
     return applied, emailed
 
 
@@ -702,10 +715,13 @@ def apply_late_fees(
     request: Request,
     user: dict = Depends(_require_billing_staff),
 ):
+    from ..integrations import send_direct_email
+
     if body.send_emails:
         require_not_demo_mode("Sending late fee emails")
     flat_cents = _parse_cents(body.flat_fee)
     pct = max(0.0, float(body.percent_fee or 0.0))
+    deferred_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn:
         applied, emailed = _apply_late_fees_impl(
             conn,
@@ -716,7 +732,10 @@ def apply_late_fees(
             actor=user["username"],
             request=request,
             allowed_bill_types=_allowed_bill_types(user),
+            deferred_emails=deferred_emails,
         )
+    for recipient, subj, body_txt in deferred_emails:
+        send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request)
     return {"applied": applied, "emailed": emailed}
 
 
@@ -794,6 +813,8 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
     if not enabled_bill_types:
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
 
+    deferred_late_fee_emails: list[tuple[str, str, str]] = []
+    pending_delinq_emails: list[tuple[str, str, str, str, str]] = []
     with pool.connection() as conn:
         cfg = conn.execute(
             "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
@@ -816,10 +837,9 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
             actor="system",
             request=request,
             allowed_bill_types=enabled_bill_types,
+            deferred_emails=deferred_late_fee_emails,
         )
 
-        delinq_sent = 0
-        pending_delinq_emails: list[tuple[str, str, str, str, str]] = []
         if send_emails:
             today_str = date.today().isoformat()
             delinq_cutoff = (date.today() - timedelta(days=max(1, delinq_days))).isoformat()
@@ -849,15 +869,18 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                     ).fetchone()
                     if claimed:
                         pending_delinq_emails.append((r[5], r[1], r[4], r[9], r[8]))
-        for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
-            send_direct_email(
-                [recipient],
-                f"[DocketHall] Delinquency Notice — {ref_num}",
-                f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
-                link_path="/#pay",
-                request=request,
-            )
-            delinq_sent += 1
+    for recipient, subj, body_txt in deferred_late_fee_emails:
+        send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request)
+    delinq_sent = 0
+    for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
+        send_direct_email(
+            [recipient],
+            f"[DocketHall] Delinquency Notice — {ref_num}",
+            f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
+            link_path="/#pay",
+            request=request,
+        )
+        delinq_sent += 1
     return {"enabled": True, "late_fees_applied": applied, "late_fee_emails": emailed, "delinquency_notices": delinq_sent}
 
 

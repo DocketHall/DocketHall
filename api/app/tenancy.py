@@ -303,25 +303,34 @@ def create_tenant(body: TenantCreateIn):
     domain = _validate_custom_domain(body.custom_domain)
     display_name = (body.display_name or "").strip() or slug.replace("_", " ").title()
 
+    from psycopg.errors import UniqueViolation
+
     with raw_connection() as conn:
-        existing = conn.execute(
-            "SELECT 1 FROM public.platform_tenants WHERE slug = %s", (slug,)
-        ).fetchone()
-        if existing:
-            raise HTTPException(status_code=409, detail=f"Tenant '{slug}' already exists")
-        if domain:
-            dom_exists = conn.execute(
-                "SELECT 1 FROM public.platform_tenants WHERE lower(custom_domain) = %s",
-                (domain,),
-            ).fetchone()
-            if dom_exists:
-                raise HTTPException(status_code=409, detail=f"Domain '{domain}' is already assigned")
-        conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
-        conn.execute(
-            "INSERT INTO public.platform_tenants (slug, schema_name, display_name, custom_domain, status) "
-            "VALUES (%s, %s, %s, %s, 'active')",
-            (slug, schema, display_name, domain),
-        )
+        try:
+            with conn.transaction():
+                existing = conn.execute(
+                    "SELECT 1 FROM public.platform_tenants WHERE slug = %s", (slug,)
+                ).fetchone()
+                if existing:
+                    raise HTTPException(status_code=409, detail=f"Tenant '{slug}' already exists")
+                if domain:
+                    dom_exists = conn.execute(
+                        "SELECT 1 FROM public.platform_tenants WHERE lower(custom_domain) = %s",
+                        (domain,),
+                    ).fetchone()
+                    if dom_exists:
+                        raise HTTPException(status_code=409, detail=f"Domain '{domain}' is already assigned")
+                conn.execute(
+                    "INSERT INTO public.platform_tenants (slug, schema_name, display_name, custom_domain, status) "
+                    "VALUES (%s, %s, %s, %s, 'active')",
+                    (slug, schema, display_name, domain),
+                )
+                conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
+        except UniqueViolation:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Tenant '{slug}' or domain '{domain}' already exists",
+            )
 
     if _bootstrap_schema_cb is not None:
         _bootstrap_schema_cb(slug, schema)
