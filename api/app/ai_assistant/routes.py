@@ -43,7 +43,7 @@ from ..ai_tools_ext import (
     describe_ext_action,
 )
 from ..audit import record_audit
-from ..auth import _platform_signing_key, current_user, is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
+from ..auth import _platform_signing_key, current_user, is_demo_mode, is_managed_hosting, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
 from ..db import pool
 from ..external_search import normalize_external_urls
 from ..registry import is_feature_enabled, is_module_enabled
@@ -157,6 +157,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
     today_spend, today_requests = _get_today_usage()
     remaining = round(max(0.0, limit - today_spend), 6) if limit > 0 else None
     demo = is_demo_mode()
+    is_infra = user.get("role") == "admin" and (not is_managed_hosting() or bool(user.get("is_platform_support")))
     return {
         "enabled": is_module_enabled("ai_assistant"),
         "configured": bool(active_key),
@@ -164,7 +165,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
         "gemini_source": g_src,
         "meta_configured": bool(m_key),
         "meta_source": m_src,
-        "can_configure": (False if demo else user.get("role") == "admin"),
+        "can_configure": (False if demo else is_infra),
         "allowed_tools_count": len(_allowed_tools_for_user(user)),
         "model": model,
         "source": active_source,
@@ -224,6 +225,8 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
             enforce_budget=False,
         )
 
+    store_g_key = new_g_key or (g_key if g_src == "integrations" else "")
+    store_m_key = new_m_key or (m_key if m_src == "integrations" else "")
     cfg_json = Jsonb({"model": model, "daily_spend_limit_usd": limit, "external_search_urls": ext_urls})
     with pool.connection() as conn:
         conn.execute(
@@ -232,16 +235,16 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
             "ON CONFLICT (provider) DO UPDATE SET "
             "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
             "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
-            (eff_g_key, cfg_json, user["username"]),
+            (store_g_key, cfg_json, user["username"]),
         )
-        if eff_m_key:
+        if store_m_key:
             conn.execute(
                 "INSERT INTO core_integrations (provider, enabled, api_key, config, validated_at, last_status, updated_by, updated_at) "
                 "VALUES ('meta_ai', TRUE, %s, %s, now(), 'ok', %s, now()) "
                 "ON CONFLICT (provider) DO UPDATE SET "
                 "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
                 "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
-                (eff_m_key, Jsonb({"model": "muse-spark-1.2-contributor"}), user["username"]),
+                (store_m_key, Jsonb({"model": "muse-spark-1.2-contributor"}), user["username"]),
             )
     record_audit(user["username"], "ai.configure", f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
     active_source = (
@@ -667,7 +670,12 @@ async def run_public_ai_command(body: AiCommandIn, request: Request):
     _check_public_ai_rate_limit(request)
     history = [{"role": h.role, "text": h.text} for h in body.history]
     ctx = body.page_context.model_dump() if body.page_context else None
-    return await run_in_threadpool(lambda: _run_ai_command(body.prompt, history, _PUBLIC_USER, ctx, public_mode=True))
+    if not _PUBLIC_AI_STREAM_SEM.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent AI requests. Please try again shortly.")
+    try:
+        return await run_in_threadpool(lambda: _run_ai_command(body.prompt, history, _PUBLIC_USER, ctx, public_mode=True))
+    finally:
+        _PUBLIC_AI_STREAM_SEM.release()
 
 
 @router.post("/public/command/stream")
@@ -862,7 +870,12 @@ async def run_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_use
     _require_ai_module_enabled()
     hist = [{"role": m.role, "text": m.text} for m in body.history]
     pctx = body.page_context.model_dump() if body.page_context else None
-    return await run_in_threadpool(_run_ai_command, body.prompt.strip(), hist, user, pctx)
+    if not _STAFF_AI_STREAM_SEM.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent AI requests. Please try again shortly.")
+    try:
+        return await run_in_threadpool(_run_ai_command, body.prompt.strip(), hist, user, pctx)
+    finally:
+        _STAFF_AI_STREAM_SEM.release()
 
 
 @router.post("/command/stream")
@@ -885,7 +898,7 @@ async def confirm_ai_actions(
 ):
     # audit-exempt: _execute_confirmed_actions calls record_audit()
     _require_ai_module_enabled()
-    if any(isinstance(a, dict) and a.get("tool") in _REAUTH_ADMIN_TOOLS for a in body.pending_actions):
+    if any(a.tool in _REAUTH_ADMIN_TOOLS for a in body.pending_actions):
         require_recent_reauth(request)
     return await run_in_threadpool(_execute_confirmed_actions, body.pending_actions, user)
 
@@ -1072,4 +1085,9 @@ async def evaluate_permit_ai(
             status_code=403,
             detail=f"{'Completeness Check' if body.check_type == 'completeness' else 'City Code Check'} is disabled in Modules -> Ask City Hall (AI).",
         )
-    return await run_in_threadpool(_run_and_save_permit_evaluation, permit_id, body.check_type, user)
+    if not _STAFF_AI_STREAM_SEM.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Too many concurrent AI requests. Please try again shortly.")
+    try:
+        return await run_in_threadpool(_run_and_save_permit_evaluation, permit_id, body.check_type, user)
+    finally:
+        _STAFF_AI_STREAM_SEM.release()

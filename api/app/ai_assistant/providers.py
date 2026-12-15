@@ -226,6 +226,12 @@ _INFLIGHT_RESERVED_USD: dict[str, float] = {}
 _RESERVE_ESTIMATE_USD = 0.01
 
 
+def _estimate_reserve_usd(model: str) -> float:
+    in_rate, out_rate = _MODEL_RATES_PER_M.get(model, (0.30, 2.50))
+    est = (in_rate * 8000.0 + out_rate * 2000.0) / 1_000_000.0
+    return max(_RESERVE_ESTIMATE_USD, round(est, 4))
+
+
 def _inflight_tenant_key() -> str:
     from ..tenancy import get_current_tenant_slug
 
@@ -252,13 +258,14 @@ def _reserve_daily_budget(enforce: bool):
     if not enforce:
         yield
         return
-    _, _, _, limit = _load_gemini_settings()
+    _, model, _, limit = _load_gemini_settings()
     if limit <= 0:
         yield
         return
     spent, _ = _get_today_usage()
     tkey = _inflight_tenant_key()
     reserved = 0.0
+    reserve_amt = _estimate_reserve_usd(model)
     with _BUDGET_LOCK:
         cur_inflight = _INFLIGHT_RESERVED_USD.get(tkey, 0.0)
         if spent + cur_inflight >= limit:
@@ -266,7 +273,7 @@ def _reserve_daily_budget(enforce: bool):
                 status_code=429,
                 detail=f"Daily AI spend limit (${limit:.2f}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
             )
-        reserved = _RESERVE_ESTIMATE_USD
+        reserved = reserve_amt
         _INFLIGHT_RESERVED_USD[tkey] = cur_inflight + reserved
     try:
         yield
