@@ -275,7 +275,7 @@ class TestRound34ConsistencyAndResourceBounds(unittest.TestCase):
         ag_src, ag_tree = _parse_file("agendas/item_documents.py")
         arch_fn = _find_func(ag_tree, "archive_agenda_item_to_records")
         arch_src = ast.get_source_segment(ag_src, arch_fn) or ""
-        self.assertIn("get_object_or_404(", arch_src)
+        self.assertIn("copy_object(", arch_src)
         self.assertNotIn("_storage().get_object(", arch_src)
 
 
