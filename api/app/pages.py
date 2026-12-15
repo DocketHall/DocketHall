@@ -137,8 +137,8 @@ def _slugify(raw: str) -> str:
     return s[:60] or "page"
 
 
-def _row_to_page(r) -> dict:
-    return {
+def _row_to_page(r, public_only: bool = False) -> dict:
+    out = {
         "id": r[0],
         "slug": r[1],
         "title": r[2],
@@ -147,10 +147,12 @@ def _row_to_page(r) -> dict:
         "category": r[5],
         "sort_order": r[6],
         "is_public": bool(r[7]),
-        "updated_by": r[8],
         "created_at": r[9].isoformat() if r[9] else None,
         "updated_at": r[10].isoformat() if r[10] else None,
     }
+    if not public_only:
+        out["updated_by"] = r[8]
+    return out
 
 
 def _row_to_link(r) -> dict:
@@ -221,7 +223,7 @@ def get_public_pages(q: str = Query("", max_length=200)):
             "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC LIMIT 200"
         ).fetchall()
     return {
-        "pages": [_row_to_page(r) for r in p_rows],
+        "pages": [_row_to_page(r, public_only=True) for r in p_rows],
         "quick_links": [_row_to_link(r) for r in l_rows],
     }
 
@@ -268,13 +270,18 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
                 slug = f"{dated}-{n}" if "n" in locals() else dated
         if row is None:
             raise HTTPException(status_code=409, detail="Page slug already exists")
-    record_audit(user["username"], "pages.create", title)
+    record_audit(user["username"], "pages.create", "city_pages", str(row[0]), f"Created page '{title}'")
     return _row_to_page(row)
 
 
 @router.patch("/{page_id}")
 def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Updating city pages")
+    clean_title = None
+    if body.title is not None:
+        clean_title = body.title.strip()
+        if not clean_title:
+            raise HTTPException(status_code=400, detail="Page title cannot be empty")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_pages SET "
@@ -288,7 +295,7 @@ def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_perm
             "WHERE id = %s "
             "RETURNING id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at",
             (
-                body.title.strip() if body.title is not None else None,
+                clean_title,
                 body.summary.strip() if body.summary is not None else None,
                 body.body.strip() if body.body is not None else None,
                 body.category.strip() if body.category is not None else None,
@@ -300,7 +307,7 @@ def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_perm
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
-    record_audit(user["username"], "pages.update", f"Updated page #{page_id}")
+    record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}")
     return _row_to_page(row)
 
 
@@ -311,7 +318,7 @@ def delete_page(page_id: int, user: dict = Depends(require_permission("pages.man
         row = conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title", (page_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
-    record_audit(user["username"], "pages.delete", f"Deleted page #{page_id}: {row[1]}")
+    record_audit(user["username"], "pages.delete", "city_pages", str(page_id), f"Deleted page #{page_id}: {row[1]}")
     return {"deleted": True, "id": page_id}
 
 
@@ -387,7 +394,7 @@ def seed_legal_templates(user: dict = Depends(require_permission("pages.manage")
             else:
                 skipped.append(tpl["slug"])
     if created:
-        record_audit(user["username"], "pages.seed_legal_templates", f"Created {', '.join(created)}")
+        record_audit(user["username"], "pages.seed_legal_templates", "city_pages", "legal_templates", f"Created {', '.join(created)}")
     return {"created": created, "skipped": skipped}
 
 
@@ -433,13 +440,18 @@ def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission
             "RETURNING id, label, description, url, sort_order, is_public, created_at",
             (label, body.description.strip(), url, body.sort_order, body.is_public),
         ).fetchone()
-    record_audit(user["username"], "pages.quick_link_create", label)
+    record_audit(user["username"], "pages.quick_link_create", "quick_link", str(row[0]), f"Created quick link '{label}'")
     return _row_to_link(row)
 
 
 @router.patch("/quick-links/{link_id}")
 def update_quick_link(link_id: int, body: QuickLinkPatch, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Updating quick links")
+    clean_label = None
+    if body.label is not None:
+        clean_label = body.label.strip()
+        if not clean_label:
+            raise HTTPException(status_code=400, detail="Quick link label cannot be empty")
     clean_url = _validate_quick_link_url(body.url) if body.url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
@@ -452,7 +464,7 @@ def update_quick_link(link_id: int, body: QuickLinkPatch, user: dict = Depends(r
             "WHERE id = %s "
             "RETURNING id, label, description, url, sort_order, is_public, created_at",
             (
-                body.label.strip() if body.label is not None else None,
+                clean_label,
                 body.description.strip() if body.description is not None else None,
                 clean_url,
                 body.sort_order,
