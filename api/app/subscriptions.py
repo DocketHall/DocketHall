@@ -224,7 +224,7 @@ def subscribe(body: SubscribeIn, request: Request):
     # Never activate outbound SMS directly from unauthenticated public signups without verification.
     sms_enabled = False
     tokens_by_topic: list[tuple[str, str]] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         for t in chosen:
             tok = secrets.token_urlsafe(24)
             row = conn.execute(
@@ -288,19 +288,22 @@ def unsubscribe(token: str = Query(..., min_length=8, max_length=128)):
             "WHERE token = %s RETURNING email, topic",
             (token.strip(),),
         ).fetchone()
+    csp_headers = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"}
     if not row:
         return HTMLResponse(
             "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
             "<h2>Subscription Not Found</h2><p>This unsubscribe link is invalid or already removed.</p>"
             "<p><a href='/'>Return to DocketHall</a></p></body></html>",
             status_code=404,
+            headers=csp_headers,
         )
     label = _TOPIC_LABELS.get(row[1], row[1])
     return HTMLResponse(
         "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
         f"<h2>Unsubscribed</h2><p><strong>{_html_escape(row[0])}</strong> has been unsubscribed from "
         f"<strong>{_html_escape(label)}</strong> alerts.</p>"
-        "<p><a href='/'>Return to DocketHall Public Portal</a></p></body></html>"
+        "<p><a href='/'>Return to DocketHall Public Portal</a></p></body></html>",
+        headers=csp_headers,
     )
 
 

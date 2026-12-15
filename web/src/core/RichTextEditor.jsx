@@ -18,6 +18,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { getLinkTextWarnings } from './a11y.js';
+import ModalDialog from './ModalDialog.jsx';
 import RichTextContent from './RichTextContent.jsx';
 
 const TEXT_COLOR_PRESETS = [
@@ -336,7 +337,7 @@ export default function RichTextEditor({
       ))}
 
       {pickerOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Insert Photo from Gallery">
+        <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={() => setPickerOpen(false)}>
           <div className="modal-card" style={{ maxWidth: 680, width: '94vw', maxHeight: '85vh', overflowY: 'auto' }}>
             <div className="between" style={{ marginBottom: '.65rem' }}>
               <h3 style={{ margin: 0 }}>Insert Picture</h3>
@@ -440,7 +441,7 @@ export default function RichTextEditor({
                         onChange={(e) => setQuickAlt(e.target.value)}
                       />
                     </div>
-                    {quickErr && <div style={{ color: '#b91c1c', fontSize: '.82rem', marginBottom: '.4rem' }}>{quickErr}</div>}
+                    {quickErr && <div role="alert" style={{ color: '#b91c1c', fontSize: '.82rem', marginBottom: '.4rem' }}>{quickErr}</div>}
                     <button type="submit" className="btn sm primary" disabled={quickBusy}>
                       {quickBusy ? 'Uploading…' : 'Upload & Insert'}
                     </button>
@@ -449,7 +450,7 @@ export default function RichTextEditor({
               </>
             )}
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

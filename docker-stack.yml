@@ -146,7 +146,7 @@ services:
 
   # ------------------------------------------------------------------- database
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     command: ["postgres", "-c", "shared_buffers=64MB", "-c", "work_mem=2MB", "-c", "max_connections=25"]
     environment:
       POSTGRES_DB: civicdesk
@@ -181,7 +181,7 @@ services:
 
   # ----------------------------------------------------------------- seaweedfs
   seaweedfs:
-    image: chrislusf/seaweedfs:3.79
+    image: chrislusf/seaweedfs:3.79@sha256:21425305e04b355904ef350ff75a4e81b8afc5124f63e0485b946164b58562d3
     # S3 (:8333) requires IAM auth via Swarm secret; Filer (:8888) disables directory UI.
     command: "server -dir=/data -s3 -s3.port=8333 -s3.config=/run/secrets/seaweedfs_s3_config -filer -filer.port=8888 -filer.exposeDirectoryData=false -master.volumeSizeLimitMB=1024"
     secrets:

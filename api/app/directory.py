@@ -923,10 +923,12 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
     website_url = _clean_optional_url(body.website_url)
     with pool.connection() as conn:
         row = conn.execute(
-            "INSERT INTO city_locations "
-            "(name, category, description, address, hours, phone, email, website_url, "
-            " amenities, ada_accessible, latitude, longitude, sort_order, is_public) "
-            f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_LOC_COLS}",
+            sql.SQL(
+                "INSERT INTO city_locations "
+                "(name, category, description, address, hours, phone, email, website_url, "
+                " amenities, ada_accessible, latitude, longitude, sort_order, is_public) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {}"
+            ).format(sql.SQL(_LOC_COLS)),
             (
                 name,
                 body.category.strip() or "Park & Trail",
@@ -954,23 +956,25 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
     website_url = _clean_optional_url(body.website_url) if body.website_url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
-            "UPDATE city_locations SET "
-            "name = COALESCE(%s, name), "
-            "category = COALESCE(%s, category), "
-            "description = COALESCE(%s, description), "
-            "address = COALESCE(%s, address), "
-            "hours = COALESCE(%s, hours), "
-            "phone = COALESCE(%s, phone), "
-            "email = COALESCE(%s, email), "
-            "website_url = COALESCE(%s, website_url), "
-            "amenities = COALESCE(%s, amenities), "
-            "ada_accessible = COALESCE(%s, ada_accessible), "
-            "latitude = COALESCE(%s, latitude), "
-            "longitude = COALESCE(%s, longitude), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "is_public = COALESCE(%s, is_public), "
-            "updated_at = now() "
-            f"WHERE id = %s RETURNING {_LOC_COLS}",
+            sql.SQL(
+                "UPDATE city_locations SET "
+                "name = COALESCE(%s, name), "
+                "category = COALESCE(%s, category), "
+                "description = COALESCE(%s, description), "
+                "address = COALESCE(%s, address), "
+                "hours = COALESCE(%s, hours), "
+                "phone = COALESCE(%s, phone), "
+                "email = COALESCE(%s, email), "
+                "website_url = COALESCE(%s, website_url), "
+                "amenities = COALESCE(%s, amenities), "
+                "ada_accessible = COALESCE(%s, ada_accessible), "
+                "latitude = COALESCE(%s, latitude), "
+                "longitude = COALESCE(%s, longitude), "
+                "sort_order = COALESCE(%s, sort_order), "
+                "is_public = COALESCE(%s, is_public), "
+                "updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_LOC_COLS)),
             (
                 body.name.strip() if body.name is not None else None,
                 body.category.strip() if body.category is not None else None,
