@@ -46,6 +46,14 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         q = str(args.get("query") or "").strip()
         site_url = str(args.get("site_url") or "").strip()
         return search_external_websites(q, ext_urls, site_url), None
+    if name == "read_record_file":
+        from .exec_search_records import read_record_file_tool
+
+        return read_record_file_tool(args, user)
+    if name == "read_permit_document":
+        from .exec_ops_permits import read_permit_document_tool
+
+        return read_permit_document_tool(args, user)
     username = user["username"]
     with pool.connection() as conn:
         for handler in (
