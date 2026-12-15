@@ -30,25 +30,56 @@ def _check_agenda_mutable(conn, agenda_id: int) -> str | None:
     return None
 
 
-def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
-    if name == "delete_agenda_item":
-        from ..auth import is_demo_mode
-        if is_demo_mode():
-            return {"ok": False, "error": "Deleting agenda items is disabled in demo mode"}, None
-        ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
+def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    """Delete an agenda item inside a transaction and remove attached S3 objects post-commit."""
+    from ..auth import is_demo_mode
+    from ..audit import record_audit
+    from ..agendas.helpers import _renumber_items, _touch_agenda
+    from ..agendas.schema import _remove_storage_objects
+    from ..db import pool
+
+    if is_demo_mode():
+        return {"ok": False, "error": "Deleting agenda items is disabled in demo mode"}, None
+    ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
+    keys: list[str] = []
+    with pool.connection() as conn, conn.transaction():
         err = _check_agenda_mutable(conn, ag_id)
         if err:
             return {"ok": False, "error": err}, None
+        keys = [
+            r[0]
+            for r in conn.execute(
+                "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s AND object_key <> '' FOR UPDATE",
+                (item_id,),
+            ).fetchall()
+        ]
         row = conn.execute(
             "DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s RETURNING title",
             (item_id, ag_id),
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
-        return (
-            {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
-            {"tool": name, "summary": f"Deleted item '{row[0]}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        _renumber_items(conn, ag_id)
+        _touch_agenda(conn, ag_id)
+        record_audit(
+            user["username"],
+            "agenda.item_deleted",
+            "agenda_items",
+            str(item_id),
+            f"Deleted item '{row[0]}' from agenda #{ag_id} via AI assistant",
+            conn=conn,
         )
+    if keys:
+        _remove_storage_objects(keys)
+    return (
+        {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
+        {"tool": "delete_agenda_item", "summary": f"Deleted item '{row[0]}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+    )
+
+
+def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+    if name == "delete_agenda_item":
+        return delete_agenda_item_tool(args, user)
 
     if name == "merge_agenda_items":
         from ..auth import is_demo_mode

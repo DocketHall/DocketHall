@@ -258,6 +258,7 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
     _require_bill_type_permission(user, body.bill_type)
     if _parse_cents(body.amount_due) <= 0:
         raise HTTPException(status_code=400, detail="Enter a positive dollar amount due (e.g. $45.00)")
+    clean_due = _validate_optional_iso_date(body.due_date, "due_date")
     prefix_map = {"utility": "UTIL", "citation": "CIT", "license": "LIC", "misc": "FEE"}
     prefix = prefix_map.get(body.bill_type, "BILL")
     ref = body.reference_number.strip().upper()
@@ -281,7 +282,7 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                             body.service_address.strip(),
                             body.description.strip(),
                             body.amount_due.strip(),
-                            body.due_date.strip(),
+                            clean_due,
                             body.notes.strip(),
                             user["username"],
                             body.gl_account_code.strip(),
@@ -313,7 +314,7 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                         body.service_address.strip(),
                         body.description.strip(),
                         body.amount_due.strip(),
-                        body.due_date.strip(),
+                        clean_due,
                         body.notes.strip(),
                         user["username"],
                         body.gl_account_code.strip(),
@@ -327,6 +328,22 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
 
 
 _BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -> str:
+    from datetime import date
+
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return ""
+    if not _ISO_DATE_RE.match(cleaned):
+        raise HTTPException(status_code=400, detail=f"Invalid {field_name} format; expected YYYY-MM-DD")
+    try:
+        date.fromisoformat(cleaned)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid {field_name} date; expected YYYY-MM-DD") from exc
+    return cleaned
 
 
 def _validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False) -> str:
@@ -353,6 +370,8 @@ def update_bill(
         _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
     if body.amount_paid is not None:
         _validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True)
+    if body.due_date is not None:
+        _validate_optional_iso_date(body.due_date, "due_date")
     normalized_dispute: str | None = None
     if body.dispute_status is not None:
         dstat = body.dispute_status.strip().lower()
@@ -549,7 +568,11 @@ async def import_bills_csv(
                     continue
                 addr = (row.get("service_address") or "").strip()
                 desc = (row.get("description") or "").strip()
-                due = (row.get("due_date") or "").strip()
+                try:
+                    due = _validate_optional_iso_date(row.get("due_date") or "", "due_date")
+                except HTTPException:
+                    skipped += 1
+                    continue
                 ref = (row.get("reference_number") or "").strip().upper()
                 if not ref:
                     with conn.transaction():
@@ -665,7 +688,7 @@ def _apply_late_fees_impl(
             sql.SQL(
                 "SELECT {} FROM municipal_bills "
                 "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
-                "AND due_date <> '' AND due_date < %s AND bill_type = ANY(%s) "
+                "AND due_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND due_date < %s AND bill_type = ANY(%s) "
                 "FOR UPDATE SKIP LOCKED"
             ).format(sql.SQL(_BILL_COLS)),
             (cutoff_str, sorted(allowed_bill_types)),
@@ -845,7 +868,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                 overdue = conn.execute(
                     sql.SQL(
                         "SELECT {} FROM municipal_bills "
-                        "WHERE payment_status IN ('unpaid', 'partial') AND due_date <> '' AND due_date < %s "
+                        "WHERE payment_status IN ('unpaid', 'partial') AND due_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND due_date < %s "
                         "AND bill_type = ANY(%s) "
                         "AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <> %s "
                         "FOR UPDATE SKIP LOCKED"
@@ -1021,8 +1044,11 @@ def record_bill_refund(
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
         _require_bill_type_permission(user, r[2])
-        if (r[10] or "").strip().lower() == "certified_to_tax":
+        cur_status = (r[10] or "").strip().lower()
+        if cur_status == "certified_to_tax":
             raise HTTPException(status_code=409, detail="Cannot refund a bill certified to county property taxes")
+        if cur_status == "rolled_over":
+            raise HTTPException(status_code=409, detail="Cannot refund a rolled-over bill")
         due_cents = _parse_cents(r[8])
         prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
         if prev_paid <= 0:

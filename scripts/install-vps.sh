@@ -60,6 +60,10 @@ write_env_file() {
 }
 
 INSTALL_DIR="${INSTALL_DIR:-/opt/civicdesk}"
+if ! [[ "$INSTALL_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] || [[ "$INSTALL_DIR" == *..* ]]; then
+  echo "ERROR: Invalid INSTALL_DIR '${INSTALL_DIR}'. Must be an absolute path matching ^/[A-Za-z0-9._/-]+$." >&2
+  exit 1
+fi
 REPO_URL="${REPO_URL:-https://github.com/DocketHall/DocketHall.git}"
 export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}"
 export CIVICDESK_PULL_ONLY="${CIVICDESK_PULL_ONLY:-true}"
@@ -70,6 +74,10 @@ if [ -z "$S3_REPLICAS" ]; then
 fi
 export S3_REPLICAS
 export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
+if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]] || [ "$CIVICDESK_PORT" -lt 1024 ] || [ "$CIVICDESK_PORT" -gt 65535 ]; then
+  echo "ERROR: Invalid CIVICDESK_PORT '${CIVICDESK_PORT}'. Must be an integer between 1024 and 65535." >&2
+  exit 1
+fi
 
 echo "==> Installing system packages (Docker, Caddy, restic, unattended-upgrades, fail2ban, git)"
 export DEBIAN_FRONTEND=noninteractive
@@ -218,7 +226,7 @@ chmod 700 /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
 if [ -f "${INSTALL_DIR}/scripts/release-signing-key.asc" ]; then
   GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import "${INSTALL_DIR}/scripts/release-signing-key.asc" >/dev/null 2>&1
 elif [ -n "${CIVICDESK_RELEASE_GPG_KEY_URL:-}" ]; then
-  curl -fsSL "$CIVICDESK_RELEASE_GPG_KEY_URL" | GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import >/dev/null 2>&1
+  curl --proto '=https' --tlsv1.2 -fsSL "$CIVICDESK_RELEASE_GPG_KEY_URL" | GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import >/dev/null 2>&1
 elif [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
   echo "WARNING: No release-signing-key.asc or CIVICDESK_RELEASE_GPG_KEY_URL found; import a signing key into /etc/civicdesk/gnupg before running automated upgrades." >&2
 fi
@@ -289,7 +297,23 @@ systemctl restart systemd-journald || true
 cat >/usr/local/sbin/dockethall-weekly-maintenance.sh <<'MAINT'
 #!/usr/bin/env bash
 set -euo pipefail
-for img in postgres:16-alpine chrislusf/seaweedfs:3.79 python:3.13-slim nginxinc/nginx-unprivileged:1.31-alpine; do
+if [ -f /etc/civicdesk/upgrade.env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/civicdesk/upgrade.env
+  set +a
+fi
+IMGS=(
+  "postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6"
+  "chrislusf/seaweedfs:3.79@sha256:21425305e04b355904ef350ff75a4e81b8afc5124f63e0485b946164b58562d3"
+)
+if [ "${CIVICDESK_PULL_ONLY:-true}" != "true" ]; then
+  IMGS+=(
+    "python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"
+    "nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e"
+  )
+fi
+for img in "${IMGS[@]}"; do
   docker pull -q "$img" || true
 done
 docker image prune -af --filter "until=168h" || true
@@ -341,5 +365,5 @@ echo "CivicDesk installation complete!"
 if [ -n "$DOMAIN" ]; then
   echo "Public Portal: https://${DOMAIN}"
 else
-  echo "Public Portal: http://$(hostname -I | awk '{print $1}'):${CIVICDESK_PORT}"
+  echo "Public Portal: http://$(hostname -I | awk '{print $1}')"
 fi

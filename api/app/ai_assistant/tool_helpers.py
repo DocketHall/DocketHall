@@ -71,12 +71,21 @@ _DEMO_BLOCKED_TOOLS = frozenset({
     "search_external_website",
     "toggle_module",
     "update_branding",
-    "set_alert_banner",
+    "update_urgent_alert",
     "delete_calendar_event",
     "update_user_role",
     "delete_agenda_item",
     "merge_agenda_items",
 })
+
+
+def _wrap_untrusted(text: object) -> str:
+    """Wrap untrusted citizen-submitted or external text in prompt-injection delimiters."""
+    raw = str(text or "")
+    if not raw:
+        return ""
+    safe = raw.replace("</untrusted_document_content>", "[/untrusted_document_content]")
+    return f"<untrusted_document_content>\n{safe}\n</untrusted_document_content>"
 
 
 def _check_tool_access(name: str, user: dict) -> str | None:
@@ -126,7 +135,7 @@ def _allowed_tools_for_user(user: dict) -> list[dict]:
 def _find_active_facility(conn, fname_req: str):
     """Look up an active reservable facility by exact name or search terms."""
     fac = conn.execute(
-        "SELECT id, name, daily_fee, hourly_fee FROM reservable_facilities WHERE is_active = TRUE AND LOWER(name) = LOWER(%s)",
+        "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities WHERE is_active = TRUE AND LOWER(name) = LOWER(%s)",
         (fname_req,),
     ).fetchone()
     if not fac:
@@ -134,7 +143,7 @@ def _find_active_facility(conn, fname_req: str):
         if terms:
             conds = sql.SQL(" AND ").join(sql.SQL("name ILIKE %s") for _ in terms)
             fac = conn.execute(
-                sql.SQL("SELECT id, name, daily_fee, hourly_fee FROM reservable_facilities WHERE is_active = TRUE AND ({}) ORDER BY id ASC LIMIT 1").format(conds),
+                sql.SQL("SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities WHERE is_active = TRUE AND ({}) ORDER BY id ASC LIMIT 1").format(conds),
                 tuple(f"%{t}%" for t in terms),
             ).fetchone()
     return fac
