@@ -386,9 +386,9 @@ def get_preferences_logo():
 @router.delete("/preferences/logo")
 def delete_preferences_logo(user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting city logo")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         old_row = conn.execute(
-            "SELECT city_logo_key FROM agenda_preferences WHERE id = 1"
+            "SELECT city_logo_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
         ).fetchone()
         old_key = old_row[0] if old_row else ""
         conn.execute(
@@ -522,9 +522,9 @@ def get_preferences_hero():
 
 def delete_preferences_hero(user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting hero banner")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         old_row = conn.execute(
-            "SELECT hero_image_key FROM agenda_preferences WHERE id = 1"
+            "SELECT hero_image_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
         ).fetchone()
         old_key = old_row[0] if old_row else ""
         conn.execute(
