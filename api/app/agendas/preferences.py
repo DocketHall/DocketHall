@@ -657,14 +657,22 @@ def list_templates(_: dict = Depends(get_staff_user)):
 
 
 @router.delete("/templates/{template_id}")
-def delete_template(template_id: int, _: dict = Depends(get_staff_user)):
+def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda templates")
     with pool.connection() as conn:
         row = conn.execute(
-            "DELETE FROM agenda_templates WHERE id = %s RETURNING id", (template_id,)
+            "DELETE FROM agenda_templates WHERE id = %s RETURNING id, name", (template_id,)
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Template not found")
+        record_audit(
+            user["username"],
+            "agenda.template_deleted",
+            "agenda_templates",
+            template_id,
+            f"Deleted agenda template '{row[1]}'",
+            conn=conn,
+        )
     return {"deleted": True, "id": template_id}
 
 
@@ -749,15 +757,23 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
 
 
 @router.delete("/doc-templates/{tpl_id}")
-def delete_doc_template(tpl_id: int, _: dict = Depends(get_staff_user)):
+def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting document templates")
     with pool.connection() as conn:
         row = conn.execute(
-            "DELETE FROM document_templates WHERE id = %s AND is_system = FALSE RETURNING id",
+            "DELETE FROM document_templates WHERE id = %s AND is_system = FALSE RETURNING id, name",
             (tpl_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Custom document template not found")
+        record_audit(
+            user["username"],
+            "agenda.doc_template_deleted",
+            "document_templates",
+            tpl_id,
+            f"Deleted document template '{row[1]}'",
+            conn=conn,
+        )
     return {"deleted": True, "id": tpl_id}
 
 
