@@ -178,17 +178,19 @@ class BulkImportLinkedIn(BaseModel):
     split_children: bool = True
     enable_ocr: bool = True
     split_existing_monoliths: bool = True
+    limit: int = Field(50, ge=1, le=50)
+    offset: int = Field(0, ge=0)
 
 
 def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
     where = sql.SQL("WHERE parent_id IS NULL AND chapter_id = %s ") if body.chapter_id is not None else sql.SQL("WHERE parent_id IS NULL ")
-    params = (body.chapter_id,) if body.chapter_id is not None else ()
+    params = (body.chapter_id, body.limit, body.offset) if body.chapter_id is not None else (body.limit, body.offset)
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
                 "SELECT id, chapter_id, section_number, article, body, ordinance_ref, effective_date, source_pdf_url, object_key, "
                 "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count "
-                "FROM code_sections {}ORDER BY sort_order ASC, id ASC"
+                "FROM code_sections {}ORDER BY sort_order ASC, id ASC LIMIT %s OFFSET %s"
             ).format(where),
             params,
         ).fetchall()
@@ -325,17 +327,19 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
             return {"action": action, "affected": affected, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
 
         if action == "delete":
-            obj_keys_to_remove = [
-                r[0]
-                for r in conn.execute(
-                    "WITH RECURSIVE sub AS ("
-                    "  SELECT id, object_key FROM code_sections WHERE id = ANY(%s) "
-                    "  UNION "
-                    "  SELECT cs.id, cs.object_key FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
-                    ") SELECT object_key FROM sub WHERE object_key <> ''",
-                    (raw_ids,),
-                ).fetchall()
-            ]
+            del_rows = conn.execute(
+                "WITH RECURSIVE sub AS ("
+                "  SELECT id, object_key FROM code_sections WHERE id = ANY(%s) "
+                "  UNION "
+                "  SELECT cs.id, cs.object_key FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
+                ") SELECT id, object_key FROM sub",
+                (raw_ids,),
+            ).fetchall()
+            deleted_section_ids = [r[0] for r in del_rows]
+            obj_keys_to_remove = [r[1] for r in del_rows if r[1]]
+            if deleted_section_ids:
+                from .routes import _collect_section_image_keys
+                obj_keys_to_remove.extend(_collect_section_image_keys(deleted_section_ids))
             # Deleting selected top/chosen IDs cascades to their descendants
             res = conn.execute("DELETE FROM code_sections WHERE id = ANY(%s)", (raw_ids,))
             deleted_count = res.rowcount or 0
