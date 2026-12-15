@@ -124,7 +124,7 @@ def list_council_submissions(user: dict = Depends(get_council_or_staff_user)):
             "   OR EXISTS (SELECT 1 FROM council_submission_documents sd "
             "              WHERE sd.submission_id = s.id AND sd.approval_status = 'pending') "
         )
-    sql += "ORDER BY s.created_at DESC, s.id DESC"
+    sql += "ORDER BY s.created_at DESC, s.id DESC LIMIT 200"
 
     with pool.connection() as conn:
         rows = conn.execute(sql, params).fetchall()
@@ -176,6 +176,10 @@ def list_council_submissions(user: dict = Depends(get_council_or_staff_user)):
     ]
 
 
+_MAX_PENDING_SUBMISSIONS_PER_USER = 25
+_MAX_DOCS_PER_SUBMISSION = 10
+
+
 @router.post("/council/submissions", status_code=201)
 def create_council_submission(
     body: CouncilSubmissionIn,
@@ -187,6 +191,12 @@ def create_council_submission(
     if not title:
         raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn:
+        pending_cnt = conn.execute(
+            "SELECT COUNT(*) FROM council_submissions WHERE submitted_by = %s AND status = 'pending'",
+            (user["id"],),
+        ).fetchone()[0]
+        if int(pending_cnt or 0) >= _MAX_PENDING_SUBMISSIONS_PER_USER:
+            raise HTTPException(status_code=429, detail="Pending council submission limit reached")
         if body.target_agenda_id is not None:
             trow = conn.execute(
                 "SELECT 1 FROM agendas WHERE id = %s AND STRPOS(LOWER(body), 'council') > 0 "
@@ -298,6 +308,8 @@ async def upload_council_submission_document(
     """Attach a document to a council submission (requires staff approval if already accepted)."""
     require_not_demo_mode("Uploading council submission documents")
     data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
     safe_name, content_type = _validate_doc(file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     sha = hashlib.sha256(data).hexdigest()
@@ -336,6 +348,12 @@ async def upload_council_submission_document(
                         raise HTTPException(status_code=404, detail="Submission not found")
                     if sub_locked[1] == "declined":
                         raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
+                    doc_cnt = conn.execute(
+                        "SELECT COUNT(*) FROM council_submission_documents WHERE submission_id = %s",
+                        (sub_id,),
+                    ).fetchone()[0]
+                    if int(doc_cnt or 0) >= _MAX_DOCS_PER_SUBMISSION:
+                        raise HTTPException(status_code=429, detail="Attachment limit reached for this submission")
                     if sub_locked[1] == "accepted" and approval_status == "approved" and sub_locked[2] and sub_locked[3]:
                         _require_agenda_not_finalized(conn, sub_locked[2], "Target agenda not found")
                     row = conn.execute(

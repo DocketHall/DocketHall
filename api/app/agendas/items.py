@@ -107,15 +107,35 @@ def reorder_items(
 
 @router.patch("/{agenda_id}/items/{item_id}")
 def update_item(
-    agenda_id: int, item_id: int, body: ItemPatch, _: dict = Depends(get_staff_user)
+    agenda_id: int, item_id: int, body: ItemPatch, user: dict = Depends(get_staff_user)
 ):
     with pool.connection() as conn:
+        ag_row = conn.execute(
+            "SELECT status, finalized_at, minutes_status FROM agendas WHERE id = %s",
+            (agenda_id,),
+        ).fetchone()
+        if not ag_row:
+            raise HTTPException(status_code=404, detail="Agenda not found")
         cur = conn.execute(
             "SELECT id, position FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Agenda item not found")
+
+        editing_minutes = any(
+            v is not None
+            for v in (
+                body.minutes_action,
+                body.minutes_motion_by,
+                body.minutes_second_by,
+                body.minutes_vote,
+                body.minutes_notes,
+                body.minutes_roll_call,
+            )
+        )
+        if ag_row[2] == "approved" and editing_minutes and user.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
         if any(
             v is not None
@@ -231,7 +251,19 @@ def update_item(
             and body.fiscal_impact is None and body.revision_status is None
             and body.position is None and body.direction is None
         )
+        is_finalized = bool(ag_row[1] is not None or (ag_row[0] or "").lower().startswith("finalized"))
         _touch_agenda(conn, agenda_id, mark_amended=not only_minutes)
+        if (is_finalized and not only_minutes) or editing_minutes:
+            action_label = "minutes_updated" if editing_minutes else "item_amended"
+            _log_agenda_event(conn, agenda_id, action_label, user["username"], f"Updated item #{item_id}")
+            record_audit(
+                user["username"],
+                f"agenda.{action_label}",
+                "agendas",
+                str(agenda_id),
+                f"Updated item #{item_id} on agenda #{agenda_id}",
+                conn=conn,
+            )
         return _load_agenda(conn, agenda_id)
 
 
