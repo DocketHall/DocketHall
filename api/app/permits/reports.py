@@ -556,7 +556,7 @@ def export_doli_report_csv(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="doli-permits-{year}-{q_suffix}.csv"',
+            "Content-Disposition": f'attachment; filename="doli-permits-{target_year}-{q_suffix}.csv"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
