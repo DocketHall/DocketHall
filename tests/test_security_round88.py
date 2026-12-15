@@ -92,7 +92,7 @@ class SecurityRound88Tests(unittest.TestCase):
 
         # get_complaint_details
         conn_cmp_det = _FakeConn([
-            [(7, "CMP-2026-0007", "written", False, "Carol Reporter", "789 Pine", "Dan Subject", "Sec 12", "tall grass", "open", "intake", None, None, None)],
+            [(7, "CMP-2026-0007", "written", False, "Carol Reporter", "789 Pine", "Dan Subject", "Sec 12", "tall grass", "2026-01-15", "open", "staff1", "report", "intake", "mow lawn", "2026-02-01", "")],
             [],
         ])
         with patch("api.app.ai_assistant.exec_ops_permits.has_permission", return_value=True):
