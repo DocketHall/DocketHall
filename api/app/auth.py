@@ -755,7 +755,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
         from .audit import record_audit
         record_audit(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
         return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT password_hash FROM users WHERE id = %s AND is_active",
             (user["id"],),
@@ -926,7 +926,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
             status_code=400, detail="New password must differ from current password"
         )
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT password_hash FROM users WHERE id = %s AND is_active",
             (user["id"],),
