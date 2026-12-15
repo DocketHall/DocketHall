@@ -650,7 +650,7 @@ def update_document(
 
 @router.delete("/{agenda_id}/items/{item_id}/documents/{doc_id}")
 def delete_document(
-    agenda_id: int, item_id: int, doc_id: int, _: dict = Depends(get_staff_user)
+    agenda_id: int, item_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
     require_not_demo_mode("Deleting agenda documents")
     with pool.connection() as conn:
@@ -658,13 +658,21 @@ def delete_document(
         row = conn.execute(
             "DELETE FROM agenda_documents d USING agenda_items i "
             "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id = %s "
-            "RETURNING d.object_key",
+            "RETURNING d.object_key, d.title, d.filename",
             (doc_id, item_id, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
         _renumber_docs(conn, item_id)
         _touch_agenda(conn, agenda_id)
+        record_audit(
+            user["username"],
+            "agenda.document_deleted",
+            "agenda_documents",
+            doc_id,
+            f"Deleted document '{row[1] or row[2]}' from item #{item_id} (agenda #{agenda_id})",
+            conn=conn,
+        )
         agenda = _load_agenda(conn, agenda_id)
     _remove_storage_objects([row[0]])
     return agenda

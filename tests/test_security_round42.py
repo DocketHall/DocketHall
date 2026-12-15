@@ -207,6 +207,7 @@ class TestRound42BillingLateFeesAndDeletion(unittest.TestCase):
                 return res
 
         email_mock = MagicMock()
+        deferred_emails: list[tuple[str, str, str]] = []
         with patch("app.integrations.send_direct_email", email_mock):
             applied, emailed = bills._apply_late_fees_impl(
                 _LateFeeRaceConn(),
@@ -215,9 +216,11 @@ class TestRound42BillingLateFeesAndDeletion(unittest.TestCase):
                 send_emails=True,
                 actor="clerk",
                 allowed_bill_types={"utility"},
+                deferred_emails=deferred_emails,
             )
         self.assertEqual(applied, 0)
         self.assertEqual(emailed, 0)
+        self.assertEqual(deferred_emails, [])
         email_mock.assert_not_called()
 
 

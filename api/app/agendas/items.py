@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
 from ..auth import require_not_demo_mode
+from ..audit import record_audit
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -301,7 +302,7 @@ def _insert_copied_item(
 
 
 @router.delete("/{agenda_id}/items/{item_id}")
-def delete_item(agenda_id: int, item_id: int, _: dict = Depends(get_staff_user)):
+def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn:
         _require_agenda_not_finalized(conn, agenda_id)
@@ -313,13 +314,21 @@ def delete_item(agenda_id: int, item_id: int, _: dict = Depends(get_staff_user))
             ).fetchall()
         ]
         row = conn.execute(
-            "DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s RETURNING id",
+            "DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s RETURNING id, title",
             (item_id, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda item not found")
         _renumber_items(conn, agenda_id)
         _touch_agenda(conn, agenda_id)
+        record_audit(
+            user["username"],
+            "agenda.item_deleted",
+            "agenda_items",
+            item_id,
+            f"Deleted item '{row[1]}' from agenda #{agenda_id}",
+            conn=conn,
+        )
         agenda = _load_agenda(conn, agenda_id)
     _remove_storage_objects(keys)
     return agenda

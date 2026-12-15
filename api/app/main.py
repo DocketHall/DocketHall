@@ -157,7 +157,7 @@ _DEMO_BLOCKED_MUTATION_PREFIXES = (
     "/api/users",
     "/api/branding",
     "/api/integrations",
-    "/api/updates",
+    "/api/system",
     "/api/backup",
     "/api/modules/admin",
 )

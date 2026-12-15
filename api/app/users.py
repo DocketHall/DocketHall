@@ -228,6 +228,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             ).fetchone()
             if body.is_active is False:
                 conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+                conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
@@ -250,6 +251,7 @@ def reset_password(user_id: int, admin: dict = Depends(require_admin)):
         if not row:
             raise HTTPException(status_code=404, detail="User not found")
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
     record_audit(admin["username"], "user.password_reset", "users", row[0], f"Reset password for '{row[1]}'")
     return {"id": row[0], "username": row[1], "generated_password": password}
 

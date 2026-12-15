@@ -129,12 +129,20 @@ def create_or_update_parcel(body: ParcelIn, _: dict = Depends(require_permission
 
 
 @router.delete("/parcels/{parcel_pk}")
-def delete_parcel(parcel_pk: int, _: dict = Depends(require_permission("permits.manage"))):
+def delete_parcel(parcel_pk: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting parcels")
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id", (parcel_pk,)).fetchone()
+        row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id, parcel_id, address", (parcel_pk,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Parcel not found")
+        record_audit(
+            user["username"],
+            "permits.parcel_deleted",
+            "permit_parcels",
+            parcel_pk,
+            f"Deleted parcel {row[1] or ''} ({row[2] or ''})".strip(),
+            conn=conn,
+        )
     return {"deleted": True, "id": parcel_pk}
 
 

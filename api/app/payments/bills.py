@@ -649,10 +649,11 @@ def _apply_late_fees_impl(
     deferred_emails: list[tuple[str, str, str]] | None = None,
 ) -> tuple[int, int]:
     from datetime import date, timedelta
-    from ..integrations import send_direct_email
 
     if allowed_bill_types is None:
         raise ValueError("allowed_bill_types must be explicitly provided")
+    if send_emails and deferred_emails is None:
+        raise ValueError("deferred_emails must be provided when send_emails=True")
     if not allowed_bill_types:
         return 0, 0
     cutoff_str = (date.today() - timedelta(days=max(0, grace_days))).isoformat()
@@ -698,16 +699,7 @@ def _apply_late_fees_impl(
     for recipient, ref_num, payer_name, orig_due, fee_cents, new_amt in pending_emails:
         subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
         body_txt = f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (originally due {orig_due}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
-        if deferred_emails is not None:
-            deferred_emails.append((recipient, subj, body_txt))
-        else:
-            send_direct_email(
-                [recipient],
-                subj,
-                body_txt,
-                link_path="/#pay",
-                request=request,
-            )
+        deferred_emails.append((recipient, subj, body_txt))
         emailed += 1
     if applied > 0:
         record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)", conn=conn)
