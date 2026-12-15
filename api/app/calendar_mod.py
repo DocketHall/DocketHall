@@ -389,6 +389,7 @@ def _find_reservation_conflict(
     end_time: str = "",
     exclude_id: int | None = None,
     include_pending: bool = False,
+    include_number: bool = True,
 ) -> tuple[str, str] | None:
     """Return (reservation_number, detail_suffix) if an existing reservation conflicts, else None."""
     statuses = ("approved", "pending") if include_pending else ("approved",)
@@ -405,12 +406,13 @@ def _find_reservation_conflict(
     start_min = _parse_hhmm_minutes(start_time, "Start time") if (req_mode == "hourly" and start_time) else 0
     end_min = _parse_hhmm_minutes(end_time, "End time") if (req_mode == "hourly" and end_time) else 24 * 60
     for _, ex_num, ex_mode, ex_start, ex_end in existing:
+        num_part = f" ({ex_num})" if include_number else ""
         if (ex_mode or "full_day") == "full_day" or req_mode == "full_day":
-            return ex_num, f"already has a conflicting reservation ({ex_num}) on {ev_date}"
+            return ex_num, f"already has a conflicting reservation{num_part} on {ev_date}"
         ex_s = _parse_hhmm_minutes(ex_start, "Existing start") if ex_start else 0
         ex_e = _parse_hhmm_minutes(ex_end, "Existing end") if ex_end else 24 * 60
         if start_min < ex_e and end_min > ex_s:
-            return ex_num, f"is already reserved ({ex_num}) from {ex_start} to {ex_end} on {ev_date}"
+            return ex_num, f"is already reserved{num_part} from {ex_start} to {ex_end} on {ev_date}"
     return None
 
 
@@ -588,7 +590,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
             raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
 
         conflict = _find_reservation_conflict(
-            conn, body.facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True
+            conn, body.facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=False
         )
         if conflict:
             raise HTTPException(
@@ -704,6 +706,11 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
 @router.patch("/facilities/{fac_id}")
 def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating facilities")
+    clean_name = None
+    if body.name is not None:
+        clean_name = body.name.strip()
+        if not clean_name:
+            raise HTTPException(status_code=400, detail="Facility name cannot be empty")
     with pool.connection() as conn:
         try:
             with conn.transaction():
@@ -723,7 +730,7 @@ def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(requi
                         "RETURNING {}"
                     ).format(sql.SQL(_FAC_COLS)),
                     (
-                        body.name.strip() if body.name is not None else None,
+                        clean_name,
                         body.description.strip() if body.description is not None else None,
                         body.daily_fee.strip() if body.daily_fee is not None else None,
                         body.hourly_fee.strip() if body.hourly_fee is not None else None,
