@@ -46,6 +46,7 @@ def update_branding(
     body: agendas.GeneralPreferencesIn,
     user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
 ):
+    # audit-exempt: delegates to agendas.update_general_preferences which calls record_audit()
     return agendas.update_general_preferences(body, user)
 
 
@@ -54,6 +55,7 @@ def update_branding_home_text(
     body: HomeTextIn,
     user: dict = Depends(require_permission("settings.manage", "pages.manage", "blog.manage", "agendas.manage")),
 ):
+    # audit-exempt: delegates to agendas.update_home_text which calls record_audit()
     return agendas.update_home_text(
         body.home_heading,
         body.home_intro_body,
