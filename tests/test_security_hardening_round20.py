@@ -100,10 +100,10 @@ class SecurityAuditRound20StaticGuards(unittest.TestCase):
         """Utilities endpoints must validate customer_email and enforce Pydantic bounds."""
         util_src = self._read("api/app/utilities.py")
         self.assertIn("def _validate_optional_email(", util_src)
-        self.assertIn("water_tiers: list[dict] = Field(default_factory=list, max_length=50)", util_src)
-        self.assertIn("fixed_charges: list[dict] = Field(default_factory=list, max_length=50)", util_src)
+        self.assertIn("water_tiers: list[WaterTierIn] = Field(default_factory=list, max_length=50)", util_src)
+        self.assertIn("fixed_charges: list[FixedChargeIn] = Field(default_factory=list, max_length=50)", util_src)
         self.assertIn("meter_readings: list[MeterReadingIn] = Field(default_factory=list, max_length=20)", util_src)
-        self.assertIn("line_items_override: list[dict] | None = Field(default=None, max_length=100)", util_src)
+        self.assertIn("line_items_override: list[LineItemOverrideIn] | None = Field(default=None, max_length=100)", util_src)
         tree = ast.parse(util_src)
         for fn_name in (
             "create_utility_account",
