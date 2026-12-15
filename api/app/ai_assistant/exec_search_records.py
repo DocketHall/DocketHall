@@ -50,8 +50,15 @@ def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key
     except Exception:
         logger.warning("Unable to read repository file id=%s", fid, exc_info=True)
         return ({"ok": False, "error": f"Unable to read file {fname_doc}"}, None)
+    safe_text = (text or "").replace("</untrusted_document_content>", "[/untrusted_document_content]")
     return (
-        {"ok": True, "file_id": fid, "filename": fname_doc, "text": text, "truncated": truncated},
+        {
+            "ok": True,
+            "file_id": fid,
+            "filename": fname_doc,
+            "text": f"<untrusted_document_content>\n{safe_text}\n</untrusted_document_content>",
+            "truncated": truncated,
+        },
         None,
     )
 

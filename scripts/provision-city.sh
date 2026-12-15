@@ -30,9 +30,17 @@ if [ -z "${STACK_NAME:-}" ]; then
   echo "Usage: STACK_NAME=<slug> [CIVICDESK_PORT=8080] [APP_BASE_URL=https://...] $0" >&2
   exit 1
 fi
+if ! [[ "$STACK_NAME" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
+  echo "ERROR: STACK_NAME must match ^[a-z0-9][a-z0-9-]{0,31}$" >&2
+  exit 1
+fi
 
 export STACK_NAME
 export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
+if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]] || [ "$CIVICDESK_PORT" -lt 1024 ] || [ "$CIVICDESK_PORT" -gt 65535 ]; then
+  echo "ERROR: CIVICDESK_PORT must be an integer between 1024 and 65535" >&2
+  exit 1
+fi
 export COOKIE_SECURE="${COOKIE_SECURE:-true}"
 export APP_BASE_URL="${APP_BASE_URL:-}"
 export SEED_CITY_PROFILE="${SEED_CITY_PROFILE:-}"

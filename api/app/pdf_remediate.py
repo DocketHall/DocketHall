@@ -126,6 +126,8 @@ def remediate_pdf_bytes(
             logger.warning("OCR text-layer remediation failed", exc_info=True)
 
     reader = PdfReader(io.BytesIO(working_bytes))
+    if len(reader.pages) > 500:
+        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
     writer = PdfWriter()
     writer.append(reader)
 
@@ -182,6 +184,9 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     """Convert a PDF (with OCR fallback for scanned pages) into semantic accessible HTML."""
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="File is not a valid PDF document")
+
+    if len(PdfReader(io.BytesIO(pdf_bytes)).pages) > 500:
+        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
 
     extracted = extract_pdf_document(pdf_bytes, enable_ocr=True)
     pages = extracted.get("pages_text") or []

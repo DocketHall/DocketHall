@@ -419,12 +419,13 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                 title, text = html_to_text(body)
                 score = _score_text(f"{title} {text}", terms)
                 if score > 0 or page_url == base_url:
+                    excerpt = extract_excerpt(text, terms).replace("</untrusted_document_content>", "[/untrusted_document_content]")
                     results.append({
                         "site": base_url,
                         "url": page_url,
                         "title": title or page_url,
                         "score": score,
-                        "excerpt": extract_excerpt(text, terms),
+                        "excerpt": f"<untrusted_document_content>\n{excerpt}\n</untrusted_document_content>",
                     })
             except Exception:
                 continue

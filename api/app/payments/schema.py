@@ -103,6 +103,13 @@ CREATE TABLE IF NOT EXISTS billing_automation_settings (
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 INSERT INTO billing_automation_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS stripe_processed_sessions (
+    session_id   TEXT PRIMARY KEY,
+    item_type    TEXT NOT NULL DEFAULT '',
+    item_id      BIGINT NOT NULL DEFAULT 0,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 
