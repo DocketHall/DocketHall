@@ -315,6 +315,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
             "/api/blog/public",
             "/api/subscriptions/topics",
             "/api/ai/public/status",
+            "/api/permits/public/catalog",
         ):
             response.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=60"
             response.headers["Vary"] = "Host, Cookie"

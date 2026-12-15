@@ -59,6 +59,31 @@ def is_multi_tenant() -> bool:
     return os.environ.get("MULTI_TENANT", "false").strip().lower() == "true"
 
 
+def resolve_tenant_base_url() -> str:
+    """Resolve the public base URL for the active tenant, falling back to APP_BASE_URL in single-tenant mode."""
+    app_base = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+    if not is_multi_tenant():
+        return app_base
+    slug = (get_current_tenant_slug() or "default").strip().lower()
+    if slug == "default":
+        return app_base
+    scheme = "http" if app_base.lower().startswith("http://") else "https"
+    try:
+        with raw_connection() as conn:
+            row = conn.execute(
+                "SELECT custom_domain FROM public.platform_tenants WHERE slug = %s AND status = 'active'",
+                (slug,),
+            ).fetchone()
+        if row and (row[0] or "").strip():
+            return f"{scheme}://{row[0].strip().lower()}"
+    except Exception:
+        pass
+    base_domain = os.environ.get("TENANT_BASE_DOMAIN", "").strip().lower().lstrip(".")
+    if base_domain:
+        return f"{scheme}://{slug.replace('_', '-')}.{base_domain}"
+    return ""
+
+
 def get_current_tenant_slug() -> str:
     return _current_slug.get()
 

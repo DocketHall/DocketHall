@@ -286,6 +286,10 @@ def _send_submission_emails(
         )
 
 
+_MAX_DRAFTS_PER_USER = int(os.environ.get("MAX_PERMIT_DRAFTS_PER_USER", "20"))
+_MAX_ACTIVE_PERMITS_PER_USER = int(os.environ.get("MAX_ACTIVE_PERMITS_PER_USER", "50"))
+
+
 @router.post("", status_code=201)
 def create_permit(
     body: PermitCreateIn,
@@ -301,6 +305,27 @@ def create_permit(
             raise HTTPException(status_code=400, detail="Applicant name is required")
 
     with pool.connection() as conn, conn.transaction():
+        is_mgr = has_permission(user, "permits.manage")
+        if not is_mgr:
+            if is_draft:
+                draft_count = conn.execute(
+                    "SELECT COUNT(*) FROM permits WHERE applicant_user_id = %s AND status = 'draft'",
+                    (user["id"],),
+                ).fetchone()[0]
+                if draft_count >= _MAX_DRAFTS_PER_USER:
+                    raise HTTPException(
+                        status_code=429,
+                        detail=f"Maximum number of draft permits reached ({_MAX_DRAFTS_PER_USER})",
+                    )
+            active_count = conn.execute(
+                "SELECT COUNT(*) FROM permits WHERE applicant_user_id = %s AND status NOT IN ('closed', 'withdrawn', 'expired', 'denied')",
+                (user["id"],),
+            ).fetchone()[0]
+            if active_count >= _MAX_ACTIVE_PERMITS_PER_USER:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum number of active permits reached ({_MAX_ACTIVE_PERMITS_PER_USER})",
+                )
         t_row = conn.execute(
             "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
             "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
@@ -327,7 +352,6 @@ def create_permit(
         resolved_cid, resolved_cname, resolved_clicense = _resolve_contractor_link(
             conn, body.contractor_id, body.contractor_name, body.contractor_license
         )
-        is_mgr = has_permission(user, "permits.manage")
         for ref_id in (body.prerequisite_permit_id, body.related_permit_id):
             if ref_id is not None:
                 ref_row = conn.execute(
@@ -929,6 +953,7 @@ def update_portal_settings(
     body: PortalSettingsIn,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Updating permit portal settings")
     raw_fee = body.fee_schedule_url or ""
     if any(ord(c) < 32 or c == "\x7f" for c in raw_fee) or "\\" in raw_fee or "%5c" in raw_fee.lower():
         raise HTTPException(status_code=400, detail="Fee schedule URL contains invalid characters")
