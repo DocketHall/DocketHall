@@ -16,6 +16,7 @@
 """Role-aware pending action items & notification resolution endpoints."""
 from __future__ import annotations
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request
@@ -110,9 +111,7 @@ def list_pending_notifications(request: Request):
     complaints_enabled = is_module_enabled("complaints")
     calendar_enabled = is_module_enabled("calendar")
     records_enabled = is_module_enabled("records")
-    forms_enabled = is_module_enabled("forms")
-    blog_enabled = is_module_enabled("blog")
-    notices_enabled = is_module_enabled("notices")
+    communications_enabled = is_module_enabled("communications")
     citations_enabled = is_module_enabled("citations")
 
     items: list[dict] = []
@@ -120,8 +119,10 @@ def list_pending_notifications(request: Request):
         routing = integrations.load_notification_routing(conn)
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT item_key FROM user_notification_resolutions WHERE user_id = %s",
-                (uid,),
+                "SELECT item_key FROM user_notification_resolutions "
+                "WHERE user_id = %s AND resolved_at >= now() - interval '90 days' "
+                "ORDER BY resolved_at DESC, id DESC LIMIT %s",
+                (uid, _MAX_USER_RESOLUTIONS),
             )
             resolved_keys = {r[0] for r in cur.fetchall()}
 
@@ -525,7 +526,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 8. Custom Forms & Polls submissions
-            if forms_enabled and not is_resident and _table_exists(cur, "city_form_submissions") and integrations.should_show_gavel_event(routing, "forms_submitted", uid, can_manage_forms):
+            if communications_enabled and not is_resident and _table_exists(cur, "city_form_submissions") and integrations.should_show_gavel_event(routing, "forms_submitted", uid, can_manage_forms):
                 cur.execute(
                     """
                     SELECT s.id, s.form_id, f.title, s.submitter_name, s.submitter_email, s.created_at
@@ -550,7 +551,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 9. Blog comments awaiting moderation
-            if blog_enabled and not is_resident and _table_exists(cur, "blog_comments") and integrations.should_show_gavel_event(routing, "blog_comment_pending", uid, can_manage_blog):
+            if communications_enabled and not is_resident and _table_exists(cur, "blog_comments") and integrations.should_show_gavel_event(routing, "blog_comment_pending", uid, can_manage_blog):
                 cur.execute(
                     """
                     SELECT c.id, p.title, c.author_name, c.body, c.created_at
@@ -574,7 +575,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 10. Notices / Bids / Jobs public responses
-            if notices_enabled and not is_resident and _table_exists(cur, "city_notice_responses") and integrations.should_show_gavel_event(routing, "notices_responses", uid, can_manage_notices):
+            if communications_enabled and not is_resident and _table_exists(cur, "city_notice_responses") and integrations.should_show_gavel_event(routing, "notices_responses", uid, can_manage_notices):
                 cur.execute(
                     """
                     SELECT r.id, r.notice_id, n.title, r.response_type, r.applicant_name, r.created_at
@@ -631,12 +632,56 @@ def list_pending_notifications(request: Request):
     return {"items": visible, "count": len(visible)}
 
 
+_MAX_USER_RESOLUTIONS = 1000
+_VALID_NOTIFICATION_KEY_PREFIXES = (
+    "permit-pay-",
+    "permit-info-",
+    "permit-status-",
+    "permit-res-msg-",
+    "permit-step-",
+    "permit-submitted-",
+    "permit-as-built-",
+    "permit-msg-",
+    "agenda-proposal-",
+    "agenda-comment-",
+    "agenda-speaker-",
+    "complaint-",
+    "work-order-",
+    "reservation-",
+    "program-reg-",
+    "foia-",
+    "form-sub-",
+    "blog-comment-",
+    "notice-resp-",
+    "citation-contested-",
+)
+_NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
+
+
+def _is_valid_notification_key(key: str) -> bool:
+    return bool(_NOTIFICATION_KEY_RE.fullmatch(key or "") and key.startswith(_VALID_NOTIFICATION_KEY_PREFIXES))
+
+
+def _prune_user_resolutions(cur, uid: int) -> None:
+    cur.execute(
+        "DELETE FROM user_notification_resolutions "
+        "WHERE user_id = %s AND ("
+        "  resolved_at < now() - interval '90 days' "
+        "  OR id NOT IN ("
+        "    SELECT id FROM user_notification_resolutions "
+        "    WHERE user_id = %s ORDER BY resolved_at DESC, id DESC LIMIT %s"
+        "  )"
+        ")",
+        (uid, uid, _MAX_USER_RESOLUTIONS),
+    )
+
+
 @router.post("/resolve")
 def resolve_notification(body: ResolveOneIn, request: Request):
     """Mark a single notification item key as resolved for the current user."""
     user = _require_user(request)
     key = (body.item_key or "").strip()
-    if not key or len(key) > 120:
+    if not _is_valid_notification_key(key):
         raise HTTPException(status_code=400, detail="Valid item_key is required")
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
@@ -651,6 +696,7 @@ def resolve_notification(body: ResolveOneIn, request: Request):
                 """,
                 (uid, key),
             )
+            _prune_user_resolutions(cur, uid)
         conn.commit()
     return {"ok": True, "item_key": key}
 
@@ -659,15 +705,18 @@ def resolve_notification(body: ResolveOneIn, request: Request):
 def resolve_all_notifications(body: ResolveManyIn, request: Request):
     """Mark multiple notification item keys as resolved for the current user."""
     user = _require_user(request)
-    keys = [str(k).strip() for k in (body.item_keys or []) if str(k).strip() and len(str(k).strip()) <= 120]
-    if not keys:
+    raw_keys = [str(k).strip() for k in (body.item_keys or []) if str(k).strip()]
+    if not raw_keys:
         return {"ok": True, "resolved": 0}
+    keys = raw_keys[:100]
+    if any(not _is_valid_notification_key(k) for k in keys):
+        raise HTTPException(status_code=400, detail="Invalid item_key in item_keys")
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
-        return {"ok": True, "resolved": len(keys[:100])}
+        return {"ok": True, "resolved": len(keys)}
     with pool.connection() as conn:
         with conn.cursor() as cur:
-            for key in keys[:100]:
+            for key in keys:
                 cur.execute(
                     """
                     INSERT INTO user_notification_resolutions (user_id, item_key)
@@ -676,5 +725,6 @@ def resolve_all_notifications(body: ResolveManyIn, request: Request):
                     """,
                     (uid, key),
                 )
+            _prune_user_resolutions(cur, uid)
         conn.commit()
-    return {"ok": True, "resolved": len(keys[:100])}
+    return {"ok": True, "resolved": len(keys)}
