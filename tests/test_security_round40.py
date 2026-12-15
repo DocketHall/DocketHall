@@ -251,7 +251,9 @@ class TestRound40PermitRenewalHardening(unittest.TestCase):
             def execute(self, q, params=()):
                 s = str(q)
                 res = MagicMock()
-                if "FROM permit_types" in s:
+                if "FROM permits" in s:
+                    res.fetchone.return_value = None
+                elif "FROM permit_types" in s:
                     res.fetchone.return_value = t_row
                 elif "FROM permit_uses" in s:
                     res.fetchone.return_value = u_row
