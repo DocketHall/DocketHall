@@ -67,22 +67,60 @@ def _fetch_docs(conn, complaint_id: int, include_confidential: bool) -> list[dic
     ]
 
 
-def _fetch_activity(conn, complaint_id: int, include_internal: bool) -> list[dict]:
-    sql = """
+def _mask_activity_actor(
+    action: str,
+    actor: str,
+    include_internal: bool,
+    include_complainant_private: bool,
+    complainant_username: str,
+) -> str:
+    if not include_internal:
+        return ""
+    if not include_complainant_private:
+        if complainant_username and actor.lower() == complainant_username.lower():
+            return "Resident"
+        if action == "submitted" and actor not in ("", "anonymous", "public"):
+            return "Resident"
+    return actor
+
+
+def _mask_message_sender(
+    sender: str,
+    sender_role: str,
+    include_sender: bool,
+    include_complainant_private: bool,
+    complainant_username: str,
+) -> str:
+    if not include_sender:
+        return "City Staff" if sender_role != "applicant" else "Resident"
+    if not include_complainant_private:
+        if sender_role == "applicant" or (complainant_username and sender.lower() == complainant_username.lower()):
+            return "Resident"
+    return sender
+
+
+def _fetch_activity(
+    conn,
+    complaint_id: int,
+    include_internal: bool,
+    include_complainant_private: bool = True,
+    complainant_username: str = "",
+) -> list[dict]:
+    sql_q = """
         SELECT id, complaint_id, action, actor_username, is_internal, note, created_at
         FROM complaint_activity_log
         WHERE complaint_id = %s
     """
     if not include_internal:
-        sql += " AND is_internal = FALSE"
-    sql += " ORDER BY id DESC"
-    rows = conn.execute(sql, (complaint_id,)).fetchall()
+        sql_q += " AND is_internal = FALSE"
+    sql_q += " ORDER BY id DESC"
+    rows = conn.execute(sql_q, (complaint_id,)).fetchall()
     return [
         {
             "id": r[0],
             "complaint_id": r[1],
             "action": r[2],
-            "actor_username": r[3] if include_internal else "",
+            "actor_username": _mask_activity_actor(r[2], r[3] or "", include_internal, include_complainant_private, complainant_username),
             "is_internal": r[4],
             "note": r[5],
             "created_at": _iso(r[6]),
@@ -91,21 +129,28 @@ def _fetch_activity(conn, complaint_id: int, include_internal: bool) -> list[dic
     ]
 
 
-def _fetch_messages(conn, complaint_id: int, include_internal: bool, include_sender: bool = True) -> list[dict]:
-    sql = """
+def _fetch_messages(
+    conn,
+    complaint_id: int,
+    include_internal: bool,
+    include_sender: bool = True,
+    include_complainant_private: bool = True,
+    complainant_username: str = "",
+) -> list[dict]:
+    sql_q = """
         SELECT id, complaint_id, sender_username, sender_role, is_internal, body, created_at
         FROM complaint_messages
         WHERE complaint_id = %s
     """
     if not include_internal:
-        sql += " AND is_internal = FALSE"
-    sql += " ORDER BY id ASC"
-    rows = conn.execute(sql, (complaint_id,)).fetchall()
+        sql_q += " AND is_internal = FALSE"
+    sql_q += " ORDER BY id ASC"
+    rows = conn.execute(sql_q, (complaint_id,)).fetchall()
     return [
         {
             "id": r[0],
             "complaint_id": r[1],
-            "sender_username": r[2] if include_sender else ("City Staff" if r[3] != "applicant" else "Resident"),
+            "sender_username": _mask_message_sender(r[2] or "", r[3] or "", include_sender, include_complainant_private, complainant_username),
             "sender_role": r[3],
             "is_internal": bool(r[4]),
             "body": r[5],
@@ -113,6 +158,152 @@ def _fetch_messages(conn, complaint_id: int, include_internal: bool, include_sen
         }
         for r in rows
     ]
+
+
+def _batch_fetch_docs(conn, complaint_ids: list[int], include_confidential: bool) -> dict[int, list[dict]]:
+    if not complaint_ids:
+        return {}
+    sql_q = """
+        SELECT id, complaint_id, doc_category, is_confidential, title, filename,
+               content_type, size_bytes, uploaded_by, created_at
+        FROM complaint_documents
+        WHERE complaint_id = ANY(%s)
+    """
+    if not include_confidential:
+        sql_q += " AND is_confidential = FALSE"
+    sql_q += " ORDER BY id ASC"
+    out: dict[int, list[dict]] = {}
+    for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
+        out.setdefault(r[1], []).append({
+            "id": r[0],
+            "complaint_id": r[1],
+            "doc_category": r[2],
+            "is_confidential": r[3],
+            "title": r[4],
+            "filename": r[5],
+            "content_type": r[6],
+            "size_bytes": r[7],
+            "uploaded_by": r[8] if include_confidential else "",
+            "created_at": _iso(r[9]),
+        })
+    return out
+
+
+def _batch_fetch_activity(
+    conn,
+    complaint_ids: list[int],
+    include_internal: bool,
+    include_complainant_private: bool = True,
+    complainant_usernames: dict[int, str] | None = None,
+) -> dict[int, list[dict]]:
+    if not complaint_ids:
+        return {}
+    sql_q = """
+        SELECT id, complaint_id, action, actor_username, is_internal, note, created_at
+        FROM complaint_activity_log
+        WHERE complaint_id = ANY(%s)
+    """
+    if not include_internal:
+        sql_q += " AND is_internal = FALSE"
+    sql_q += " ORDER BY id DESC"
+    cnames = complainant_usernames or {}
+    out: dict[int, list[dict]] = {}
+    for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
+        out.setdefault(r[1], []).append({
+            "id": r[0],
+            "complaint_id": r[1],
+            "action": r[2],
+            "actor_username": _mask_activity_actor(
+                r[2], r[3] or "", include_internal, include_complainant_private, cnames.get(r[1], "")
+            ),
+            "is_internal": r[4],
+            "note": r[5],
+            "created_at": _iso(r[6]),
+        })
+    return out
+
+
+def _batch_fetch_messages(
+    conn,
+    complaint_ids: list[int],
+    include_internal: bool,
+    include_sender: bool = True,
+    include_complainant_private: bool = True,
+    complainant_usernames: dict[int, str] | None = None,
+) -> dict[int, list[dict]]:
+    if not complaint_ids:
+        return {}
+    sql_q = """
+        SELECT id, complaint_id, sender_username, sender_role, is_internal, body, created_at
+        FROM complaint_messages
+        WHERE complaint_id = ANY(%s)
+    """
+    if not include_internal:
+        sql_q += " AND is_internal = FALSE"
+    sql_q += " ORDER BY id ASC"
+    cnames = complainant_usernames or {}
+    out: dict[int, list[dict]] = {}
+    for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
+        out.setdefault(r[1], []).append({
+            "id": r[0],
+            "complaint_id": r[1],
+            "sender_username": _mask_message_sender(
+                r[2] or "", r[3] or "", include_sender, include_complainant_private, cnames.get(r[1], "")
+            ),
+            "sender_role": r[3],
+            "is_internal": bool(r[4]),
+            "body": r[5],
+            "created_at": _iso(r[6]),
+        })
+    return out
+
+
+def _batch_fetch_reinspections(conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
+    if not complaint_ids:
+        return {}
+    rows = conn.execute(
+        "SELECT id, complaint_id, inspect_date, inspector, outcome, notes, created_at "
+        "FROM complaint_reinspections WHERE complaint_id = ANY(%s) ORDER BY id DESC",
+        (complaint_ids,),
+    ).fetchall()
+    out: dict[int, list[dict]] = {}
+    for r in rows:
+        out.setdefault(r[1], []).append({
+            "id": r[0],
+            "complaint_id": r[1],
+            "inspect_date": r[2],
+            "inspector": r[3],
+            "outcome": r[4],
+            "notes": r[5],
+            "created_at": _iso(r[6]),
+        })
+    return out
+
+
+def _batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int, dict]:
+    clean_ids = sorted({sid for sid in section_ids if sid})
+    if not clean_ids:
+        return {}
+    try:
+        rows = conn.execute(
+            "SELECT id, title_num, title_name, chapter_num, chapter_name, section_num, section_title "
+            "FROM code_sections WHERE id = ANY(%s)",
+            (clean_ids,),
+        ).fetchall()
+        return {
+            r[0]: {
+                "id": r[0],
+                "title_num": r[1],
+                "title_name": r[2],
+                "chapter_num": r[3],
+                "chapter_name": r[4],
+                "section_num": r[5],
+                "section_title": r[6],
+            }
+            for r in rows
+        }
+    except Exception:
+        return {}
 
 
 def _fetch_reinspections(conn, complaint_id: int) -> list[dict]:
