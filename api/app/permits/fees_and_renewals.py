@@ -25,7 +25,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
@@ -569,12 +569,30 @@ def push_permit_to_agenda_backlog(
         return _get_permit_or_404(conn, permit_id, include_internal=True)
 
 
+_POSITIVE_FEE_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
+
+
+def _validate_positive_fee(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if not cleaned or not _POSITIVE_FEE_RE.match(cleaned):
+        raise ValueError("Fee must be a positive dollar amount (e.g. 100.00)")
+    cents = int(round(float(cleaned.lstrip("$").replace(",", "").strip()) * 100))
+    if cents <= 0:
+        raise ValueError("Fee must be greater than $0.00")
+    return f"${cents / 100:.2f}"
+
+
 class RenewalsGenerateIn(BaseModel):
     days_ahead: int = Field(default=60, ge=1, le=365)
     default_license_fee: str = Field(default="100.00", max_length=500)
     default_compliance_fee: str = Field(default="75.00", max_length=500)
     default_contractor_fee: str = Field(default="100.00", max_length=500)
     send_emails: bool = True
+
+    @field_validator("default_license_fee", "default_compliance_fee", "default_contractor_fee")
+    @classmethod
+    def _validate_fee(cls, v: str) -> str:
+        return _validate_positive_fee(v)
 
 
 def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
@@ -721,7 +739,10 @@ def run_recurring_renewals(
             "contractor": default_contractor_fee.strip() or "100.00",
         }
         for it in items:
-            amt = it["suggested_fee"] or fee_defaults.get(it["category"], "100.00")
+            raw_amt = it["suggested_fee"] or fee_defaults.get(it["category"], "$100.00")
+            amt = raw_amt.strip()
+            if amt and not amt.startswith("$"):
+                amt = f"${amt}"
             if it["bill_exists"]:
                 skipped_existing += 1
                 continue
@@ -760,7 +781,7 @@ def run_recurring_renewals(
                     f"Hello {it['entity_name']},\n\n"
                     f"Your {it['category_label']} ({it['reference']}) is due for renewal on {it['expires_at']}.\n"
                     f"- Description: {it['description']}\n"
-                    f"- Renewal Fee: ${amt}\n"
+                    f"- Renewal Fee: {amt}\n"
                     f"- Payment Reference #: {it['bill_reference']}\n\n"
                     "You can pay this renewal securely online using your Payment Reference # or sign in to My Account.",
                 ))
