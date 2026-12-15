@@ -15,16 +15,20 @@
 
 """Pluggable module registry for DocketHall."""
 from dataclasses import dataclass, field
+import logging
 import os
 from typing import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
+from psycopg_pool import PoolClosed
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import current_user, has_permission, require_admin, require_not_demo_mode
 from .db import pool
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -118,9 +122,12 @@ def get_enabled_module_ids() -> list[str]:
             ).fetchall()
         enabled = {r[0] for r in rows}
         return [mid for mid in _REGISTERED if mid in enabled]
-    except Exception:
+    except PoolClosed:
         defaults = _default_enabled_set()
         return [mid for mid in _REGISTERED if mid in defaults]
+    except Exception as exc:
+        logger.warning("Failed to query enabled modules; failing closed", exc_info=True)
+        raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
 
 
 def get_all_registered_modules() -> list[CivicModule]:
@@ -150,8 +157,11 @@ def get_hidden_home_cards() -> set[str]:
             row = conn.execute("SELECT home_hidden_cards FROM agenda_preferences WHERE id = 1").fetchone()
         if row and row[0]:
             return {str(c).strip().lower() for c in row[0] if c and str(c).strip()}
-    except Exception:
-        pass
+    except PoolClosed:
+        return set()
+    except Exception as exc:
+        logger.warning("Failed to query hidden home cards; failing closed", exc_info=True)
+        raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
     return set()
 
 
@@ -200,8 +210,11 @@ def get_all_module_features() -> dict[str, dict[str, bool]]:
         for mid, feats in rows:
             if isinstance(feats, dict):
                 stored[mid] = feats
-    except Exception:
+    except PoolClosed:
         pass
+    except Exception as exc:
+        logger.warning("Failed to query module features; failing closed", exc_info=True)
+        raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
     out: dict[str, dict[str, bool]] = {}
     for mid, mod in _REGISTERED.items():
         mod_stored = stored.get(mid, {})
@@ -398,10 +411,13 @@ def toggle_module_admin(
         cur_feats = dict(cur[1]) if (cur and isinstance(cur[1], dict)) else {}
 
         new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
+        applied: dict[str, bool] = {}
         if body.features is not None:
             for k, v in body.features.items():
                 if k in valid_keys:
-                    cur_feats[k] = bool(v)
+                    val = bool(v)
+                    cur_feats[k] = val
+                    applied[k] = val
 
         conn.execute(
             "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
@@ -417,12 +433,12 @@ def toggle_module_admin(
             module_id,
             f"{'Enabled' if new_enabled else 'Disabled'} module '{module_id}'",
         )
-    if body.features is not None:
+    if applied:
         record_audit(
             admin["username"],
             "module.features_updated",
             "modules",
             module_id,
-            f"Updated features for '{module_id}': {body.features}",
+            f"Updated features for '{module_id}': {applied}",
         )
     return list_modules_admin()

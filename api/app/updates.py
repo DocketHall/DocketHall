@@ -156,7 +156,7 @@ def trigger_system_upgrade(
             json.dump(req_payload, f)
         status_path = os.path.join(UPGRADE_DIR, "status.json")
         s_flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
-        s_fd = os.open(status_path, s_flags, 0o644)
+        s_fd = os.open(status_path, s_flags, 0o640)
         with os.fdopen(s_fd, "w", encoding="utf-8") as f:
             json.dump(status_payload, f)
     except Exception:

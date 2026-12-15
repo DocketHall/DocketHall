@@ -46,7 +46,7 @@ services:
         target: /var/run
         tmpfs:
           mode: 01777
-    networks: [civicdesk]
+    networks: [frontend]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
       interval: 15s
@@ -72,8 +72,8 @@ services:
       POSTGRES_DB: civicdesk
       POSTGRES_USER: civicdesk
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}"
-      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}}"
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1}"
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-${TRUSTED_PROXIES:-127.0.0.1}}"
       # Local record storage (PDFs written 0444 + SHA-256 sidecar)
       LOCAL_RECORDS_DIR: /data/records
       # Multi-tenancy (schema-per-tenant; disabled by default for single-tenant)
@@ -128,7 +128,7 @@ services:
           mode: 01777
     cap_drop: [ALL]
     read_only: true
-    networks: [civicdesk]
+    networks: [frontend, backend]
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 15s
@@ -153,8 +153,7 @@ services:
       POSTGRES_DB: civicdesk
       POSTGRES_USER: civicdesk
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}"
-      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}}"
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1}"
     secrets:
       - postgres_password
     configs:
@@ -165,7 +164,7 @@ services:
       - pgdata:/var/lib/postgresql/data
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
-    networks: [civicdesk]
+    networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U civicdesk -d civicdesk"]
       interval: 10s
@@ -184,15 +183,15 @@ services:
   # ----------------------------------------------------------------- seaweedfs
   seaweedfs:
     image: chrislusf/seaweedfs:3.79@sha256:21425305e04b355904ef350ff75a4e81b8afc5124f63e0485b946164b58562d3
-    # S3 (:8333) requires IAM auth via Swarm secret; Filer (:8888) disables directory UI.
-    command: "server -dir=/data -s3 -s3.port=8333 -s3.config=/run/secrets/seaweedfs_s3_config -filer -filer.port=8888 -filer.exposeDirectoryData=false -master.volumeSizeLimitMB=1024"
+    # S3 (:8333) requires IAM auth via Swarm secret; non-S3 listeners bound to loopback.
+    command: "server -dir=/data -s3 -s3.ip.bind=0.0.0.0 -s3.port=8333 -s3.config=/run/secrets/seaweedfs_s3_config -filer -filer.ip.bind=127.0.0.1 -filer.port=8888 -filer.exposeDirectoryData=false -master.ip.bind=127.0.0.1 -volume.ip.bind=127.0.0.1 -master.volumeSizeLimitMB=1024"
     secrets:
       - seaweedfs_s3_config
     volumes:
       - seaweedfs_data:/data
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
-    networks: [civicdesk]
+    networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8888/ >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -210,7 +209,12 @@ services:
           cpus: "1.0"
 
 networks:
-  civicdesk:
+  frontend:
+    driver: overlay
+    attachable: false
+    driver_opts:
+      encrypted: "true"
+  backend:
     driver: overlay
     attachable: false
     driver_opts:
