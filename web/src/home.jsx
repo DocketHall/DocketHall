@@ -18,7 +18,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { ROLE_LABELS } from './core/api.js';
+import { ROLE_LABELS, clearClientSessionCaches } from './core/api.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
@@ -455,6 +455,7 @@ function PublicHomePage() {
               type="button"
               className="btn sm"
               onClick={async () => {
+                clearClientSessionCaches();
                 await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
                 setMe(null);
               }}
