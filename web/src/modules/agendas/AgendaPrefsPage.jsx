@@ -234,7 +234,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input
+              <input aria-label="Add governing body (e.g. Finance Committee)"
                 placeholder="Add governing body (e.g. Finance Committee)"
                 value={newBody}
                 onChange={(e) => setNewBody(e.target.value)}
@@ -282,7 +282,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input
+              <input aria-label="Add section (e.g. Executive Session)"
                 placeholder="Add section (e.g. Executive Session)"
                 value={newSection}
                 onChange={(e) => setNewSection(e.target.value)}
@@ -342,7 +342,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem', alignItems: 'center' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input
+              <input aria-label="Add category (e.g. Archived Agendas)"
                 placeholder="Add category (e.g. Archived Agendas)"
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
@@ -399,7 +399,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         ) : !templates.length ? (
           <div className="muted">No saved meeting templates.</div>
         ) : (
-          <table>
+          <table aria-label="Meeting Templates">
             <thead>
               <tr><th scope="col">Template Name</th><th scope="col">Body</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Actions</th></tr>
             </thead>
@@ -603,8 +603,8 @@ function DocumentTemplatesCard() {
           <button type="submit" className="btn sm primary">Create Template</button>
         </form>
       </details>
-      {msg && <div className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.5rem' }}>{err}</div>}
+      {msg && <div role="status" className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.5rem' }}>{err}</div>}
     </div>
   );
 }

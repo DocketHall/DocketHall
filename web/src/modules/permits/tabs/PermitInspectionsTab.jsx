@@ -114,7 +114,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       {!inspections.length ? (
         <p className="muted">No inspections scheduled yet.</p>
       ) : (
-        <table>
+        <table aria-label="Permit Inspections table">
           <thead>
             <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
           </thead>
@@ -144,7 +144,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                     </td>
                     <td>
                       {isManager ? (
-                        <select
+                        <select aria-label="Result"
                           className="btn sm"
                           style={{ width: 'auto' }}
                           value={ins.result}
@@ -195,7 +195,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                                 <span style={{ flex: 2, minWidth: 220 }}>{ci.item}</span>
                                 {isManager ? (
                                   <>
-                                    <select
+                                    <select aria-label="Filter permit inspections"
                                       className="btn sm"
                                       style={{ width: 'auto' }}
                                       value={ci.status || 'pending'}
@@ -212,7 +212,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                                       <option value="fail">Fail</option>
                                       <option value="na">N/A</option>
                                     </select>
-                                    <input
+                                    <input aria-label="Field note (optional)"
                                       style={{ flex: 1, minWidth: 140 }}
                                       placeholder="Field note (optional)"
                                       defaultValue={ci.note || ''}
@@ -249,7 +249,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                               }));
                             }}
                           >
-                            <input
+                            <input aria-label="Add custom checklist item"
                               placeholder="Add custom checklist item…"
                               value={newCheckItem}
                               onChange={(e) => setNewCheckItem(e.target.value)}

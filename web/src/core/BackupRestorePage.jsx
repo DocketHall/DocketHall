@@ -237,7 +237,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               Verify core configuration before sharing your public portal with residents.
             </p>
             {readinessErr ? (
-              <p className="error-msg">{readinessErr}</p>
+              <p role="alert" className="error-msg">{readinessErr}</p>
             ) : !readiness ? (
               <p className="muted">Loading readiness checks…</p>
             ) : (
@@ -453,7 +453,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
         {snapshots.length > 0 && (
           <div style={{ marginTop: '.85rem' }}>
             <h3 style={{ fontSize: '.95rem', marginBottom: '.4rem' }}>Recent Offsite Snapshots ({snapshots.length})</h3>
-            <table>
+            <table aria-label="Recent Offsite Snapshots ( )">
               <thead>
                 <tr><th scope="col">Object Key</th><th scope="col">Size</th><th scope="col">Timestamp</th><th scope="col">Action</th></tr>
               </thead>

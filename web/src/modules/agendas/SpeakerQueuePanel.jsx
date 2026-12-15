@@ -130,7 +130,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
       )}
 
       <form onSubmit={addWalkin} className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
-        <input
+        <input aria-label="Add walk-in speaker"
           placeholder="Add walk-in speaker…"
           value={walkinName}
           onChange={(e) => setWalkinName(e.target.value)}

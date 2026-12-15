@@ -306,7 +306,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
           </div>
         </div>
         <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
-        <table>
+        <table aria-label="Users ( of )">
           <thead>
             <tr>
               <th scope="col">Username</th>

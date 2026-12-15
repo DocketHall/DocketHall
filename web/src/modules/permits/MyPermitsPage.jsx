@@ -126,7 +126,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       ) : (
         <div className="card">
           <h2>My Permits</h2>
-          <table>
+          <table aria-label="My Permits">
             <thead>
               <tr>
                 <th scope="col">Application / Permit #</th>

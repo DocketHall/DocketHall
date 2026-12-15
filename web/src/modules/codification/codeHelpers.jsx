@@ -461,7 +461,7 @@ export function StructuredCodeBody({
               className="code-lib-table-wrap"
               style={{ overflowX: 'auto', margin: '0.65rem 0 0.9rem' }}
             >
-              <table
+              <table aria-label="Code Helpers table"
                 className="code-lib-table"
                 style={{
                   width: '100%',

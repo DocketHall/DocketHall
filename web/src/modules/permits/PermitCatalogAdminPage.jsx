@@ -121,13 +121,13 @@ function CustomFieldsEditor({ permitType, onSave }) {
             <div key={`${f.key}-${idx}`} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4, padding: '4px 8px', fontSize: '.78rem' }}>
               {editIdx === idx && editDraft ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.3rem', alignItems: 'center' }}>
-                  <input
+                  <input aria-label="Section"
                     placeholder="Section"
                     value={editDraft.section || ''}
                     onChange={(e) => setEditDraft(d => ({ ...d, section: e.target.value }))}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
                   />
-                  <select
+                  <select aria-label="Filter permit catalog admin"
                     value={editDraft.type || 'text'}
                     onChange={(e) => setEditDraft(d => ({ ...d, type: e.target.value }))}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
@@ -139,7 +139,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     <option value="number">Number</option>
                     <option value="date">Date</option>
                   </select>
-                  <input
+                  <input aria-label="Question / Field Label"
                     placeholder="Question / Field Label"
                     value={editDraft.label || ''}
                     onChange={(e) => setEditDraft(d => ({ ...d, label: e.target.value }))}
@@ -210,13 +210,13 @@ function CustomFieldsEditor({ permitType, onSave }) {
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.3rem' }}>
-        <input
+        <input aria-label="Section (e.g. G. City Code)"
           placeholder="Section (e.g. G. City Code)"
           value={section}
           onChange={(e) => setSection(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
-        <select value={ftype} onChange={(e) => setFtype(e.target.value)} style={{ fontSize: '.76rem', padding: '3px 6px' }}>
+        <select aria-label="Ftype" value={ftype} onChange={(e) => setFtype(e.target.value)} style={{ fontSize: '.76rem', padding: '3px 6px' }}>
           <option value="text">Short Text</option>
           <option value="textarea">Long Text</option>
           <option value="yes_no_explain">Yes / No + Explain</option>
@@ -224,7 +224,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
           <option value="number">Number</option>
           <option value="date">Date</option>
         </select>
-        <input
+        <input aria-label="Question / Field Label"
           placeholder="Question / Field Label"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
@@ -344,19 +344,19 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '.3rem' }}>
-        <input
+        <input aria-label="Step (e.g. Zoning Tech Check)"
           placeholder="Step (e.g. Zoning Tech Check)"
           value={stepName}
           onChange={(e) => setStepName(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
-        <input
+        <input aria-label="Department (e.g. Zoning)"
           placeholder="Department (e.g. Zoning)"
           value={dept}
           onChange={(e) => setDept(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
-        <input
+        <input aria-label="Default Assignee (optional)"
           placeholder="Default Assignee (optional)"
           value={assignee}
           onChange={(e) => setAssignee(e.target.value)}
@@ -651,7 +651,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
 
       {expanded && (
         <>
-          <table>
+          <table aria-label="Permit Catalog Admin table">
         <thead>
           <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
         </thead>
@@ -820,19 +820,19 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           }
         }}
       >
-        <input
+        <input aria-label="New Item Name"
           placeholder={`+ Add item under ${permitType.name}...`}
           value={newItemName}
           onChange={(e) => setNewItemName(e.target.value)}
           style={{ flex: 2, minWidth: 180, fontSize: '.84rem', padding: '4px 8px' }}
         />
-        <input
+        <input aria-label="Fee (e.g. $75)"
           placeholder="Fee (e.g. $75)"
           value={newItemFee}
           onChange={(e) => setNewItemFee(e.target.value)}
           style={{ width: 105, fontSize: '.84rem', padding: '4px 8px' }}
         />
-        <input
+        <input aria-label="GL Code (optional)"
           placeholder="GL Code (optional)"
           value={newItemGl}
           onChange={(e) => setNewItemGl(e.target.value)}

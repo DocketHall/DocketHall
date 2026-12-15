@@ -201,7 +201,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
       {!entries.length ? (
         <p className="muted">No itemized fee or escrow entries recorded yet.</p>
       ) : (
-        <table>
+        <table aria-label="Permit Fees table">
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -228,8 +228,8 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 <td>
                   {editingEntryId === fe.id ? (
                     <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
-                      <input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
-                      <input type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
+                      <input aria-label="Edit Desc" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
+                      <input aria-label="Edit Amt" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
                       <button
                         type="button"
                         className="btn sm primary"

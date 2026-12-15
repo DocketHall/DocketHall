@@ -117,7 +117,7 @@ export default function UtilityDelinquencyTab({ settings }) {
           <p className="muted">No unpaid utility accounts currently qualify for {year} property tax certification.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table>
+            <table aria-label="Utility Delinquency table">
               <thead>
                 <tr>
                   <th scope="col">Parcel ID</th>

@@ -441,7 +441,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                 </button>
               ))}
             </div>
-            <input
+            <input aria-label="Search permit or address"
               style={{ maxWidth: 240 }}
               placeholder="Search permit or address…"
               value={search}
@@ -649,7 +649,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
 
           <div>
             <h3 style={{ margin: '0 0 .45rem', fontSize: '1rem' }}>Field Photos (Camera Capture)</h3>
-            <input
+            <input aria-label="Upload file"
               type="file"
               accept="image/*"
               capture="environment"

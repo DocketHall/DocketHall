@@ -373,13 +373,13 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <h2 style={{ margin: 0 }}>Registered Contractors &amp; Businesses ({items.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <input
+            <input aria-label="Search license #, business, contact"
               placeholder="Search license #, business, contact…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               style={{ minWidth: 220 }}
             />
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All Statuses</option>
               <option value="active">Active</option>
               <option value="pending">Pending</option>
@@ -392,7 +392,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No contractor or business licenses match your filter.</p>
         ) : (
-          <table>
+          <table aria-label="Registered Contractors & Businesses ( )">
             <thead>
               <tr>
                 <th scope="col">License # &amp; Business</th>

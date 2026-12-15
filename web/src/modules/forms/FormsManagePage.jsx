@@ -365,7 +365,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 <option value="number">Number</option>
                 <option value="date">Date</option>
               </select>
-              <input
+              <input aria-label="Question / Field Label"
                 placeholder="Question / Field Label"
                 value={fLabel}
                 onChange={(e) => setFLabel(e.target.value)}
@@ -443,7 +443,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <>
       <div className="card">
         <h2>Configured Forms &amp; Polls ({forms.length})</h2>
-        <table>
+        <table aria-label="Configured Forms & Polls ( )">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
           </thead>
@@ -519,7 +519,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             <p className="muted">No submissions yet.</p>
           ) : (
             <>
-            <table>
+            <table aria-label="Responses: ( )">
               <thead>
                 <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>
               </thead>
@@ -540,7 +540,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       ))}
                     </td>
                     <td>
-                      <select
+                      <select aria-label="Status"
                         value={s.status}
                         style={{ width: 'auto', fontSize: '.82rem', padding: '2px 6px' }}
                         onChange={async (e) => {
@@ -565,7 +565,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                         PDF
                       <span className="sr-only"> (opens in new tab)</span></a>
                       <div style={{ marginTop: '.35rem' }}>
-                        <input
+                        <input aria-label="Staff notes"
                           style={{ fontSize: '.78rem', padding: '3px 6px', width: 170 }}
                           placeholder="Staff notes…"
                           defaultValue={s.staff_notes || ''}

@@ -88,7 +88,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
         <div className="card">
           <div className="between" style={{ marginBottom: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Reservation Requests</h2>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+            <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
@@ -99,7 +99,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
           {!reservations.length ? (
             <p className="muted" style={{ margin: 0 }}>No facility reservations found.</p>
           ) : (
-            <table>
+            <table aria-label="Reservation Requests">
               <thead>
                 <tr>
                   <th scope="col">Reservation #</th>
@@ -348,7 +348,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
           {!events.length ? (
             <p className="muted" style={{ margin: 0 }}>No custom calendar events added yet.</p>
           ) : (
-            <table>
+            <table aria-label="Calendar Manage table">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Time / Location</th><th scope="col">Visibility</th><th scope="col">Action</th></tr>
               </thead>

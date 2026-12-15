@@ -691,20 +691,20 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
             <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
               <h2 style={{ margin: 0 }}>All Blog Posts ({posts.length})</h2>
               <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-                <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Cat Filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
                   <option value="">All Categories</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
                   <option value="">All Statuses</option>
                   <option value="published">Published</option>
                   <option value="draft">Draft</option>
                   <option value="scheduled">Scheduled</option>
                   <option value="expired">Expired</option>
                 </select>
-                <input
+                <input aria-label="Search posts or tags"
                   placeholder="Search posts or tags…"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
@@ -717,7 +717,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
               <p className="muted">No matching blog posts yet.</p>
             ) : (
               <>
-              <table>
+              <table aria-label="All Blog Posts ( )">
                 <thead>
                   <tr>
                     <th scope="col">Post</th>

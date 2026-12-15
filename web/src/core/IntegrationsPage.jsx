@@ -345,7 +345,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                   Remove
                 </button>
               )}
-              {o365Msg.text && <span className={o365Msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{o365Msg.text}</span>}
+              {o365Msg.text && <span role={o365Msg.isError ? 'alert' : 'status'} className={o365Msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{o365Msg.text}</span>}
             </div>
           </form>
         </div>
@@ -538,7 +538,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             </div>
             {externalUrls.map((url, idx) => (
               <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-                <input
+                <input aria-label="https://example.gov/"
                   style={{ flex: 1 }}
                   type="url"
                   placeholder="https://example.gov/"
@@ -601,7 +601,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           </div>
 
           {geminiMsg.text && (
-            <p className={geminiMsg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>
+            <p role={geminiMsg.isError ? 'alert' : 'status'} className={geminiMsg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>
               {geminiMsg.text}
             </p>
           )}
@@ -960,7 +960,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           <p className="muted" style={{ margin: 0 }}>No public subscribers yet.</p>
         ) : (
           <>
-          <table>
+          <table aria-label="Public Alert Subscribers">
             <thead>
               <tr><th scope="col">Email</th><th scope="col">Topic</th><th scope="col">Status</th><th scope="col">Subscribed</th><th scope="col">Action</th></tr>
             </thead>

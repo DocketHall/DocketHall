@@ -561,7 +561,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
           />
         </div>
         <button type="submit" className="btn sm primary">Save Details</button>
-        {saveMsg.text && <span className={saveMsg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{saveMsg.text}</span>}
+        {saveMsg.text && <span role={saveMsg.isError ? 'alert' : 'status'} className={saveMsg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{saveMsg.text}</span>}
       </form>
 
       {backlogMatches.length > 0 && !popupDismissed && !isAgendaFinalized(agenda, configuredCategories) && (

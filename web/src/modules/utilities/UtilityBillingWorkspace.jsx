@@ -276,7 +276,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               </div>
               {(settings.fixed_charges || []).map((fc, idx) => (
                 <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-                  <input
+                  <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
                     style={{ flex: 2 }}
                     placeholder="Charge Description (e.g. STATE SURCHARGE)"
                     value={fc.label}
@@ -286,7 +286,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                       setSettings({ ...settings, fixed_charges: next });
                     }}
                   />
-                  <input
+                  <input aria-label="Amount"
                     style={{ flex: 1 }}
                     type="number"
                     step="0.01"
@@ -429,7 +429,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               </a>
             </div>
             <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input ref={csvInputRef} type="file" accept=".csv,text/csv" />
+              <input aria-label="Upload file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
               <button type="submit" className="btn btn-primary" disabled={uploadingCsv}>
                 {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
               </button>
@@ -461,7 +461,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
               <h3 style={{ margin: 0 }}>Recent Statement Batches</h3>
               <div style={{ overflowX: 'auto' }}>
-                <table className="data-table">
+                <table aria-label="Recent Statement Batches" className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">Batch ID</th>
@@ -505,7 +505,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               <p style={{ margin: 0, color: '#64748b' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table className="data-table">
+                <table aria-label="Utility Bills ( )" className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">Ref #</th>

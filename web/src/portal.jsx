@@ -159,7 +159,7 @@ function PublicPermitsPortal() {
             </div>
           </div>
 
-          <table>
+          <table aria-label="Search Permits and Apply Online">
             <thead>
               <tr><th scope="col">Permit Type</th><th scope="col">Permit Application / Use</th><th scope="col">Requirements</th><th scope="col">Apply Online</th></tr>
             </thead>
@@ -241,7 +241,7 @@ function PermitLookupCard() {
         rows.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>No matching permits found.</p>
         ) : (
-          <table>
+          <table aria-label="Check Permit Status">
             <thead>
               <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Property Address</th><th scope="col">Status</th></tr>
             </thead>

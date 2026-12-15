@@ -429,7 +429,7 @@ export function TransparencyPublicTab() {
         {!compList.length ? (
           <p className="muted" style={{ margin: 0 }}>No resolved 311/code cases recorded yet.</p>
         ) : (
-          <table>
+          <table aria-label="311 & Code Response Time by Category">
             <thead>
               <tr><th scope="col">Category</th><th scope="col">Total Cases</th><th scope="col">Resolved</th><th scope="col">Avg Resolution Time</th></tr>
             </thead>
@@ -461,7 +461,7 @@ export function TransparencyPublicTab() {
         {!permList.length ? (
           <p className="muted" style={{ margin: 0 }}>No permit applications recorded yet.</p>
         ) : (
-          <table>
+          <table aria-label="Permit Turnaround Times by Type">
             <thead>
               <tr><th scope="col">Permit Type</th><th scope="col">Applications</th><th scope="col">Approved / Issued</th><th scope="col">Avg Turnaround</th></tr>
             </thead>
@@ -493,7 +493,7 @@ export function TransparencyPublicTab() {
         {!foiaList.length ? (
           <p className="muted" style={{ margin: 0 }}>No FOIA requests recorded yet.</p>
         ) : (
-          <table>
+          <table aria-label="FOIA Fulfillment Compliance by Department">
             <thead>
               <tr><th scope="col">Department</th><th scope="col">Total Requests</th><th scope="col">Fulfilled</th><th scope="col">On-Time Rate</th><th scope="col">Avg Days</th></tr>
             </thead>
