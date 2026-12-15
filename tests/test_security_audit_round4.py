@@ -33,7 +33,7 @@ class SecurityAuditRound4StaticTests(unittest.TestCase):
         exec_ops = (ROOT / "api" / "app" / "ai_assistant" / "exec_ops_permits.py").read_text(encoding="utf-8")
         self.assertIn("applicant_user_id", exec_ops)
         self.assertIn("complainant_user_id", exec_ops)
-        self.assertIn('intake_channel = "staff_oral" if is_staff_logger else "portal"', exec_ops)
+        self.assertIn('intake_channel = "anonymous" if anon else ("oral" if is_staff_logger else "written")', exec_ops)
 
         # 3. AI search_agendas restricts drafts to agendas.manage
         exec_ag = (ROOT / "api" / "app" / "ai_assistant" / "exec_agendas_cms.py").read_text(encoding="utf-8")
