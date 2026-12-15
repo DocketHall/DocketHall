@@ -427,6 +427,7 @@ def update_webhook(
 def delete_webhook(
     webhook_id: int,
     admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Deleting webhooks")
     with pool.connection() as conn:
