@@ -15,12 +15,12 @@
 
 """Staff agenda management and supporting document object storage."""
 """Agendas sub-router module."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
 import logging
 import os
-import threading
 import uuid
 from typing import Literal
 
@@ -219,7 +219,10 @@ def prewarm_finalized_agenda_pdfs_async(agenda_id: int) -> None:
         except Exception:
             logger.debug("Background PDF prewarm failed for agenda %s", agenda_id, exc_info=True)
 
-    threading.Thread(target=_run, daemon=True).start()
+    _PREWARM_EXECUTOR.submit(_run)
+
+
+_PREWARM_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pdf-prewarm")
 
 
 def _build_packet_response(
@@ -336,13 +339,18 @@ def _upload_standalone_agenda_pdf(
 
         note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
         old_key = ""
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             row = conn.execute(
-                sql.SQL("SELECT {} FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
+                sql.SQL("SELECT {}, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
                 (agenda_id,),
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Agenda not found")
+            if user.get("role") != "admin":
+                if kind == "packet" and _is_council_finalized(conn, agenda_id):
+                    raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
+                if kind == "minutes" and (row[1] or "") == "approved":
+                    raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
             old_key = row[0] or ""
             conn.execute(
                 sql.SQL(
@@ -371,9 +379,9 @@ def _clear_standalone_agenda_pdf(
     key_col = cfg["key_col"]
     name_col = cfg["name_col"]
     text_col = cfg["text_col"]
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            sql.SQL("SELECT {}, status, finalized_at, minutes_status FROM agendas WHERE id = %s").format(sql.Identifier(key_col)),
+            sql.SQL("SELECT {}, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
             (agenda_id,),
         ).fetchone()
         if not row:
@@ -841,7 +849,7 @@ def send_minutes_for_approval(
     doc_title = f"Draft Minutes — {agenda['title']}{date_part}"
     digest = hashlib.sha256(pdf_bytes).hexdigest()
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         pos_row = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),

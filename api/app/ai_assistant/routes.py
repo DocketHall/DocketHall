@@ -25,7 +25,10 @@ import queue
 import re
 import secrets
 import sys
+from concurrent.futures import ThreadPoolExecutor
 import threading
+
+_AI_STREAM_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="ai-stream")
 import time
 from typing import Annotated, Any, Callable, Literal
 
@@ -827,7 +830,7 @@ def _sse_ai_stream(
             sem.release()
 
     try:
-        threading.Thread(target=_worker, daemon=True).start()
+        _AI_STREAM_EXECUTOR.submit(_worker)
     except Exception:
         sem.release()
         raise

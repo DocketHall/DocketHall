@@ -976,7 +976,7 @@ def apply_bill_payment(
     if row[2] == "utility" and row[3]:
         from ..utilities import sync_utility_account_balance
         sync_utility_account_balance(conn, row[3])
-    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row[1]}: +${pay_cents / 100:.2f} via {method}")
+    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row[1]}: +${pay_cents / 100:.2f} via {method}", conn=conn)
     return row
 
 

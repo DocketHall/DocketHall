@@ -882,6 +882,7 @@ def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_pe
             "RETURNING id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at",
             (title, ev_date, body.start_time.strip(), body.end_time.strip(), body.location.strip(), cat, body.description.strip(), body.is_public, user["username"]),
         ).fetchone()
+        record_audit(user["username"], "calendar.event_created", "calendar_events", row[0], f"Created event '{row[1]}'", conn=conn)
     return _row_to_event(row)
 
 
@@ -897,7 +898,7 @@ class CalendarEventPatch(BaseModel):
 
 
 @router.patch("/events/{ev_id}")
-def update_calendar_event(ev_id: int, body: CalendarEventPatch, _: dict = Depends(require_permission("calendar.manage"))):
+def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating calendar events")
     sets: list[sql.Composable] = []
     params: list = []
@@ -942,16 +943,18 @@ def update_calendar_event(ev_id: int, body: CalendarEventPatch, _: dict = Depend
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
+        record_audit(user["username"], "calendar.event_updated", "calendar_events", ev_id, f"Updated event '{row[1]}'", conn=conn)
     return _row_to_event(row)
 
 
 @router.delete("/events/{ev_id}")
-def delete_calendar_event(ev_id: int, _: dict = Depends(require_permission("calendar.manage"))):
+def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting calendar events")
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING id", (ev_id,)).fetchone()
+        row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING id, title", (ev_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
+        record_audit(user["username"], "calendar.event_deleted", "calendar_events", ev_id, f"Deleted event '{row[1]}'", conn=conn)
     return {"deleted": True, "id": ev_id}
 
 

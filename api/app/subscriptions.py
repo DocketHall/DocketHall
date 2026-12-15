@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public citizen email subscriptions and alerts across enabled public modules."""
+from concurrent.futures import ThreadPoolExecutor
 import contextvars
 import logging
 import re
 import secrets
-import threading
 from html import escape as _html_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -36,6 +36,7 @@ from .registry import get_enabled_module_ids, is_module_enabled
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
+_SUBSCRIPTION_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sub-mail")
 
 PUBLIC_TOPICS = [
     {
@@ -187,7 +188,7 @@ def notify_topic_subscribers(
                 logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
 
     ctx = contextvars.copy_context()
-    threading.Thread(target=ctx.run, args=(_worker,), daemon=True).start()
+    _SUBSCRIPTION_EXECUTOR.submit(ctx.run, _worker)
 
 
 class SubscribeIn(BaseModel):
@@ -270,7 +271,7 @@ def subscribe(body: SubscribeIn, request: Request):
                 logger.warning("Subscriber confirmation email failed for %s", email, exc_info=True)
 
         ctx = contextvars.copy_context()
-        threading.Thread(target=ctx.run, args=(_confirm,), daemon=True).start()
+        _SUBSCRIPTION_EXECUTOR.submit(ctx.run, _confirm)
 
     return {
         "email": email,
@@ -424,7 +425,7 @@ def send_email_bulletin(
                 logger.warning("Subscriber confirmation email failed for %s", em, exc_info=True)
 
     ctx = contextvars.copy_context()
-    threading.Thread(target=ctx.run, args=(_bg,), daemon=True).start()
+    _SUBSCRIPTION_EXECUTOR.submit(ctx.run, _bg)
     record_audit(user["username"], "subscription.bulletin_sent", f"Topic={topic}, recipients={len(rows)}, subject={subj}")
     return {"queued": True, "recipient_count": len(rows)}
 

@@ -45,6 +45,7 @@ Detects recurring vulnerability classes audited across security hardening rounds
  25. Scheduled/background job `is_demo_mode` & `is_module_enabled` invariants.
  26. Admin/infra mutating endpoints must emit `record_audit(...)`.
  27. Row-locking (`FOR UPDATE` / `SKIP LOCKED`) invariants on critical payment & user mutations.
+ 28. Unbounded `threading.Thread(...)` spawning in `api/app/` (must use bounded `ThreadPoolExecutor`).
 """
 
 from __future__ import annotations
@@ -537,6 +538,13 @@ def check_file(path: Path) -> list[str]:
                         findings.append(
                             f"{rel}:{node.lineno}: mutating admin route {node.name}() must call record_audit()"
                         )
+
+    # 28. Unbounded threading.Thread spawning (must use bounded ThreadPoolExecutor)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _call_name(node) == "threading.Thread":
+            findings.append(
+                f"{rel}:{node.lineno}: raw threading.Thread() found; use a bounded ThreadPoolExecutor"
+            )
 
     return findings
 
