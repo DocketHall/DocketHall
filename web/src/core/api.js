@@ -168,6 +168,7 @@ export function categoryBadgeClass(catName, configuredCategories = []) {
 
 async function _downloadZipResponse(res, fallbackFilename, errorPrefix) {
   if (res.status === 401) {
+    clearClientSessionCaches();
     location.replace('/');
     return false;
   }
