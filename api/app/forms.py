@@ -25,6 +25,7 @@ from xml.sax.saxutils import escape as _xml_escape
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
 from .blog_utils import validate_optional_email
@@ -253,6 +254,9 @@ def _slugify(raw: str) -> str:
     return s[:60] or "form"
 
 
+_MAX_FORM_FIELDS_BYTES = 64 * 1024
+
+
 def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     if not isinstance(fields, list):
         return []
@@ -261,11 +265,11 @@ def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     for idx, raw in enumerate(fields):
         if not isinstance(raw, dict):
             continue
-        label = str(raw.get("label") or "").strip()
+        label = str(raw.get("label") or "").strip()[:200]
         if not label:
             continue
         raw_key = str(raw.get("key") or "").strip().lower()
-        key = "".join(c if (c.isalnum() or c == "_") else "_" for c in raw_key).strip("_")
+        key = "".join(c if (c.isalnum() or c == "_") else "_" for c in raw_key).strip("_")[:64]
         if not key:
             key = "".join(c if (c.isalnum() or c == "_") else "_" for c in label.lower()).strip("_")[:40] or f"field_{idx + 1}"
         if key in seen:
@@ -276,25 +280,27 @@ def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
             ftype = "text"
         item: dict[str, Any] = {
             "key": key,
-            "section": str(raw.get("section") or "").strip(),
+            "section": str(raw.get("section") or "").strip()[:120],
             "label": label,
             "type": ftype,
             "required": bool(raw.get("required", False)),
-            "help_text": str(raw.get("help_text") or "").strip(),
+            "help_text": str(raw.get("help_text") or "").strip()[:1000],
         }
         if ftype in ("select", "radio"):
             opts = raw.get("options")
             if isinstance(opts, str):
-                opts = [o.strip() for o in opts.splitlines() if o.strip()]
+                opts = [o.strip()[:200] for o in opts.splitlines() if o.strip()][:100]
             elif isinstance(opts, list):
-                opts = [str(o).strip() for o in opts if str(o).strip()]
+                opts = [str(o).strip()[:200] for o in opts if str(o).strip()][:100]
             else:
                 opts = []
             item["options"] = opts
         if ftype == "impervious_table":
             rows = raw.get("rows")
-            item["rows"] = [str(r).strip() for r in rows if str(r).strip()] if isinstance(rows, list) else []
+            item["rows"] = [str(r).strip()[:200] for r in rows if str(r).strip()][:100] if isinstance(rows, list) else []
         out.append(item)
+    if len(json.dumps(out).encode("utf-8")) > _MAX_FORM_FIELDS_BYTES:
+        raise HTTPException(status_code=413, detail="Form fields definition exceeds 64 KB limit")
     return out
 
 
@@ -599,26 +605,36 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
     closes = _parse_optional_date(body.closes_at)
     with pool.connection() as conn:
         slug = base_slug
-        if conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
-            dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
-            slug = dated
-            n = 2
-            while conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
-                slug = f"{dated}-{n}"
-                n += 1
-        row = conn.execute(
-            sql.SQL(
-                "INSERT INTO city_forms "
-                "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
-                "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING {}"
-            ).format(sql.SQL(_FORM_COLS)),
-            (
-                slug, title, body.form_kind, body.description.strip(), json.dumps(fields),
-                body.allow_anonymous, body.show_poll_results, closes, body.is_public, body.sort_order, user["username"],
-                body.forward_emails.strip(),
-            ),
-        ).fetchone()
+        row = None
+        for _ in range(5):
+            if conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
+                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                slug = dated
+                n = 2
+                while conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
+                    slug = f"{dated}-{n}"
+                    n += 1
+            try:
+                with conn.transaction():
+                    row = conn.execute(
+                        sql.SQL(
+                            "INSERT INTO city_forms "
+                            "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
+                            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
+                            "RETURNING {}"
+                        ).format(sql.SQL(_FORM_COLS)),
+                        (
+                            slug, title, body.form_kind, body.description.strip(), json.dumps(fields),
+                            body.allow_anonymous, body.show_poll_results, closes, body.is_public, body.sort_order, user["username"],
+                            body.forward_emails.strip(),
+                        ),
+                    ).fetchone()
+                break
+            except UniqueViolation:
+                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                slug = f"{dated}-{n}" if "n" in locals() else dated
+        if row is None:
+            raise HTTPException(status_code=409, detail="Form slug already exists")
     record_audit(user["username"], "form.create", title)
     return _row_to_form(row, include_forward=True)
 
