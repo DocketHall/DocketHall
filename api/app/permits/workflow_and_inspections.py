@@ -247,12 +247,23 @@ def update_permit_watchers(
                     "AND role NOT IN ('applicant', 'read_only')",
                     (clean_ids,),
                 ).fetchall()
-                for (uid,) in valid_rows:
+                valid_ids = [r[0] for r in valid_rows]
+                for uid in valid_ids:
                     conn.execute(
                         "INSERT INTO permit_watchers (permit_id, user_id, added_by) "
                         "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
                         (permit_id, uid, user["username"]),
                     )
+            else:
+                valid_ids = []
+            record_audit(
+                user["username"],
+                "permits.watchers_updated",
+                "permits",
+                str(permit_id),
+                f"Updated watchers ({len(valid_ids)} user(s))",
+                conn=conn,
+            )
         return _get_permit_or_404(conn, permit_id, include_internal=True)
 
 
@@ -529,6 +540,10 @@ def list_inspection_queue(
     ]
 
 
+_MAX_INSPECTIONS_PER_PERMIT = int(os.environ.get("MAX_INSPECTIONS_PER_PERMIT", "25"))
+_MAX_MESSAGES_PER_PERMIT = int(os.environ.get("MAX_MESSAGES_PER_PERMIT", "100"))
+
+
 @router.post("/{permit_id}/inspections", status_code=201)
 def add_inspection(
     permit_id: int,
@@ -547,11 +562,33 @@ def add_inspection(
     with pool.connection() as conn, conn.transaction():
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
+        if not is_mgr:
+            msg_row = conn.execute(
+                "SELECT COUNT(*) FROM permit_messages WHERE permit_id = %s",
+                (permit_id,),
+            ).fetchone()
+            msg_count = msg_row[0] if msg_row else 0
+            if isinstance(msg_count, int) and msg_count >= _MAX_MESSAGES_PER_PERMIT:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})",
+                )
         if not is_mgr and permit["status"] not in ("approved", "issued"):
             raise HTTPException(
                 status_code=400,
                 detail="Self-service inspection scheduling is available once a permit is Approved or Issued.",
             )
+        if not is_mgr:
+            insp_row = conn.execute(
+                "SELECT COUNT(*) FROM permit_inspections WHERE permit_id = %s",
+                (permit_id,),
+            ).fetchone()
+            insp_count = insp_row[0] if insp_row else 0
+            if isinstance(insp_count, int) and insp_count >= _MAX_INSPECTIONS_PER_PERMIT:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
+                )
         applicant_email = _resolve_applicant_email(conn, permit)
         comp_val = sql.SQL("now()") if result in ("passed", "failed", "partial") else sql.SQL("NULL")
         conn.execute(
@@ -727,6 +764,17 @@ def post_permit_message(
     with pool.connection() as conn, conn.transaction():
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
+        if not is_mgr:
+            msg_row = conn.execute(
+                "SELECT COUNT(*) FROM permit_messages WHERE permit_id = %s",
+                (permit_id,),
+            ).fetchone()
+            msg_count = msg_row[0] if msg_row else 0
+            if isinstance(msg_count, int) and msg_count >= _MAX_MESSAGES_PER_PERMIT:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})",
+                )
         applicant_email = _resolve_applicant_email(conn, permit)
         conn.execute(
             "INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "
@@ -780,6 +828,18 @@ def renew_permit(
             raise HTTPException(
                 status_code=400,
                 detail="Only approved, issued, closed, or expired permits can be renewed",
+            )
+        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        existing_renewal = conn.execute(
+            "SELECT id, permit_number FROM permits "
+            "WHERE renewed_from_id = %s AND status NOT IN ('closed', 'withdrawn', 'expired', 'denied') "
+            "LIMIT 1",
+            (permit_id,),
+        ).fetchone()
+        if existing_renewal:
+            raise HTTPException(
+                status_code=409,
+                detail=f"An active renewal ({existing_renewal[1]}) already exists for this permit",
             )
         t_row = conn.execute(
             "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
