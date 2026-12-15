@@ -17,6 +17,7 @@
 import base64
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -709,7 +710,7 @@ class ReauthIn(BaseModel):
 
 
 @router.post("/reauth")
-def reauthenticate_session(body: ReauthIn, request: Request, user: dict = Depends(require_authenticated)):
+def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_authenticated)):
     """Confirm the current user's password to refresh recent-reauth timestamp on the session."""
     from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
 
@@ -726,6 +727,29 @@ def reauthenticate_session(body: ReauthIn, request: Request, user: dict = Depend
                 detail=f"Too many failed attempts. Try again in {locked_for} seconds.",
                 headers={"Retry-After": str(locked_for)},
             )
+    if user.get("is_platform_support"):
+        support_user, support_pw = _platform_support_creds()
+        if not (support_user and support_pw and hmac.compare_digest(body.password, support_pw)):
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
+            raise HTTPException(status_code=401, detail="Invalid password")
+        if rl_on:
+            login_tracker.clear(user["username"], client_ip)
+        with raw_connection() as rconn:
+            rconn.execute(
+                "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
+                "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
+                (_token_hash(token), SESSION_TTL),
+            )
+        new_ps = _issue_platform_token()
+        response.set_cookie(
+            SESSION_COOKIE, new_ps,
+            max_age=int(SESSION_TTL.total_seconds()),
+            httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
+        )
+        from .audit import record_audit
+        record_audit(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
+        return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT password_hash FROM users WHERE id = %s AND is_active",
@@ -767,6 +791,8 @@ def setup_totp(user: dict = Depends(require_admin)):
 def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
     """Verify password + initial TOTP code and enable 2FA on the admin account."""
     require_not_demo_mode("Enabling TOTP 2FA")
+    if user.get("is_platform_support"):
+        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
     from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
 
     client_ip = get_client_ip(request)
@@ -810,6 +836,8 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
 def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
     """Verify password + TOTP code and disable 2FA on the admin account."""
     require_not_demo_mode("Disabling TOTP 2FA")
+    if user.get("is_platform_support"):
+        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
     from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
 
     client_ip = get_client_ip(request)

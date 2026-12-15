@@ -389,6 +389,7 @@ def list_programs(_: dict = Depends(require_permission("calendar.manage"))):
 
 @router.post("/programs", status_code=201)
 def create_program(body: ProgramIn, user: dict = Depends(require_permission("calendar.manage"))):
+    require_not_demo_mode("Creating recreation programs")
     s_date = _parse_date_opt(body.start_date, "start_date")
     if not s_date:
         raise HTTPException(status_code=400, detail="Start date is required")
@@ -428,6 +429,7 @@ def update_program(
     body: ProgramPatch,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
+    require_not_demo_mode("Updating recreation programs")
     s_date = _parse_date_opt(body.start_date, "start_date") if body.start_date is not None else None
     e_date = _parse_date_opt(body.end_date, "end_date") if body.end_date is not None else None
     d_date = _parse_date_opt(body.registration_deadline, "registration_deadline") if body.registration_deadline is not None else None
@@ -564,6 +566,7 @@ def update_program_registration(
     body: RegistrationPatch,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
+    require_not_demo_mode("Updating program registrations")
     promoted_reg_num = ""
     with pool.connection() as conn, conn.transaction():
         # Lock parent recreation_programs row before child program_registrations to match register_for_program lock order

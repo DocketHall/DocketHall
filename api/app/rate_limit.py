@@ -417,6 +417,11 @@ class LoginAttemptTracker:
                 acct_key = f"acct:{acct}"
                 locked = False
                 with raw_connection() as conn, conn.transaction():
+                    if int(now_w * 10) % 50 == 0:
+                        conn.execute(
+                            "DELETE FROM public.login_lockout_state WHERE locked_until < %s",
+                            (cutoff_w,),
+                        )
                     for skey, max_f in ((ip_key, self.max_failures), (acct_key, self.account_max_failures)):
                         row = conn.execute(
                             "SELECT fail_times, locked_until FROM public.login_lockout_state WHERE scope_key = %s FOR UPDATE",

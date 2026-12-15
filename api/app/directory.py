@@ -527,6 +527,7 @@ def list_contacts(_: dict = Depends(require_permission("directory.manage"))):
 
 @router.post("/contacts", status_code=201)
 def create_contact(body: ContactIn, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Creating directory contacts")
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Name is required")
@@ -555,6 +556,7 @@ def create_contact(body: ContactIn, user: dict = Depends(require_permission("dir
 
 @router.patch("/contacts/{contact_id}")
 def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Updating directory contacts")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_directory_entries SET "
@@ -613,6 +615,7 @@ def list_faqs(_: dict = Depends(require_permission("directory.manage"))):
 
 @router.post("/faqs", status_code=201)
 def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Creating FAQs")
     q_text = body.question.strip()
     if not q_text:
         raise HTTPException(status_code=400, detail="Question is required")
@@ -629,6 +632,7 @@ def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.m
 
 @router.patch("/faqs/{faq_id}")
 def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Updating FAQs")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_faqs SET "
@@ -680,6 +684,7 @@ def list_resources(_: dict = Depends(require_permission("directory.manage"))):
 
 @router.post("/resources", status_code=201)
 def create_resource(body: ResourceIn, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Creating community resources")
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Resource name is required")
@@ -711,6 +716,7 @@ def create_resource(body: ResourceIn, user: dict = Depends(require_permission("d
 
 @router.patch("/resources/{resource_id}")
 def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Updating community resources")
     website_url = _clean_optional_url(body.website_url) if body.website_url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
@@ -775,6 +781,7 @@ def list_boards(_: dict = Depends(require_permission("directory.manage"))):
 
 @router.post("/boards", status_code=201)
 def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Creating board members")
     bname = body.board_name.strip()
     if not bname:
         raise HTTPException(status_code=400, detail="Board / Commission name is required")
@@ -803,6 +810,7 @@ def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permis
 
 @router.patch("/boards/{board_id}")
 def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Updating board members")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_board_members SET "
@@ -885,6 +893,7 @@ def list_locations(_: dict = Depends(require_permission("directory.manage"))):
 
 @router.post("/locations", status_code=201)
 def create_location(body: LocationIn, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Creating city locations")
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Location name is required")
@@ -918,6 +927,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
 
 @router.patch("/locations/{loc_id}")
 def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(require_permission("directory.manage"))):
+    require_not_demo_mode("Updating city locations")
     website_url = _clean_optional_url(body.website_url) if body.website_url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
