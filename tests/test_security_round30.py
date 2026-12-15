@@ -36,7 +36,7 @@ class TestRound30SecurityStaticTests(unittest.TestCase):
         self.assertIn("S3_ACCESS_KEY_FILE: /run/secrets/s3_access_key", stack)
         self.assertIn("S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key", stack)
         self.assertIn("-s3.config=/run/secrets/seaweedfs_s3_config", stack)
-        self.assertIn("-filer.bindIp=127.0.0.1", stack)
+        self.assertIn("-filer.exposeDirectoryData=false", stack)
         self.assertIn("seaweedfs_s3_config:", stack)
 
         deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
