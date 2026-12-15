@@ -437,12 +437,17 @@ def check_file(path: Path) -> list[str]:
                             f"{rel}:{a.lineno}: public route {node.name}({a.arg}) uses unbounded str query parameter; add Query(..., max_length=...)"
                         )
 
-    # 12. Blocking PDF/OCR/subprocess calls directly inside async def handlers
+    # 12. Blocking PDF/OCR/subprocess/DB/storage/SMTP calls directly inside async def handlers
     _BLOCKING_ASYNC_CALLS = {
         "remediate_pdf_bytes",
         "pdf_to_accessible_html",
         "extract_pdf_document",
         "subprocess.run",
+        "pool.connection",
+        "raw_connection",
+        "_storage",
+        "staged_object",
+        "send_direct_email",
     }
     for node in ast.walk(tree):
         if isinstance(node, ast.AsyncFunctionDef):
