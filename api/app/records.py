@@ -129,7 +129,7 @@ class RecordCreateIn(BaseModel):
     counterparty: str = Field(default="", max_length=300)
     effective_date: str = Field(default="", max_length=64)
     expiration_date: str = Field(default="", max_length=64)
-    renewal_notice_days: int = 30
+    renewal_notice_days: int = Field(default=30, ge=0, le=3650)
     status: str = Field(default="active", max_length=32)
     tags: str = Field(default="", max_length=1000)
     notes: str = Field(default="", max_length=20000)
@@ -144,7 +144,7 @@ class RecordPatchIn(BaseModel):
     counterparty: str | None = Field(default=None, max_length=300)
     effective_date: str | None = Field(default=None, max_length=64)
     expiration_date: str | None = Field(default=None, max_length=64)
-    renewal_notice_days: int | None = None
+    renewal_notice_days: int | None = Field(default=None, ge=0, le=3650)
     status: str | None = Field(default=None, max_length=32)
     tags: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=20000)
@@ -194,7 +194,7 @@ def _hydrate_records(conn, rows: list[tuple]) -> list[dict]:
                     expiry_flag = "expired"
                 elif exp_d <= today + timedelta(days=notice_days):
                     expiry_flag = "expiring_soon"
-            except ValueError:
+            except (ValueError, OverflowError):
                 logger.warning("Records notification or storage cleanup failed", exc_info=True)
         out.append({
             "id": r[0],
@@ -505,7 +505,7 @@ async def upload_foia_fulfillment_file(
                 ).fetchone()
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
-        record_audit(user["username"], "records.foia_upload", f"{row[1]}: {orig_name}")
+        record_audit(user["username"], "records.foia_upload", "public_records_requests", row[0], f"{row[1]}: {orig_name}")
         return _row_to_foia(row)
 
     return await run_in_threadpool(_store_foia)
@@ -568,6 +568,7 @@ def update_foia_request(
     body: FoiaRequestPatch,
     user: dict = Depends(require_permission("records.manage")),
 ):
+    require_not_demo_mode("Updating FOIA requests")
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
@@ -603,7 +604,7 @@ def update_foia_request(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
-    record_audit(user["username"], "records.foia_update", f"Updated {row[1]} -> {row[8]}")
+    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row[1]} -> {row[8]}")
     if row[3] and "@" in row[3] and norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
         from .integrations import send_direct_email
         send_direct_email(
@@ -630,7 +631,7 @@ def delete_foia_request(req_id: int, user: dict = Depends(require_permission("re
             _storage().remove_object(_bucket(), row[1])
         except Exception:
             logger.warning("Records notification or storage cleanup failed", exc_info=True)
-    record_audit(user["username"], "records.foia_delete", f"Deleted {row[0]}")
+    record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row[0]}")
     return {"deleted": True, "id": req_id}
 
 
@@ -693,6 +694,7 @@ def create_record(
     request: Request,
     user: dict = Depends(require_permission("records.manage")),
 ):
+    require_not_demo_mode("Creating repository records")
     if not body.title.strip():
         raise HTTPException(status_code=400, detail="Title is required")
     if body.status not in RECORD_STATUSES:
@@ -713,7 +715,7 @@ def create_record(
                 body.counterparty.strip(),
                 eff_date,
                 exp_date,
-                max(0, int(body.renewal_notice_days)),
+                min(3650, max(0, int(body.renewal_notice_days))),
                 body.status,
                 body.tags.strip(),
                 body.notes.strip(),
@@ -746,6 +748,7 @@ def update_record(
     body: RecordPatchIn,
     user: dict = Depends(require_permission("records.manage")),
 ):
+    require_not_demo_mode("Updating repository records")
     if body.status is not None and body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
     eff_date = _validate_optional_iso_date(body.effective_date, "effective_date") if body.effective_date is not None else None
@@ -776,7 +779,7 @@ def update_record(
                 body.counterparty.strip() if body.counterparty is not None else None,
                 eff_date,
                 exp_date,
-                max(0, int(body.renewal_notice_days)) if body.renewal_notice_days is not None else None,
+                min(3650, max(0, int(body.renewal_notice_days))) if body.renewal_notice_days is not None else None,
                 body.status,
                 body.tags.strip() if body.tags is not None else None,
                 body.notes.strip() if body.notes is not None else None,
