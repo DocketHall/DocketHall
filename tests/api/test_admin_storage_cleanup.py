@@ -82,10 +82,13 @@ def test_admin_storage_list_delete_and_purge(admin_client, applicant_client, ano
     assert dry.status_code == 200, dry.text
     assert orphan_key in dry.json()["keys"]
 
-    # Live purge deletes the orphan
-    purge = admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 0, "dry_run": False})
-    assert purge.status_code == 200, purge.text
-    assert purge.json()["deleted_count"] >= 1
+    # Non-dry-run purge with grace_hours=0 is rejected to protect in-flight uploads
+    purge_zero = admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 0, "dry_run": False})
+    assert purge_zero.status_code == 400, purge_zero.text
+
+    # Explicit delete removes the orphan
+    del_orphan = admin_client.delete(f"/api/backup/storage/object?key={orphan_key}")
+    assert del_orphan.status_code == 200, del_orphan.text
 
     after = admin_client.get("/api/backup/storage?grace_hours=0")
     assert orphan_key not in {it["key"] for it in after.json()["items"]}
