@@ -15,8 +15,10 @@
 
 """Custom City Info Pages & Quick Links module."""
 from datetime import date
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -207,17 +209,17 @@ def get_public_pages(q: str = Query("", max_length=200)):
             p_rows = conn.execute(
                 "SELECT id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at "
                 "FROM city_pages WHERE is_public = TRUE AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR category ILIKE %s) "
-                "ORDER BY sort_order ASC, title ASC",
+                "ORDER BY sort_order ASC, title ASC LIMIT 200",
                 (ql, ql, ql, ql),
             ).fetchall()
         else:
             p_rows = conn.execute(
                 "SELECT id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at "
-                "FROM city_pages WHERE is_public = TRUE ORDER BY sort_order ASC, title ASC"
+                "FROM city_pages WHERE is_public = TRUE ORDER BY sort_order ASC, title ASC LIMIT 200"
             ).fetchall()
         l_rows = conn.execute(
             "SELECT id, label, description, url, sort_order, is_public, created_at "
-            "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC"
+            "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC LIMIT 200"
         ).fetchall()
     return {
         "pages": [_row_to_page(r) for r in p_rows],
@@ -251,12 +253,20 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
             while conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
                 slug = f"{dated}-{n}"
                 n += 1
-        row = conn.execute(
-            "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at",
-            (slug, title, body.summary.strip(), body.body.strip(), body.category.strip() or "City Services", body.sort_order, body.is_public, user["username"]),
-        ).fetchone()
+        row = None
+        for attempt in range(5):
+            candidate = slug if attempt == 0 else f"{slug[:56]}-{uuid.uuid4().hex[:6]}"
+            try:
+                row = conn.execute(
+                    "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                    "RETURNING id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at",
+                    (candidate, title, body.summary.strip(), body.body.strip(), body.category.strip() or "City Services", body.sort_order, body.is_public, user["username"]),
+                ).fetchone()
+                break
+            except UniqueViolation as exc:
+                if attempt == 4:
+                    raise HTTPException(status_code=409, detail="Page slug already exists; please retry") from exc
     record_audit(user["username"], "pages.create", title)
     return _row_to_page(row)
 
@@ -365,16 +375,16 @@ def seed_legal_templates(user: dict = Depends(require_permission("pages.manage")
     skipped: list[str] = []
     with pool.connection() as conn:
         for idx, tpl in enumerate(LEGAL_TEMPLATES):
-            exists = conn.execute("SELECT id FROM city_pages WHERE slug = %s", (tpl["slug"],)).fetchone()
-            if exists:
-                skipped.append(tpl["slug"])
-                continue
-            conn.execute(
+            row = conn.execute(
                 "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, TRUE, %s)",
+                "VALUES (%s, %s, %s, %s, %s, %s, TRUE, %s) "
+                "ON CONFLICT (slug) DO NOTHING RETURNING id",
                 (tpl["slug"], tpl["title"], tpl["summary"], tpl["body"], tpl["category"], 90 + idx, user["username"]),
-            )
-            created.append(tpl["slug"])
+            ).fetchone()
+            if row:
+                created.append(tpl["slug"])
+            else:
+                skipped.append(tpl["slug"])
     if created:
         record_audit(user["username"], "pages.seed_legal_templates", f"Created {', '.join(created)}")
     return {"created": created, "skipped": skipped}

@@ -25,6 +25,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .agendas import _bucket, _storage
@@ -188,23 +189,31 @@ class PhotoPatch(BaseModel):
     sort_order: int | None = None
 
 
-def _album_dict(conn, r, *, public_only: bool = False) -> dict:
+def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None = None, first_photo_id: int | None = None) -> dict:
     aid = r[0]
     cover_id = r[4]
-    if public_only:
-        count_row = conn.execute(
-            "SELECT COUNT(*), MIN(id) FROM photo_items "
-            "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
-            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
-            (aid,),
-        ).fetchone()
+    if len(r) >= 13:
+        resolved_count = int(r[11] or 0)
+        resolved_first = r[12]
+    elif photo_count is not None:
+        resolved_count = photo_count
+        resolved_first = first_photo_id
     else:
-        count_row = conn.execute(
-            "SELECT COUNT(*), MIN(id) FROM photo_items WHERE album_id = %s",
-            (aid,),
-        ).fetchone()
-    photo_count = int(count_row[0] or 0) if count_row else 0
-    effective_cover = cover_id or (count_row[1] if count_row else None)
+        if public_only:
+            count_row = conn.execute(
+                "SELECT COUNT(*), MIN(id) FROM photo_items "
+                "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
+                "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
+                (aid,),
+            ).fetchone()
+        else:
+            count_row = conn.execute(
+                "SELECT COUNT(*), MIN(id) FROM photo_items WHERE album_id = %s",
+                (aid,),
+            ).fetchone()
+        resolved_count = int(count_row[0] or 0) if count_row else 0
+        resolved_first = count_row[1] if count_row else None
+    effective_cover = cover_id or resolved_first
     return {
         "id": aid,
         "slug": r[1],
@@ -218,13 +227,17 @@ def _album_dict(conn, r, *, public_only: bool = False) -> dict:
         "created_by": r[8],
         "created_at": r[9].isoformat() if r[9] else None,
         "updated_at": r[10].isoformat() if r[10] else None,
-        "photo_count": photo_count,
+        "photo_count": resolved_count,
     }
 
 
 _ALBUM_COLS = (
     "id, slug, title, description, cover_photo_id, sort_order, "
     "is_public, allow_likes, created_by, created_at, updated_at"
+)
+_ALBUM_COLS_A = (
+    "a.id, a.slug, a.title, a.description, a.cover_photo_id, a.sort_order, "
+    "a.is_public, a.allow_likes, a.created_by, a.created_at, a.updated_at"
 )
 
 
@@ -233,7 +246,14 @@ _ALBUM_COLS = (
 def list_public_albums():
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_ALBUM_COLS} FROM photo_albums WHERE is_public = TRUE ORDER BY sort_order ASC, id DESC"
+            f"SELECT {_ALBUM_COLS_A}, COUNT(p.id), MIN(p.id) "
+            "FROM photo_albums a "
+            "LEFT JOIN photo_items p ON p.album_id = a.id "
+            "AND p.is_published = TRUE AND p.publish_at <= now() "
+            "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+            "WHERE a.is_public = TRUE "
+            "GROUP BY a.id "
+            "ORDER BY a.sort_order ASC, a.id DESC"
         ).fetchall()
         return [_album_dict(conn, r, public_only=True) for r in rows]
 
@@ -242,14 +262,21 @@ def list_public_albums():
 def get_public_album(album_ref: str):
     ref = album_ref.strip()
     with pool.connection() as conn:
+        base_sql = (
+            f"SELECT {_ALBUM_COLS_A}, COUNT(p.id), MIN(p.id) "
+            "FROM photo_albums a "
+            "LEFT JOIN photo_items p ON p.album_id = a.id "
+            "AND p.is_published = TRUE AND p.publish_at <= now() "
+            "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+        )
         if ref.isdigit():
             row = conn.execute(
-                f"SELECT {_ALBUM_COLS} FROM photo_albums WHERE id = %s AND is_public = TRUE",
+                base_sql + "WHERE a.id = %s AND a.is_public = TRUE GROUP BY a.id",
                 (int(ref),),
             ).fetchone()
         else:
             row = conn.execute(
-                f"SELECT {_ALBUM_COLS} FROM photo_albums WHERE slug = %s AND is_public = TRUE",
+                base_sql + "WHERE a.slug = %s AND a.is_public = TRUE GROUP BY a.id",
                 (ref,),
             ).fetchone()
         if not row:
@@ -259,7 +286,7 @@ def get_public_album(album_ref: str):
             f"SELECT {_PHOTO_COLS} FROM photo_items "
             "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
             "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
-            "ORDER BY sort_order ASC, id ASC",
+            "ORDER BY sort_order ASC, id ASC LIMIT 500",
             (row[0],),
         ).fetchall()
         album["photos"] = [_photo_dict(p, album["title"]) for p in photos]
@@ -314,6 +341,7 @@ def get_photo_image(photo_id: int, request: Request):
             "Content-Disposition": f'inline; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": cache_hdr,
+            "Vary": "Host, Cookie",
         },
     )
 
@@ -340,7 +368,11 @@ def like_public_photo(photo_id: int):
 def list_albums(_: dict = Depends(require_permission("gallery.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
-            f"SELECT {_ALBUM_COLS} FROM photo_albums ORDER BY sort_order ASC, id DESC"
+            f"SELECT {_ALBUM_COLS_A}, COUNT(p.id), MIN(p.id) "
+            "FROM photo_albums a "
+            "LEFT JOIN photo_items p ON p.album_id = a.id "
+            "GROUP BY a.id "
+            "ORDER BY a.sort_order ASC, a.id DESC"
         ).fetchall()
         return [_album_dict(conn, r) for r in rows]
 
@@ -352,13 +384,20 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
     if not title:
         raise HTTPException(status_code=400, detail="Album title is required")
     with pool.connection() as conn:
-        slug = _unique_album_slug(conn, title)
-        row = conn.execute(
-            f"INSERT INTO photo_albums (slug, title, description, sort_order, is_public, allow_likes, created_by) "
-            f"VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING {_ALBUM_COLS}",
-            (slug, title, body.description.strip(), int(body.sort_order), bool(body.is_public), bool(body.allow_likes), user["username"]),
-        ).fetchone()
-        album = _album_dict(conn, row)
+        row = None
+        for attempt in range(5):
+            slug = _unique_album_slug(conn, title) if attempt == 0 else f"{_unique_album_slug(conn, title)[:54]}-{uuid.uuid4().hex[:6]}"
+            try:
+                row = conn.execute(
+                    f"INSERT INTO photo_albums (slug, title, description, sort_order, is_public, allow_likes, created_by) "
+                    f"VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING {_ALBUM_COLS}",
+                    (slug, title, body.description.strip(), int(body.sort_order), bool(body.is_public), bool(body.allow_likes), user["username"]),
+                ).fetchone()
+                break
+            except UniqueViolation as exc:
+                if attempt == 4:
+                    raise HTTPException(status_code=409, detail="Album slug already exists; please retry") from exc
+        album = _album_dict(conn, row, photo_count=0, first_photo_id=None)
     record_audit(user["username"], "gallery.album_created", "photo_albums", row[0], f"Created album '{title}'")
     return album
 
@@ -495,7 +534,11 @@ async def upload_photo(
         obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
         with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
             with pool.connection() as conn, conn.transaction():
-                locked_alb = conn.execute("SELECT id FROM photo_albums WHERE id = %s FOR SHARE", (album_id,)).fetchone()
+                lock_clause = "FOR UPDATE" if (set_as_cover or alb[2] is None) else "FOR SHARE"
+                locked_alb = conn.execute(
+                    f"SELECT id, cover_photo_id FROM photo_albums WHERE id = %s {lock_clause}",
+                    (album_id,),
+                ).fetchone()
                 if not locked_alb:
                     raise HTTPException(status_code=404, detail="Album not found")
                 row = conn.execute(
@@ -518,7 +561,7 @@ async def upload_photo(
                         user["username"],
                     ),
                 ).fetchone()
-                if set_as_cover or alb[2] is None:
+                if set_as_cover or locked_alb[1] is None:
                     conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
 
         record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
