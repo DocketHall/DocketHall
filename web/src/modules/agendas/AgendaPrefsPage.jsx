@@ -222,7 +222,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                   <button
                     type="button"
                     aria-label={`Remove ${b}`}
-                    style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, padding: 0, lineHeight: 1 }}
+                    style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
                     onClick={() => setBodies(prev => prev.filter((_, i) => i !== idx))}
                   >
                     &times;
@@ -271,7 +271,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                 <button
                   type="button"
                   aria-label={`Remove ${s}`}
-                  style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, padding: 0, lineHeight: 1 }}
+                  style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
                   onClick={() => setSections(prev => prev.filter((_, i) => i !== idx))}
                 >
                   &times;

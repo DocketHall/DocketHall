@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { hasControlChars, safeHttpUrl } from './safeUrl.js';
 
 function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
   const linkRe = /((?:City\s+)?Code\s+§+\s*\d+(?:\.\d+)+(?:\([^)]+\))*|Sections?\s+\d+(?:\.\d+)+(?:\([^)]+\))*|§+\s*\d+(?:\.\d+)+(?:\([^)]+\))*|(?<![$,\d])\b\d{3}\.\d{2,3}(?:\.\d+)?(?:\([^)]+\))*(?!\d|%)|\bPRM-\d{4}-\d{3,4}\b|\bCMP-\d{4}-\d{3,4}\b)/gi;
@@ -102,13 +103,15 @@ function formatMathExpression(expr) {
   return s;
 }
 
-function normalizeSafeHref(rawHref) {
+export function normalizeSafeHref(rawHref) {
   const href = String(rawHref || '').trim();
-  if (!href) return null;
+  if (!href || hasControlChars(href)) return null;
   if (href.startsWith('//') || href.includes('\\') || /%5c/i.test(href)) return null;
-  if (/^(https?:\/\/|\/|#)/i.test(href)) return href;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return null;
-  return `/${href.replace(/^\.\//, '')}`;
+  if (href.startsWith('#')) return href;
+  const candidate = (!/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('/'))
+    ? `/${href.replace(/^\.\//, '')}`
+    : href;
+  return safeHttpUrl(candidate) || null;
 }
 
 function preprocessMarkdown(rawText) {

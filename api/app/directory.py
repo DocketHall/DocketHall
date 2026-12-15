@@ -18,10 +18,11 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
+from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import require_public_card_enabled
 
@@ -206,6 +207,11 @@ class ContactIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class ContactPatch(BaseModel):
     name: str | None = Field(None, max_length=160)
@@ -218,6 +224,11 @@ class ContactPatch(BaseModel):
     is_elected: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str | None) -> str | None:
+        return None if v is None else validate_optional_email(v)
 
 
 class FaqIn(BaseModel):
@@ -249,6 +260,11 @@ class ResourceIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class ResourcePatch(BaseModel):
     name: str | None = Field(None, max_length=200)
@@ -262,6 +278,11 @@ class ResourcePatch(BaseModel):
     is_featured: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str | None) -> str | None:
+        return None if v is None else validate_optional_email(v)
 
 
 def _clean_optional_url(raw: str) -> str:
@@ -357,6 +378,11 @@ class BoardMemberIn(BaseModel):
     sort_order: int = 0
     notes: str = Field("", max_length=2000)
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class BoardMemberPatch(BaseModel):
     board_name: str | None = Field(None, max_length=160)
@@ -369,6 +395,11 @@ class BoardMemberPatch(BaseModel):
     is_public: bool | None = None
     sort_order: int | None = None
     notes: str | None = Field(None, max_length=2000)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str | None) -> str | None:
+        return None if v is None else validate_optional_email(v)
 
 
 def _row_to_location(r) -> dict:
@@ -409,6 +440,11 @@ class LocationIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class LocationPatch(BaseModel):
     name: str | None = Field(None, max_length=200)
@@ -425,6 +461,11 @@ class LocationPatch(BaseModel):
     longitude: float | None = Field(None, ge=-180.0, le=180.0, allow_inf_nan=False)
     sort_order: int | None = None
     is_public: bool | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, v: str | None) -> str | None:
+        return None if v is None else validate_optional_email(v)
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("directory"))])
@@ -900,10 +941,12 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
     website_url = _clean_optional_url(body.website_url)
     with pool.connection() as conn:
         row = conn.execute(
-            "INSERT INTO city_locations "
-            "(name, category, description, address, hours, phone, email, website_url, "
-            " amenities, ada_accessible, latitude, longitude, sort_order, is_public) "
-            f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_LOC_COLS}",
+            sql.SQL(
+                "INSERT INTO city_locations "
+                "(name, category, description, address, hours, phone, email, website_url, "
+                " amenities, ada_accessible, latitude, longitude, sort_order, is_public) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {}"
+            ).format(sql.SQL(_LOC_COLS)),
             (
                 name,
                 body.category.strip() or "Park & Trail",
@@ -931,23 +974,25 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
     website_url = _clean_optional_url(body.website_url) if body.website_url is not None else None
     with pool.connection() as conn:
         row = conn.execute(
-            "UPDATE city_locations SET "
-            "name = COALESCE(%s, name), "
-            "category = COALESCE(%s, category), "
-            "description = COALESCE(%s, description), "
-            "address = COALESCE(%s, address), "
-            "hours = COALESCE(%s, hours), "
-            "phone = COALESCE(%s, phone), "
-            "email = COALESCE(%s, email), "
-            "website_url = COALESCE(%s, website_url), "
-            "amenities = COALESCE(%s, amenities), "
-            "ada_accessible = COALESCE(%s, ada_accessible), "
-            "latitude = COALESCE(%s, latitude), "
-            "longitude = COALESCE(%s, longitude), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "is_public = COALESCE(%s, is_public), "
-            "updated_at = now() "
-            f"WHERE id = %s RETURNING {_LOC_COLS}",
+            sql.SQL(
+                "UPDATE city_locations SET "
+                "name = COALESCE(%s, name), "
+                "category = COALESCE(%s, category), "
+                "description = COALESCE(%s, description), "
+                "address = COALESCE(%s, address), "
+                "hours = COALESCE(%s, hours), "
+                "phone = COALESCE(%s, phone), "
+                "email = COALESCE(%s, email), "
+                "website_url = COALESCE(%s, website_url), "
+                "amenities = COALESCE(%s, amenities), "
+                "ada_accessible = COALESCE(%s, ada_accessible), "
+                "latitude = COALESCE(%s, latitude), "
+                "longitude = COALESCE(%s, longitude), "
+                "sort_order = COALESCE(%s, sort_order), "
+                "is_public = COALESCE(%s, is_public), "
+                "updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_LOC_COLS)),
             (
                 body.name.strip() if body.name is not None else None,
                 body.category.strip() if body.category is not None else None,
