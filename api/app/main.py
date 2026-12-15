@@ -112,8 +112,29 @@ def _run_daily_jobs_for_all_tenants() -> None:
                         logger.exception("Daily job %s failed for tenant %s", label, slug)
 
 
+def _warn_plaintext_managed_secrets() -> None:
+    if not auth.is_managed_hosting() or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+        return
+    for var in (
+        "PLATFORM_ADMIN_TOKEN",
+        "SESSION_SECRET",
+        "SMTP_PASSWORD",
+        "GEMINI_API_KEY",
+        "PLATFORM_SUPPORT_PASSWORD",
+        "POSTGRES_PASSWORD",
+        "S3_SECRET_KEY",
+    ):
+        if os.environ.get(var, "").strip() and not os.environ.get(f"{var}_FILE", "").strip():
+            logger.warning(
+                "Managed hosting: %s is supplied via plaintext environment variable instead of %s_FILE secret",
+                var,
+                var,
+            )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _warn_plaintext_managed_secrets()
     open_pool()
     tenancy.bootstrap()
     tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
