@@ -48,7 +48,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
             <>
-            <table aria-label="Public Records / FOIA Requests ( )" className="border-collapse">
+            <table aria-label="Public Records / FOIA Requests" className="border-collapse">
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: 6 }}>Request #</th>

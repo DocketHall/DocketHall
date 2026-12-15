@@ -391,7 +391,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           <p className="muted">No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</p>
         ) : (
           <>
-          <table aria-label="All Posts ( )">
+          <table aria-label="All Posts">
             <thead>
               <tr>
                 <th scope="col">Title</th>
@@ -511,7 +511,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           {!respPanel.items.length ? (
             <p className="muted" style={{ margin: 0 }}>No responses submitted yet.</p>
           ) : (
-            <table aria-label="— ( )">
+            <table aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
               <thead>
                 <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
               </thead>

@@ -214,7 +214,7 @@ export default function WebhooksTab() {
           <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Configured Endpoints ( )" className="table" style={{ width: '100%' }}>
+            <table aria-label="Configured Endpoints" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Name &amp; URL</th>
@@ -262,7 +262,7 @@ export default function WebhooksTab() {
           <div className="empty-state">No webhook deliveries recorded yet.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Recent Deliveries ( )" className="table" style={{ width: '100%' }}>
+            <table aria-label="Recent Deliveries" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Time</th>

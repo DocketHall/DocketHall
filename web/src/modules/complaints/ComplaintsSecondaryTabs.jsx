@@ -27,7 +27,7 @@ export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
           {!woList.length ? (
             <p className="muted" style={{ margin: 0 }}>No Public Works work orders yet.</p>
           ) : (
-            <table aria-label="Public Works & 311 Work Orders ( )" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Public Works & 311 Work Orders" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: 6 }}>WO #</th>
