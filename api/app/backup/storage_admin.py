@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _storage
 from ..audit import record_audit
-from ..auth import require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
+from ..auth import require_infra_admin, require_not_demo_mode, require_recent_reauth
 from ..db import pool
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 
