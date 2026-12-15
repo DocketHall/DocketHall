@@ -19,13 +19,14 @@ import logging
 import threading
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 from pypdf import PdfReader
 
-from .auth import current_user
+from .auth import require_permission
+from .tenancy import get_current_tenant_slug
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -33,13 +34,31 @@ _MAX_CHECK_BYTES = 50 * 1024 * 1024
 _PDF_CHECK_SEMAPHORE = threading.Semaphore(4)
 
 
-def _require_authenticated(request: Request) -> dict:
-    user = current_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    if user.get("role") in ("applicant", "read_only"):
-        raise HTTPException(status_code=403, detail="Staff or administrator access required")
-    return user
+class _TenantConcurrencyLimiter:
+    """Thread-safe per-tenant concurrency limiter to prevent single-tenant starvation."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._lock = threading.Lock()
+        self._semaphores: dict[str, threading.Semaphore] = {}
+
+    def _get(self, tenant_slug: str) -> threading.Semaphore:
+        slug = (tenant_slug or "default").strip().lower() or "default"
+        with self._lock:
+            sem = self._semaphores.get(slug)
+            if sem is None:
+                sem = threading.Semaphore(self._limit)
+                self._semaphores[slug] = sem
+            return sem
+
+    def acquire(self, tenant_slug: str) -> bool:
+        return self._get(tenant_slug).acquire(blocking=False)
+
+    def release(self, tenant_slug: str) -> None:
+        self._get(tenant_slug).release()
+
+
+_TENANT_CHECK_LIMITER = _TenantConcurrencyLimiter(2)
 
 
 def _resolve(obj: Any) -> Any:
@@ -258,18 +277,24 @@ def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str
 @router.post("/check")
 async def check_uploaded_pdf(
     file: UploadFile = File(...),
-    _: dict = Depends(_require_authenticated),
+    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
 ):
     data = await file.read(_MAX_CHECK_BYTES + 1)
     # audit-exempt: stateless uploaded-PDF compliance check
     if len(data) > _MAX_CHECK_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks. Please retry shortly.")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
-        return await run_in_threadpool(check_pdf_compliance, data, file.filename or "uploaded.pdf")
+        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks. Please retry shortly.")
+        try:
+            return await run_in_threadpool(check_pdf_compliance, data, file.filename or "uploaded.pdf")
+        finally:
+            _PDF_CHECK_SEMAPHORE.release()
     finally:
-        _PDF_CHECK_SEMAPHORE.release()
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
 
 
 from .pdf_remediate import router as _remediate_router  # noqa: E402

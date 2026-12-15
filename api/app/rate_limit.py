@@ -64,6 +64,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/auth/totp", 10, 300),
     ("GET", "/api/auth/o365/login", 30, 60),
     ("GET", "/api/auth/o365/callback", 30, 60),
+    ("POST", "/api/agendas/council/submissions", 20, 60),
     ("POST", "/api/payments/checkout", 20, 60),
     ("POST", "/api/payments/verify-session", 30, 60),
     ("POST", "/api/payments/webhook", 60, 60),
@@ -81,7 +82,9 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/records/requests/public", 30, 60),
     ("GET", "/api/records/requests/public-lookup", 60, 60),
     ("GET", "/api/records/requests/public-download", 30, 60),
-    ("POST", "/api/calendar/reservations/public", 30, 60),
+    ("GET", "/api/calendar/public", 60, 60),
+    ("GET", "/api/calendar/programs/public", 60, 60),
+    ("POST", "/api/calendar/reservations/public", 10, 300),
     ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
     ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),
     ("GET", "/api/codification/public/full.pdf", 10, 60),
@@ -101,6 +104,9 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/public/performance.csv", 30, 60),
     ("GET", "/api/calendar/public/ics", 30, 60),
     ("GET", "/api/blog/rss.xml", 30, 60),
+    ("GET", "/api/directory/public", 60, 60),
+    ("GET", "/api/directory/locations/public", 60, 60),
+    ("GET", "/api/docs/public", 60, 60),
     ("POST", "/api/utilities/accounts/apply", 15, 300),
     ("POST", "/api/utilities/mail-webhook", 60, 60),
     ("POST", "/api/integrations/webhooks", 20, 60),
@@ -168,6 +174,8 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
     if m == "GET":
         if path.startswith("/api/notices/public/") and path.endswith("/attachment"):
             return "/api/notices/public/attachment", 30, 60
+    if m == "POST" and path.startswith("/api/agendas/council/submissions/") and path.endswith("/documents"):
+        return "/api/agendas/council/submissions/documents", 20, 60
     for rule_m, prefix, limit, window in _RULES:
         if m == rule_m and (path == prefix or path.startswith(prefix + "/")):
             return prefix, limit, window
@@ -182,6 +190,12 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             path.endswith("/packet.pdf") or path.endswith("/minutes.pdf")
         ):
             return "/api/agendas/public/pdf", 20, 60
+        if path.startswith("/api/agendas/public/") and path.endswith("/live-board"):
+            return "/api/agendas/public/live-board", 60, 60
+        if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
+            return "/api/agendas/public/speakers", 60, 60
+        if path.startswith("/api/agendas/public/") and path.count("/") == 4:
+            return "/api/agendas/public/detail", 60, 60
         if path.startswith("/api/codification/sections/") and path.endswith("/pdf"):
             return "/api/codification/sections/pdf", 20, 60
     if m == "POST":

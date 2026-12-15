@@ -87,7 +87,7 @@ class SecurityAuditRound4StaticTests(unittest.TestCase):
         self.assertIn('if not user:\n        raise HTTPException(status_code=401, detail="Not authenticated")', docs_src)
         for rel in ("api/app/pdf_check.py", "api/app/pdf_remediate.py"):
             src = (ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn('user.get("role") in ("applicant", "read_only")', src)
+            self.assertIn('require_permission("agendas.manage", "settings.manage")', src)
 
         # 11. PdfAccessibilityPage avoids dangerouslySetInnerHTML
         pdf_page = (ROOT / "web" / "src" / "core" / "PdfAccessibilityPage.jsx").read_text(encoding="utf-8")
