@@ -17,7 +17,7 @@ class SecurityRound87Tests(unittest.TestCase):
     def test_confirm_ai_actions_enforces_reauth_on_pydantic_models(self):
         from app.ai_assistant.routes import AiConfirmIn, AiPendingActionIn, confirm_ai_actions
 
-        body = AiConfirmIn(pending_actions=[AiPendingActionIn(tool="update_user_role", args={}, confirm_token="tok")])
+        body = AiConfirmIn(pending_actions=[AiPendingActionIn(tool="update_user_role", args={}, confirm_token="token-1234567890")])
         with (
             patch("app.ai_assistant.routes._require_ai_module_enabled"),
             patch("app.ai_assistant.routes.require_recent_reauth", side_effect=HTTPException(status_code=403, detail="reauth")) as mock_reauth,
