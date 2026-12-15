@@ -133,8 +133,11 @@ CREATE INDEX IF NOT EXISTS rate_limit_hits_lookup_idx
 CREATE UNLOGGED TABLE IF NOT EXISTS public.login_lockout_state (
     scope_key    TEXT PRIMARY KEY,
     fail_times   JSONB NOT NULL DEFAULT '[]'::jsonb,
-    locked_until DOUBLE PRECISION NOT NULL DEFAULT 0
+    locked_until DOUBLE PRECISION NOT NULL DEFAULT 0,
+    updated_at   DOUBLE PRECISION NOT NULL DEFAULT 0
 );
+ALTER TABLE public.login_lockout_state
+    ADD COLUMN IF NOT EXISTS updated_at DOUBLE PRECISION NOT NULL DEFAULT 0;
 """
 
 
@@ -417,8 +420,8 @@ class LoginAttemptTracker:
                 with raw_connection() as conn, conn.transaction():
                     if int(now_w * 10) % 50 == 0:
                         conn.execute(
-                            "DELETE FROM public.login_lockout_state WHERE locked_until < %s",
-                            (cutoff_w,),
+                            "DELETE FROM public.login_lockout_state WHERE locked_until < %s AND updated_at < %s",
+                            (cutoff_w, cutoff_w),
                         )
                     for skey, max_f in ((ip_key, self.max_failures), (acct_key, self.account_max_failures)):
                         row = conn.execute(
@@ -433,10 +436,11 @@ class LoginAttemptTracker:
                             until = now_w + self.lockout_sec
                             locked = True
                         conn.execute(
-                            "INSERT INTO public.login_lockout_state (scope_key, fail_times, locked_until) "
-                            "VALUES (%s, %s, %s) "
-                            "ON CONFLICT (scope_key) DO UPDATE SET fail_times = EXCLUDED.fail_times, locked_until = EXCLUDED.locked_until",
-                            (skey, Jsonb(fails), until),
+                            "INSERT INTO public.login_lockout_state (scope_key, fail_times, locked_until, updated_at) "
+                            "VALUES (%s, %s, %s, %s) "
+                            "ON CONFLICT (scope_key) DO UPDATE SET "
+                            "fail_times = EXCLUDED.fail_times, locked_until = EXCLUDED.locked_until, updated_at = EXCLUDED.updated_at",
+                            (skey, Jsonb(fails), until, now_w),
                         )
                 return self.lockout_sec if locked else 0
             except Exception:

@@ -783,6 +783,15 @@ def setup_totp(user: dict = Depends(require_admin)):
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
     secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
     with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "SELECT COALESCE(totp_enabled, FALSE) FROM users WHERE id = %s FOR UPDATE",
+            (user["id"],),
+        ).fetchone()
+        if row and row[0]:
+            raise HTTPException(
+                status_code=409,
+                detail="TOTP 2FA is already enabled. Disable it first before reconfiguring.",
+            )
         conn.execute(
             "UPDATE users SET totp_secret = %s, totp_enabled = FALSE WHERE id = %s",
             (secret, user["id"]),
@@ -1066,6 +1075,8 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             if not urow:
                 raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
             uname = urow[0]
+            if body.new_password.strip().lower() == uname.lower():
+                raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
             conn.execute(
                 "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
                 (hash_password(body.new_password), body.new_password == "admin", uid),
