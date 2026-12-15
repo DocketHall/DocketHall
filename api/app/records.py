@@ -569,6 +569,7 @@ def update_foia_request(
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
+    due_date = _validate_optional_iso_date(body.due_date, "due_date") if body.due_date is not None else None
     ful_clause = sql.SQL(", fulfilled_at = COALESCE(fulfilled_at, now())") if norm_status == "fulfilled" else sql.SQL("")
     with pool.connection() as conn:
         row = conn.execute(
@@ -585,7 +586,7 @@ def update_foia_request(
             (
                 norm_status,
                 body.assigned_to.strip() if body.assigned_to is not None else None,
-                body.due_date.strip() if body.due_date is not None else None,
+                due_date,
                 body.fee_estimate.strip() if body.fee_estimate is not None else None,
                 body.response_notes.strip() if body.response_notes is not None else None,
                 req_id,
@@ -869,6 +870,8 @@ def check_record_file_compliance(
     file_id: int,
     _: dict = Depends(require_permission("records.view", "records.manage")),
 ):
+    from .pdf_check import _PDF_CHECK_SEMAPHORE
+
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT filename, content_type, object_key FROM repository_files WHERE id = %s",
@@ -876,13 +879,18 @@ def check_record_file_compliance(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-    obj = get_object_or_404(_bucket(), row[2], detail="File not found")
+    if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
     try:
-        data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
+        obj = get_object_or_404(_bucket(), row[2], detail="File not found")
+        try:
+            data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
+        finally:
+            obj.close()
+            obj.release_conn()
+        return check_pdf_compliance(data, row[0] or f"file_{file_id}.pdf")
     finally:
-        obj.close()
-        obj.release_conn()
-    return check_pdf_compliance(data, row[0] or f"file_{file_id}.pdf")
+        _PDF_CHECK_SEMAPHORE.release()
 
 
 @router.delete("/{doc_id}/files/{file_id}")
