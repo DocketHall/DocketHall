@@ -280,6 +280,7 @@ class BulkSectionActionIn(BaseModel):
 
 
 _ALLOWED_BULK_ACTIONS = {"publish", "unpublish", "reformat", "split", "reextract", "move_chapter", "delete"}
+MAX_BULK_REEXTRACT_SECTIONS = 50
 
 
 def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
@@ -417,6 +418,16 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
         if obj_keys_to_remove:
             _remove_storage_objects(obj_keys_to_remove)
         return {"action": action, "affected": deleted_count, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
+
+    if action == "reextract":
+        extractable_count = sum(
+            1 for r in rows
+            if r[8] or (r[7] or "").strip().startswith(("http://", "https://"))
+        )
+        if extractable_count > MAX_BULK_REEXTRACT_SECTIONS:
+            raise ValueError(
+                f"Bulk reextract is limited to at most {MAX_BULK_REEXTRACT_SECTIONS} PDF sections per request"
+            )
 
     affected = 0
     skipped = 0
