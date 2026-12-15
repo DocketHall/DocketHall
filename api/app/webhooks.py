@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -34,7 +35,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import is_demo_mode, require_admin, require_infra_admin, require_not_demo_mode
+from .auth import is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode
 from .db import pool
 from .tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 
@@ -82,7 +83,40 @@ WEBHOOK_EVENTS: list[dict[str, str]] = [
 ]
 _VALID_WEBHOOK_EVENTS: frozenset[str] = frozenset({"*"} | {e["key"] for e in WEBHOOK_EVENTS})
 _WEBHOOK_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook-dispatch")
-_MAX_DELIVERIES_PER_WEBHOOK = 500
+_MAX_PENDING_WEBHOOK_TASKS = 64
+_WEBHOOK_QUEUE_SEM = threading.BoundedSemaphore(_MAX_PENDING_WEBHOOK_TASKS)
+_MAX_WEBHOOKS_PER_TENANT = 25
+_MAX_DELIVERIES_PER_WEBHOOK = 100
+_MAX_DELIVERY_RESP_CHARS = 512
+_SAFE_DELIVERY_DATA_KEYS = frozenset({
+    "id",
+    "permit_number",
+    "work_order_number",
+    "reference_number",
+    "bill_type",
+    "status",
+    "category",
+    "agenda_id",
+    "program_id",
+})
+
+
+def _minimize_delivery_payload(envelope: dict) -> dict:
+    raw_data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
+    safe_data = {k: raw_data[k] for k in sorted(_SAFE_DELIVERY_DATA_KEYS) if k in raw_data}
+    return {
+        "event": envelope.get("event", ""),
+        "timestamp": envelope.get("timestamp", ""),
+        "tenant": envelope.get("tenant", ""),
+        "data": safe_data,
+        "data_keys": sorted(str(k) for k in raw_data.keys())[:25],
+    }
+
+
+def _is_allowed_webhook_scheme(url: str) -> bool:
+    allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
+    scheme = (urlparse(url).scheme or "").lower()
+    return scheme == "https" or (allow_http and scheme == "http")
 
 
 def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: bool = False) -> list[str]:
@@ -181,32 +215,36 @@ def _send_single_delivery(
     resp_text = ""
     success = False
     err_msg = ""
-    req = urllib.request.Request(target_url, data=raw_body, headers=headers, method="POST")
-    try:
-        from .external_search import ssrf_safe_urlopen
-
-        with ssrf_safe_urlopen(req, timeout=5, max_redirects=0) as resp:
-            status_code = int(getattr(resp, "status", 200) or 200)
-            resp_text = resp.read(2048).decode("utf-8", errors="replace")
-            success = 200 <= status_code < 300
-    except urllib.error.HTTPError as exc:
-        status_code = int(exc.code)
+    if not _is_allowed_webhook_scheme(target_url):
+        err_msg = "Blocked insecure http:// webhook URL (ALLOW_INSECURE_HTTP_WEBHOOKS is disabled)"
+    else:
+        req = urllib.request.Request(target_url, data=raw_body, headers=headers, method="POST")
         try:
-            resp_text = exc.read(2048).decode("utf-8", errors="replace")
-        except Exception:
-            resp_text = ""
-        err_msg = f"HTTP {exc.code}"
-    except Exception:
-        logger.warning("Outbound webhook delivery error for hook #%s", webhook_id, exc_info=True)
-        err_msg = "Delivery failed (network or connection error)"
+            from .external_search import ssrf_safe_urlopen
 
+            with ssrf_safe_urlopen(req, timeout=5, max_redirects=0) as resp:
+                status_code = int(getattr(resp, "status", 200) or 200)
+                resp_text = resp.read(_MAX_DELIVERY_RESP_CHARS).decode("utf-8", errors="replace")
+                success = 200 <= status_code < 300
+        except urllib.error.HTTPError as exc:
+            status_code = int(exc.code)
+            try:
+                resp_text = exc.read(_MAX_DELIVERY_RESP_CHARS).decode("utf-8", errors="replace")
+            except Exception:
+                resp_text = ""
+            err_msg = f"HTTP {exc.code}"
+        except Exception:
+            logger.warning("Outbound webhook delivery error for hook #%s", webhook_id, exc_info=True)
+            err_msg = "Delivery failed (network or connection error)"
+
+    stored_payload = _minimize_delivery_payload(envelope)
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO outbound_webhook_deliveries "
             "(webhook_id, event_type, payload, status_code, response_body, success, error_message) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s) "
             "RETURNING id, webhook_id, event_type, payload, status_code, response_body, success, error_message, delivered_at",
-            (webhook_id, event_type, Jsonb(envelope), status_code, resp_text, success, err_msg),
+            (webhook_id, event_type, Jsonb(stored_payload), status_code, resp_text, success, err_msg),
         ).fetchone()
         conn.execute(
             "DELETE FROM outbound_webhook_deliveries "
@@ -248,15 +286,26 @@ def dispatch_webhook_event(event_type: str, data: dict) -> None:
         "data": data,
     }
 
-    def _worker() -> None:
-        with tenant_context(slug, schema):
-            for wid, url, secret in matching:
-                try:
-                    _send_single_delivery(wid, url, secret, event_type, envelope)
-                except Exception:
-                    logger.warning("Webhook delivery failed for hook #%s", wid, exc_info=True)
+    if not _WEBHOOK_QUEUE_SEM.acquire(blocking=False):
+        logger.warning("Webhook dispatch queue full (%d pending); dropping event %s", _MAX_PENDING_WEBHOOK_TASKS, event_type)
+        return
 
-    _WEBHOOK_EXECUTOR.submit(_worker)
+    def _worker() -> None:
+        try:
+            with tenant_context(slug, schema):
+                for wid, url, secret in matching:
+                    try:
+                        _send_single_delivery(wid, url, secret, event_type, envelope)
+                    except Exception:
+                        logger.warning("Webhook delivery failed for hook #%s", wid, exc_info=True)
+        finally:
+            _WEBHOOK_QUEUE_SEM.release()
+
+    try:
+        _WEBHOOK_EXECUTOR.submit(_worker)
+    except Exception:
+        _WEBHOOK_QUEUE_SEM.release()
+        raise
 
 
 class WebhookIn(BaseModel):
@@ -276,7 +325,17 @@ class WebhookPatch(BaseModel):
 
 
 @router.get("/webhooks")
-def list_webhooks(_: dict = Depends(require_admin)):
+def list_webhooks(user: dict = Depends(require_admin)):
+    if is_managed_hosting() and not user.get("is_platform_support"):
+        with pool.connection() as conn:
+            cnt = conn.execute("SELECT COUNT(*) FROM outbound_webhooks").fetchone()[0]
+        return {
+            "managed": True,
+            "webhook_count": int(cnt or 0),
+            "events": WEBHOOK_EVENTS,
+            "webhooks": [],
+            "recent_deliveries": [],
+        }
     with pool.connection() as conn:
         hooks = conn.execute(
             "SELECT id, name, target_url, secret, events, enabled, created_by, created_at, updated_at "
@@ -305,7 +364,13 @@ def create_webhook(
     url = _validate_target_url(body.target_url)
     secret = body.secret.strip() or f"whsec_{secrets.token_hex(16)}"
     events = _validate_webhook_events(body.events, default_wildcard=True)
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        cnt = conn.execute("SELECT COUNT(*) FROM outbound_webhooks").fetchone()[0]
+        if cnt >= _MAX_WEBHOOKS_PER_TENANT:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Maximum of {_MAX_WEBHOOKS_PER_TENANT} outbound webhooks per organization reached",
+            )
         row = conn.execute(
             "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s) "
