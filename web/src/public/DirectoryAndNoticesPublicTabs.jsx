@@ -97,6 +97,7 @@ export function DirectoryPublicTab({ features = {} }) {
             <button
               key={t.id}
               type="button"
+              aria-pressed={subTab === t.id}
               className={`btn sm${subTab === t.id ? ' primary' : ''}`}
               onClick={() => setSubTab(t.id)}
             >
@@ -117,8 +118,8 @@ export function DirectoryPublicTab({ features = {} }) {
                     <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#f8fafc' }}>
                       <strong>{c.name}</strong>
                       {c.title_role && <div className="muted" style={{ fontSize: '.85rem' }}>{c.title_role}</div>}
-                      {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`}>{c.email}</a></div>}
-                      {c.phone && <div style={{ fontSize: '.84rem' }}><a href={`tel:${c.phone}`}>{c.phone}</a></div>}
+                      {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.email}</a></div>}
+                      {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.phone}</a></div>}
                     </div>
                   ))}
                 </div>
@@ -137,8 +138,8 @@ export function DirectoryPublicTab({ features = {} }) {
                           {[c.title_role, c.department].filter(Boolean).join(' · ')}
                         </div>
                       )}
-                      {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`}>{c.email}</a></div>}
-                      {c.phone && <div style={{ fontSize: '.84rem' }}><a href={`tel:${c.phone}`}>{c.phone}</a></div>}
+                      {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.email}</a></div>}
+                      {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.phone}</a></div>}
                       {c.office_hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {c.office_hours}</div>}
                     </div>
                   ))}
@@ -154,6 +155,7 @@ export function DirectoryPublicTab({ features = {} }) {
                     <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                       <button
                         type="button"
+                        aria-pressed={resourceCat === ''}
                         className={`btn sm${resourceCat === '' ? ' primary' : ''}`}
                         onClick={() => setResourceCat('')}
                       >
@@ -163,6 +165,7 @@ export function DirectoryPublicTab({ features = {} }) {
                         <button
                           key={cat}
                           type="button"
+                          aria-pressed={resourceCat === cat}
                           className={`btn sm${resourceCat === cat ? ' primary' : ''}`}
                           onClick={() => setResourceCat(cat)}
                         >
@@ -263,9 +266,9 @@ export function DirectoryPublicTab({ features = {} }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
                   {faqGroups.map((grp) => (
                     <div key={grp.category} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
-                      <div style={{ fontSize: '.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', marginBottom: '.4rem' }}>
+                      <h4 style={{ margin: '0 0 .4rem', fontSize: '.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569' }}>
                         {grp.category}
-                      </div>
+                      </h4>
                       {grp.items.map((fq) => (
                         <details key={fq.id} style={{ borderTop: '1px solid #f1f5f9', padding: '.4rem 0' }}>
                           <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.92rem' }}>{fq.question}</summary>
@@ -385,6 +388,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                       <button
                         type="button"
                         className="btn sm"
+                        aria-expanded={isOpen}
                         onClick={() => {
                           const nextId = isOpen ? null : n.id;
                           setExpandedId(nextId);
@@ -408,6 +412,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                         <button
                           type="button"
                           className="btn sm primary"
+                          aria-expanded={respondId === n.id}
                           style={{ marginLeft: '.4rem' }}
                           onClick={() => {
                             setRespMsg('');

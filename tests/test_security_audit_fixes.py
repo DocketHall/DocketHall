@@ -41,8 +41,9 @@ class SecurityAuditStaticTests(unittest.TestCase):
 
         # Global client_max_body_size is 10m, raised only on backup/upload routes
         self.assertIn("client_max_body_size 10m;", prod)
-        self.assertNotIn("set_real_ip_from 10.0.0.0/8;", prod)
+        self.assertIn("set_real_ip_from 10.0.0.0/8;", prod)
         self.assertNotIn("set_real_ip_from 192.168.0.0/16;", prod)
+        self.assertIn("geo $realip_remote_addr $trusted_proxy", prod)
         self.assertIn('proxy_set_header X-Tenant-Slug     "";', prod)
         self.assertIn("proxy_set_header X-Forwarded-For   $remote_addr;", prod)
         self.assertNotIn("$proxy_add_x_forwarded_for", prod)

@@ -61,11 +61,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Upgrade npm to latest
+        run: npm install -g npm@latest
       - name: Install dependencies, lint, typecheck, audit, test & build
         working-directory: web
         run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm test && npm run build
@@ -75,11 +77,13 @@ jobs:
     needs: [backend-and-static-tests, frontend-tests-and-build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "26"
           cache: npm
           cache-dependency-path: e2e/package-lock.json
+      - name: Upgrade npm to latest
+        run: npm install -g npm@latest
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build API Docker image
@@ -100,11 +104,11 @@ jobs:
           cache-to: type=gha,mode=max,scope=ci-web
       - name: Scan API container image for HIGH/CRITICAL CVEs
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-api:ci
       - name: Scan Web container image for HIGH/CRITICAL CVEs
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-web:ci
       - name: Boot isolated Docker stack
         run: |

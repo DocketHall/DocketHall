@@ -303,7 +303,9 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
               </div>
             )}
             <div className="field">
-              <label htmlFor="auth-password">Password</label>
+              <label htmlFor="auth-password">
+                {mode === 'register' ? 'Password (at least 8 characters)' : 'Password'}
+              </label>
               <input
                 id="auth-password"
                 type="password"
