@@ -424,10 +424,15 @@ def import_historical_permits_csv(
 def check_contractor_license(
     license: str = "",
     contractor_id: int | None = None,
-    _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        return _check_contractor_compliance(conn, license, contractor_id=contractor_id)
+        return _check_contractor_compliance(
+            conn,
+            license,
+            contractor_id=contractor_id,
+            include_private=has_permission(user, "permits.manage"),
+        )
 
 
 @router.get("/contractors")
