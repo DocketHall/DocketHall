@@ -667,7 +667,11 @@ def export_permits_csv(
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="permits_export.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="permits_export.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

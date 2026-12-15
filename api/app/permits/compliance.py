@@ -667,13 +667,17 @@ def send_compliance_program_reminders(
     return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
 
 
-def run_daily_compliance_digest(request: Request | None = None) -> dict:
+def run_daily_compliance_digest(
+    request: Request | None = None,
+    *,
+    include_code_enforcement: bool | None = None,
+) -> dict:
     if is_demo_mode() or not is_module_enabled("permits"):
         return {"sent": False, "items": 0}
     from .reports import _build_operational_report
 
     with pool.connection() as conn:
-        rep = _build_operational_report(conn)
+        rep = _build_operational_report(conn, include_code_enforcement=include_code_enforcement)
     lines = []
     if rep["permits"]["statutory_overdue"] or rep["permits"]["statutory_warning"]:
         lines.append(f"• Planning Statutory Clocks: {rep['permits']['statutory_overdue']} overdue, {rep['permits']['statutory_warning']} due <= 14 days")
@@ -700,7 +704,20 @@ def trigger_daily_digest(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
-    res = run_daily_compliance_digest(request=request)
+    require_not_demo_mode("Sending daily compliance digest")
+    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+    from ..tenancy import get_current_tenant_slug
+
+    if is_rate_limiting_enabled():
+        tenant = (get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limiter.check("permits_daily_digest", tenant, 1, 300)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Daily compliance digest was recently sent. Please wait a few minutes before retrying.",
+            )
+    can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
+    res = run_daily_compliance_digest(request=request, include_code_enforcement=can_ce)
     record_audit(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
     return res
 

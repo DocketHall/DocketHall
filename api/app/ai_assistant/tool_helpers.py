@@ -22,21 +22,21 @@ from fastapi import HTTPException, Request
 from psycopg import sql
 
 from ..auth import has_permission, is_demo_mode
-from ..rate_limit import SlidingWindowLimiter, get_client_ip
+from ..rate_limit import get_client_ip, rate_limiter
 from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
 
 
 from .providers import _load_external_search_urls, _slugify
 from .declarations import _PUBLIC_TOOL_NAMES, _TOOL_ACCESS, _TOOL_DECLARATIONS
 
-_PUBLIC_AI_LIMITER = SlidingWindowLimiter()
-_PUBLIC_RATE_LOCK = _PUBLIC_AI_LIMITER._lock
-_PUBLIC_RATE_HITS = _PUBLIC_AI_LIMITER._hits
+_PUBLIC_AI_LIMITER = rate_limiter
+_PUBLIC_RATE_LOCK = rate_limiter._lock
+_PUBLIC_RATE_HITS = rate_limiter._hits
 
 
 def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
     ip = get_client_ip(request)
-    allowed, _, retry_after = _PUBLIC_AI_LIMITER.check("ai_public", ip, limit, window_sec)
+    allowed, _, retry_after = rate_limiter.check("ai_public", ip, limit, window_sec)
     if not allowed:
         raise HTTPException(
             status_code=429,

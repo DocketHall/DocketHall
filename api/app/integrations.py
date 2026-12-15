@@ -41,6 +41,7 @@ from .auth import (
     require_permission,
     require_recent_reauth,
 )
+from .crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from .blog_utils import validate_optional_email
 from .db import pool
 
@@ -121,7 +122,7 @@ def bootstrap() -> None:
                     "(provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at) "
                     "VALUES ('gmail_smtp', TRUE, %s, %s, %s, 'Seeded from environment', 'system', now()) "
                     + conflict_clause,
-                    (smtp_pass, smtp_email, Jsonb(cfg_seed)),
+                    (encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed)),
                 )
 
 
@@ -142,7 +143,7 @@ def get_google_cloud_api_key() -> str | None:
         ).fetchone()
     if not row or not (row[0] or "").strip():
         return None
-    return row[0].strip()
+    return decrypt_secret(row[0].strip())
 
 
 def _validate_google_api_key(api_key: str) -> tuple[bool, str]:
@@ -206,11 +207,12 @@ def _load_google_cloud_state(conn) -> dict:
             "updated_by": "",
             "updated_at": None,
         }
+    plain_key = decrypt_secret(row[1] or "")
     return {
         "provider": "google_cloud",
         "enabled": bool(row[0]),
-        "has_api_key": bool((row[1] or "").strip()),
-        "api_key_masked": _mask_key(row[1] or ""),
+        "has_api_key": bool(plain_key.strip()),
+        "api_key_masked": _mask_key(plain_key),
         "project_id": row[2] or "",
         "validated_at": row[3].isoformat() if row[3] else None,
         "last_status": row[4] or "",
@@ -258,7 +260,7 @@ def update_google_cloud_config(
         ).fetchone()
 
     cur_enabled = bool(existing[0]) if existing else False
-    cur_key = (existing[1] or "") if existing else ""
+    cur_key = decrypt_secret((existing[1] or "") if existing else "")
     cur_project = (existing[2] or "") if existing else ""
     cur_val_at = existing[3] if existing else None
     cur_status = (existing[4] or "") if existing else ""
@@ -306,7 +308,7 @@ def update_google_cloud_config(
                     updated_by = EXCLUDED.updated_by,
                     updated_at = now()
                 """,
-                (new_enabled, new_key, new_project, new_status, admin["username"]),
+                (new_enabled, encrypt_secret(new_key), new_project, new_status, admin["username"]),
             )
         else:
             conn.execute(
@@ -323,7 +325,7 @@ def update_google_cloud_config(
                     updated_by = EXCLUDED.updated_by,
                     updated_at = now()
                 """,
-                (new_enabled, new_key, new_project, validated_param, new_status, admin["username"]),
+                (new_enabled, encrypt_secret(new_key), new_project, validated_param, new_status, admin["username"]),
             )
         state = _load_google_cloud_state(conn)
     record_audit(
@@ -345,7 +347,7 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
             row = conn.execute(
                 "SELECT api_key FROM core_integrations WHERE provider = 'google_cloud'"
             ).fetchone()
-            key_to_test = (row[0] or "").strip() if row else ""
+            key_to_test = decrypt_secret((row[0] or "").strip()) if row else ""
             if not key_to_test:
                 raise HTTPException(status_code=400, detail="No Google Cloud API key is currently configured")
         else:
@@ -420,6 +422,7 @@ def _load_email_state(conn) -> dict:
             "updated_at": None,
         }
     cfg = row[3] if isinstance(row[3], dict) else {}
+    plain_pw = decrypt_secret(row[1] or "")
     return {
         "provider": "gmail_smtp",
         "enabled": bool(row[0]),
@@ -427,8 +430,8 @@ def _load_email_state(conn) -> dict:
         "smtp_port": int(cfg.get("smtp_port") or 587),
         "smtp_username": (cfg.get("smtp_username") or "").strip(),
         "sender_email": row[2] or "",
-        "has_password": bool((row[1] or "").strip()),
-        "password_masked": _mask_key(row[1] or ""),
+        "has_password": bool(plain_pw.strip()),
+        "password_masked": _mask_key(plain_pw),
         "validated_at": row[4].isoformat() if row[4] else None,
         "last_status": row[5] or "",
         "updated_by": row[6] or "",
@@ -641,6 +644,12 @@ def _is_allowed_host(netloc: str) -> bool:
 
 def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:
     """Resolve the public base URL for links in notification emails."""
+    from .tenancy import is_multi_tenant, resolve_tenant_base_url
+
+    if is_multi_tenant():
+        tenant_url = resolve_tenant_base_url()
+        if tenant_url:
+            return tenant_url
     env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
     if env_url:
         return env_url
@@ -696,7 +705,7 @@ def send_notification_email(
             ).fetchone()
             if not row or not row[0]:
                 return
-            app_pw = (row[1] or "").strip()
+            app_pw = decrypt_secret((row[1] or "").strip())
             sender = (row[2] or "").strip()
             cfg = row[3] if isinstance(row[3], dict) else {}
             if not sender or not app_pw:
@@ -746,7 +755,7 @@ def send_direct_email(
             ).fetchone()
             if not row or not row[0]:
                 return
-            app_pw = (row[1] or "").strip()
+            app_pw = decrypt_secret((row[1] or "").strip())
             sender = (row[2] or "").strip()
             cfg = row[3] if isinstance(row[3], dict) else {}
             if not sender or not app_pw:
@@ -836,7 +845,7 @@ def update_email_config(
         ).fetchone()
 
     cur_enabled = bool(existing[0]) if existing else False
-    cur_pw = (existing[1] or "") if existing else ""
+    cur_pw = decrypt_secret((existing[1] or "") if existing else "")
     cur_sender = (existing[2] or "") if existing else ""
     cur_cfg = dict(existing[3]) if (existing and isinstance(existing[3], dict)) else {}
 
@@ -880,7 +889,7 @@ def update_email_config(
                 updated_by = EXCLUDED.updated_by,
                 updated_at = now()
             """,
-            (new_enabled, new_pw, new_sender, Jsonb(cur_cfg), admin["username"]),
+            (new_enabled, encrypt_secret(new_pw), new_sender, Jsonb(cur_cfg), admin["username"]),
         )
         state = _load_email_state(conn)
     record_audit(
@@ -903,7 +912,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
     if not row or not (row[0] or "").strip() or not (row[1] or "").strip():
         raise HTTPException(status_code=400, detail="Save your Sender Email and SMTP Password first")
 
-    app_pw = row[0].strip()
+    app_pw = decrypt_secret(row[0].strip())
     sender = row[1].strip()
     cfg = row[2] if isinstance(row[2], dict) else {}
     smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
@@ -1019,14 +1028,15 @@ def _load_print_mail_state(conn) -> dict:
             "updated_by": "",
             "updated_at": None,
         }
-    cfg = row[2] if isinstance(row[2], dict) else {}
+    cfg = decrypt_config_secrets(row[2] if isinstance(row[2], dict) else {}, ("webhook_secret",))
+    plain_key = decrypt_secret(row[1] or "")
     return {
         "provider": "print_mail",
         "enabled": bool(row[0]),
         "vendor": (cfg.get("vendor") or "lob").strip(),
         "api_url": (cfg.get("api_url") or "https://api.lob.com/v1/letters").strip(),
-        "has_api_key": bool((row[1] or "").strip()),
-        "api_key_masked": _mask_key(row[1] or ""),
+        "has_api_key": bool(plain_key.strip()),
+        "api_key_masked": _mask_key(plain_key),
         "has_webhook_secret": bool((cfg.get("webhook_secret") or "").strip()),
         "webhook_secret_masked": _mask_key(cfg.get("webhook_secret") or ""),
         "from_name": (cfg.get("from_name") or "").strip(),
@@ -1068,8 +1078,8 @@ def update_print_mail_config(
             "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
         ).fetchone()
     cur_enabled = bool(existing[0]) if existing else False
-    cur_key = (existing[1] or "") if existing else ""
-    cur_cfg = dict(existing[2]) if (existing and isinstance(existing[2], dict)) else {}
+    cur_key = decrypt_secret((existing[1] or "") if existing else "")
+    cur_cfg = decrypt_config_secrets(existing[2] if (existing and isinstance(existing[2], dict)) else {}, ("webhook_secret",))
 
     new_key = cur_key if (body.api_key is None or not body.api_key.strip()) else body.api_key.strip()
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
@@ -1143,7 +1153,7 @@ def update_print_mail_config(
                 updated_by = EXCLUDED.updated_by,
                 updated_at = now()
             """,
-            (new_enabled, new_key, Jsonb(cur_cfg), admin["username"]),
+            (new_enabled, encrypt_secret(new_key), Jsonb(encrypt_config_secrets(cur_cfg, ("webhook_secret",))), admin["username"]),
         )
         state = _load_print_mail_state(conn)
     record_audit(

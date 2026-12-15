@@ -44,8 +44,8 @@ class SecurityRound87Tests(unittest.TestCase):
 
     def test_save_ai_config_does_not_persist_env_keys_and_status_aligns_can_configure(self):
         routes_src = (ROOT / "api" / "app" / "ai_assistant" / "routes.py").read_text(encoding="utf-8")
-        self.assertIn('store_g_key = new_g_key or (g_key if g_src == "integrations" else "")', routes_src)
-        self.assertIn('store_m_key = new_m_key or (m_key if m_src == "integrations" else "")', routes_src)
+        self.assertIn('store_g_key = encrypt_secret(new_g_key or (g_key if g_src == "integrations" else ""))', routes_src)
+        self.assertIn('store_m_key = encrypt_secret(new_m_key or (m_key if m_src == "integrations" else ""))', routes_src)
         self.assertIn('is_infra = user.get("role") == "admin" and (not is_managed_hosting() or bool(user.get("is_platform_support")))', routes_src)
         self.assertIn("_PUBLIC_AI_STREAM_SEM.acquire(blocking=False)", routes_src)
         self.assertGreaterEqual(routes_src.count("_STAFF_AI_STREAM_SEM.acquire(blocking=False)"), 2)

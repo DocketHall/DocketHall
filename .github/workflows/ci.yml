@@ -32,6 +32,8 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -61,13 +63,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Upgrade npm to latest
-        run: npm install -g npm@latest
       - name: Install dependencies, lint, typecheck, audit, test & build
         working-directory: web
         run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm test && npm run build
@@ -77,13 +79,13 @@ jobs:
     needs: [backend-and-static-tests, frontend-tests-and-build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
           cache: npm
           cache-dependency-path: e2e/package-lock.json
-      - name: Upgrade npm to latest
-        run: npm install -g npm@latest
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build API Docker image
@@ -121,6 +123,7 @@ jobs:
             -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
             -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
             -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
+            -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e RATE_LIMIT_ENABLED=false \
             civicdesk-api:ci
           docker run -d --name web --network ci-net -p 8080:8080 civicdesk-web:ci
           for i in $(seq 1 30); do curl -sf http://localhost:8080/api/health >/dev/null && break; sleep 2; done

@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
+from .crypto import decrypt_secret
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
 from .integrations import _send_smtp_mail, get_app_base_url
@@ -103,7 +104,7 @@ def _get_smtp_config(conn) -> tuple[str, int, str, str, str] | None:
     ).fetchone()
     if not row or not row[0]:
         return None
-    app_pw = (row[1] or "").strip()
+    app_pw = decrypt_secret((row[1] or "").strip())
     sender = (row[2] or "").strip()
     cfg = row[3] if isinstance(row[3], dict) else {}
     if not sender or not app_pw:

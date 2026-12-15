@@ -26,6 +26,7 @@ from psycopg.types.json import Jsonb
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
+from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug
@@ -45,7 +46,7 @@ def _load_backup_policy(conn) -> tuple[dict, str]:
     secret = ""
     if row:
         cfg["enabled"] = bool(row[0])
-        secret = (row[1] or "").strip()
+        secret = decrypt_secret((row[1] or "").strip())
         if isinstance(row[2], dict):
             cfg.update(row[2])
     cfg["has_s3_secret"] = bool(secret)
@@ -81,8 +82,8 @@ def _resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = Fals
                 raise
             try:
                 infos = socket.getaddrinfo(ep_host, None, type=socket.SOCK_STREAM)
-            except OSError:
-                infos = []
+            except OSError as exc:
+                raise ValueError(f"Could not resolve S3 endpoint host: {ep_host}") from exc
             for info in infos:
                 try:
                     rip = ipaddress.ip_address(info[4][0])
@@ -215,6 +216,7 @@ def get_backup_policy(_: dict = Depends(require_infra_admin)):
 def download_offsite_snapshot(
     key: str = Query(..., min_length=1, max_length=512),
     user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     """Download an offsite backup snapshot .zip by object key."""
     require_not_demo_mode("Downloading offsite backup snapshots")
@@ -259,6 +261,7 @@ def download_offsite_snapshot(
 def update_backup_policy(
     body: BackupPolicyIn,
     user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Modifying offsite backup policy")
     freq = body.schedule_frequency if body.schedule_frequency in ("daily", "weekly") else "daily"
@@ -303,7 +306,7 @@ def update_backup_policy(
             "ON CONFLICT (provider) DO UPDATE SET "
             "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
             "updated_by = EXCLUDED.updated_by, updated_at = now()",
-            (bool(body.enabled), next_secret, Jsonb(next_cfg), user["username"]),
+            (bool(body.enabled), encrypt_secret(next_secret), Jsonb(next_cfg), user["username"]),
         )
         saved_cfg, _ = _load_backup_policy(conn)
     record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={body.enabled}, retention={body.retention_enabled}")

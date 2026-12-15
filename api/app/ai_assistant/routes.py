@@ -179,7 +179,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
 
 
 @router.put("/config")
-def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
+def save_ai_config(body: AiConfigIn, user: dict = Depends(require_recent_reauth)):
     _require_ai_module_enabled()
     require_not_demo_mode("Configuring AI Assistant keys")
     g_key, g_src, m_key, m_src, _, existing_limit = _load_provider_keys()
@@ -225,8 +225,9 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
             enforce_budget=False,
         )
 
-    store_g_key = new_g_key or (g_key if g_src == "integrations" else "")
-    store_m_key = new_m_key or (m_key if m_src == "integrations" else "")
+    from ..crypto import encrypt_secret
+    store_g_key = encrypt_secret(new_g_key or (g_key if g_src == "integrations" else ""))
+    store_m_key = encrypt_secret(new_m_key or (m_key if m_src == "integrations" else ""))
     cfg_json = Jsonb({"model": model, "daily_spend_limit_usd": limit, "external_search_urls": ext_urls})
     with pool.connection() as conn:
         conn.execute(
@@ -266,7 +267,11 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_infra_admin)):
 
 
 @router.delete("/config")
-def delete_ai_config(provider: str | None = None, user: dict = Depends(require_infra_admin)):
+def delete_ai_config(
+    provider: str | None = None,
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     _require_ai_module_enabled()
     require_not_demo_mode("Removing AI Assistant keys")
     with pool.connection() as conn:
