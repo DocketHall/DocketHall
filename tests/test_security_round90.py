@@ -100,9 +100,9 @@ class SecurityRound90Tests(unittest.TestCase):
             res = asyncio.run(archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {}))
 
         self.assertEqual(res["status"], "restored")
-        inserts = [(q, p) for q, p in conn.executed if "INSERT INTO" in q]
-        int_insert = [p for q, p in inserts if '"core_integrations"' in q][0]
-        wh_insert = [p for q, p in inserts if '"outbound_webhooks"' in q][0]
+        inserts = [p for q, p in conn.executed if "INSERT INTO" in str(q) and p]
+        int_insert = [p for p in inserts if p[0] == "offsite_backup_policy"][0]
+        wh_insert = [p for p in inserts if len(p) > 5 and p[1] == "Hook"][0]
         # enabled is index 1 in core_integrations and index 5 in outbound_webhooks
         self.assertFalse(int_insert[1])
         self.assertFalse(wh_insert[5])
