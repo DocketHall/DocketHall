@@ -288,9 +288,16 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
               <button type="button" className="btn sm" onClick={() => setActiveMedia(null)}>Close</button>
             </div>
           </div>
-          {activeMedia.media_type === 'audio' ? (
-            <audio controls style={{ width: '100%' }} src={activeMedia.media_url} />
-          ) : (() => {
+          {activeMedia.media_type === 'audio' ? (() => {
+            const safeAudioUrl = safeHttpUrl(activeMedia.media_url);
+            return safeAudioUrl ? (
+              <audio controls style={{ width: '100%' }} src={safeAudioUrl} />
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>
+                Unsupported audio recording URL.
+              </p>
+            );
+          })() : (() => {
             const embed = toEmbedUrl(activeMedia.media_url, mediaStartSec);
             return embed ? (
               <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: 6 }}>
@@ -300,6 +307,8 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                   src={embed}
                   style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
                   allowFullScreen
                 />
               </div>
