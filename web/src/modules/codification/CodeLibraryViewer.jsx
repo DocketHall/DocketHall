@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatDate } from '../../core/api.js';
+import { scrollBehavior } from '../../core/a11y.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import {
   HighlightText,
@@ -264,7 +265,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     setTimeout(() => {
       const el = document.getElementById(anchorId);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
         el.classList.add('code-lib-flash');
         setTimeout(() => el.classList.remove('code-lib-flash'), 1800);
       }
@@ -422,7 +423,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
       scrollToAnchor(anchorId);
     } else if (typeof window !== 'undefined') {
       const readerEl = document.getElementById('code-lib-reader-top');
-      readerEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      readerEl?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }
   }, [sectionById, updateUrl, scrollToAnchor]);
 

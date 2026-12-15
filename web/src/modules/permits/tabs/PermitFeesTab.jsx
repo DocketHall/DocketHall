@@ -84,16 +84,16 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.45rem' }}>Automated Valuation / Sq-Ft Fee Calculator</strong>
             <div className="row" style={{ alignItems: 'flex-end', gap: '.5rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 130 }}>
-                <label>Valuation ($)</label>
-                <input type="number" min="0" placeholder="e.g. 50000" value={calcVal} onChange={(e) => setCalcVal(e.target.value)} />
+                <label htmlFor={`fee-calc-val-${permit.id}`}>Valuation ($)</label>
+                <input id={`fee-calc-val-${permit.id}`} type="number" min="0" placeholder="e.g. 50000" value={calcVal} onChange={(e) => setCalcVal(e.target.value)} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 120 }}>
-                <label>OR Sq. Ft.</label>
-                <input type="number" min="0" placeholder="e.g. 1200" value={calcSqft} onChange={(e) => setCalcSqft(e.target.value)} />
+                <label htmlFor={`fee-calc-sqft-${permit.id}`}>OR Sq. Ft.</label>
+                <input id={`fee-calc-sqft-${permit.id}`} type="number" min="0" placeholder="e.g. 1200" value={calcSqft} onChange={(e) => setCalcSqft(e.target.value)} />
               </div>
               <div className="field" style={{ width: 120 }}>
-                <label>Plan Review %</label>
-                <input type="number" min="0" max="100" value={calcPlanPct} onChange={(e) => setCalcPlanPct(e.target.value)} />
+                <label htmlFor={`fee-calc-pct-${permit.id}`}>Plan Review %</label>
+                <input id={`fee-calc-pct-${permit.id}`} type="number" min="0" max="100" value={calcPlanPct} onChange={(e) => setCalcPlanPct(e.target.value)} />
               </div>
               <button
                 type="button"
@@ -158,8 +158,8 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             }}
           >
             <div className="field" style={{ minWidth: 150 }}>
-              <label>Entry Type</label>
-              <select value={feeType} onChange={(e) => setFeeType(e.target.value)}>
+              <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
+              <select id={`fee-entry-type-${permit.id}`} value={feeType} onChange={(e) => setFeeType(e.target.value)}>
                 <option value="fee">Fee Assessed</option>
                 <option value="payment">Payment Received</option>
                 <option value="escrow_deposit">Escrow Deposit</option>
@@ -169,8 +169,8 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             </div>
             {feeType === 'fee' && (
               <div className="field" style={{ minWidth: 145 }}>
-                <label>Category</label>
-                <select value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
+                <label htmlFor={`fee-cat-${permit.id}`}>Category</label>
+                <select id={`fee-cat-${permit.id}`} value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
                   {Object.entries(FEE_CATEGORY_LABELS).map(([k, lbl]) => (
                     <option key={k} value={k}>{lbl}</option>
                   ))}
@@ -178,20 +178,20 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               </div>
             )}
             <div className="field" style={{ flex: 2, minWidth: 180 }}>
-              <label>Description</label>
-              <input required placeholder="e.g. Application Fee, Engineering Review, Check Payment" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
+              <label htmlFor={`fee-desc-${permit.id}`}>Description</label>
+              <input id={`fee-desc-${permit.id}`} required placeholder="e.g. Application Fee, Engineering Review, Check Payment" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
             </div>
             <div className="field" style={{ width: 110 }}>
-              <label>Amount ($)</label>
-              <input required type="number" step="0.01" min="0.01" placeholder="150.00" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+              <label htmlFor={`fee-amt-${permit.id}`}>Amount ($)</label>
+              <input id={`fee-amt-${permit.id}`} required type="number" step="0.01" min="0.01" placeholder="150.00" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
             </div>
             <div className="field" style={{ minWidth: 120 }}>
-              <label>Method</label>
-              <input placeholder="Check / Card" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
+              <label htmlFor={`fee-method-${permit.id}`}>Method</label>
+              <input id={`fee-method-${permit.id}`} placeholder="Check / Card" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
             </div>
             <div className="field" style={{ minWidth: 120 }}>
-              <label>Ref / Check #</label>
-              <input placeholder="Ref #" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
+              <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
+              <input id={`fee-ref-${permit.id}`} placeholder="Ref #" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
             </div>
             <button type="submit" className="btn sm primary" disabled={busy}>+ Add Fee / Entry</button>
           </form>
