@@ -100,11 +100,11 @@ jobs:
           cache-to: type=gha,mode=max,scope=ci-web
       - name: Scan API container image for HIGH/CRITICAL CVEs
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-api:ci
       - name: Scan Web container image for HIGH/CRITICAL CVEs
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-web:ci
       - name: Boot isolated Docker stack
         run: |
