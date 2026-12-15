@@ -364,6 +364,10 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
     )
 
 
+MAX_PUBLIC_COMPLAINT_MESSAGES = 50
+_TERMINAL_COMPLAINT_STATUSES = frozenset({"resolved", "dismissed"})
+
+
 @router.post("/{complaint_id}/messages", status_code=201)
 def post_complaint_message(
     complaint_id: int,
@@ -380,15 +384,27 @@ def post_complaint_message(
     internal = bool(body.is_internal and is_mgr)
     can_view_private = has_permission(user, "complaints.view_private")
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
+            sql.SQL("SELECT {} FROM complaints WHERE id = %s FOR UPDATE").format(sql.SQL(_SELECT_COLS)),
             (complaint_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Complaint not found")
         if not is_mgr and row[5] != user["id"]:
             raise HTTPException(status_code=403, detail="Access denied")
+        if not is_mgr:
+            if (row[16] or "").strip().lower() in _TERMINAL_COMPLAINT_STATUSES:
+                raise HTTPException(status_code=409, detail="Cannot post messages on a closed complaint")
+            msg_cnt = conn.execute(
+                "SELECT COUNT(*) FROM complaint_messages WHERE complaint_id = %s",
+                (complaint_id,),
+            ).fetchone()[0]
+            if msg_cnt >= MAX_PUBLIC_COMPLAINT_MESSAGES:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_MESSAGES} messages per complaint reached",
+                )
 
         recipient_email = (row[8] or "").strip()
         if not recipient_email and row[5]:
@@ -396,40 +412,39 @@ def post_complaint_message(
             if u_row and u_row[0]:
                 recipient_email = u_row[0].strip()
 
-        with conn.transaction():
-            conn.execute(
-                "INSERT INTO complaint_messages (complaint_id, sender_username, sender_role, is_internal, body) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (complaint_id, user["username"], user["role"], internal, text),
-            )
-            conn.execute(
-                "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (
-                    complaint_id,
-                    "internal_note" if internal else "message",
-                    user["username"],
-                    internal,
-                    text[:120],
-                ),
-            )
-            can_priv = can_view_private or row[5] == user["id"]
-            docs = _fetch_docs(conn, complaint_id, include_confidential=can_priv)
-            act = _fetch_activity(
-                conn,
+        conn.execute(
+            "INSERT INTO complaint_messages (complaint_id, sender_username, sender_role, is_internal, body) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (complaint_id, user["username"], user["role"], internal, text),
+        )
+        conn.execute(
+            "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (
                 complaint_id,
-                include_internal=is_mgr,
-                include_complainant_private=can_priv,
-                complainant_username=row[6] or "",
-            )
-            msgs = _fetch_messages(
-                conn,
-                complaint_id,
-                include_internal=is_mgr,
-                include_sender=True,
-                include_complainant_private=can_priv,
-                complainant_username=row[6] or "",
-            )
+                "internal_note" if internal else "message",
+                user["username"],
+                internal,
+                text[:120],
+            ),
+        )
+        can_priv = can_view_private or row[5] == user["id"]
+        docs = _fetch_docs(conn, complaint_id, include_confidential=can_priv)
+        act = _fetch_activity(
+            conn,
+            complaint_id,
+            include_internal=is_mgr,
+            include_complainant_private=can_priv,
+            complainant_username=row[6] or "",
+        )
+        msgs = _fetch_messages(
+            conn,
+            complaint_id,
+            include_internal=is_mgr,
+            include_sender=True,
+            include_complainant_private=can_priv,
+            complainant_username=row[6] or "",
+        )
 
     if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
         from ..integrations import send_direct_email
