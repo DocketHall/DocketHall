@@ -55,7 +55,13 @@ def configure_structured_logging() -> None:
 def send_error_alert(exc_type: str, message: str, path: str = "", request_id: str = "") -> None:
     """Send a rate-limited webhook alert on unhandled 500 errors if ERROR_ALERT_WEBHOOK_URL is set."""
     webhook_url = (os.environ.get("ERROR_ALERT_WEBHOOK_URL") or "").strip()
-    if not webhook_url or not webhook_url.startswith(("http://", "https://")):
+    is_prod = (
+        os.environ.get("ENVIRONMENT", "").strip().lower() == "production"
+        or os.environ.get("MANAGED_HOSTING", "").strip().lower() in ("1", "true", "yes")
+        or os.environ.get("COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes")
+    )
+    allowed_schemes = ("https://",) if is_prod else ("http://", "https://")
+    if not webhook_url or not webhook_url.lower().startswith(allowed_schemes):
         return
     now = time.monotonic()
     key = (exc_type, path)
@@ -79,7 +85,7 @@ def send_error_alert(exc_type: str, message: str, path: str = "", request_id: st
         "request_id": request_id,
         "path": path,
         "error_type": exc_type,
-        "message": message[:1000],
+        "summary": f"Unhandled {exc_type or 'error'} on {path or 'unknown path'}",
     }).encode("utf-8")
 
     def _post() -> None:

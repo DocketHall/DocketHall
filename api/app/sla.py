@@ -128,7 +128,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
             "SELECT id, request_number, subject, department, status, due_date, assigned_to, created_at "
             "FROM public_records_requests "
             "WHERE status NOT IN ('fulfilled', 'closed', 'denied') "
-            "ORDER BY created_at ASC"
+            "ORDER BY created_at ASC LIMIT 500"
         ).fetchall()
         for r in rows:
             created_d = r[7].date() if r[7] else today
@@ -163,7 +163,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
             "status, assigned_to, nov_compliance_deadline, reinspection_date, created_at "
             "FROM complaints "
             "WHERE status NOT IN ('resolved', 'dismissed') "
-            "ORDER BY created_at ASC"
+            "ORDER BY created_at ASC LIMIT 500"
         ).fetchall()
         for r in rows:
             created_d = r[8].date() if r[8] else today
@@ -202,7 +202,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
             "COALESCE(updated_at, created_at) "
             "FROM permits "
             "WHERE status IN ('submitted', 'under_review', 'in_review', 'pending', 'incomplete', 'corrections_required') "
-            "ORDER BY COALESCE(updated_at, created_at) ASC"
+            "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
         ).fetchall()
         for r in rows:
             touch_d = r[5].date() if r[5] else today
@@ -395,7 +395,7 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
 
     if summary_lines:
         send_notification_email(
-            "permits_updated",
+            "sla_digest",
             f"[DocketHall] Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
             "Cross-module SLA & deadline summary:\n\n" + "\n".join(summary_lines),
             link_path="/app#sla-rules",
