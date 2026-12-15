@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, clearClientSessionCaches } from '../api.js';
+import { api, clearClientSessionCaches, downloadBackupArchive } from '../api.js';
 
 describe('clearClientSessionCaches', () => {
   beforeEach(() => {
@@ -47,5 +47,22 @@ describe('clearClientSessionCaches', () => {
     expect(sessionStorage.getItem('civicdesk_permit_prefill')).toBeNull();
     expect(deleteMock).toHaveBeenCalledWith('dockethall-shell-v1');
     expect(replaceMock).toHaveBeenCalledWith('/?next=%2Fapp%23%2Fapp%2Fpermits');
+  });
+
+  it('clears client session caches on 401 response in _downloadZipResponse', async () => {
+    localStorage.setItem('dockethall_inspector_drafts_v1', '{"1":{}}');
+    sessionStorage.setItem('civicdesk_permit_prefill', '{"title":"Fence"}');
+    const deleteMock = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal('caches', { delete: deleteMock });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 401 }));
+
+    const replaceMock = vi.fn();
+    vi.stubGlobal('location', { replace: replaceMock });
+
+    await expect(downloadBackupArchive()).resolves.toBeUndefined();
+    expect(localStorage.getItem('dockethall_inspector_drafts_v1')).toBeNull();
+    expect(sessionStorage.getItem('civicdesk_permit_prefill')).toBeNull();
+    expect(deleteMock).toHaveBeenCalledWith('dockethall-shell-v1');
+    expect(replaceMock).toHaveBeenCalledWith('/');
   });
 });
