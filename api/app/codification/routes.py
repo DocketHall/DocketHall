@@ -43,7 +43,7 @@ from ..agenda_pdf import apply_pdf_accessibility_metadata
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
-from ..blog_utils import detect_safe_image_type, strip_image_metadata
+from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, detect_safe_image_type, strip_image_metadata
 from ..db import pool
 from ..integrations import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
@@ -278,9 +278,16 @@ def _build_pdf_image_flowable(img_url: str, alt_text: str):
         if not data:
             return None
         from PIL import Image as PILImage
+        PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
         with PILImage.open(io.BytesIO(data)) as im:
             w, h = im.size
-        if w <= 0 or h <= 0:
+        if (
+            w <= 0
+            or h <= 0
+            or w > MAX_IMAGE_DIMENSION
+            or h > MAX_IMAGE_DIMENSION
+            or (w * h) > MAX_IMAGE_PIXELS
+        ):
             return None
         max_w = 6.2 * inch
         max_h = 5.5 * inch
