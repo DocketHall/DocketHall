@@ -141,7 +141,7 @@ class TestRound31DeployScriptRuntimeTests(unittest.TestCase):
         """Execute the S3 secret provisioning block of deploy.sh against a stubbed docker CLI."""
         deploy_text = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
         start = deploy_text.index('S3_ACCESS_SECRET="${CIVICDESK_SECRET_PREFIX}s3_access_key"')
-        end = deploy_text.index('if [ "${MANAGED_HOSTING:-false}"')
+        end = deploy_text.index("# 3. Images")
         s3_snippet = deploy_text[start:end]
 
         with tempfile.TemporaryDirectory() as tmp:

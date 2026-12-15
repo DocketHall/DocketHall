@@ -161,6 +161,12 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         False,
     ),
     (
+        "stripe_processed_sessions",
+        ["session_id", "item_type", "item_id", "processed_at"],
+        set(),
+        False,
+    ),
+    (
         "schema_migrations",
         ["version", "name", "applied_at"],
         set(),
@@ -660,7 +666,7 @@ async def import_archive(
             manifest_bytes = _read_zip_member_bounded(zf, "manifest.json", MAX_IMPORT_MANIFEST_BYTES)
             actual_decompressed = len(manifest_bytes)
             manifest = json.loads(manifest_bytes.decode("utf-8"))
-            if manifest.get("format") != BACKUP_FORMAT:
+            if not isinstance(manifest, dict) or manifest.get("format") != BACKUP_FORMAT:
                 raise HTTPException(status_code=400, detail="Unsupported backup archive format")
 
             # Verify binary checksums before modifying state (streaming to avoid memory spikes)
@@ -712,7 +718,10 @@ async def import_archive(
                 actual_decompressed += len(tbl_bytes)
                 if hashlib.sha256(tbl_bytes).hexdigest() != expected_tbl_sha:
                     raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
-                table_rows[tname] = json.loads(tbl_bytes.decode("utf-8"))
+                parsed_rows = json.loads(tbl_bytes.decode("utf-8"))
+                if not isinstance(parsed_rows, list) or any(not isinstance(r, dict) for r in parsed_rows):
+                    raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
+                table_rows[tname] = parsed_rows
 
             # Commit Postgres restore before uploading files so table locks and pool connections
             # are not held across object-storage network I/O.

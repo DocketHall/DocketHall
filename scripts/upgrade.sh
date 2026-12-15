@@ -14,6 +14,10 @@ REQUEST_FILE="${UPGRADE_DIR}/request.json"
 mkdir -p "$UPGRADE_DIR"
 mkdir -p "$LOG_DIR"
 chmod 700 "$LOG_DIR"
+if [ -L "$REQUEST_FILE" ]; then
+  echo "ERROR: Symlink request.json rejected." >&2
+  exit 1
+fi
 rm -f "$REQUEST_FILE"
 
 write_status() {
@@ -67,6 +71,10 @@ fi
 git fetch --prune --tags
 # Verify git commit signatures by default; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
 if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+  if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
+    echo "ERROR: CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}." >&2
+    exit 1
+  fi
   git verify-commit FETCH_HEAD
 fi
 git merge --ff-only FETCH_HEAD
