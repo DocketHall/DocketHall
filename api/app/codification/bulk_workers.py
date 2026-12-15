@@ -24,6 +24,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..audit import record_audit
 from ..auth import require_not_demo_mode, require_permission
 from ..codification_parser import (
     clean_pdf_pages,
@@ -239,6 +240,13 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
             else:
                 skipped += 1
 
+    record_audit(
+        user["username"],
+        "codification.bulk_import_linked_pdfs",
+        "code_chapters",
+        body.chapter_id if body.chapter_id is not None else "all",
+        f"Imported {imported}, reformatted {reformatted}, skipped {skipped}, failed {len(failed)}",
+    )
     return {
         "imported": imported,
         "children_created": tree_stats["children_created"],
@@ -277,6 +285,8 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
     if not raw_ids:
         return {"action": action, "affected": 0, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
 
+    obj_keys_to_remove: list[str] = []
+    deleted_count = 0
     with pool.connection() as conn:
         if body.include_descendants:
             target_ids = [
@@ -302,10 +312,19 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
                 "UPDATE code_sections SET is_published = %s, updated_at = now() WHERE id = ANY(%s)",
                 (pub_val, target_ids),
             )
-            return {"action": action, "affected": res.rowcount or 0, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
+            affected = res.rowcount or 0
+            record_audit(
+                user["username"],
+                f"codification.bulk_{action}",
+                "code_sections",
+                f"{len(raw_ids)}_selected",
+                f"Bulk {action}: {affected} section(s) affected",
+                conn=conn,
+            )
+            return {"action": action, "affected": affected, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
 
         if action == "delete":
-            obj_keys = [
+            obj_keys_to_remove = [
                 r[0]
                 for r in conn.execute(
                     "WITH RECURSIVE sub AS ("
@@ -318,9 +337,15 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
             ]
             # Deleting selected top/chosen IDs cascades to their descendants
             res = conn.execute("DELETE FROM code_sections WHERE id = ANY(%s)", (raw_ids,))
-            if obj_keys:
-                _remove_storage_objects(obj_keys)
-            return {"action": action, "affected": res.rowcount or 0, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
+            deleted_count = res.rowcount or 0
+            record_audit(
+                user["username"],
+                "codification.bulk_delete",
+                "code_sections",
+                f"{len(raw_ids)}_selected",
+                f"Bulk delete: {deleted_count} root section(s) deleted ({len(obj_keys_to_remove)} stored object(s))",
+                conn=conn,
+            )
 
         if action == "move_chapter":
             if body.target_chapter_id is None:
@@ -365,14 +390,28 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
                 except Exception:
                     logger.warning("Failed moving code section %s to chapter %s", sid, body.target_chapter_id, exc_info=True)
                     failed.append({"id": sid, "section_number": snum, "error": f"Conflict moving section {snum} to target chapter"})
+            record_audit(
+                user["username"],
+                "codification.bulk_move_chapter",
+                "code_chapters",
+                body.target_chapter_id,
+                f"Bulk move_chapter to chapter #{body.target_chapter_id}: {affected} section(s) moved, {skipped} skipped, {len(failed)} failed",
+                conn=conn,
+            )
             return {"action": action, "affected": affected, "skipped": skipped, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": failed}
 
-        rows = conn.execute(
-            "SELECT id, chapter_id, section_number, article, body, ordinance_ref, effective_date, source_pdf_url, object_key, "
-            "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count "
-            "FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
-            (target_ids,),
-        ).fetchall()
+        if action != "delete":
+            rows = conn.execute(
+                "SELECT id, chapter_id, section_number, article, body, ordinance_ref, effective_date, source_pdf_url, object_key, "
+                "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count "
+                "FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
+                (target_ids,),
+            ).fetchall()
+
+    if action == "delete":
+        if obj_keys_to_remove:
+            _remove_storage_objects(obj_keys_to_remove)
+        return {"action": action, "affected": deleted_count, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
 
     affected = 0
     skipped = 0
@@ -421,6 +460,13 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
             else:
                 skipped += 1
 
+    record_audit(
+        user["username"],
+        f"codification.bulk_{action}",
+        "code_sections",
+        f"{len(raw_ids)}_selected",
+        f"Bulk {action}: {affected} affected, {skipped} skipped, {len(failed)} failed",
+    )
     return {
         "action": action,
         "affected": affected,
@@ -440,8 +486,7 @@ async def bulk_section_action(
     action = (body.action or "").strip().lower()
     if action not in _ALLOWED_BULK_ACTIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {body.action}")
-    if action in ("delete", "move_chapter", "reextract"):
-        require_not_demo_mode("Bulk code section modification")
+    require_not_demo_mode("Bulk code section modification")
     try:
         return await run_in_threadpool(_bulk_section_action_worker, body, user)
     except ValueError as exc:

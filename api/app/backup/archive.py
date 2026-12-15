@@ -27,6 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from psycopg import sql
@@ -637,16 +638,9 @@ async def import_archive(
     require_not_demo_mode("Backup import")
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
     tmp_path = tmp.name
-    try:
-        total_written = 0
-        while chunk := await file.read(1024 * 1024):
-            total_written += len(chunk)
-            if total_written > MAX_IMPORT_UPLOAD_BYTES:
-                tmp.close()
-                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum upload size")
-            tmp.write(chunk)
-        tmp.close()
 
+    def _restore_archive_sync() -> dict:
+        """Validate backup ZIP, restore database tables, and upload restored files to object storage."""
         if not zipfile.is_zipfile(tmp_path):
             raise HTTPException(status_code=400, detail="Uploaded file is not a valid .zip archive")
 
@@ -714,10 +708,8 @@ async def import_archive(
                     raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
                 table_rows[tname] = json.loads(tbl_bytes.decode("utf-8"))
 
-            # Restore Postgres tables and upload binary files inside the same DB transaction
-            storage_client = _storage()
-            bucket = _bucket()
-            restored_files = 0
+            # Commit Postgres restore before uploading files so table locks and pool connections
+            # are not held across object-storage network I/O.
             with pool.connection() as conn:
                 existing_user_ids: set[int] = set()
                 if not has_users:
@@ -796,12 +788,15 @@ async def import_archive(
                             (tname,),
                         )
 
-                for arc_path, key in file_keys_to_restore:
-                    info = zf.getinfo(arc_path)
-                    ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
-                    with zf.open(info, "r") as mf:
-                        storage_client.put_object(bucket, key, mf, length=info.file_size, content_type=ctype)
-                    restored_files += 1
+            storage_client = _storage()
+            bucket = _bucket()
+            restored_files = 0
+            for arc_path, key in file_keys_to_restore:
+                info = zf.getinfo(arc_path)
+                ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
+                with zf.open(info, "r") as mf:
+                    storage_client.put_object(bucket, key, mf, length=info.file_size, content_type=ctype)
+                restored_files += 1
 
         record_audit(
             user["username"],
@@ -817,6 +812,18 @@ async def import_archive(
             "row_counts": {k: len(v) for k, v in table_rows.items()},
             "restored_files": restored_files,
         }
+
+    try:
+        total_written = 0
+        while chunk := await file.read(1024 * 1024):
+            total_written += len(chunk)
+            if total_written > MAX_IMPORT_UPLOAD_BYTES:
+                tmp.close()
+                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum upload size")
+            tmp.write(chunk)
+        tmp.close()
+
+        return await run_in_threadpool(_restore_archive_sync)
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
