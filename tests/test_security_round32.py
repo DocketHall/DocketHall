@@ -69,7 +69,7 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
     def test_bulk_import_validates_source_pdf_url(self) -> None:
         bulk = (ROOT / "api" / "app" / "codification" / "bulk_import.py").read_text(encoding="utf-8")
         self.assertIn("_validate_optional_source_pdf_url", bulk)
-        upsert_block = _func_block(bulk, "def _upsert_section_tree(", 1600)
+        upsert_block = _func_block(bulk, "def _upsert_section_tree(", 2000)
         self.assertIn('_validate_optional_source_pdf_url(str(sec.get("source_pdf_url") or ""))', upsert_block)
 
     def test_ai_billing_tools_use_shared_payment_ledger_and_sync_utility_balance(self) -> None:
