@@ -45,6 +45,7 @@ from .doc_renderers import (
     _extract_docx_paragraphs,
     _format_time,
     _html_to_pdf_bytes,
+    _image_bytes_to_png_b64,
     _render_csv_pdf,
     _render_docx_pdf,
     _render_flowables,
@@ -377,10 +378,7 @@ def _render_full_html_packet(
                     for blk in [b.strip() for b in txt.split("\n\n") if b.strip()] or ["(Empty text attachment)"]:
                         parts.append(f"<p>{_esc_multiline(blk)}</p>")
                 elif dtype in ("PNG", "JPG"):
-                    with PILImage.open(io.BytesIO(raw)) as im:
-                        buf = io.BytesIO()
-                        im.convert("RGBA").save(buf, format="PNG")
-                        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+                    b64 = _image_bytes_to_png_b64(raw)
                     parts.append(
                         f'<p><img src="data:image/png;base64,{b64}" alt="{_esc(doc["title"] or doc["filename"])}" '
                         'style="max-width: 100%; max-height: 8in;" /></p>'
@@ -616,6 +614,36 @@ def build_agenda_packet_pdf(
     return out.getvalue()
 
 
+def _resolve_minutes_base_url() -> str:
+    """Resolve the public base URL for minutes verification QR codes, respecting multi-tenant hosts."""
+    app_base = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+    try:
+        from ..tenancy import get_current_tenant_slug, is_multi_tenant
+        if not is_multi_tenant():
+            return app_base
+        slug = (get_current_tenant_slug() or "default").strip().lower()
+        if slug == "default":
+            return app_base
+        scheme = "http" if app_base.lower().startswith("http://") else "https"
+        try:
+            from ..db import raw_connection
+            with raw_connection() as conn:
+                row = conn.execute(
+                    "SELECT custom_domain FROM public.platform_tenants WHERE slug = %s AND status = 'active'",
+                    (slug,),
+                ).fetchone()
+            if row and (row[0] or "").strip():
+                return f"{scheme}://{row[0].strip().lower()}"
+        except Exception:
+            logger.debug("Could not query tenant custom_domain for minutes QR URL", exc_info=True)
+        base_domain = os.environ.get("TENANT_BASE_DOMAIN", "").strip().lower().lstrip(".")
+        if base_domain:
+            return f"{scheme}://{slug.replace('_', '-')}.{base_domain}"
+        return ""
+    except Exception:
+        return app_base
+
+
 def build_minutes_pdf(
     agenda: dict,
     fetch_doc_bytes: Callable[[str], bytes],
@@ -685,7 +713,7 @@ def build_minutes_pdf(
         from reportlab.graphics.shapes import Drawing
 
         aid = agenda.get("id")
-        base_url = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+        base_url = _resolve_minutes_base_url()
         verify_url = f"{base_url}/agendas/{aid}" if (base_url and aid) else (f"/agendas/{aid}" if aid else "")
         city_label = _esc(prefs.get("city_title") or "Municipality")
         qr_img_html = ""
