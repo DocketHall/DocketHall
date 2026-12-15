@@ -29,9 +29,10 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
-from ..auth import require_permission
+from ..auth import has_permission, require_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
+from ..registry import is_module_enabled
 from .models import *  # noqa: F401,F403
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
@@ -60,7 +61,7 @@ def _parse_money_dollars(raw: str) -> float:
         return 0.0
 
 
-def _build_operational_report(conn) -> dict:
+def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:
     p_rows = conn.execute(
         "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
         "FROM permits ORDER BY id ASC"
@@ -114,19 +115,22 @@ def _build_operational_report(conn) -> dict:
     comps = [_row_to_comp_program(r) for r in comp_rows]
 
     code_enf = {"total": 0, "open": 0, "overdue": 0}
-    try:
-        today_s = date.today().isoformat()
-        ce_rows = conn.execute(
-            "SELECT status, nov_compliance_deadline, reinspection_date FROM complaints"
-        ).fetchall()
-        code_enf["total"] = len(ce_rows)
-        for cr in ce_rows:
-            if cr[0] not in ("resolved", "dismissed"):
-                code_enf["open"] += 1
-                if (cr[1] and cr[1] < today_s) or (cr[2] and cr[2] < today_s):
-                    code_enf["overdue"] += 1
-    except Exception:
-        logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
+    if include_code_enforcement is None:
+        include_code_enforcement = is_module_enabled("complaints")
+    if include_code_enforcement:
+        try:
+            today_s = date.today().isoformat()
+            ce_rows = conn.execute(
+                "SELECT status, nov_compliance_deadline, reinspection_date FROM complaints"
+            ).fetchall()
+            code_enf["total"] = len(ce_rows)
+            for cr in ce_rows:
+                if cr[0] not in ("resolved", "dismissed"):
+                    code_enf["open"] += 1
+                    if (cr[1] and cr[1] < today_s) or (cr[2] and cr[2] < today_s):
+                        code_enf["overdue"] += 1
+        except Exception:
+            logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
 
     return {
         "permits": {
@@ -173,15 +177,17 @@ def _build_operational_report(conn) -> dict:
 
 
 @router.get("/reports/summary")
-def get_operational_report(_: dict = Depends(require_permission("permits.manage"))):
+def get_operational_report(user: dict = Depends(require_permission("permits.manage"))):
+    can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
     with pool.connection() as conn:
-        return _build_operational_report(conn)
+        return _build_operational_report(conn, include_code_enforcement=can_ce)
 
 
 @router.get("/reports/summary.csv")
-def export_operational_report_csv(_: dict = Depends(require_permission("permits.manage"))):
+def export_operational_report_csv(user: dict = Depends(require_permission("permits.manage"))):
+    can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
     with pool.connection() as conn:
-        rep = _build_operational_report(conn)
+        rep = _build_operational_report(conn, include_code_enforcement=can_ce)
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow(["Category", "Metric", "Value"])
@@ -213,7 +219,11 @@ def export_operational_report_csv(_: dict = Depends(require_permission("permits.
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="civicdesk-operational-report.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="civicdesk-operational-report.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -545,7 +555,11 @@ def export_doli_report_csv(
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="doli-permits-{year}-{q_suffix}.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="doli-permits-{year}-{q_suffix}.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -665,7 +679,11 @@ def export_assessor_report_csv(
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="assessor-permit-summary.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="assessor-permit-summary.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -878,7 +896,11 @@ def export_inspector_report_csv(
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="building-inspection-summary.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="building-inspection-summary.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

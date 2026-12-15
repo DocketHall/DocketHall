@@ -172,7 +172,7 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
                 body.notes.strip(),
             ),
         ).fetchone()
-    record_audit(user["username"], "permits.compliance_create", f"{body.program_type}: {addr}")
+    record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row[0]), f"{body.program_type}: {addr}")
     return _row_to_comp_program(row)
 
 
@@ -235,7 +235,7 @@ def update_compliance_program(
                 prog_id,
             ),
         ).fetchone()
-    record_audit(user["username"], "permits.compliance_update", f"Updated compliance program #{prog_id}")
+    record_audit(user["username"], "permits.compliance_update", "recurring_compliance_programs", str(prog_id), f"Updated compliance program #{prog_id}")
     return _row_to_comp_program(row)
 
 
@@ -268,7 +268,7 @@ def record_compliance_inspection(
             f"WHERE id = %s RETURNING {_COMP_COLS}",
             (insp_d, next_d, res, body.inspector.strip() or user["username"], next_status, cert_no, notes_val, prog_id),
         ).fetchone()
-    record_audit(user["username"], "permits.compliance_inspect", f"Program #{prog_id} -> {res}")
+    record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}")
     return _row_to_comp_program(row)
 
 
@@ -368,7 +368,7 @@ def delete_compliance_program(prog_id: int, user: dict = Depends(require_permiss
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-    record_audit(user["username"], "permits.compliance_delete", f"Deleted compliance program #{prog_id}: {row[1]}")
+    record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row[1]}")
     return {"deleted": True, "id": prog_id}
 
 
@@ -378,7 +378,7 @@ def delete_compliance_program(prog_id: int, user: dict = Depends(require_permiss
 def get_property_profile(
     parcel_id: str = "",
     address: str = "",
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     """Unified Property & Parcel Profile linking Permits, Inspections, Compliance Programs, and Code Enforcement."""
     pid = parcel_id.strip()
@@ -448,7 +448,7 @@ def get_property_profile(
         ).fetchall() if comp_clauses else []
 
         code_cases: list[dict] = []
-        if eff_addr_like:
+        if eff_addr_like and is_module_enabled("complaints") and has_permission(user, "complaints.manage"):
             try:
                 ce_rows = conn.execute(
                     "SELECT id, complaint_number, subject_property_address, ordinance_section, "
@@ -574,6 +574,18 @@ def send_contractor_renewal_reminders(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Send renewal reminder emails to contractors whose license, COI, or bond expires within 30 days or is expired."""
+    require_not_demo_mode("Sending contractor renewal reminders")
+    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+    from ..tenancy import get_current_tenant_slug
+
+    if is_rate_limiting_enabled():
+        tenant = (get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limiter.check("permits_contractor_reminders", tenant, 1, 300)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Contractor renewal reminders were recently sent. Please wait a few minutes before retrying.",
+            )
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
@@ -602,7 +614,7 @@ def send_contractor_renewal_reminders(
             request=request,
         )
         sent.append(email)
-    record_audit(user["username"], "permits.contractor_reminders", f"Sent {len(sent)} contractor reminder(s)")
+    record_audit(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {len(sent)} contractor reminder(s)")
     return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
 
 
@@ -612,6 +624,18 @@ def send_compliance_program_reminders(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Send inspection renewal reminders to property owners/agents due within 30 days or overdue."""
+    require_not_demo_mode("Sending compliance program reminders")
+    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+    from ..tenancy import get_current_tenant_slug
+
+    if is_rate_limiting_enabled():
+        tenant = (get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limiter.check("permits_compliance_reminders", tenant, 1, 300)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Compliance program reminders were recently sent. Please wait a few minutes before retrying.",
+            )
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE status = 'active'").format(
@@ -639,7 +663,7 @@ def send_compliance_program_reminders(
             request=request,
         )
         sent.append(email)
-    record_audit(user["username"], "permits.compliance_reminders", f"Sent {len(sent)} compliance reminder(s)")
+    record_audit(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {len(sent)} compliance reminder(s)")
     return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
 
 
@@ -677,12 +701,12 @@ def trigger_daily_digest(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     res = run_daily_compliance_digest(request=request)
-    record_audit(user["username"], "permits.daily_digest", f"Sent={res['sent']}, items={res['items']}")
+    record_audit(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
     return res
 
 
 @router.get("/parcels/map")
-def get_parcels_map(_: dict = Depends(require_permission("permits.manage"))):
+def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
     """Return registered parcels with coordinates, zoning, and permit/code counts for the interactive SVG GIS viewer."""
     with pool.connection() as conn:
         rows = conn.execute(
@@ -696,12 +720,13 @@ def get_parcels_map(_: dict = Depends(require_permission("permits.manage"))):
             if pr[1]:
                 p_counts[pr[1].lower()] = p_counts.get(pr[1].lower(), 0) + 1
         ce_counts: dict[str, int] = {}
-        try:
-            for cr in conn.execute("SELECT subject_property_address FROM complaints WHERE status NOT IN ('resolved','dismissed')").fetchall():
-                if cr[0]:
-                    ce_counts[cr[0].lower()] = ce_counts.get(cr[0].lower(), 0) + 1
-        except Exception:
-            pass
+        if is_module_enabled("complaints") and has_permission(user, "complaints.manage"):
+            try:
+                for cr in conn.execute("SELECT subject_property_address FROM complaints WHERE status NOT IN ('resolved','dismissed')").fetchall():
+                    if cr[0]:
+                        ce_counts[cr[0].lower()] = ce_counts.get(cr[0].lower(), 0) + 1
+            except Exception:
+                pass
     out = []
     for r in rows:
         pid = r[1] or ""

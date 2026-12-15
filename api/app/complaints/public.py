@@ -37,7 +37,21 @@ from ..integrations import send_notification_email
 from .schema import *
 from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings
 from .helpers import *
-from .helpers import _SELECT_COLS, _create_complaint_row, _fetch_activity, _fetch_docs, _fetch_linked_code_section, _fetch_messages, _fetch_reinspections, _iso, _serialize_private, _serialize_public
+from .helpers import (
+    _SELECT_COLS,
+    _batch_fetch_activity,
+    _batch_fetch_docs,
+    _batch_fetch_linked_code_sections,
+    _batch_fetch_messages,
+    _batch_fetch_reinspections,
+    _create_complaint_row,
+    _fetch_activity,
+    _fetch_docs,
+    _fetch_messages,
+    _iso,
+    _serialize_private,
+    _serialize_public,
+)
 
 router = APIRouter()
 
@@ -218,17 +232,25 @@ def my_complaints(user: dict = Depends(require_permission("complaints.submit", "
     """Complaints filed by the current logged-in user."""
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC").format(
+            sql.SQL("SELECT {} FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC LIMIT 200").format(
                 sql.SQL(_SELECT_COLS)
             ),
             (user["id"],),
         ).fetchall()
-        items = []
-        for r in rows:
-            docs = _fetch_docs(conn, r[0], include_confidential=True)
-            act = _fetch_activity(conn, r[0], include_internal=False)
-            msgs = _fetch_messages(conn, r[0], include_internal=False, include_sender=True)
-            items.append(_serialize_private(r, docs=docs, activity=act, messages=msgs, include_internal=False))
+        ids = [r[0] for r in rows]
+        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=True)
+        act_by_cid = _batch_fetch_activity(conn, ids, include_internal=False)
+        msgs_by_cid = _batch_fetch_messages(conn, ids, include_internal=False, include_sender=True)
+        items = [
+            _serialize_private(
+                r,
+                docs=docs_by_cid.get(r[0], []),
+                activity=act_by_cid.get(r[0], []),
+                messages=msgs_by_cid.get(r[0], []),
+                include_internal=False,
+            )
+            for r in rows
+        ]
     return {"items": items}
 
 
@@ -273,43 +295,56 @@ def list_complaints_staff(
             ),
             params,
         ).fetchall()
-        items = []
-        for r in rows:
-            docs = _fetch_docs(conn, r[0], include_confidential=can_view_private)
-            act = _fetch_activity(conn, r[0], include_internal=True)
-            msgs = _fetch_messages(conn, r[0], include_internal=True, include_sender=True)
-            reinsps = _fetch_reinspections(conn, r[0])
-            code_sec = _fetch_linked_code_section(conn, r[32] if len(r) > 32 else None)
-            items.append(
-                _serialize_private(
-                    r,
-                    docs=docs,
-                    activity=act,
-                    messages=msgs,
-                    include_internal=True,
-                    include_complainant_private=can_view_private,
-                    reinspections=reinsps,
-                    linked_code_section=code_sec,
-                )
+        ids = [r[0] for r in rows]
+        cnames = {r[0]: (r[6] or "") for r in rows}
+        sec_ids = [r[32] for r in rows if len(r) > 32 and r[32]]
+        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=can_view_private)
+        act_by_cid = _batch_fetch_activity(
+            conn,
+            ids,
+            include_internal=True,
+            include_complainant_private=can_view_private,
+            complainant_usernames=cnames,
+        )
+        msgs_by_cid = _batch_fetch_messages(
+            conn,
+            ids,
+            include_internal=True,
+            include_sender=True,
+            include_complainant_private=can_view_private,
+            complainant_usernames=cnames,
+        )
+        reinsps_by_cid = _batch_fetch_reinspections(conn, ids)
+        code_secs_by_id = _batch_fetch_linked_code_sections(conn, sec_ids)
+        items = [
+            _serialize_private(
+                r,
+                docs=docs_by_cid.get(r[0], []),
+                activity=act_by_cid.get(r[0], []),
+                messages=msgs_by_cid.get(r[0], []),
+                include_internal=True,
+                include_complainant_private=can_view_private,
+                reinspections=reinsps_by_cid.get(r[0], []),
+                linked_code_section=code_secs_by_id.get(r[32]) if (len(r) > 32 and r[32]) else None,
             )
-        all_rows = conn.execute(
-            "SELECT status, nov_compliance_deadline, created_at, resolved_at, updated_at FROM complaints"
-        ).fetchall()
+            for r in rows
+        ]
+        today_str = date.today().isoformat()
+        agg = conn.execute(
+            "SELECT "
+            "  COUNT(*), "
+            "  COUNT(*) FILTER (WHERE status NOT IN ('resolved', 'dismissed')), "
+            "  COUNT(*) FILTER (WHERE status = 'notice_of_violation' AND COALESCE(BTRIM(nov_compliance_deadline), '') <> '' AND BTRIM(nov_compliance_deadline) < %s), "
+            "  ROUND(AVG(GREATEST(0.0, EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)) "
+            "        FILTER (WHERE status IN ('resolved', 'dismissed') AND created_at IS NOT NULL AND COALESCE(resolved_at, updated_at) IS NOT NULL)::numeric, 1) "
+            "FROM complaints",
+            (today_str,),
+        ).fetchone()
 
-    today_str = date.today().isoformat()
-    total = len(all_rows)
-    open_count = sum(1 for ar in all_rows if ar[0] not in ("resolved", "dismissed"))
-    overdue_nov_count = sum(
-        1 for ar in all_rows
-        if ar[0] == "notice_of_violation" and (ar[1] or "").strip() and ar[1].strip() < today_str
-    )
-    res_days = []
-    for ar in all_rows:
-        if ar[0] in ("resolved", "dismissed") and ar[2]:
-            end_dt = ar[3] or ar[4]
-            if end_dt:
-                res_days.append(max(0.0, (end_dt - ar[2]).total_seconds() / 86400.0))
-    avg_resolution_days = round(sum(res_days) / len(res_days), 1) if res_days else None
+    total = int(agg[0] or 0)
+    open_count = int(agg[1] or 0)
+    overdue_nov_count = int(agg[2] or 0)
+    avg_resolution_days = float(agg[3]) if agg[3] is not None else None
     return {
         "items": items,
         "stats": {
@@ -548,19 +583,28 @@ def list_work_orders(
 def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.manage"))):
     with pool.connection() as conn:
         wo = _create_work_order_row(conn, body)
-    record_audit(user["username"], "complaints.wo_create", f"{wo['work_order_number']} ({wo['category']})")
+        record_audit(
+            user["username"],
+            "complaints.wo_create",
+            "public_works_orders",
+            str(wo["id"]),
+            f"{wo['work_order_number']} ({wo['category']})",
+            conn=conn,
+        )
     return wo
 
 
 @router.patch("/work-orders/{wo_id}")
 def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.manage"))):
-    if body.status is not None and body.status.strip().lower() not in WO_STATUSES:
+    next_status = body.status.strip().lower() if body.status is not None else None
+    next_priority = body.priority.strip().lower() if body.priority is not None else None
+    if next_status is not None and next_status not in WO_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid work order status")
-    if body.priority is not None and body.priority.strip().lower() not in WO_PRIORITIES:
+    if next_priority is not None and next_priority not in WO_PRIORITIES:
         raise HTTPException(status_code=400, detail="Invalid work order priority")
     from psycopg.errors import ForeignKeyViolation
 
-    comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if body.status == "completed" else sql.SQL("")
+    comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if next_status == "completed" else sql.SQL("")
     with pool.connection() as conn:
         if body.asset_record_id is not None:
             if not conn.execute("SELECT id FROM municipal_assets WHERE id = %s", (body.asset_record_id,)).fetchone():
@@ -580,8 +624,8 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                     "WHERE id = %s RETURNING {}"
                 ).format(comp_clause, sql.SQL(_WO_COLS)),
                 (
-                    body.status.strip().lower() if body.status is not None else None,
-                    body.priority.strip().lower() if body.priority is not None else None,
+                    next_status,
+                    next_priority,
                     body.assigned_crew.strip() if body.assigned_crew is not None else None,
                     body.asset_id.strip() if body.asset_id is not None else None,
                     body.asset_record_id,
@@ -594,7 +638,7 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
             raise HTTPException(status_code=400, detail="Referenced municipal asset not found") from exc
         if not row:
             raise HTTPException(status_code=404, detail="Work order not found")
-        if body.status == "completed" and row[19]:
+        if next_status == "completed" and row[19]:
             conn.execute(
                 "UPDATE municipal_assets SET "
                 "last_maintained_at = CURRENT_DATE, "
@@ -605,14 +649,21 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 "WHERE id = %s",
                 (row[19],),
             )
-    record_audit(user["username"], "complaints.wo_update", f"Updated {row[1]} -> {row[8]}")
-    if body.status == "completed":
+        record_audit(
+            user["username"],
+            "complaints.wo_update",
+            "public_works_orders",
+            str(wo_id),
+            f"Updated {row[1]} -> {row[8]}",
+            conn=conn,
+        )
+    if next_status == "completed":
         try:
             from ..webhooks import dispatch_webhook_event
             dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]})
         except Exception:
             pass
-    if row[12] and "@" in row[12] and body.status in ("in_progress", "completed"):
+    if row[12] and "@" in row[12] and next_status in ("in_progress", "completed"):
         from ..integrations import send_direct_email
         send_direct_email(
             [row[12]],
@@ -630,7 +681,14 @@ def delete_work_order(wo_id: int, user: dict = Depends(require_permission("compl
         row = conn.execute("DELETE FROM public_works_orders WHERE id = %s RETURNING work_order_number", (wo_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Work order not found")
-    record_audit(user["username"], "complaints.wo_delete", f"Deleted {row[0]}")
+        record_audit(
+            user["username"],
+            "complaints.wo_delete",
+            "public_works_orders",
+            str(wo_id),
+            f"Deleted {row[0]}",
+            conn=conn,
+        )
     return {"deleted": True, "id": wo_id}
 
 
