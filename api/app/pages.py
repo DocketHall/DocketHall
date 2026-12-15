@@ -17,6 +17,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -244,19 +245,29 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
     base_slug = _slugify(body.slug or title)
     with pool.connection() as conn:
         slug = base_slug
-        if conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
-            dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
-            slug = dated
-            n = 2
-            while conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
-                slug = f"{dated}-{n}"
-                n += 1
-        row = conn.execute(
-            "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at",
-            (slug, title, body.summary.strip(), body.body.strip(), body.category.strip() or "City Services", body.sort_order, body.is_public, user["username"]),
-        ).fetchone()
+        row = None
+        for _ in range(5):
+            if conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
+                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                slug = dated
+                n = 2
+                while conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
+                    slug = f"{dated}-{n}"
+                    n += 1
+            try:
+                with conn.transaction():
+                    row = conn.execute(
+                        "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                        "RETURNING id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at",
+                        (slug, title, body.summary.strip(), body.body.strip(), body.category.strip() or "City Services", body.sort_order, body.is_public, user["username"]),
+                    ).fetchone()
+                break
+            except UniqueViolation:
+                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                slug = f"{dated}-{n}" if "n" in locals() else dated
+        if row is None:
+            raise HTTPException(status_code=409, detail="Page slug already exists")
     record_audit(user["username"], "pages.create", title)
     return _row_to_page(row)
 

@@ -19,13 +19,13 @@ import logging
 import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _storage
 from ..audit import record_audit
-from ..auth import require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
 from ..db import pool
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 
@@ -339,24 +339,34 @@ def list_storage_objects(
 
 @router.delete("/storage/object")
 def delete_storage_object(
+    request: Request,
     key: str = Query(..., min_length=1, max_length=512),
     force: bool = Query(False),
     user: dict = Depends(require_infra_admin),
 ):
     """Delete a specific storage object. Refuses referenced objects unless force=true."""
     require_not_demo_mode("Deleting storage objects")
+    if force:
+        require_recent_reauth(request)
     clean_key = _validate_tenant_key(key)
-    with pool.connection() as conn:
-        refs, backup_prefix = _collect_referenced_keys(conn)
-    ref_labels = list(refs.get(clean_key, []))
-    if clean_key.startswith(backup_prefix) or clean_key.startswith("backups/"):
-        ref_labels.append("Offsite backup snapshot")
+    def _check_refs(conn_obj) -> list[str]:
+        refs, backup_prefix = _collect_referenced_keys(conn_obj)
+        labels = list(refs.get(clean_key, []))
+        if clean_key.startswith(backup_prefix) or clean_key.startswith("backups/"):
+            labels.append("Offsite backup snapshot")
+        if labels and not force:
+            raise HTTPException(
+                status_code=409,
+                detail=f"File is still referenced by: {', '.join(labels[:3])}",
+            )
+        return labels
 
-    if ref_labels and not force:
-        raise HTTPException(
-            status_code=409,
-            detail=f"File is still referenced by: {', '.join(ref_labels[:3])}",
-        )
+    with pool.connection() as conn:
+        ref_labels = _check_refs(conn)
+    # Re-verify immediately prior to S3 deletion without holding a DB connection across S3 I/O.
+    if not force:
+        with pool.connection() as conn:
+            _check_refs(conn)
 
     _storage().remove_object(_bucket(), clean_key)
     record_audit(
@@ -377,10 +387,13 @@ class PurgeOrphansIn(BaseModel):
 @router.post("/storage/purge-orphans")
 def purge_orphaned_storage(
     body: PurgeOrphansIn,
+    request: Request,
     user: dict = Depends(require_infra_admin),
 ):
     """Preview or delete all unreferenced storage objects older than grace_hours."""
     require_not_demo_mode("Purging orphaned storage")
+    if not body.dry_run:
+        require_recent_reauth(request)
     with pool.connection() as conn:
         _, items = _scan_storage(conn, body.grace_hours)
     orphans = [it for it in items if it["status"] == "orphaned"]

@@ -16,7 +16,8 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+import json
 import logging
 import math
 import re
@@ -28,6 +29,7 @@ from ..auth import has_permission
 from ..registry import is_feature_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
+from .tool_helpers import _wrap_untrusted
 from .tool_helpers import _extract_document_text, _read_storage_object_limited
 
 logger = logging.getLogger(__name__)
@@ -233,14 +235,14 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                     "owner_name": row[7],
                     "property_address": row[8],
                     "parcel_id": row[9],
-                    "project_description": row[10],
+                    "project_description": _wrap_untrusted(row[10]),
                     "estimated_value": row[11],
                     "status": row[12],
                     "fee_amount": row[13],
                     "payment_status": row[14],
                     "review_notes": row[15],
-                    "custom_data": row[16] or {},
-                    "planning_data": row[17] or {},
+                    "custom_data": _wrap_untrusted(json.dumps(row[16] or {})),
+                    "planning_data": _wrap_untrusted(json.dumps(row[17] or {})),
                     "documents": [
                         {
                             "id": d[0],
@@ -310,7 +312,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                         "complaint_number": r[0],
                         "property_address": r[1],
                         "ordinance_section": r[2],
-                        "description": (r[3] or "")[:300],
+                        "description": _wrap_untrusted((r[3] or "")[:300]),
                         "status": r[4],
                         "enforcement_stage": r[5],
                         "date_observed": r[6],
@@ -361,7 +363,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                     "subject_property_address": row[5],
                     "subject_person_name": row[6],
                     "ordinance_section": row[7],
-                    "conduct_description": row[8],
+                    "conduct_description": _wrap_untrusted(row[8]),
                     "date_observed": row[9],
                     "status": row[10],
                     "assigned_to": row[11],
@@ -480,6 +482,11 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
         amt = f"{amt_val:.2f}"
         due = str(args.get("due_date") or "").strip()
+        if due:
+            try:
+                date.fromisoformat(due)
+            except ValueError:
+                return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
         desc = str(args.get("description") or "Quarterly Utility Bill").strip()
         year = datetime.now(timezone.utc).year
         temp_ref = f"UTL-{year}-{secrets.token_hex(6).upper()}"
@@ -509,6 +516,11 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
         amt = f"{amt_val:.2f}"
         due = str(args.get("due_date") or "").strip()
+        if due:
+            try:
+                date.fromisoformat(due)
+            except ValueError:
+                return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
         year = datetime.now(timezone.utc).year
         temp_ref = f"CIT-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
@@ -611,7 +623,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             {
                 "ok": True,
                 "work_orders": [
-                    {"work_order_number": r[0], "category": r[1], "location": r[2], "description": (r[3] or "")[:250], "priority": r[4], "status": r[5], "assigned_crew": r[6]}
+                    {"work_order_number": r[0], "category": r[1], "location": r[2], "description": _wrap_untrusted((r[3] or "")[:250]), "priority": r[4], "status": r[5], "assigned_crew": r[6]}
                     for r in rows
                 ],
             },
