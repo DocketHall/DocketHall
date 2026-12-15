@@ -26,7 +26,7 @@ import zipfile
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -591,11 +591,14 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
 
 @router.get("/export")
 def export_archive(
+    request: Request,
     include_users: bool = True,
     user: dict = Depends(require_infra_admin),
 ):
     """Export all DocketHall data in a human-readable and machine-reconstructible .zip archive."""
     require_not_demo_mode("Backup export")
+    if include_users:
+        require_recent_reauth(request)
     tmp_path = _build_backup_zip(include_users=include_users, exported_by=user["username"])
 
     with pool.connection() as conn:
@@ -725,6 +728,15 @@ async def import_archive(
                 if not isinstance(parsed_rows, list) or any(not isinstance(r, dict) for r in parsed_rows):
                     raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
                 table_rows[tname] = parsed_rows
+
+            if has_users and not any(
+                (r.get("role") or "").strip().lower() == "admin" and bool(r.get("is_active"))
+                for r in table_rows.get("users", [])
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Archive users.json must contain at least one active admin user",
+                )
 
             # Commit Postgres restore before uploading files so table locks and pool connections
             # are not held across object-storage network I/O.
