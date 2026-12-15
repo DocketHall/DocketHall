@@ -213,7 +213,10 @@ async def upload_complaint_document(
         ctype = validate_document_upload(safe_name, raw)
         ext = os.path.splitext(safe_name)[1].lower()
         if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-            raw = strip_image_metadata(raw, ext)
+            try:
+                raw = strip_image_metadata(raw, ext, strict=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         sha = hashlib.sha256(raw).hexdigest()
         object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 

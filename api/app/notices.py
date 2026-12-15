@@ -17,6 +17,8 @@
 from datetime import date
 import os
 import re
+import threading
+import time
 from typing import Literal
 import uuid
 
@@ -35,7 +37,7 @@ from .db import pool
 from .registry import is_module_enabled, require_public_card_enabled
 from .integrations import send_notification_email
 from .storage import staged_object, validate_document_upload
-from .tenancy import tenant_object_key
+from .tenancy import get_current_tenant_slug, tenant_object_key
 
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
 
@@ -461,7 +463,13 @@ async def upload_notice_attachment(
         orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
         ctype = validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)
         ext = os.path.splitext(orig)[1].lower()
-        cleaned = strip_image_metadata(raw, ext) if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif") else raw
+        if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            try:
+                cleaned = strip_image_metadata(raw, ext, strict=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        else:
+            cleaned = raw
         obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
         public_url = f"/api/notices/public/{notice_id}/attachment"
         with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):
@@ -536,6 +544,20 @@ class NoticeResponseIn(BaseModel):
 
 
 _MAX_RESPONSES_PER_NOTICE = 500
+_NOTICE_RESPONSE_NOTIFY_COOLDOWN_SECONDS = 300.0
+_NOTICE_RESPONSE_NOTIFY_LAST: dict[tuple[str, int], float] = {}
+_NOTICE_RESPONSE_NOTIFY_LOCK = threading.Lock()
+
+
+def _should_send_notice_response_notification(notice_id: int) -> bool:
+    now = time.monotonic()
+    key = (get_current_tenant_slug() or "default", notice_id)
+    with _NOTICE_RESPONSE_NOTIFY_LOCK:
+        last = _NOTICE_RESPONSE_NOTIFY_LAST.get(key, 0.0)
+        if now - last < _NOTICE_RESPONSE_NOTIFY_COOLDOWN_SECONDS:
+            return False
+        _NOTICE_RESPONSE_NOTIFY_LAST[key] = now
+        return True
 
 
 @router.post("/public/{notice_id}/respond", status_code=201, dependencies=[Depends(require_public_card_enabled("notices"))])
@@ -579,13 +601,14 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
                 body.cover_note.strip(),
             ),
         ).fetchone()
-    send_notification_email(
-        "notices_responses",
-        f"[DocketHall] New {'Job Application' if n[1] == 'job' else 'Bid Plan-Holder'}: {n[3]}",
-        f"Submitted by {name} ({body.applicant_email.strip() or body.applicant_phone.strip() or 'no contact'}).",
-        link_path=f"/app#notices-manage/{notice_id}",
-        request=request,
-    )
+    if _should_send_notice_response_notification(notice_id):
+        send_notification_email(
+            "notices_responses",
+            f"[DocketHall] New {'Job Application' if n[1] == 'job' else 'Bid Plan-Holder'}: {n[3]}",
+            f"Submitted by {name} ({body.applicant_email.strip() or body.applicant_phone.strip() or 'no contact'}).",
+            link_path=f"/app#notices-manage/{notice_id}",
+            request=request,
+        )
     return {
         "id": row[0],
         "notice_id": row[1],
