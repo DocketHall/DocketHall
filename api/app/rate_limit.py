@@ -20,15 +20,15 @@ _TRUSTED_DEFAULT_NETS = (
 def _is_trusted_proxy(host: str) -> bool:
     raw = (os.environ.get("TRUSTED_PROXIES") or "").strip()
     if raw == "*":
-        return True
+        return False
     try:
         addr = ipaddress.ip_address(host)
     except ValueError:
-        return bool(raw and host in {h.strip() for h in raw.split(",") if h.strip()})
+        return bool(raw and host in {h.strip() for h in raw.split(",") if h.strip() and h.strip() != "*"})
     if raw:
         for entry in raw.split(","):
             entry = entry.strip()
-            if not entry:
+            if not entry or entry == "*":
                 continue
             try:
                 if addr in ipaddress.ip_network(entry, strict=False):
@@ -50,9 +50,13 @@ def get_client_ip(request) -> str:
         return peer
     hops = [h.strip() for h in xff.split(",") if h.strip()]
     for hop in reversed(hops):
-        if not _is_trusted_proxy(hop):
-            return hop
-    return hops[0] if hops else peer
+        try:
+            addr = ipaddress.ip_address(hop)
+        except ValueError:
+            return peer
+        if not _is_trusted_proxy(addr.compressed):
+            return addr.compressed
+    return peer
 
 _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/login", 20, 60),
