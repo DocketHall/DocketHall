@@ -65,7 +65,7 @@ class TestRound31SecurityStaticTests(unittest.TestCase):
         self.assertIn("strip_image_metadata(raw, ext", blog_upload)
 
         prefs = (ROOT / "api" / "app" / "agendas" / "preferences.py").read_text(encoding="utf-8")
-        logo_block = _func_block(prefs, "async def upload_preferences_logo(", 1200)
+        logo_block = _func_block(prefs, "async def upload_preferences_logo(", 1800)
         self.assertGreaterEqual(logo_block.count("strip_image_metadata("), 2)
 
         hero_block = _func_block(prefs, "async def upload_preferences_hero(", 1800)
