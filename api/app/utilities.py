@@ -25,6 +25,7 @@ import urllib.error
 import urllib.request
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
+from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
@@ -1224,8 +1225,8 @@ def list_utility_batches(_: dict = Depends(_require_utilities_staff)):
 @router.get("/batches/{batch_id}/statements.pdf")
 def download_utility_batch_pdf(
     batch_id: str,
-    limit: int = Query(default=200, ge=1, le=500),
-    offset: int = Query(default=0, ge=0),
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
     _: dict = Depends(_require_utilities_staff),
 ):
     with pool.connection() as conn:
@@ -1460,7 +1461,7 @@ def preview_utility_batch_mail(batch_id: str, _: dict = Depends(_require_utiliti
 @router.post("/batches/{batch_id}/mail")
 def mail_utility_batch(
     batch_id: str,
-    limit: int = Query(default=200, ge=1, le=200),
+    limit: Annotated[int, Query(ge=1, le=200)] = 200,
     user: dict = Depends(_require_utilities_staff),
 ):
     require_not_demo_mode("Mailing utility statements")

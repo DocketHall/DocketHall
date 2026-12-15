@@ -70,7 +70,7 @@ class SecurityAuditRound22StaticTests(unittest.TestCase):
     def test_print_mail_webhook_restricts_static_secret_to_custom_webhook(self):
         util_src = (API_APP / "utilities.py").read_text(encoding="utf-8")
         self.assertIn('vendor == "custom_webhook"', util_src)
-        self.assertIn("_, vendor, _, cfg = _load_print_mail_runtime(conn)", util_src)
+        self.assertIn("enabled, vendor, _, cfg = _load_print_mail_runtime(conn)", util_src)
 
     def test_csv_imports_validate_emails_and_late_fees_guard_demo_mode(self):
         util_src = (API_APP / "utilities.py").read_text(encoding="utf-8")
