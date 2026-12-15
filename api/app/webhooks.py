@@ -361,7 +361,8 @@ def list_webhooks(user: dict = Depends(require_admin)):
 @router.post("/webhooks", status_code=201)
 def create_webhook(
     body: WebhookIn,
-    admin: dict = Depends(require_recent_reauth),
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Creating webhooks")
     url = _validate_target_url(body.target_url)
@@ -390,7 +391,8 @@ def create_webhook(
 def update_webhook(
     webhook_id: int,
     body: WebhookPatch,
-    admin: dict = Depends(require_recent_reauth),
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Updating webhooks")
     url = _validate_target_url(body.target_url) if body.target_url is not None else None
