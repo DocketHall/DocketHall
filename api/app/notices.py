@@ -255,6 +255,7 @@ def create_notice(
     user: dict = Depends(require_permission("notices.manage")),
 ):
     title = body.title.strip()
+    require_not_demo_mode("Creating notices")
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
     exp_date = _parse_optional_date(body.expires_at)
@@ -307,6 +308,7 @@ def update_notice(
     request: Request,
     user: dict = Depends(require_permission("notices.manage")),
 ):
+    require_not_demo_mode("Updating notices")
     exp_date = _parse_optional_date(body.expires_at) if body.expires_at is not None else None
     dead_date = _parse_optional_date(body.deadline_at) if body.deadline_at is not None else None
     pub_dt = _parse_optional_ts(body.publish_at) if body.publish_at is not None else None
@@ -512,7 +514,11 @@ def download_notice_attachment(notice_id: int):
     return Response(
         content=data,
         media_type=media,
-        headers={"Content-Disposition": f'{disp}; filename="{fname}"', "X-Content-Type-Options": "nosniff"},
+        headers={
+            "Content-Disposition": f'{disp}; filename="{fname}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=300",
+        },
     )
 
 
@@ -529,17 +535,20 @@ class NoticeResponseIn(BaseModel):
         return validate_optional_email(v)
 
 
+_MAX_RESPONSES_PER_NOTICE = 500
+
+
 @router.post("/public/{notice_id}/respond", status_code=201, dependencies=[Depends(require_public_card_enabled("notices"))])
 def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Request):
     name = body.applicant_name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Your name is required")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         n = conn.execute(
             "SELECT id, category, is_published, title, "
             "(publish_at <= now()), (expires_at IS NULL OR expires_at >= CURRENT_DATE), "
             "(deadline_at IS NOT NULL AND deadline_at < CURRENT_DATE) "
-            "FROM city_notices WHERE id = %s",
+            "FROM city_notices WHERE id = %s FOR UPDATE",
             (notice_id,),
         ).fetchone()
         if not n or not n[2] or not n[4] or not n[5]:
@@ -548,6 +557,12 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
             raise HTTPException(status_code=400, detail="The response deadline for this posting has passed")
         if n[1] not in ("job", "bid"):
             raise HTTPException(status_code=400, detail="Responses are only enabled for job and bid postings")
+        resp_cnt = conn.execute(
+            "SELECT COUNT(*) FROM city_notice_responses WHERE notice_id = %s",
+            (notice_id,),
+        ).fetchone()[0]
+        if resp_cnt >= _MAX_RESPONSES_PER_NOTICE:
+            raise HTTPException(status_code=409, detail="Response limit reached for this posting")
         rtype = "job_application" if n[1] == "job" else "bid_planholder"
         row = conn.execute(
             "INSERT INTO city_notice_responses "
@@ -581,12 +596,17 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
 
 
 @router.get("/{notice_id}/responses")
-def list_notice_responses(notice_id: int, _: dict = Depends(require_permission("notices.manage"))):
+def list_notice_responses(
+    notice_id: int,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(require_permission("notices.manage")),
+):
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, notice_id, response_type, applicant_name, applicant_email, applicant_phone, organization, cover_note, created_at "
-            "FROM city_notice_responses WHERE notice_id = %s ORDER BY id DESC",
-            (notice_id,),
+            "FROM city_notice_responses WHERE notice_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
+            (notice_id, limit, offset),
         ).fetchall()
     return {
         "items": [
