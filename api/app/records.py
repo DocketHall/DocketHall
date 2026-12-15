@@ -720,8 +720,8 @@ def update_record(
         raise HTTPException(status_code=400, detail="Invalid status")
     eff_date = _validate_optional_iso_date(body.effective_date, "effective_date") if body.effective_date is not None else None
     exp_date = _validate_optional_iso_date(body.expiration_date, "expiration_date") if body.expiration_date is not None else None
-    with pool.connection() as conn:
-        prev = conn.execute("SELECT is_public FROM repository_documents WHERE id = %s", (doc_id,)).fetchone()
+    with pool.connection() as conn, conn.transaction():
+        prev = conn.execute("SELECT is_public FROM repository_documents WHERE id = %s FOR UPDATE", (doc_id,)).fetchone()
         was_public = bool(prev and prev[0])
         row = conn.execute(
             "UPDATE repository_documents SET "

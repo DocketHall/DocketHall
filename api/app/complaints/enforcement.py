@@ -106,6 +106,14 @@ def issue_notice_of_violation(
                     f"Notice of Violation issued by {official}; compliance deadline {deadline_str} (10-day public hearing request window).",
                 ),
             )
+            record_audit(
+                user["username"],
+                "complaint.nov_issued",
+                "complaints",
+                str(complaint_id),
+                f"Issued Notice of Violation by {official} (deadline {deadline_str})",
+                conn=conn,
+            )
             can_view_private = bool(user and has_permission(user, "complaints.view_private"))
             docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
             act = _fetch_activity(conn, complaint_id, include_internal=True)
@@ -160,7 +168,7 @@ def _preflight_complaint_upload(
     is_recent_public = bool(exists[1] is None and exists[2] and has_valid_token)
     if not (is_staff or is_owner or is_recent_public):
         raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
-    if not (is_staff or is_owner) and doc_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
+    if not is_staff and doc_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
         raise HTTPException(
             status_code=429,
             detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
@@ -220,7 +228,7 @@ async def upload_complaint_document(
                     ).fetchone()
                     if not locked:
                         raise HTTPException(status_code=404, detail="Complaint not found")
-                    if not (is_staff or is_owner):
+                    if not is_staff:
                         cur_cnt = conn.execute(
                             "SELECT COUNT(*) FROM complaint_documents WHERE complaint_id = %s",
                             (complaint_id,),
@@ -411,6 +419,12 @@ def delete_complaint(complaint_id: int, user: dict = Depends(require_permission(
     require_not_demo_mode("Deleting complaints")
     with pool.connection() as conn:
         with conn.transaction():
+            locked = conn.execute(
+                "SELECT id, complaint_number FROM complaints WHERE id = %s FOR UPDATE",
+                (complaint_id,),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Complaint not found")
             keys = [
                 r[0]
                 for r in conn.execute(
