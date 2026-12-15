@@ -7,6 +7,18 @@ export function hasControlChars(s) {
 }
 
 /**
+ * Validate a post-login `/app` redirect path using `safeHttpUrl` and an `/app`
+ * path-boundary check (`^/app(?:$|[/?#])`). Returns `fallback` if invalid.
+ */
+export function safeAppRedirectPath(raw, fallback = '/app') {
+  const candidate = safeHttpUrl(raw);
+  if (!candidate || !/^\/app(?:$|[/?#])/.test(candidate)) {
+    return fallback;
+  }
+  return candidate;
+}
+
+/**
  * Validate that a URL uses an allowed http:, https:, or safe root-relative path
  * (never `javascript:`, `data:`, `vbscript:`, control chars, or protocol-relative `//`).
  * Returns the trimmed URL or '' if unsafe.

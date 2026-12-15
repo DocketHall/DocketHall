@@ -19,6 +19,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ROLE_LABELS, clearClientSessionCaches } from './core/api.js';
+import { safeAppRedirectPath } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
@@ -247,13 +248,21 @@ function PublicHomePage() {
   const [authModal, setAuthModal] = useState(() => {
     const rawNext = params.get('next') || '/app';
     const nextQs = new URLSearchParams(rawNext.includes('?') ? rawNext.split('?')[1] : '');
-    const ssoErr = params.get('sso_error') || nextQs.get('sso_error') || '';
-    const cleanNext = rawNext.split('?')[0] || '/app';
+    const ssoErr = (params.get('sso_error') || nextQs.get('sso_error') || '').trim();
+    const cleanNext = safeAppRedirectPath(rawNext.split('?')[0]);
+    const SSO_ERROR_MESSAGES = {
+      no_account: 'No DocketHall account matches your Microsoft 365 email. Ask an admin to add your email in Users or enable Auto-Provisioning in Integrations.',
+      email_conflict: 'Your Microsoft 365 email conflicts with an existing DocketHall account.',
+      totp_required: 'Two-factor authentication is required for your account. Please sign in with your username and password.',
+      access_denied: 'Microsoft 365 sign-in was cancelled or denied.',
+      invalid_state: 'Microsoft 365 sign-in session expired. Please try again.',
+      domain_not_allowed: 'Your Microsoft 365 domain is not permitted for this workspace.',
+      account_disabled: 'Your DocketHall account is disabled.',
+      token_exchange_failed: 'Microsoft 365 sign-in could not be completed. Please try again.',
+    };
     let reason = params.has('next') ? 'Please sign in to continue to your requested workspace page.' : '';
-    if (ssoErr === 'no_account') {
-      reason = 'No DocketHall account matches your Microsoft 365 email. Ask an admin to add your email in Users or enable Auto-Provisioning in Integrations.';
-    } else if (ssoErr) {
-      reason = `Microsoft 365 sign-in failed (${ssoErr}).`;
+    if (ssoErr) {
+      reason = SSO_ERROR_MESSAGES[ssoErr] || 'Microsoft 365 sign-in failed. Please try again.';
     }
     return {
       open: params.has('next') || params.get('register') === '1' || params.has('reset') || Boolean(ssoErr),
@@ -275,9 +284,11 @@ function PublicHomePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((user) => {
         setMe(user);
-        if (user && params.has('next') && params.get('next').startsWith('/app')) {
-          const raw = params.get('next');
-          location.replace(raw.includes('#') ? raw : `${raw}${location.hash || ''}`);
+        if (user && params.has('next')) {
+          const candidate = safeAppRedirectPath(params.get('next'), '');
+          if (candidate) {
+            location.replace(candidate.includes('#') ? candidate : `${candidate}${location.hash || ''}`);
+          }
         }
       })
       .catch(() => setMe(null));
