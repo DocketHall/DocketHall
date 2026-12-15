@@ -110,6 +110,8 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
 
       {Array.isArray(results) && (
         <div
+          role="status"
+          aria-live="polite"
           className={heroMode ? 'card' : ''}
           style={{
             marginTop: '.75rem',
@@ -182,7 +184,7 @@ export function TransparencySnapshotBar({ onSelectTab }) {
     <div className="card" style={{ marginBottom: 0 }}>
       <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
-          <strong style={{ fontSize: '.95rem' }}>City Transparency Snapshot</strong>
+          <h2 style={{ margin: 0, fontSize: '.95rem', display: 'inline' }}>City Transparency Snapshot</h2>
           <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.5rem' }}>Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
@@ -282,19 +284,22 @@ export function NotifyMeCard({ t = (k) => k }) {
           <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.9rem' }}>
             {t('Subscribe to receive automatic email or text alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem', marginBottom: '.75rem' }}>
-            {topics.map((tp) => (
-              <label key={tp.id} style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.9rem', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  style={{ width: 'auto' }}
-                  checked={selected.includes(tp.id)}
-                  onChange={() => toggleTopic(tp.id)}
-                />
-                <span>{tp.label}</span>
-              </label>
-            ))}
-          </div>
+          <fieldset style={{ border: 0, padding: 0, margin: '0 0 .75rem' }}>
+            <legend className="sr-only">Alert topics</legend>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
+              {topics.map((tp) => (
+                <label key={tp.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', minHeight: 24, padding: '2px 0', fontSize: '.9rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: 'auto' }}
+                    checked={selected.includes(tp.id)}
+                    onChange={() => toggleTopic(tp.id)}
+                  />
+                  <span>{tp.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'center', maxWidth: 680 }}>
             <input
               type="email"
@@ -308,12 +313,12 @@ export function NotifyMeCard({ t = (k) => k }) {
             <input
               type="tel"
               aria-label="Mobile phone for SMS alerts"
-              placeholder={t('Mobile phone for SMS (optional)')}
+              placeholder={t('Mobile phone (optional)')}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               style={{ flex: 1, minWidth: 180 }}
             />
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.86rem' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 24, padding: '2px 0', fontSize: '.86rem' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={smsEnabled} onChange={(e) => setSmsEnabled(e.target.checked)} />
               <span>{t('SMS Alerts')}</span>
             </label>
@@ -322,7 +327,7 @@ export function NotifyMeCard({ t = (k) => k }) {
             </button>
           </form>
           {msg.text && (
-            <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role="status">
+            <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role={msg.isError ? 'alert' : 'status'}>
               {msg.text}
             </div>
           )}
@@ -432,18 +437,10 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '.75rem' }}>
           {posts.map((p) => (
-            <div
+            <article
               key={p.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => onOpenPost(p.slug)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpenPost(p.slug);
-                }
-              }}
               style={{
+                position: 'relative',
                 border: '1px solid #e2e8f0',
                 borderRadius: 8,
                 padding: '.75rem .9rem',
@@ -467,13 +464,22 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
                   <span className="badge draft">{p.category_name}</span>
                   <span className="muted" style={{ fontSize: '.78rem' }}>{formatDate(p.publish_at)}</span>
                 </div>
-                <div style={{ fontWeight: 600, fontSize: '.98rem', color: '#0f172a', marginBottom: '.25rem' }}>{p.title}</div>
+                <h3 style={{ margin: '0 0 .25rem', fontWeight: 600, fontSize: '.98rem', color: '#0f172a' }}>
+                  <button
+                    type="button"
+                    className="link-btn stretched-card-trigger"
+                    onClick={() => onOpenPost(p.slug)}
+                    style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
+                  >
+                    {p.title}
+                  </button>
+                </h3>
                 {p.lead_in && (
                   <div className="muted" style={{ fontSize: '.84rem', lineHeight: 1.4 }}>{p.lead_in}</div>
                 )}
               </div>
-              <div style={{ fontSize: '.84rem', fontWeight: 600, color: 'var(--cd-primary)' }}>Read Article →</div>
-            </div>
+              <div style={{ fontSize: '.84rem', fontWeight: 600, color: 'var(--cd-primary)' }} aria-hidden="true">Read Article →</div>
+            </article>
           ))}
         </div>
       )}

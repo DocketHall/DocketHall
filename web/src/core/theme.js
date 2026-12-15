@@ -57,13 +57,8 @@ export const THEME_PRESETS = [
 ];
 
 function isDarkHex(hex) {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec((hex || '').trim());
-  if (!m) return false;
-  const r = parseInt(m[1], 16) / 255;
-  const g = parseInt(m[2], 16) / 255;
-  const b = parseInt(m[3], 16) / 255;
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum < 0.45;
+  const lum = relativeLuminance(hex);
+  return lum !== null && lum < 0.179;
 }
 
 function relativeLuminance(hex) {
@@ -108,6 +103,18 @@ export function getThemeContrastWarnings(theme = {}) {
       min: 4.5,
       desc: `Header text on Header Background (${headerBg})`,
     },
+    {
+      a: isDarkHex(headerBg) ? '#e2e8f0' : '#52606d',
+      b: headerBg,
+      min: 4.5,
+      desc: `Header muted text on Header Background (${headerBg})`,
+    },
+    {
+      a: isDarkHex(headerBg) ? '#93c5fd' : secondary,
+      b: headerBg,
+      min: 3.0,
+      desc: `Header focus ring on Header Background (${headerBg})`,
+    },
   ];
 
   const warnings = [];
@@ -139,6 +146,7 @@ export function applyTheme(theme = {}) {
   root.setProperty('--cd-header-bg', headerBg);
   root.setProperty('--cd-header-text', darkHeader ? '#ffffff' : '#18181c');
   root.setProperty('--cd-header-muted', darkHeader ? 'rgba(255, 255, 255, 0.85)' : '#52606d');
+  root.setProperty('--cd-header-focus', darkHeader ? '#93c5fd' : secondary);
   root.setProperty('--cd-border', `color-mix(in srgb, ${secondary} 28%, #d9e2ec)`);
 }
 

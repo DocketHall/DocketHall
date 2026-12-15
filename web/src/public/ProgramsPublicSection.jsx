@@ -119,7 +119,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
 
       {regMsg && (
         <div
-          role="alert"
+          role={regMsg.isError ? 'alert' : 'status'}
           style={{
             marginBottom: '.75rem',
             padding: '.65rem .85rem',
@@ -187,7 +187,11 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
                   <button
                     type="button"
                     className="btn sm primary"
-                    onClick={() => { setSelectedProg(p); setRegMsg(null); }}
+                    onClick={() => {
+                      setSelectedProg(p);
+                      setRegMsg(null);
+                      requestAnimationFrame(() => document.getElementById('prog-reg-form-heading')?.focus?.());
+                    }}
                   >
                     {p.is_full ? 'Join Waitlist' : 'Register'}
                   </button>
@@ -215,9 +219,9 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
           }}
         >
           <div className="between">
-            <strong>
+            <h3 id="prog-reg-form-heading" tabIndex={-1} style={{ margin: 0, fontSize: '1rem' }}>
               {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({selectedProg.fee_amount})
-            </strong>
+            </h3>
             <button type="button" className="btn sm" onClick={() => setSelectedProg(null)}>Cancel</button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.55rem' }}>
@@ -288,7 +292,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
         </form>
         {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
         {lookupRes && (
-          <div style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
+          <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.participant_name} in {lookupRes.program_title}{' '}
             <span className="badge draft">{lookupRes.status}</span>{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>

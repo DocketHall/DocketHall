@@ -284,7 +284,8 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
                 "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'waitlisted'",
                 (program_id,),
             ).fetchone()[0]
-            if waitlist_cnt >= max(50, capacity * 3):
+            waitlist_cap = max(50, capacity * 2)
+            if waitlist_cnt >= waitlist_cap:
                 raise HTTPException(status_code=409, detail="Program waitlist is full")
             reg_status = "waitlisted"
         else:

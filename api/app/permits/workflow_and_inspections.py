@@ -289,7 +289,8 @@ def add_workflow_step(
         if body.status == "in_progress" and body.assigned_to.strip():
             _sync_assigned_to_from_workflow(conn, permit_id)
             u_row = conn.execute(
-                "SELECT email, title, role FROM users WHERE username = %s AND is_active = TRUE",
+                "SELECT email, title, role FROM users "
+                "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                 (body.assigned_to.strip(),),
             ).fetchone()
             if u_row:
@@ -329,6 +330,7 @@ def update_workflow_step(
     applicant_email = ""
     moved_to_needs_info = False
     with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         comp_clause = sql.SQL("")
         if body.status in ("approved", "na"):
             comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
@@ -366,7 +368,7 @@ def update_workflow_step(
             next_row = conn.execute(
                 "SELECT id, assigned_to, department, notes FROM permit_workflow_steps "
                 "WHERE permit_id = %s AND id > %s AND status = 'pending' "
-                "ORDER BY id ASC LIMIT 1",
+                "ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
                 (permit_id, step_id),
             ).fetchone()
             if next_row:
@@ -376,7 +378,8 @@ def update_workflow_step(
                 )
                 if next_row[1]:
                     u_row = conn.execute(
-                        "SELECT email, title, role FROM users WHERE username = %s AND is_active = TRUE",
+                        "SELECT email, title, role FROM users "
+                        "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                         (next_row[1],),
                     ).fetchone()
                     if u_row:
@@ -392,7 +395,8 @@ def update_workflow_step(
             ).fetchone()
             if step_info and step_info[0]:
                 u_row = conn.execute(
-                    "SELECT email, title, role FROM users WHERE username = %s AND is_active = TRUE",
+                    "SELECT email, title, role FROM users "
+                    "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                     (step_info[0],),
                 ).fetchone()
                 if u_row:

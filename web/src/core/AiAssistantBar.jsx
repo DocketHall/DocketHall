@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { scrollBehavior } from './a11y.js';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import { MarkdownMessage } from './MarkdownMessage.jsx';
@@ -44,6 +45,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   const [pos, setPos] = useState(null);
   const [dragging, setDragging] = useState(false);
   const asideRef = useRef(null);
+  const restoreBtnRef = useRef(null);
+  const minimizeBtnRef = useRef(null);
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -70,7 +73,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   }, []);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: busy ? 'auto' : 'smooth' });
+    chatEndRef.current?.scrollIntoView({ behavior: busy ? 'auto' : scrollBehavior() });
   }, [messages, busy, minimized]);
 
   const messagesRef = useRef([]);
@@ -310,9 +313,13 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         }}
       >
         <button
+          ref={restoreBtnRef}
           type="button"
           className="btn primary"
-          onClick={() => setMinimized(false)}
+          onClick={() => {
+            setMinimized(false);
+            requestAnimationFrame(() => minimizeBtnRef.current?.focus?.());
+          }}
           aria-label="Restore Ask City Hall window"
           style={{
             borderRadius: '999px',
@@ -365,24 +372,40 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           <strong style={{ fontSize: '.9rem', display: 'block' }}>AI Admin Assistant</strong>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexShrink: 0 }}>
+          {pos && (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => setPos(null)}
+              title="Reset window position"
+              aria-label="Reset AI Assistant window position"
+              style={{ fontSize: '.74rem' }}
+            >
+              Reset
+            </button>
+          )}
           {messages.length > 0 && (
             <button
               type="button"
               className="btn sm"
               onClick={() => setMessages([])}
               title="Clear chat"
-              style={{ padding: '.2rem .45rem', fontSize: '.74rem' }}
+              style={{ fontSize: '.74rem' }}
             >
               Clear
             </button>
           )}
           <button
+            ref={minimizeBtnRef}
             type="button"
             className="btn sm"
-            onClick={() => setMinimized(true)}
+            onClick={() => {
+              setMinimized(true);
+              requestAnimationFrame(() => restoreBtnRef.current?.focus?.());
+            }}
             aria-label="Minimize AI Assistant window"
             title="Minimize"
-            style={{ padding: '.2rem .5rem', fontSize: '.78rem', fontWeight: 700 }}
+            style={{ fontSize: '.78rem', fontWeight: 700 }}
           >
             &minus;
           </button>
@@ -410,7 +433,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
               type="button"
               className="btn sm"
               onClick={() => onNavigate?.('/app/integrations')}
-              style={{ fontSize: '.74rem', padding: '.2rem .5rem' }}
+              style={{ fontSize: '.74rem' }}
             >
               Email &amp; Integrations &rarr;
             </button>
@@ -420,6 +443,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
       <div
         ref={listRef}
+        aria-live="polite"
+        aria-relevant="additions"
         style={{
           flex: 1,
           minHeight: '170px',
@@ -489,7 +514,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                         className="btn sm primary"
                         disabled={busy}
                         onClick={() => handleConfirm(i, m.pendingActions)}
-                        style={{ fontSize: '.75rem', padding: '.22rem .6rem' }}
+                        style={{ fontSize: '.75rem' }}
                       >
                         Confirm
                       </button>
@@ -498,7 +523,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                         className="btn sm"
                         disabled={busy}
                         onClick={() => handleCancel(i)}
-                        style={{ fontSize: '.75rem', padding: '.22rem .6rem' }}
+                        style={{ fontSize: '.75rem' }}
                       >
                         Cancel
                       </button>
@@ -518,7 +543,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                         key={j}
                         type="button"
                         className="btn sm"
-                        style={{ fontSize: '.75rem', padding: '.2rem .5rem' }}
+                        style={{ fontSize: '.75rem' }}
                         onClick={() => onNavigate?.(act.route)}
                       >
                         Open &rarr;
