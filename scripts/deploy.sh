@@ -43,6 +43,16 @@ export S3_REPLICAS="${S3_REPLICAS:-1}"
 export CIVICDESK_TAG="${CIVICDESK_TAG:-latest}"
 export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-}"
 CIVICDESK_PULL_ONLY="${CIVICDESK_PULL_ONLY:-false}"
+if [ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ] && [ "$CIVICDESK_TAG" = "latest" ]; then
+  export CIVICDESK_TAG="$CIVICDESK_UPGRADE_COMMIT"
+elif [ "$CIVICDESK_PULL_ONLY" = "true" ] && [ "$CIVICDESK_TAG" = "latest" ] && [ "${CIVICDESK_ALLOW_MUTABLE_LATEST:-false}" != "true" ]; then
+  HEAD_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
+  if [ -z "$HEAD_COMMIT" ]; then
+    echo "ERROR: CIVICDESK_PULL_ONLY=true with CIVICDESK_TAG=latest requires a Git commit SHA or CIVICDESK_ALLOW_MUTABLE_LATEST=true." >&2
+    exit 1
+  fi
+  export CIVICDESK_TAG="$HEAD_COMMIT"
+fi
 
 # 1. Swarm mode
 if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" != "active" ]; then
@@ -130,10 +140,25 @@ fi
 
 # 3. Images
 if [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
-  echo "==> Pulling pre-built images (${CIVICDESK_REGISTRY:-local})"
+  echo "==> Pulling pre-built images (${CIVICDESK_REGISTRY:-local} tag=${CIVICDESK_TAG})"
   PULL_LIST="api web"
   for name in $PULL_LIST; do
-    docker pull "${CIVICDESK_REGISTRY}civicdesk-${name}:${CIVICDESK_TAG}"
+    IMG_REF="${CIVICDESK_REGISTRY}civicdesk-${name}:${CIVICDESK_TAG}"
+    docker pull "$IMG_REF"
+    if [ "${CIVICDESK_VERIFY_IMAGE_SIG:-false}" = "true" ]; then
+      if ! command -v cosign >/dev/null 2>&1; then
+        echo "ERROR: CIVICDESK_VERIFY_IMAGE_SIG=true but cosign is not installed." >&2
+        exit 1
+      fi
+      if [ -n "${CIVICDESK_COSIGN_KEY:-}" ]; then
+        cosign verify --key "$CIVICDESK_COSIGN_KEY" "$IMG_REF"
+      else
+        cosign verify \
+          --certificate-oidc-issuer "${CIVICDESK_COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}" \
+          --certificate-identity-regexp "${CIVICDESK_COSIGN_IDENTITY_REGEXP:-^https://github.com/DocketHall/DocketHall/}" \
+          "$IMG_REF"
+      fi
+    fi
   done
 else
   echo "==> Building frontend bundle"
@@ -142,7 +167,7 @@ else
   elif command -v npm >/dev/null 2>&1; then
     (cd web && ([ -d node_modules ] || npm ci) && npm run build)
   else
-    docker run --rm -v "$(pwd)/web:/src" -w /src node:20-alpine sh -c '([ -d node_modules ] || npm ci) && npm run build'
+    echo "    (npm not found on host; web/Dockerfile multi-stage build will compile frontend)"
   fi
 
   echo "==> Building images"
