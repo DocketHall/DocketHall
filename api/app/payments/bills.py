@@ -712,6 +712,7 @@ def apply_late_fees(
     request: Request,
     user: dict = Depends(_require_billing_staff),
 ):
+    # audit-exempt: _apply_late_fees_impl calls record_audit()
     from ..integrations import send_direct_email
 
     if body.send_emails:
@@ -983,6 +984,7 @@ def record_partial_or_full_payment(
     body: RecordPaymentIn,
     user: dict = Depends(_require_billing_staff),
 ):
+    # audit-exempt: _apply_bill_payment calls record_audit()
     pay_cents = _parse_cents(body.payment_amount)
     if pay_cents <= 0:
         raise HTTPException(status_code=400, detail="Enter a positive payment amount")

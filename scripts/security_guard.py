@@ -533,7 +533,7 @@ def check_file(path: Path) -> list[str]:
                     f"{rel}:{node.lineno}: Depends(require_not_demo_mode(...)) is forbidden; call require_not_demo_mode() directly"
                 )
 
-    # 26. Admin/infra mutating endpoints must emit record_audit(...)
+    # 26. Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
     _AUDIT_REQUIRED_FILES = {
         "users.py",
         "integrations.py",
@@ -548,18 +548,30 @@ def check_file(path: Path) -> list[str]:
         ("integrations.py", "validate_google_cloud_key"),
         ("integrations.py", "test_email_config"),
     }
-    if rel in _AUDIT_REQUIRED_FILES:
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                decs = [ast.unparse(d) for d in node.decorator_list]
-                if any(m in d for d in decs for m in (".post(", ".put(", ".patch(", ".delete(")):
-                    if (rel, node.name) in _AUDIT_ALLOWLIST:
-                        continue
-                    fsrc = ast.get_source_segment(src, node) or ""
-                    if "record_audit(" not in fsrc:
-                        findings.append(
-                            f"{rel}:{node.lineno}: mutating admin route {node.name}() must call record_audit()"
-                        )
+    _STAFF_AUTH_RE = re.compile(
+        r"\b(?:require_admin|require_infra_admin|require_staff|_require_ai_user|_require_billing_staff|_require_utilities_staff)\b"
+        r"|require_permission\((?![\s'\"]*(?:permits|complaints)\.submit['\"\s]*\))"
+    )
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            decs = [ast.unparse(d) for d in node.decorator_list]
+            is_del = any(".delete(" in d for d in decs)
+            is_post_patch = any(m in d for d in decs for m in (".post(", ".patch("))
+            is_any_mut = is_del or is_post_patch or any(".put(" in d for d in decs)
+            if not is_any_mut:
+                continue
+            if (rel, node.name) in _AUDIT_ALLOWLIST:
+                continue
+            fsrc = ast.get_source_segment(src, node) or ""
+            must_audit = (
+                rel in _AUDIT_REQUIRED_FILES
+                or is_del
+                or (is_post_patch and bool(_STAFF_AUTH_RE.search(fsrc)))
+            )
+            if must_audit and "record_audit(" not in fsrc and "# audit-exempt:" not in fsrc:
+                findings.append(
+                    f"{rel}:{node.lineno}: mutating route {node.name}() must call record_audit() or declare # audit-exempt: <reason>"
+                )
 
     # 28. Unbounded threading.Thread spawning (must use bounded ThreadPoolExecutor)
     for node in ast.walk(tree):

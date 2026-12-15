@@ -161,6 +161,14 @@ async def upload_permit_document(
                     "VALUES (%s, 'Document Uploaded', %s, %s)",
                     (permit_id, user["username"], f"{clean_cat}: {orig_name}"),
                 )
+                record_audit(
+                    user["username"],
+                    "permits.document_uploaded",
+                    "permits",
+                    str(permit_id),
+                    f"Uploaded {clean_cat}: {orig_name}",
+                    conn=conn,
+                )
                 if not has_permission(user, "permits.manage"):
                     _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
                 is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
@@ -359,6 +367,14 @@ async def upload_historical_survey(
                     "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
                     (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
                 ).fetchone()
+                record_audit(
+                    user["username"],
+                    "permits.survey_uploaded",
+                    "property_surveys",
+                    str(row[0]),
+                    f"Uploaded {stype} survey {orig_name} for parcel #{parcel_db_id}",
+                    conn=conn,
+                )
         return {
             "id": row[0],
             "property_id": row[1],
@@ -477,6 +493,14 @@ def toggle_supersede_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+        record_audit(
+            user["username"],
+            "permits.document_supersede_toggled",
+            "permit_documents",
+            str(doc_id),
+            f"{'Superseded' if row[3] else 'Restored'} {row[1]} ({row[2]}) on permit #{permit_id}",
+            conn=conn,
+        )
     state_label = "Marked Superseded" if row[3] else "Restored from Superseded"
     _notify_permit_staff(
         "permits_documents",

@@ -390,6 +390,7 @@ async def remediate_uploaded_pdf(
     _: dict = Depends(_require_authenticated),
 ):
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
+    # audit-exempt: stateless uploaded-PDF remediation
     require_not_demo_mode("Remediating PDFs")
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
@@ -424,6 +425,7 @@ async def convert_uploaded_pdf_to_html(
     _: dict = Depends(_require_authenticated),
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
+    # audit-exempt: stateless uploaded-PDF HTML conversion
     require_not_demo_mode("Converting PDFs to accessible HTML")
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:

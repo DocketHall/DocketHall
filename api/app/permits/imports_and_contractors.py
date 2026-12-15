@@ -101,7 +101,7 @@ def list_parcels(
 
 
 @router.post("/parcels", status_code=201)
-def create_or_update_parcel(body: ParcelIn, _: dict = Depends(require_permission("permits.manage"))):
+def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
     pid = body.parcel_id.strip()
     if not pid:
         raise HTTPException(status_code=400, detail="Parcel ID is required")
@@ -120,6 +120,7 @@ def create_or_update_parcel(body: ParcelIn, _: dict = Depends(require_permission
              body.owner_name.strip(), body.lot.strip(), body.block.strip(), body.section.strip(), body.notes.strip(),
              body.zoning_district.strip(), body.latitude, body.longitude),
         ).fetchone()
+    record_audit(user["username"], "permits.parcel_upserted", f"Parcel {pid}")
     return {
         "id": row[0], "parcel_id": row[1], "address": row[2], "building_name": row[3],
         "suite_name": row[4], "owner_name": row[5], "lot": row[6], "block": row[7],
@@ -678,6 +679,7 @@ async def upload_my_contractor_coi(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Allow a contractor to upload an updated Certificate of Insurance (sets status to pending for verification)."""
+    # audit-exempt: _store_contractor_coi_doc calls record_audit()
     require_not_demo_mode("Uploading contractor COI")
     def _find_contractor_preflight() -> int:
         with pool.connection() as conn, conn.transaction():
@@ -1005,6 +1007,7 @@ async def upload_contractor_coi(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Uploading contractor COI")
+    # audit-exempt: _store_contractor_coi_doc calls record_audit()
     return await _store_contractor_coi_doc(contractor_id, file, "Certificate of Insurance", supersede_existing, user)
 
 
@@ -1017,6 +1020,7 @@ async def upload_contractor_document(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Uploading contractor documents")
+    # audit-exempt: _store_contractor_coi_doc calls record_audit()
     return await _store_contractor_coi_doc(
         contractor_id, file, doc_category.strip() or "Certificate of Insurance", supersede_existing, user
     )

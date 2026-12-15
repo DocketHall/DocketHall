@@ -101,6 +101,7 @@ def file_complaint(
     user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
 ):
     """Authenticated complaint filing (resident/applicant or staff logging an oral complaint)."""
+    # audit-exempt: logged in complaint_activity_log via _create_complaint_row
     is_staff = has_permission(user, "complaints.manage")
     return _create_complaint_row(body, user, allow_staff_channel=is_staff, request=request)
 

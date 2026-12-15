@@ -215,6 +215,7 @@ def send_permit_for_review(
             "VALUES (%s, 'Sent for Review', %s, %s)",
             (permit_id, user["username"], act_note),
         )
+        record_audit(user["username"], "permits.sent_for_review", "permits", str(permit_id), act_note, conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
 
     for target_email, dept_label in email_targets:
@@ -282,6 +283,7 @@ def add_workflow_step(
             "VALUES (%s, 'Workflow Step Added', %s, %s)",
             (permit_id, user["username"], body.step_name.strip()),
         )
+        record_audit(user["username"], "permits.workflow_step_added", "permits", str(permit_id), body.step_name.strip(), conn=conn)
         reviewer_email = ""
         reviewer_dept = body.department.strip()
         if body.status == "in_progress" and body.assigned_to.strip():
@@ -355,6 +357,7 @@ def update_workflow_step(
             "VALUES (%s, 'Workflow Updated', %s, %s)",
             (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
         )
+        record_audit(user["username"], "permits.workflow_step_updated", "permits", str(permit_id), f"{row[0]} -> {row[1]}", conn=conn)
         cur_permit = _get_permit_or_404(conn, permit_id)
         auto_reviewer_email = ""
         auto_reviewer_dept = ""
@@ -568,6 +571,7 @@ def add_inspection(
             "VALUES (%s, %s, %s, %s)",
             (permit_id, "Inspection Scheduled" if result == "scheduled" else f"Inspection {result}", user["username"], body.inspection_type.strip()),
         )
+        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
     _notify_permit_staff(
         "permits_activity",
@@ -643,6 +647,7 @@ def update_inspection(
             "VALUES (%s, 'Inspection Updated', %s, %s)",
             (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
         )
+        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row[0]} -> {row[1]}", conn=conn)
         if row[1] == "passed":
             from .helpers import _maybe_trigger_as_built_pending
             _maybe_trigger_as_built_pending(conn, permit_id)
@@ -729,6 +734,7 @@ def post_permit_message(
             "VALUES (%s, %s, %s, %s)",
             (permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120]),
         )
+        # audit-exempt: two-way permit messaging logged in permit_activity_log
         if not is_mgr:
             _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -848,6 +854,7 @@ def renew_permit(
             "VALUES (%s, 'Renewal Submitted', %s, %s)",
             (new_id, user["username"], f"Renewed from {src['permit_number']}"),
         )
+        record_audit(user["username"], "permits.renewed", "permits", str(new_id), f"Renewed from {src['permit_number']}", conn=conn)
         result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
