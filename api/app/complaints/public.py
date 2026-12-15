@@ -441,33 +441,40 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
         prio = "normal"
     yr = date.today().year
     tmp = f"WO-{yr}-{secrets.token_hex(4).upper()}"
+    from psycopg.errors import ForeignKeyViolation
+
     resolved_asset_id = body.asset_id.strip()
-    if body.asset_record_id is not None and not resolved_asset_id:
+    if body.asset_record_id is not None:
         arow = conn.execute("SELECT asset_tag FROM municipal_assets WHERE id = %s", (body.asset_record_id,)).fetchone()
-        if arow:
+        if not arow:
+            raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
+        if not resolved_asset_id:
             resolved_asset_id = arow[0]
-    row = conn.execute(
-        "INSERT INTO public_works_orders "
-        "(work_order_number, source_complaint_id, category, asset_id, location, description, "
-        " priority, assigned_crew, estimated_cost, reporter_name, reporter_email, latitude, longitude, asset_record_id) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (
-            tmp,
-            body.source_complaint_id,
-            body.category.strip() or "Pothole / Street",
-            resolved_asset_id,
-            body.location.strip(),
-            desc,
-            prio,
-            body.assigned_crew.strip(),
-            body.estimated_cost.strip(),
-            body.reporter_name.strip(),
-            body.reporter_email.strip(),
-            body.latitude,
-            body.longitude,
-            body.asset_record_id,
-        ),
-    ).fetchone()
+    try:
+        row = conn.execute(
+            "INSERT INTO public_works_orders "
+            "(work_order_number, source_complaint_id, category, asset_id, location, description, "
+            " priority, assigned_crew, estimated_cost, reporter_name, reporter_email, latitude, longitude, asset_record_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                tmp,
+                body.source_complaint_id,
+                body.category.strip() or "Pothole / Street",
+                resolved_asset_id,
+                body.location.strip(),
+                desc,
+                prio,
+                body.assigned_crew.strip(),
+                body.estimated_cost.strip(),
+                body.reporter_name.strip(),
+                body.reporter_email.strip(),
+                body.latitude,
+                body.longitude,
+                body.asset_record_id,
+            ),
+        ).fetchone()
+    except ForeignKeyViolation as exc:
+        raise HTTPException(status_code=400, detail="Referenced complaint or municipal asset not found") from exc
     final_num = f"WO-{yr}-{row[0]:04d}-{secrets.token_hex(4).upper()}"
     full = conn.execute(
         sql.SQL("UPDATE public_works_orders SET work_order_number = %s WHERE id = %s RETURNING {}").format(
@@ -595,32 +602,40 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         raise HTTPException(status_code=400, detail="Invalid work order status")
     if next_priority is not None and next_priority not in WO_PRIORITIES:
         raise HTTPException(status_code=400, detail="Invalid work order priority")
+    from psycopg.errors import ForeignKeyViolation
+
     comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if next_status == "completed" else sql.SQL("")
     with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE public_works_orders SET "
-                "status = COALESCE(%s, status), "
-                "priority = COALESCE(%s, priority), "
-                "assigned_crew = COALESCE(%s, assigned_crew), "
-                "asset_id = COALESCE(%s, asset_id), "
-                "asset_record_id = COALESCE(%s, asset_record_id), "
-                "estimated_cost = COALESCE(%s, estimated_cost), "
-                "completion_notes = COALESCE(%s, completion_notes), "
-                "updated_at = now(){} "
-                "WHERE id = %s RETURNING {}"
-            ).format(comp_clause, sql.SQL(_WO_COLS)),
-            (
-                next_status,
-                next_priority,
-                body.assigned_crew.strip() if body.assigned_crew is not None else None,
-                body.asset_id.strip() if body.asset_id is not None else None,
-                body.asset_record_id,
-                body.estimated_cost.strip() if body.estimated_cost is not None else None,
-                body.completion_notes.strip() if body.completion_notes is not None else None,
-                wo_id,
-            ),
-        ).fetchone()
+        if body.asset_record_id is not None:
+            if not conn.execute("SELECT id FROM municipal_assets WHERE id = %s", (body.asset_record_id,)).fetchone():
+                raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
+        try:
+            row = conn.execute(
+                sql.SQL(
+                    "UPDATE public_works_orders SET "
+                    "status = COALESCE(%s, status), "
+                    "priority = COALESCE(%s, priority), "
+                    "assigned_crew = COALESCE(%s, assigned_crew), "
+                    "asset_id = COALESCE(%s, asset_id), "
+                    "asset_record_id = COALESCE(%s, asset_record_id), "
+                    "estimated_cost = COALESCE(%s, estimated_cost), "
+                    "completion_notes = COALESCE(%s, completion_notes), "
+                    "updated_at = now(){} "
+                    "WHERE id = %s RETURNING {}"
+                ).format(comp_clause, sql.SQL(_WO_COLS)),
+                (
+                    next_status,
+                    next_priority,
+                    body.assigned_crew.strip() if body.assigned_crew is not None else None,
+                    body.asset_id.strip() if body.asset_id is not None else None,
+                    body.asset_record_id,
+                    body.estimated_cost.strip() if body.estimated_cost is not None else None,
+                    body.completion_notes.strip() if body.completion_notes is not None else None,
+                    wo_id,
+                ),
+            ).fetchone()
+        except ForeignKeyViolation as exc:
+            raise HTTPException(status_code=400, detail="Referenced municipal asset not found") from exc
         if not row:
             raise HTTPException(status_code=404, detail="Work order not found")
         if next_status == "completed" and row[19]:
