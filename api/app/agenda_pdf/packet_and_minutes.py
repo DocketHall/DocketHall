@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
-import base64
 import csv
 import io
 import logging
