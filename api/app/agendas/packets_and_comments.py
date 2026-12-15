@@ -426,6 +426,7 @@ def clear_uploaded_agenda_packet_pdf(
     user: dict = Depends(get_staff_user),
 ):
     """Remove the standalone uploaded packet PDF and revert to assembled packet generation."""
+    # audit-exempt: _clear_standalone_agenda_pdf calls record_audit()
     require_not_demo_mode("Deleting uploaded agenda packets")
     return _clear_standalone_agenda_pdf(agenda_id, user, "packet")
 
@@ -446,6 +447,7 @@ def clear_uploaded_minutes_pdf(
     user: dict = Depends(get_staff_user),
 ):
     """Remove the standalone uploaded minutes PDF and revert to generated minutes PDF."""
+    # audit-exempt: _clear_standalone_agenda_pdf calls record_audit()
     require_not_demo_mode("Deleting uploaded minutes PDFs")
     return _clear_standalone_agenda_pdf(agenda_id, user, "minutes")
 

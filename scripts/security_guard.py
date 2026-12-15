@@ -437,12 +437,17 @@ def check_file(path: Path) -> list[str]:
                             f"{rel}:{a.lineno}: public route {node.name}({a.arg}) uses unbounded str query parameter; add Query(..., max_length=...)"
                         )
 
-    # 12. Blocking PDF/OCR/subprocess calls directly inside async def handlers
+    # 12. Blocking PDF/OCR/subprocess/DB/storage/SMTP calls directly inside async def handlers
     _BLOCKING_ASYNC_CALLS = {
         "remediate_pdf_bytes",
         "pdf_to_accessible_html",
         "extract_pdf_document",
         "subprocess.run",
+        "pool.connection",
+        "raw_connection",
+        "_storage",
+        "staged_object",
+        "send_direct_email",
     }
     for node in ast.walk(tree):
         if isinstance(node, ast.AsyncFunctionDef):
@@ -450,6 +455,23 @@ def check_file(path: Path) -> list[str]:
                 if _call_name(sub) in _BLOCKING_ASYNC_CALLS:
                     findings.append(
                         f"{rel}:{sub.lineno}: blocking call {_call_name(sub)}() inside async def {node.name}(); offload via run_in_threadpool()"
+                    )
+
+    # 12b. Object-storage I/O or SMTP calls nested inside an open pool.connection() block
+    _IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "_remove_storage_objects"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.With) and any(
+            isinstance(item.context_expr, ast.Call)
+            and _call_name(item.context_expr) in ("pool.connection", "raw_connection")
+            for item in node.items
+        ):
+            for sub in _iter_same_scope_calls(node):
+                cname = _call_name(sub)
+                if cname in _IN_POOL_FORBIDDEN_CALLS or (
+                    isinstance(sub.func, ast.Attribute) and sub.func.attr in ("copy_object", "remove_object")
+                ):
+                    findings.append(
+                        f"{rel}:{sub.lineno}: {cname or sub.func.attr}() inside with pool.connection(); move I/O outside DB checkout"
                     )
 
     # 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
@@ -511,7 +533,7 @@ def check_file(path: Path) -> list[str]:
                     f"{rel}:{node.lineno}: Depends(require_not_demo_mode(...)) is forbidden; call require_not_demo_mode() directly"
                 )
 
-    # 26. Admin/infra mutating endpoints must emit record_audit(...)
+    # 26. Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
     _AUDIT_REQUIRED_FILES = {
         "users.py",
         "integrations.py",
@@ -526,18 +548,30 @@ def check_file(path: Path) -> list[str]:
         ("integrations.py", "validate_google_cloud_key"),
         ("integrations.py", "test_email_config"),
     }
-    if rel in _AUDIT_REQUIRED_FILES:
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                decs = [ast.unparse(d) for d in node.decorator_list]
-                if any(m in d for d in decs for m in (".post(", ".put(", ".patch(", ".delete(")):
-                    if (rel, node.name) in _AUDIT_ALLOWLIST:
-                        continue
-                    fsrc = ast.get_source_segment(src, node) or ""
-                    if "record_audit(" not in fsrc:
-                        findings.append(
-                            f"{rel}:{node.lineno}: mutating admin route {node.name}() must call record_audit()"
-                        )
+    _STAFF_AUTH_RE = re.compile(
+        r"\b(?:require_admin|require_infra_admin|require_staff|_require_ai_user|_require_billing_staff|_require_utilities_staff)\b"
+        r"|require_permission\((?![\s'\"]*(?:permits|complaints)\.submit['\"\s]*\))"
+    )
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            decs = [ast.unparse(d) for d in node.decorator_list]
+            is_del = any(".delete(" in d for d in decs)
+            is_post_patch = any(m in d for d in decs for m in (".post(", ".patch("))
+            is_any_mut = is_del or is_post_patch or any(".put(" in d for d in decs)
+            if not is_any_mut:
+                continue
+            if (rel, node.name) in _AUDIT_ALLOWLIST:
+                continue
+            fsrc = ast.get_source_segment(src, node) or ""
+            must_audit = (
+                rel in _AUDIT_REQUIRED_FILES
+                or is_del
+                or (is_post_patch and bool(_STAFF_AUTH_RE.search(fsrc)))
+            )
+            if must_audit and "record_audit(" not in fsrc and "# audit-exempt:" not in fsrc:
+                findings.append(
+                    f"{rel}:{node.lineno}: mutating route {node.name}() must call record_audit() or declare # audit-exempt: <reason>"
+                )
 
     # 28. Unbounded threading.Thread spawning (must use bounded ThreadPoolExecutor)
     for node in ast.walk(tree):
@@ -592,11 +626,15 @@ def check_rate_limit_configs() -> list[str]:
         rl_src = rl_path.read_text(encoding="utf-8")
         if '"/api/change-password"' not in rl_src:
             findings.append("api/app/rate_limit.py: missing rate-limit rule for POST /api/change-password")
+    rate_limits_path = ROOT / "web" / "nginx_rate_limits.conf"
+    rate_limits_src = rate_limits_path.read_text(encoding="utf-8") if rate_limits_path.is_file() else ""
     for cfg_rel in ("web/nginx.conf", "web/nginx.demo.conf"):
         cfg_path = ROOT / cfg_rel
         if not cfg_path.is_file():
             continue
         cfg_src = cfg_path.read_text(encoding="utf-8")
+        if "include /etc/nginx/nginx_rate_limits.conf;" in cfg_src and rate_limits_src:
+            cfg_src = cfg_src.replace("include /etc/nginx/nginx_rate_limits.conf;", rate_limits_src)
         if "change-password" not in cfg_src:
             findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/change-password")
         if "records/public/files/[0-9]+/download" not in cfg_src:

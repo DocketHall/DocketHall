@@ -14,7 +14,13 @@ class SecurityAuditRound18StaticGuards(unittest.TestCase):
     """Static / AST guards enforcing Round 18 security hardening."""
 
     def _read(self, rel_path: str) -> str:
-        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        if "include /etc/nginx/nginx_rate_limits.conf;" in text:
+            text = text.replace(
+                "include /etc/nginx/nginx_rate_limits.conf;",
+                (REPO_ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8"),
+            )
+        return text
 
     def test_managed_hosting_redacts_integration_get_endpoints(self):
         """GET /google-cloud, /email, and /print-mail must redact host details under MANAGED_HOSTING."""

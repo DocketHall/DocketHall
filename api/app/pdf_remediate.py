@@ -390,6 +390,7 @@ async def remediate_uploaded_pdf(
     _: dict = Depends(_require_authenticated),
 ):
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
+    # audit-exempt: stateless uploaded-PDF remediation
     require_not_demo_mode("Remediating PDFs")
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
@@ -424,6 +425,7 @@ async def convert_uploaded_pdf_to_html(
     _: dict = Depends(_require_authenticated),
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
+    # audit-exempt: stateless uploaded-PDF HTML conversion
     require_not_demo_mode("Converting PDFs to accessible HTML")
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
@@ -535,7 +537,7 @@ _REMEDIATE_TARGET_TABLES: dict[str, tuple[str, str, bool]] = {
 
 
 @router.post("/audit/remediate")
-async def remediate_stored_pdf(
+def remediate_stored_pdf(
     body: AuditRemediateIn,
     user: dict = Depends(require_permission("settings.manage")),
 ):
@@ -543,24 +545,19 @@ async def remediate_stored_pdf(
     require_not_demo_mode("Remediating stored PDFs")
     from .agendas.helpers import _require_agenda_not_finalized
 
-    def _resolve_initial() -> dict[str, Any]:
-        with pool.connection() as conn:
-            t = _resolve_single_target(conn, body.source_type, body.source_id)
-            if t.get("agenda_id") is not None:
-                _require_agenda_not_finalized(conn, int(t["agenda_id"]))
-            return t
-
-    target = await run_in_threadpool(_resolve_initial)
+    with pool.connection() as conn:
+        target = _resolve_single_target(conn, body.source_type, body.source_id)
+        if target.get("agenda_id") is not None:
+            _require_agenda_not_finalized(conn, int(target["agenda_id"]))
 
     if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
     try:
         client = _storage()
         bucket = _bucket()
-        raw = await run_in_threadpool(_read_bounded_storage_pdf, client, bucket, target["object_key"])
+        raw = _read_bounded_storage_pdf(client, bucket, target["object_key"])
 
-        remediated_bytes, before, after, actions = await run_in_threadpool(
-            remediate_pdf_bytes,
+        remediated_bytes, before, after, actions = remediate_pdf_bytes(
             raw,
             title=body.title.strip() or target["default_title"],
             language=body.language,
@@ -576,55 +573,52 @@ async def remediate_stored_pdf(
     base_name = os.path.basename(stripped_orig) or "document.pdf"
     new_key = tenant_object_key(f"{parent_dir}/{uuid.uuid4().hex[:12]}_{base_name}")
 
-    def _stage_and_commit() -> str:
-        old_key = ""
-        with staged_object(
-            client,
-            bucket,
-            new_key,
-            io.BytesIO(remediated_bytes),
-            length=len(remediated_bytes),
-            content_type="application/pdf",
-        ):
-            with pool.connection() as conn, conn.transaction():
-                row = conn.execute(
-                    sql.SQL("SELECT {} FROM {} WHERE id = %s FOR UPDATE").format(
-                        sql.Identifier(key_col), sql.Identifier(tbl)
+    old_key = ""
+    with staged_object(
+        client,
+        bucket,
+        new_key,
+        io.BytesIO(remediated_bytes),
+        length=len(remediated_bytes),
+        content_type="application/pdf",
+    ):
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                sql.SQL("SELECT {} FROM {} WHERE id = %s FOR UPDATE").format(
+                    sql.Identifier(key_col), sql.Identifier(tbl)
+                ),
+                (body.source_id,),
+            ).fetchone()
+            if not row or not row[0]:
+                raise HTTPException(status_code=404, detail="Stored PDF record not found")
+            old_key = row[0].lstrip("/")
+            if target.get("agenda_id") is not None:
+                _require_agenda_not_finalized(conn, int(target["agenda_id"]))
+            if has_size_sha:
+                conn.execute(
+                    sql.SQL("UPDATE {} SET {} = %s, size_bytes = %s, sha256 = %s WHERE id = %s").format(
+                        sql.Identifier(tbl), sql.Identifier(key_col)
                     ),
-                    (body.source_id,),
-                ).fetchone()
-                if not row or not row[0]:
-                    raise HTTPException(status_code=404, detail="Stored PDF record not found")
-                old_key = row[0].lstrip("/")
-                if target.get("agenda_id") is not None:
-                    _require_agenda_not_finalized(conn, int(target["agenda_id"]))
-                if has_size_sha:
-                    conn.execute(
-                        sql.SQL("UPDATE {} SET {} = %s, size_bytes = %s, sha256 = %s WHERE id = %s").format(
-                            sql.Identifier(tbl), sql.Identifier(key_col)
-                        ),
-                        (new_key, len(remediated_bytes), new_digest, body.source_id),
-                    )
-                else:
-                    conn.execute(
-                        sql.SQL("UPDATE {} SET {} = %s WHERE id = %s").format(
-                            sql.Identifier(tbl), sql.Identifier(key_col)
-                        ),
-                        (new_key, body.source_id),
-                    )
-                record_audit(
-                    user["username"],
-                    "pdf.remediate",
-                    body.source_type,
-                    str(body.source_id),
-                    f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%)",
-                    conn=conn,
+                    (new_key, len(remediated_bytes), new_digest, body.source_id),
                 )
-        return old_key
+            else:
+                conn.execute(
+                    sql.SQL("UPDATE {} SET {} = %s WHERE id = %s").format(
+                        sql.Identifier(tbl), sql.Identifier(key_col)
+                    ),
+                    (new_key, body.source_id),
+                )
+            record_audit(
+                user["username"],
+                "pdf.remediate",
+                body.source_type,
+                str(body.source_id),
+                f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%)",
+                conn=conn,
+            )
 
-    old_key = await run_in_threadpool(_stage_and_commit)
     if old_key and old_key != new_key:
-        await run_in_threadpool(_remove_storage_objects, [old_key])
+        _remove_storage_objects([old_key])
 
     return {
         "source_type": body.source_type,
@@ -637,21 +631,18 @@ async def remediate_stored_pdf(
 
 
 @router.get("/audit/{source_type}/{source_id}/html")
-async def stored_pdf_accessible_html(
+def stored_pdf_accessible_html(
     source_type: str,
     source_id: int,
     _: dict = Depends(require_permission("settings.manage")),
 ):
     """Return an accessible semantic HTML companion view for a stored PDF."""
-    def _resolve_target() -> dict[str, Any]:
-        with pool.connection() as conn:
-            return _resolve_single_target(conn, source_type, source_id)
-
-    target = await run_in_threadpool(_resolve_target)
+    with pool.connection() as conn:
+        target = _resolve_single_target(conn, source_type, source_id)
     if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
     try:
-        raw = await run_in_threadpool(_read_bounded_storage_pdf, _storage(), _bucket(), target["object_key"])
-        return await run_in_threadpool(pdf_to_accessible_html, raw, title=target["default_title"])
+        raw = _read_bounded_storage_pdf(_storage(), _bucket(), target["object_key"])
+        return pdf_to_accessible_html(raw, title=target["default_title"])
     finally:
         _PDF_OCR_SEMAPHORE.release()

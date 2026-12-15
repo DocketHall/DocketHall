@@ -19,7 +19,13 @@ class SecurityAuditRound19StaticGuards(unittest.TestCase):
     """Static / AST guards enforcing Round 19 security hardening."""
 
     def _read(self, rel_path: str) -> str:
-        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        if "include /etc/nginx/nginx_rate_limits.conf;" in text:
+            text = text.replace(
+                "include /etc/nginx/nginx_rate_limits.conf;",
+                (REPO_ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8"),
+            )
+        return text
 
     def test_agenda_pdf_renderers_enforce_zip_row_slide_caps_and_sanitize_errors(self):
         """PPTX/DOCX must check zip budget; CSV/XLSX/PPTX must cap rows/sheets/slides; errors must not leak."""

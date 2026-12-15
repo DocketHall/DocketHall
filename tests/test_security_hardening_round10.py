@@ -20,7 +20,13 @@ class SecurityAuditRound10StaticGuards(unittest.TestCase):
     """Static / AST guards enforcing Round 10 security hardening."""
 
     def _read(self, rel_path: str) -> str:
-        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        if "include /etc/nginx/nginx_rate_limits.conf;" in text:
+            text = text.replace(
+                "include /etc/nginx/nginx_rate_limits.conf;",
+                (REPO_ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8"),
+            )
+        return text
 
     def test_docx_extractor_does_not_call_unbounded_zf_read(self):
         """AI DOCX text extractor must stream bounded chunks instead of zf.read()."""

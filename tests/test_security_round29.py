@@ -49,10 +49,12 @@ class TestRound29SecurityStaticTests(unittest.TestCase):
         self.assertIn("AND (sso_subject = '' OR sso_subject IS NULL)", src)
         self.assertGreaterEqual(src.count("AND (sso_subject = '' OR sso_subject IS NULL)"), 2)
 
-    def test_stored_pdf_ocr_routes_are_async_and_semaphore_guarded(self) -> None:
+    def test_stored_pdf_ocr_routes_are_sync_threadpool_and_semaphore_guarded(self) -> None:
         src = (ROOT / "api" / "app" / "pdf_remediate.py").read_text(encoding="utf-8")
-        self.assertIn("async def remediate_stored_pdf(", src)
-        self.assertIn("async def stored_pdf_accessible_html(", src)
+        self.assertIn("def remediate_stored_pdf(", src)
+        self.assertIn("def stored_pdf_accessible_html(", src)
+        self.assertNotIn("async def remediate_stored_pdf(", src)
+        self.assertNotIn("async def stored_pdf_accessible_html(", src)
         self.assertGreaterEqual(src.count("_PDF_OCR_SEMAPHORE.acquire(blocking=False)"), 4)
 
     def test_delete_subscriber_enforces_not_demo_mode(self) -> None:

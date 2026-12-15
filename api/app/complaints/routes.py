@@ -135,6 +135,14 @@ def update_complaint(
                     """,
                     (complaint_id, user["username"], "; ".join(note_parts)),
                 )
+            record_audit(
+                user["username"],
+                "complaint.updated",
+                "complaints",
+                str(complaint_id),
+                f"Updated complaint {row[1]}" + (f": {'; '.join(note_parts)}" if note_parts else ""),
+                conn=conn,
+            )
             can_view_private = bool(user and has_permission(user, "complaints.view_private"))
             docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
             act = _fetch_activity(conn, complaint_id, include_internal=True)
@@ -237,6 +245,14 @@ def add_reinspection(
                 "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
                 "VALUES (%s, 'reinspection', %s, FALSE, %s)",
                 (complaint_id, user["username"], f"Reinspection ({insp_date}): {outcome.replace('_', ' ')} — {body.notes.strip()}".strip(" —")),
+            )
+            record_audit(
+                user["username"],
+                "complaint.reinspection_added",
+                "complaints",
+                str(complaint_id),
+                f"Added reinspection ({outcome}) on {insp_date}",
+                conn=conn,
             )
             row = conn.execute(
             sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),

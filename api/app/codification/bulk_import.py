@@ -393,6 +393,7 @@ async def extract_section_pdf_text(
     enable_ocr: bool = True,
     _: dict = Depends(require_permission("codification.manage")),
 ):
+    # audit-exempt: read-only PDF text extraction
     require_not_demo_mode("Extracting section PDF text")
     def _run_extract() -> dict:
         with pool.connection() as conn:
@@ -926,6 +927,7 @@ async def import_code_urls(
     body: ImportUrlsIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    # audit-exempt: _import_urls_worker calls record_audit()
     require_not_demo_mode("External URL import")
     if not body.items:
         raise HTTPException(status_code=400, detail="Select at least one PDF URL")
