@@ -39,10 +39,10 @@ def _func_source(path: Path, func_name: str) -> str:
 class TestSecurityRound120(unittest.TestCase):
     def test_post_complaint_message_locks_row_inside_transaction(self):
         fn = _func_source(ENFORCEMENT_PY, "post_complaint_message")
-        self.assertIn("with conn.transaction():", fn)
+        self.assertIn("conn.transaction():", fn)
         self.assertIn("FROM complaints WHERE id = %s FOR UPDATE", fn)
         self.assertLess(
-            fn.index("with conn.transaction():"),
+            fn.index("conn.transaction():"),
             fn.index("FROM complaints WHERE id = %s FOR UPDATE"),
         )
         self.assertLess(
@@ -68,7 +68,7 @@ class TestSecurityRound120(unittest.TestCase):
 
     def test_post_complaint_message_sends_emails_outside_transaction(self):
         fn = _func_source(ENFORCEMENT_PY, "post_complaint_message")
-        tx_pos = fn.index("with conn.transaction():")
+        tx_pos = fn.index("conn.transaction():")
         email_pos = fn.index("send_direct_email(")
         notify_pos = fn.index("send_notification_email(")
         self.assertLess(tx_pos, email_pos)

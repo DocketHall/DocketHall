@@ -184,6 +184,8 @@ _DEMO_BLOCKED_MUTATION_PREFIXES = (
     "/api/system",
     "/api/backup",
     "/api/modules/admin",
+    "/api/ai/config",
+    "/api/payments/admin",
 )
 
 

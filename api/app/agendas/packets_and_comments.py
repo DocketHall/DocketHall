@@ -35,7 +35,7 @@ from ..auth import current_user, has_permission, require_not_demo_mode
 from ..db import pool
 from ..storage import staged_object
 from ..integrations import send_notification_email
-from ..pdf_check import check_pdf_compliance
+from ..pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ..registry import require_public_card_enabled
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -523,6 +523,27 @@ def generate_minutes_pdf(
     return _build_minutes_response(agenda, prefs, agenda_id, download)
 
 
+def _run_guarded_pdf_compliance(render_and_check):
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.",
+        )
+    try:
+        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(
+                status_code=429,
+                detail="Too many concurrent PDF compliance checks. Please retry shortly.",
+            )
+        try:
+            return render_and_check()
+        finally:
+            _PDF_CHECK_SEMAPHORE.release()
+    finally:
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
+
+
 @router.get("/{agenda_id}/packet.pdf/compliance")
 def check_agenda_packet_pdf_compliance(
     agenda_id: int,
@@ -536,7 +557,6 @@ def check_agenda_packet_pdf_compliance(
         if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         prefs = _load_preferences(conn)
-    resp = _build_packet_response(agenda, prefs, agenda_id, summary, False)
     suffix = "Summary" if summary else "Packet"
     has_merged_binary = (not summary) and any(
         d.get("doc_type") in ("PDF", "XLSX", "PPTX")
@@ -548,7 +568,10 @@ def check_agenda_packet_pdf_compliance(
         "For 100% tagged output, publish the Summary PDF (or HTML agenda) and check individual attachments separately."
         if has_merged_binary else ""
     )
-    return check_pdf_compliance(resp.body, f"{agenda['title']} ({suffix}).pdf", context_note=note)
+    def _run():
+        resp = _build_packet_response(agenda, prefs, agenda_id, summary, False)
+        return check_pdf_compliance(resp.body, f"{agenda['title']} ({suffix}).pdf", context_note=note)
+    return _run_guarded_pdf_compliance(_run)
 
 
 @router.get("/{agenda_id}/minutes.pdf/compliance")
@@ -563,8 +586,10 @@ def check_agenda_minutes_pdf_compliance(
         if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         prefs = _load_preferences(conn)
-    resp = _build_minutes_response(agenda, prefs, agenda_id, False)
-    return check_pdf_compliance(resp.body, f"{agenda['title']} (Minutes).pdf")
+    def _run():
+        resp = _build_minutes_response(agenda, prefs, agenda_id, False)
+        return check_pdf_compliance(resp.body, f"{agenda['title']} (Minutes).pdf")
+    return _run_guarded_pdf_compliance(_run)
 
 
 class PublicCommentIn(BaseModel):
@@ -797,8 +822,10 @@ def check_agenda_document_pdf_compliance(
 ):
     from .item_documents import view_document_as_pdf
 
-    resp = view_document_as_pdf(agenda_id, doc_id, user)
-    return check_pdf_compliance(resp.body, f"document_{doc_id}.pdf")
+    def _run():
+        resp = view_document_as_pdf(agenda_id, doc_id, user)
+        return check_pdf_compliance(resp.body, f"document_{doc_id}.pdf")
+    return _run_guarded_pdf_compliance(_run)
 
 
 @router.post("/{agenda_id}/generate-minutes-draft")

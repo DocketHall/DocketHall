@@ -510,7 +510,10 @@ def public_performance_dashboard(download: int = 0):
         return Response(
             content=io.StringIO(__import__("json").dumps(data, indent=2)).getvalue(),
             media_type="application/json",
-            headers={"Content-Disposition": 'attachment; filename="dockethall-performance-metrics.json"'},
+            headers={
+                "Content-Disposition": 'attachment; filename="dockethall-performance-metrics.json"',
+                "X-Content-Type-Options": "nosniff",
+            },
         )
     return data
 
@@ -553,7 +556,10 @@ def public_performance_csv():
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="dockethall-performance-metrics.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="dockethall-performance-metrics.csv"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -679,6 +685,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
         content=html,
         headers={
             "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "public, max-age=60",
             "Vary": "Host",
         },
