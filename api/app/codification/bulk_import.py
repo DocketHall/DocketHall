@@ -60,6 +60,10 @@ from .url_discovery import (
     _unpack_pdf_zip,
 )
 
+_MAX_TREE_DEPTH = 10
+_MAX_TREE_NODES = 2000
+
+
 def _upsert_section_tree(
     conn,
     chap_id: int,
@@ -71,7 +75,13 @@ def _upsert_section_tree(
     raw_by_key: dict[tuple[str, str], tuple[str, bytes]],
     ch_key: str,
     is_published: bool = True,
+    depth: int = 0,
+    node_counter: list[int] | None = None,
 ) -> None:
+    if depth > _MAX_TREE_DEPTH:
+        raise HTTPException(status_code=400, detail=f"Section tree exceeds maximum nesting depth of {_MAX_TREE_DEPTH}")
+    if node_counter is None:
+        node_counter = [0]
     next_sort = (
         conn.execute(
             "SELECT COALESCE(MAX(sort_order), 0) FROM code_sections WHERE chapter_id = %s AND parent_id IS NOT DISTINCT FROM %s",
@@ -84,6 +94,9 @@ def _upsert_section_tree(
         sec_num = str(sec.get("section_number") or "").strip()
         if not sec_num:
             continue
+        node_counter[0] += 1
+        if node_counter[0] > _MAX_TREE_NODES:
+            raise HTTPException(status_code=400, detail=f"Section tree exceeds maximum of {_MAX_TREE_NODES} sections")
         title = str(sec.get("title") or "").strip() or f"Section {sec_num}"
         ntype = _norm_node_type(sec.get("node_type") or ("series" if sec.get("children") else "section"))
         art = str(sec.get("article") or "").strip()
@@ -113,6 +126,8 @@ def _upsert_section_tree(
             sec_id = existing_sec[0]
         elif existing_sec:
             sec_id = existing_sec[0]
+            from .routes import _validate_parent_ref
+            _validate_parent_ref(conn, chap_id, sec_id, parent_id)
             next_title = existing_sec[3] if (existing_sec[3] and title.startswith("Section ")) else (title or existing_sec[3])
             next_art = art or existing_sec[4] or ""
             next_body = body if (child_nodes or body) else (existing_sec[5] or "")
@@ -163,7 +178,18 @@ def _upsert_section_tree(
 
         if child_nodes:
             _upsert_section_tree(
-                conn, chap_id, child_nodes, sec_id, overwrite_existing, user, stats, raw_by_key, ch_key, is_published=is_published
+                conn,
+                chap_id,
+                child_nodes,
+                sec_id,
+                overwrite_existing,
+                user,
+                stats,
+                raw_by_key,
+                ch_key,
+                is_published=is_published,
+                depth=depth + 1,
+                node_counter=node_counter,
             )
 
 
@@ -246,6 +272,7 @@ def _commit_chapters_tree(
             raw_by_key,
             ch_key,
             is_published=publish_immediately,
+            node_counter=stats.setdefault("_node_counter", [0]),
         )
 
 
@@ -659,10 +686,14 @@ async def import_code_pdfs(
         raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_FILES} files per request")
 
     uploaded_inputs: list[tuple[str, str, bytes]] = []
+    cumulative_raw_bytes = 0
     for up in files:
         orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
         safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
         raw = await up.read(MAX_ZIP_UNCOMPRESSED_BYTES + 1 if orig_label.lower().endswith(".zip") else MAX_CODE_PDF_BYTES + 1)
+        cumulative_raw_bytes += len(raw)
+        if cumulative_raw_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded files exceed maximum cumulative import size limit")
         uploaded_inputs.append((orig_label, safe_fname, raw))
 
     def _process_import() -> dict:
@@ -766,6 +797,7 @@ async def import_code_pdfs(
                 )
                 old_keys_to_remove = stats.pop("_old_keys", [])
                 stats.pop("_staged_keys", None)
+                stats.pop("_node_counter", None)
                 record_audit(
                     user["username"],
                     "codification.import_pdfs",
