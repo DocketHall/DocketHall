@@ -815,7 +815,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
         return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT password_hash, totp_enabled, totp_secret, totp_last_step FROM users WHERE id = %s AND is_active",
+            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) FROM users WHERE id = %s AND is_active FOR UPDATE",
             (user["id"],),
         ).fetchone()
         if not row or not verify_password(body.password, row[0]):
@@ -1132,6 +1132,20 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
     thash = _token_hash(raw_token)
     with pool.connection() as conn:
         with conn.transaction():
+            trow = conn.execute(
+                "SELECT t.user_id, u.username, u.role "
+                "FROM password_reset_tokens t "
+                "JOIN users u ON u.id = t.user_id "
+                "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
+                "FOR UPDATE OF t",
+                (thash,),
+            ).fetchone()
+            if not trow:
+                raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+            uid, uname, role = trow[0], trow[1], trow[2] or "applicant"
+            if body.new_password.strip().lower() == uname.lower():
+                raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
+            validate_password_strength(body.new_password, uname, role=role)
             claimed = conn.execute(
                 "UPDATE password_reset_tokens SET used_at = now() "
                 "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() "
@@ -1140,16 +1154,6 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             ).fetchone()
             if not claimed:
                 raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-            uid = claimed[0]
-            urow = conn.execute(
-                "SELECT username FROM users WHERE id = %s AND is_active = TRUE",
-                (uid,),
-            ).fetchone()
-            if not urow:
-                raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-            uname = urow[0]
-            if body.new_password.strip().lower() == uname.lower():
-                raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
             conn.execute(
                 "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
                 (hash_password(body.new_password), body.new_password == "admin", uid),

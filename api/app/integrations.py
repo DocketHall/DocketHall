@@ -122,7 +122,7 @@ def bootstrap() -> None:
                     "(provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at) "
                     "VALUES ('gmail_smtp', TRUE, %s, %s, %s, 'Seeded from environment', 'system', now()) "
                     + conflict_clause,
-                    (smtp_pass, smtp_email, Jsonb(cfg_seed)),
+                    (encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed)),
                 )
 
 
@@ -247,7 +247,11 @@ def get_google_cloud_config(user: dict = Depends(require_admin)):
 
 
 @router.put("/google-cloud")
-def update_google_cloud_config(body: GoogleCloudConfigIn, admin: dict = Depends(require_infra_admin)):
+def update_google_cloud_config(
+    body: GoogleCloudConfigIn,
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Modifying Google Cloud configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -343,7 +347,7 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
             row = conn.execute(
                 "SELECT api_key FROM core_integrations WHERE provider = 'google_cloud'"
             ).fetchone()
-            key_to_test = (row[0] or "").strip() if row else ""
+            key_to_test = decrypt_secret((row[0] or "").strip()) if row else ""
             if not key_to_test:
                 raise HTTPException(status_code=400, detail="No Google Cloud API key is currently configured")
         else:
@@ -375,7 +379,10 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
 
 
 @router.delete("/google-cloud")
-def delete_google_cloud_config(admin: dict = Depends(require_infra_admin)):
+def delete_google_cloud_config(
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Removing Google Cloud configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'google_cloud'")
@@ -958,7 +965,10 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
 
 
 @router.delete("/email")
-def delete_email_config(admin: dict = Depends(require_infra_admin)):
+def delete_email_config(
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Removing outgoing email configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
@@ -1149,7 +1159,10 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
 
 
 @router.delete("/print-mail")
-def delete_print_mail_config(admin: dict = Depends(require_infra_admin)):
+def delete_print_mail_config(
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Removing Print & Mail configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
