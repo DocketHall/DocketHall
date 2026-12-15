@@ -20,9 +20,10 @@ import re
 from fastapi import APIRouter, Depends, Query
 from psycopg import sql
 
-from .auth import logging
-import require_admin
+from .auth import require_admin
 from .db import pool
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
 _TARGET_TYPE_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
