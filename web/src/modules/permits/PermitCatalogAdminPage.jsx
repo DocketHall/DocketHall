@@ -331,7 +331,8 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
                 <button
                   type="button"
                   className="btn sm danger"
-                  style={{ fontSize: '.72rem', padding: '1px 6px' }}
+                  aria-label={`Remove workflow step ${idx + 1}`}
+                  style={{ minWidth: 24, minHeight: 24, fontSize: '.78rem', padding: '2px 8px' }}
                   onClick={() => onSave(steps.filter((_, i) => i !== idx))}
                 >
                   &times;

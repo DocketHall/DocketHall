@@ -224,8 +224,8 @@ function ItemCard({
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '.35rem' }}>
           <span
             className="drag-handle"
+            aria-hidden="true"
             title="Drag to reorder item"
-            aria-label="Drag to reorder item"
             onMouseDown={() => { if (cardRef.current) cardRef.current.draggable = true; }}
             onMouseUp={() => { if (cardRef.current) cardRef.current.draggable = false; }}
             onMouseLeave={() => { if (cardRef.current && dragItemRef.current !== item.id) cardRef.current.draggable = false; }}
@@ -235,7 +235,37 @@ function ItemCard({
           <button
             type="button"
             className="btn sm"
-            style={{ padding: '.15rem .45rem', lineHeight: 1.1 }}
+            style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+            title="Move item up"
+            aria-label={`Move item "${item.title}" up`}
+            disabled={item.position <= 1}
+            onClick={async () => {
+              onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+                method: 'PATCH', body: JSON.stringify({ position: Math.max(1, item.position - 1) }),
+              }));
+            }}
+          >
+            &uarr;
+          </button>
+          <button
+            type="button"
+            className="btn sm"
+            style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+            title="Move item down"
+            aria-label={`Move item "${item.title}" down`}
+            disabled={item.position >= (agenda.items || []).length}
+            onClick={async () => {
+              onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+                method: 'PATCH', body: JSON.stringify({ position: item.position + 1 }),
+              }));
+            }}
+          >
+            &darr;
+          </button>
+          <button
+            type="button"
+            className="btn sm"
+            style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
             title={collapsed ? 'Expand item' : 'Collapse item'}
             aria-expanded={!collapsed}
             onClick={onToggleCollapse}
@@ -449,8 +479,8 @@ function ItemCard({
                   <div>
                     <span
                       className="drag-handle"
+                      aria-hidden="true"
                       title="Drag to reorder document"
-                      aria-label="Drag to reorder document"
                       style={{ fontSize: '.95rem', marginRight: '.3rem' }}
                       onMouseDown={() => { const el = document.getElementById(liId); if (el) el.draggable = true; }}
                       onMouseUp={() => { const el = document.getElementById(liId); if (el) el.draggable = false; }}
@@ -474,6 +504,34 @@ function ItemCard({
                     <span className="muted">({d.filename}, {formatSize(d.size_bytes)})</span>
                   </div>
                   <div className="actions">
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label={`Move document "${d.title}" up`}
+                      disabled={docs.findIndex(x => x.id === d.id) <= 0}
+                      onClick={async () => {
+                        const idx = docs.findIndex(x => x.id === d.id);
+                        onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+                          method: 'PATCH', body: JSON.stringify({ position: idx }),
+                        }));
+                      }}
+                    >
+                      &uarr;
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label={`Move document "${d.title}" down`}
+                      disabled={docs.findIndex(x => x.id === d.id) >= docs.length - 1}
+                      onClick={async () => {
+                        const idx = docs.findIndex(x => x.id === d.id);
+                        onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+                          method: 'PATCH', body: JSON.stringify({ position: idx + 2 }),
+                        }));
+                      }}
+                    >
+                      &darr;
+                    </button>
                     <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF</a>
                     <PdfComplianceButton url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
                     {d.doc_type !== 'PDF' && (
@@ -827,7 +885,45 @@ export default function AgendaItemsTab({
                   <button
                     type="button"
                     className="btn sm"
-                    style={{ padding: '.15rem .45rem', lineHeight: 1.1 }}
+                    style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+                    title="Move section up"
+                    aria-label={`Move section "${group.section}" up`}
+                    disabled={gIdx <= 0}
+                    onClick={async () => {
+                      const reordered = [...groups];
+                      const [moved] = reordered.splice(gIdx, 1);
+                      reordered.splice(gIdx - 1, 0, moved);
+                      const orderedIds = reordered.flatMap(g => g.items.map(it => it.id));
+                      onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/reorder`, {
+                        method: 'POST', body: JSON.stringify({ item_ids: orderedIds }),
+                      }));
+                    }}
+                  >
+                    &uarr;
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+                    title="Move section down"
+                    aria-label={`Move section "${group.section}" down`}
+                    disabled={gIdx >= groups.length - 1}
+                    onClick={async () => {
+                      const reordered = [...groups];
+                      const [moved] = reordered.splice(gIdx, 1);
+                      reordered.splice(gIdx + 1, 0, moved);
+                      const orderedIds = reordered.flatMap(g => g.items.map(it => it.id));
+                      onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/reorder`, {
+                        method: 'POST', body: JSON.stringify({ item_ids: orderedIds }),
+                      }));
+                    }}
+                  >
+                    &darr;
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
                     title={isSecCollapsed ? 'Expand section' : 'Collapse section'}
                     aria-expanded={!isSecCollapsed}
                     onClick={() => {

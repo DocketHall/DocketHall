@@ -25,6 +25,7 @@ export function InlineEditable({
   multiline = false,
   listId = '',
   title = 'Click to edit',
+  ariaLabel = '',
   className = '',
   as: Tag = 'span',
   style = {},
@@ -33,6 +34,7 @@ export function InlineEditable({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value || '');
   const inputRef = useRef(null);
+  const triggerRef = useRef(null);
   const doneRef = useRef(false);
   const showToast = useToast();
 
@@ -42,6 +44,10 @@ export function InlineEditable({
       if (!multiline) inputRef.current.select();
     }
   }, [editing, multiline]);
+
+  const restoreFocus = () => {
+    requestAnimationFrame(() => triggerRef.current?.focus?.());
+  };
 
   const startEdit = (e) => {
     e?.stopPropagation?.();
@@ -54,6 +60,7 @@ export function InlineEditable({
     if (doneRef.current) return;
     doneRef.current = true;
     setEditing(false);
+    restoreFocus();
   };
 
   const commit = async () => {
@@ -63,6 +70,7 @@ export function InlineEditable({
     if (next === (value || '').trim()) { cancel(); return; }
     doneRef.current = true;
     setEditing(false);
+    restoreFocus();
     try {
       await onSave(next);
     } catch (err) {
@@ -71,9 +79,11 @@ export function InlineEditable({
   };
 
   if (editing) {
+    const labelText = ariaLabel || title || placeholder || 'Edit value';
     const commonProps = {
       ref: inputRef,
       value: draft,
+      'aria-label': labelText,
       onChange: (e) => setDraft(e.target.value),
       onBlur: commit,
       onClick: (e) => e.stopPropagation(),
@@ -91,12 +101,23 @@ export function InlineEditable({
 
   const display = (value || '').trim();
   const emptyCls = !display && placeholder ? ' editable-empty' : '';
+  const triggerLabel = ariaLabel || `${display || placeholder || 'Empty'}. ${title}`;
   return (
     <Tag
+      ref={triggerRef}
+      role="button"
+      tabIndex={0}
+      aria-label={triggerLabel}
       className={`editable${emptyCls}${className ? ` ${className}` : ''}`}
       title={title}
       style={style}
       onClick={startEdit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startEdit(e);
+        }
+      }}
     >
       {display || placeholder}
     </Tag>

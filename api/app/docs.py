@@ -18,6 +18,7 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -278,14 +279,18 @@ def create_doc(
         exists = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s", (slug,)).fetchone()
         if exists:
             raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
-        row = conn.execute(
-            "INSERT INTO core_help_docs "
-            "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, slug, title, category, audience, sort_order, body, "
-            "          is_published, updated_by, created_at, updated_at",
-            (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]),
-        ).fetchone()
+        try:
+            with conn.transaction():
+                row = conn.execute(
+                    "INSERT INTO core_help_docs "
+                    "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                    "RETURNING id, slug, title, category, audience, sort_order, body, "
+                    "          is_published, updated_by, created_at, updated_at",
+                    (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]),
+                ).fetchone()
+        except UniqueViolation as exc:
+            raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists") from exc
     record_audit(user["username"], "doc.create", "help_doc", str(row[0]), f"Created doc '{title}'")
     return _row_to_dict(row)
 
@@ -310,15 +315,19 @@ def update_doc(
         conflict = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s AND id <> %s", (slug, doc_id)).fetchone()
         if conflict:
             raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
-        row = conn.execute(
-            "UPDATE core_help_docs "
-            "SET slug = %s, title = %s, category = %s, audience = %s, sort_order = %s, "
-            "    body = %s, is_published = %s, updated_by = %s, updated_at = now() "
-            "WHERE id = %s "
-            "RETURNING id, slug, title, category, audience, sort_order, body, "
-            "          is_published, updated_by, created_at, updated_at",
-            (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"], doc_id),
-        ).fetchone()
+        try:
+            with conn.transaction():
+                row = conn.execute(
+                    "UPDATE core_help_docs "
+                    "SET slug = %s, title = %s, category = %s, audience = %s, sort_order = %s, "
+                    "    body = %s, is_published = %s, updated_by = %s, updated_at = now() "
+                    "WHERE id = %s "
+                    "RETURNING id, slug, title, category, audience, sort_order, body, "
+                    "          is_published, updated_by, created_at, updated_at",
+                    (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"], doc_id),
+                ).fetchone()
+        except UniqueViolation as exc:
+            raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists") from exc
     record_audit(user["username"], "doc.update", "help_doc", str(doc_id), f"Updated doc '{title}'")
     return _row_to_dict(row)
 

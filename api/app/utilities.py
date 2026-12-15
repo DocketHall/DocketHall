@@ -1563,7 +1563,10 @@ async def print_mail_webhook(request: Request):
         with pool.connection() as conn:
             _, vendor, _, cfg = _load_print_mail_runtime(conn)
         tenant_secret = (cfg.get("webhook_secret") or "").strip()
-        secret = tenant_secret if is_multi_tenant() else (tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET"))
+        if is_multi_tenant():
+            secret = tenant_secret
+        else:
+            secret = tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
         if not secret:
             raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
@@ -1642,7 +1645,8 @@ async def print_mail_webhook(request: Request):
         with pool.connection() as conn:
             row = conn.execute(
                 "UPDATE municipal_bills SET mail_status = %s, updated_at = now() "
-                "WHERE mail_job_id = %s RETURNING id",
+                "WHERE mail_job_id = %s AND COALESCE(mail_status, '') NOT IN ('delivered', 'returned') "
+                "RETURNING id",
                 (new_status, job_id),
             ).fetchone()
         return {"ok": True, "updated": bool(row), "mail_status": new_status}

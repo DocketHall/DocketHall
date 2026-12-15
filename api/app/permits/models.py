@@ -544,6 +544,11 @@ class PermitCreateIn(BaseModel):
     prerequisite_permit_id: int | None = None
     related_permit_id: int | None = None
 
+    @field_validator("applicant_email")
+    @classmethod
+    def _validate_applicant_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
     @field_validator("custom_data")
     @classmethod
     def _validate_custom_data(cls, v: Any) -> Any:
@@ -569,6 +574,11 @@ class PermitDraftPatchIn(BaseModel):
     accepted_terms: bool | None = None
     project_name: str | None = Field(default=None, max_length=500)
     custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
+
+    @field_validator("applicant_email")
+    @classmethod
+    def _validate_applicant_email(cls, v: str | None) -> str | None:
+        return None if v is None else validate_optional_email(v)
 
     @field_validator("custom_data")
     @classmethod
@@ -608,6 +618,11 @@ class PermitPatchIn(BaseModel):
     override_compliance: bool = False
     override_gates: bool = False
     override_unpaid_balance: bool = False
+
+    @field_validator("applicant_email")
+    @classmethod
+    def _validate_applicant_email(cls, v: str | None) -> str | None:
+        return None if v is None else validate_optional_email(v)
 
     @field_validator("custom_data", "planning_data")
     @classmethod
@@ -891,6 +906,11 @@ class ComplianceProgramIn(BaseModel):
     status: str = Field(default="active", max_length=120)
     notes: str = Field(default="", max_length=20000)
 
+    @field_validator("local_agent_email")
+    @classmethod
+    def _validate_agent_email(cls, v: str) -> str:
+        return validate_optional_email(v)
+
 
 class ComplianceProgramPatch(BaseModel):
     program_type: str | None = Field(default=None, max_length=1000)
@@ -909,6 +929,11 @@ class ComplianceProgramPatch(BaseModel):
     certificate_number: str | None = Field(default=None, max_length=500)
     status: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=20000)
+
+    @field_validator("local_agent_email")
+    @classmethod
+    def _validate_agent_email(cls, v: str | None) -> str | None:
+        return None if v is None else validate_optional_email(v)
 
 
 class ComplianceRecordInspectionIn(BaseModel):
