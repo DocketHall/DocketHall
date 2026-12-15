@@ -157,7 +157,13 @@ def update_complaint(
             )
             can_view_private = bool(user and has_permission(user, "complaints.view_private"))
             docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-            act = _fetch_activity(conn, complaint_id, include_internal=True)
+            act = _fetch_activity(
+                conn,
+                complaint_id,
+                include_internal=True,
+                include_complainant_private=can_view_private,
+                complainant_username=row[6] or "",
+            )
             reinsps = _fetch_reinspections(conn, complaint_id)
             code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
     if body.status is not None and row[8]:
@@ -272,7 +278,13 @@ def add_reinspection(
         ).fetchone()
             can_view_private = bool(user and has_permission(user, "complaints.view_private"))
             docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-            act = _fetch_activity(conn, complaint_id, include_internal=True)
+            act = _fetch_activity(
+                conn,
+                complaint_id,
+                include_internal=True,
+                include_complainant_private=can_view_private,
+                complainant_username=row[6] or "",
+            )
             reinsps = _fetch_reinspections(conn, complaint_id)
             code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
     return _serialize_private(
@@ -315,7 +327,13 @@ def delete_reinspection(
             )
         can_view_private = bool(user and has_permission(user, "complaints.view_private"))
         docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-        act = _fetch_activity(conn, complaint_id, include_internal=True)
+        act = _fetch_activity(
+            conn,
+            complaint_id,
+            include_internal=True,
+            include_complainant_private=can_view_private,
+            complainant_username=row[6] or "",
+        )
         reinsps = _fetch_reinspections(conn, complaint_id)
         code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
     return _serialize_private(
