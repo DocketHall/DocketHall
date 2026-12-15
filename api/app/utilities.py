@@ -118,6 +118,8 @@ ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS paperless_only BOOLEAN NOT
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS parcel_id TEXT NOT NULL DEFAULT '';
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS opened_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS utility_accounts_account_number_upper_idx
+    ON utility_accounts(UPPER(account_number));
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS transferred_from_account_id BIGINT REFERENCES utility_accounts(id) ON DELETE SET NULL;
 ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS tax_certified_year INTEGER;
@@ -242,19 +244,26 @@ def _row_to_account(r) -> dict:
     }
 
 
+_STRICT_MONEY_RE = re.compile(r"^\$?\s*(\d[\d,]*(?:\.\d{1,2})?)$")
+_LEADING_MONEY_RE = re.compile(r"^\$?\s*(\d[\d,]*(?:\.\d{1,2})?)\b")
+
+
 def _parse_money_cents(val: str | None) -> int:
-    s = re.sub(r"[^0-9.-]", "", str(val or "").strip())
-    if not s:
+    raw = str(val or "").strip()
+    if not raw:
+        return 0
+    m = _STRICT_MONEY_RE.match(raw) or _LEADING_MONEY_RE.match(raw)
+    if not m:
         return 0
     try:
-        return max(0, int((Decimal(s) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
+        return max(0, int((Decimal(m.group(1).replace(",", "")) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
     except Exception:
         return 0
 
 
 def sync_utility_account_balance(conn, account_number: str) -> float | None:
     """Recompute utility_accounts.previous_balance from open unpaid/partial utility bills."""
-    acct = (account_number or "").strip()
+    acct = (account_number or "").strip().upper()
     if not acct:
         return None
     rows = conn.execute(
@@ -575,12 +584,12 @@ def list_utility_accounts(_: dict = Depends(_require_utilities_staff)):
 
 @router.post("/accounts", status_code=201)
 def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require_utilities_staff)):
-    acct = body.account_number.strip()
+    acct = body.account_number.strip().upper()
     clean_email = _validate_optional_email(body.customer_email)
     with pool.connection() as conn:
         try:
             with conn.transaction():
-                if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (acct,)).fetchone():
+                if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (acct,)).fetchone():
                     raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
                 r = conn.execute(
                     sql.SQL(
@@ -744,7 +753,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
                 raise HTTPException(status_code=404, detail="Utility account not found")
             acct_row = _row_to_account(ar)
 
-        account_number = body.account_number.strip() or (acct_row["account_number"] if acct_row else "")
+        account_number = (body.account_number.strip() or (acct_row["account_number"] if acct_row else "")).upper()
         customer_name = body.customer_name.strip() or (acct_row["customer_name"] if acct_row else "")
         customer_email = _validate_optional_email(body.customer_email.strip() or (acct_row["customer_email"] if acct_row else ""))
         mailing1 = body.mailing_address_line1.strip() or (acct_row["mailing_address_line1"] if acct_row else "")
@@ -942,7 +951,11 @@ def download_utility_csv_template(_: dict = Depends(_require_utilities_staff)):
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="utility_billing_template.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="utility_billing_template.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -999,7 +1012,7 @@ async def import_utility_csv(
                             detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
                         )
                     row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
-                    account_number = row.get("account_number", "")
+                    account_number = row.get("account_number", "").strip().upper()
                     customer_name = row.get("customer_name", "")
                     if not account_number or not customer_name:
                         errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
@@ -1138,7 +1151,7 @@ async def import_utility_csv(
                         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
                         "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                        "ON CONFLICT (account_number) DO UPDATE SET "
+                        "ON CONFLICT (UPPER(account_number)) DO UPDATE SET "
                         "customer_name=EXCLUDED.customer_name, "
                         "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
                         "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
@@ -1209,15 +1222,20 @@ def list_utility_batches(_: dict = Depends(_require_utilities_staff)):
 
 
 @router.get("/batches/{batch_id}/statements.pdf")
-def download_utility_batch_pdf(batch_id: str, _: dict = Depends(_require_utilities_staff)):
+def download_utility_batch_pdf(
+    batch_id: str,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(_require_utilities_staff),
+):
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM municipal_bills "
                 "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
-                "ORDER BY id ASC"
+                "ORDER BY id ASC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_BILL_COLS)),
-            (batch_id.strip(),),
+            (batch_id.strip(), limit, offset),
         ).fetchall()
     if not rows:
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
@@ -1258,12 +1276,12 @@ def _resolve_bill_mailing_address(conn, bill: dict) -> tuple[dict | None, str]:
     ):
         return None, "already_mailed"
     meta = bill.get("statement_meta") or {}
-    acct_num = (bill.get("account_number") or "").strip()
+    acct_num = (bill.get("account_number") or "").strip().upper()
     acct_row = None
     if acct_num:
         acct_row = conn.execute(
             "SELECT mailing_address_line1, mailing_address_line2, mailing_city, mailing_state, mailing_zip, paperless_only "
-            "FROM utility_accounts WHERE account_number = %s",
+            "FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
             (acct_num,),
         ).fetchone()
     paperless = bool(meta.get("paperless_only")) or bool(acct_row and acct_row[5])
@@ -1440,7 +1458,11 @@ def preview_utility_batch_mail(batch_id: str, _: dict = Depends(_require_utiliti
 
 
 @router.post("/batches/{batch_id}/mail")
-def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_staff)):
+def mail_utility_batch(
+    batch_id: str,
+    limit: int = Query(default=200, ge=1, le=200),
+    user: dict = Depends(_require_utilities_staff),
+):
     require_not_demo_mode("Mailing utility statements")
     with pool.connection() as conn:
         enabled, vendor, api_key, cfg = _load_print_mail_runtime(conn)
@@ -1468,11 +1490,15 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
     sent_count = 0
     skipped_count = 0
     failed_count = 0
+    remaining_count = 0
     errors: list[dict] = []
 
     for b, to_addr in resolved_addrs:
         if not to_addr:
             skipped_count += 1
+            continue
+        if sent_count + failed_count >= limit:
+            remaining_count += 1
             continue
         with pool.connection() as conn, conn.transaction():
             claimed = conn.execute(
@@ -1526,6 +1552,7 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
         "sent_count": sent_count,
         "skipped_count": skipped_count,
         "failed_count": failed_count,
+        "remaining_count": remaining_count,
         "errors": errors,
     }
 
@@ -1561,7 +1588,9 @@ async def print_mail_webhook(request: Request):
 
     def _process_webhook() -> dict:
         with pool.connection() as conn:
-            _, vendor, _, cfg = _load_print_mail_runtime(conn)
+            enabled, vendor, _, cfg = _load_print_mail_runtime(conn)
+        if not enabled:
+            raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
         tenant_secret = (cfg.get("webhook_secret") or "").strip()
         if is_multi_tenant():
             secret = tenant_secret
@@ -1681,10 +1710,10 @@ def transfer_utility_account(
             (final_read, final_date, account_id),
         )
 
-        new_acct_num = body.new_account_number.strip()
+        new_acct_num = body.new_account_number.strip().upper()
         if not new_acct_num:
             new_acct_num = f"{old_acct['account_number']}-{uuid.uuid4().hex[:4].upper()}"
-        if conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s", (new_acct_num,)).fetchone():
+        if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (new_acct_num,)).fetchone():
             raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
 
         try:
@@ -1968,6 +1997,7 @@ def export_tax_certification_csv(
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="delinquent_utility_tax_roll_{yr}.csv"',
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )
