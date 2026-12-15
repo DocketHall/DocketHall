@@ -27,7 +27,7 @@ from ..blog_utils import validate_optional_email
 from ..registry import is_public_card_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
-from .tool_helpers import _extract_document_text, _read_storage_object_limited
+from .tool_helpers import _extract_document_text, _read_storage_object_limited, _wrap_untrusted
 
 logger = logging.getLogger(__name__)
 
@@ -574,7 +574,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             {
                 "ok": True,
                 "foia_requests": [
-                    {"request_number": r[0], "requester_name": r[1], "subject": r[2], "department": r[3], "status": r[4], "due_date": r[5], "assigned_to": r[6]}
+                    {"request_number": r[0], "requester_name": r[1], "subject": _wrap_untrusted(r[2]), "department": r[3], "status": r[4], "due_date": r[5], "assigned_to": r[6]}
                     for r in rows
                 ],
             },
@@ -752,9 +752,11 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
 
     if name == "create_facility_reservation":
         from fastapi import HTTPException
-        from ..calendar_mod import _find_reservation_conflict, _parse_hhmm_minutes
+        from ..calendar_mod import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
         fname_req = str(args.get("facility_name") or "").strip()
         ev_date = date.fromisoformat(str(args["event_date"]).strip())
+        if ev_date < date.today():
+            return {"ok": False, "error": "Reservation date cannot be in the past."}, None
         ev_title = str(args.get("event_title") or "Park / Facility Reservation").strip()
         req_name = str(args.get("requester_name") or username).strip() or username
         st_time = str(args.get("start_time") or "").strip()
@@ -772,7 +774,11 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 "error": f"Active facility matching '{fname_req}' not found. Ask the user if they would like to create it first.",
             }, None
         rental_mode = "hourly" if (st_time or en_time) else "full_day"
+        st_min = 0
+        en_min = 0
         if rental_mode == "hourly":
+            if not (fac[3] or "").strip():
+                return {"ok": False, "error": f"{fac[1]} is only available for full-day rentals."}, None
             if not st_time or not en_time:
                 return {"ok": False, "error": "Both start_time and end_time (HH:MM) are required for hourly rentals."}, None
             try:
@@ -790,7 +796,8 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         )
         if conflict:
             return {"ok": False, "error": f"Cannot reserve: {fac[1]} {conflict[1]}"}, None
-        fee_amt = fac[3] if (rental_mode == "hourly" and fac[3]) else fac[2]
+        deposit = (fac[4] if len(fac) > 4 else "") or ""
+        fee_amt = _compute_reservation_fee(rental_mode, st_min, en_min, fac[2] or "", fac[3] or "", deposit)
         year = datetime.now(timezone.utc).year
         temp_num = f"RES-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(

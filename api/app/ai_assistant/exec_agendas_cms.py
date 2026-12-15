@@ -23,6 +23,7 @@ from psycopg import sql
 from ..auth import has_permission
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
+from .tool_helpers import _wrap_untrusted
 
 
 def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
@@ -587,8 +588,8 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
                 "status": r[4],
                 "uploaded_packet_name": r[5] or "",
                 "uploaded_minutes_name": r[6] or "",
-                "packet_excerpt": p_snip[:600] if p_snip else "",
-                "minutes_excerpt": m_snip[:600] if m_snip else "",
+                "packet_excerpt": _wrap_untrusted(p_snip[:600]) if p_snip else "",
+                "minutes_excerpt": _wrap_untrusted(m_snip[:600]) if m_snip else "",
                 "matched_items": [
                     {"title": ir[0], "section": ir[1], "description": (ir[2] or "")[:200]}
                     for ir in item_rows
