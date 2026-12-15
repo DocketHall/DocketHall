@@ -265,6 +265,21 @@ async def upload_complaint_document(
                         ),
                     )
                     conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
+                    conn.execute(
+                        """
+                        INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
+                        VALUES (%s, 'document_uploaded', %s, %s, %s)
+                        """,
+                        (complaint_id, uploader, effective_confidential, f"Uploaded {cat}: {safe_name}"),
+                    )
+                    record_audit(
+                        uploader,
+                        "complaint.document_uploaded",
+                        "complaints",
+                        str(complaint_id),
+                        f"Uploaded {cat} document '{safe_name}' (confidential={effective_confidential})",
+                        conn=conn,
+                    )
                     row = conn.execute(
                         sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
                         (complaint_id,),
@@ -378,39 +393,40 @@ def post_complaint_message(
             if u_row and u_row[0]:
                 recipient_email = u_row[0].strip()
 
-        conn.execute(
-            "INSERT INTO complaint_messages (complaint_id, sender_username, sender_role, is_internal, body) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (complaint_id, user["username"], user["role"], internal, text),
-        )
-        conn.execute(
-            "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (
+        with conn.transaction():
+            conn.execute(
+                "INSERT INTO complaint_messages (complaint_id, sender_username, sender_role, is_internal, body) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (complaint_id, user["username"], user["role"], internal, text),
+            )
+            conn.execute(
+                "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (
+                    complaint_id,
+                    "internal_note" if internal else "message",
+                    user["username"],
+                    internal,
+                    text[:120],
+                ),
+            )
+            can_priv = can_view_private or row[5] == user["id"]
+            docs = _fetch_docs(conn, complaint_id, include_confidential=can_priv)
+            act = _fetch_activity(
+                conn,
                 complaint_id,
-                "internal_note" if internal else "message",
-                user["username"],
-                internal,
-                text[:120],
-            ),
-        )
-        can_priv = can_view_private or row[5] == user["id"]
-        docs = _fetch_docs(conn, complaint_id, include_confidential=can_priv)
-        act = _fetch_activity(
-            conn,
-            complaint_id,
-            include_internal=is_mgr,
-            include_complainant_private=can_priv,
-            complainant_username=row[6] or "",
-        )
-        msgs = _fetch_messages(
-            conn,
-            complaint_id,
-            include_internal=is_mgr,
-            include_sender=True,
-            include_complainant_private=can_priv,
-            complainant_username=row[6] or "",
-        )
+                include_internal=is_mgr,
+                include_complainant_private=can_priv,
+                complainant_username=row[6] or "",
+            )
+            msgs = _fetch_messages(
+                conn,
+                complaint_id,
+                include_internal=is_mgr,
+                include_sender=True,
+                include_complainant_private=can_priv,
+                complainant_username=row[6] or "",
+            )
 
     if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
         from ..integrations import send_direct_email

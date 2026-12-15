@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -195,7 +196,7 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
             )
         full = conn.execute(_ASSET_SELECT + "WHERE a.id = %s GROUP BY a.id", (row[0],)).fetchone()
     asset = _row_to_asset(full)
-    record_audit(user["username"], "complaints.asset_create", f"Created asset {asset['asset_tag']} ({asset['name']})")
+    record_audit(user["username"], "complaints.asset_create", "municipal_assets", str(asset["id"]), f"Created asset {asset['asset_tag']} ({asset['name']})")
     return asset
 
 
@@ -221,47 +222,50 @@ def update_asset(
         next_inst = inst_date if body.installed_date is not None else cur[2]
         next_due = _compute_next_due(next_interval, next_last, next_inst)
 
-        conn.execute(
-            "UPDATE municipal_assets SET "
-            "asset_tag = COALESCE(NULLIF(%s, ''), asset_tag), "
-            "name = COALESCE(%s, name), "
-            "category = COALESCE(%s, category), "
-            "location = COALESCE(%s, location), "
-            "status = COALESCE(%s, status), "
-            "condition = COALESCE(%s, condition), "
-            "manufacturer = COALESCE(%s, manufacturer), "
-            "model_serial = COALESCE(%s, model_serial), "
-            "installed_date = CASE WHEN %s THEN %s ELSE installed_date END, "
-            "warranty_expires = CASE WHEN %s THEN %s ELSE warranty_expires END, "
-            "maintenance_interval_days = COALESCE(%s, maintenance_interval_days), "
-            "last_maintained_at = CASE WHEN %s THEN %s ELSE last_maintained_at END, "
-            "next_maintenance_due = %s, "
-            "notes = COALESCE(%s, notes), "
-            "updated_at = now() "
-            "WHERE id = %s",
-            (
-                body.asset_tag.strip() if body.asset_tag is not None else None,
-                body.name.strip() if body.name is not None else None,
-                body.category.strip() if body.category is not None else None,
-                body.location.strip() if body.location is not None else None,
-                body.status,
-                body.condition,
-                body.manufacturer.strip() if body.manufacturer is not None else None,
-                body.model_serial.strip() if body.model_serial is not None else None,
-                body.installed_date is not None,
-                inst_date,
-                body.warranty_expires is not None,
-                war_date,
-                body.maintenance_interval_days,
-                body.last_maintained_at is not None,
-                last_maint,
-                next_due,
-                body.notes.strip() if body.notes is not None else None,
-                asset_id,
-            ),
-        )
+        try:
+            conn.execute(
+                "UPDATE municipal_assets SET "
+                "asset_tag = COALESCE(NULLIF(%s, ''), asset_tag), "
+                "name = COALESCE(%s, name), "
+                "category = COALESCE(%s, category), "
+                "location = COALESCE(%s, location), "
+                "status = COALESCE(%s, status), "
+                "condition = COALESCE(%s, condition), "
+                "manufacturer = COALESCE(%s, manufacturer), "
+                "model_serial = COALESCE(%s, model_serial), "
+                "installed_date = CASE WHEN %s THEN %s ELSE installed_date END, "
+                "warranty_expires = CASE WHEN %s THEN %s ELSE warranty_expires END, "
+                "maintenance_interval_days = COALESCE(%s, maintenance_interval_days), "
+                "last_maintained_at = CASE WHEN %s THEN %s ELSE last_maintained_at END, "
+                "next_maintenance_due = %s, "
+                "notes = COALESCE(%s, notes), "
+                "updated_at = now() "
+                "WHERE id = %s",
+                (
+                    body.asset_tag.strip() if body.asset_tag is not None else None,
+                    body.name.strip() if body.name is not None else None,
+                    body.category.strip() if body.category is not None else None,
+                    body.location.strip() if body.location is not None else None,
+                    body.status,
+                    body.condition,
+                    body.manufacturer.strip() if body.manufacturer is not None else None,
+                    body.model_serial.strip() if body.model_serial is not None else None,
+                    body.installed_date is not None,
+                    inst_date,
+                    body.warranty_expires is not None,
+                    war_date,
+                    body.maintenance_interval_days,
+                    body.last_maintained_at is not None,
+                    last_maint,
+                    next_due,
+                    body.notes.strip() if body.notes is not None else None,
+                    asset_id,
+                ),
+            )
+        except UniqueViolation as exc:
+            raise HTTPException(status_code=409, detail="Asset tag already exists") from exc
         full = conn.execute(_ASSET_SELECT + "WHERE a.id = %s GROUP BY a.id", (asset_id,)).fetchone()
-    record_audit(user["username"], "complaints.asset_update", f"Updated asset #{asset_id}")
+        record_audit(user["username"], "complaints.asset_update", "municipal_assets", str(asset_id), f"Updated asset #{asset_id}", conn=conn)
     return _row_to_asset(full)
 
 
@@ -275,7 +279,7 @@ def delete_asset(asset_id: int, user: dict = Depends(require_permission("complai
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Asset not found")
-    record_audit(user["username"], "complaints.asset_delete", f"Deleted asset {row[0]}")
+    record_audit(user["username"], "complaints.asset_delete", "municipal_assets", str(asset_id), f"Deleted asset {row[0]}", conn=conn)
     return {"deleted": True, "id": asset_id}
 
 
@@ -314,9 +318,12 @@ def generate_due_pm_work_orders(user: dict = Depends(require_permission("complai
             )
             created.append(wo)
 
-    record_audit(
-        user["username"],
-        "complaints.pm_generate",
-        f"Generated {len(created)} preventive maintenance work order(s)",
-    )
+        record_audit(
+            user["username"],
+            "complaints.pm_generate",
+            "municipal_assets",
+            "pm_batch",
+            f"Generated {len(created)} preventive maintenance work order(s)",
+            conn=conn,
+        )
     return {"created_count": len(created), "work_orders": created}
