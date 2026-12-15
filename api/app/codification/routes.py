@@ -15,10 +15,13 @@
 
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification core routes: tree, chapters, sections, PDF export."""
+import hashlib
 import io
+import json
 import logging
 import os
 import re
+import threading
 from urllib.parse import urlparse, urlsplit
 import uuid
 from xml.sax.saxutils import escape as _xml_escape
@@ -26,6 +29,7 @@ from xml.sax.saxutils import escape as _xml_escape
 logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field
@@ -43,8 +47,9 @@ from ..blog_utils import detect_safe_image_type, strip_image_metadata
 from ..db import pool
 from ..integrations import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
+from ..storage import staged_object
 from ..subscriptions import notify_topic_subscribers
-from ..tenancy import tenant_object_key
+from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .schema import (
     MAX_CODE_PDF_BYTES,
     _ALLOWED_NODE_TYPES,
@@ -358,6 +363,10 @@ def _append_pdf_toc_and_story(
             )
 
 
+_FULL_CODE_PDF_CACHE: dict[str, tuple[str, bytes]] = {}
+_FULL_CODE_PDF_CACHE_LOCK = threading.Lock()
+
+
 @router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
 def get_full_code_pdf(download: bool = False):
     """Compile all published City Code chapters and hierarchical sections into a single PDF."""
@@ -369,6 +378,27 @@ def get_full_code_pdf(download: bool = False):
             r[0]: r[1]
             for r in conn.execute("SELECT id, object_key FROM code_sections WHERE object_key <> ''").fetchall()
         }
+
+    tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            {"city_title": city_title, "chapters": chapters, "sec_keys": sorted(sec_keys.items())},
+            sort_keys=True,
+            default=str,
+        ).encode("utf-8")
+    ).hexdigest()
+    disp = "attachment" if download else "inline"
+    with _FULL_CODE_PDF_CACHE_LOCK:
+        cached = _FULL_CODE_PDF_CACHE.get(tenant_slug)
+        if cached and cached[0] == fingerprint:
+            return Response(
+                content=cached[1],
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
@@ -438,8 +468,11 @@ def get_full_code_pdf(download: bool = False):
     out = io.BytesIO()
     writer.write(out)
     main_bytes = out.getvalue()
+    with _FULL_CODE_PDF_CACHE_LOCK:
+        if len(_FULL_CODE_PDF_CACHE) >= 8 and tenant_slug not in _FULL_CODE_PDF_CACHE:
+            _FULL_CODE_PDF_CACHE.pop(next(iter(_FULL_CODE_PDF_CACHE)), None)
+        _FULL_CODE_PDF_CACHE[tenant_slug] = (fingerprint, main_bytes)
 
-    disp = "attachment" if download else "inline"
     return Response(
         content=main_bytes,
         media_type="application/pdf",
@@ -832,27 +865,31 @@ async def upload_section_image(
 ):
     """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
     require_not_demo_mode("Uploading code section images")
-    with pool.connection() as conn:
-        exists = conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone()
-        if not exists:
-            raise HTTPException(status_code=404, detail="Section not found")
     data = await file.read(10 * 1024 * 1024 + 1)
     if not data or len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Image must be between 1 byte and 10 MB.")
-    detected = detect_safe_image_type(data)
-    if not detected:
-        raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
-    ext, mime = detected
-    data = strip_image_metadata(data, ext)
-    fname = f"{uuid.uuid4().hex[:12]}.{ext}"
-    key = tenant_object_key(f"codification/images/{section_id}/{fname}")
-    _storage().put_object(_bucket(), key, io.BytesIO(data), length=len(data), content_type=mime)
-    record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {fname} for section #{section_id}")
-    return {
-        "url": f"/api/codification/images/{section_id}/{fname}",
-        "filename": fname,
-        "content_type": mime,
-    }
+
+    def _store_section_image() -> dict:
+        with pool.connection() as conn:
+            exists = conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone()
+            if not exists:
+                raise HTTPException(status_code=404, detail="Section not found")
+        detected = detect_safe_image_type(data)
+        if not detected:
+            raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
+        ext, mime = detected
+        cleaned = strip_image_metadata(data, ext)
+        fname = f"{uuid.uuid4().hex[:12]}.{ext}"
+        key = tenant_object_key(f"codification/images/{section_id}/{fname}")
+        with staged_object(_storage(), _bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):
+            record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {fname} for section #{section_id}")
+        return {
+            "url": f"/api/codification/images/{section_id}/{fname}",
+            "filename": fname,
+            "content_type": mime,
+        }
+
+    return await run_in_threadpool(_store_section_image)
 
 
 @router.get("/images/{section_id}/{filename}")

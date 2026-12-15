@@ -25,6 +25,7 @@ import urllib.request
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -605,50 +606,53 @@ async def stripe_webhook(request: Request):
         if len(buf) > MAX_STRIPE_WEBHOOK_BYTES:
             raise HTTPException(status_code=413, detail="Webhook payload too large")
     raw = bytes(buf)
-    try:
-        event = json.loads(raw.decode("utf-8"))
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    def _process_stripe_webhook() -> dict:
+        try:
+            event = json.loads(raw.decode("utf-8"))
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
-    obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
-    meta = obj.get("metadata") or {}
-    raw_slug = str(meta.get("tenant_slug") or "default").strip()
-    if is_multi_tenant() and raw_slug.lower() != "default":
-        resolved = resolve_active_tenant_by_slug(raw_slug)
-        if not resolved:
-            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-        t_slug, schema = resolved
-    else:
-        t_slug = "default"
-        schema = "public"
+        obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
+        meta = obj.get("metadata") or {}
+        raw_slug = str(meta.get("tenant_slug") or "default").strip()
+        if is_multi_tenant() and raw_slug.lower() != "default":
+            resolved = resolve_active_tenant_by_slug(raw_slug)
+            if not resolved:
+                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+            t_slug, schema = resolved
+        else:
+            t_slug = "default"
+            schema = "public"
 
-    with tenant_context(t_slug, schema):
-        secrets = _get_active_stripe_secrets()
-        if not secrets:
-            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-        _, wh_secret, expected_currency = secrets
-        if not wh_secret:
-            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-        sig = request.headers.get("stripe-signature", "")
-        if not _verify_stripe_sig(raw, sig, wh_secret):
-            raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+        with tenant_context(t_slug, schema):
+            secrets = _get_active_stripe_secrets()
+            if not secrets:
+                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+            _, wh_secret, expected_currency = secrets
+            if not wh_secret:
+                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
+            sig = request.headers.get("stripe-signature", "")
+            if not _verify_stripe_sig(raw, sig, wh_secret):
+                raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
 
-        if event.get("type") == "checkout.session.completed":
-            if obj.get("payment_status") == "paid":
-                item_type = meta.get("item_type")
-                item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-                if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
-                    obj_currency = (obj.get("currency") or "").strip().lower()
-                    if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
-                        raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
-                    with pool.connection() as conn, conn.transaction():
-                        _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
-                        raw_total = obj.get("amount_total")
-                        if raw_total is None or int(raw_total) < expected_cents:
-                            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-                        changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"), paid_amount_cents=int(raw_total))
-                    if changed:
-                        record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
-    return {"received": True}
+            if event.get("type") == "checkout.session.completed":
+                if obj.get("payment_status") == "paid":
+                    item_type = meta.get("item_type")
+                    item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
+                    if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
+                        obj_currency = (obj.get("currency") or "").strip().lower()
+                        if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
+                            raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
+                        with pool.connection() as conn, conn.transaction():
+                            _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
+                            raw_total = obj.get("amount_total")
+                            if raw_total is None or int(raw_total) < expected_cents:
+                                raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+                            changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"), paid_amount_cents=int(raw_total))
+                        if changed:
+                            record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
+        return {"received": True}
+
+    return await run_in_threadpool(_process_stripe_webhook)
 
 

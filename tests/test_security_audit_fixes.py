@@ -213,7 +213,7 @@ class SecurityAuditStaticTests(unittest.TestCase):
 
         pdf_rem = (ROOT / "api" / "app" / "pdf_remediate.py").read_text(encoding="utf-8")
         self.assertNotIn("f\"UPDATE {target['size_table']}", pdf_rem)
-        self.assertIn('sql.SQL("UPDATE {} SET size_bytes = %s WHERE id = %s").format(', pdf_rem)
+        self.assertIn('sql.SQL("UPDATE {} SET {} = %s, size_bytes = %s, sha256 = %s WHERE id = %s").format(', pdf_rem)
 
         sso_src = (ROOT / "api" / "app" / "sso.py").read_text(encoding="utf-8")
         self.assertNotIn("_OIDC_STATES", sso_src)

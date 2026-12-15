@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
@@ -248,6 +249,14 @@ def create_council_submission(
     }
 
 
+def _copy_submission_doc_object(src_key: str, prefix: str, filename: str) -> str:
+    """Copy a submission attachment in object storage outside a DB transaction."""
+    bucket = _bucket()
+    dst_key = tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}_{filename}")
+    _storage().copy_object(bucket, dst_key, CopySource(bucket, src_key))
+    return dst_key
+
+
 def _attach_submission_doc_to_item(
     conn,
     sub_doc_id: int,
@@ -256,15 +265,11 @@ def _attach_submission_doc_to_item(
     content_type: str,
     size_bytes: int,
     sha256: str,
-    src_key: str,
-    agenda_id: int,
+    dst_key: str,
     item_id: int,
     uploaded_by: int | None,
 ) -> int:
-    """Copy a submission attachment in object storage onto an agenda item and link agenda_doc_id."""
-    bucket = _bucket()
-    dst_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{filename}")
-    _storage().copy_object(bucket, dst_key, CopySource(bucket, src_key))
+    """Insert an agenda_documents row for a pre-copied submission attachment and link agenda_doc_id."""
     doc_pos = conn.execute(
         "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
         (item_id,),
@@ -309,40 +314,62 @@ async def upload_council_submission_document(
                 raise HTTPException(status_code=403, detail="You may only attach files to your own submissions")
             if sub[1] == "declined":
                 raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
-
             approval_status = "pending" if (sub[1] == "accepted" and not has_permission(user, "agendas.manage")) else "approved"
             if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
                 _require_agenda_not_finalized(conn, sub[2], "Target agenda not found")
-            obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-            with staged_object(
-                _storage(), _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=content_type
-            ):
-                row = conn.execute(
-                    "INSERT INTO council_submission_documents "
-                    "(submission_id, title, filename, content_type, size_bytes, sha256, object_key, "
-                    " uploaded_by, uploaded_username, approval_status) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at",
-                    (
-                        sub_id, doc_title, safe_name, content_type, len(data), sha, obj_key,
-                        user["id"], user["username"], approval_status,
-                    ),
-                ).fetchone()
 
-                if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
-                    _attach_submission_doc_to_item(
-                        conn, row[0], doc_title, safe_name, content_type,
-                        len(data), sha, obj_key, sub[2], sub[3], user["id"],
-                    )
+        obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+        with staged_object(
+            _storage(), _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=content_type
+        ):
+            copied_dst_key: str | None = None
+            if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
+                copied_dst_key = _copy_submission_doc_object(obj_key, f"agendas/{sub[2]}/{sub[3]}", safe_name)
+            try:
+                with pool.connection() as conn, conn.transaction():
+                    sub_locked = conn.execute(
+                        "SELECT submitted_by, status, accepted_agenda_id, accepted_item_id "
+                        "FROM council_submissions WHERE id = %s FOR UPDATE",
+                        (sub_id,),
+                    ).fetchone()
+                    if not sub_locked:
+                        raise HTTPException(status_code=404, detail="Submission not found")
+                    if sub_locked[1] == "declined":
+                        raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
+                    if sub_locked[1] == "accepted" and approval_status == "approved" and sub_locked[2] and sub_locked[3]:
+                        _require_agenda_not_finalized(conn, sub_locked[2], "Target agenda not found")
+                    row = conn.execute(
+                        "INSERT INTO council_submission_documents "
+                        "(submission_id, title, filename, content_type, size_bytes, sha256, object_key, "
+                        " uploaded_by, uploaded_username, approval_status) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at",
+                        (
+                            sub_id, doc_title, safe_name, content_type, len(data), sha, obj_key,
+                            user["id"], user["username"], approval_status,
+                        ),
+                    ).fetchone()
 
-                return {
-                    "id": row[0],
-                    "title": doc_title,
-                    "filename": safe_name,
-                    "size_bytes": len(data),
-                    "approval_status": approval_status,
-                    "uploaded_username": user["username"],
-                    "created_at": row[1].isoformat() if row[1] else None,
-                }
+                    if sub_locked[1] == "accepted" and approval_status == "approved" and sub_locked[2] and sub_locked[3]:
+                        if not copied_dst_key:
+                            raise HTTPException(status_code=409, detail="Submission state changed concurrently; please retry")
+                        _attach_submission_doc_to_item(
+                            conn, row[0], doc_title, safe_name, content_type,
+                            len(data), sha, copied_dst_key, sub_locked[3], user["id"],
+                        )
+
+                    return {
+                        "id": row[0],
+                        "title": doc_title,
+                        "filename": safe_name,
+                        "size_bytes": len(data),
+                        "approval_status": approval_status,
+                        "uploaded_username": user["username"],
+                        "created_at": row[1].isoformat() if row[1] else None,
+                    }
+            except Exception:
+                if copied_dst_key:
+                    _remove_storage_objects([copied_dst_key])
+                raise
 
     return await run_in_threadpool(_store)
 
@@ -352,14 +379,14 @@ def approve_council_submission_document(
     sub_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
     """Approve a pending post-acceptance attachment and add it to the agenda item."""
-    with pool.connection() as conn, conn.transaction():
+    with pool.connection() as conn:
         row = conn.execute(
             "SELECT sd.id, sd.title, sd.filename, sd.content_type, sd.size_bytes, sd.sha256, "
             "       sd.object_key, sd.uploaded_by, sd.approval_status, "
             "       s.accepted_agenda_id, s.accepted_item_id "
             "FROM council_submission_documents sd "
             "JOIN council_submissions s ON s.id = sd.submission_id "
-            "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",
+            "WHERE sd.id = %s AND sd.submission_id = %s",
             (doc_id, sub_id),
         ).fetchone()
         if not row:
@@ -369,17 +396,48 @@ def approve_council_submission_document(
         if not row[9] or not row[10]:
             raise HTTPException(status_code=400, detail="Submission is not linked to an agenda item")
         _require_agenda_not_finalized(conn, row[9], "Target agenda not found")
-        agenda_doc_id = _attach_submission_doc_to_item(
-            conn, row[0], row[1], row[2], row[3], row[4], row[5], row[6],
-            row[9], row[10], row[7],
-        )
-        conn.execute(
-            "UPDATE council_submission_documents "
-            "SET approval_status = 'approved', reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
-            "WHERE id = %s",
-            (user["id"], user["username"], doc_id),
-        )
-        _touch_agenda(conn, row[9])
+
+    dst_key = _copy_submission_doc_object(row[6], f"agendas/{row[9]}/{row[10]}", row[2])
+    try:
+        with pool.connection() as conn, conn.transaction():
+            locked = conn.execute(
+                "SELECT sd.id, sd.title, sd.filename, sd.content_type, sd.size_bytes, sd.sha256, "
+                "       sd.object_key, sd.uploaded_by, sd.approval_status, "
+                "       s.accepted_agenda_id, s.accepted_item_id "
+                "FROM council_submission_documents sd "
+                "JOIN council_submissions s ON s.id = sd.submission_id "
+                "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",
+                (doc_id, sub_id),
+            ).fetchone()
+            if not locked:
+                raise HTTPException(status_code=404, detail="Submission document not found")
+            if locked[8] != "pending":
+                raise HTTPException(status_code=400, detail="Document is not pending approval")
+            if not locked[9] or not locked[10]:
+                raise HTTPException(status_code=400, detail="Submission is not linked to an agenda item")
+            _require_agenda_not_finalized(conn, locked[9], "Target agenda not found")
+            agenda_doc_id = _attach_submission_doc_to_item(
+                conn, locked[0], locked[1], locked[2], locked[3], locked[4], locked[5], dst_key,
+                locked[10], locked[7],
+            )
+            conn.execute(
+                "UPDATE council_submission_documents "
+                "SET approval_status = 'approved', reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
+                "WHERE id = %s",
+                (user["id"], user["username"], doc_id),
+            )
+            _touch_agenda(conn, locked[9])
+            record_audit(
+                user["username"],
+                "council_submission.document_approved",
+                "council_submission_documents",
+                doc_id,
+                f"Approved submission document #{doc_id} onto agenda #{locked[9]}",
+                conn=conn,
+            )
+    except Exception:
+        _remove_storage_objects([dst_key])
+        raise
     return {"status": "approved", "agenda_doc_id": agenda_doc_id}
 
 
@@ -404,6 +462,14 @@ def decline_council_submission_document(
             "WHERE id = %s",
             (user["id"], user["username"], doc_id),
         )
+        record_audit(
+            user["username"],
+            "council_submission.document_declined",
+            "council_submission_documents",
+            doc_id,
+            f"Declined submission document #{doc_id} (submission #{sub_id})",
+            conn=conn,
+        )
     return {"status": "declined"}
 
 
@@ -412,85 +478,121 @@ def accept_council_submission(
     sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Accept a pending council submission onto an existing or newly created agenda."""
-    with pool.connection() as conn, conn.transaction():
-        sub = conn.execute(
-            "SELECT id, title, description, section, recommended_motion, fiscal_impact, "
-            "       target_date, submitted_username, status, submitted_by "
-            "FROM council_submissions WHERE id = %s FOR UPDATE",
+    with pool.connection() as conn:
+        sub_pre = conn.execute(
+            "SELECT status FROM council_submissions WHERE id = %s",
             (sub_id,),
         ).fetchone()
-        if not sub:
+        if not sub_pre:
             raise HTTPException(status_code=404, detail="Submission not found")
-        if sub[8] != "pending":
+        if sub_pre[0] != "pending":
             raise HTTPException(status_code=400, detail="Submission has already been reviewed")
-
-        agenda_id = body.agenda_id
-        if agenda_id is None:
-            new_title = (body.new_agenda_title or "").strip()
-            if not new_title:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Select an existing agenda or provide a title for a new agenda",
-                )
-            prefs = _load_preferences(conn)
-            council_body = next(
-                (b for b in prefs["bodies"] if "council" in b.lower()),
-                prefs["bodies"][0] if prefs["bodies"] else "City Council",
-            )
-            default_status = (
-                prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
-            )
-            mdate = body.new_agenda_date or sub[6]
-            arow = conn.execute(
-                "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-                (new_title, council_body, mdate, prefs["meeting_time"], default_status, user["id"]),
-            ).fetchone()
-            agenda_id = arow[0]
-            _log_agenda_event(conn, agenda_id, "created", user["username"], "From council submission")
-        else:
-            _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
-
-        pos = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-            (agenda_id,),
-        ).fetchone()[0]
-        irow = conn.execute(
-            "INSERT INTO agenda_items "
-            "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (agenda_id, pos, sub[1], sub[2], sub[3], sub[7], sub[4], sub[5]),
-        ).fetchone()
-        item_id = irow[0]
-        sub_docs = conn.execute(
-            "SELECT id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "
+        sub_docs_pre = conn.execute(
+            "SELECT id, filename, object_key "
             "FROM council_submission_documents "
             "WHERE submission_id = %s AND approval_status != 'declined' ORDER BY id ASC",
             (sub_id,),
         ).fetchall()
-        for sd in sub_docs:
-            _attach_submission_doc_to_item(
-                conn, sd[0], sd[1], sd[2], sd[3], sd[4], sd[5], sd[6],
-                agenda_id, item_id, sd[7],
-            )
+
+    copied_keys: dict[int, str] = {}
+    try:
+        for sd_id, sd_fname, sd_obj_key in sub_docs_pre:
+            copied_keys[sd_id] = _copy_submission_doc_object(sd_obj_key, f"agendas/submissions/{sub_id}", sd_fname)
+
+        with pool.connection() as conn, conn.transaction():
+            sub = conn.execute(
+                "SELECT id, title, description, section, recommended_motion, fiscal_impact, "
+                "       target_date, submitted_username, status, submitted_by "
+                "FROM council_submissions WHERE id = %s FOR UPDATE",
+                (sub_id,),
+            ).fetchone()
+            if not sub:
+                raise HTTPException(status_code=404, detail="Submission not found")
+            if sub[8] != "pending":
+                raise HTTPException(status_code=400, detail="Submission has already been reviewed")
+
+            agenda_id = body.agenda_id
+            if agenda_id is None:
+                new_title = (body.new_agenda_title or "").strip()
+                if not new_title:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Select an existing agenda or provide a title for a new agenda",
+                    )
+                prefs = _load_preferences(conn)
+                council_body = next(
+                    (b for b in prefs["bodies"] if "council" in b.lower()),
+                    prefs["bodies"][0] if prefs["bodies"] else "City Council",
+                )
+                default_status = (
+                    prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
+                )
+                mdate = body.new_agenda_date or sub[6]
+                arow = conn.execute(
+                    "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                    (new_title, council_body, mdate, prefs["meeting_time"], default_status, user["id"]),
+                ).fetchone()
+                agenda_id = arow[0]
+                _log_agenda_event(conn, agenda_id, "created", user["username"], "From council submission")
+            else:
+                _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
+
+            pos = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+                (agenda_id,),
+            ).fetchone()[0]
+            irow = conn.execute(
+                "INSERT INTO agenda_items "
+                "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (agenda_id, pos, sub[1], sub[2], sub[3], sub[7], sub[4], sub[5]),
+            ).fetchone()
+            item_id = irow[0]
+            sub_docs = conn.execute(
+                "SELECT id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "
+                "FROM council_submission_documents "
+                "WHERE submission_id = %s AND approval_status != 'declined' ORDER BY id ASC",
+                (sub_id,),
+            ).fetchall()
+            for sd in sub_docs:
+                dst_key = copied_keys.get(sd[0])
+                if not dst_key:
+                    raise HTTPException(status_code=409, detail="Submission attachments changed concurrently; please retry")
+                _attach_submission_doc_to_item(
+                    conn, sd[0], sd[1], sd[2], sd[3], sd[4], sd[5], dst_key,
+                    item_id, sd[7],
+                )
+                conn.execute(
+                    "UPDATE council_submission_documents "
+                    "SET approval_status = 'approved', reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
+                    "WHERE id = %s",
+                    (user["id"], user["username"], sd[0]),
+                )
+            _touch_agenda(conn, agenda_id)
             conn.execute(
-                "UPDATE council_submission_documents "
-                "SET approval_status = 'approved', reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
+                "UPDATE council_submissions "
+                "SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, "
+                "    reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
                 "WHERE id = %s",
-                (user["id"], user["username"], sd[0]),
+                (agenda_id, item_id, user["id"], user["username"], sub_id),
             )
-        _touch_agenda(conn, agenda_id)
-        conn.execute(
-            "UPDATE council_submissions "
-            "SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, "
-            "    reviewed_by = %s, reviewed_username = %s, reviewed_at = now() "
-            "WHERE id = %s",
-            (agenda_id, item_id, user["id"], user["username"], sub_id),
-        )
-        proposer_email = ""
-        if sub[9]:
-            erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub[9],)).fetchone()
-            proposer_email = (erow[0] or "").strip() if erow else ""
+            record_audit(
+                user["username"],
+                "council_submission.accepted",
+                "council_submissions",
+                sub_id,
+                f"Accepted submission '{sub[1]}' onto agenda #{agenda_id} (item #{item_id})",
+                conn=conn,
+            )
+            proposer_email = ""
+            if sub[9]:
+                erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub[9],)).fetchone()
+                proposer_email = (erow[0] or "").strip() if erow else ""
+    except Exception:
+        if copied_keys:
+            _remove_storage_objects(list(copied_keys.values()))
+        raise
     if proposer_email:
         send_direct_email(
             [proposer_email],
@@ -522,6 +624,14 @@ def decline_council_submission(
             "    reviewed_username = %s, reviewed_at = now() "
             "WHERE id = %s",
             (note, user["id"], user["username"], sub_id),
+        )
+        record_audit(
+            user["username"],
+            "council_submission.declined",
+            "council_submissions",
+            sub_id,
+            f"Declined submission '{sub[1]}'",
+            conn=conn,
         )
         proposer_email = ""
         if sub[2]:
@@ -624,6 +734,14 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
             ).fetchall()
         ]
         conn.execute("DELETE FROM council_submissions WHERE id = %s", (sub_id,))
+        record_audit(
+            user["username"],
+            "council_submission.deleted",
+            "council_submissions",
+            sub_id,
+            f"Deleted pending council submission #{sub_id} ({len(keys)} attachment(s))",
+            conn=conn,
+        )
     _remove_storage_objects(keys)
     return {"status": "deleted"}
 

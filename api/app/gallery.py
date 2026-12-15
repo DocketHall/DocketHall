@@ -23,6 +23,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -471,49 +472,53 @@ async def upload_photo(
     raw = await file.read(_MAX_IMAGE_BYTES + 1)
     if not raw or len(raw) > _MAX_IMAGE_BYTES:
         raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
-    detected = detect_safe_image_type(raw)
-    if not detected:
-        raise HTTPException(status_code=400, detail="Unsupported image format (use PNG, JPEG, GIF, or WebP)")
-    ext, ctype = detected
-    raw = _strip_image_metadata(raw, ext)
-    pub_ts = _parse_optional_ts(publish_at) or datetime.now(timezone.utc)
-    exp_dt = _parse_optional_date(expires_at)
 
-    with pool.connection() as conn:
-        alb = conn.execute("SELECT id, title, cover_photo_id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
-        if not alb:
-            raise HTTPException(status_code=404, detail="Album not found")
+    def _store_photo(raw: bytes) -> dict:
+        detected = detect_safe_image_type(raw)
+        if not detected:
+            raise HTTPException(status_code=400, detail="Unsupported image format (use PNG, JPEG, GIF, or WebP)")
+        ext, ctype = detected
+        raw = _strip_image_metadata(raw, ext)
+        pub_ts = _parse_optional_ts(publish_at) or datetime.now(timezone.utc)
+        exp_dt = _parse_optional_date(expires_at)
 
-    orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
-    clean_title = title.strip() or os.path.splitext(orig)[0]
-    obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
-    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        with pool.connection() as conn, conn.transaction():
-            row = conn.execute(
-                f"INSERT INTO photo_items "
-                f"(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
-                f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_PHOTO_COLS}",
-                (
-                    album_id,
-                    clean_title,
-                    clean_alt,
-                    caption.strip(),
-                    credit.strip(),
-                    obj_key,
-                    orig,
-                    ctype,
-                    len(raw),
-                    bool(is_published),
-                    pub_ts,
-                    exp_dt,
-                    user["username"],
-                ),
-            ).fetchone()
-            if set_as_cover or alb[2] is None:
-                conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
+        with pool.connection() as conn:
+            alb = conn.execute("SELECT id, title, cover_photo_id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
+            if not alb:
+                raise HTTPException(status_code=404, detail="Album not found")
 
-    record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
-    return _photo_dict(row, alb[1])
+        orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
+        clean_title = title.strip() or os.path.splitext(orig)[0]
+        obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+            with pool.connection() as conn, conn.transaction():
+                row = conn.execute(
+                    f"INSERT INTO photo_items "
+                    f"(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
+                    f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_PHOTO_COLS}",
+                    (
+                        album_id,
+                        clean_title,
+                        clean_alt,
+                        caption.strip(),
+                        credit.strip(),
+                        obj_key,
+                        orig,
+                        ctype,
+                        len(raw),
+                        bool(is_published),
+                        pub_ts,
+                        exp_dt,
+                        user["username"],
+                    ),
+                ).fetchone()
+                if set_as_cover or alb[2] is None:
+                    conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
+
+        record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
+        return _photo_dict(row, alb[1])
+
+    return await run_in_threadpool(_store_photo, raw)
 
 
 @router.patch("/photos/{photo_id}")

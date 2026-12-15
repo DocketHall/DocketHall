@@ -25,6 +25,7 @@ import secrets
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -128,22 +129,12 @@ def issue_notice_of_violation(
 MAX_PUBLIC_COMPLAINT_DOCS = 10
 
 
-@router.post("/{complaint_id}/documents")
-async def upload_complaint_document(
+def _preflight_complaint_upload(
     complaint_id: int,
-    request: Request,
-    file: UploadFile = File(...),
-    doc_category: str = Form("evidence", max_length=64),
-    title: str = Form("", max_length=240),
-    is_confidential: bool = Form(False),
-    upload_token: str = Form("", max_length=256),
-):
-    require_not_demo_mode("Uploading complaint documents")
-    user = current_user(request)
-    cat = doc_category.strip().lower()
-    if cat not in VALID_DOC_CATEGORIES:
-        cat = "other"
-
+    user: dict | None,
+    upload_token: str,
+    is_confidential: bool,
+) -> tuple[bool, bool, bool]:
     with pool.connection() as conn:
         exists = conn.execute(
             "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes'), complaint_number, upload_token_hash "
@@ -174,7 +165,28 @@ async def upload_complaint_document(
             status_code=429,
             detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
         )
-    effective_confidential = bool(is_confidential) if (is_staff or is_owner) else False
+    return is_staff, is_owner, bool(is_confidential) if (is_staff or is_owner) else False
+
+
+@router.post("/{complaint_id}/documents")
+async def upload_complaint_document(
+    complaint_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    doc_category: str = Form("evidence", max_length=64),
+    title: str = Form("", max_length=240),
+    is_confidential: bool = Form(False),
+    upload_token: str = Form("", max_length=256),
+):
+    require_not_demo_mode("Uploading complaint documents")
+    user = current_user(request)
+    cat = doc_category.strip().lower()
+    if cat not in VALID_DOC_CATEGORIES:
+        cat = "other"
+
+    is_staff, is_owner, effective_confidential = await run_in_threadpool(
+        _preflight_complaint_upload, complaint_id, user, upload_token, is_confidential
+    )
 
     raw = await file.read(MAX_COMPLAINT_DOC_BYTES + 1)
     if len(raw) > MAX_COMPLAINT_DOC_BYTES:
@@ -182,79 +194,82 @@ async def upload_complaint_document(
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
-    safe_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "attachment")).strip("._") or "attachment"
-    ctype = validate_document_upload(safe_name, raw)
-    ext = os.path.splitext(safe_name)[1].lower()
-    if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-        raw = strip_image_metadata(raw, ext)
-    sha = hashlib.sha256(raw).hexdigest()
-    object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
+    def _store(raw: bytes) -> dict:
+        safe_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "attachment")).strip("._") or "attachment"
+        ctype = validate_document_upload(safe_name, raw)
+        ext = os.path.splitext(safe_name)[1].lower()
+        if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            raw = strip_image_metadata(raw, ext)
+        sha = hashlib.sha256(raw).hexdigest()
+        object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 
-    uploader = user["username"] if user else "public"
-    with staged_object(
-        _storage(),
-        _bucket(),
-        object_key,
-        io.BytesIO(raw),
-        length=len(raw),
-        content_type=ctype,
-    ):
-        with pool.connection() as conn:
-            with conn.transaction():
-                locked = conn.execute(
-                    "SELECT id FROM complaints WHERE id = %s FOR UPDATE",
-                    (complaint_id,),
-                ).fetchone()
-                if not locked:
-                    raise HTTPException(status_code=404, detail="Complaint not found")
-                if not (is_staff or is_owner):
-                    cur_cnt = conn.execute(
-                        "SELECT COUNT(*) FROM complaint_documents WHERE complaint_id = %s",
+        uploader = user["username"] if user else "public"
+        with staged_object(
+            _storage(),
+            _bucket(),
+            object_key,
+            io.BytesIO(raw),
+            length=len(raw),
+            content_type=ctype,
+        ):
+            with pool.connection() as conn:
+                with conn.transaction():
+                    locked = conn.execute(
+                        "SELECT id FROM complaints WHERE id = %s FOR UPDATE",
                         (complaint_id,),
-                    ).fetchone()[0]
-                    if cur_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
-                        raise HTTPException(
-                            status_code=429,
-                            detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
-                        )
-                conn.execute(
-                    """
-                    INSERT INTO complaint_documents
-                        (complaint_id, doc_category, is_confidential, title, filename,
-                         content_type, size_bytes, sha256, object_key, uploaded_by)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    """,
-                    (
-                        complaint_id,
-                        cat,
-                        effective_confidential,
-                        title.strip() or safe_name,
-                        safe_name,
-                        ctype,
-                        len(raw),
-                        sha,
-                        object_key,
-                        uploader,
-                    ),
-                )
-                conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
-                row = conn.execute(
-                    sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
-                    (complaint_id,),
-                ).fetchone()
-                can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-                docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
-                act = _fetch_activity(conn, complaint_id, include_internal=is_staff)
+                    ).fetchone()
+                    if not locked:
+                        raise HTTPException(status_code=404, detail="Complaint not found")
+                    if not (is_staff or is_owner):
+                        cur_cnt = conn.execute(
+                            "SELECT COUNT(*) FROM complaint_documents WHERE complaint_id = %s",
+                            (complaint_id,),
+                        ).fetchone()[0]
+                        if cur_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
+                            raise HTTPException(
+                                status_code=429,
+                                detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
+                            )
+                    conn.execute(
+                        """
+                        INSERT INTO complaint_documents
+                            (complaint_id, doc_category, is_confidential, title, filename,
+                             content_type, size_bytes, sha256, object_key, uploaded_by)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            complaint_id,
+                            cat,
+                            effective_confidential,
+                            title.strip() or safe_name,
+                            safe_name,
+                            ctype,
+                            len(raw),
+                            sha,
+                            object_key,
+                            uploader,
+                        ),
+                    )
+                    conn.execute("UPDATE complaints SET updated_at = now() WHERE id = %s", (complaint_id,))
+                    row = conn.execute(
+                        sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
+                        (complaint_id,),
+                    ).fetchone()
+                    can_view_private = bool(user and has_permission(user, "complaints.view_private"))
+                    docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
+                    act = _fetch_activity(conn, complaint_id, include_internal=is_staff)
 
-    if is_staff or is_owner:
-        return _serialize_private(
-            row,
-            docs=docs,
-            activity=act,
-            include_internal=is_staff,
-            include_complainant_private=(can_view_private or is_owner),
-        )
-    return _serialize_public(row, docs=docs, activity=act)
+        if is_staff or is_owner:
+            return _serialize_private(
+                row,
+                docs=docs,
+                activity=act,
+                include_internal=is_staff,
+                include_complainant_private=(can_view_private or is_owner),
+            )
+        return _serialize_public(row, docs=docs, activity=act)
+
+    return await run_in_threadpool(_store, raw)
 
 
 @router.get("/documents/{doc_id}/download")
