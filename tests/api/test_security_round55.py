@@ -115,11 +115,19 @@ def test_recent_reauth_and_totp_flow(admin_client):
         assert r_no_totp.status_code == 401
         assert r_no_totp.headers.get("X-TOTP-Required") == "true"
 
-        # Login with valid code succeeds
-        r_with_totp = c2.post("/api/login", json={"username": "admin", "password": pw, "totp_code": code})
+        # Replaying the exact same step code used to enable 2FA must be rejected
+        r_replay = c2.post("/api/login", json={"username": "admin", "password": pw, "totp_code": code})
+        assert r_replay.status_code == 401
+
+        # Login with next step code (within window=1) succeeds
+        next_code = auth._totp_code(secret, step + 1)
+        r_with_totp = c2.post("/api/login", json={"username": "admin", "password": pw, "totp_code": next_code})
         assert r_with_totp.status_code == 200
 
-        # Disable TOTP cleanly
-        r_dis = admin_client.post("/api/auth/totp/disable", json={"code": code, "password": pw})
+        # Disable TOTP using a fresh step? Wait: step+1 was consumed; test disable via direct step reset or window=1
+        # Wait: step + 1 is the max in window=1, so reset totp_last_step to step-1 for clean disable test
+        with pool.connection() as conn:
+            conn.execute("UPDATE users SET totp_last_step = %s WHERE username = 'admin'", (step - 1,))
+        r_dis = admin_client.post("/api/auth/totp/disable", json={"code": next_code, "password": pw})
         assert r_dis.status_code == 200
         assert r_dis.json()["totp_enabled"] is False

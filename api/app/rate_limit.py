@@ -256,6 +256,11 @@ class SlidingWindowLimiter:
             now = time.time()
             cutoff = now - window_sec
             with raw_connection() as conn, conn.transaction():
+                if int(now * 10) % 50 == 0:
+                    conn.execute(
+                        "DELETE FROM public.rate_limit_hits WHERE hit_at < %s",
+                        (now - 3600,),
+                    )
                 conn.execute(
                     "DELETE FROM public.rate_limit_hits WHERE rule_key = %s AND client_ip = %s AND hit_at <= %s",
                     (rule_key, client_ip, cutoff),
