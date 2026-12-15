@@ -42,9 +42,9 @@ RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-}"
 RESTIC_PRUNE="${RESTIC_PRUNE:-true}"
 BACKUP_RCLONE_REMOTE="${BACKUP_RCLONE_REMOTE:-}"
 
-DB_CID="$(docker ps -q --filter "name=${STACK_NAME}_db" | head -n 1)"
-API_CID="$(docker ps -q --filter "name=${STACK_NAME}_api" | head -n 1)"
-SEAWEEDFS_CID="$(docker ps -q --filter "name=${STACK_NAME}_seaweedfs" | head -n 1)"
+DB_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_db" | head -n 1)"
+API_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_api" | head -n 1)"
+SEAWEEDFS_CID="$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK_NAME}_seaweedfs" | head -n 1)"
 
 if [ -z "$DB_CID" ]; then
   echo "ERROR: No running container found for ${STACK_NAME}_db" >&2
@@ -127,6 +127,14 @@ test -s "${DEST}/storage_data.tar.gz"
 )
 
 _INCOMPLETE_DEST=""
+if [ -n "${BACKUP_GPG_PASSPHRASE:-}" ]; then
+  tar -C "$DEST" -cf - postgres.dump storage_data.tar.gz SHA256SUMS | \
+    gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$BACKUP_GPG_PASSPHRASE" \
+      -o "${DEST}/backup.tar.gpg"
+  test -s "${DEST}/backup.tar.gpg"
+  chmod 600 "${DEST}/backup.tar.gpg"
+  rm -f "${DEST}/postgres.dump" "${DEST}/storage_data.tar.gz" "${DEST}/SHA256SUMS"
+fi
 echo "==> Snapshot saved to ${DEST}"
 
 if [ -n "$BACKUP_RCLONE_REMOTE" ]; then
@@ -135,10 +143,6 @@ if [ -n "$BACKUP_RCLONE_REMOTE" ]; then
     exit 1
   fi
   if [ -n "${BACKUP_GPG_PASSPHRASE:-}" ]; then
-    tar -C "$DEST" -cf - postgres.dump storage_data.tar.gz SHA256SUMS | \
-      gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$BACKUP_GPG_PASSPHRASE" \
-        -o "${DEST}/backup.tar.gpg"
-    chmod 600 "${DEST}/backup.tar.gpg"
     echo "==> Syncing encrypted backup to ${BACKUP_RCLONE_REMOTE}/${STAMP}"
     rclone copy "${DEST}/backup.tar.gpg" "${BACKUP_RCLONE_REMOTE%/}/${STAMP}"
   elif [ "${ALLOW_UNENCRYPTED_OFFSITE:-false}" = "true" ]; then
