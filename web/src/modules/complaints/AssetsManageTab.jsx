@@ -315,7 +315,7 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
           <div className="empty-state">No municipal assets match the current filter.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Asset Inventory ( )" className="table" style={{ width: '100%' }}>
+            <table aria-label="Asset Inventory" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Tag &amp; Asset</th>

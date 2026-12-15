@@ -392,7 +392,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No contractor or business licenses match your filter.</p>
         ) : (
-          <table aria-label="Registered Contractors & Businesses ( )">
+          <table aria-label="Registered Contractors & Businesses">
             <thead>
               <tr>
                 <th scope="col">License # &amp; Business</th>

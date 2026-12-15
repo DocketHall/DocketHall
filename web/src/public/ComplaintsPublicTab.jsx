@@ -271,9 +271,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             {!me && (
               <span className="muted" style={{ fontSize: 13 }}>
                 Want to track your non-anonymous complaints later?{' '}
-                <a href="#" onClick={(e) => { e.preventDefault(); onRequireAuth('/app#my-complaints', false, 'Sign in or create an account to track your complaints.'); }}>
+                <button type="button" className="link-btn" onClick={() => onRequireAuth('/app#my-complaints', false, 'Sign in or create an account to track your complaints.')}>
                   Sign in / Register
-                </a>
+                </button>
               </span>
             )}
           </div>
@@ -291,19 +291,19 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Your Name (Private)</div>
-                  <input value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
+                  <input autoComplete="name" value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Email (Private)</div>
-                  <input type="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
+                  <input type="email" autoComplete="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Phone (Private)</div>
-                  <input value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
+                  <input type="tel" autoComplete="tel" value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Your Address (Private)</div>
-                  <input value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
+                  <input autoComplete="street-address" value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
                 </label>
               </div>
             )}
