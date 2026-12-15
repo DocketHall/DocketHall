@@ -30,6 +30,10 @@ if [ -r /etc/civicdesk/upgrade.env ]; then
   set +a
 fi
 STACK_NAME="${STACK_NAME:-civicdesk}"
+if ! [[ "$STACK_NAME" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
+  echo "ERROR: STACK_NAME must match ^[a-z0-9][a-z0-9-]{0,31}$" >&2
+  exit 1
+fi
 if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
   if [ "$STACK_NAME" = "civicdesk" ]; then
     CIVICDESK_SECRET_PREFIX=""
