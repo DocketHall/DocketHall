@@ -393,37 +393,39 @@ def o365_login_callback(
 
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
-        if not _is_o365_ready(cfg):
-            raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
+    if not _is_o365_ready(cfg):
+        raise HTTPException(status_code=400, detail="Microsoft 365 SSO is not enabled")
 
-        base = get_app_base_url(request, require_configured=True)
-        if not base:
-            raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured for Microsoft 365 SSO")
-        redirect_uri = f"{base}/api/auth/o365/callback"
-        try:
-            tok = _exchange_o365_code(
-                cfg["tenant_id"], cfg["client_id"], cfg["client_secret"], code, redirect_uri, entry["verifier"]
-            )
-            claims = _verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
-        except Exception as exc:
-            logger.warning("Microsoft 365 verification failed: %s", exc)
-            raise HTTPException(status_code=401, detail="Microsoft 365 verification failed")
+    base = get_app_base_url(request, require_configured=True)
+    if not base:
+        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured for Microsoft 365 SSO")
+    redirect_uri = f"{base}/api/auth/o365/callback"
+    try:
+        tok = _exchange_o365_code(
+            cfg["tenant_id"], cfg["client_id"], cfg["client_secret"], code, redirect_uri, entry["verifier"]
+        )
+        claims = _verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
+    except Exception as exc:
+        logger.warning("Microsoft 365 verification failed: %s", exc)
+        raise HTTPException(status_code=401, detail="Microsoft 365 verification failed")
 
-        verified_email_claim = str(claims.get("email") or "").strip().lower()
-        email = (verified_email_claim or str(claims.get("preferred_username") or "")).strip().lower()
-        oid = str(claims.get("oid") or claims.get("sub") or "").strip()
-        token_tid = str(claims.get("tid") or "").strip().lower()
-        if not email or "@" not in email or not oid or not token_tid:
-            raise HTTPException(status_code=401, detail="Microsoft 365 token missing email, subject, or tenant")
-        sso_key = _subject_key(token_tid, oid)
+    verified_email_claim = str(claims.get("email") or "").strip().lower()
+    email = (verified_email_claim or str(claims.get("preferred_username") or "")).strip().lower()
+    oid = str(claims.get("oid") or claims.get("sub") or "").strip()
+    token_tid = str(claims.get("tid") or "").strip().lower()
+    if not email or "@" not in email or not oid or not token_tid:
+        raise HTTPException(status_code=401, detail="Microsoft 365 token missing email, subject, or tenant")
+    sso_key = _subject_key(token_tid, oid)
 
-        allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
-        is_multi_tenant_cfg = cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers")
-        if is_multi_tenant_cfg and cfg["auto_provision"] and not allowed_raw:
-            raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
-        domain = email.split("@", 1)[1]
-        if allowed_raw and domain not in allowed_raw:
-            raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
+    allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
+    is_multi_tenant_cfg = cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers")
+    if is_multi_tenant_cfg and cfg["auto_provision"] and not allowed_raw:
+        raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
+    domain = email.split("@", 1)[1]
+    if allowed_raw and domain not in allowed_raw:
+        raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
+
+    with pool.connection() as conn:
 
         row = conn.execute(
             "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
