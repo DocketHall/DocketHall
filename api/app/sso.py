@@ -327,11 +327,6 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
     safe_next = _sanitize_next_url(next)
 
     with pool.connection() as conn:
-        conn.execute(
-            "CREATE TABLE IF NOT EXISTS oidc_states ("
-            "state TEXT PRIMARY KEY, nonce TEXT NOT NULL, verifier TEXT NOT NULL, "
-            "next_url TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
-        )
         conn.execute("DELETE FROM oidc_states WHERE created_at < now() - (%s || ' seconds')::interval", (str(_STATE_TTL_SEC),))
         conn.execute(
             "INSERT INTO oidc_states (state, nonce, verifier, next_url) VALUES (%s, %s, %s, %s)",
@@ -433,11 +428,12 @@ def o365_login_callback(
         ).fetchone()
         if not row and not is_multi_tenant_cfg:
             legacy = conn.execute(
-                "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
+                "SELECT id, username, is_active FROM users "
+                "WHERE sso_subject = %s AND sso_subject <> '' AND is_active = TRUE FOR UPDATE",
                 (oid,),
             ).fetchone()
             if legacy:
-                conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s", (sso_key, legacy[0]))
+                conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (sso_key, legacy[0]))
                 row = legacy
         claim_verified = (
             claims.get("xms_edov") in (True, 1, "1", "true", "True")
@@ -448,14 +444,15 @@ def o365_login_callback(
                 row = conn.execute(
                     "SELECT id, username, is_active FROM users "
                     "WHERE LOWER(email) = %s AND email_verified = TRUE "
+                    "AND is_active = TRUE "
                     "AND (sso_subject = '' OR sso_subject IS NULL) "
-                    "ORDER BY id ASC LIMIT 1",
+                    "ORDER BY id ASC LIMIT 1 FOR UPDATE",
                     (verified_email_claim,),
                 ).fetchone()
                 if row:
                     conn.execute(
                         "UPDATE users SET sso_subject = %s "
-                        "WHERE id = %s AND (sso_subject = '' OR sso_subject IS NULL)",
+                        "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
                         (sso_key, row[0]),
                     )
 

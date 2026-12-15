@@ -543,10 +543,14 @@ async def remediate_stored_pdf(
     require_not_demo_mode("Remediating stored PDFs")
     from .agendas.helpers import _require_agenda_not_finalized
 
-    with pool.connection() as conn:
-        target = _resolve_single_target(conn, body.source_type, body.source_id)
-        if target.get("agenda_id") is not None:
-            _require_agenda_not_finalized(conn, int(target["agenda_id"]))
+    def _resolve_initial() -> dict[str, Any]:
+        with pool.connection() as conn:
+            t = _resolve_single_target(conn, body.source_type, body.source_id)
+            if t.get("agenda_id") is not None:
+                _require_agenda_not_finalized(conn, int(t["agenda_id"]))
+            return t
+
+    target = await run_in_threadpool(_resolve_initial)
 
     if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
@@ -639,8 +643,11 @@ async def stored_pdf_accessible_html(
     _: dict = Depends(require_permission("settings.manage")),
 ):
     """Return an accessible semantic HTML companion view for a stored PDF."""
-    with pool.connection() as conn:
-        target = _resolve_single_target(conn, source_type, source_id)
+    def _resolve_target() -> dict[str, Any]:
+        with pool.connection() as conn:
+            return _resolve_single_target(conn, source_type, source_id)
+
+    target = await run_in_threadpool(_resolve_target)
     if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
     try:

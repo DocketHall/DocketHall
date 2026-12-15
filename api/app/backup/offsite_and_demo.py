@@ -23,7 +23,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
-from ..agendas import _bucket, _storage
+from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
 from ..db import pool
@@ -420,9 +420,23 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
         c_pruned = 0
         f_pruned = 0
         a_pruned = 0
+        keys_to_remove: list[str] = []
 
         c_yrs = int(cfg.get("retention_complaints_years") or 0)
         if c_yrs > 0 and _table_ok("complaints"):
+            if _table_ok("complaint_documents"):
+                keys_to_remove.extend(
+                    r[0]
+                    for r in conn.execute(
+                        "SELECT cd.object_key "
+                        "FROM complaint_documents cd "
+                        "JOIN complaints c ON c.id = cd.complaint_id "
+                        "WHERE c.status IN ('resolved', 'dismissed') "
+                        "AND c.updated_at < now() - make_interval(years => %s) "
+                        "AND cd.object_key <> ''",
+                        (c_yrs,),
+                    ).fetchall()
+                )
             res = conn.execute(
                 "DELETE FROM complaints "
                 "WHERE status IN ('resolved', 'dismissed') "
@@ -433,13 +447,15 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
 
         f_yrs = int(cfg.get("retention_foia_years") or 0)
         if f_yrs > 0 and _table_ok("public_records_requests"):
-            res = conn.execute(
+            rows = conn.execute(
                 "DELETE FROM public_records_requests "
                 "WHERE status IN ('fulfilled', 'closed', 'denied') "
-                "AND updated_at < now() - make_interval(years => %s)",
+                "AND updated_at < now() - make_interval(years => %s) "
+                "RETURNING fulfillment_object_key",
                 (f_yrs,),
-            )
-            f_pruned = res.rowcount or 0
+            ).fetchall()
+            f_pruned = len(rows)
+            keys_to_remove.extend(r[0] for r in rows if r[0])
 
         a_yrs = int(cfg.get("retention_audit_years") or 0)
         if a_yrs > 0 and _table_ok("core_audit_log"):
@@ -457,6 +473,8 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
             "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
             (bool(cfg.get("enabled")), secret, Jsonb(cfg), actor_username),
         )
+    if keys_to_remove:
+        _remove_storage_objects(keys_to_remove)
     return {
         "ran": True,
         "complaints_pruned": c_pruned,

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import logging
-import os
 import secrets
 
 from psycopg import sql
@@ -31,6 +30,49 @@ from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _extract_document_text, _read_storage_object_limited
 
 logger = logging.getLogger(__name__)
+
+
+def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key: str) -> tuple[dict, None]:
+    from ..agendas import _bucket
+    from ..storage import get_storage_client
+
+    bucket = _bucket()
+    try:
+        obj = get_storage_client().get_object(bucket, obj_key)
+        try:
+            data = _read_storage_object_limited(obj)
+        finally:
+            obj.close()
+            obj.release_conn()
+        text, truncated = _extract_document_text(fname_doc, ctype, data)
+    except ValueError as exc:
+        return ({"ok": False, "error": str(exc)}, None)
+    except Exception:
+        logger.warning("Unable to read repository file id=%s", fid, exc_info=True)
+        return ({"ok": False, "error": f"Unable to read file {fname_doc}"}, None)
+    return (
+        {"ok": True, "file_id": fid, "filename": fname_doc, "text": text, "truncated": truncated},
+        None,
+    )
+
+
+def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
+    from ..db import pool
+
+    fid = int(args.get("file_id"))
+    pub_only = not has_permission(user, "records.manage")
+    pub_vis_d = " AND d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < CURRENT_DATE::text)"
+    with pool.connection() as conn:
+        frow = conn.execute(
+            "SELECT f.filename, f.content_type, f.object_key "
+            "FROM repository_files f "
+            "JOIN repository_documents d ON d.id = f.document_id "
+            "WHERE f.id = %s" + (pub_vis_d if pub_only else ""),
+            (fid,),
+        ).fetchone()
+    if not frow:
+        return ({"ok": False, "error": f"File id {fid} not found"}, None)
+    return _read_record_file_from_storage(fid, frow[0], frow[1] or "", frow[2])
 
 
 def execute_search_records_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
@@ -99,26 +141,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         ).fetchone()
         if not frow:
             return ({"ok": False, "error": f"File id {fid} not found"}, None)
-        fname_doc, ctype, obj_key = frow[0], frow[1] or "", frow[2]
-        from ..storage import get_storage_client
-        bucket = (os.environ.get("S3_BUCKET") or "civicdesk-records").strip()
-        try:
-            obj = get_storage_client().get_object(bucket, obj_key)
-            try:
-                data = _read_storage_object_limited(obj)
-            finally:
-                obj.close()
-                obj.release_conn()
-            text, truncated = _extract_document_text(fname_doc, ctype, data)
-        except ValueError as exc:
-            return ({"ok": False, "error": str(exc)}, None)
-        except Exception:
-            logger.warning("Unable to read repository file id=%s", fid, exc_info=True)
-            return ({"ok": False, "error": f"Unable to read file {fname_doc}"}, None)
-        return (
-            {"ok": True, "file_id": fid, "filename": fname_doc, "text": text, "truncated": truncated},
-            None,
-        )
+        return _read_record_file_from_storage(fid, frow[0], frow[1] or "", frow[2])
 
     if name == "search_city_code":
         q = str(args.get("query") or "").strip()

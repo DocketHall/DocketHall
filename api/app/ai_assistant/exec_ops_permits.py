@@ -33,6 +33,71 @@ from .tool_helpers import _extract_document_text, _read_storage_object_limited
 logger = logging.getLogger(__name__)
 
 
+def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]) -> tuple[dict, None]:
+    from ..agendas import _bucket
+    from ..storage import get_storage_client
+
+    bucket = _bucket()
+    client = get_storage_client()
+    extracted: list[dict] = []
+    for did, fname_doc, dcat, ctype, obj_key, is_sup in doc_rows:
+        try:
+            obj = client.get_object(bucket, obj_key)
+            try:
+                data = _read_storage_object_limited(obj)
+            finally:
+                obj.close()
+                obj.release_conn()
+            text, truncated = _extract_document_text(fname_doc, ctype or "", data)
+        except ValueError as exc:
+            text, truncated = f"[Unable to read {fname_doc}: {exc}]", False
+        except Exception:
+            logger.warning("Unable to read permit document id=%s", did, exc_info=True)
+            text, truncated = f"[Unable to read {fname_doc}]", False
+        extracted.append({
+            "id": did,
+            "filename": fname_doc,
+            "doc_type": dcat,
+            "is_superseded": bool(is_sup),
+            "text": text,
+            "truncated": truncated,
+        })
+    return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)
+
+
+def read_permit_document_tool(args: dict, user: dict) -> tuple[dict, None]:
+    from ..db import pool
+
+    if not is_feature_enabled("ai_assistant", "permit_document_reading"):
+        return ({"ok": False, "error": "Permit attachment reading is disabled in Modules -> Ask City Hall (AI)."}, None)
+    pnum = str(args.get("permit_number") or "").strip()
+    doc_id = args.get("document_id")
+    with pool.connection() as conn:
+        prow = conn.execute(
+            "SELECT id, permit_number FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
+            (pnum,),
+        ).fetchone()
+        if not prow:
+            return ({"ok": False, "error": f"Permit '{pnum}' not found"}, None)
+        permit_id, canonical_pnum = prow[0], prow[1]
+        if doc_id is not None:
+            doc_rows = conn.execute(
+                "SELECT id, filename, doc_category, content_type, object_key, is_superseded "
+                "FROM permit_documents WHERE permit_id = %s AND id = %s",
+                (permit_id, int(doc_id)),
+            ).fetchall()
+        else:
+            doc_rows = conn.execute(
+                "SELECT id, filename, doc_category, content_type, object_key, is_superseded "
+                "FROM permit_documents WHERE permit_id = %s AND COALESCE(is_superseded, FALSE) = FALSE "
+                "ORDER BY id ASC LIMIT 8",
+                (permit_id,),
+            ).fetchall()
+    if not doc_rows:
+        return ({"ok": True, "permit_number": canonical_pnum, "documents": []}, None)
+    return _extract_permit_docs_from_storage(canonical_pnum, doc_rows)
+
+
 def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
     if name == "create_permit":
         req_type = str(args.get("permit_type_name") or "").strip()
@@ -219,34 +284,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             ).fetchall()
         if not doc_rows:
             return ({"ok": True, "permit_number": canonical_pnum, "documents": []}, None)
-        from ..agendas import _bucket
-        from ..storage import get_storage_client
-        bucket = _bucket()
-        client = get_storage_client()
-        extracted: list[dict] = []
-        for did, fname_doc, dcat, ctype, obj_key, is_sup in doc_rows:
-            try:
-                obj = client.get_object(bucket, obj_key)
-                try:
-                    data = _read_storage_object_limited(obj)
-                finally:
-                    obj.close()
-                    obj.release_conn()
-                text, truncated = _extract_document_text(fname_doc, ctype or "", data)
-            except ValueError as exc:
-                text, truncated = f"[Unable to read {fname_doc}: {exc}]", False
-            except Exception:
-                logger.warning("Unable to read permit document id=%s", did, exc_info=True)
-                text, truncated = f"[Unable to read {fname_doc}]", False
-            extracted.append({
-                "id": did,
-                "filename": fname_doc,
-                "doc_type": dcat,
-                "is_superseded": bool(is_sup),
-                "text": text,
-                "truncated": truncated,
-            })
-        return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)
+        return _extract_permit_docs_from_storage(canonical_pnum, doc_rows)
 
     if name == "list_complaints":
         q = str(args.get("query") or "").strip()
