@@ -650,7 +650,13 @@ def _row_to_contractor(r) -> dict:
     }
 
 
-def _check_contractor_compliance(conn, license_number: str = "", contractor_id: int | None = None) -> dict:
+def _check_contractor_compliance(
+    conn,
+    license_number: str = "",
+    contractor_id: int | None = None,
+    *,
+    include_private: bool = True,
+) -> dict:
     lic = (license_number or "").strip()
     if contractor_id is not None:
         row = conn.execute(
@@ -677,12 +683,26 @@ def _check_contractor_compliance(conn, license_number: str = "", contractor_id: 
             "contractor": None,
         }
     c = _row_to_contractor(row)
-    _attach_contractor_documents(conn, [c])
+    if include_private:
+        _attach_contractor_documents(conn, [c])
+        contractor_out = c
+    else:
+        contractor_out = {
+            "id": c["id"],
+            "license_number": c["license_number"],
+            "business_name": c["business_name"],
+            "license_type": c["license_type"],
+            "status": c["status"],
+            "coi_on_file": c["coi_on_file"],
+            "compliant": c["compliant"],
+            "expiring_soon": c["expiring_soon"],
+            "compliance_issues": c["compliance_issues"],
+        }
     return {
         "matched": True,
         "compliant": c["compliant"],
         "issues": c["compliance_issues"],
-        "contractor": c,
+        "contractor": contractor_out,
     }
 
 
