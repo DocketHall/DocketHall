@@ -190,23 +190,31 @@ class PhotoPatch(BaseModel):
     sort_order: int | None = None
 
 
-def _album_dict(conn, r, *, public_only: bool = False) -> dict:
+def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None = None, first_photo_id: int | None = None) -> dict:
     aid = r[0]
     cover_id = r[4]
-    if public_only:
-        count_row = conn.execute(
-            "SELECT COUNT(*), MIN(id) FROM photo_items "
-            "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
-            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
-            (aid,),
-        ).fetchone()
+    if len(r) >= 13:
+        resolved_count = int(r[11] or 0)
+        resolved_first = r[12]
+    elif photo_count is not None:
+        resolved_count = photo_count
+        resolved_first = first_photo_id
     else:
-        count_row = conn.execute(
-            "SELECT COUNT(*), MIN(id) FROM photo_items WHERE album_id = %s",
-            (aid,),
-        ).fetchone()
-    photo_count = int(count_row[0] or 0) if count_row else 0
-    effective_cover = cover_id or (count_row[1] if count_row else None)
+        if public_only:
+            count_row = conn.execute(
+                "SELECT COUNT(*), MIN(id) FROM photo_items "
+                "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
+                "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
+                (aid,),
+            ).fetchone()
+        else:
+            count_row = conn.execute(
+                "SELECT COUNT(*), MIN(id) FROM photo_items WHERE album_id = %s",
+                (aid,),
+            ).fetchone()
+        resolved_count = int(count_row[0] or 0) if count_row else 0
+        resolved_first = count_row[1] if count_row else None
+    effective_cover = cover_id or resolved_first
     return {
         "id": aid,
         "slug": r[1],
@@ -220,13 +228,17 @@ def _album_dict(conn, r, *, public_only: bool = False) -> dict:
         "created_by": r[8],
         "created_at": r[9].isoformat() if r[9] else None,
         "updated_at": r[10].isoformat() if r[10] else None,
-        "photo_count": photo_count,
+        "photo_count": resolved_count,
     }
 
 
 _ALBUM_COLS = (
     "id, slug, title, description, cover_photo_id, sort_order, "
     "is_public, allow_likes, created_by, created_at, updated_at"
+)
+_ALBUM_COLS_A = (
+    "a.id, a.slug, a.title, a.description, a.cover_photo_id, a.sort_order, "
+    "a.is_public, a.allow_likes, a.created_by, a.created_at, a.updated_at"
 )
 
 
@@ -235,9 +247,16 @@ _ALBUM_COLS = (
 def list_public_albums():
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM photo_albums WHERE is_public = TRUE ORDER BY sort_order ASC, id DESC").format(
-                sql.SQL(_ALBUM_COLS)
-            )
+            sql.SQL(
+                "SELECT {}, COUNT(p.id), MIN(p.id) "
+                "FROM photo_albums a "
+                "LEFT JOIN photo_items p ON p.album_id = a.id "
+                "AND p.is_published = TRUE AND p.publish_at <= now() "
+                "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                "WHERE a.is_public = TRUE "
+                "GROUP BY a.id "
+                "ORDER BY a.sort_order ASC, a.id DESC"
+            ).format(sql.SQL(_ALBUM_COLS_A))
         ).fetchall()
         return [_album_dict(conn, r, public_only=True) for r in rows]
 
@@ -248,12 +267,26 @@ def get_public_album(album_ref: str):
     with pool.connection() as conn:
         if ref.isdigit():
             row = conn.execute(
-                sql.SQL("SELECT {} FROM photo_albums WHERE id = %s AND is_public = TRUE").format(sql.SQL(_ALBUM_COLS)),
+                sql.SQL(
+                    "SELECT {}, COUNT(p.id), MIN(p.id) "
+                    "FROM photo_albums a "
+                    "LEFT JOIN photo_items p ON p.album_id = a.id "
+                    "AND p.is_published = TRUE AND p.publish_at <= now() "
+                    "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                    "WHERE a.id = %s AND a.is_public = TRUE GROUP BY a.id"
+                ).format(sql.SQL(_ALBUM_COLS_A)),
                 (int(ref),),
             ).fetchone()
         else:
             row = conn.execute(
-                sql.SQL("SELECT {} FROM photo_albums WHERE slug = %s AND is_public = TRUE").format(sql.SQL(_ALBUM_COLS)),
+                sql.SQL(
+                    "SELECT {}, COUNT(p.id), MIN(p.id) "
+                    "FROM photo_albums a "
+                    "LEFT JOIN photo_items p ON p.album_id = a.id "
+                    "AND p.is_published = TRUE AND p.publish_at <= now() "
+                    "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                    "WHERE a.slug = %s AND a.is_public = TRUE GROUP BY a.id"
+                ).format(sql.SQL(_ALBUM_COLS_A)),
                 (ref,),
             ).fetchone()
         if not row:
@@ -264,7 +297,7 @@ def get_public_album(album_ref: str):
                 "SELECT {} FROM photo_items "
                 "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
                 "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
-                "ORDER BY sort_order ASC, id ASC"
+                "ORDER BY sort_order ASC, id ASC LIMIT 500"
             ).format(sql.SQL(_PHOTO_COLS)),
             (row[0],),
         ).fetchall()
@@ -320,6 +353,7 @@ def get_photo_image(photo_id: int, request: Request):
             "Content-Disposition": f'inline; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": cache_hdr,
+            "Vary": "Host, Cookie",
         },
     )
 
@@ -346,7 +380,13 @@ def like_public_photo(photo_id: int):
 def list_albums(_: dict = Depends(require_permission("gallery.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM photo_albums ORDER BY sort_order ASC, id DESC").format(sql.SQL(_ALBUM_COLS))
+            sql.SQL(
+                "SELECT {}, COUNT(p.id), MIN(p.id) "
+                "FROM photo_albums a "
+                "LEFT JOIN photo_items p ON p.album_id = a.id "
+                "GROUP BY a.id "
+                "ORDER BY a.sort_order ASC, a.id DESC"
+            ).format(sql.SQL(_ALBUM_COLS_A))
         ).fetchall()
         return [_album_dict(conn, r) for r in rows]
 
@@ -375,7 +415,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
                 continue
         if row is None:
             raise HTTPException(status_code=409, detail="Album slug already exists")
-        album = _album_dict(conn, row)
+        album = _album_dict(conn, row, photo_count=0, first_photo_id=None)
     record_audit(user["username"], "gallery.album_created", "photo_albums", row[0], f"Created album '{title}'")
     return album
 

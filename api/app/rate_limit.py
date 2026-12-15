@@ -103,6 +103,8 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/public/performance.csv", 30, 60),
     ("GET", "/api/calendar/public/ics", 30, 60),
     ("GET", "/api/blog/rss.xml", 30, 60),
+    ("GET", "/api/gallery/public/albums", 60, 60),
+    ("GET", "/api/pages/public", 60, 60),
     ("GET", "/api/directory/public", 60, 60),
     ("GET", "/api/directory/locations/public", 60, 60),
     ("GET", "/api/docs/public", 60, 60),
@@ -177,6 +179,8 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
         if m == rule_m and (path == prefix or path.startswith(prefix + "/")):
             return prefix, limit, window
     if m == "GET":
+        if path.startswith("/api/gallery/public/photos/") and path.endswith("/image"):
+            return "/api/gallery/public/photos/image", 60, 60
         if path.startswith("/api/payments/public/bills/") and path.endswith("/receipt.pdf"):
             return "/api/payments/public/bills/receipt.pdf", 30, 60
         if path.startswith("/api/complaints/documents/") and path.endswith("/download"):
