@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 import logging
 import os
 import shutil
+import tempfile
 from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
@@ -147,9 +148,29 @@ class LocalStorageClient:
 
     def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):
         path = self._resolve(bucket_name, object_name)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "wb") as out:
-            shutil.copyfileobj(data, out)
+        parent_dir = os.path.dirname(path)
+        os.makedirs(parent_dir, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(prefix=".tmp-", dir=parent_dir)
+        try:
+            with os.fdopen(fd, "wb") as out:
+                if length is not None and length >= 0:
+                    remaining = int(length)
+                    while remaining > 0:
+                        chunk = data.read(min(65536, remaining))
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        remaining -= len(chunk)
+                else:
+                    shutil.copyfileobj(data, out)
+                out.flush()
+            os.replace(tmp_path, path)
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
 
     def get_object(self, bucket_name: str, object_name: str) -> LocalObjectResponse:
         path = self._resolve(bucket_name, object_name)
@@ -223,19 +244,25 @@ class BotoS3StorageClient:
         ep = endpoint.strip()
         if not ep.startswith(("http://", "https://")):
             ep = f"{'https' if secure else 'http'}://{ep}"
-        self._client = boto3.client(
-            "s3",
-            endpoint_url=ep,
-            aws_access_key_id=access_key or "dockethall",
-            aws_secret_access_key=secret_key or "dockethall",
-            region_name=os.environ.get("S3_REGION", "us-east-1"),
-            config=Config(
+        use_iam_role = os.environ.get("S3_USE_IAM_ROLE", "").strip().lower() in ("1", "true", "yes")
+        client_kwargs = {
+            "endpoint_url": ep,
+            "region_name": os.environ.get("S3_REGION", "us-east-1"),
+            "config": Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
                 request_checksum_calculation="when_required",
                 response_checksum_validation="when_required",
             ),
-        )
+        }
+        if not use_iam_role:
+            if not access_key or not secret_key:
+                raise RuntimeError(
+                    "S3_ACCESS_KEY and S3_SECRET_KEY must be configured when S3_USE_IAM_ROLE is not enabled"
+                )
+            client_kwargs["aws_access_key_id"] = access_key
+            client_kwargs["aws_secret_access_key"] = secret_key
+        self._client = boto3.client("s3", **client_kwargs)
         if pinned_ip:
             _pin_botocore_client_to_ip(self._client, pinned_ip)
         self._ensured_buckets: set[str] = set()
