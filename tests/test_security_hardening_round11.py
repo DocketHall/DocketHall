@@ -57,7 +57,7 @@ class SecurityAuditRound11StaticGuards(unittest.TestCase):
         )
 
     def test_offsite_s3_client_revalidates_endpoint_at_connect_time(self):
-        """_get_offsite_s3_client must call _validate_s3_endpoint before instantiating the client."""
+        """_get_offsite_s3_client must call _resolve_s3_endpoint_target before instantiating the client."""
         src = self._read("api/app/backup/offsite_and_demo.py")
         tree = ast.parse(src)
         fn = next(
@@ -65,7 +65,7 @@ class SecurityAuditRound11StaticGuards(unittest.TestCase):
             if isinstance(n, ast.FunctionDef) and n.name == "_get_offsite_s3_client"
         )
         fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn("_validate_s3_endpoint(", fn_src)
+        self.assertIn("_resolve_s3_endpoint_target(", fn_src)
 
     def test_smtp_uses_pinned_ip_clients(self):
         """_send_smtp_mail must connect via _PinnedSMTP/_PinnedSMTP_SSL to prevent DNS rebinding."""

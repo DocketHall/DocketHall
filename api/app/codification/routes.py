@@ -37,6 +37,7 @@ from reportlab.platypus import Image as RLImage, PageBreak, Paragraph, SimpleDoc
 
 from ..agenda_pdf import apply_pdf_accessibility_metadata
 from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import detect_safe_image_type, strip_image_metadata
 from ..db import pool
@@ -566,7 +567,7 @@ def get_admin_code(q: str = "", _: dict = Depends(require_permission("codificati
 
 
 @router.post("/chapters", status_code=201)
-def create_chapter(body: ChapterIn, _: dict = Depends(require_permission("codification.manage"))):
+def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("codification.manage"))):
     prefix = body.code_prefix.strip()
     title = body.title.strip()
     if not prefix or not title:
@@ -582,31 +583,37 @@ def create_chapter(body: ChapterIn, _: dict = Depends(require_permission("codifi
             ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists")
+    record_audit(user["username"], "codification.chapter_created", "code_chapters", row[0], f"Created chapter {row[1]}: {row[2]}")
     return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
 
 
 @router.patch("/chapters/{chapter_id}")
-def update_chapter(chapter_id: int, body: ChapterPatch, _: dict = Depends(require_permission("codification.manage"))):
+def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(require_permission("codification.manage"))):
+    from psycopg.errors import UniqueViolation
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE code_chapters SET "
-            "code_prefix = COALESCE(%s, code_prefix), "
-            "title = COALESCE(%s, title), "
-            "description = COALESCE(%s, description), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "is_published = COALESCE(%s, is_published) "
-            "WHERE id = %s RETURNING id, code_prefix, title, description, sort_order, is_published",
-            (
-                body.code_prefix.strip() if body.code_prefix is not None else None,
-                body.title.strip() if body.title is not None else None,
-                body.description.strip() if body.description is not None else None,
-                body.sort_order,
-                body.is_published,
-                chapter_id,
-            ),
-        ).fetchone()
+        try:
+            row = conn.execute(
+                "UPDATE code_chapters SET "
+                "code_prefix = COALESCE(%s, code_prefix), "
+                "title = COALESCE(%s, title), "
+                "description = COALESCE(%s, description), "
+                "sort_order = COALESCE(%s, sort_order), "
+                "is_published = COALESCE(%s, is_published) "
+                "WHERE id = %s RETURNING id, code_prefix, title, description, sort_order, is_published",
+                (
+                    body.code_prefix.strip() if body.code_prefix is not None else None,
+                    body.title.strip() if body.title is not None else None,
+                    body.description.strip() if body.description is not None else None,
+                    body.sort_order,
+                    body.is_published,
+                    chapter_id,
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail="Chapter prefix already exists")
         if not row:
             raise HTTPException(status_code=404, detail="Chapter not found")
+    record_audit(user["username"], "codification.chapter_updated", "code_chapters", row[0], f"Updated chapter {row[1]}: {row[2]}")
     return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
 
 
@@ -629,7 +636,7 @@ def _collect_section_image_keys(section_ids: list[int]) -> list[str]:
 
 
 @router.delete("/chapters/{chapter_id}")
-def delete_chapter(chapter_id: int, _: dict = Depends(require_permission("codification.manage"))):
+def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code chapters")
     with pool.connection() as conn:
         sec_rows = conn.execute(
@@ -637,12 +644,13 @@ def delete_chapter(chapter_id: int, _: dict = Depends(require_permission("codifi
         ).fetchall()
         section_ids = [r[0] for r in sec_rows]
         keys = [r[1] for r in sec_rows if r[1]]
-        row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id", (chapter_id,)).fetchone()
+        row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id, code_prefix, title", (chapter_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Chapter not found")
     keys.extend(_collect_section_image_keys(section_ids))
     if keys:
         _remove_storage_objects(keys)
+    record_audit(user["username"], "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {row[1]}: {row[2]}")
     return {"deleted": True, "id": chapter_id}
 
 
@@ -696,6 +704,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             "VALUES (%s, %s, %s, 'Section created', %s, %s)",
             (row[0], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
         )
+    record_audit(user["username"], "codification.section_created", "code_sections", row[0], f"Created section {sec_num}: {title}")
     if body.is_published:
         notify_topic_subscribers(
             "codification",
@@ -709,6 +718,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
 
 @router.patch("/sections/{section_id}")
 def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    from psycopg.errors import UniqueViolation
     clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url) if body.source_pdf_url is not None else None
     with pool.connection() as conn:
         cur = conn.execute(
@@ -722,39 +732,42 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
             _validate_parent_ref(conn, cur[0], section_id, next_parent_id)
         next_ntype = _norm_node_type(body.node_type) if body.node_type is not None else None
 
-        row = conn.execute(
-            "UPDATE code_sections SET "
-            "parent_id = %s, "
-            "node_type = COALESCE(%s, node_type), "
-            "section_number = COALESCE(%s, section_number), "
-            "article = COALESCE(%s, article), "
-            "title = COALESCE(%s, title), "
-            "summary = COALESCE(%s, summary), "
-            "body = COALESCE(%s, body), "
-            "ordinance_ref = COALESCE(%s, ordinance_ref), "
-            "effective_date = COALESCE(%s, effective_date), "
-            "source_pdf_url = COALESCE(%s, source_pdf_url), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "is_published = COALESCE(%s, is_published), "
-            "updated_at = now() "
-            "WHERE id = %s "
-            "RETURNING id, chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, object_key, sort_order, is_published, updated_at",
-            (
-                next_parent_id,
-                next_ntype,
-                body.section_number.strip() if body.section_number is not None else None,
-                body.article.strip() if body.article is not None else None,
-                body.title.strip() if body.title is not None else None,
-                body.summary.strip() if body.summary is not None else None,
-                body.body.strip() if body.body is not None else None,
-                body.ordinance_ref.strip() if body.ordinance_ref is not None else None,
-                body.effective_date.strip() if body.effective_date is not None else None,
-                clean_pdf_url,
-                body.sort_order,
-                body.is_published,
-                section_id,
-            ),
-        ).fetchone()
+        try:
+            row = conn.execute(
+                "UPDATE code_sections SET "
+                "parent_id = %s, "
+                "node_type = COALESCE(%s, node_type), "
+                "section_number = COALESCE(%s, section_number), "
+                "article = COALESCE(%s, article), "
+                "title = COALESCE(%s, title), "
+                "summary = COALESCE(%s, summary), "
+                "body = COALESCE(%s, body), "
+                "ordinance_ref = COALESCE(%s, ordinance_ref), "
+                "effective_date = COALESCE(%s, effective_date), "
+                "source_pdf_url = COALESCE(%s, source_pdf_url), "
+                "sort_order = COALESCE(%s, sort_order), "
+                "is_published = COALESCE(%s, is_published), "
+                "updated_at = now() "
+                "WHERE id = %s "
+                "RETURNING id, chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, object_key, sort_order, is_published, updated_at",
+                (
+                    next_parent_id,
+                    next_ntype,
+                    body.section_number.strip() if body.section_number is not None else None,
+                    body.article.strip() if body.article is not None else None,
+                    body.title.strip() if body.title is not None else None,
+                    body.summary.strip() if body.summary is not None else None,
+                    body.body.strip() if body.body is not None else None,
+                    body.ordinance_ref.strip() if body.ordinance_ref is not None else None,
+                    body.effective_date.strip() if body.effective_date is not None else None,
+                    clean_pdf_url,
+                    body.sort_order,
+                    body.is_published,
+                    section_id,
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail="Section number already exists in this chapter")
         if body.body is not None or body.title is not None or body.ordinance_ref is not None or body.change_summary.strip():
             conn.execute(
                 "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
@@ -769,6 +782,7 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
                     user["username"],
                 ),
             )
+    record_audit(user["username"], "codification.section_updated", "code_sections", row[0], f"Updated section {row[4]}: {row[6]}")
     if row[14] and (body.body is not None or body.title is not None or body.ordinance_ref is not None or body.change_summary.strip()):
         notify_topic_subscribers(
             "codification",
@@ -787,7 +801,7 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
 
 
 @router.delete("/sections/{section_id}")
-def delete_section(section_id: int, _: dict = Depends(require_permission("codification.manage"))):
+def delete_section(section_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code sections")
     with pool.connection() as conn:
         sec_rows = conn.execute(
@@ -800,12 +814,13 @@ def delete_section(section_id: int, _: dict = Depends(require_permission("codifi
         ).fetchall()
         section_ids = [r[0] for r in sec_rows]
         keys = [r[1] for r in sec_rows if r[1]]
-        row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id", (section_id,)).fetchone()
+        row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id, section_number, title", (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
     keys.extend(_collect_section_image_keys(section_ids))
     if keys:
         _remove_storage_objects(keys)
+    record_audit(user["username"], "codification.section_deleted", "code_sections", section_id, f"Deleted section {row[1]}: {row[2]}")
     return {"deleted": True, "id": section_id}
 
 
@@ -813,7 +828,7 @@ def delete_section(section_id: int, _: dict = Depends(require_permission("codifi
 async def upload_section_image(
     section_id: int,
     file: UploadFile = File(...),
-    _: dict = Depends(require_permission("codification.manage")),
+    user: dict = Depends(require_permission("codification.manage")),
 ):
     """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
     require_not_demo_mode("Uploading code section images")
@@ -832,6 +847,7 @@ async def upload_section_image(
     fname = f"{uuid.uuid4().hex[:12]}.{ext}"
     key = tenant_object_key(f"codification/images/{section_id}/{fname}")
     _storage().put_object(_bucket(), key, io.BytesIO(data), length=len(data), content_type=mime)
+    record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {fname} for section #{section_id}")
     return {
         "url": f"/api/codification/images/{section_id}/{fname}",
         "filename": fname,

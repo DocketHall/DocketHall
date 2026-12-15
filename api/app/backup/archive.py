@@ -664,8 +664,13 @@ async def import_archive(
                 raise HTTPException(status_code=400, detail="Unsupported backup archive format")
 
             # Verify binary checksums before modifying state (streaming to avoid memory spikes)
+            raw_file_checksums = manifest.get("file_checksums")
+            if raw_file_checksums is None:
+                raw_file_checksums = {}
+            if not isinstance(raw_file_checksums, dict):
+                raise HTTPException(status_code=400, detail="Archive manifest file_checksums must be an object")
             file_keys_to_restore: list[tuple[str, str]] = []
-            for arc_path, expected_sha in (manifest.get("file_checksums") or {}).items():
+            for arc_path, expected_sha in raw_file_checksums.items():
                 if arc_path not in names:
                     raise HTTPException(status_code=400, detail=f"Archive missing file: {arc_path}")
                 remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
@@ -750,7 +755,11 @@ async def import_archive(
                         "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key",
                     }
                     for row in rows:
-                        if not has_users and tname == "permit_watchers" and row.get("user_id") not in existing_user_ids:
+                        if (
+                            not has_users
+                            and tname in ("permit_watchers", "user_notification_resolutions")
+                            and row.get("user_id") not in existing_user_ids
+                        ):
                             continue
                         vals = []
                         for c in cols:
@@ -758,7 +767,10 @@ async def import_archive(
                             if not has_users and c in user_id_fk_cols and isinstance(v, int) and v not in existing_user_ids:
                                 v = None
                             if c in object_key_cols and isinstance(v, str) and v:
-                                v = tenant_object_key(strip_tenant_prefix(v))
+                                try:
+                                    v = tenant_object_key(strip_tenant_prefix(v))
+                                except ValueError as exc:
+                                    raise HTTPException(status_code=400, detail=str(exc)) from exc
                             if c == "email" and v is None:
                                 v = ""
                             if tname == "public_subscriptions" and c == "token" and not v:
