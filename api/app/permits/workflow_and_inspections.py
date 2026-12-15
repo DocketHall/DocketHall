@@ -755,6 +755,11 @@ def post_permit_message(
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
+        if not is_mgr and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot post messages on a {permit['status']} permit",
+            )
         if not is_mgr:
             msg_row = conn.execute(
                 "SELECT COUNT(*) FROM permit_messages WHERE permit_id = %s",

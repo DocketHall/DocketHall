@@ -183,7 +183,11 @@ def download_parcel_import_template(_: dict = Depends(require_permission("permit
     return Response(
         content=sample,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="parcels_import_template.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="parcels_import_template.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -242,7 +246,11 @@ def download_contractor_import_template(_: dict = Depends(require_permission("pe
     return Response(
         content=sample,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="contractors_import_template.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="contractors_import_template.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -336,7 +344,11 @@ def download_permit_import_template(_: dict = Depends(require_permission("permit
     return Response(
         content=sample,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="permits_import_template.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="permits_import_template.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -1196,7 +1208,7 @@ def delete_contractor_coi(
             )
         conn.execute(
             "UPDATE contractor_documents SET is_superseded = TRUE "
-            "WHERE contractor_id = %s AND doc_category = 'COI' AND is_superseded = FALSE",
+            "WHERE contractor_id = %s AND doc_category IN ('COI', 'Certificate of Insurance') AND is_superseded = FALSE",
             (contractor_id,),
         )
         row = conn.execute(

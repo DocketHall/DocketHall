@@ -902,7 +902,8 @@ def check_record_file_compliance(
     file_id: int,
     _: dict = Depends(require_permission("records.view", "records.manage")),
 ):
-    from .pdf_check import _PDF_CHECK_SEMAPHORE
+    from .pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
+    from .tenancy import get_current_tenant_slug
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -911,18 +912,24 @@ def check_record_file_compliance(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-    if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-        raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
-        obj = get_object_or_404(_bucket(), row[2], detail="File not found")
+        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
-            data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
+            obj = get_object_or_404(_bucket(), row[2], detail="File not found")
+            try:
+                data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
+            finally:
+                obj.close()
+                obj.release_conn()
+            return check_pdf_compliance(data, row[0] or f"file_{file_id}.pdf")
         finally:
-            obj.close()
-            obj.release_conn()
-        return check_pdf_compliance(data, row[0] or f"file_{file_id}.pdf")
+            _PDF_CHECK_SEMAPHORE.release()
     finally:
-        _PDF_CHECK_SEMAPHORE.release()
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
 
 
 @router.delete("/{doc_id}/files/{file_id}")
