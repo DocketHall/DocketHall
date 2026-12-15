@@ -9,7 +9,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [x] **Add DB pool checkout & statement timeouts** in [`api/app/db.py`](file:///Users/hankinsr/civic/civicdesk/api/app/db.py): configure `timeout=10.0` on `ConnectionPool` and set a Postgres `statement_timeout` (e.g., `options="-c statement_timeout=30000"`).
 
 ## B. Distributed Rate Limiting & Account Lockout
-- [ ] **Keep Nginx `limit_req` at the edge** as the first line of defense for coarse flood protection.
+- [x] **Keep Nginx `limit_req` at the edge** as the first line of defense for coarse flood protection.
 - [ ] **Back `LoginAttemptTracker` and `SlidingWindowLimiter` with shared state** in [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) (Redis or a Postgres `UNLOGGED TABLE`) when running `replicas > 1` so lockouts and rate limits survive restarts and apply cluster-wide.
 
 ## C. Transactional Object-Storage Cleanup
@@ -26,7 +26,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [ ] **Require recent re-authentication** (e.g., password confirmation within the last 10 minutes) for destructive infrastructure actions (`POST /api/backup/import`, `POST /api/system/upgrade`, and `/api/platform/tenants`).
 
 ## F. Nginx & API Routing Parity
-- [ ] **Deduplicate Nginx rate-limit blocks** by extracting shared `limit_req` `location` blocks from [`web/nginx.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.conf) and [`web/nginx.demo.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.demo.conf) into a shared `nginx_rate_limits.conf` included by both.
+- [x] **Deduplicate Nginx rate-limit blocks** by extracting shared `limit_req` `location` blocks from [`web/nginx.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.conf) and [`web/nginx.demo.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.demo.conf) into a shared `nginx_rate_limits.conf` included by both.
 - [ ] **Add a route-parity unit test** in `tests/` that inspects FastAPI `app.routes` for all unauthenticated/public mutating endpoints and asserts each path pattern is covered in both [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) and the shared Nginx rate-limit config.
 
 ---
