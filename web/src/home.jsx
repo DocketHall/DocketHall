@@ -647,15 +647,6 @@ function PublicHomePage() {
                 <div
                   key={t.id}
                   className="card service-tile"
-                  onClick={() => selectTab(t.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      selectTab(t.id);
-                    }
-                  }}
                   style={{
                     cursor: 'pointer',
                     display: 'flex',
@@ -668,13 +659,22 @@ function PublicHomePage() {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.45rem' }}>
                       <ServiceIcon id={t.id} size={20} badge />
-                      <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t.label}</h2>
+                      <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+                        <button
+                          type="button"
+                          className="link-btn stretched-card-trigger"
+                          onClick={() => selectTab(t.id)}
+                          style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
+                        >
+                          {t.label}
+                        </button>
+                      </h2>
                     </div>
                     <p className="muted" style={{ margin: 0, fontSize: '.92rem', lineHeight: 1.45 }}>
                       {t.description}
                     </p>
                   </div>
-                  <div style={{ fontSize: '.9rem', fontWeight: 600, color: 'var(--cd-primary)' }}>
+                  <div style={{ fontSize: '.9rem', fontWeight: 600, color: 'var(--cd-primary)' }} aria-hidden="true">
                     {t.actionLabel}
                   </div>
                 </div>
@@ -686,6 +686,7 @@ function PublicHomePage() {
                 <button
                   type="button"
                   className="btn sm"
+                  aria-expanded={showAllServices}
                   onClick={() => {
                     const next = !showAllServices;
                     setShowAllServices(next);
@@ -731,6 +732,13 @@ function PublicHomePage() {
                 {t('← All Public Services')}
               </a>
             </div>
+            {(() => {
+              const activeTabMeta = visibleTabs.find((vt) => vt.id === activeTab);
+              const headingText = activeTabMeta?.label || (activeTab === 'transparency' ? 'Performance Dashboard' : activeTab === 'assistant' ? 'Ask City Hall' : '');
+              return headingText ? (
+                <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{headingText}</h1>
+              ) : null;
+            })()}
             {activeTab === 'agendas' && (
               <AgendasPublicTab
                 me={me}
