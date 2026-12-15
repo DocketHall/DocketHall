@@ -10,7 +10,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 
 ## B. Distributed Rate Limiting & Account Lockout
 - [x] **Keep Nginx `limit_req` at the edge** as the first line of defense for coarse flood protection.
-- [ ] **Back `LoginAttemptTracker` and `SlidingWindowLimiter` with shared state** in [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) (Redis or a Postgres `UNLOGGED TABLE`) when running `replicas > 1` so lockouts and rate limits survive restarts and apply cluster-wide.
+- [x] **Back `LoginAttemptTracker` and `SlidingWindowLimiter` with shared state** in [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) (Redis or a Postgres `UNLOGGED TABLE`) when running `replicas > 1` so lockouts and rate limits survive restarts and apply cluster-wide.
 
 ## C. Transactional Object-Storage Cleanup
 - [x] **Add a shared post-commit cleanup helper** (e.g., `StorageCleanupBag` / `post_commit_delete` in `api/app/storage.py`) that wraps `with pool.connection() as conn:` so S3/MinIO deletions only execute after the DB transaction commits.
@@ -45,5 +45,5 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [x] Require recent re-authentication on destructive admin/infra endpoints.
 
 ### Longer-Term
-- [ ] Back [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) limiters and login lockout tracking with Redis or Postgres `UNLOGGED TABLE` for multi-replica deployments.
+- [x] Back [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) limiters and login lockout tracking with Redis or Postgres `UNLOGGED TABLE` for multi-replica deployments.
 - [ ] Implement optional TOTP 2FA for `admin` and `infra_admin` accounts.

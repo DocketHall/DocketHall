@@ -137,6 +137,7 @@ async def lifespan(app: FastAPI):
     _warn_plaintext_managed_secrets()
     open_pool()
     tenancy.bootstrap()
+    rate_limit.ensure_shared_schema()
     tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
     for slug, schema in tenants:
         _bootstrap_tenant_schema(slug, schema)
