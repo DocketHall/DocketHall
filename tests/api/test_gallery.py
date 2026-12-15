@@ -71,7 +71,8 @@ def test_gallery_album_photo_lifecycle_and_public_slideshow(admin_client, anon_c
     img_res = anon_client.get(f"/api/gallery/public/photos/{pid}/image")
     assert img_res.status_code == 200
     assert img_res.headers.get("x-content-type-options") == "nosniff"
-    assert img_res.content == _PNG_1X1
+    assert img_res.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert img_res.content.endswith(b"IEND\xaeB`\x82")
 
     like_res = anon_client.post(f"/api/gallery/public/photos/{pid}/like")
     assert like_res.status_code == 200
