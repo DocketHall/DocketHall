@@ -671,15 +671,19 @@ def _collect_section_image_keys(section_ids: list[int]) -> list[str]:
 @router.delete("/chapters/{chapter_id}")
 def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code chapters")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        chap = conn.execute(
+            "SELECT id FROM code_chapters WHERE id = %s FOR UPDATE",
+            (chapter_id,),
+        ).fetchone()
+        if not chap:
+            raise HTTPException(status_code=404, detail="Chapter not found")
         sec_rows = conn.execute(
-            "SELECT id, object_key FROM code_sections WHERE chapter_id = %s", (chapter_id,)
+            "SELECT id, object_key FROM code_sections WHERE chapter_id = %s FOR UPDATE", (chapter_id,)
         ).fetchall()
         section_ids = [r[0] for r in sec_rows]
         keys = [r[1] for r in sec_rows if r[1]]
         row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id, code_prefix, title", (chapter_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Chapter not found")
     keys.extend(_collect_section_image_keys(section_ids))
     if keys:
         _remove_storage_objects(keys)
@@ -841,7 +845,14 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
 @router.delete("/sections/{section_id}")
 def delete_section(section_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code sections")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        target = conn.execute(
+            "SELECT chapter_id FROM code_sections WHERE id = %s FOR UPDATE",
+            (section_id,),
+        ).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="Section not found")
+        conn.execute("SELECT id FROM code_chapters WHERE id = %s FOR UPDATE", (target[0],))
         sec_rows = conn.execute(
             "WITH RECURSIVE sub AS ("
             "  SELECT id, object_key FROM code_sections WHERE id = %s "
@@ -853,8 +864,6 @@ def delete_section(section_id: int, user: dict = Depends(require_permission("cod
         section_ids = [r[0] for r in sec_rows]
         keys = [r[1] for r in sec_rows if r[1]]
         row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id, section_number, title", (section_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Section not found")
     keys.extend(_collect_section_image_keys(section_ids))
     if keys:
         _remove_storage_objects(keys)
@@ -887,7 +896,10 @@ async def upload_section_image(
         fname = f"{uuid.uuid4().hex[:12]}.{ext}"
         key = tenant_object_key(f"codification/images/{section_id}/{fname}")
         with staged_object(_storage(), _bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):
-            record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {fname} for section #{section_id}")
+            with pool.connection() as conn, conn.transaction():
+                if not conn.execute("SELECT 1 FROM code_sections WHERE id = %s FOR SHARE", (section_id,)).fetchone():
+                    raise HTTPException(status_code=404, detail="Section not found")
+                record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {fname} for section #{section_id}", conn=conn)
         return {
             "url": f"/api/codification/images/{section_id}/{fname}",
             "filename": fname,

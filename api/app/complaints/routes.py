@@ -18,6 +18,7 @@ data protection (MN Stat. 13.44), public complaint log book, investigation repor
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import io
+import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -27,6 +28,8 @@ from psycopg import sql
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
+
+logger = logging.getLogger(__name__)
 
 
 from .schema import *
@@ -86,6 +89,14 @@ def update_complaint(
             sets.append(sql.SQL("citation_issued_at = COALESCE(citation_issued_at, now())"))
 
     if body.citation_amount is not None and body.citation_amount.strip():
+        raw_cit = body.citation_amount.strip().lstrip("$").replace(",", "")
+        try:
+            import math
+            cit_val = float(raw_cit)
+            if not math.isfinite(cit_val) or cit_val < 0 or cit_val > 1_000_000.0:
+                raise ValueError("out of range")
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid citation_amount: must be a non-negative number")
         sets.append(sql.SQL("citation_issued_at = COALESCE(citation_issued_at, now())"))
 
     if body.hearing_requested:
@@ -106,18 +117,19 @@ def update_complaint(
                 raise HTTPException(status_code=404, detail="Complaint not found")
             if body.citation_amount is not None and body.citation_amount.strip():
                 try:
-                    from ..payments import upsert_citation_bill
-                    upsert_citation_bill(
-                        conn,
-                        complaint_number=row[1],
-                        property_address=row[11] or "",
-                        ordinance_section=row[13] or "",
-                        amount_due=body.citation_amount.strip(),
-                        due_date=row[25] or "",
-                        actor_username=user["username"],
-                    )
+                    with conn.transaction():
+                        from ..payments import upsert_citation_bill
+                        upsert_citation_bill(
+                            conn,
+                            complaint_number=row[1],
+                            property_address=row[11] or "",
+                            ordinance_section=row[13] or "",
+                            amount_due=body.citation_amount.strip(),
+                            due_date=row[25] or "",
+                            actor_username=user["username"],
+                        )
                 except Exception:
-                    pass
+                    logger.warning("Failed to upsert citation bill for complaint #%s", complaint_id, exc_info=True)
             note_parts = []
             if body.status is not None:
                 note_parts.append(f"Status set to {body.status}")
