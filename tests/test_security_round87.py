@@ -17,7 +17,7 @@ class SecurityRound87Tests(unittest.TestCase):
     def test_confirm_ai_actions_enforces_reauth_on_pydantic_models(self):
         from app.ai_assistant.routes import AiConfirmIn, AiPendingActionIn, confirm_ai_actions
 
-        body = AiConfirmIn(pending_actions=[AiPendingActionIn(tool="update_user_role", args={})])
+        body = AiConfirmIn(pending_actions=[AiPendingActionIn(tool="update_user_role", args={}, confirm_token="tok")])
         with (
             patch("app.ai_assistant.routes._require_ai_module_enabled"),
             patch("app.ai_assistant.routes.require_recent_reauth", side_effect=HTTPException(status_code=403, detail="reauth")) as mock_reauth,
@@ -47,5 +47,6 @@ class SecurityRound87Tests(unittest.TestCase):
         self.assertIn('store_g_key = new_g_key or (g_key if g_src == "integrations" else "")', routes_src)
         self.assertIn('store_m_key = new_m_key or (m_key if m_src == "integrations" else "")', routes_src)
         self.assertIn('is_infra = user.get("role") == "admin" and (not is_managed_hosting() or bool(user.get("is_platform_support")))', routes_src)
-        self.assertGreaterEqual(routes_src.count("_PUBLIC_AI_STREAM_SEM.acquire(blocking=False)"), 2)
-        self.assertGreaterEqual(routes_src.count("_STAFF_AI_STREAM_SEM.acquire(blocking=False)"), 3)
+        self.assertIn("_PUBLIC_AI_STREAM_SEM.acquire(blocking=False)", routes_src)
+        self.assertGreaterEqual(routes_src.count("_STAFF_AI_STREAM_SEM.acquire(blocking=False)"), 2)
+        self.assertIn("sem = _PUBLIC_AI_STREAM_SEM if public_mode else _STAFF_AI_STREAM_SEM", routes_src)
