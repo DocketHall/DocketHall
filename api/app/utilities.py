@@ -1419,55 +1419,58 @@ def mail_utility_batch(batch_id: str, user: dict = Depends(_require_utilities_st
         if not rows:
             raise HTTPException(status_code=404, detail="No utility statements found for this batch")
         bills = [_row_to_bill(r, include_private=True) for r in rows]
-
-        sent_count = 0
-        skipped_count = 0
-        failed_count = 0
-        errors: list[dict] = []
-
+        resolved_addrs: list[tuple[dict, dict | None]] = []
         for b in bills:
-            to_addr, reason = _resolve_bill_mailing_address(conn, b)
-            if not to_addr:
-                skipped_count += 1
-                continue
-            with conn.transaction():
-                claimed = conn.execute(
-                    "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'sending', updated_at = now() "
-                    "WHERE id = %s AND COALESCE(mail_job_id, '') = '' "
-                    "AND COALESCE(mail_status, '') NOT IN ('sending', 'mailed', 'in_transit', 'delivered') "
-                    "RETURNING id",
-                    (vendor, b["id"]),
-                ).fetchone()
-            if not claimed:
-                skipped_count += 1
-                continue
-            try:
-                pdf_bytes = _render_utility_statement_pdf(b)
-                job_id = _send_letter_to_print_mail_api(
-                    vendor,
-                    api_key,
-                    cfg,
-                    to_addr,
-                    pdf_bytes,
-                    f"Utility Statement {b['reference_number']}",
-                    b["reference_number"],
+            to_addr, _reason = _resolve_bill_mailing_address(conn, b)
+            resolved_addrs.append((b, to_addr))
+
+    sent_count = 0
+    skipped_count = 0
+    failed_count = 0
+    errors: list[dict] = []
+
+    for b, to_addr in resolved_addrs:
+        if not to_addr:
+            skipped_count += 1
+            continue
+        with pool.connection() as conn, conn.transaction():
+            claimed = conn.execute(
+                "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'sending', updated_at = now() "
+                "WHERE id = %s AND COALESCE(mail_job_id, '') = '' "
+                "AND COALESCE(mail_status, '') NOT IN ('sending', 'mailed', 'in_transit', 'delivered') "
+                "RETURNING id",
+                (vendor, b["id"]),
+            ).fetchone()
+        if not claimed:
+            skipped_count += 1
+            continue
+        try:
+            pdf_bytes = _render_utility_statement_pdf(b)
+            job_id = _send_letter_to_print_mail_api(
+                vendor,
+                api_key,
+                cfg,
+                to_addr,
+                pdf_bytes,
+                f"Utility Statement {b['reference_number']}",
+                b["reference_number"],
+            )
+            with pool.connection() as conn, conn.transaction():
+                conn.execute(
+                    "UPDATE municipal_bills SET mail_provider = %s, mail_job_id = %s, "
+                    "mail_status = 'mailed', mailed_at = now(), updated_at = now() WHERE id = %s",
+                    (vendor, job_id, b["id"]),
                 )
-                with conn.transaction():
-                    conn.execute(
-                        "UPDATE municipal_bills SET mail_provider = %s, mail_job_id = %s, "
-                        "mail_status = 'mailed', mailed_at = now(), updated_at = now() WHERE id = %s",
-                        (vendor, job_id, b["id"]),
-                    )
-                sent_count += 1
-            except Exception:
-                logger.warning("Print & Mail dispatch failed for bill %s", b["reference_number"], exc_info=True)
-                failed_count += 1
-                with conn.transaction():
-                    conn.execute(
-                        "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'failed', updated_at = now() WHERE id = %s",
-                        (vendor, b["id"]),
-                    )
-                errors.append({"reference_number": b["reference_number"], "error": "Print & Mail dispatch failed; check server logs"})
+            sent_count += 1
+        except Exception:
+            logger.warning("Print & Mail dispatch failed for bill %s", b["reference_number"], exc_info=True)
+            failed_count += 1
+            with pool.connection() as conn, conn.transaction():
+                conn.execute(
+                    "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'failed', updated_at = now() WHERE id = %s",
+                    (vendor, b["id"]),
+                )
+            errors.append({"reference_number": b["reference_number"], "error": "Print & Mail dispatch failed; check server logs"})
 
     record_audit(
         user["username"],
@@ -1772,8 +1775,10 @@ def apply_utility_late_fees(
     """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
     if send_emails:
         require_not_demo_mode("Sending utility late fee emails")
+    from .integrations import send_direct_email
     from .payments.bills import _apply_late_fees_impl
 
+    deferred_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
@@ -1791,7 +1796,10 @@ def apply_utility_late_fees(
             actor=user["username"],
             request=request,
             allowed_bill_types={"utility"},
+            deferred_emails=deferred_emails,
         )
+    for recipient, subject, body_txt in deferred_emails:
+        send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request)
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
 
 

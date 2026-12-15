@@ -91,8 +91,8 @@ class SecurityAuditStaticTests(unittest.TestCase):
             self.assertNotIn("csv.writer(", src, f"Raw csv.writer found in {rel}")
 
     def test_followup_security_static_guards(self):
-        auth_src = (ROOT / "api" / "app" / "auth.py").read_text(encoding="utf-8")
-        self.assertIn("contextvars.copy_context()", auth_src)
+        integ_src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")
+        self.assertIn("contextvars.copy_context()", integ_src)
 
         main_src = (ROOT / "api" / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn('"/api/utilities/mail-webhook"', main_src)

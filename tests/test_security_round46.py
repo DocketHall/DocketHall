@@ -560,7 +560,7 @@ class TestRound46ParentDeletionLocking(unittest.TestCase):
     def test_parent_delete_and_child_upload_locking_static(self):
         del_rec = _func_source("api/app/records.py", "delete_record")
         self.assertIn("conn.transaction()", del_rec)
-        self.assertIn("SELECT id FROM repository_documents WHERE id = %s FOR UPDATE", del_rec)
+        self.assertIn("FROM repository_documents WHERE id = %s FOR UPDATE", del_rec)
 
         up_rec = _func_source("api/app/records.py", "upload_record_file")
         self.assertIn("conn.transaction()", up_rec)

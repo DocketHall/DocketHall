@@ -58,7 +58,7 @@ class TestRound45UtilityMailingRace(unittest.TestCase):
     def test_mail_utility_batch_atomic_claim_and_demo_guard_static(self):
         mail_src = _func_source("api/app/utilities.py", "mail_utility_batch")
         self.assertIn("require_not_demo_mode(", mail_src)
-        self.assertIn("with conn.transaction():", mail_src)
+        self.assertIn("conn.transaction():", mail_src)
         self.assertIn("NOT IN ('sending', 'mailed', 'in_transit', 'delivered')", mail_src)
         self.assertIn("RETURNING id", mail_src)
         # Claim must occur before external print-mail dispatch
