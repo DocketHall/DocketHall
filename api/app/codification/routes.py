@@ -483,6 +483,18 @@ def get_full_code_pdf(download: bool = False):
     )
 
 
+def _section_ancestors_published(conn, section_id: int) -> bool:
+    row = conn.execute(
+        "WITH RECURSIVE anc AS ("
+        "  SELECT id, parent_id, is_published FROM code_sections WHERE id = %s "
+        "  UNION ALL "
+        "  SELECT cs.id, cs.parent_id, cs.is_published FROM code_sections cs JOIN anc ON cs.id = anc.parent_id"
+        ") SELECT bool_and(is_published) FROM anc",
+        (section_id,),
+    ).fetchone()
+    return bool(row and row[0])
+
+
 @router.get("/sections/{section_id}/pdf")
 def get_section_pdf(section_id: int, request: Request):
     if not is_public_card_enabled("codification"):
@@ -497,7 +509,7 @@ def get_section_pdf(section_id: int, request: Request):
             "WHERE s.id = %s AND s.is_published = TRUE AND c.is_published = TRUE",
             (section_id,),
         ).fetchone()
-        if not row:
+        if not row or not _section_ancestors_published(conn, section_id):
             raise HTTPException(status_code=404, detail="Code section not found")
         child_rows = conn.execute(
             "WITH RECURSIVE sub AS ("
@@ -601,6 +613,7 @@ def get_admin_code(q: str = "", _: dict = Depends(require_permission("codificati
 
 @router.post("/chapters", status_code=201)
 def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("codification.manage"))):
+    require_not_demo_mode("Creating code chapters")
     prefix = body.code_prefix.strip()
     title = body.title.strip()
     if not prefix or not title:
@@ -622,6 +635,7 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
 
 @router.patch("/chapters/{chapter_id}")
 def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(require_permission("codification.manage"))):
+    require_not_demo_mode("Updating code chapters")
     from psycopg.errors import UniqueViolation
     with pool.connection() as conn:
         try:
@@ -714,6 +728,7 @@ def _validate_parent_ref(conn, chapter_id: int, section_id: int | None, parent_i
 
 @router.post("/sections", status_code=201)
 def create_section(body: SectionIn, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    require_not_demo_mode("Creating code sections")
     sec_num = body.section_number.strip()
     title = body.title.strip()
     if not sec_num or not title:
@@ -755,6 +770,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
 
 @router.patch("/sections/{section_id}")
 def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    require_not_demo_mode("Updating code sections")
     from psycopg.errors import UniqueViolation
     clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url) if body.source_pdf_url is not None else None
     with pool.connection() as conn, conn.transaction():
@@ -923,9 +939,10 @@ def serve_section_image(section_id: int, filename: str, request: Request):
             "WHERE s.id = %s",
             (section_id,),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Image not found")
-    is_public_visible = bool(row[0] and row[1]) and is_public_card_enabled("codification")
+        if not row:
+            raise HTTPException(status_code=404, detail="Image not found")
+        anc_pub = bool(row[0] and row[1]) and _section_ancestors_published(conn, section_id)
+    is_public_visible = anc_pub and is_public_card_enabled("codification")
     if not is_public_visible:
         user = current_user(request)
         if not user or not has_permission(user, "codification.manage"):
