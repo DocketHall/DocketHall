@@ -25,12 +25,11 @@ from psycopg.types.json import Jsonb
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
 from ..db import pool
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug
 
-router = APIRouter(prefix="/api/backup", tags=["backup"])
 logger = logging.getLogger(__name__)
 
 
@@ -408,7 +407,7 @@ def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", 
 def run_retention_policies(actor_username: str = "system", force: bool = False) -> dict:
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cfg, secret = _load_backup_policy(conn)
         if not force and not cfg.get("retention_enabled"):
             return {"ran": False, "reason": "disabled"}
@@ -424,6 +423,13 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
 
         c_yrs = int(cfg.get("retention_complaints_years") or 0)
         if c_yrs > 0 and _table_ok("complaints"):
+            conn.execute(
+                "SELECT id FROM complaints "
+                "WHERE status IN ('resolved', 'dismissed') "
+                "AND updated_at < now() - make_interval(years => %s) "
+                "FOR UPDATE",
+                (c_yrs,),
+            ).fetchall()
             if _table_ok("complaint_documents"):
                 keys_to_remove.extend(
                     r[0]
@@ -433,7 +439,8 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
                         "JOIN complaints c ON c.id = cd.complaint_id "
                         "WHERE c.status IN ('resolved', 'dismissed') "
                         "AND c.updated_at < now() - make_interval(years => %s) "
-                        "AND cd.object_key <> ''",
+                        "AND cd.object_key <> '' "
+                        "FOR UPDATE OF cd",
                         (c_yrs,),
                     ).fetchall()
                 )
@@ -506,7 +513,10 @@ def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
 
 
 @router.post("/run-retention")
-def trigger_retention_policies(user: dict = Depends(require_infra_admin)):
+def trigger_retention_policies(
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Running retention pruning")
     res = run_retention_policies(actor_username=user["username"], force=True)
     record_audit(

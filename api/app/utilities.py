@@ -38,6 +38,7 @@ from .blog_utils import validate_optional_email
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import is_public_card_enabled
+from .tenancy import is_multi_tenant
 from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_statement_pdf, _row_to_bill
 
 logger = logging.getLogger(__name__)
@@ -1527,7 +1528,11 @@ async def print_mail_webhook(request: Request):
     def _process_webhook() -> dict:
         with pool.connection() as conn:
             _, vendor, _, cfg = _load_print_mail_runtime(conn)
-        secret = (cfg.get("webhook_secret") or "").strip() or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
+        tenant_secret = (cfg.get("webhook_secret") or "").strip()
+        if is_multi_tenant():
+            secret = tenant_secret
+        else:
+            secret = tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
         if not secret:
             raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
@@ -1606,7 +1611,8 @@ async def print_mail_webhook(request: Request):
         with pool.connection() as conn:
             row = conn.execute(
                 "UPDATE municipal_bills SET mail_status = %s, updated_at = now() "
-                "WHERE mail_job_id = %s RETURNING id",
+                "WHERE mail_job_id = %s AND COALESCE(mail_status, '') NOT IN ('delivered', 'returned') "
+                "RETURNING id",
                 (new_status, job_id),
             ).fetchone()
         return {"ok": True, "updated": bool(row), "mail_status": new_status}

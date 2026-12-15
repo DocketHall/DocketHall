@@ -233,9 +233,9 @@ async def upload_category_image(
 def delete_category_image(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Remove the header image from a blog category."""
     require_not_demo_mode("Deleting blog category images")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
-            "SELECT image_key FROM blog_categories WHERE id = %s",
+            "SELECT image_key FROM blog_categories WHERE id = %s FOR UPDATE",
             (category_id,),
         ).fetchone()
         if not existing:
@@ -535,8 +535,8 @@ async def upload_post_image(
 def delete_post_image(post_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Remove the featured cover image from a blog post."""
     require_not_demo_mode("Deleting blog post images")
-    with pool.connection() as conn:
-        existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
+    with pool.connection() as conn, conn.transaction():
+        existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s FOR UPDATE", (post_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Blog post not found")
         old_key = existing[0]

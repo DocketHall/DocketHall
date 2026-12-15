@@ -31,6 +31,61 @@ from .exec_agendas_cms import execute_agendas_cms_tool
 from .exec_ops_permits import execute_ops_permits_tool
 from .exec_search_records import execute_search_records_tool
 
+_SELF_AUDITED_TOOLS = {
+    "create_form",
+    "update_form",
+    "record_bill_payment",
+    "update_bill",
+    "update_user_role",
+    "toggle_module",
+}
+
+_ENTITY_ID_KEYS = (
+    ("item_id", "agenda_items"),
+    ("deleted_item_id", "agenda_items"),
+    ("agenda_id", "agendas"),
+    ("permit_id", "permits"),
+    ("complaint_id", "complaints"),
+    ("notice_id", "public_notices"),
+    ("event_id", "calendar_events"),
+    ("post_id", "blog_posts"),
+    ("page_id", "city_pages"),
+    ("record_id", "records"),
+    ("section_id", "code_sections"),
+    ("chapter_id", "code_chapters"),
+    ("contractor_id", "contractor_licenses"),
+    ("reservation_id", "facility_reservations"),
+    ("facility_id", "reservable_facilities"),
+    ("account_id", "utility_accounts"),
+    ("bill_id", "municipal_bills"),
+    ("citation_id", "municipal_bills"),
+    ("request_id", "public_records_requests"),
+    ("todo_id", "agenda_items"),
+    ("comment_id", "blog_comments"),
+    ("entry_id", "directory_entries"),
+    ("photo_id", "photo_items"),
+    ("album_id", "photo_albums"),
+    ("id", "ai_tool"),
+)
+
+
+def _record_ai_tool_audit(conn, name: str, result_obj: dict, action_card: dict | None, username: str) -> None:
+    if name in _SELF_AUDITED_TOOLS or not action_card or not result_obj.get("ok"):
+        return
+    from ..audit import record_audit
+
+    target_type = "ai_tool"
+    target_id = ""
+    for key, tbl in _ENTITY_ID_KEYS:
+        val = result_obj.get(key)
+        if val is not None and val != "":
+            target_type = tbl
+            target_id = str(val)
+            break
+    summary = str(action_card.get("summary") or name)[:500]
+    record_audit(username, f"ai.{name}", target_type, target_id, summary, conn=conn)
+
+
 def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:
     """Execute a validated tool call after enforcing module and permission checks."""
     denied = _check_tool_access(name, user)
@@ -54,8 +109,16 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         from .exec_ops_permits import read_permit_document_tool
 
         return read_permit_document_tool(args, user)
+    if name == "add_agenda_item_attachment":
+        from .exec_agendas_cms import add_agenda_item_attachment_tool
+
+        return add_agenda_item_attachment_tool(args, user)
+    if name == "delete_agenda_item":
+        from ..ai_tools_ext.exec_civic import delete_agenda_item_tool
+
+        return delete_agenda_item_tool(args, user)
     username = user["username"]
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         for handler in (
             execute_agendas_cms_tool,
             execute_ops_permits_tool,
@@ -63,9 +126,11 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         ):
             res = handler(conn, name, args, user, username)
             if res is not None:
+                _record_ai_tool_audit(conn, name, res[0], res[1], username)
                 return res
         ext_res = execute_ext_tool(conn, name, args, user)
         if ext_res is not None:
+            _record_ai_tool_audit(conn, name, ext_res[0], ext_res[1], username)
             return ext_res
 
     return {"ok": False, "error": f"Unknown tool: {name}"}, None

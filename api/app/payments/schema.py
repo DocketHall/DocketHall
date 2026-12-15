@@ -121,13 +121,16 @@ def bootstrap() -> None:
 
 def _parse_cents(fee_text: str) -> int:
     cleaned = str(fee_text or "").replace(",", "")
-    m = _AMOUNT_RE.search(cleaned)
-    if not m:
+    matches = _AMOUNT_RE.findall(cleaned)
+    if not matches:
         return 0
-    try:
-        return int(round(float(m.group(1)) * 100))
-    except ValueError:
-        return 0
+    total = 0
+    for val in matches:
+        try:
+            total += int(round(float(val) * 100))
+        except ValueError:
+            continue
+    return total
 
 
 def _get_external_payment_url(conn) -> str:

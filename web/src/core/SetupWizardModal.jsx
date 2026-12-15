@@ -99,6 +99,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
               key={s.key}
               type="button"
               className={`btn sm${step === idx ? ' active' : ''}`}
+              aria-current={step === idx ? 'step' : undefined}
               onClick={() => setStep(idx)}
             >
               {s.title}

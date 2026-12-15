@@ -507,6 +507,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       >
         <input
           className="input"
+          aria-label="Search records"
           style={{ flex: '1 1 220px' }}
           placeholder="Search title, doc #, counterparty, tags..."
           value={q}
@@ -514,6 +515,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         />
         <select
           className="input"
+          aria-label="Filter records by category"
           style={{ width: 'auto' }}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -525,6 +527,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         </select>
         <select
           className="input"
+          aria-label="Filter records by status"
           style={{ width: 'auto' }}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -812,6 +815,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   </div>
                   <input
                     type="file"
+                    aria-label="Upload record files"
                     multiple
                     disabled={uploading}
                     onChange={(e) => {
