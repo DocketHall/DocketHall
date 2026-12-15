@@ -27,7 +27,9 @@ from PIL import Image as PILImage
 
 from ..audit import record_audit
 from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode
-from ..blog_utils import strip_image_metadata
+from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
+
+PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
@@ -293,7 +295,18 @@ async def upload_preferences_logo(
         try:
             with PILImage.open(io.BytesIO(raw)) as im:
                 fmt = (im.format or "").upper()
+                w, h = im.size
+                if (
+                    w <= 0
+                    or h <= 0
+                    or w > MAX_IMAGE_DIMENSION
+                    or h > MAX_IMAGE_DIMENSION
+                    or (w * h) > MAX_IMAGE_PIXELS
+                ):
+                    raise HTTPException(status_code=400, detail="Image dimensions exceed maximum allowed size")
                 im.verify()
+        except HTTPException:
+            raise
         except Exception:
             raise HTTPException(status_code=400, detail="Uploaded file is not a valid image")
 
@@ -312,10 +325,17 @@ async def upload_preferences_logo(
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
         elif fmt in ("GIF", "WEBP", "BMP", "TIFF"):
-            with PILImage.open(io.BytesIO(raw)) as im:
-                buf = io.BytesIO()
-                im.convert("RGBA").save(buf, format="PNG")
-                out_bytes = buf.getvalue()
+            try:
+                with PILImage.open(io.BytesIO(raw)) as im:
+                    if getattr(im, "is_animated", False):
+                        raise HTTPException(status_code=400, detail="Animated images are not permitted")
+                    buf = io.BytesIO()
+                    im.convert("RGBA").save(buf, format="PNG")
+                    out_bytes = buf.getvalue()
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(status_code=400, detail="Invalid or unsupported image file")
             ext = "png"
             content_type = "image/png"
         else:
@@ -437,7 +457,18 @@ async def upload_preferences_hero(
         try:
             with PILImage.open(io.BytesIO(raw)) as im:
                 fmt = (im.format or "").upper()
+                w, h = im.size
+                if (
+                    w <= 0
+                    or h <= 0
+                    or w > MAX_IMAGE_DIMENSION
+                    or h > MAX_IMAGE_DIMENSION
+                    or (w * h) > MAX_IMAGE_PIXELS
+                ):
+                    raise HTTPException(status_code=400, detail="Image dimensions exceed maximum allowed size")
                 im.verify()
+        except HTTPException:
+            raise
         except Exception:
             raise HTTPException(status_code=400, detail="Uploaded file is not a valid image")
 
@@ -449,10 +480,17 @@ async def upload_preferences_hero(
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
         elif fmt in ("GIF", "BMP", "TIFF"):
-            with PILImage.open(io.BytesIO(raw)) as im:
-                buf = io.BytesIO()
-                im.convert("RGBA").save(buf, format="PNG")
-                out_bytes = buf.getvalue()
+            try:
+                with PILImage.open(io.BytesIO(raw)) as im:
+                    if getattr(im, "is_animated", False):
+                        raise HTTPException(status_code=400, detail="Animated images are not permitted")
+                    buf = io.BytesIO()
+                    im.convert("RGBA").save(buf, format="PNG")
+                    out_bytes = buf.getvalue()
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(status_code=400, detail="Invalid or unsupported image file")
             ext, content_type = "png", "image/png"
         else:
             raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
