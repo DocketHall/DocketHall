@@ -78,11 +78,12 @@ if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
   git verify-commit FETCH_HEAD
 fi
 git merge --ff-only FETCH_HEAD
+FULL_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 NEW_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 echo "==> Deploying commit ${NEW_COMMIT}"
 write_status "running" "Updating containers to ${NEW_COMMIT}..." "$NEW_COMMIT"
 
-./scripts/deploy.sh
+CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh
 
 write_status "succeeded" "Upgraded to ${NEW_COMMIT}." "$NEW_COMMIT"
 echo "==> Upgrade complete at $(date -u)"
