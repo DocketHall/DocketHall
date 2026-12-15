@@ -221,6 +221,9 @@ def _unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tupl
 
 
 
+_MAX_DISCOVER_URL_LINES = 200
+
+
 class DiscoverUrlsIn(BaseModel):
     page_url: str = Field("", max_length=2048)
     urls_text: str = Field("", max_length=65536)
@@ -239,14 +242,19 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:
         final_url, html = _fetch_public_html(page_u)
         page_title, discovered = extract_pdf_links_from_html(html, final_url)
         for it in discovered:
+            if not _is_safe_public_http_url(it["url"]):
+                warnings.append(f"Skipped disallowed discovered URL: {it['url']}")
+                continue
             if it["url"] not in seen:
                 seen.add(it["url"])
                 items.append(it)
 
-    for raw_ln in (body.urls_text or "").splitlines():
-        u = raw_ln.strip()
-        if not u:
-            continue
+    url_lines = [ln.strip() for ln in (body.urls_text or "").splitlines() if ln.strip()]
+    if len(url_lines) > _MAX_DISCOVER_URL_LINES:
+        warnings.append(f"Truncated pasted URL list to {_MAX_DISCOVER_URL_LINES} URLs")
+        url_lines = url_lines[:_MAX_DISCOVER_URL_LINES]
+
+    for u in url_lines:
         if not _is_safe_public_http_url(u):
             warnings.append(f"Skipped disallowed or invalid URL: {u}")
             continue

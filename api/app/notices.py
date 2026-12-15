@@ -289,7 +289,7 @@ def create_notice(
             ),
         ).fetchone()
     notice = _row_to_notice(row)
-    record_audit(user["username"], "notice.create", f"[{body.category}] {title}")
+    record_audit(user["username"], "notice.create", "city_notices", str(notice["id"]), f"[{body.category}] {title}")
     if body.is_published:
         send_notification_email(
             "notices_published",
@@ -374,7 +374,7 @@ def update_notice(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
-    record_audit(user["username"], "notice.update", f"Updated notice #{notice_id}")
+    record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     if not was_published and row[12]:
         send_notification_email(
             "notices_published",
@@ -402,7 +402,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             ).format(sql.SQL(_COLS))
         ).fetchall()
     for r in rows:
-        record_audit("system", "notice.scheduled_publish", f"[{r[2]}] {r[1]}")
+        record_audit("system", "notice.scheduled_publish", "city_notices", str(r[0]), f"[{r[2]}] {r[1]}")
         send_notification_email(
             "notices_published",
             f"[DocketHall] {r[1]}",
@@ -431,7 +431,7 @@ def delete_notice(
             _storage().remove_object(_bucket(), row[2])
         except Exception:
             pass
-    record_audit(user["username"], "notice.delete", f"Deleted notice #{notice_id}: {row[1]}")
+    record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {row[1]}")
     return {"deleted": True, "id": notice_id}
 
 
@@ -482,7 +482,7 @@ async def upload_notice_attachment(
                 ).fetchone()
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
-        record_audit(user["username"], "notice.attachment", f"Uploaded {orig} to notice #{notice_id}")
+        record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {orig} to notice #{notice_id}")
         return _row_to_notice(row)
 
     return await run_in_threadpool(_store_notice_attachment)
