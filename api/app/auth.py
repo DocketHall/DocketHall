@@ -17,7 +17,6 @@
 import base64
 import hashlib
 import hmac
-import json
 import os
 import re
 import secrets
@@ -434,11 +433,13 @@ def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SE
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if token.startswith("ps."):
-        # Ephemeral platform-support tokens are issued at login; enforce max_age_seconds since issuance.
+        # Ephemeral platform-support tokens are issued at login; derive issuance time from exp - SESSION_TTL.
+        if not _verify_platform_token(token):
+            raise HTTPException(status_code=401, detail="Not authenticated")
         try:
             parts = token.split(".")
-            payload = json.loads(base64.urlsafe_b64decode(parts[1] + "==").decode())
-            issued_at = int(payload.get("iat", 0))
+            exp = int(parts[2])
+            issued_at = exp - int(SESSION_TTL.total_seconds())
             if int(datetime.now(timezone.utc).timestamp()) - issued_at > max_age_seconds:
                 raise HTTPException(
                     status_code=403,
@@ -529,6 +530,8 @@ def login(body: LoginIn, request: Request, response: Response):
         matched_step: int | None = None
         if row[2] and row[3]:
             if not (body.totp_code or "").strip():
+                if rl_on:
+                    login_tracker.record_failure(body.username, client_ip)
                 raise HTTPException(
                     status_code=401,
                     detail="TOTP verification code required",
@@ -643,6 +646,8 @@ def register(body: RegisterIn, response: Response):
         )
     if len(body.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    if body.password.strip().lower() == username.lower():
+        raise HTTPException(status_code=400, detail="Password must not match username")
 
     from .blog_utils import validate_optional_email
 
@@ -827,6 +832,12 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
             "UPDATE users SET totp_enabled = TRUE, totp_last_step = %s WHERE id = %s",
             (matched_step, user["id"]),
         )
+        cur_tok = request.cookies.get(SESSION_COOKIE) or ""
+        if cur_tok:
+            conn.execute(
+                "DELETE FROM sessions WHERE user_id = %s AND token_hash <> %s",
+                (user["id"], _token_hash(cur_tok)),
+            )
         from .audit import record_audit
         record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
     return {"totp_enabled": True}
@@ -908,6 +919,8 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
         raise HTTPException(
             status_code=400, detail="New password must be at least 8 characters"
         )
+    if body.new_password.strip().lower() == user["username"].lower():
+        raise HTTPException(status_code=400, detail="New password must not match username")
     if body.new_password == body.current_password:
         raise HTTPException(
             status_code=400, detail="New password must differ from current password"

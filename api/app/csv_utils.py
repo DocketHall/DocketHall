@@ -22,10 +22,13 @@ _NEG_NUM_RE = re.compile(r"-\d+(?:\.\d+)?")
 
 
 def csv_safe(val: Any) -> Any:
-    """Prefix an apostrophe to string cells starting with formula triggers (=, +, -, @, tab, CR)."""
+    """Prefix an apostrophe to string cells starting with formula triggers (=, +, -, @, tab, CR, LF)."""
     if not isinstance(val, str):
         return val
-    if val and val[0] in ("=", "+", "-", "@", "\t", "\r"):
+    if not val:
+        return val
+    stripped = val.lstrip(" \t\r\n")
+    if val[0] in ("=", "+", "-", "@", "\t", "\r", "\n") or (stripped and stripped[0] in ("=", "+", "-", "@")):
         if val[0] == "-" and _NEG_NUM_RE.fullmatch(val):
             return val
         return "'" + val

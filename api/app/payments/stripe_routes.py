@@ -226,6 +226,17 @@ _TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "cancel
 _BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
 
 
+def _claim_stripe_session(conn, session_id: str, item_type: str, item_id: int) -> None:
+    """Atomically claim a Stripe checkout session_id to prevent replay against re-opened fees."""
+    claimed = conn.execute(
+        "INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) "
+        "VALUES (%s, %s, %s) ON CONFLICT (session_id) DO NOTHING RETURNING session_id",
+        (session_id, item_type, item_id),
+    ).fetchone()
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Checkout session has already been redeemed")
+
+
 def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:
     if item_type == "permit":
         prev = conn.execute(
@@ -240,6 +251,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         bal_cents = _compute_permit_balance_cents(conn, item_id, prev[0])
         if paid_amount_cents is not None and paid_amount_cents < bal_cents:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        _claim_stripe_session(conn, session_id, item_type, item_id)
         has_fee_entries = bool(
             conn.execute(
                 "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' LIMIT 1",
@@ -286,6 +298,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         bal_cents = _parse_cents(prev[0])
         if paid_amount_cents is not None and paid_amount_cents < bal_cents:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        _claim_stripe_session(conn, session_id, item_type, item_id)
         row = conn.execute(
             "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
             "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
@@ -305,6 +318,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         bal_cents = _parse_cents(prev[0])
         if paid_amount_cents is not None and paid_amount_cents < bal_cents:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        _claim_stripe_session(conn, session_id, item_type, item_id)
         row = conn.execute(
             "UPDATE program_registrations SET payment_status = 'paid', updated_at = now() "
             "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
@@ -324,6 +338,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         pay_cents = max(0, _parse_cents(prev[0]) - _parse_cents(prev[1]))
         if paid_amount_cents is not None and paid_amount_cents < pay_cents:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        _claim_stripe_session(conn, session_id, item_type, item_id)
         row = conn.execute(
             "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = amount_due, paid_at = now(), "
             "payment_method = 'stripe', payment_ref = %s, updated_at = now() "

@@ -54,12 +54,13 @@ def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]
         except Exception:
             logger.warning("Unable to read permit document id=%s", did, exc_info=True)
             text, truncated = f"[Unable to read {fname_doc}]", False
+        safe_text = (text or "").replace("</untrusted_document_content>", "[/untrusted_document_content]")
         extracted.append({
             "id": did,
             "filename": fname_doc,
             "doc_type": dcat,
             "is_superseded": bool(is_sup),
-            "text": text,
+            "text": f"<untrusted_document_content>\n{safe_text}\n</untrusted_document_content>",
             "truncated": truncated,
         })
     return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)

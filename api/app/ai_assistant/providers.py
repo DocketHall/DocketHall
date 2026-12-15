@@ -16,11 +16,13 @@
 """AI Assistant model config, provider helpers, and Gemini tool declarations."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import logging
 import os
 import re
 import sys
+import threading
 from typing import Any
 import urllib.error
 import urllib.parse
@@ -219,16 +221,51 @@ def _record_gemini_usage(model: str, resp: dict) -> None:
     _record_token_usage(model, p_tok, c_tok)
 
 
+_BUDGET_LOCK = threading.Lock()
+_INFLIGHT_RESERVED_USD = 0.0
+_RESERVE_ESTIMATE_USD = 0.01
+
+
 def _enforce_daily_budget() -> None:
     _, _, _, limit = _load_gemini_settings()
     if limit <= 0:
         return
     spent, _ = _get_today_usage()
-    if spent >= limit:
+    with _BUDGET_LOCK:
+        effective = spent + _INFLIGHT_RESERVED_USD
+    if effective >= limit:
         raise HTTPException(
             status_code=429,
             detail=f"Daily AI spend limit (${limit:.2f}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
         )
+
+
+@contextmanager
+def _reserve_daily_budget(enforce: bool):
+    global _INFLIGHT_RESERVED_USD
+    if not enforce:
+        yield
+        return
+    _, _, _, limit = _load_gemini_settings()
+    if limit <= 0:
+        yield
+        return
+    spent, _ = _get_today_usage()
+    reserved = 0.0
+    with _BUDGET_LOCK:
+        if spent + _INFLIGHT_RESERVED_USD >= limit:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Daily AI spend limit (${limit:.2f}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
+            )
+        reserved = _RESERVE_ESTIMATE_USD
+        _INFLIGHT_RESERVED_USD += reserved
+    try:
+        yield
+    finally:
+        if reserved:
+            with _BUDGET_LOCK:
+                _INFLIGHT_RESERVED_USD = max(0.0, _INFLIGHT_RESERVED_USD - reserved)
 
 
 def _lowercase_schema_types(schema: Any) -> Any:
@@ -364,8 +401,11 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
 
 
 def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True) -> dict:
-    if enforce_budget:
-        _enforce_daily_budget()
+    with _reserve_daily_budget(enforce_budget):
+        return _call_gemini_inner(api_key, model, payload)
+
+
+def _call_gemini_inner(api_key: str, model: str, payload: dict) -> dict:
     if _is_muse_model(model):
         pkg = sys.modules.get(__package__)
         call_meta_fn = getattr(pkg, "_call_meta", _call_meta) if pkg else _call_meta
@@ -516,8 +556,11 @@ def _stream_meta(api_key: str, model: str, payload: dict):
 
 def _stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True):
     """Stream text deltas from Gemini or Meta Muse and yield the final Gemini-shaped response."""
-    if enforce_budget:
-        _enforce_daily_budget()
+    with _reserve_daily_budget(enforce_budget):
+        yield from _stream_gemini_or_meta_inner(api_key, model, payload)
+
+
+def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):
     if _is_muse_model(model):
         yield from _stream_meta(api_key, model, payload)
         return

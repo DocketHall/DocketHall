@@ -162,6 +162,11 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
           {linkifyChildren(children, allowStaffLinks, 'li')}
         </li>
       ),
+      img: ({ src, alt }) => {
+        const safeSrc = normalizeSafeHref(src);
+        if (!safeSrc) return <span>{alt || ''}</span>;
+        return <img src={safeSrc} alt={alt || ''} style={{ maxWidth: '100%', borderRadius: 4 }} />;
+      },
       blockquote: ({ children }) => (
         <blockquote
           style={{

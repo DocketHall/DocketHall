@@ -38,6 +38,12 @@ services:
       - /var/cache/nginx
       - /var/run
     networks: [civicdesk]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     deploy:
       replicas: 1
       restart_policy: { condition: any }
@@ -57,6 +63,7 @@ services:
       POSTGRES_DB: civicdesk
       POSTGRES_USER: civicdesk
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}"
       # Local record storage (PDFs written 0444 + SHA-256 sidecar)
       LOCAL_RECORDS_DIR: /data/records
       # Multi-tenancy (schema-per-tenant; disabled by default for single-tenant)
@@ -134,6 +141,7 @@ services:
       POSTGRES_DB: civicdesk
       POSTGRES_USER: civicdesk
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}"
     secrets:
       - postgres_password
     configs:
@@ -172,6 +180,12 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     networks: [civicdesk]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8888/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     deploy:
       replicas: ${S3_REPLICAS:-1}
       restart_policy: { condition: any }
