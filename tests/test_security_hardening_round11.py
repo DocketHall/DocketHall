@@ -98,7 +98,7 @@ class SecurityAuditRound11StaticGuards(unittest.TestCase):
     def test_subscriptions_do_not_overwrite_existing_phone_or_sms(self):
         """Unauthenticated /subscribe must not overwrite an existing subscriber's phone or enable SMS."""
         src = self._read("api/app/subscriptions.py")
-        self.assertIn("CASE WHEN public_subscriptions.phone = '' AND EXCLUDED.phone != ''", src)
+        self.assertNotIn("EXCLUDED.phone", src)
         self.assertIn("sms_enabled = False", src)
         self.assertNotIn("EXCLUDED.sms_enabled", src)
 
