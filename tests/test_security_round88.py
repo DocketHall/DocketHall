@@ -113,7 +113,7 @@ class SecurityRound88Tests(unittest.TestCase):
         # list_foia_requests
         conn_foia = _FakeConn([[("FOIA-2026-0001", "Eve Requester", "records", "Clerk", "open", "2026-05-01", "staff1")]])
         res_foia, _ = exec_search_records.execute_search_records_tool(conn_foia, "list_foia_requests", {}, user, "staff1")
-        self.assertTrue(res_foia["requests"][0]["requester_name"].startswith("<untrusted_document_content>"))
+        self.assertTrue(res_foia["foia_requests"][0]["requester_name"].startswith("<untrusted_document_content>"))
 
         # list_facility_reservations
         conn_res = _FakeConn([[("RES-2026-0001", "Park Shelter", date(2026, 6, 1), "10:00", "12:00", "Picnic", "Frank Host", "approved", "paid")]])
