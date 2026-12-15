@@ -134,10 +134,26 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             })
         return ({"ok": True, "records": records}, None)
 
+    _PUBLISHED_ANCESTORS_SQL = (
+        "NOT EXISTS ("
+        "WITH RECURSIVE anc(id, parent_id, is_published, depth) AS ("
+        "  SELECT p0.id, p0.parent_id, p0.is_published, 1 "
+        "  FROM code_sections p0 WHERE p0.id = s.parent_id "
+        "  UNION ALL "
+        "  SELECT p1.id, p1.parent_id, p1.is_published, anc.depth + 1 "
+        "  FROM code_sections p1 JOIN anc ON p1.id = anc.parent_id "
+        "  WHERE anc.depth < 32"
+        ") SELECT 1 FROM anc WHERE anc.is_published = FALSE)"
+    )
+
     if name == "search_city_code":
         q = str(args.get("query") or "").strip()
         terms = _extract_search_terms(q)
-        pub_code_clause = sql.SQL("") if has_permission(user, "codification.manage") else sql.SQL("s.is_published = TRUE AND COALESCE(c.is_published, TRUE) = TRUE")
+        pub_code_clause = (
+            sql.SQL("")
+            if has_permission(user, "codification.manage")
+            else sql.SQL(f"s.is_published = TRUE AND COALESCE(c.is_published, TRUE) = TRUE AND {_PUBLISHED_ANCESTORS_SQL}")
+        )
         if not terms:
             where_sql = (sql.SQL("WHERE ") + pub_code_clause + sql.SQL(" ")) if pub_code_clause else sql.SQL("")
             rows = conn.execute(
@@ -226,7 +242,11 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
 
     if name == "get_city_code_section":
         sec = str(args.get("section_number") or "").strip()
-        pub_code_and = "" if has_permission(user, "codification.manage") else " AND s.is_published = TRUE AND COALESCE(c.is_published, TRUE) = TRUE"
+        pub_code_and = (
+            ""
+            if has_permission(user, "codification.manage")
+            else f" AND s.is_published = TRUE AND COALESCE(c.is_published, TRUE) = TRUE AND {_PUBLISHED_ANCESTORS_SQL}"
+        )
         row = conn.execute(
             "SELECT s.section_number, s.title, s.body, c.title, p.section_number, p.title "
             "FROM code_sections s "

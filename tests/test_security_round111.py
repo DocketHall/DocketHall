@@ -65,7 +65,8 @@ class Round111StaticTests(unittest.TestCase):
         self.assertGreaterEqual(offsite_src.count("Depends(require_recent_reauth)"), 2)
 
         ai_src = (ROOT / "api" / "app" / "ai_assistant" / "routes.py").read_text(encoding="utf-8")
-        self.assertIn("def save_ai_config(body: AiConfigIn, user: dict = Depends(require_recent_reauth)):", ai_src)
+        save_ai_idx = ai_src.index("def save_ai_config(")
+        self.assertIn("Depends(require_recent_reauth)", ai_src[save_ai_idx : save_ai_idx + 200])
         self.assertGreaterEqual(ai_src.count("Depends(require_recent_reauth)"), 2)
 
         integ_src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")

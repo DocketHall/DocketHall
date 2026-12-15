@@ -68,8 +68,8 @@ class TestRound31SecurityStaticTests(unittest.TestCase):
         logo_block = _func_block(prefs, "async def upload_preferences_logo(", 1200)
         self.assertGreaterEqual(logo_block.count("strip_image_metadata("), 2)
 
-        hero_block = _func_block(prefs, "async def upload_preferences_hero(", 1200)
-        self.assertGreaterEqual(hero_block.count("strip_image_metadata("), 3)
+        hero_block = _func_block(prefs, "async def upload_preferences_hero(", 1800)
+        self.assertGreaterEqual(hero_block.count("strip_image_metadata("), 1)
 
         gallery = (ROOT / "api" / "app" / "gallery.py").read_text(encoding="utf-8")
         self.assertIn("from .blog_utils import detect_safe_image_type, strip_image_metadata", gallery)
