@@ -35,7 +35,7 @@ from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
 from ..agendas import _bucket, _storage
-from ..auth import require_admin, require_infra_admin, require_not_demo_mode
+from ..auth import require_admin, require_infra_admin, require_not_demo_mode, require_recent_reauth
 from ..audit import record_audit
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -633,6 +633,7 @@ def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str, max_bytes: int = MAX_
 async def import_archive(
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive."""
     require_not_demo_mode("Backup import")

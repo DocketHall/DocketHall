@@ -185,11 +185,13 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_subject TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE UNIQUE INDEX IF NOT EXISTS users_lower_email_uniq ON users (LOWER(email)) WHERE email <> '';
 CREATE TABLE IF NOT EXISTS sessions (
-    token_hash  TEXT PRIMARY KEY,          -- sha256 of the cookie value; raw token never stored
-    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at  TIMESTAMPTZ NOT NULL
+    token_hash         TEXT PRIMARY KEY,          -- sha256 of the cookie value; raw token never stored
+    user_id            BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at         TIMESTAMPTZ NOT NULL,
+    reauthenticated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS reauthenticated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
     token_hash  TEXT PRIMARY KEY,
@@ -366,6 +368,50 @@ def require_infra_admin(request: Request) -> dict:
     user = require_admin(request)
     if is_managed_hosting() and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
+    return user
+
+
+REAUTH_TTL_SECONDS = 600
+
+
+def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+    """Require that the current infra-admin session was recently password-confirmed."""
+    user = require_infra_admin(request)
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if token.startswith("ps."):
+        # Ephemeral platform-support tokens are issued at login; enforce max_age_seconds since issuance.
+        try:
+            parts = token.split(".")
+            payload = json.loads(base64.urlsafe_b64decode(parts[1] + "==").decode())
+            issued_at = int(payload.get("iat", 0))
+            if int(datetime.now(timezone.utc).timestamp()) - issued_at > max_age_seconds:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Recent password confirmation required. Please re-authenticate and retry.",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=403, detail="Recent password confirmation required.")
+        return user
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
+            (_token_hash(token),),
+        ).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent password confirmation required. Please re-authenticate and retry.",
+        )
+    age = (datetime.now(timezone.utc) - row[0]).total_seconds()
+    if age > max_age_seconds:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent password confirmation required. Please re-authenticate and retry.",
+        )
     return user
 
 
@@ -583,6 +629,34 @@ def logout(request: Request, response: Response):
                 conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_token_hash(token),))
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True}
+
+
+class ReauthIn(BaseModel):
+    password: ShortStr
+
+
+@router.post("/reauth")
+def reauthenticate_session(body: ReauthIn, request: Request):
+    """Confirm the current user's password to refresh recent-reauth timestamp on the session."""
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM users WHERE id = %s AND is_active",
+            (user["id"],),
+        ).fetchone()
+        if not row or not verify_password(body.password, row[0]):
+            raise HTTPException(status_code=401, detail="Invalid password")
+        conn.execute(
+            "UPDATE sessions SET reauthenticated_at = now() WHERE token_hash = %s",
+            (_token_hash(token),),
+        )
+    record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
+    return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
 
 @router.get("/me")

@@ -23,7 +23,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [x] **Standardize on `*_FILE` Docker secrets** in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) for sensitive credentials (`PLATFORM_ADMIN_TOKEN`, `SESSION_SECRET`, `SMTP_PASSWORD`, `GEMINI_API_KEY`, `PLATFORM_SUPPORT_PASSWORD`).
 - [x] **Warn on plaintext secrets in managed hosting** in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py): emit a startup warning when `is_managed_hosting()` is true and sensitive secrets are supplied via plaintext environment variables instead of `*_FILE`.
 - [ ] **Add optional TOTP 2FA** for privileged `admin` and `infra_admin` roles.
-- [ ] **Require recent re-authentication** (e.g., password confirmation within the last 10 minutes) for destructive infrastructure actions (`POST /api/backup/import`, `POST /api/system/upgrade`, and `/api/platform/tenants`).
+- [x] **Require recent re-authentication** (e.g., password confirmation within the last 10 minutes) for destructive infrastructure actions (`POST /api/backup/import`, `POST /api/system/upgrade`, and `/api/platform/tenants`).
 
 ## F. Nginx & API Routing Parity
 - [x] **Deduplicate Nginx rate-limit blocks** by extracting shared `limit_req` `location` blocks from [`web/nginx.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.conf) and [`web/nginx.demo.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.demo.conf) into a shared `nginx_rate_limits.conf` included by both.
@@ -42,7 +42,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 ### Medium-Term
 - [x] Introduce `StorageCleanupBag` / `post_commit_delete` helper for post-commit object-storage cleanup.
 - [x] Migrate sensitive stack variables in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) to `*_FILE` Docker secrets.
-- [ ] Require recent re-authentication on destructive admin/infra endpoints.
+- [x] Require recent re-authentication on destructive admin/infra endpoints.
 
 ### Longer-Term
 - [ ] Back [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) limiters and login lockout tracking with Redis or Postgres `UNLOGGED TABLE` for multi-replica deployments.
