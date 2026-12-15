@@ -29,7 +29,7 @@ from ..auth import require_not_demo_mode
 from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
-from .items import _copy_item_to_agenda
+from .items import _copy_sources_in_storage, _fetch_copy_sources, _insert_copied_item
 from .models import *  # noqa: F401,F403
 from .schema import (
     MAX_DOC_BYTES,
@@ -514,20 +514,45 @@ def assign_backlog_item(
         ).fetchone()[0]
         is_recurring = item[1] != "none"
         if body.copy or is_recurring:
-            _copy_item_to_agenda(conn, item_id, body.target_agenda_id, next_pos)
-            conn.execute(
-                "INSERT INTO backlog_agenda_links (backlog_item_id, agenda_id) "
-                "VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                (item_id, body.target_agenda_id),
-            )
-            if is_recurring and item[1] in ("monthly", "quarterly", "yearly", "first_agenda_month"):
-                next_due = _advance_due_date(target[1] or item[2], item[1], item[3])
-                conn.execute(
-                    "UPDATE agenda_items SET target_date = %s WHERE id = %s",
-                    (next_due, item_id),
-                )
-            _log_agenda_event(conn, body.target_agenda_id, f'added "{item[0]}" from Todos & Backlog', user["username"])
+            sources = _fetch_copy_sources(conn, [item_id])
         else:
+            sources = []
+    if body.copy or is_recurring:
+        prepared, copied_keys = _copy_sources_in_storage(sources, body.target_agenda_id)
+        try:
+            with pool.connection() as conn, conn.transaction():
+                _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+                next_pos = conn.execute(
+                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+                    (body.target_agenda_id,),
+                ).fetchone()[0]
+                src, new_docs = prepared[0]
+                _insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
+                conn.execute(
+                    "INSERT INTO backlog_agenda_links (backlog_item_id, agenda_id) "
+                    "VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                    (item_id, body.target_agenda_id),
+                )
+                if is_recurring and item[1] in ("monthly", "quarterly", "yearly", "first_agenda_month"):
+                    next_due = _advance_due_date(target[1] or item[2], item[1], item[3])
+                    conn.execute(
+                        "UPDATE agenda_items SET target_date = %s WHERE id = %s",
+                        (next_due, item_id),
+                    )
+                _log_agenda_event(conn, body.target_agenda_id, f'added "{item[0]}" from Todos & Backlog', user["username"])
+                _touch_agenda(conn, body.target_agenda_id)
+                return _load_backlog(conn)
+        except Exception:
+            if copied_keys:
+                _remove_storage_objects(copied_keys)
+            raise
+    with pool.connection() as conn:
+        if True:
+            _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+            next_pos = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+                (body.target_agenda_id,),
+            ).fetchone()[0]
             conn.execute(
                 "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
                 (body.target_agenda_id, next_pos, item_id),
