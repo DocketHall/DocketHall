@@ -57,7 +57,7 @@ docker compose -f docker-compose.demo.yml exec -T db \
 
 echo "==> Restoring local uploads snapshot..."
 docker compose -f docker-compose.demo.yml run -T --rm --no-deps --entrypoint sh api -c \
-  'rm -rf /data/records/* && tar -xzf - -C /data/records' < "$SNAP_DIR/demo_files.tar.gz"
+  'find /data/records -mindepth 1 -delete && tar -xzf - -C /data/records' < "$SNAP_DIR/demo_files.tar.gz"
 
 if [[ "$CODE_UPDATED" -eq 1 ]]; then
   echo "==> Rebuilding and restarting demo containers for new commit..."
