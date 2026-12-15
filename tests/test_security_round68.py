@@ -52,6 +52,6 @@ class SecurityRound68Tests(unittest.TestCase):
         self.assertIn("webhook_secret_masked", integ_src)
 
         util_src = (ROOT / "api" / "app" / "utilities.py").read_text(encoding="utf-8")
-        self.assertIn("secret = tenant_secret if is_multi_tenant()", util_src)
+        self.assertIn("if is_multi_tenant():\n            secret = tenant_secret", util_src)
         self.assertIn("force_close_with_balance: bool = False", util_src)
         self.assertEqual(util_src.count("Query(default=None, ge=2000, le=2100)"), 4)
