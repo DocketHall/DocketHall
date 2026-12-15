@@ -838,6 +838,8 @@ def generate_recurring_renewals(
     record_audit(
         user["username"],
         "permits.generate_renewals",
+        "permits",
+        "recurring",
         f"days={body.days_ahead}, created_bills={res['created_bills']}, emailed={res['emailed']}",
     )
     return res
