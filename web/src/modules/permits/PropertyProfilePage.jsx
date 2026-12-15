@@ -84,14 +84,15 @@ function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange, pins, selecte
               key={p.id}
               type="button"
               title={`${p.parcel_id} — ${p.address}`}
+              aria-pressed={isSel}
               onClick={() => onSelectPin(p)}
               style={{
                 position: 'absolute',
                 left: px,
                 top: py,
                 transform: 'translate(-50%, -50%)',
-                width: isSel ? 22 : 16,
-                height: isSel ? 22 : 16,
+                width: isSel ? 28 : 24,
+                height: isSel ? 28 : 24,
                 borderRadius: '50%',
                 background: p.color,
                 border: isSel ? '3px solid #0f172a' : '2px solid #fff',
@@ -290,7 +291,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               Unified property history linking Permits, Field Inspections, Recurring Compliance Programs, and Code Enforcement cases.
             </p>
           </div>
-          <button type="button" className="btn sm" onClick={() => setShowMap((v) => !v)}>
+          <button type="button" className="btn sm" aria-expanded={showMap} onClick={() => setShowMap((v) => !v)}>
             {showMap ? 'Hide Parcel & GIS Map' : 'Interactive Parcel / GIS Map'}
           </button>
         </div>
@@ -468,27 +469,37 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   </div>
                 </div>
               ) : (
-                <svg viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                <svg role="img" aria-label="GeoJSON parcel map" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
                   {geojsonFeatures.map((f, idx) => {
                     const rings = f.geometry?.type === 'Polygon' ? f.geometry.coordinates : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : []);
                     const props = f.properties || {};
                     const fPid = props.parcel_id || props.PARCEL_ID || props.PIN || '';
                     const fAddr = props.address || props.ADDRESS || props.SITE_ADDR || '';
+                    const selectFeature = () => {
+                      if (fPid || fAddr) {
+                        setParcelId(String(fPid));
+                        setAddress(String(fAddr));
+                        loadProfile(String(fPid), String(fAddr));
+                      }
+                    };
                     return rings.map((ring, rIdx) => {
                       const pts = ring.map((c) => proj(Number(c[0]), Number(c[1])).join(',')).join(' ');
                       return (
                         <polygon
                           key={`${idx}-${rIdx}`}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Select parcel ${fPid || fAddr || `#${idx + 1}`}`}
                           points={pts}
                           fill="#dbeafe"
-                          stroke="#2563eb"
+                          stroke="#1d4ed8"
                           strokeWidth="1.2"
                           style={{ cursor: 'pointer' }}
-                          onClick={() => {
-                            if (fPid || fAddr) {
-                              setParcelId(String(fPid));
-                              setAddress(String(fAddr));
-                              loadProfile(String(fPid), String(fAddr));
+                          onClick={selectFeature}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              selectFeature();
                             }
                           }}
                         >
@@ -501,15 +512,25 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     const [cx, cy] = (mp.longitude != null && mp.latitude != null)
                       ? proj(Number(mp.longitude), Number(mp.latitude))
                       : [55 + (idx % 8) * 68, 48 + Math.floor(idx / 8) * 58];
-                    const fill = mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#2563eb' : '#16a34a');
+                    const fill = mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#1d4ed8' : '#15803d');
+                    const selectParcel = () => {
+                      setParcelId(mp.parcel_id || '');
+                      setAddress(mp.address || '');
+                      loadProfile(mp.parcel_id || '', mp.address || '');
+                    };
                     return (
                       <g
                         key={mp.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open parcel ${mp.parcel_id || ''} ${mp.address || ''}`.trim()}
                         style={{ cursor: 'pointer' }}
-                        onClick={() => {
-                          setParcelId(mp.parcel_id || '');
-                          setAddress(mp.address || '');
-                          loadProfile(mp.parcel_id || '', mp.address || '');
+                        onClick={selectParcel}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            selectParcel();
+                          }
                         }}
                       >
                         <circle cx={cx} cy={cy} r="9" fill={fill} stroke="#fff" strokeWidth="2" />
@@ -604,6 +625,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   <button
                     type="button"
                     className="btn sm"
+                    aria-expanded={showTable}
                     onClick={() => setShowSavedList((v) => !v)}
                   >
                     {showTable ? '▾ Hide Saved Parcels' : `▸ Browse Saved Parcels (${allParcels.length})`}
@@ -789,7 +811,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.permits.length ? (
               <p className="muted">No permits linked to this property.</p>
             ) : (
-              <table aria-label="Permits ( )">
+              <table aria-label="Permits">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Contractor</th><th scope="col">Status</th><th scope="col">Submitted</th><th scope="col">Open</th></tr>
                 </thead>
@@ -919,7 +941,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.inspections.length ? (
               <p className="muted">No permit inspections recorded for this property.</p>
             ) : (
-              <table aria-label="Field Inspections ( )">
+              <table aria-label="Field Inspections">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Inspection Type</th><th scope="col">Date</th><th scope="col">Inspector</th><th scope="col">Result</th><th scope="col">Notes</th></tr>
                 </thead>
@@ -944,7 +966,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.compliance_programs.length ? (
               <p className="muted">No Rental / STR / Fire recurring compliance programs on this property.</p>
             ) : (
-              <table aria-label="Recurring Compliance Programs ( )">
+              <table aria-label="Recurring Compliance Programs">
                 <thead>
                   <tr><th scope="col">Program</th><th scope="col">Owner / Agent</th><th scope="col">Next Due</th><th scope="col">Last Result</th><th scope="col">Status</th></tr>
                 </thead>
@@ -968,7 +990,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.code_enforcement.length ? (
               <p className="muted">No code enforcement cases on record for this address.</p>
             ) : (
-              <table aria-label="Code Enforcement Cases ( )">
+              <table aria-label="Code Enforcement Cases">
                 <thead>
                   <tr><th scope="col">Case #</th><th scope="col">Ordinance</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Reinspection / NOV</th><th scope="col">Open</th></tr>
                 </thead>

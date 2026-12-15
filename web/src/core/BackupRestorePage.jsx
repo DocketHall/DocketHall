@@ -453,7 +453,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
         {snapshots.length > 0 && (
           <div style={{ marginTop: '.85rem' }}>
             <h3 style={{ fontSize: '.95rem', marginBottom: '.4rem' }}>Recent Offsite Snapshots ({snapshots.length})</h3>
-            <table aria-label="Recent Offsite Snapshots ( )">
+            <table aria-label="Recent Offsite Snapshots">
               <thead>
                 <tr><th scope="col">Object Key</th><th scope="col">Size</th><th scope="col">Timestamp</th><th scope="col">Action</th></tr>
               </thead>

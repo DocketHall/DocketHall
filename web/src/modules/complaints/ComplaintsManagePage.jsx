@@ -637,6 +637,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <button
                     type="button"
                     className="btn"
+                    aria-expanded={showNov}
                     onClick={() => setShowNov((v) => !v)}
                   >
                     Issue Notice of Violation
@@ -803,6 +804,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Remove reinspection on ${ri.inspect_date || 'TBD'}`}
                         onClick={async () => {
                           const updated = await api(`/api/complaints/${selected.id}/reinspections/${ri.id}`, { method: 'DELETE' });
                           setSelected(updated);

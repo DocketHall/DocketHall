@@ -252,7 +252,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         {!filteredAlerts.length ? (
           <p className="muted" style={{ margin: 0 }}>All open items are currently within SLA thresholds.</p>
         ) : (
-          <table aria-label="Active Overdue & Approaching Items ( )">
+          <table aria-label="Active Overdue & Approaching Items">
             <thead>
               <tr>
                 <th scope="col">Reference</th>

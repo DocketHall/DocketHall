@@ -505,7 +505,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               <p style={{ margin: 0, color: '#64748b' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table aria-label="Utility Bills ( )" className="data-table">
+                <table aria-label="Utility Bills" className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">Ref #</th>

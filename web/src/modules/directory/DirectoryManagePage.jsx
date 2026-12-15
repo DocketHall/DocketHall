@@ -345,7 +345,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {contacts.length === 0 ? (
               <p className="muted">No directory entries yet.</p>
             ) : (
-              <table aria-label="Directory Entries ( )">
+              <table aria-label="Directory Entries">
                 <thead>
                   <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>
@@ -467,7 +467,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {resources.length === 0 ? (
               <p className="muted">No local businesses or community resources added yet.</p>
             ) : (
-              <table aria-label="Local Businesses & Community Resources ( )">
+              <table aria-label="Local Businesses & Community Resources">
                 <thead>
                   <tr><th scope="col">Name &amp; Details</th><th scope="col">Category</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>
@@ -590,7 +590,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
           </div>
           <div className="card">
             <h2>Boards &amp; Commissions Roster ({boards.length})</h2>
-            <table aria-label="Boards & Commissions Roster ( )">
+            <table aria-label="Boards & Commissions Roster">
               <thead><tr><th scope="col">Board &amp; Seat</th><th scope="col">Member</th><th scope="col">Term</th><th scope="col">Actions</th></tr></thead>
               <tbody>
                 {boards.map((b) => (
@@ -657,7 +657,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {faqs.length === 0 ? (
               <p className="muted">No FAQs added yet.</p>
             ) : (
-              <table aria-label="FAQs ( )">
+              <table aria-label="FAQs">
                 <thead>
                   <tr><th scope="col">Question</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>
@@ -800,7 +800,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {locations.length === 0 ? (
               <p className="muted">No locations yet.</p>
             ) : (
-              <table aria-label="Locations & Parks ( )">
+              <table aria-label="Locations & Parks">
                 <thead>
                   <tr><th scope="col">Location</th><th scope="col">Category</th><th scope="col">Address &amp; Hours</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>

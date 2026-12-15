@@ -189,10 +189,11 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <div className="between" style={{ marginBottom: '.3rem' }}>
-              <label style={{ margin: 0 }}>Codified Text</label>
+              <label htmlFor="sectioneditor-codified-text" style={{ margin: 0 }}>Codified Text</label>
               <div className="actions">
                 <button
                   type="button"
+                  aria-pressed={!previewMode}
                   className={`btn sm${!previewMode ? ' primary' : ''}`}
                   onClick={() => setPreviewMode(false)}
                 >
@@ -200,6 +201,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={previewMode}
                   className={`btn sm${previewMode ? ' primary' : ''}`}
                   onClick={() => setPreviewMode(true)}
                 >
@@ -288,7 +290,8 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 )}
               </div>
             ) : (
-              <textarea aria-label="Enter full codified ordinance text here"
+              <textarea
+                id="sectioneditor-codified-text"
                 ref={taRef}
                 rows={12}
                 placeholder="Enter full codified ordinance text here..."
