@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth import _verify_recent_reauth_for_user, current_user, require_not_demo_mode
 from .blog_utils import validate_optional_email
+from .crypto import decrypt_secret
 from .db import pool
 from .payments.schema import _get_external_payment_url
 from .registry import get_enabled_module_ids
@@ -94,7 +95,7 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
         stripe_row = conn.execute(
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
-        stripe_enabled = bool(stripe_row and stripe_row[0] and (stripe_row[1] or "").strip())
+        stripe_enabled = bool(stripe_row and stripe_row[0] and decrypt_secret(stripe_row[1] or "").strip())
         external_payment_url = _get_external_payment_url(conn)
 
         if "permits" in enabled:
