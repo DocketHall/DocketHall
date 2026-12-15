@@ -342,6 +342,7 @@ def post_complaint_message(
     user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
 ):
     """Post a two-way message on a complaint (or internal staff note)."""
+    # audit-exempt: logged in complaint_activity_log
     text = body.body.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Message text is required")

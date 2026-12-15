@@ -855,6 +855,7 @@ def _sse_ai_stream(
 
 @router.post("/command")
 async def run_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_user)):
+    # audit-exempt: _run_ai_command calls record_audit()
     _require_ai_module_enabled()
     hist = [{"role": m.role, "text": m.text} for m in body.history]
     pctx = body.page_context.model_dump() if body.page_context else None
@@ -863,6 +864,7 @@ async def run_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_use
 
 @router.post("/command/stream")
 async def stream_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_user)):
+    # audit-exempt: _sse_ai_stream / _run_ai_command calls record_audit()
     _require_ai_module_enabled()
     hist = [{"role": m.role, "text": m.text} for m in body.history]
     pctx = body.page_context.model_dump() if body.page_context else None
@@ -871,6 +873,7 @@ async def stream_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_
 
 @router.post("/confirm")
 async def confirm_ai_actions(body: AiConfirmIn, user: dict = Depends(_require_ai_user)):
+    # audit-exempt: _execute_confirmed_actions calls record_audit()
     _require_ai_module_enabled()
     return await run_in_threadpool(_execute_confirmed_actions, body.pending_actions, user)
 
@@ -1049,6 +1052,7 @@ async def evaluate_permit_ai(
     body: PermitEvaluateIn,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    # audit-exempt: AI evaluation stored in permit_ai_reviews
     _require_ai_module_enabled()
     feature_key = "permit_completeness_check" if body.check_type == "completeness" else "permit_code_check"
     if not is_feature_enabled("ai_assistant", feature_key):

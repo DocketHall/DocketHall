@@ -17,7 +17,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [x] **Add an AST check in [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py)** forbidding `_remove_storage_objects(` or `.remove_object(` inside a `with pool.connection()` scope.
 
 ## D. Centralized Audit Logging
-- [ ] **Expand `scripts/security_guard.py` (Rule 26)** to require `record_audit(` (or an explicit `# audit-exempt: <reason>` comment) on all `@router.delete` and `@router.post` / `@router.patch` staff and admin handlers across `api/app/`.
+- [x] **Expand `scripts/security_guard.py` (Rule 26)** to require `record_audit(` (or an explicit `# audit-exempt: <reason>` comment) on all `@router.delete` and `@router.post` / `@router.patch` staff and admin handlers across `api/app/`.
 
 ## E. Secrets & Session Lifecycle Hygiene
 - [ ] **Standardize on `*_FILE` Docker secrets** in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) for sensitive credentials (`PLATFORM_ADMIN_TOKEN`, `SESSION_SECRET`, `SMTP_PASSWORD`, `GEMINI_API_KEY`, `PLATFORM_SUPPORT_PASSWORD`).
@@ -35,7 +35,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 
 ### Quick Wins (Low Effort, High Leverage)
 - [x] Configure `ConnectionPool(..., timeout=10.0)` and `statement_timeout` in [`api/app/db.py`](file:///Users/hankinsr/civic/civicdesk/api/app/db.py).
-- [ ] Expand [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py) AST checks for `async def` blocking calls, in-transaction S3 calls/deletes, and audit coverage.
+- [x] Expand [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py) AST checks for `async def` blocking calls, in-transaction S3 calls/deletes, and audit coverage.
 - [ ] Extract shared Nginx rate-limit `location` blocks and add the route-parity test in `tests/`.
 - [ ] Add startup warnings in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py) for plaintext secrets in managed hosting.
 

@@ -76,7 +76,9 @@ async def upload_branding_logo(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
 ):
-    return await agendas.upload_preferences_logo(file=file, _=user)
+    res = await agendas.upload_preferences_logo(file=file, _=user)
+    record_audit(user["username"], "branding.logo_uploaded", "agenda_preferences", 1, "Uploaded site branding logo")
+    return res
 
 
 @router.delete("/logo")
@@ -99,7 +101,9 @@ async def upload_branding_hero(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
 ):
-    return await agendas.upload_preferences_hero(file=file, _=user)
+    res = await agendas.upload_preferences_hero(file=file, _=user)
+    record_audit(user["username"], "branding.hero_uploaded", "agenda_preferences", 1, "Uploaded site branding hero image")
+    return res
 
 
 @router.delete("/hero")

@@ -263,6 +263,7 @@ async def bulk_import_linked_pdfs(
     body: BulkImportLinkedIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    # audit-exempt: _run_bulk_linked_worker calls record_audit()
     require_not_demo_mode("Bulk external PDF import")
     return await run_in_threadpool(_run_bulk_linked_worker, body, user)
 
@@ -483,6 +484,7 @@ async def bulk_section_action(
     body: BulkSectionActionIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    # audit-exempt: _bulk_section_action_worker calls record_audit()
     action = (body.action or "").strip().lower()
     if action not in _ALLOWED_BULK_ACTIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {body.action}")

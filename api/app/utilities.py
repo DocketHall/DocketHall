@@ -645,6 +645,7 @@ class CalculatePreviewIn(BaseModel):
 
 @router.post("/calculate")
 def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(_require_utilities_staff)):
+    # audit-exempt: read-only utility charge calculation preview
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
@@ -1781,6 +1782,7 @@ def apply_utility_late_fees(
     user: dict = Depends(_require_utilities_staff),
 ):
     """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
+    # audit-exempt: _apply_late_fees_impl calls record_audit()
     if send_emails:
         require_not_demo_mode("Sending utility late fee emails")
     from .integrations import send_direct_email

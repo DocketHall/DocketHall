@@ -261,6 +261,7 @@ async def check_uploaded_pdf(
     _: dict = Depends(_require_authenticated),
 ):
     data = await file.read(_MAX_CHECK_BYTES + 1)
+    # audit-exempt: stateless uploaded-PDF compliance check
     if len(data) > _MAX_CHECK_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
     if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):

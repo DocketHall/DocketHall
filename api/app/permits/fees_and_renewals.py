@@ -558,6 +558,14 @@ def push_permit_to_agenda_backlog(
             "VALUES (%s, 'Pushed to Agenda Backlog', %s, %s)",
             (permit_id, user["username"], f"Backlog item #{row[0]} ({target_body})"),
         )
+        record_audit(
+            user["username"],
+            "permits.pushed_to_agenda",
+            "permits",
+            str(permit_id),
+            f"Backlog item #{row[0]} ({target_body})",
+            conn=conn,
+        )
         return _get_permit_or_404(conn, permit_id, include_internal=True)
 
 
