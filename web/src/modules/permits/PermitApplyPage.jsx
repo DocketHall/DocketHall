@@ -750,7 +750,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                     <span>[{q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
                     <button
                       type="button"
-                      style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, padding: 0, lineHeight: 1 }}
+                      aria-label={`Remove ${q.file.name}`}
+                      style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
                       onClick={() => setQueuedDocs(prev => prev.filter((_, i) => i !== idx))}
                     >
                       &times;

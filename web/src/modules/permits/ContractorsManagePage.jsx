@@ -161,7 +161,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           <button
             type="button"
             className="btn sm danger"
-            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
+            aria-label={`Remove document ${d.title || d.filename || ''}`}
+            style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', fontSize: '.78rem' }}
             onClick={async () => {
               await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
               showToast('Document removed', 'ok');
@@ -177,7 +178,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           aria-label={`Document category for ${c.business_name}`}
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
-          style={{ width: 'auto', padding: '.1rem .35rem', fontSize: '.74rem' }}
+          style={{ width: 'auto', minHeight: 24, padding: '.2rem .45rem', fontSize: '.78rem' }}
         >
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="State License">State License</option>

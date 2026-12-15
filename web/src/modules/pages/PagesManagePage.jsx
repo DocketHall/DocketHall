@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
-import { getLinkTextWarnings } from '../../core/a11y.js';
+import { getLinkTextWarnings, scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 
@@ -242,7 +242,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" onClick={() => { setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+                        <button type="button" className="btn sm" onClick={() => { setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
