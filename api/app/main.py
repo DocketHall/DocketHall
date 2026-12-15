@@ -118,8 +118,10 @@ def _warn_plaintext_managed_secrets() -> None:
     for var in (
         "PLATFORM_ADMIN_TOKEN",
         "SESSION_SECRET",
+        "SECRETS_ENCRYPTION_KEY",
         "SMTP_PASSWORD",
         "GEMINI_API_KEY",
+        "META_AI_API_KEY",
         "PLATFORM_SUPPORT_PASSWORD",
         "POSTGRES_PASSWORD",
         "S3_SECRET_KEY",
@@ -308,6 +310,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
     has_auth_hdr = bool(
         request.cookies.get(auth.SESSION_COOKIE)
         or (request.headers.get("authorization") or "").strip()
+        or (request.headers.get("x-platform-token") or "").strip()
         or (request.headers.get("x-platform-admin-token") or "").strip()
     )
     if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
