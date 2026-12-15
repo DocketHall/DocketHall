@@ -251,13 +251,15 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         rule = rate_limit.match_rate_limit_rule(request.method, request.url.path)
         if rule:
             rule_key, limit, window = rule
+            tenant_slug = tenancy.get_current_tenant_slug() or "default"
+            scoped_key = f"{tenant_slug}:{rule_key}"
             client_ip = rate_limit.get_client_ip(request)
             if rate_limit.is_shared_rate_limiting_enabled():
                 allowed, remaining, retry_after = await run_in_threadpool(
-                    rate_limit.rate_limiter.check, rule_key, client_ip, limit, window
+                    rate_limit.rate_limiter.check, scoped_key, client_ip, limit, window
                 )
             else:
-                allowed, remaining, retry_after = rate_limit.rate_limiter.check(rule_key, client_ip, limit, window)
+                allowed, remaining, retry_after = rate_limit.rate_limiter.check(scoped_key, client_ip, limit, window)
             if not allowed:
                 return JSONResponse(
                     status_code=429,
@@ -291,6 +293,12 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
     dur_ms = round((time.monotonic() - t0) * 1000, 1)
     response.headers["X-Request-ID"] = req_id
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if not (response.headers.get("content-type") or "").startswith("text/html"):
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    if auth.COOKIE_SECURE:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
         p = request.url.path
         if p == "/api/branding/logo":

@@ -268,6 +268,9 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
             except Exception:
                 toc = []
 
+            if len(doc) > 1000:
+                raise ValueError(f"PDF exceeds maximum supported page count ({len(doc)} > 1000)")
+
             font_sizes: Counter[float] = Counter()
             raw_page_lines: list[list[dict]] = []
 

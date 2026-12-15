@@ -108,7 +108,14 @@ JSON
 fi
 
 if ! command -v docker >/dev/null 2>&1; then
-  curl -fsSL https://get.docker.com | sh
+  install -m 0755 -d /etc/apt/keyrings
+  . /etc/os-release
+  DOCKER_DISTRO="${ID:-ubuntu}"
+  curl -fsSL "https://download.docker.com/linux/${DOCKER_DISTRO}/gpg" -o /etc/apt/keyrings/docker.asc
+  chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${DOCKER_DISTRO} ${VERSION_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
+  apt-get update -qq
+  apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null
 fi
 systemctl enable --now docker
 
@@ -121,6 +128,8 @@ if ! command -v caddy >/dev/null 2>&1; then
 fi
 
 if command -v ufw >/dev/null 2>&1; then
+  ufw default deny incoming >/dev/null 2>&1 || true
+  ufw default allow outgoing >/dev/null 2>&1 || true
   ufw allow 22/tcp >/dev/null 2>&1 || true
   ufw allow 80/tcp >/dev/null 2>&1 || true
   ufw allow 443/tcp >/dev/null 2>&1 || true
@@ -207,9 +216,11 @@ export CIVICDESK_UPGRADE_SOURCE="$UPGRADE_DIR"
 mkdir -p /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
 chmod 700 /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
 if [ -f "${INSTALL_DIR}/scripts/release-signing-key.asc" ]; then
-  GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import "${INSTALL_DIR}/scripts/release-signing-key.asc" >/dev/null 2>&1 || true
+  GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import "${INSTALL_DIR}/scripts/release-signing-key.asc" >/dev/null 2>&1
 elif [ -n "${CIVICDESK_RELEASE_GPG_KEY_URL:-}" ]; then
-  curl -fsSL "$CIVICDESK_RELEASE_GPG_KEY_URL" | GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import >/dev/null 2>&1 || true
+  curl -fsSL "$CIVICDESK_RELEASE_GPG_KEY_URL" | GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import >/dev/null 2>&1
+elif [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+  echo "WARNING: No release-signing-key.asc or CIVICDESK_RELEASE_GPG_KEY_URL found; import a signing key into /etc/civicdesk/gnupg before running automated upgrades." >&2
 fi
 
 write_env_file /etc/civicdesk/upgrade.env \
@@ -278,7 +289,7 @@ systemctl restart systemd-journald || true
 cat >/usr/local/sbin/dockethall-weekly-maintenance.sh <<'MAINT'
 #!/usr/bin/env bash
 set -euo pipefail
-for img in postgres:16-alpine chrislusf/seaweedfs:3.79 python:3.12-slim nginxinc/nginx-unprivileged:1.27-alpine; do
+for img in postgres:16-alpine chrislusf/seaweedfs:3.79 python:3.13-slim nginxinc/nginx-unprivileged:1.31-alpine; do
   docker pull -q "$img" || true
 done
 docker image prune -af --filter "until=168h" || true
