@@ -20,7 +20,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [x] **Expand `scripts/security_guard.py` (Rule 26)** to require `record_audit(` (or an explicit `# audit-exempt: <reason>` comment) on all `@router.delete` and `@router.post` / `@router.patch` staff and admin handlers across `api/app/`.
 
 ## E. Secrets & Session Lifecycle Hygiene
-- [ ] **Standardize on `*_FILE` Docker secrets** in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) for sensitive credentials (`PLATFORM_ADMIN_TOKEN`, `SESSION_SECRET`, `SMTP_PASSWORD`, `GEMINI_API_KEY`, `PLATFORM_SUPPORT_PASSWORD`).
+- [x] **Standardize on `*_FILE` Docker secrets** in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) for sensitive credentials (`PLATFORM_ADMIN_TOKEN`, `SESSION_SECRET`, `SMTP_PASSWORD`, `GEMINI_API_KEY`, `PLATFORM_SUPPORT_PASSWORD`).
 - [x] **Warn on plaintext secrets in managed hosting** in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py): emit a startup warning when `is_managed_hosting()` is true and sensitive secrets are supplied via plaintext environment variables instead of `*_FILE`.
 - [ ] **Add optional TOTP 2FA** for privileged `admin` and `infra_admin` roles.
 - [ ] **Require recent re-authentication** (e.g., password confirmation within the last 10 minutes) for destructive infrastructure actions (`POST /api/backup/import`, `POST /api/system/upgrade`, and `/api/platform/tenants`).
@@ -41,7 +41,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 
 ### Medium-Term
 - [x] Introduce `StorageCleanupBag` / `post_commit_delete` helper for post-commit object-storage cleanup.
-- [ ] Migrate sensitive stack variables in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) to `*_FILE` Docker secrets.
+- [x] Migrate sensitive stack variables in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) to `*_FILE` Docker secrets.
 - [ ] Require recent re-authentication on destructive admin/infra endpoints.
 
 ### Longer-Term
