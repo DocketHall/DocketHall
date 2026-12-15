@@ -56,7 +56,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
     assert uphold.status_code == 200, uphold.text
     u_data = uphold.json()
     assert u_data["dispute_status"] == "upheld"
-    assert u_data["amount_due"] == "25.00"
+    assert u_data["amount_due"] == "$25.00"
 
     # 5. Second citation contested and dismissed/voided
     c2_res = admin_client.post(

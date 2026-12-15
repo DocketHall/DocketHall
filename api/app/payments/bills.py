@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
@@ -42,6 +42,38 @@ BillType = Literal["utility", "citation", "license", "misc"]
 BillStatus = Literal["unpaid", "paid", "waived"]
 
 
+_BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+class BillLineItemIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(..., min_length=1, max_length=200)
+    amount: str = Field(default="", max_length=32)
+
+    @field_validator("label")
+    @classmethod
+    def _clean_label(cls, v: str) -> str:
+        clean = v.strip()
+        if not clean:
+            raise ValueError("Line item label cannot be empty")
+        return clean
+
+    @field_validator("amount")
+    @classmethod
+    def _clean_amount(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            return ""
+        if not _BILL_AMOUNT_RE.match(cleaned):
+            raise ValueError("Invalid line item amount format")
+        cents = _parse_cents(cleaned)
+        if cents < 0:
+            raise ValueError("Line item amount cannot be negative")
+        return f"${cents / 100:.2f}"
+
+
 class BillIn(BaseModel):
     reference_number: str = Field(default="", max_length=64)
     bill_type: BillType = "utility"
@@ -54,7 +86,7 @@ class BillIn(BaseModel):
     due_date: str = Field(default="", max_length=32)
     notes: str = Field(default="", max_length=2000)
     gl_account_code: str = Field(default="", max_length=64)
-    line_items: list[dict] | None = Field(default=None, max_length=100)
+    line_items: list[BillLineItemIn] | None = Field(default=None, max_length=100)
 
     @field_validator("payer_email")
     @classmethod
@@ -79,7 +111,7 @@ class BillPatchIn(BaseModel):
     dispute_status: str | None = Field(default=None, max_length=32)
     dispute_notes: str | None = Field(default=None, max_length=2000)
     gl_account_code: str | None = Field(default=None, max_length=64)
-    line_items: list[dict] | None = Field(default=None, max_length=100)
+    line_items: list[BillLineItemIn] | None = Field(default=None, max_length=100)
 
     @field_validator("payer_email")
     @classmethod
@@ -256,9 +288,9 @@ def list_bills(
 @router.post("/bills", status_code=201)
 def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
     _require_bill_type_permission(user, body.bill_type)
-    if _parse_cents(body.amount_due) <= 0:
-        raise HTTPException(status_code=400, detail="Enter a positive dollar amount due (e.g. $45.00)")
+    clean_amount_due = _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
     clean_due = _validate_optional_iso_date(body.due_date, "due_date")
+    line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])
     prefix_map = {"utility": "UTIL", "citation": "CIT", "license": "LIC", "misc": "FEE"}
     prefix = prefix_map.get(body.bill_type, "BILL")
     ref = body.reference_number.strip().upper()
@@ -281,12 +313,12 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                             body.payer_email.strip(),
                             body.service_address.strip(),
                             body.description.strip(),
-                            body.amount_due.strip(),
+                            clean_amount_due,
                             clean_due,
                             body.notes.strip(),
                             user["username"],
                             body.gl_account_code.strip(),
-                            json.dumps(body.line_items or []),
+                            line_items_json,
                         ),
                     ).fetchone()
                     ref = f"{prefix}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
@@ -313,22 +345,18 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                         body.payer_email.strip(),
                         body.service_address.strip(),
                         body.description.strip(),
-                        body.amount_due.strip(),
+                        clean_amount_due,
                         clean_due,
                         body.notes.strip(),
                         user["username"],
                         body.gl_account_code.strip(),
-                        json.dumps(body.line_items or []),
+                        line_items_json,
                     ),
                 ).fetchone()
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists")
     record_audit(user["username"], "bill.created", "municipal_bills", row[0], f"Created {body.bill_type} bill {ref}")
     return _row_to_bill(row, include_private=True)
-
-
-_BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
-_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -> str:
@@ -357,7 +385,7 @@ def _validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False
     cents = _parse_cents(cleaned)
     if cents < 0 or (not allow_zero and cents <= 0):
         raise HTTPException(status_code=400, detail=f"{field_name} must be a positive dollar amount")
-    return cleaned
+    return f"${cents / 100:.2f}"
 
 
 @router.patch("/bills/{bill_id}")
@@ -366,10 +394,8 @@ def update_bill(
     body: BillPatchIn,
     user: dict = Depends(_require_billing_staff),
 ):
-    if body.amount_due is not None:
-        _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
-    if body.amount_paid is not None:
-        _validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True)
+    clean_due_amt = _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
+    clean_paid_amt = _validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
     if body.due_date is not None:
         _validate_optional_iso_date(body.due_date, "due_date")
     normalized_dispute: str | None = None
@@ -401,20 +427,26 @@ def update_bill(
         params: list = []
         for field in (
             "bill_type", "account_number", "payer_name", "payer_email",
-            "service_address", "description", "amount_due", "due_date",
-            "payment_method", "payment_ref", "notes", "amount_paid",
+            "service_address", "description", "due_date",
+            "payment_method", "payment_ref", "notes",
             "dispute_notes", "gl_account_code",
         ):
             val = getattr(body, field)
             if val is not None:
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
                 params.append(val.strip())
+        if clean_due_amt is not None:
+            sets.append(sql.SQL("amount_due = %s"))
+            params.append(clean_due_amt)
+        if clean_paid_amt is not None:
+            sets.append(sql.SQL("amount_paid = %s"))
+            params.append(clean_paid_amt)
         if normalized_dispute is not None:
             sets.append(sql.SQL("dispute_status = %s"))
             params.append(normalized_dispute)
         if body.line_items is not None:
             sets.append(sql.SQL("line_items = %s::jsonb"))
-            params.append(json.dumps(body.line_items))
+            params.append(json.dumps([li.model_dump() for li in body.line_items]))
         if body.payment_status is not None:
             sets.append(sql.SQL("payment_status = %s"))
             params.append(body.payment_status)
@@ -509,7 +541,11 @@ def download_bills_csv_template(_: dict = Depends(_require_billing_staff)):
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="dockethall-bills-import-template.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="dockethall-bills-import-template.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
@@ -546,7 +582,7 @@ async def import_bills_csv(
         processed_rows = 0
         affected_utility_accounts: set[str] = set()
         pending_emails: list[tuple[str, str, str]] = []
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             for row in reader:
                 processed_rows += 1
                 if processed_rows > MAX_BILLS_CSV_ROWS:
@@ -555,8 +591,9 @@ async def import_bills_csv(
                 if btype not in ("utility", "citation", "license", "misc"):
                     btype = "utility"
                 _require_bill_type_permission(user, btype)
-                amt = (row.get("amount_due") or "").strip()
-                if _parse_cents(amt) <= 0:
+                try:
+                    amt = _validate_bill_amount(row.get("amount_due") or "", field_name="amount_due", allow_zero=False)
+                except HTTPException:
                     skipped += 1
                     continue
                 acct = (row.get("account_number") or "").strip()
@@ -575,20 +612,19 @@ async def import_bills_csv(
                     continue
                 ref = (row.get("reference_number") or "").strip().upper()
                 if not ref:
-                    with conn.transaction():
-                        tmp_ref = f"{btype[:4].upper()}-TMP-{uuid.uuid4().hex[:8].upper()}"
-                        inserted = conn.execute(
-                            "INSERT INTO municipal_bills "
-                            "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                            " service_address, description, amount_due, due_date, created_by) "
-                            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                            (tmp_ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
-                        ).fetchone()
-                        ref = f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
-                        conn.execute(
-                            "UPDATE municipal_bills SET reference_number = %s WHERE id = %s",
-                            (ref, inserted[0]),
-                        )
+                    tmp_ref = f"{btype[:4].upper()}-TMP-{uuid.uuid4().hex[:8].upper()}"
+                    inserted = conn.execute(
+                        "INSERT INTO municipal_bills "
+                        "(reference_number, bill_type, account_number, payer_name, payer_email, "
+                        " service_address, description, amount_due, due_date, created_by) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                        (tmp_ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
+                    ).fetchone()
+                    ref = f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
+                    conn.execute(
+                        "UPDATE municipal_bills SET reference_number = %s WHERE id = %s",
+                        (ref, inserted[0]),
+                    )
                     created += 1
                     if btype == "utility" and acct:
                         affected_utility_accounts.add(acct)
@@ -740,7 +776,8 @@ def apply_late_fees(
 
     if body.send_emails:
         require_not_demo_mode("Sending late fee emails")
-    flat_cents = _parse_cents(body.flat_fee)
+    clean_flat = _validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
+    flat_cents = _parse_cents(clean_flat)
     pct = max(0.0, float(body.percent_fee or 0.0))
     deferred_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn:
@@ -791,6 +828,7 @@ def get_billing_automation_settings(_: dict = Depends(_require_billing_staff)):
 @router.put("/automation-settings")
 def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("settings.manage"))):
     require_not_demo_mode("Updating billing automation settings")
+    clean_flat = _validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True) or "$0.00"
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
@@ -807,14 +845,14 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
             (
                 body.auto_late_fees_enabled,
                 body.grace_days,
-                body.flat_fee.strip() or "$0.00",
+                clean_flat,
                 body.percent_fee,
                 body.delinquency_notice_days,
                 body.send_emails,
             ),
         )
     record_audit(user["username"], "billing.automation_updated", "billing_automation", "1", "Updated billing automation settings")
-    return body.model_dump()
+    return {**body.model_dump(), "flat_fee": clean_flat}
 
 
 def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
@@ -843,7 +881,8 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         ).fetchone()
         if not cfg or not cfg[0]:
             return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
-        flat_cents = _parse_cents(cfg[2])
+        clean_flat = _validate_bill_amount(str(cfg[2] or ""), field_name="flat_fee", allow_zero=True)
+        flat_cents = _parse_cents(clean_flat)
         pct = float(cfg[3] or 0.0)
         grace_days = int(cfg[1] or 0)
         delinq_days = int(cfg[4] or 15)
@@ -1008,9 +1047,8 @@ def record_partial_or_full_payment(
     user: dict = Depends(_require_billing_staff),
 ):
     # audit-exempt: _apply_bill_payment calls record_audit()
-    pay_cents = _parse_cents(body.payment_amount)
-    if pay_cents <= 0:
-        raise HTTPException(status_code=400, detail="Enter a positive payment amount")
+    clean_pay = _validate_bill_amount(body.payment_amount, field_name="payment_amount", allow_zero=False)
+    pay_cents = _parse_cents(clean_pay)
     method = body.payment_method.strip() or "check"
     ref = body.payment_ref.strip()
     with pool.connection() as conn, conn.transaction():
@@ -1030,9 +1068,8 @@ def record_bill_refund(
     body: RefundIn,
     user: dict = Depends(_require_billing_staff),
 ):
-    refund_cents = _parse_cents(body.refund_amount)
-    if refund_cents <= 0:
-        raise HTTPException(status_code=400, detail="Enter a positive refund amount")
+    clean_refund = _validate_bill_amount(body.refund_amount, field_name="refund_amount", allow_zero=False)
+    refund_cents = _parse_cents(clean_refund)
     method = body.refund_method.strip() or "check"
     ref = body.refund_ref.strip()
     reason = body.reason.strip()
