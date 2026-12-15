@@ -25,6 +25,52 @@ from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 
 
+def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    """Attach a text document to an agenda item outside an outer DB connection checkout."""
+    from ..auth import is_demo_mode
+    from ..audit import record_audit
+    from ..db import pool
+    if is_demo_mode():
+        return {"ok": False, "error": "Adding agenda item attachments is disabled in demo mode"}, None
+    from .. import agendas as _agendas
+
+    ag_id = int(args["agenda_id"])
+    with pool.connection() as conn:
+        ag_row = conn.execute("SELECT id, title FROM agendas WHERE id = %s", (ag_id,)).fetchone()
+        if not ag_row:
+            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
+        if args.get("item_id") is not None:
+            item_id = int(args["item_id"])
+            it_row = conn.execute(
+                "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (item_id, ag_id),
+            ).fetchone()
+        else:
+            it_row = conn.execute(
+                "SELECT id, title FROM agenda_items WHERE agenda_id = %s ORDER BY id DESC LIMIT 1",
+                (ag_id,),
+            ).fetchone()
+        if not it_row:
+            return {"ok": False, "error": f"No agenda item found on agenda #{ag_id}. Add an agenda item first."}, None
+    item_id = it_row[0]
+    doc_title = str(args.get("title") or "").strip() or "Attachment"
+    doc_content = str(args.get("content") or "").strip()
+    if not doc_content:
+        return {"ok": False, "error": "Attachment content cannot be empty"}, None
+    _agendas.create_text_document(
+        ag_id,
+        item_id,
+        _agendas.TextDocIn(title=doc_title, content=doc_content),
+        user,
+    )
+    summary = f"Attached '{doc_title}' to '{it_row[1]}' on {ag_row[1]}"
+    record_audit(user["username"], "ai.add_agenda_item_attachment", "agenda_items", str(item_id), summary)
+    return (
+        {"ok": True, "agenda_id": ag_id, "item_id": item_id, "title": doc_title},
+        {"tool": "add_agenda_item_attachment", "summary": summary, "route": f"/app/agendas/{ag_id}"},
+    )
+
+
 def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
     if name == "create_agenda":
         title = str(args.get("title") or "").strip() or "Meeting Agenda"
