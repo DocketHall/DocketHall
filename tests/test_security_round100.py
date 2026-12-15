@@ -45,7 +45,7 @@ class SecurityRound100Tests(unittest.TestCase):
     def test_global_public_search_checks_codification_ancestor_publication(self):
         search_src = (ROOT / "api" / "app" / "search.py").read_text(encoding="utf-8")
         self.assertIn("WITH RECURSIVE vis AS", search_src)
-        self.assertIn("s.parent_id IS NULL AND s.is_published = TRUE AND c.is_published = TRUE", search_src)
+        self.assertIn("WHERE s.is_published = TRUE AND c.is_published = TRUE AND s.parent_id IS NULL", search_src)
         self.assertIn("NOT (cs.id = ANY(vis.path))", search_src)
 
     def test_get_public_pages_omits_updated_by(self):

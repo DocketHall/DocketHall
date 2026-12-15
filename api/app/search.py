@@ -224,7 +224,7 @@ def global_public_search(q: str = Query("", max_length=200)):
                 "  SELECT s.id, s.section_number, s.title, s.body, s.sort_order, ARRAY[s.id] AS path "
                 "  FROM code_sections s "
                 "  JOIN code_chapters c ON c.id = s.chapter_id "
-                "  WHERE s.parent_id IS NULL AND s.is_published = TRUE AND c.is_published = TRUE "
+                "  WHERE s.is_published = TRUE AND c.is_published = TRUE AND s.parent_id IS NULL "
                 "  UNION ALL "
                 "  SELECT cs.id, cs.section_number, cs.title, cs.body, cs.sort_order, vis.path || cs.id "
                 "  FROM code_sections cs "
