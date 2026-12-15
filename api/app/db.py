@@ -15,12 +15,15 @@
 
 """Postgres connection pool with schema-per-tenant search_path isolation."""
 from contextlib import contextmanager
+import logging
 import os
 import time
 
 import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
+
+logger = logging.getLogger(__name__)
 
 
 def _read_secret(path_env: str, fallback_env: str) -> str:
@@ -93,7 +96,11 @@ class _TenantAwarePool:
                         if not conn.autocommit:
                             conn.commit()
                     except Exception:
-                        pass
+                        logger.warning("Failed resetting tenant search_path; closing connection", exc_info=True)
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
 
     def open(self, *args, **kwargs):
         return _raw_pool.open(*args, **kwargs)
