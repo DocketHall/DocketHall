@@ -134,6 +134,8 @@ function SignaturePad({ value, onChange }) {
       </div>
       <canvas
         ref={canvasRef}
+        role="img"
+        aria-label="Signature drawing pad"
         width={480}
         height={130}
         onPointerDown={handleDown}
@@ -484,20 +486,33 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                     No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
                   </p>
                 ) : (
-                  <svg viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8 }}>
+                  <svg role="img" aria-label="Scheduled inspections route map" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8 }}>
                     <line x1="20" y1="150" x2="580" y2="150" stroke="#e2e8f0" strokeDasharray="4 4" />
                     <line x1="300" y1="20" x2="300" y2="280" stroke="#e2e8f0" strokeDasharray="4 4" />
                     {pts.length > 1 && (
                       <polyline
                         fill="none"
-                        stroke="#2563eb"
+                        stroke="#1d4ed8"
                         strokeWidth="2"
                         strokeDasharray="5 4"
                         points={pts.map((pt) => `${pt.x},${pt.y}`).join(' ')}
                       />
                     )}
                     {pts.map((pt) => (
-                      <g key={pt.ins.id} style={{ cursor: 'pointer' }} onClick={() => openInspection(pt.ins)}>
+                      <g
+                        key={pt.ins.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open stop ${pt.idx}: ${pt.ins.inspection_type} at ${pt.ins.property_address || pt.ins.permit_number}`}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => openInspection(pt.ins)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openInspection(pt.ins);
+                          }
+                        }}
+                      >
                         <circle cx={pt.x} cy={pt.y} r="13" fill="#1d4ed8" stroke="#ffffff" strokeWidth="2" />
                         <text x={pt.x} y={pt.y + 4} textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="700">
                           {pt.idx}
@@ -616,9 +631,9 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                     <span style={{ fontWeight: 500, flex: '1 1 220px' }}>{item.label}</span>
                     <div style={{ display: 'flex', gap: '.35rem' }}>
                       {[
-                        ['pass', 'Pass', '#16a34a'],
-                        ['fail', 'Fail', '#dc2626'],
-                        ['na', 'N/A', '#64748b'],
+                        ['pass', 'Pass', '#15803d'],
+                        ['fail', 'Fail', '#b91c1c'],
+                        ['na', 'N/A', '#475569'],
                       ].map(([st, lbl, color]) => {
                         const active = item.status === st;
                         return (
@@ -626,6 +641,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                             key={st}
                             type="button"
                             className="btn sm"
+                            aria-pressed={active}
                             onClick={() => setChecklistStatus(idx, st)}
                             style={{
                               minWidth: 56,

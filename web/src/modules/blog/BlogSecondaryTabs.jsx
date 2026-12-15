@@ -178,7 +178,7 @@ export function BlogCategoriesTab({
 
           <div className="card">
             <h2>Blog Categories ({categories.length})</h2>
-            <table aria-label="Blog Categories ( )">
+            <table aria-label="Blog Categories">
               <thead>
                 <tr>
                   <th scope="col">Name &amp; Description</th>

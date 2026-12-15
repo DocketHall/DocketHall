@@ -285,7 +285,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No compliance programs match your filter.</p>
         ) : (
-          <table aria-label="Registered Compliance Properties ( )">
+          <table aria-label="Registered Compliance Properties">
             <thead>
               <tr>
                 <th scope="col">Property &amp; Program</th>

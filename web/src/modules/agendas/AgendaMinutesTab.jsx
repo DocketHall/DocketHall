@@ -170,10 +170,10 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                   <span style={{ fontSize: '.88rem', fontWeight: 500 }}>{rc.member}</span>
                   <div style={{ display: 'flex', gap: '.25rem' }}>
                     {[
-                      ['aye', 'Aye', '#16a34a'],
-                      ['nay', 'Nay', '#dc2626'],
-                      ['abstain', 'Abstain', '#d97706'],
-                      ['absent', 'Absent', '#64748b'],
+                      ['aye', 'Aye', '#15803d'],
+                      ['nay', 'Nay', '#b91c1c'],
+                      ['abstain', 'Abstain', '#b45309'],
+                      ['absent', 'Absent', '#475569'],
                     ].map(([vk, lbl, clr]) => {
                       const active = rc.vote === vk;
                       return (
@@ -181,6 +181,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                           key={vk}
                           type="button"
                           className="btn sm"
+                          aria-pressed={active}
                           onClick={() => setMemberVote(rc.member, vk)}
                           style={{
                             background: active ? clr : '#fff',

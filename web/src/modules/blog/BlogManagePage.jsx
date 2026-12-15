@@ -717,7 +717,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
               <p className="muted">No matching blog posts yet.</p>
             ) : (
               <>
-              <table aria-label="All Blog Posts ( )">
+              <table aria-label="All Blog Posts">
                 <thead>
                   <tr>
                     <th scope="col">Post</th>
