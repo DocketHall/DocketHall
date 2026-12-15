@@ -35,6 +35,7 @@ from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
+    CopySource,
     MAX_DOC_BYTES,
     _SAFE_NAME_RE,
     _bucket,
@@ -83,7 +84,7 @@ async def upload_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
 
-        object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
+        object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(
             _storage(),
             _bucket(),
@@ -153,7 +154,7 @@ def create_text_document(
         ).fetchone():
             raise HTTPException(status_code=404, detail="Agenda item not found")
 
-    object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
+    object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     with staged_object(
         _storage(),
         _bucket(),
@@ -252,7 +253,7 @@ def generate_document_from_template(
     slug = _SAFE_NAME_RE.sub("_", doc_num or doc_title).strip("._") or "document"
     safe_name = f"{slug[:60]}.pdf"
     digest = hashlib.sha256(pdf_bytes).hexdigest()
-    object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{digest[:12]}_{safe_name}")
+    object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     with staged_object(
         _storage(),
         _bucket(),
@@ -381,8 +382,22 @@ def adopt_ordinance_to_code(
             "WHERE id = %s AND agenda_id = %s",
             (ord_num, item_id, agenda_id),
         )
+        _log_agenda_event(
+            conn,
+            agenda_id,
+            "item_adopted_to_code",
+            user["username"],
+            f"Adopted {ord_num} to City Code § {sec_num}",
+        )
         _touch_agenda(conn, agenda_id)
-        return {
+    record_audit(
+        user["username"],
+        "agenda.adopted_to_code",
+        "agendas",
+        str(agenda_id),
+        f"Adopted item #{item_id} ({ord_num}) to City Code § {sec_num}",
+    )
+    return {
             "status": "codified",
             "action": action,
             "section_id": sec_id,
@@ -441,40 +456,30 @@ def archive_agenda_item_to_records(
     eff_date = body.effective_date.strip() or (meeting_date.isoformat() if meeting_date else "")
     notes = body.notes.strip() or (item_desc or "").strip()
 
-    from ..storage import get_object_or_404, read_object_limited
-
-    staged_files: list[tuple[str, str, str, int, str, str]] = []
-    with ExitStack() as stack:
-        for _, d_title, fname, ctype, _sz, sha, src_key in doc_rows:
-            obj = get_object_or_404(_bucket(), src_key, detail="Document file not found in storage")
-            try:
-                raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
-            finally:
-                obj.close()
-                obj.release_conn()
+    bucket = _bucket()
+    storage = _storage()
+    copied_files: list[tuple[str, str, str, int, str, str]] = []
+    copied_keys: list[str] = []
+    try:
+        for _, d_title, fname, ctype, sz, sha, src_key in doc_rows:
             safe_name = _SAFE_NAME_RE.sub("_", fname or "document").strip("._") or "document"
             dest_key = tenant_object_key(f"records/agenda_{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
             file_ctype = ctype or "application/octet-stream"
-            stack.enter_context(
-                staged_object(
-                    _storage(),
-                    _bucket(),
-                    dest_key,
-                    io.BytesIO(raw),
-                    length=len(raw),
-                    content_type=file_ctype,
-                )
-            )
-            staged_files.append((
+            try:
+                storage.copy_object(bucket, dest_key, CopySource(bucket, src_key))
+            except Exception as exc:
+                raise HTTPException(status_code=404, detail="Document file not found in storage") from exc
+            copied_keys.append(dest_key)
+            copied_files.append((
                 d_title or fname,
                 fname,
                 file_ctype,
-                len(raw),
-                sha or hashlib.sha256(raw).hexdigest(),
+                int(sz or 0),
+                sha or "",
                 dest_key,
             ))
 
-        copied = len(staged_files)
+        copied = len(copied_files)
         with pool.connection() as conn:
             rec = conn.execute(
                 "INSERT INTO repository_documents "
@@ -495,7 +500,7 @@ def archive_agenda_item_to_records(
             ).fetchone()
             rec_id = rec[0]
 
-            for d_title, fname, file_ctype, size_bytes, file_sha, dest_key in staged_files:
+            for d_title, fname, file_ctype, size_bytes, file_sha, dest_key in copied_files:
                 conn.execute(
                     "INSERT INTO repository_files "
                     "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
@@ -511,6 +516,10 @@ def archive_agenda_item_to_records(
                 f"Archived '{rec_title}' to Public Records ({rec_cat}, {copied} file(s))",
             )
             _touch_agenda(conn, agenda_id)
+    except BaseException:
+        if copied_keys:
+            _remove_storage_objects(copied_keys)
+        raise
 
     record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)")
     return {
@@ -682,7 +691,11 @@ def delete_document(
             conn=conn,
         )
         agenda = _load_agenda(conn, agenda_id)
-    _remove_storage_objects([row[0]])
+        still_referenced = bool(
+            row[0] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row[0],)).fetchone()
+        )
+    if not still_referenced:
+        _remove_storage_objects([row[0]])
     return agenda
 
 
