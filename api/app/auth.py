@@ -17,12 +17,13 @@
 import base64
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .db import pool, raw_connection
@@ -183,13 +184,18 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_default_password BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_subject TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS users_lower_email_uniq ON users (LOWER(email)) WHERE email <> '';
 CREATE TABLE IF NOT EXISTS sessions (
-    token_hash  TEXT PRIMARY KEY,          -- sha256 of the cookie value; raw token never stored
-    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at  TIMESTAMPTZ NOT NULL
+    token_hash         TEXT PRIMARY KEY,          -- sha256 of the cookie value; raw token never stored
+    user_id            BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at         TIMESTAMPTZ NOT NULL,
+    reauthenticated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS reauthenticated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
     token_hash  TEXT PRIMARY KEY,
@@ -299,8 +305,50 @@ def bootstrap() -> None:
 router = APIRouter(prefix="/api")
 
 
+def _totp_code(secret_b32: str, counter: int) -> str:
+    import struct
+
+    padded = secret_b32.strip().upper()
+    padded += "=" * ((8 - len(padded) % 8) % 8)
+    key = base64.b32decode(padded, casefold=True)
+    msg = struct.pack(">Q", counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code_int = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
+    return f"{code_int % 1_000_000:06d}"
+
+
+def verify_totp_step(secret_b32: str, code: str, *, min_step: int = 0, window: int = 1) -> int | None:
+    clean = (code or "").strip().replace(" ", "")
+    if not secret_b32 or len(clean) != 6 or not clean.isdigit():
+        return None
+    step = int(datetime.now(timezone.utc).timestamp()) // 30
+    for delta in range(-window, window + 1):
+        cand_step = step + delta
+        if cand_step > min_step and hmac.compare_digest(_totp_code(secret_b32, cand_step), clean):
+            return cand_step
+    return None
+
+
+def verify_totp_code(secret_b32: str, code: str, *, window: int = 1) -> bool:
+    return verify_totp_step(secret_b32, code, window=window) is not None
+
+
+def build_otpauth_uri(secret_b32: str, username: str, issuer: str = "DocketHall") -> str:
+    from urllib.parse import quote
+
+    label = quote(f"{issuer}:{username}", safe=":")
+    return f"otpauth://totp/{label}?secret={secret_b32}&issuer={quote(issuer)}&digits=6&period=30"
+
+
 class LoginIn(BaseModel):
     username: str = Field(..., max_length=128)
+    password: str = Field(..., max_length=1024)
+    totp_code: str = Field(default="", max_length=16)
+
+
+class TotpVerifyIn(BaseModel):
+    code: str = Field(..., max_length=16)
     password: str = Field(..., max_length=1024)
 
 
@@ -352,6 +400,13 @@ def current_user(request: Request) -> dict | None:
     }
 
 
+def require_authenticated(request: Request) -> dict:
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+
 def require_admin(request: Request) -> dict:
     user = current_user(request)
     if not user:
@@ -366,6 +421,50 @@ def require_infra_admin(request: Request) -> dict:
     user = require_admin(request)
     if is_managed_hosting() and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
+    return user
+
+
+REAUTH_TTL_SECONDS = 600
+
+
+def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+    """Require that the current infra-admin session was recently password-confirmed."""
+    user = require_infra_admin(request)
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if token.startswith("ps."):
+        # Ephemeral platform-support tokens are issued at login; enforce max_age_seconds since issuance.
+        try:
+            parts = token.split(".")
+            payload = json.loads(base64.urlsafe_b64decode(parts[1] + "==").decode())
+            issued_at = int(payload.get("iat", 0))
+            if int(datetime.now(timezone.utc).timestamp()) - issued_at > max_age_seconds:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Recent password confirmation required. Please re-authenticate and retry.",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=403, detail="Recent password confirmation required.")
+        return user
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
+            (_token_hash(token),),
+        ).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent password confirmation required. Please re-authenticate and retry.",
+        )
+    age = (datetime.now(timezone.utc) - row[0]).total_seconds()
+    if age > max_age_seconds:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent password confirmation required. Please re-authenticate and retry.",
+        )
     return user
 
 
@@ -396,9 +495,10 @@ def login(body: LoginIn, request: Request, response: Response):
                 headers={"Retry-After": str(locked_for)},
             )
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT id, password_hash FROM users WHERE username = %s AND is_active",
+            "SELECT id, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) "
+            "FROM users WHERE username = %s AND is_active FOR UPDATE",
             (body.username,),
         ).fetchone()
         ok = verify_password(body.password, row[1] if row else _DUMMY_HASH)
@@ -426,6 +526,20 @@ def login(body: LoginIn, request: Request, response: Response):
                 login_tracker.record_failure(body.username, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")
 
+        matched_step: int | None = None
+        if row[2] and row[3]:
+            if not (body.totp_code or "").strip():
+                raise HTTPException(
+                    status_code=401,
+                    detail="TOTP verification code required",
+                    headers={"X-TOTP-Required": "true"},
+                )
+            matched_step = verify_totp_step(row[3], body.totp_code, min_step=int(row[4] or 0))
+            if matched_step is None:
+                if rl_on:
+                    login_tracker.record_failure(body.username, client_ip)
+                raise HTTPException(status_code=401, detail="Invalid TOTP verification code")
+
         if rl_on:
             login_tracker.clear(body.username, client_ip)
         token = secrets.token_urlsafe(32)
@@ -434,7 +548,13 @@ def login(body: LoginIn, request: Request, response: Response):
             "VALUES (%s, %s, now() + %s)",
             (_token_hash(token), row[0], SESSION_TTL),
         )
-        conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
+        if matched_step is not None:
+            conn.execute(
+                "UPDATE users SET last_login_at = now(), totp_last_step = %s WHERE id = %s",
+                (matched_step, row[0]),
+            )
+        else:
+            conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
         from .audit import record_audit
         record_audit(body.username, "auth.login", "user", str(row[0]), "User logged in", conn=conn)
 
@@ -583,6 +703,177 @@ def logout(request: Request, response: Response):
                 conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_token_hash(token),))
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True}
+
+
+class ReauthIn(BaseModel):
+    password: str = Field(..., max_length=1024)
+
+
+@router.post("/reauth")
+def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_authenticated)):
+    """Confirm the current user's password to refresh recent-reauth timestamp on the session."""
+    from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
+
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    client_ip = get_client_ip(request)
+    rl_on = is_rate_limiting_enabled()
+    if rl_on:
+        locked_for = login_tracker.is_locked(user["username"], client_ip)
+        if locked_for > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed attempts. Try again in {locked_for} seconds.",
+                headers={"Retry-After": str(locked_for)},
+            )
+    if user.get("is_platform_support"):
+        support_user, support_pw = _platform_support_creds()
+        if not (support_user and support_pw and hmac.compare_digest(body.password, support_pw)):
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
+            raise HTTPException(status_code=401, detail="Invalid password")
+        if rl_on:
+            login_tracker.clear(user["username"], client_ip)
+        with raw_connection() as rconn:
+            rconn.execute(
+                "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
+                "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
+                (_token_hash(token), SESSION_TTL),
+            )
+        new_ps = _issue_platform_token()
+        response.set_cookie(
+            SESSION_COOKIE, new_ps,
+            max_age=int(SESSION_TTL.total_seconds()),
+            httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
+        )
+        from .audit import record_audit
+        record_audit(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
+        return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM users WHERE id = %s AND is_active",
+            (user["id"],),
+        ).fetchone()
+        if not row or not verify_password(body.password, row[0]):
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
+            raise HTTPException(status_code=401, detail="Invalid password")
+        if rl_on:
+            login_tracker.clear(user["username"], client_ip)
+        conn.execute(
+            "UPDATE sessions SET reauthenticated_at = now() WHERE token_hash = %s",
+            (_token_hash(token),),
+        )
+    from .audit import record_audit
+    record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
+    return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
+
+
+@router.post("/auth/totp/setup")
+def setup_totp(user: dict = Depends(require_admin)):
+    """Generate a new TOTP secret for an admin/infra_admin account (pending verification)."""
+    require_not_demo_mode("Configuring TOTP 2FA")
+    if user.get("is_platform_support"):
+        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
+    secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+    with pool.connection() as conn, conn.transaction():
+        conn.execute(
+            "UPDATE users SET totp_secret = %s, totp_enabled = FALSE WHERE id = %s",
+            (secret, user["id"]),
+        )
+        from .audit import record_audit
+        record_audit(user["username"], "auth.totp_setup", "users", str(user["id"]), "Initiated TOTP 2FA setup", conn=conn)
+    return {"secret": secret, "otpauth_uri": build_otpauth_uri(secret, user["username"])}
+
+
+@router.post("/auth/totp/enable")
+def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
+    """Verify password + initial TOTP code and enable 2FA on the admin account."""
+    require_not_demo_mode("Enabling TOTP 2FA")
+    if user.get("is_platform_support"):
+        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
+    from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
+
+    client_ip = get_client_ip(request)
+    rl_on = is_rate_limiting_enabled()
+    if rl_on:
+        locked_for = login_tracker.is_locked(user["username"], client_ip)
+        if locked_for > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed attempts. Try again in {locked_for} seconds.",
+                headers={"Retry-After": str(locked_for)},
+            )
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "SELECT password_hash, totp_secret FROM users WHERE id = %s FOR UPDATE",
+            (user["id"],),
+        ).fetchone()
+        if not row or not verify_password(body.password, row[0]):
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
+            raise HTTPException(status_code=401, detail="Invalid password")
+        if not row[1]:
+            raise HTTPException(status_code=400, detail="Run TOTP setup before enabling 2FA")
+        matched_step = verify_totp_step(row[1], body.code)
+        if matched_step is None:
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
+            raise HTTPException(status_code=400, detail="Invalid TOTP verification code")
+        if rl_on:
+            login_tracker.clear(user["username"], client_ip)
+        conn.execute(
+            "UPDATE users SET totp_enabled = TRUE, totp_last_step = %s WHERE id = %s",
+            (matched_step, user["id"]),
+        )
+        from .audit import record_audit
+        record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
+    return {"totp_enabled": True}
+
+
+@router.post("/auth/totp/disable")
+def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
+    """Verify password + TOTP code and disable 2FA on the admin account."""
+    require_not_demo_mode("Disabling TOTP 2FA")
+    if user.get("is_platform_support"):
+        raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
+    from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
+
+    client_ip = get_client_ip(request)
+    rl_on = is_rate_limiting_enabled()
+    if rl_on:
+        locked_for = login_tracker.is_locked(user["username"], client_ip)
+        if locked_for > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed attempts. Try again in {locked_for} seconds.",
+                headers={"Retry-After": str(locked_for)},
+            )
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) FROM users WHERE id = %s FOR UPDATE",
+            (user["id"],),
+        ).fetchone()
+        if not row or not verify_password(body.password, row[0]):
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
+            raise HTTPException(status_code=401, detail="Invalid password")
+        if row[1] and row[2]:
+            matched_step = verify_totp_step(row[2], body.code, min_step=int(row[3] or 0))
+            if matched_step is None:
+                if rl_on:
+                    login_tracker.record_failure(user["username"], client_ip)
+                raise HTTPException(status_code=400, detail="Invalid TOTP verification code")
+        if rl_on:
+            login_tracker.clear(user["username"], client_ip)
+        conn.execute(
+            "UPDATE users SET totp_enabled = FALSE, totp_secret = '', totp_last_step = 0 WHERE id = %s",
+            (user["id"],),
+        )
+        from .audit import record_audit
+        record_audit(user["username"], "auth.totp_disabled", "users", str(user["id"]), "Disabled TOTP 2FA", conn=conn)
+    return {"totp_enabled": False}
 
 
 @router.get("/me")

@@ -35,7 +35,7 @@ from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
 from ..agendas import _bucket, _storage
-from ..auth import require_admin, require_infra_admin, require_not_demo_mode
+from ..auth import require_admin, require_infra_admin, require_not_demo_mode, require_recent_reauth
 from ..audit import record_audit
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -72,7 +72,7 @@ def _strip_secret_config_keys(obj):
 _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "users",
-        ["id", "username", "email", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified"],
+        ["id", "username", "email", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step"],
         {"permissions"},
         True,
     ),
@@ -369,6 +369,11 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                     rows = [{**r, "secret": ""} if "secret" in r else r for r in rows]
                 elif tname == "public_subscriptions":
                     rows = [{**r, "token": ""} if "token" in r else r for r in rows]
+                elif tname == "users":
+                    rows = [
+                        {**r, "totp_secret": "", "totp_enabled": False, "totp_last_step": 0}
+                        for r in rows
+                    ]
                 arc_table = f"data/{tname}.json"
                 payload_bytes = json.dumps(rows, indent=2).encode("utf-8")
                 zf.writestr(arc_table, payload_bytes)
@@ -633,6 +638,7 @@ def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str, max_bytes: int = MAX_
 async def import_archive(
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive."""
     require_not_demo_mode("Backup import")

@@ -63,6 +63,11 @@ rand() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32; }
 
 echo "==> Secrets"
 create_secret "${CIVICDESK_SECRET_PREFIX}postgres_password"   "${POSTGRES_PASSWORD:-$(rand)}"
+create_secret "${CIVICDESK_SECRET_PREFIX}session_secret"      "${SESSION_SECRET:-$(rand)}"
+create_secret "${CIVICDESK_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN_TOKEN:-$'\n'}"
+create_secret "${CIVICDESK_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
+create_secret "${CIVICDESK_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"
+create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_password" "${PLATFORM_SUPPORT_PASSWORD:-$'\n'}"
 ADMIN_PW_SECRET="${CIVICDESK_SECRET_PREFIX}admin_initial_password"
 if ! docker secret inspect "$ADMIN_PW_SECRET" >/dev/null 2>&1; then
   GENERATED_ADMIN_PW="${ADMIN_INITIAL_PASSWORD:-$(rand)}"

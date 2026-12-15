@@ -24,7 +24,7 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 
 from .audit import record_audit
-from .auth import require_infra_admin, require_not_demo_mode
+from .auth import require_infra_admin, require_not_demo_mode, require_recent_reauth
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -127,7 +127,10 @@ def get_system_updates(_: dict = Depends(require_infra_admin)):
 
 
 @router.post("/upgrade")
-def trigger_system_upgrade(user: dict = Depends(require_infra_admin)):
+def trigger_system_upgrade(
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("System upgrade")
     supported, cur_status, _ = _read_upgrade_state()
     if not supported:

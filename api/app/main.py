@@ -112,10 +112,32 @@ def _run_daily_jobs_for_all_tenants() -> None:
                         logger.exception("Daily job %s failed for tenant %s", label, slug)
 
 
+def _warn_plaintext_managed_secrets() -> None:
+    if not auth.is_managed_hosting() or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+        return
+    for var in (
+        "PLATFORM_ADMIN_TOKEN",
+        "SESSION_SECRET",
+        "SMTP_PASSWORD",
+        "GEMINI_API_KEY",
+        "PLATFORM_SUPPORT_PASSWORD",
+        "POSTGRES_PASSWORD",
+        "S3_SECRET_KEY",
+    ):
+        if os.environ.get(var, "").strip() and not os.environ.get(f"{var}_FILE", "").strip():
+            logger.warning(
+                "Managed hosting: %s is supplied via plaintext environment variable instead of %s_FILE secret",
+                var,
+                var,
+            )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _warn_plaintext_managed_secrets()
     open_pool()
     tenancy.bootstrap()
+    rate_limit.ensure_shared_schema()
     tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
     for slug, schema in tenants:
         _bootstrap_tenant_schema(slug, schema)
@@ -230,7 +252,12 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         if rule:
             rule_key, limit, window = rule
             client_ip = rate_limit.get_client_ip(request)
-            allowed, remaining, retry_after = rate_limit.rate_limiter.check(rule_key, client_ip, limit, window)
+            if rate_limit.is_shared_rate_limiting_enabled():
+                allowed, remaining, retry_after = await run_in_threadpool(
+                    rate_limit.rate_limiter.check, rule_key, client_ip, limit, window
+                )
+            else:
+                allowed, remaining, retry_after = rate_limit.rate_limiter.check(rule_key, client_ip, limit, window)
             if not allowed:
                 return JSONResponse(
                     status_code=429,

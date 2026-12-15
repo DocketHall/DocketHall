@@ -292,6 +292,7 @@ def create_permit(
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    # audit-exempt: applicant/staff permit creation logged in permit_activity_log
     is_draft = bool(body.save_as_draft)
     if not is_draft:
         if not body.accepted_terms:
@@ -437,6 +438,7 @@ def update_draft_permit(
     body: PermitDraftPatchIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    # audit-exempt: draft permit edits logged in permit_activity_log
     with pool.connection() as conn, conn.transaction():
         locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         if not locked:
@@ -527,6 +529,7 @@ def submit_draft_permit(
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    # audit-exempt: permit submission logged in permit_activity_log
     with pool.connection() as conn, conn.transaction():
         locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         if not locked:
@@ -1006,6 +1009,14 @@ def add_permit_link(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Linked Permit', %s, %s)",
             (permit_id, user["username"], f"{body.relationship} -> {other[2]}"),
+        )
+        record_audit(
+            user["username"],
+            "permits.link_added",
+            "permits",
+            str(permit_id),
+            f"{body.relationship} -> {other[2]}",
+            conn=conn,
         )
         return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 

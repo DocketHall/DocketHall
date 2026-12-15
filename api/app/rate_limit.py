@@ -63,6 +63,8 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/register", 10, 300),
     ("POST", "/api/password-reset", 5, 300),
     ("POST", "/api/change-password", 10, 300),
+    ("POST", "/api/reauth", 10, 300),
+    ("POST", "/api/auth/totp", 10, 300),
     ("GET", "/api/auth/o365/login", 30, 60),
     ("GET", "/api/auth/o365/callback", 30, 60),
     ("POST", "/api/payments/checkout", 20, 60),
@@ -106,6 +108,47 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/platform/tenants", 20, 60),
     ("PATCH", "/api/platform/tenants", 20, 60),
 ]
+
+
+def is_shared_rate_limiting_enabled() -> bool:
+    """Return True when shared Postgres-backed rate limiting / lockout is enabled."""
+    raw = os.environ.get("SHARED_RATE_LIMIT", "").strip().lower()
+    if raw in ("1", "true", "yes"):
+        return True
+    if raw in ("0", "false", "no"):
+        return False
+    try:
+        replicas = int(os.environ.get("API_REPLICAS", "1").strip() or "1")
+    except ValueError:
+        replicas = 1
+    return replicas > 1
+
+
+SHARED_SCHEMA = """
+CREATE UNLOGGED TABLE IF NOT EXISTS public.rate_limit_hits (
+    rule_key   TEXT NOT NULL,
+    client_ip  TEXT NOT NULL,
+    hit_at     DOUBLE PRECISION NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_limit_hits_lookup_idx
+    ON public.rate_limit_hits (rule_key, client_ip, hit_at);
+
+CREATE UNLOGGED TABLE IF NOT EXISTS public.login_lockout_state (
+    scope_key    TEXT PRIMARY KEY,
+    fail_times   JSONB NOT NULL DEFAULT '[]'::jsonb,
+    locked_until DOUBLE PRECISION NOT NULL DEFAULT 0
+);
+"""
+
+
+def ensure_shared_schema() -> None:
+    """Create UNLOGGED tables in public schema for cluster-wide rate limits and lockouts."""
+    from .db import raw_connection
+
+    with raw_connection() as conn:
+        conn.execute(SHARED_SCHEMA)
+        if not conn.autocommit:
+            conn.commit()
 
 
 def is_rate_limiting_enabled() -> bool:
@@ -185,6 +228,16 @@ class SlidingWindowLimiter:
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+        if is_shared_rate_limiting_enabled():
+            try:
+                from .db import raw_connection
+
+                with raw_connection() as conn:
+                    conn.execute("TRUNCATE TABLE public.rate_limit_hits")
+                    if not conn.autocommit:
+                        conn.commit()
+            except Exception:
+                pass
 
     def _evict_if_needed(self, cutoff: float) -> None:
         if len(self._hits) < self.MAX_KEYS:
@@ -196,7 +249,44 @@ class SlidingWindowLimiter:
             for key in list(self._hits.keys())[: len(self._hits) - self.MAX_KEYS + 1]:
                 del self._hits[key]
 
+    def _check_shared(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int] | None:
+        try:
+            from .db import raw_connection
+
+            now = time.time()
+            cutoff = now - window_sec
+            with raw_connection() as conn, conn.transaction():
+                if int(now * 10) % 50 == 0:
+                    conn.execute(
+                        "DELETE FROM public.rate_limit_hits WHERE hit_at < %s",
+                        (now - 3600,),
+                    )
+                conn.execute(
+                    "DELETE FROM public.rate_limit_hits WHERE rule_key = %s AND client_ip = %s AND hit_at <= %s",
+                    (rule_key, client_ip, cutoff),
+                )
+                rows = conn.execute(
+                    "SELECT hit_at FROM public.rate_limit_hits "
+                    "WHERE rule_key = %s AND client_ip = %s AND hit_at > %s ORDER BY hit_at ASC",
+                    (rule_key, client_ip, cutoff),
+                ).fetchall()
+                if len(rows) >= limit:
+                    oldest = float(rows[0][0])
+                    retry_after = max(1, int(window_sec - (now - oldest)) + 1)
+                    return False, 0, retry_after
+                conn.execute(
+                    "INSERT INTO public.rate_limit_hits (rule_key, client_ip, hit_at) VALUES (%s, %s, %s)",
+                    (rule_key, client_ip, now),
+                )
+                return True, max(0, limit - len(rows) - 1), 0
+        except Exception:
+            return None
+
     def check(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int]:
+        if is_shared_rate_limiting_enabled():
+            shared = self._check_shared(rule_key, client_ip, limit, window_sec)
+            if shared is not None:
+                return shared
         now = time.monotonic()
         cutoff = now - window_sec
         k = (rule_key, client_ip)
@@ -241,6 +331,16 @@ class LoginAttemptTracker:
             self._locked_until.clear()
             self._account_failures.clear()
             self._account_locked_until.clear()
+        if is_shared_rate_limiting_enabled():
+            try:
+                from .db import raw_connection
+
+                with raw_connection() as conn:
+                    conn.execute("TRUNCATE TABLE public.login_lockout_state")
+                    if not conn.autocommit:
+                        conn.commit()
+            except Exception:
+                pass
 
     def _evict_if_needed(self, now: float, cutoff: float) -> None:
         if (
@@ -267,6 +367,25 @@ class LoginAttemptTracker:
 
     def is_locked(self, username: str, client_ip: str) -> int:
         acct = self._tenant_acct_key(username)
+        if is_shared_rate_limiting_enabled():
+            try:
+                from .db import raw_connection
+
+                now_w = time.time()
+                ip_key = f"ip:{acct}:{client_ip}"
+                acct_key = f"acct:{acct}"
+                with raw_connection() as conn:
+                    rows = conn.execute(
+                        "SELECT scope_key, locked_until FROM public.login_lockout_state WHERE scope_key IN (%s, %s)",
+                        (ip_key, acct_key),
+                    ).fetchall()
+                rem = 0
+                for _, until in rows:
+                    if float(until or 0) > now_w:
+                        rem = max(rem, max(1, int(float(until) - now_w) + 1))
+                return rem
+            except Exception:
+                pass
         k = (acct, client_ip)
         now = time.monotonic()
         with self._lock:
@@ -286,6 +405,44 @@ class LoginAttemptTracker:
 
     def record_failure(self, username: str, client_ip: str) -> int:
         acct = self._tenant_acct_key(username)
+        if is_shared_rate_limiting_enabled():
+            try:
+                import json as _json
+                from psycopg.types.json import Jsonb
+                from .db import raw_connection
+
+                now_w = time.time()
+                cutoff_w = now_w - self.lockout_sec
+                ip_key = f"ip:{acct}:{client_ip}"
+                acct_key = f"acct:{acct}"
+                locked = False
+                with raw_connection() as conn, conn.transaction():
+                    if int(now_w * 10) % 50 == 0:
+                        conn.execute(
+                            "DELETE FROM public.login_lockout_state WHERE locked_until < %s",
+                            (cutoff_w,),
+                        )
+                    for skey, max_f in ((ip_key, self.max_failures), (acct_key, self.account_max_failures)):
+                        row = conn.execute(
+                            "SELECT fail_times, locked_until FROM public.login_lockout_state WHERE scope_key = %s FOR UPDATE",
+                            (skey,),
+                        ).fetchone()
+                        prev = row[0] if row and isinstance(row[0], list) else (_json.loads(row[0]) if row and row[0] else [])
+                        fails = [float(t) for t in prev if float(t) > cutoff_w]
+                        fails.append(now_w)
+                        until = float(row[1]) if row and row[1] else 0.0
+                        if len(fails) >= max_f:
+                            until = now_w + self.lockout_sec
+                            locked = True
+                        conn.execute(
+                            "INSERT INTO public.login_lockout_state (scope_key, fail_times, locked_until) "
+                            "VALUES (%s, %s, %s) "
+                            "ON CONFLICT (scope_key) DO UPDATE SET fail_times = EXCLUDED.fail_times, locked_until = EXCLUDED.locked_until",
+                            (skey, Jsonb(fails), until),
+                        )
+                return self.lockout_sec if locked else 0
+            except Exception:
+                pass
         k = (acct, client_ip)
         now = time.monotonic()
         cutoff = now - self.lockout_sec
@@ -309,6 +466,19 @@ class LoginAttemptTracker:
 
     def clear(self, username: str, client_ip: str) -> None:
         acct = self._tenant_acct_key(username)
+        if is_shared_rate_limiting_enabled():
+            try:
+                from .db import raw_connection
+
+                ip_key = f"ip:{acct}:{client_ip}"
+                acct_key = f"acct:{acct}"
+                with raw_connection() as conn, conn.transaction():
+                    conn.execute(
+                        "DELETE FROM public.login_lockout_state WHERE scope_key IN (%s, %s)",
+                        (ip_key, acct_key),
+                    )
+            except Exception:
+                pass
         k = (acct, client_ip)
         with self._lock:
             self._failures.pop(k, None)

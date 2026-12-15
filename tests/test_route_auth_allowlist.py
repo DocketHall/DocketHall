@@ -38,6 +38,7 @@ HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 AUTH_DEP_NAMES = {
     "require_user",
     "require_admin",
+    "require_authenticated",
     "require_infra_admin",
     "require_permission",
     "get_staff_user",

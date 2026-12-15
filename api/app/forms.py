@@ -590,6 +590,7 @@ def list_all_forms(_: dict = Depends(require_permission("forms.manage"))):
 
 @router.post("", status_code=201)
 def create_form(body: FormIn, user: dict = Depends(require_permission("forms.manage"))):
+    require_not_demo_mode("Creating forms")
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
@@ -624,6 +625,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
 
 @router.patch("/{form_id}")
 def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_permission("forms.manage"))):
+    require_not_demo_mode("Updating forms")
     fields = _clean_fields(body.fields) if body.fields is not None else None
     clear_closes = body.closes_at is not None and not body.closes_at.strip()
     closes = _parse_optional_date(body.closes_at) if (body.closes_at is not None and body.closes_at.strip()) else None
@@ -701,6 +703,7 @@ def list_form_submissions(form_id: int, _: dict = Depends(require_permission("fo
 
 @router.patch("/submissions/{sub_id}")
 def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(require_permission("forms.manage"))):
+    require_not_demo_mode("Updating form submissions")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE city_form_submissions SET "
