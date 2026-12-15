@@ -254,6 +254,9 @@ def _slugify(raw: str) -> str:
     return s[:60] or "form"
 
 
+_MAX_FORM_FIELDS_BYTES = 64 * 1024
+
+
 def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     if not isinstance(fields, list):
         return []
@@ -262,11 +265,11 @@ def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     for idx, raw in enumerate(fields):
         if not isinstance(raw, dict):
             continue
-        label = str(raw.get("label") or "").strip()
+        label = str(raw.get("label") or "").strip()[:200]
         if not label:
             continue
         raw_key = str(raw.get("key") or "").strip().lower()
-        key = "".join(c if (c.isalnum() or c == "_") else "_" for c in raw_key).strip("_")
+        key = "".join(c if (c.isalnum() or c == "_") else "_" for c in raw_key).strip("_")[:64]
         if not key:
             key = "".join(c if (c.isalnum() or c == "_") else "_" for c in label.lower()).strip("_")[:40] or f"field_{idx + 1}"
         if key in seen:
@@ -277,25 +280,27 @@ def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
             ftype = "text"
         item: dict[str, Any] = {
             "key": key,
-            "section": str(raw.get("section") or "").strip(),
+            "section": str(raw.get("section") or "").strip()[:120],
             "label": label,
             "type": ftype,
             "required": bool(raw.get("required", False)),
-            "help_text": str(raw.get("help_text") or "").strip(),
+            "help_text": str(raw.get("help_text") or "").strip()[:1000],
         }
         if ftype in ("select", "radio"):
             opts = raw.get("options")
             if isinstance(opts, str):
-                opts = [o.strip() for o in opts.splitlines() if o.strip()]
+                opts = [o.strip()[:200] for o in opts.splitlines() if o.strip()][:100]
             elif isinstance(opts, list):
-                opts = [str(o).strip() for o in opts if str(o).strip()]
+                opts = [str(o).strip()[:200] for o in opts if str(o).strip()][:100]
             else:
                 opts = []
             item["options"] = opts
         if ftype == "impervious_table":
             rows = raw.get("rows")
-            item["rows"] = [str(r).strip() for r in rows if str(r).strip()] if isinstance(rows, list) else []
+            item["rows"] = [str(r).strip()[:200] for r in rows if str(r).strip()][:100] if isinstance(rows, list) else []
         out.append(item)
+    if len(json.dumps(out).encode("utf-8")) > _MAX_FORM_FIELDS_BYTES:
+        raise HTTPException(status_code=413, detail="Form fields definition exceeds 64 KB limit")
     return out
 
 
