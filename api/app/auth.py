@@ -512,6 +512,7 @@ def demo_login(body: DemoLoginIn, response: Response):
 @router.post("/register", status_code=201)
 def register(body: RegisterIn, response: Response):
     """Self-service registration for citizen/contractor permit applicants."""
+    require_not_demo_mode("Self-service registration")
     from psycopg.errors import UniqueViolation
 
     username = body.username.strip()
@@ -549,6 +550,9 @@ def register(body: RegisterIn, response: Response):
                 "VALUES (%s, %s, now() + %s)",
                 (_token_hash(token), row[0], SESSION_TTL),
             )
+            from .audit import record_audit
+
+            record_audit(username, "auth.register", "user", str(row[0]), "Self-registered applicant account", conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
@@ -635,6 +639,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
         )
         # Rotate session token: revoke all existing sessions and issue a fresh cookie.
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (user["id"],))
+        conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
         new_token = secrets.token_urlsafe(32)
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",

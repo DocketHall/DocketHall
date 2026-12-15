@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
@@ -448,6 +449,15 @@ def delete_workflow_step(
             "DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s RETURNING step_name",
             (step_id, permit_id),
         ).fetchone()
+        if row:
+            record_audit(
+                user["username"],
+                "permits.workflow_step_deleted",
+                "permit_workflow_steps",
+                step_id,
+                f"Deleted workflow step '{row[0]}' from permit #{permit_id}",
+                conn=conn,
+            )
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     if row:
         _notify_permit_staff(
@@ -670,6 +680,15 @@ def delete_inspection(
             "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",
             (insp_id, permit_id),
         ).fetchone()
+        if row:
+            record_audit(
+                user["username"],
+                "permits.inspection_deleted",
+                "permit_inspections",
+                insp_id,
+                f"Deleted inspection '{row[0]}' from permit #{permit_id}",
+                conn=conn,
+            )
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     if row:
         _notify_permit_staff(

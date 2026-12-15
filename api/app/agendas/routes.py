@@ -262,13 +262,13 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
 
 @router.patch("/{agenda_id}")
 def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dict = Depends(get_staff_user)):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT status FROM agendas WHERE id = %s", (agenda_id,)
+            "SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        prev_status = prev[0]
+        prev_status, prev_finalized_at = prev[0], prev[1]
 
         prefs = _load_preferences(conn) if (body.body is not None or body.status is not None) else None
         if body.body is not None:
@@ -288,8 +288,11 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             and (cat_map.get(next_status, {}).get("warn_on_leave") or next_status.lower().startswith("finalized"))
         )
         is_prev_final = bool(
-            prev_status
-            and (cat_map.get(prev_status, {}).get("warn_on_leave") or prev_status.lower().startswith("finalized"))
+            prev_finalized_at is not None
+            or (
+                prev_status
+                and (cat_map.get(prev_status, {}).get("warn_on_leave") or prev_status.lower().startswith("finalized"))
+            )
         )
         set_finalized = is_next_final and not is_prev_final
         clear_finalized = (next_status is not None) and (not is_next_final)
@@ -473,16 +476,17 @@ def save_agenda_as_template(
 
 
 @router.delete("/{agenda_id}")
-def delete_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
+def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agendas")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         ag = conn.execute(
-            "SELECT title, body, meeting_date FROM agendas WHERE id = %s",
+            "SELECT title, body, meeting_date, uploaded_packet_key, uploaded_minutes_key "
+            "FROM agendas WHERE id = %s FOR UPDATE",
             (agenda_id,),
         ).fetchone()
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        ag_title, ag_body, ag_date = ag
+        ag_title, ag_body, ag_date, pkt_key, min_key = ag
         recover_folder = f"From: {ag_title}" + (f" ({ag_date.isoformat()})" if ag_date else "")
 
         items = conn.execute(
@@ -535,6 +539,10 @@ def delete_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
                     (dup_ids,),
                 ).fetchall()
             ]
+        if pkt_key:
+            keys.append(pkt_key)
+        if min_key:
+            keys.append(min_key)
 
         if unique_ids:
             next_pos = conn.execute(
@@ -554,6 +562,14 @@ def delete_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
                 )
 
         conn.execute("DELETE FROM agendas WHERE id = %s", (agenda_id,))
+        record_audit(
+            user["username"],
+            "agenda.deleted",
+            "agendas",
+            str(agenda_id),
+            f"Deleted agenda '{ag_title}'",
+            conn=conn,
+        )
 
     _remove_storage_objects(keys)
     return {
