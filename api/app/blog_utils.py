@@ -127,6 +127,10 @@ def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
     return None
 
 
+MAX_IMAGE_PIXELS = 25_000_000
+MAX_IMAGE_DIMENSION = 10_000
+
+
 def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:
     """Strip EXIF/GPS/camera metadata from uploaded images while preserving orientation."""
     import io
@@ -134,9 +138,21 @@ def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes
     try:
         from PIL import Image, ImageOps
     except ImportError:
+        if strict:
+            raise ValueError("Image sanitization library unavailable")
         return raw
+    Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
     try:
         with Image.open(io.BytesIO(raw)) as img:
+            w, h = img.size
+            if (
+                w <= 0
+                or h <= 0
+                or w > MAX_IMAGE_DIMENSION
+                or h > MAX_IMAGE_DIMENSION
+                or (w * h) > MAX_IMAGE_PIXELS
+            ):
+                raise ValueError("Image dimensions exceed maximum allowed size")
             if getattr(img, "is_animated", False):
                 if strict:
                     raise ValueError("Animated images are not permitted")
