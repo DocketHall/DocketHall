@@ -49,8 +49,11 @@ class TestRound26SecurityStaticTests(unittest.TestCase):
 
 
     def test_nginx_configs_rate_limit_change_password_and_public_record_downloads(self) -> None:
+        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
         for rel in ("web/nginx.conf", "web/nginx.demo.conf"):
-            cfg = (ROOT / rel).read_text(encoding="utf-8")
+            cfg = (ROOT / rel).read_text(encoding="utf-8").replace(
+                "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+            )
             self.assertIn("change-password", cfg, f"{rel} missing /api/change-password rate limit")
             self.assertIn(
                 "records/public/files/[0-9]+/download",

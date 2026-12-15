@@ -103,7 +103,10 @@ class SecurityAuditRound7Tests(unittest.TestCase):
         self.assertIn('raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n")', storage_src)
         self.assertIn('raw.startswith(b"\\xff\\xd8\\xff")', storage_src)
 
-        nginx_src = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
+        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
+        nginx_src = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8").replace(
+            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
+        )
         self.assertIn("records/requests/public-download/[^/]+", nginx_src)
         records_src = (API_APP / "records.py").read_text(encoding="utf-8")
         self.assertIn("secrets.token_hex(6).upper()", records_src)

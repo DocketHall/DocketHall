@@ -626,11 +626,15 @@ def check_rate_limit_configs() -> list[str]:
         rl_src = rl_path.read_text(encoding="utf-8")
         if '"/api/change-password"' not in rl_src:
             findings.append("api/app/rate_limit.py: missing rate-limit rule for POST /api/change-password")
+    rate_limits_path = ROOT / "web" / "nginx_rate_limits.conf"
+    rate_limits_src = rate_limits_path.read_text(encoding="utf-8") if rate_limits_path.is_file() else ""
     for cfg_rel in ("web/nginx.conf", "web/nginx.demo.conf"):
         cfg_path = ROOT / cfg_rel
         if not cfg_path.is_file():
             continue
         cfg_src = cfg_path.read_text(encoding="utf-8")
+        if "include /etc/nginx/nginx_rate_limits.conf;" in cfg_src and rate_limits_src:
+            cfg_src = cfg_src.replace("include /etc/nginx/nginx_rate_limits.conf;", rate_limits_src)
         if "change-password" not in cfg_src:
             findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/change-password")
         if "records/public/files/[0-9]+/download" not in cfg_src:
