@@ -592,7 +592,7 @@ def update_inspection(
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
     checklist_json = json.dumps(_clean_checklist(body.checklist)) if body.checklist is not None else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         permit = _get_permit_or_404(conn, permit_id)
         applicant_email = _resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")

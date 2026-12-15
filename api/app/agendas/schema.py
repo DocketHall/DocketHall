@@ -583,7 +583,6 @@ def bootstrap() -> None:
                         (name, kind, desc, body_tpl, is_sys),
                     )
     if needs_pdf_backfill:
-        import threading
         from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 
         t_slug = get_current_tenant_slug()
@@ -593,6 +592,11 @@ def bootstrap() -> None:
             with tenant_context(t_slug, t_schema):
                 _backfill_uploaded_pdf_text()
 
-        threading.Thread(target=_backfill_in_tenant, daemon=True).start()
+        _BACKFILL_EXECUTOR.submit(_backfill_in_tenant)
+
+
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
+_BACKFILL_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="agenda-backfill")
 
 

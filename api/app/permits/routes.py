@@ -438,6 +438,9 @@ def update_draft_permit(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Permit not found")
         cur = _get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")
         if not is_mgr and cur.get("applicant_user_id") != user["id"]:
@@ -525,6 +528,9 @@ def submit_draft_permit(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Permit not found")
         cur = _get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")
         if not is_mgr and cur.get("applicant_user_id") != user["id"]:
@@ -660,6 +666,9 @@ def update_permit(
         raise HTTPException(status_code=400, detail="Invalid payment status")
 
     with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Permit not found")
         cur = _get_permit_or_404(conn, permit_id)
         applicant_email = _resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]
@@ -874,14 +883,15 @@ def update_permit(
 @router.delete("/{permit_id}")
 def delete_permit(permit_id: int, user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     require_not_demo_mode("Deleting permits")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cur_row = conn.execute(
-            "SELECT id, applicant_user_id, status FROM permits WHERE id = %s",
+            "SELECT id, applicant_user_id, status FROM permits WHERE id = %s FOR UPDATE",
             (permit_id,),
         ).fetchone()
         if not cur_row:
             raise HTTPException(status_code=404, detail="Permit not found")
-        if not has_permission(user, "permits.manage"):
+        is_mgr = has_permission(user, "permits.manage")
+        if not is_mgr:
             if cur_row[1] != user["id"] or cur_row[2] != "draft":
                 raise HTTPException(status_code=403, detail="You can only delete your own draft permits")
         keys = [
@@ -890,7 +900,15 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
                 "SELECT object_key FROM permit_documents WHERE permit_id = %s", (permit_id,)
             ).fetchall()
         ]
-        row = conn.execute("DELETE FROM permits WHERE id = %s RETURNING id, permit_number", (permit_id,)).fetchone()
+        if is_mgr:
+            row = conn.execute("DELETE FROM permits WHERE id = %s RETURNING id, permit_number", (permit_id,)).fetchone()
+        else:
+            row = conn.execute(
+                "DELETE FROM permits WHERE id = %s AND status = 'draft' RETURNING id, permit_number",
+                (permit_id,),
+            ).fetchone()
+        if not row:
+            raise HTTPException(status_code=409, detail="Permit could not be deleted in its current state")
     _remove_storage_objects(keys)
     record_audit(user["username"], "permit.deleted", "permits", row[1], f"Deleted permit {row[1]}")
     return {"deleted": True, "id": permit_id}
@@ -906,7 +924,7 @@ def get_admin_catalog(_: dict = Depends(require_permission("permits.manage"))):
 @router.put("/admin/settings")
 def update_portal_settings(
     body: PortalSettingsIn,
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     raw_fee = body.fee_schedule_url or ""
     if any(ord(c) < 32 or c == "\x7f" for c in raw_fee) or "\\" in raw_fee or "%5c" in raw_fee.lower():
@@ -949,6 +967,7 @@ def update_portal_settings(
                 pay_url,
             ),
         )
+        record_audit(user["username"], "permits.portal_settings_updated", "permit_portal_settings", "1", "Updated permit portal settings", conn=conn)
         return _load_settings(conn)
 
 
@@ -1037,7 +1056,10 @@ def review_as_built(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Permit not found")
         cur = _get_permit_or_404(conn, permit_id, include_internal=True)
         notes_txt = body.notes.strip()
         if body.action == "approve":
@@ -1052,7 +1074,7 @@ def review_as_built(
                 "VALUES (%s, 'As-Built Approved', %s, %s)",
                 (permit_id, user["username"], notes_txt or "As-built drawing approved."),
             )
-            record_audit(user["username"], "permits.as_built_approve", "permits", permit_id, f"Approved As-Built for {cur['permit_number']}")
+            record_audit(user["username"], "permits.as_built_approve", "permits", permit_id, f"Approved As-Built for {cur['permit_number']}", conn=conn)
         else:
             conn.execute(
                 "UPDATE permits SET as_built_status = 'revision_requested', "
@@ -1065,7 +1087,7 @@ def review_as_built(
                 "VALUES (%s, 'As-Built Revisions Requested', %s, %s)",
                 (permit_id, user["username"], notes_txt or "Revisions requested on as-built drawing."),
             )
-            record_audit(user["username"], "permits.as_built_revision", "permits", permit_id, f"Requested As-Built revisions for {cur['permit_number']}")
+            record_audit(user["username"], "permits.as_built_revision", "permits", permit_id, f"Requested As-Built revisions for {cur['permit_number']}", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
         applicant_email = _resolve_applicant_email(conn, updated)
     if applicant_email:
@@ -1081,7 +1103,7 @@ def review_as_built(
 
 
 @router.post("/admin/types", status_code=201)
-def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission("permits.manage"))):
+def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Permit type name is required")
@@ -1117,6 +1139,7 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
                 body.as_built_approver_role,
             ),
         ).fetchone()
+        record_audit(user["username"], "permits.type_created", "permit_types", row[0], f"Created permit type '{row[1]}'", conn=conn)
     return {
         "id": row[0],
         "name": row[1],
@@ -1139,7 +1162,7 @@ def create_permit_type(body: PermitTypeIn, _: dict = Depends(require_permission(
 
 
 @router.patch("/admin/types/{type_id}")
-def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(require_permission("permits.manage"))):
+def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends(require_permission("permits.manage"))):
     clean_req = _clean_required_fields(body.required_fields)
     clean_custom = _clean_custom_fields(body.custom_fields)
     clean_wf = _clean_workflow_template(body.workflow_template)
@@ -1189,6 +1212,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit type not found")
+        record_audit(user["username"], "permits.type_updated", "permit_types", row[0], f"Updated permit type '{row[1]}'", conn=conn)
     return {
         "id": row[0],
         "name": row[1],
@@ -1211,17 +1235,18 @@ def update_permit_type(type_id: int, body: PermitTypePatch, _: dict = Depends(re
 
 
 @router.delete("/admin/types/{type_id}")
-def delete_permit_type(type_id: int, _: dict = Depends(require_permission("permits.manage"))):
+def delete_permit_type(type_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting permit types")
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM permit_types WHERE id = %s RETURNING id", (type_id,)).fetchone()
+        row = conn.execute("DELETE FROM permit_types WHERE id = %s RETURNING id, name", (type_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit type not found")
+        record_audit(user["username"], "permits.type_deleted", "permit_types", type_id, f"Deleted permit type '{row[1]}'", conn=conn)
     return {"deleted": True, "id": type_id}
 
 
 @router.post("/admin/uses", status_code=201)
-def create_permit_use(body: PermitUseIn, _: dict = Depends(require_permission("permits.manage"))):
+def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Permit use name is required")
@@ -1244,6 +1269,7 @@ def create_permit_use(body: PermitUseIn, _: dict = Depends(require_permission("p
                 body.gl_account_code.strip(),
             ),
         ).fetchone()
+        record_audit(user["username"], "permits.use_created", "permit_uses", row[0], f"Created permit use '{row[2]}'", conn=conn)
     return {
         "id": row[0], "permit_type_id": row[1], "name": row[2], "description": row[3],
         "fee_amount": row[4], "requires_plans": bool(row[5]), "requires_coi": bool(row[6]),
@@ -1253,7 +1279,7 @@ def create_permit_use(body: PermitUseIn, _: dict = Depends(require_permission("p
 
 
 @router.patch("/admin/uses/{use_id}")
-def update_permit_use(use_id: int, body: PermitUsePatch, _: dict = Depends(require_permission("permits.manage"))):
+def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE permit_uses SET "
@@ -1285,6 +1311,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, _: dict = Depends(requi
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit use not found")
+        record_audit(user["username"], "permits.use_updated", "permit_uses", row[0], f"Updated permit use '{row[2]}'", conn=conn)
     return {
         "id": row[0], "permit_type_id": row[1], "name": row[2], "description": row[3],
         "fee_amount": row[4], "requires_plans": bool(row[5]), "requires_coi": bool(row[6]),
@@ -1294,12 +1321,13 @@ def update_permit_use(use_id: int, body: PermitUsePatch, _: dict = Depends(requi
 
 
 @router.delete("/admin/uses/{use_id}")
-def delete_permit_use(use_id: int, _: dict = Depends(require_permission("permits.manage"))):
+def delete_permit_use(use_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting permit uses")
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM permit_uses WHERE id = %s RETURNING id", (use_id,)).fetchone()
+        row = conn.execute("DELETE FROM permit_uses WHERE id = %s RETURNING id, name", (use_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit use not found")
+        record_audit(user["username"], "permits.use_deleted", "permit_uses", use_id, f"Deleted permit use '{row[1]}'", conn=conn)
     return {"deleted": True, "id": use_id}
 
 

@@ -125,6 +125,7 @@ def add_fee_entry(
             "VALUES (%s, %s, %s, %s)",
             (permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} (${cents / 100:,.2f})"),
         )
+        record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} (${cents / 100:,.2f})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
         applicant_email = _resolve_applicant_email(conn, updated) if etype == "fee" else ""
         pay_ctx = (
@@ -211,6 +212,7 @@ def update_fee_entry(
             "VALUES (%s, 'Ledger Entry Updated', %s, %s)",
             (permit_id, user["username"], f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})"),
         )
+        record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
     _notify_permit_staff(
         "permits_activity",
@@ -252,6 +254,7 @@ def delete_fee_entry(
             "VALUES (%s, 'Ledger Entry Removed', %s, %s)",
             (permit_id, user["username"], f"{row[0]} (${row[1] / 100:,.2f})"),
         )
+        record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
     _notify_permit_staff(
         "permits_activity",
@@ -418,6 +421,7 @@ def calculate_permit_fees(
             "VALUES (%s, 'Calculated Fees Added', %s, %s)",
             (permit_id, user["username"], f"Total ${total_fee:,.2f} ({basis_label})"),
         )
+        record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total ${total_fee:,.2f} ({basis_label})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
     _notify_permit_staff(
         "permits_activity",
@@ -695,6 +699,7 @@ def run_recurring_renewals(
             "emailed": 0,
             "items": [],
         }
+    pending_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn:
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
@@ -741,8 +746,8 @@ def run_recurring_renewals(
                 it["bill_amount"] = amt
 
             if send_emails and it["email"]:
-                send_direct_email(
-                    [it["email"]],
+                pending_emails.append((
+                    it["email"],
                     f"[DocketHall] Renewal Notice & Payment Link — {it['reference']}",
                     f"Hello {it['entity_name']},\n\n"
                     f"Your {it['category_label']} ({it['reference']}) is due for renewal on {it['expires_at']}.\n"
@@ -750,10 +755,11 @@ def run_recurring_renewals(
                     f"- Renewal Fee: ${amt}\n"
                     f"- Payment Reference #: {it['bill_reference']}\n\n"
                     "You can pay this renewal securely online using your Payment Reference # or sign in to My Account.",
-                    link_path="/#pay",
-                    request=request,
-                )
-                emailed += 1
+                ))
+
+    for recipient, subject, body_txt in pending_emails:
+        send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request)
+        emailed += 1
 
     return {
         "days_ahead": days_ahead,

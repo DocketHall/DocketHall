@@ -3,6 +3,7 @@
 
 """Structured JSON logging, readiness checks, and rate-limited error alerting."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 import logging
@@ -12,6 +13,7 @@ import time
 import urllib.request
 
 _ALERT_LOCK = threading.Lock()
+_ALERT_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="obs-alert")
 _LAST_ALERT_AT: dict[tuple[str, str], float] = {}
 _ALERT_COOLDOWN_SEC = 60.0
 _MAX_ALERT_KEYS = 1000
@@ -95,7 +97,7 @@ def send_error_alert(exc_type: str, message: str, path: str = "", request_id: st
         except Exception:
             pass
 
-    threading.Thread(target=_post, daemon=True).start()
+    _ALERT_EXECUTOR.submit(_post)
 
 
 def check_readiness(pool, get_storage_fn, get_bucket_fn) -> tuple[bool, dict]:
