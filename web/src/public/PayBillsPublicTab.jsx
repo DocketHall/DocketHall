@@ -35,6 +35,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
   const [contestBill, setContestBill] = useState(null);
   const [contestReason, setContestReason] = useState('');
   const [contesting, setContesting] = useState(false);
+  const [contestErr, setContestErr] = useState('');
 
   useEffect(() => {
     fetch('/api/payments/config')
@@ -140,20 +141,21 @@ export default function PayBillsPublicTab({ billType = '' }) {
       {err && <div className="error-msg" role="alert">{err}</div>}
       {Array.isArray(results) && (
         results.length === 0 ? (
-          <p className="muted">No matching utility bills, citations, or fees found for "{query.trim()}".</p>
+          <p className="muted" role="status">No matching utility bills, citations, or fees found for "{query.trim()}".</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table>
+              <caption className="sr-only">Public bills, citations, and fees</caption>
               <thead>
                 <tr>
-                  <th>Reference #</th>
-                  <th>Type</th>
-                  <th>Account / Address</th>
-                  <th>Description</th>
-                  <th>Due Date</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th scope="col">Reference #</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Account / Address</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Due Date</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -214,7 +216,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                                 onClick={() => {
                                   setContestBill(b);
                                   setContestReason('');
-                                  setErr('');
+                                  setContestErr('');
                                 }}
                               >
                                 Contest
@@ -251,7 +253,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                 e.preventDefault();
                 if (!contestReason.trim()) return;
                 setContesting(true);
-                setErr('');
+                setContestErr('');
                 try {
                   const r = await fetch('/api/payments/public/bills/contest', {
                     method: 'POST',
@@ -264,13 +266,14 @@ export default function PayBillsPublicTab({ billType = '' }) {
                   setPayMsg(`Hearing/contest request submitted for ${contestBill.reference_number}.`);
                   setContestBill(null);
                 } catch (e2) {
-                  setErr(e2.message || 'Failed to submit contest request.');
+                  setContestErr(e2.message || 'Failed to submit contest request.');
                 } finally {
                   setContesting(false);
                 }
               }}
               style={{ display: 'grid', gap: '.75rem' }}
             >
+              {contestErr && <div className="error-msg" role="alert">{contestErr}</div>}
               <div className="field">
                 <label htmlFor="contest-reason-input">Reason for Contest / Hearing Request *</label>
                 <textarea

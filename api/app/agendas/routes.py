@@ -375,7 +375,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
     """Auto-finalize agendas whose scheduled_publish_at timestamp has arrived."""
     if is_demo_mode() or not is_module_enabled("agendas"):
         return 0
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
             "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = COALESCE(finalized_at, now()), "
             "scheduled_publish_at = NULL, updated_at = now() "
@@ -407,7 +407,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
 
 @router.post("/{agenda_id}/clone", status_code=201)
 def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         src = conn.execute(
             "SELECT title, body, meeting_date, meeting_time FROM agendas WHERE id = %s",
             (agenda_id,),

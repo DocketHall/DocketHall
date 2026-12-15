@@ -354,8 +354,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Schedule Frequency</label>
+              <label htmlFor="bk-sched-freq" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Schedule Frequency</label>
               <select
+                id="bk-sched-freq"
                 value={policy.schedule_frequency}
                 onChange={(e) => setPolicy((p) => ({ ...p, schedule_frequency: e.target.value }))}
               >
@@ -364,8 +365,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               </select>
             </div>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Destination</label>
+              <label htmlFor="bk-target-type" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Destination</label>
               <select
+                id="bk-target-type"
                 value={policy.target_type}
                 onChange={(e) => setPolicy((p) => ({ ...p, target_type: e.target.value }))}
               >
@@ -374,15 +376,17 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               </select>
             </div>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Object Prefix</label>
+              <label htmlFor="bk-s3-prefix" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Object Prefix</label>
               <input
+                id="bk-s3-prefix"
                 value={policy.s3_prefix}
                 onChange={(e) => setPolicy((p) => ({ ...p, s3_prefix: e.target.value }))}
               />
             </div>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Snapshots to Retain</label>
+              <label htmlFor="bk-retain-cnt" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Snapshots to Retain</label>
               <input
+                id="bk-retain-cnt"
                 type="number"
                 min={1}
                 max={3650}
@@ -395,33 +399,37 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           {policy.target_type === 's3_compatible' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
               <div>
-                <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>S3 Endpoint Host</label>
+                <label htmlFor="bk-s3-endpoint" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>S3 Endpoint Host</label>
                 <input
+                  id="bk-s3-endpoint"
                   placeholder="s3.amazonaws.com"
                   value={policy.s3_endpoint}
                   onChange={(e) => setPolicy((p) => ({ ...p, s3_endpoint: e.target.value }))}
                 />
               </div>
               <div>
-                <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>S3 Bucket</label>
+                <label htmlFor="bk-s3-bucket" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>S3 Bucket</label>
                 <input
+                  id="bk-s3-bucket"
                   placeholder="city-backups"
                   value={policy.s3_bucket}
                   onChange={(e) => setPolicy((p) => ({ ...p, s3_bucket: e.target.value }))}
                 />
               </div>
               <div>
-                <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Access Key</label>
+                <label htmlFor="bk-s3-ak" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Access Key</label>
                 <input
+                  id="bk-s3-ak"
                   value={policy.s3_access_key}
                   onChange={(e) => setPolicy((p) => ({ ...p, s3_access_key: e.target.value }))}
                 />
               </div>
               <div>
-                <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>
+                <label htmlFor="bk-s3-sk" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>
                   Secret Key {policy.has_s3_secret ? '(saved)' : ''}
                 </label>
                 <input
+                  id="bk-s3-sk"
                   type="password"
                   placeholder={policy.has_s3_secret ? '••••••••' : 'Enter secret key'}
                   value={policy.s3_secret_key}

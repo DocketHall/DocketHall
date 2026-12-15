@@ -64,11 +64,11 @@ export default function CustomFieldsRenderer({
               const answer = obj.answer || '';
               const explanation = obj.explanation || '';
               return (
-                <div key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
-                  <div style={{ fontSize: '.9rem', fontWeight: 600 }}>
+                <fieldset key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
+                  <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
                     {f.label}
                     {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
-                  </div>
+                  </legend>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
                   <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center' }}>
                     {['yes', 'no'].map((opt) => (
@@ -89,22 +89,23 @@ export default function CustomFieldsRenderer({
                   <textarea
                     rows={2}
                     readOnly={readOnly}
+                    aria-label={`${f.label} explanation`}
                     value={explanation}
                     onChange={(e) => updateField(key, { ...obj, explanation: e.target.value })}
                     placeholder="Why or why not? Provide details..."
                   />
-                </div>
+                </fieldset>
               );
             }
 
             if (ftype === 'radio') {
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
-                <div key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
-                  <div style={{ fontSize: '.9rem', fontWeight: 600 }}>
+                <fieldset key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
+                  <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
                     {f.label}
                     {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
-                  </div>
+                  </legend>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', marginTop: '.2rem' }}>
                     {opts.map((opt) => (
@@ -122,7 +123,7 @@ export default function CustomFieldsRenderer({
                       </label>
                     ))}
                   </div>
-                </div>
+                </fieldset>
               );
             }
 
@@ -130,12 +131,13 @@ export default function CustomFieldsRenderer({
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
                 <div key={key} className="field">
-                  <label>
+                  <label htmlFor={`cf-${key}`}>
                     {f.label}
                     {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
                   </label>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                   <select
+                    id={`cf-${key}`}
                     disabled={readOnly}
                     value={typeof fval === 'string' ? fval : ''}
                     onChange={(e) => updateField(key, e.target.value)}
@@ -201,6 +203,7 @@ export default function CustomFieldsRenderer({
                                   <input
                                     type="text"
                                     readOnly={readOnly}
+                                    aria-label={`${rname} ${col} (sq ft)`}
                                     value={rv[col] || ''}
                                     onChange={(e) => updateCell(rname, col, e.target.value)}
                                     placeholder="—"
@@ -221,12 +224,13 @@ export default function CustomFieldsRenderer({
             if (ftype === 'textarea') {
               return (
                 <div key={key} className="field">
-                  <label>
+                  <label htmlFor={`cf-${key}`}>
                     {f.label}
                     {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
                   </label>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                   <textarea
+                    id={`cf-${key}`}
                     rows={3}
                     readOnly={readOnly}
                     value={typeof fval === 'string' ? fval : ''}
@@ -238,12 +242,13 @@ export default function CustomFieldsRenderer({
 
             return (
               <div key={key} className="field">
-                <label>
+                <label htmlFor={`cf-${key}`}>
                   {f.label}
                   {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
                 </label>
                 {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                 <input
+                  id={`cf-${key}`}
                   type={ftype === 'number' ? 'number' : ftype === 'date' ? 'date' : 'text'}
                   readOnly={readOnly}
                   value={fval !== undefined && fval !== null ? String(fval) : ''}

@@ -180,6 +180,8 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "list_form_submissions":
+        import json
+        from ..ai_assistant.tool_helpers import _wrap_untrusted
         fid = int(args["form_id"])
         lim = max(1, min(int(args.get("limit") or 15), 30))
         rows = conn.execute(
@@ -187,7 +189,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             (fid, lim),
         ).fetchall()
         return (
-            {"ok": True, "submissions": [{"id": r[0], "submitter_name": r[1], "submitter_email": r[2], "responses": r[3], "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+            {"ok": True, "submissions": [{"id": r[0], "submitter_name": r[1], "submitter_email": r[2], "responses": _wrap_untrusted(json.dumps(r[3])) if r[3] is not None else "", "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
             None,
         )
 
@@ -348,7 +350,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if row[2] == "utility" and row[3]:
             from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, row[3])
-        record_audit(username, "bill.updated", "municipal_bills", row[0], f"Updated bill {row[1]} via AI assistant")
+        record_audit(username, "bill.updated", "municipal_bills", row[0], f"Updated bill {row[1]} via AI assistant", conn=conn)
         route = "/app/utilities-manage" if row[2] == "utility" else "/app/billing-manage"
         return (
             {"ok": True, "bill_id": row[0], "reference_number": row[1]},
@@ -419,12 +421,14 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": f"User '{uname}' not found"}, None
         if new_active is False:
             conn.execute("DELETE FROM sessions WHERE user_id = %s", (target_id,))
+            conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (target_id,))
         record_audit(
             username,
             "user.update",
             "users",
             row[0],
             f"Updated user '{row[1]}' (role={row[2]}, is_active={row[3]}) via AI assistant",
+            conn=conn,
         )
         return (
             {"ok": True, "user_id": row[0], "username": row[1], "role": row[2], "is_active": row[3]},
