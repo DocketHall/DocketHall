@@ -39,7 +39,7 @@ fi
 
 # 2. Swarm services convergence (api, web, db, plus seaweedfs if scaled > 0)
 for svc in api web db seaweedfs; do
-  replicas="$(docker service ls --filter "name=${STACK_NAME}_${svc}" --format '{{.Replicas}}' | head -n 1)"
+  replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${STACK_NAME}" --format '{{.Name}} {{.Replicas}}' | awk -v s="${STACK_NAME}_${svc}" '$1==s {print $2; exit}')"
   if [ -z "$replicas" ]; then
     [ "$svc" = "seaweedfs" ] && continue
     echo "FAIL: service ${STACK_NAME}_${svc} not found" >&2
