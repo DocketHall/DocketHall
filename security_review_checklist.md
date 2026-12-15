@@ -14,7 +14,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 
 ## C. Transactional Object-Storage Cleanup
 - [x] **Add a shared post-commit cleanup helper** (e.g., `StorageCleanupBag` / `post_commit_delete` in `api/app/storage.py`) that wraps `with pool.connection() as conn:` so S3/MinIO deletions only execute after the DB transaction commits.
-- [ ] **Add an AST check in [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py)** forbidding `_remove_storage_objects(` or `.remove_object(` inside a `with pool.connection()` scope.
+- [x] **Add an AST check in [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py)** forbidding `_remove_storage_objects(` or `.remove_object(` inside a `with pool.connection()` scope.
 
 ## D. Centralized Audit Logging
 - [ ] **Expand `scripts/security_guard.py` (Rule 26)** to require `record_audit(` (or an explicit `# audit-exempt: <reason>` comment) on all `@router.delete` and `@router.post` / `@router.patch` staff and admin handlers across `api/app/`.

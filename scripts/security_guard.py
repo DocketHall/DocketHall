@@ -458,7 +458,7 @@ def check_file(path: Path) -> list[str]:
                     )
 
     # 12b. Object-storage I/O or SMTP calls nested inside an open pool.connection() block
-    _IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email"}
+    _IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "_remove_storage_objects"}
     for node in ast.walk(tree):
         if isinstance(node, ast.With) and any(
             isinstance(item.context_expr, ast.Call)
@@ -468,10 +468,10 @@ def check_file(path: Path) -> list[str]:
             for sub in _iter_same_scope_calls(node):
                 cname = _call_name(sub)
                 if cname in _IN_POOL_FORBIDDEN_CALLS or (
-                    isinstance(sub.func, ast.Attribute) and sub.func.attr == "copy_object"
+                    isinstance(sub.func, ast.Attribute) and sub.func.attr in ("copy_object", "remove_object")
                 ):
                     findings.append(
-                        f"{rel}:{sub.lineno}: {cname or 'copy_object'}() inside with pool.connection(); move I/O outside DB checkout"
+                        f"{rel}:{sub.lineno}: {cname or sub.func.attr}() inside with pool.connection(); move I/O outside DB checkout"
                     )
 
     # 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
