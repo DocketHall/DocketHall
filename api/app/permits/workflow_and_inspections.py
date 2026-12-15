@@ -329,6 +329,7 @@ def update_workflow_step(
     applicant_email = ""
     moved_to_needs_info = False
     with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         comp_clause = sql.SQL("")
         if body.status in ("approved", "na"):
             comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
@@ -366,7 +367,7 @@ def update_workflow_step(
             next_row = conn.execute(
                 "SELECT id, assigned_to, department, notes FROM permit_workflow_steps "
                 "WHERE permit_id = %s AND id > %s AND status = 'pending' "
-                "ORDER BY id ASC LIMIT 1",
+                "ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
                 (permit_id, step_id),
             ).fetchone()
             if next_row:
