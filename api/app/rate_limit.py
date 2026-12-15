@@ -150,6 +150,10 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/calendar/programs/register", 20, 60
         if path.startswith("/api/gallery/public/photos/") and path.endswith("/like"):
             return "/api/gallery/public/photos/like", 60, 60
+        if path == "/api/complaints":
+            return "/api/complaints", 30, 60
+        if path.startswith("/api/complaints/") and path.endswith("/messages"):
+            return "/api/complaints/messages", 20, 60
         if path.startswith("/api/complaints/") and path.endswith("/documents"):
             return "/api/complaints/documents", 15, 60
         if path == "/api/permits/contractors/mine/coi":

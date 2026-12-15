@@ -405,7 +405,10 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
 @router.delete("/albums/{album_id}")
 def delete_album(album_id: int, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Deleting photo albums")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT title FROM photo_albums WHERE id = %s FOR UPDATE", (album_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Album not found")
         keys = [r[0] for r in conn.execute("SELECT object_key FROM photo_items WHERE album_id = %s", (album_id,)).fetchall()]
         row = conn.execute("DELETE FROM photo_albums WHERE id = %s RETURNING title", (album_id,)).fetchone()
         if not row:
@@ -492,6 +495,9 @@ async def upload_photo(
         obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
         with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
             with pool.connection() as conn, conn.transaction():
+                locked_alb = conn.execute("SELECT id FROM photo_albums WHERE id = %s FOR SHARE", (album_id,)).fetchone()
+                if not locked_alb:
+                    raise HTTPException(status_code=404, detail="Album not found")
                 row = conn.execute(
                     f"INSERT INTO photo_items "
                     f"(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
