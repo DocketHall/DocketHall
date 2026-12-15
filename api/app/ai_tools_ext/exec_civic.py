@@ -61,6 +61,15 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
         _renumber_items(conn, ag_id)
         _touch_agenda(conn, ag_id)
+        if keys:
+            still_referenced = {
+                r[0]
+                for r in conn.execute(
+                    "SELECT object_key FROM agenda_documents WHERE object_key = ANY(%s)",
+                    (keys,),
+                ).fetchall()
+            }
+            keys = [k for k in keys if k not in still_referenced]
         record_audit(
             user["username"],
             "agenda.item_deleted",
@@ -278,6 +287,8 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "decide_council_submission":
         sid = int(args["submission_id"])
         dec = str(args["decision"]).strip().lower()
+        if dec not in ("accept", "decline"):
+            return {"ok": False, "error": "Invalid decision. Must be 'accept' or 'decline'."}, None
         note = str(args.get("review_note") or "").strip()
         sub = conn.execute("SELECT id, title, description, section, recommended_motion, fiscal_impact, status FROM council_submissions WHERE id = %s FOR UPDATE", (sid,)).fetchone()
         if not sub:
@@ -313,29 +324,40 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "archive_item_to_records":
-        from ..auth import has_permission
+        from ..auth import has_permission, is_demo_mode
         from ..registry import is_module_enabled
+        if is_demo_mode():
+            return {"ok": False, "error": "Archiving agenda items is disabled in demo mode"}, None
         if not is_module_enabled("records"):
             return {"ok": False, "error": "The 'records' module is currently disabled."}, None
         if not has_permission(user, "records.manage"):
             return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
         ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
         cat = str(args.get("category") or "Resolution").strip()
-        it = conn.execute("SELECT title, description FROM agenda_items WHERE id = %s AND agenda_id = %s", (item_id, ag_id)).fetchone()
+        is_public = bool(args["is_public"]) if args.get("is_public") is not None else False
+        it = conn.execute(
+            "SELECT i.title, i.description, a.finalized_at, a.status "
+            "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
+            "WHERE i.id = %s AND i.agenda_id = %s",
+            (item_id, ag_id),
+        ).fetchone()
         if not it:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
+        is_finalized = bool(it[2] is not None or str(it[3] or "").lower().startswith("finalized"))
+        if is_public and not is_finalized:
+            return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
         import secrets
         year = datetime.now(timezone.utc).year
         tmp_doc_num = f"DOC-{year}-TMP-{secrets.token_hex(4).upper()}"
         row = conn.execute(
-            "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES (%s, %s, %s, %s, TRUE, %s) RETURNING id",
-            (tmp_doc_num, cat, it[0], it[1] or "", username),
+            "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (tmp_doc_num, cat, it[0], it[1] or "", is_public, username),
         ).fetchone()
         dnum = f"DOC-{year}-{row[0]:04d}"
         conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, row[0]))
         return (
-            {"ok": True, "doc_id": row[0], "doc_number": dnum, "title": it[0]},
-            {"tool": name, "summary": f"Archived '{it[0]}' to Public Records ({dnum})", "route": "/app/records"},
+            {"ok": True, "doc_id": row[0], "doc_number": dnum, "title": it[0], "is_public": is_public},
+            {"tool": name, "summary": f"Archived '{it[0]}' to Records ({dnum})", "route": "/app/records"},
         )
 
     if name == "update_inspection":
