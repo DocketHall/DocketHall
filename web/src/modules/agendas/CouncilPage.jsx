@@ -272,7 +272,7 @@ export default function CouncilPage({ onNavigate }) {
         <h2>My Submissions</h2>
         <table>
           <thead>
-            <tr><th>Title</th><th>Requested</th><th>Status</th><th>Attachments &amp; Notes</th></tr>
+            <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
           </thead>
           <tbody>
             {!submissions.length ? (

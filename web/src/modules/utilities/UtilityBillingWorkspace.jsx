@@ -443,7 +443,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 <div className="actions" style={{ gap: '.4rem' }}>
                   <a className="btn btn-sm btn-primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
                     Download Combined Statements PDF ({batchResult.created_count} pages)
-                  </a>
+                  <span className="sr-only"> (opens in new tab)</span></a>
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
@@ -464,11 +464,11 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Batch ID</th>
-                      <th>Billing Date</th>
-                      <th>Bills</th>
-                      <th>Paid</th>
-                      <th />
+                      <th scope="col">Batch ID</th>
+                      <th scope="col">Billing Date</th>
+                      <th scope="col">Bills</th>
+                      <th scope="col">Paid</th>
+                      <th scope="col" />
                     </tr>
                   </thead>
                   <tbody>
@@ -481,7 +481,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                           <a className="btn btn-sm btn-secondary" href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
                             Download All Statements PDF
-                          </a>
+                          <span className="sr-only"> (opens in new tab)</span></a>
                           <button
                             type="button"
                             className="btn btn-sm btn-primary"
@@ -508,15 +508,15 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Ref #</th>
-                      <th>Account #</th>
-                      <th>Customer</th>
-                      <th>Service Address</th>
-                      <th>Due Date</th>
-                      <th>Amount Due</th>
-                      <th>Status</th>
-                      <th>Mail Status</th>
-                      <th>Actions</th>
+                      <th scope="col">Ref #</th>
+                      <th scope="col">Account #</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Service Address</th>
+                      <th scope="col">Due Date</th>
+                      <th scope="col">Amount Due</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Mail Status</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -544,7 +544,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                             rel="noreferrer"
                           >
                             PDF
-                          </a>
+                          <span className="sr-only"> (opens in new tab)</span></a>
                           {b.payment_status !== 'paid' && (
                             <>
                               <button

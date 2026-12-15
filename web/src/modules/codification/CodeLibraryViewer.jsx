@@ -155,7 +155,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
           </button>
           <a className="btn sm" href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
             PDF
-          </a>
+          <span className="sr-only"> (opens in new tab)</span></a>
         </div>
       </div>
       {(sec.ordinance_ref || sec.effective_date) && (
@@ -182,7 +182,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
           Full ordinance text is available in the{' '}
           <a href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
             Official Section PDF
-          </a>.
+          <span className="sr-only"> (opens in new tab)</span></a>.
         </p>
       ) : null}
 
@@ -518,14 +518,14 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           </div>
           <a className="btn sm" href="/api/codification/public/full.pdf?download=1" target="_blank" rel="noreferrer">
             Full Code PDF
-          </a>
+          <span className="sr-only"> (opens in new tab)</span></a>
           <button type="button" className="btn sm" onClick={() => window.print()}>
             Print
           </button>
           {!standalone && (
             <a className="btn sm primary" href="/code" target="_blank" rel="noreferrer">
               Full-Screen Reader
-            </a>
+            <span className="sr-only"> (opens in new tab)</span></a>
           )}
         </div>
       </div>
@@ -859,7 +859,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                     rel="noreferrer"
                   >
                     Section PDF
-                  </a>
+                  <span className="sr-only"> (opens in new tab)</span></a>
                   {activeSection.parent_pdf_section_id && (
                     <a
                       className="btn sm"
@@ -868,7 +868,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                       rel="noreferrer"
                     >
                       Source PDF
-                    </a>
+                    <span className="sr-only"> (opens in new tab)</span></a>
                   )}
                 </div>
               </div>
@@ -977,7 +977,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                     rel="noreferrer"
                   >
                     Open Official Section PDF
-                  </a>
+                  <span className="sr-only"> (opens in new tab)</span></a>
                 </div>
               ) : null}
 

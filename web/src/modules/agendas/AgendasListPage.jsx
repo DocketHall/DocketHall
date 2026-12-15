@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
@@ -36,7 +37,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
         <>
           <table>
             <thead>
-              <tr><th>Title</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Updated</th><th>Actions</th></tr>
+              <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
             </thead>
             <tbody>
               {pg.pageItems.map(a => {
@@ -511,11 +512,11 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'agendas'} tabIndex={tab === 'agendas' ? 0 : -1} type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
           Agendas ({agendas.length})
         </button>
-        <button
+        <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'queue' ? ' active' : ''}`}
           onClick={() => setTab('queue')}
@@ -528,7 +529,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             </span>
           )}
         </button>
-        <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+        <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
           + New Agenda
         </button>
       </div>
@@ -550,7 +551,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             ) : (
               <table>
                 <thead>
-                  <tr><th>Submitted Item</th><th>From</th><th>Requested</th><th>Assign to Agenda</th><th>Actions</th></tr>
+                  <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>
                 </thead>
                 <tbody>
                   {submissions.map(s => (

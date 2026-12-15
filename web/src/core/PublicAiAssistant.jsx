@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { attachDialogA11y } from './a11y.js';
+import { attachDialogA11y, scrollBehavior } from './a11y.js';
 
 const MarkdownMessage = lazy(() => import('./MarkdownMessage.jsx'));
 
@@ -58,7 +58,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   }, [open, embedded]);
 
   useEffect(() => {
-    const behavior = loading ? 'auto' : 'smooth';
+    const behavior = loading ? 'auto' : scrollBehavior();
     if (open && !embedded) {
       endRef.current?.scrollIntoView?.({ behavior });
     } else if (embedded && (messages.length > 0 || loading)) {
@@ -332,6 +332,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       </div>
 
       <div
+        aria-live="polite"
+        aria-relevant="additions"
         style={{
           flex: 1,
           overflowY: 'auto',
@@ -357,7 +359,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
             >
               Ask about published municipal code, upcoming public meetings, city notices, calendar events, forms, or staff directory info.
             </div>
-            <div style={{ fontSize: '.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748b' }}>
+            <div style={{ fontSize: '.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>
               Try asking
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
@@ -369,7 +371,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                   style={{
                     textAlign: 'left',
                     background: '#ffffff',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #64748b',
                     borderRadius: '8px',
                     padding: '.5rem .7rem',
                     fontSize: '.82rem',
@@ -469,7 +471,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
             padding: '.45rem .65rem',
             fontSize: '.84rem',
             borderRadius: '8px',
-            border: '1px solid #cbd5e1',
+            border: '1px solid #64748b',
           }}
         />
         <button

@@ -85,10 +85,10 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
               {s.payment_instructions && <p className="muted" style={{ marginTop: 0 }}>{s.payment_instructions}</p>}
               <div className="actions">
                 {isExternalHttpUrl(s.payment_url) && (
-                  <a className="btn sm primary" href={safeHttpUrl(s.payment_url)} target="_blank" rel="noreferrer">Online Payment</a>
+                  <a className="btn sm primary" href={safeHttpUrl(s.payment_url)} target="_blank" rel="noreferrer">Online Payment<span className="sr-only"> (opens in new tab)</span></a>
                 )}
                 {safeHttpUrl(s.fee_schedule_url) && (
-                  <a className="btn sm" href={safeHttpUrl(s.fee_schedule_url)} target="_blank" rel="noreferrer">{s.fee_schedule_label || 'Fee Schedule'}</a>
+                  <a className="btn sm" href={safeHttpUrl(s.fee_schedule_url)} target="_blank" rel="noreferrer">{s.fee_schedule_label || 'Fee Schedule'}<span className="sr-only"> (opens in new tab)</span></a>
                 )}
               </div>
             </div>
@@ -284,7 +284,7 @@ export function RecordsPublicTab({ features = {} }) {
                   <>
                     {foiaLookupRes.request_number}: {foiaLookupRes.status.replace('_', ' ')} (Due {foiaLookupRes.due_date || '—'})
                     {foiaLookupRes.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled') && (
-                      <> · <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">Download {foiaLookupRes.fulfillment_filename}</a></>
+                      <> · <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">Download {foiaLookupRes.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a></>
                     )}
                   </>
                 )}
@@ -322,7 +322,7 @@ export function RecordsPublicTab({ features = {} }) {
                       {r.files.map((f) => (
                         <a key={f.id} href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>
                           {f.filename} ({formatSize(f.size_bytes)})
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                       ))}
                     </div>
                   )}
@@ -431,7 +431,7 @@ export function TransparencyPublicTab() {
         ) : (
           <table>
             <thead>
-              <tr><th>Category</th><th>Total Cases</th><th>Resolved</th><th>Avg Resolution Time</th></tr>
+              <tr><th scope="col">Category</th><th scope="col">Total Cases</th><th scope="col">Resolved</th><th scope="col">Avg Resolution Time</th></tr>
             </thead>
             <tbody>
               {compList.map((c) => (
@@ -463,7 +463,7 @@ export function TransparencyPublicTab() {
         ) : (
           <table>
             <thead>
-              <tr><th>Permit Type</th><th>Applications</th><th>Approved / Issued</th><th>Avg Turnaround</th></tr>
+              <tr><th scope="col">Permit Type</th><th scope="col">Applications</th><th scope="col">Approved / Issued</th><th scope="col">Avg Turnaround</th></tr>
             </thead>
             <tbody>
               {permList.map((p) => (
@@ -495,7 +495,7 @@ export function TransparencyPublicTab() {
         ) : (
           <table>
             <thead>
-              <tr><th>Department</th><th>Total Requests</th><th>Fulfilled</th><th>On-Time Rate</th><th>Avg Days</th></tr>
+              <tr><th scope="col">Department</th><th scope="col">Total Requests</th><th scope="col">Fulfilled</th><th scope="col">On-Time Rate</th><th scope="col">Avg Days</th></tr>
             </thead>
             <tbody>
               {foiaList.map((f) => (

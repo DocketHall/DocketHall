@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { api } from './api.js';
 import { getLinkTextWarnings } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
@@ -42,6 +42,8 @@ export default function RichTextEditor({
   helpText = '',
   required = false,
 }) {
+  const autoId = useId();
+  const fieldId = id || autoId;
   const [mode, setMode] = useState('write');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerLoading, setPickerLoading] = useState(false);
@@ -56,19 +58,33 @@ export default function RichTextEditor({
   const [quickErr, setQuickErr] = useState('');
   const [colorMenuOpen, setColorMenuOpen] = useState(false);
   const [selectedColor, setSelectedColor] = useState('#1d4ed8');
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('https://');
+  const [linkText, setLinkText] = useState('');
+  const [linkErr, setLinkErr] = useState('');
+  const [imageUrlModalOpen, setImageUrlModalOpen] = useState(false);
+  const [imageUrlInput, setImageUrlInput] = useState('https://');
+  const [imageAltInput, setImageAltInput] = useState('');
+  const [imageUrlErr, setImageUrlErr] = useState('');
   const taRef = useRef(null);
   const colorWrapRef = useRef(null);
+  const colorBtnRef = useRef(null);
+  const firstSwatchRef = useRef(null);
   const current = String(value || '');
 
   useEffect(() => {
     if (!colorMenuOpen) return undefined;
+    firstSwatchRef.current?.focus?.();
     const onPointerDown = (e) => {
       if (colorWrapRef.current && !colorWrapRef.current.contains(e.target)) {
         setColorMenuOpen(false);
       }
     };
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setColorMenuOpen(false);
+      if (e.key === 'Escape') {
+        setColorMenuOpen(false);
+        colorBtnRef.current?.focus?.();
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -133,12 +149,25 @@ export default function RichTextEditor({
     });
   };
 
-  const insertLink = () => {
-    const url = window.prompt('Enter link URL (https://..., /#..., or mailto:...):', 'https://');
-    if (!url || !url.trim()) return;
-    const cleanUrl = url.trim();
-    applyEdit((src, start, end, selected) => {
-      const labelText = selected || 'Descriptive Link Text';
+  const openLinkModal = () => {
+    const el = taRef.current;
+    const selected = el ? current.slice(el.selectionStart, el.selectionEnd) : '';
+    setLinkUrl('https://');
+    setLinkText(selected || '');
+    setLinkErr('');
+    setLinkModalOpen(true);
+  };
+
+  const handleInsertLinkSubmit = (e) => {
+    e.preventDefault();
+    const cleanUrl = linkUrl.trim();
+    if (!cleanUrl || cleanUrl === 'https://') {
+      setLinkErr('Please enter a valid link URL.');
+      return;
+    }
+    const labelText = linkText.trim() || 'Descriptive Link Text';
+    setLinkModalOpen(false);
+    applyEdit((src, start, end) => {
       const snippet = `[${labelText}](${cleanUrl})`;
       const next = `${src.slice(0, start)}${snippet}${src.slice(end)}`;
       return {
@@ -147,6 +176,23 @@ export default function RichTextEditor({
         selEnd: start + 1 + labelText.length,
       };
     });
+  };
+
+  const handleInsertImageUrlSubmit = (e) => {
+    e.preventDefault();
+    const cleanUrl = imageUrlInput.trim();
+    const cleanAlt = imageAltInput.trim();
+    if (!cleanUrl || cleanUrl === 'https://') {
+      setImageUrlErr('Please enter an image URL.');
+      return;
+    }
+    if (!cleanAlt) {
+      setImageUrlErr('Alternative (Alt) text is required so screen readers can describe the image.');
+      return;
+    }
+    setImageUrlModalOpen(false);
+    setPickerOpen(false);
+    insertImageMarkdown(cleanUrl, cleanAlt);
   };
 
   const insertDivider = () => {
@@ -231,11 +277,12 @@ export default function RichTextEditor({
   return (
     <div className="field">
       <div className="between" style={{ gap: '.5rem', marginBottom: '.2rem' }}>
-        {label ? <label htmlFor={id}>{label}{required ? ' *' : ''}</label> : <span />}
+        {label ? <label htmlFor={fieldId}>{label}{required ? ' *' : ''}</label> : <span />}
         <div className="actions" style={{ gap: '.3rem' }}>
           <button
             type="button"
             className={`btn sm${mode === 'write' ? ' primary' : ''}`}
+            aria-pressed={mode === 'write'}
             onClick={() => setMode('write')}
           >
             Write
@@ -243,6 +290,7 @@ export default function RichTextEditor({
           <button
             type="button"
             className={`btn sm${mode === 'preview' ? ' primary' : ''}`}
+            aria-pressed={mode === 'preview'}
             onClick={() => {
               setColorMenuOpen(false);
               setMode('preview');
@@ -256,16 +304,18 @@ export default function RichTextEditor({
       {mode === 'write' ? (
         <>
           <div className="rte-toolbar" role="toolbar" aria-label="Text formatting tools">
-            <button type="button" className="rte-btn" title="Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
-            <button type="button" className="rte-btn" title="Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
-            <button type="button" className="rte-btn" title="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
-            <button type="button" className="rte-btn" title="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
+            <button type="button" className="rte-btn" title="Heading 2" aria-label="Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
+            <button type="button" className="rte-btn" title="Heading 3" aria-label="Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
+            <button type="button" className="rte-btn" title="Bold" aria-label="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
+            <button type="button" className="rte-btn" title="Italic" aria-label="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
             <div ref={colorWrapRef} className="rte-color-wrap">
               <button
+                ref={colorBtnRef}
                 type="button"
                 className="rte-btn"
                 title="Text Color"
                 aria-label="Text Color"
+                aria-haspopup="dialog"
                 aria-expanded={colorMenuOpen}
                 onClick={() => setColorMenuOpen((o) => !o)}
               >
@@ -275,9 +325,10 @@ export default function RichTextEditor({
               {colorMenuOpen && (
                 <div className="rte-color-popover" role="dialog" aria-label="Choose text color">
                   <div className="rte-color-swatches">
-                    {TEXT_COLOR_PRESETS.map((c) => (
+                    {TEXT_COLOR_PRESETS.map((c, idx) => (
                       <button
                         key={c.value}
+                        ref={idx === 0 ? firstSwatchRef : undefined}
                         type="button"
                         className="rte-color-swatch"
                         style={{ background: c.value }}
@@ -288,9 +339,9 @@ export default function RichTextEditor({
                     ))}
                   </div>
                   <div className="rte-color-custom">
-                    <label htmlFor={`${id}-custom-color`} style={{ fontSize: '.76rem', color: '#334e68', fontWeight: 600 }}>Custom:</label>
+                    <label htmlFor={`${fieldId}-custom-color`} style={{ fontSize: '.76rem', color: '#334e68', fontWeight: 600 }}>Custom:</label>
                     <input
-                      id={`${id}-custom-color`}
+                      id={`${fieldId}-custom-color`}
                       type="color"
                       value={selectedColor}
                       onChange={(e) => setSelectedColor(e.target.value)}
@@ -301,16 +352,16 @@ export default function RichTextEditor({
                 </div>
               )}
             </div>
-            <button type="button" className="rte-btn" title="Bullet List" onClick={() => prefixLine('- ', 'List item')}>• List</button>
-            <button type="button" className="rte-btn" title="Numbered List" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
+            <button type="button" className="rte-btn" title="Bullet List" aria-label="Bullet list" onClick={() => prefixLine('- ', 'List item')}>• List</button>
+            <button type="button" className="rte-btn" title="Numbered List" aria-label="Numbered list" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
             <button type="button" className="rte-btn" title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
-            <button type="button" className="rte-btn" title="Insert Link" onClick={insertLink}>Link</button>
+            <button type="button" className="rte-btn" title="Insert Link" onClick={openLinkModal}>Link</button>
             <button type="button" className="rte-btn" title="Insert Photo from Gallery" onClick={openPhotoPicker}>Photo</button>
             <button type="button" className="rte-btn" title="Insert Divider" onClick={insertDivider}>Divider</button>
           </div>
           <textarea
             ref={taRef}
-            id={id}
+            id={fieldId}
             rows={rows}
             required={required}
             placeholder={placeholder}
@@ -336,6 +387,83 @@ export default function RichTextEditor({
         </div>
       ))}
 
+      {linkModalOpen && (
+        <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => setLinkModalOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 460, width: '94vw' }}>
+            <div className="between" style={{ marginBottom: '.65rem' }}>
+              <h3 style={{ margin: 0 }}>Insert Link</h3>
+              <button type="button" className="btn sm" onClick={() => setLinkModalOpen(false)}>Close</button>
+            </div>
+            <form onSubmit={handleInsertLinkSubmit}>
+              <div className="field" style={{ marginBottom: '.65rem' }}>
+                <label htmlFor={`${fieldId}-link-url`}>Link URL (https://..., /#..., or mailto:...) *</label>
+                <input
+                  id={`${fieldId}-link-url`}
+                  type="text"
+                  value={linkUrl}
+                  onChange={(e) => { setLinkUrl(e.target.value); setLinkErr(''); }}
+                  required
+                />
+              </div>
+              <div className="field" style={{ marginBottom: '.65rem' }}>
+                <label htmlFor={`${fieldId}-link-text`}>Descriptive Link Text</label>
+                <input
+                  id={`${fieldId}-link-text`}
+                  type="text"
+                  placeholder="e.g. Download 2026 Budget (PDF)"
+                  value={linkText}
+                  onChange={(e) => setLinkText(e.target.value)}
+                />
+              </div>
+              {linkErr && <div role="alert" className="error-msg" style={{ marginBottom: '.5rem' }}>{linkErr}</div>}
+              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                <button type="button" className="btn" onClick={() => setLinkModalOpen(false)}>Cancel</button>
+                <button type="submit" className="btn primary">Insert Link</button>
+              </div>
+            </form>
+          </div>
+        </ModalDialog>
+      )}
+
+      {imageUrlModalOpen && (
+        <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={() => setImageUrlModalOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 460, width: '94vw' }}>
+            <div className="between" style={{ marginBottom: '.65rem' }}>
+              <h3 style={{ margin: 0 }}>Insert Image by URL</h3>
+              <button type="button" className="btn sm" onClick={() => setImageUrlModalOpen(false)}>Close</button>
+            </div>
+            <form onSubmit={handleInsertImageUrlSubmit}>
+              <div className="field" style={{ marginBottom: '.65rem' }}>
+                <label htmlFor={`${fieldId}-img-url`}>Image URL (https://... or /...) *</label>
+                <input
+                  id={`${fieldId}-img-url`}
+                  type="text"
+                  value={imageUrlInput}
+                  onChange={(e) => { setImageUrlInput(e.target.value); setImageUrlErr(''); }}
+                  required
+                />
+              </div>
+              <div className="field" style={{ marginBottom: '.65rem' }}>
+                <label htmlFor={`${fieldId}-img-alt`}>Alternative (Alt) Text *</label>
+                <input
+                  id={`${fieldId}-img-alt`}
+                  type="text"
+                  placeholder="Describe the image for screen readers..."
+                  value={imageAltInput}
+                  onChange={(e) => { setImageAltInput(e.target.value); setImageUrlErr(''); }}
+                  required
+                />
+              </div>
+              {imageUrlErr && <div role="alert" className="error-msg" style={{ marginBottom: '.5rem' }}>{imageUrlErr}</div>}
+              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                <button type="button" className="btn" onClick={() => setImageUrlModalOpen(false)}>Cancel</button>
+                <button type="submit" className="btn primary">Insert Image</button>
+              </div>
+            </form>
+          </div>
+        </ModalDialog>
+      )}
+
       {pickerOpen && (
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={() => setPickerOpen(false)}>
           <div className="modal-card" style={{ maxWidth: 680, width: '94vw', maxHeight: '85vh', overflowY: 'auto' }}>
@@ -351,11 +479,10 @@ export default function RichTextEditor({
                   type="button"
                   className="btn primary"
                   onClick={() => {
-                    const url = window.prompt('Image URL (https://... or /...):', 'https://');
-                    if (!url || !url.trim()) return;
-                    const alt = window.prompt('Alternative (Alt) Text describing the image:', '') || 'Image';
-                    insertImageMarkdown(url.trim(), alt);
-                    setPickerOpen(false);
+                    setImageUrlInput('https://');
+                    setImageAltInput('');
+                    setImageUrlErr('');
+                    setImageUrlModalOpen(true);
                   }}
                 >
                   Insert Image URL
@@ -364,9 +491,9 @@ export default function RichTextEditor({
             ) : (
               <>
                 <div className="field" style={{ marginBottom: '.65rem' }}>
-                  <label htmlFor={`${id}-gal-search`}>Search Photo Gallery</label>
+                  <label htmlFor={`${fieldId}-gal-search`}>Search Photo Gallery</label>
                   <input
-                    id={`${id}-gal-search`}
+                    id={`${fieldId}-gal-search`}
                     placeholder="Filter by title, alt text, or album..."
                     value={galleryQuery}
                     onChange={(e) => setGalleryQuery(e.target.value)}
@@ -415,17 +542,17 @@ export default function RichTextEditor({
                     <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Upload a New Photo to Gallery</strong>
                     <div className="row">
                       <div className="field" style={{ flex: 1 }}>
-                        <label htmlFor={`${id}-gal-alb`}>Album</label>
-                        <select id={`${id}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
+                        <label htmlFor={`${fieldId}-gal-alb`}>Album</label>
+                        <select id={`${fieldId}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
                           {galleryAlbums.map((a) => (
                             <option key={a.id} value={String(a.id)}>{a.title}</option>
                           ))}
                         </select>
                       </div>
                       <div className="field" style={{ flex: 1 }}>
-                        <label htmlFor={`${id}-gal-file`}>Image File</label>
+                        <label htmlFor={`${fieldId}-gal-file`}>Image File</label>
                         <input
-                          id={`${id}-gal-file`}
+                          id={`${fieldId}-gal-file`}
                           type="file"
                           accept="image/png,image/jpeg,image/gif,image/webp"
                           onChange={(e) => setQuickUploadFile(e.target.files?.[0] || null)}
@@ -433,9 +560,9 @@ export default function RichTextEditor({
                       </div>
                     </div>
                     <div className="field">
-                      <label htmlFor={`${id}-gal-alt`}>Alternative (Alt) Text *</label>
+                      <label htmlFor={`${fieldId}-gal-alt`}>Alternative (Alt) Text *</label>
                       <input
-                        id={`${id}-gal-alt`}
+                        id={`${fieldId}-gal-alt`}
                         placeholder="Describe the picture for screen readers..."
                         value={quickAlt}
                         onChange={(e) => setQuickAlt(e.target.value)}

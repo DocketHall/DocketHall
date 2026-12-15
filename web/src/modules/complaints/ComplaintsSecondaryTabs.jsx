@@ -30,11 +30,11 @@ export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: 6 }}>WO #</th>
-                  <th style={{ padding: 6 }}>Category &amp; Asset</th>
-                  <th style={{ padding: 6 }}>Location &amp; Description</th>
-                  <th style={{ padding: 6 }}>Crew</th>
-                  <th style={{ padding: 6 }}>Status</th>
+                  <th scope="col" style={{ padding: 6 }}>WO #</th>
+                  <th scope="col" style={{ padding: 6 }}>Category &amp; Asset</th>
+                  <th scope="col" style={{ padding: 6 }}>Location &amp; Description</th>
+                  <th scope="col" style={{ padding: 6 }}>Crew</th>
+                  <th scope="col" style={{ padding: 6 }}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -113,12 +113,12 @@ export function ReinspectionQueueTab({ reinspQueue, items, openCase, setTab }) {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: '6px' }}>Case #</th>
-                  <th style={{ padding: '6px' }}>Property</th>
-                  <th style={{ padding: '6px' }}>Stage</th>
-                  <th style={{ padding: '6px' }}>Reinspection</th>
-                  <th style={{ padding: '6px' }}>NOV Deadline</th>
-                  <th style={{ padding: '6px' }}>Open</th>
+                  <th scope="col" style={{ padding: '6px' }}>Case #</th>
+                  <th scope="col" style={{ padding: '6px' }}>Property</th>
+                  <th scope="col" style={{ padding: '6px' }}>Stage</th>
+                  <th scope="col" style={{ padding: '6px' }}>Reinspection</th>
+                  <th scope="col" style={{ padding: '6px' }}>NOV Deadline</th>
+                  <th scope="col" style={{ padding: '6px' }}>Open</th>
                 </tr>
               </thead>
               <tbody>

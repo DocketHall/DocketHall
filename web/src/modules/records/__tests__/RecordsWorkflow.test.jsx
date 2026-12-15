@@ -58,10 +58,10 @@ describe('RecordsPage FOIA workflow', () => {
     render(<RecordsPage me={{ username: 'clerk', role: 'admin', permissions: ['records.manage'] }} />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /FOIA \/ Data Requests/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /FOIA \/ Data Requests/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /FOIA \/ Data Requests/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /FOIA \/ Data Requests/i }));
 
     await waitFor(() => {
       expect(screen.getByText('PRR-2026-0007')).toBeInTheDocument();

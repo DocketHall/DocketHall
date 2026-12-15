@@ -79,9 +79,9 @@ describe('MarkdownMessage', () => {
       href: a.getAttribute('href'),
     }));
     expect(links).toEqual([
-      { text: 'Section 619.015', href: '/code?sec=619.015' },
-      { text: 'Section 623.060', href: '/code?sec=623.060' },
-      { text: '625.010', href: '/code?sec=625.010' },
+      { text: 'Section 619.015 (opens in new tab)', href: '/code?sec=619.015' },
+      { text: 'Section 623.060 (opens in new tab)', href: '/code?sec=623.060' },
+      { text: '625.010 (opens in new tab)', href: '/code?sec=625.010' },
     ]);
   });
 

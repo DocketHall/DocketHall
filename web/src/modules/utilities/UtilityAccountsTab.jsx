@@ -186,14 +186,14 @@ export default function UtilityAccountsTab() {
             <table>
               <thead>
                 <tr>
-                  <th>Account #</th>
-                  <th>Resident / Customer</th>
-                  <th>Service Address</th>
-                  <th>Meter ID</th>
-                  <th>Parcel ID</th>
-                  <th>Status</th>
-                  <th>Balance</th>
-                  <th>Actions</th>
+                  <th scope="col">Account #</th>
+                  <th scope="col">Resident / Customer</th>
+                  <th scope="col">Service Address</th>
+                  <th scope="col">Meter ID</th>
+                  <th scope="col">Parcel ID</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Balance</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -135,8 +136,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         </div>
       </div>
 
-      <div className="tabs">
-        <button
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'alerts'} tabIndex={tab === 'alerts' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'alerts' ? ' active' : ''}`}
           onClick={() => setTab('alerts')}
@@ -149,7 +150,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
             </span>
           )}
         </button>
-        <button type="button" className={`btn sm${tab === 'rules' ? ' active' : ''}`} onClick={() => setTab('rules')}>
+        <button role="tab" aria-selected={tab === 'rules'} tabIndex={tab === 'rules' ? 0 : -1} type="button" className={`btn sm${tab === 'rules' ? ' active' : ''}`} onClick={() => setTab('rules')}>
           SLA Rules ({rules.length})
         </button>
       </div>
@@ -179,8 +180,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem', alignItems: 'end' }}>
                   <div>
-                    <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target Days (SLA)</label>
-                    <input
+                    <label htmlFor="slaescalationpage-target-days-sla" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target Days (SLA)</label>
+                    <input id="slaescalationpage-target-days-sla"
                       type="number"
                       min={1}
                       max={365}
@@ -189,8 +190,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     />
                   </div>
                   <div>
-                    <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Warning Window (Days Before)</label>
-                    <input
+                    <label htmlFor="slaescalationpage-warning-window-days-before" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Warning Window (Days Before)</label>
+                    <input id="slaescalationpage-warning-window-days-before"
                       type="number"
                       min={0}
                       max={90}
@@ -199,8 +200,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     />
                   </div>
                   <div>
-                    <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Manager Escalation Email(s)</label>
-                    <input
+                    <label htmlFor="slaescalationpage-manager-escalation-email-s" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Manager Escalation Email(s)</label>
+                    <input id="slaescalationpage-manager-escalation-email-s"
                       type="text"
                       placeholder="clerk@city.gov, manager@city.gov"
                       value={r.escalation_email}
@@ -254,13 +255,13 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           <table>
             <thead>
               <tr>
-                <th>Reference</th>
-                <th>Module</th>
-                <th>Subject / Property</th>
-                <th>Status</th>
-                <th>Due Date</th>
-                <th>SLA State</th>
-                <th></th>
+                <th scope="col">Reference</th>
+                <th scope="col">Module</th>
+                <th scope="col">Subject / Property</th>
+                <th scope="col">Status</th>
+                <th scope="col">Due Date</th>
+                <th scope="col">SLA State</th>
+                <th scope="col"></th>
               </tr>
             </thead>
             <tbody>

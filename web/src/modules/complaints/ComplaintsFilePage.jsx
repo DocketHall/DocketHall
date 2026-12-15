@@ -189,6 +189,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 <div className="muted" style={{ fontSize: 12 }}>Your Name (Private)</div>
                 <input
                   className="input"
+                  autoComplete="name"
                   value={complainantName}
                   onChange={(e) => setComplainantName(e.target.value)}
                   placeholder="Full name (kept confidential)"
@@ -198,6 +199,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 <div className="muted" style={{ fontSize: 12 }}>Email (Private)</div>
                 <input
                   type="email"
+                  autoComplete="email"
                   className="input"
                   value={complainantEmail}
                   onChange={(e) => setComplainantEmail(e.target.value)}
@@ -207,6 +209,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
               <label>
                 <div className="muted" style={{ fontSize: 12 }}>Phone (Private)</div>
                 <input
+                  type="tel"
+                  autoComplete="tel"
                   className="input"
                   value={complainantPhone}
                   onChange={(e) => setComplainantPhone(e.target.value)}
@@ -217,6 +221,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 <div className="muted" style={{ fontSize: 12 }}>Your Address (Private)</div>
                 <input
                   className="input"
+                  autoComplete="street-address"
                   value={complainantAddress}
                   onChange={(e) => setComplainantAddress(e.target.value)}
                   placeholder="Street address"

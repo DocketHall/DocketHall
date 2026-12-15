@@ -128,7 +128,10 @@ export default function PayBillsPublicTab({ billType = '' }) {
       {payMsg && <div className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
       <form onSubmit={lookup} className="row" style={{ gap: '.5rem', marginBottom: '1rem' }}>
         <input
+          id="pay-lookup-q"
           aria-label="Utility account number or citation reference number"
+          aria-invalid={Boolean(err)}
+          aria-describedby={err ? 'pay-lookup-err' : undefined}
           placeholder="Enter Account # (e.g. ACCT-1042) or Reference # (e.g. UTIL-00001, CIT-00002)…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -138,7 +141,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
           {loading ? 'Searching…' : 'Look Up Balance'}
         </button>
       </form>
-      {err && <div className="error-msg" role="alert">{err}</div>}
+      {err && <div id="pay-lookup-err" className="error-msg" role="alert">{err}</div>}
       {Array.isArray(results) && (
         results.length === 0 ? (
           <p className="muted" role="status">No matching utility bills, citations, or fees found for "{query.trim()}".</p>
@@ -190,7 +193,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                       <div className="actions">
                         <a className="btn sm" href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                         {b.payment_status === 'unpaid' && (
                           <>
                             {paymentsEnabled ? (
@@ -205,7 +208,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                                 rel="noreferrer"
                               >
                                 Pay Online
-                              </a>
+                              <span className="sr-only"> (opens in new tab)</span></a>
                             ) : (
                               <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                             )}

@@ -186,10 +186,10 @@ export default function CustomFieldsRenderer({
                     <table style={{ fontSize: '.82rem' }}>
                       <thead>
                         <tr>
-                          <th>Surface</th>
-                          <th>Existing (sq ft)</th>
-                          <th>Proposed (sq ft)</th>
-                          <th>Change (sq ft)</th>
+                          <th scope="col">Surface</th>
+                          <th scope="col">Existing (sq ft)</th>
+                          <th scope="col">Proposed (sq ft)</th>
+                          <th scope="col">Change (sq ft)</th>
                         </tr>
                       </thead>
                       <tbody>

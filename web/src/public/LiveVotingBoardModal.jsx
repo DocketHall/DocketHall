@@ -128,7 +128,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {/* Large Tally Counters */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(110px, 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
+          <div aria-live="polite" aria-atomic="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(110px, 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
             <div style={{ background: '#14532d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #22c55e' }}>
               <div style={{ fontSize: '.75rem', color: '#bbf7d0', fontWeight: 600 }}>AYE</div>
               <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.aye}</div>
@@ -188,7 +188,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div style={{ padding: '.55rem .75rem', background: '#1d4ed8', borderRadius: '8px', color: '#fff', marginBottom: '.5rem' }}>
+          <div aria-live="polite" aria-atomic="true" style={{ padding: '.55rem .75rem', background: '#1d4ed8', borderRadius: '8px', color: '#fff', marginBottom: '.5rem' }}>
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}

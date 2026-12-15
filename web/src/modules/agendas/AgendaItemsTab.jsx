@@ -267,6 +267,7 @@ function ItemCard({
             className="btn sm"
             style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
             title={collapsed ? 'Expand item' : 'Collapse item'}
+            aria-label={collapsed ? `Expand item "${item.title}"` : `Collapse item "${item.title}"`}
             aria-expanded={!collapsed}
             onClick={onToggleCollapse}
           >
@@ -532,10 +533,36 @@ function ItemCard({
                     >
                       &darr;
                     </button>
-                    <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF</a>
+                    {(agenda.items || []).length > 1 && (
+                      <select
+                        className="btn sm"
+                        style={{ width: 'auto', maxWidth: 165 }}
+                        aria-label={`Move document "${d.title}" to another agenda item`}
+                        defaultValue=""
+                        onChange={async (e) => {
+                          const targetItemId = Number(e.target.value);
+                          if (!targetItemId) return;
+                          const targetItem = (agenda.items || []).find((x) => x.id === targetItemId);
+                          const nextPos = (targetItem?.documents?.length || 0) + 1;
+                          onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ target_item_id: targetItemId, position: nextPos }),
+                          }));
+                          e.target.value = '';
+                        }}
+                      >
+                        <option value="">Move to item…</option>
+                        {(agenda.items || []).filter((x) => x.id !== item.id).map((other) => (
+                          <option key={other.id} value={other.id}>
+                            {other.position}. {other.title}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
                     <PdfComplianceButton url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
                     {d.doc_type !== 'PDF' && (
-                      <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">Original</a>
+                      <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">Original<span className="sr-only"> (opens in new tab)</span></a>
                     )}
                     <button
                       type="button"
@@ -564,7 +591,7 @@ function ItemCard({
             }}
           >
             <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-              <input placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
+              <input aria-label="Document title (optional)" placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
             </div>
             <div className="field">
               <input ref={fileInputRef} type="file" aria-label="Upload attachment file" required />
@@ -577,7 +604,7 @@ function ItemCard({
           <div className="drop-zone">
             Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
           </div>
-          {docErr && <div className="error-msg" style={{ marginTop: '.4rem' }}>{docErr}</div>}
+          {docErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{docErr}</div>}
 
           <details style={{ marginTop: '.55rem' }}>
             <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#486581' }}>
@@ -871,8 +898,8 @@ export default function AgendaItemsTab({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem' }}>
                   <span
                     className="drag-handle"
+                    aria-hidden="true"
                     title="Drag to reorder section"
-                    aria-label="Drag to reorder section"
                     onMouseDown={() => { const el = document.getElementById(grpId); if (el) el.draggable = true; }}
                     onMouseUp={() => { const el = document.getElementById(grpId); if (el) el.draggable = false; }}
                     onMouseLeave={() => {
@@ -925,6 +952,7 @@ export default function AgendaItemsTab({
                     className="btn sm"
                     style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
                     title={isSecCollapsed ? 'Expand section' : 'Collapse section'}
+                    aria-label={isSecCollapsed ? `Expand section "${group.section}"` : `Collapse section "${group.section}"`}
                     aria-expanded={!isSecCollapsed}
                     onClick={() => {
                       setCollapsedSections(prev => {

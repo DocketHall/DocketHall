@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ROLE_LABELS, clearClientSessionCaches } from './core/api.js';
@@ -234,6 +234,9 @@ function PublicHomePage() {
   const [me, setMe] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [activeItemSlug, setActiveItemSlug] = useState('');
+  const [routeAnnouncement, setRouteAnnouncement] = useState('');
+  const mainRef = useRef(null);
+  const hasNavigatedRef = useRef(false);
   const [homeEditOpen, setHomeEditOpen] = useState(false);
   const [homeHeadingDraft, setHomeHeadingDraft] = useState('');
   const [homeIntroDraft, setHomeIntroDraft] = useState('');
@@ -401,6 +404,31 @@ function PublicHomePage() {
     setAuthModal({ open: true, register, nextUrl, reason });
   }
 
+  const activeTabHeading = useMemo(() => {
+    if (activeTab === 'overview') return '';
+    const activeTabMeta = visibleTabs.find((vt) => vt.id === activeTab);
+    if (activeTabMeta?.label) return activeTabMeta.label;
+    const fallbackMap = {
+      transparency: 'Performance Dashboard',
+      assistant: 'Ask City Hall',
+      pay: 'Pay Bills',
+      utilities: 'Pay Utility Bill',
+      citations: 'Pay or Contest Citation',
+    };
+    return fallbackMap[activeTab] || '';
+  }, [activeTab, visibleTabs]);
+
+  useEffect(() => {
+    const cityTitle = (branding?.city_title || '').trim();
+    const baseTitle = cityTitle ? `${cityTitle} - DocketHall` : 'DocketHall — Public Portal';
+    document.title = activeTabHeading ? `${activeTabHeading} — ${baseTitle}` : baseTitle;
+    if (hasNavigatedRef.current) {
+      setRouteAnnouncement(activeTabHeading ? `Navigated to ${activeTabHeading}` : 'Navigated to Public Portal Home');
+      mainRef.current?.focus?.();
+    }
+    hasNavigatedRef.current = true;
+  }, [activeTab, activeTabHeading, branding?.city_title]);
+
   function selectTab(tabId, slug = '') {
     setActiveTab(tabId);
     setActiveItemSlug(slug || '');
@@ -486,53 +514,57 @@ function PublicHomePage() {
         )}
       </PublicHeader>
 
-      {enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && branding.has_hero_image && (
-        <section
-          className="hero-banner"
-          aria-label="City welcome banner"
-          style={{
-            backgroundImage: `linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.72)), url('/api/branding/hero')`,
-          }}
-        >
-          <div className="hero-content">
-            <h1>
-              {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
-            </h1>
-            <div className="hero-subtitle">
-              {branding.home_intro_body ? (
-                <RichTextContent text={branding.home_intro_body} />
-              ) : (
-                <p>Your hub for city services, public records, and community updates</p>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {routeAnnouncement}
+      </div>
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="portal-main-flush">
+        {enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && branding.has_hero_image && (
+          <section
+            className="hero-banner"
+            aria-label="City welcome banner"
+            style={{
+              backgroundImage: `linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.72)), url('/api/branding/hero')`,
+            }}
+          >
+            <div className="hero-content">
+              <h1>
+                {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
+              </h1>
+              <div className="hero-subtitle">
+                {branding.home_intro_body ? (
+                  <RichTextContent text={branding.home_intro_body} />
+                ) : (
+                  <p>Your hub for city services, public records, and community updates</p>
+                )}
+              </div>
+              <GlobalSearchBar heroMode onSelectTab={selectTab} />
+              {canEditHomeText && (
+                <div style={{ marginTop: '.75rem' }}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    style={{ background: 'rgba(255,255,255,0.9)', color: '#0f172a' }}
+                    onClick={() => {
+                      setHomeEditErr('');
+                      setHomeHeadingDraft(branding.home_heading || '');
+                      setHomeIntroDraft(branding.home_intro_body || '');
+                      setHomeBlogEnabledDraft(branding.home_blog_enabled !== false);
+                      setHomeBlogCountDraft(Number(branding.home_blog_count) || 3);
+                      setHomeBlogStyleDraft(branding.home_blog_style === 'full' ? 'full' : 'cards');
+                      setHomeBlogPositionDraft(branding.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
+                      setHomeBlogHeadingDraft(branding.home_blog_heading || '');
+                      setHomeEditOpen(true);
+                    }}
+                  >
+                    Edit Page Text
+                  </button>
+                </div>
               )}
             </div>
-            <GlobalSearchBar heroMode onSelectTab={selectTab} />
-            {canEditHomeText && (
-              <div style={{ marginTop: '.75rem' }}>
-                <button
-                  type="button"
-                  className="btn sm"
-                  style={{ background: 'rgba(255,255,255,0.9)', color: '#0f172a' }}
-                  onClick={() => {
-                    setHomeEditErr('');
-                    setHomeHeadingDraft(branding.home_heading || '');
-                    setHomeIntroDraft(branding.home_intro_body || '');
-                    setHomeBlogEnabledDraft(branding.home_blog_enabled !== false);
-                    setHomeBlogCountDraft(Number(branding.home_blog_count) || 3);
-                    setHomeBlogStyleDraft(branding.home_blog_style === 'full' ? 'full' : 'cards');
-                    setHomeBlogPositionDraft(branding.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
-                    setHomeBlogHeadingDraft(branding.home_blog_heading || '');
-                    setHomeEditOpen(true);
-                  }}
-                >
-                  Edit Page Text
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
 
-      <main id="main-content" style={{ maxWidth: 1180, margin: '0 auto', padding: '1.25rem 1.25rem 5rem' }}>
+        <div style={{ maxWidth: 1180, margin: '0 auto', padding: '1.25rem 1.25rem 5rem' }}>
         {me?.is_default_password && (
           <div
             className="banner show"
@@ -672,7 +704,7 @@ function PublicHomePage() {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.45rem' }}>
                       <ServiceIcon id={t.id} size={20} badge />
-                      <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.1rem' }}>
                         <button
                           type="button"
                           className="link-btn stretched-card-trigger"
@@ -681,7 +713,7 @@ function PublicHomePage() {
                         >
                           {t.label}
                         </button>
-                      </h2>
+                      </h3>
                     </div>
                     <p className="muted" style={{ margin: 0, fontSize: '.92rem', lineHeight: 1.45 }}>
                       {t.description}
@@ -745,13 +777,9 @@ function PublicHomePage() {
                 {t('← All Public Services')}
               </a>
             </div>
-            {(() => {
-              const activeTabMeta = visibleTabs.find((vt) => vt.id === activeTab);
-              const headingText = activeTabMeta?.label || (activeTab === 'transparency' ? 'Performance Dashboard' : activeTab === 'assistant' ? 'Ask City Hall' : '');
-              return headingText ? (
-                <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{headingText}</h1>
-              ) : null;
-            })()}
+            {activeTabHeading && (
+              <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{activeTabHeading}</h1>
+            )}
             {activeTab === 'agendas' && (
               <AgendasPublicTab
                 me={me}
@@ -815,6 +843,7 @@ function PublicHomePage() {
           </div>
           </Suspense>
         )}
+        </div>
       </main>
 
       <AuthModal

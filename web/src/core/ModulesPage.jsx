@@ -152,11 +152,11 @@ export default function ModulesPage({ onModulesChanged }) {
         <table>
           <thead>
             <tr>
-              <th>Module</th>
-              <th>Description</th>
-              <th>Sub-Features</th>
-              <th>Status</th>
-              <th>Action</th>
+              <th scope="col">Module</th>
+              <th scope="col">Description</th>
+              <th scope="col">Sub-Features</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
             </tr>
           </thead>
           <tbody>

@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, categoryBadgeClass, toTimeInputValue } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
+import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { recurrenceLabel } from './BacklogPage.jsx';
 import { isAgendaFinalized } from './BacklogPage.jsx';
@@ -154,6 +155,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
     };
   }, [moreOpen]);
   const showToast = useToast();
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const applyAgendaState = useCallback((ag, defTime = defaultMeetingTime) => {
     setAgenda(ag);
@@ -314,9 +316,9 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
             {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
           </select>
           {activeTab === 'minutes' ? (
-            <a className="btn primary" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer">View Minutes PDF</a>
+            <a className="btn primary" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer">View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
           ) : (
-            <a className="btn primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">View Packet PDF</a>
+            <a className="btn primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">View Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
           )}
           <div ref={moreMenuRef} style={{ position: 'relative' }}>
             <button
@@ -349,12 +351,12 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                 <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#64748b', padding: '.25rem .45rem .1rem' }}>
                   PDFs &amp; Accessibility
                 </div>
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>View Summary PDF</a>
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>Download Packet PDF</a>
+                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
                 {activeTab !== 'minutes' && (
-                  <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>View Minutes PDF</a>
+                  <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
                 )}
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>Download Minutes PDF</a>
+                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm" />
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm" />
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm" />
@@ -440,7 +442,12 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                   style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                   onClick={async () => {
                     setMoreOpen(false);
-                    const name = prompt('Template name:', `${agenda.body || 'Meeting'} Template`);
+                    const name = await askConfirm({
+                      title: 'Save as Template',
+                      promptLabel: 'Template name',
+                      promptDefault: `${agenda.body || 'Meeting'} Template`,
+                      confirmLabel: 'Save Template',
+                    });
                     if (!name || !name.trim()) return;
                     await api(`/api/agendas/${agenda.id}/save-template`, {
                       method: 'POST', body: JSON.stringify({ name: name.trim() }),
@@ -671,9 +678,9 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                 </p>
               </div>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF</a>
-                <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF</a>
-                <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet</a>
+                <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
               </div>
             </div>
@@ -727,6 +734,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
         onClose={() => setImportOpen(false)}
         onImported={loadAll}
       />
+      {confirmDialog}
     </section>
   );
 }

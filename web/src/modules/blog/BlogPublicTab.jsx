@@ -364,7 +364,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             />
             <a href={rssUrl} target="_blank" rel="noreferrer" className="btn sm">
               RSS Feed
-            </a>
+            <span className="sr-only"> (opens in new tab)</span></a>
             <button type="button" className="btn sm" onClick={() => setSubOpen((v) => !v)}>
               {subOpen ? 'Close Subscribe' : 'Subscribe by Email'}
             </button>

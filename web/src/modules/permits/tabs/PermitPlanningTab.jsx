@@ -123,31 +123,31 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
         >
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Application Complete Date (Starts 60-Day Clock)</label>
-              <input type="date" value={planForm.complete_date} onChange={(e) => setPlanForm((f) => ({ ...f, complete_date: e.target.value }))} />
+              <label htmlFor="permitplanningtab-application-complete-date-st">Application Complete Date (Starts 60-Day Clock)</label>
+              <input id="permitplanningtab-application-complete-date-st" type="date" value={planForm.complete_date} onChange={(e) => setPlanForm((f) => ({ ...f, complete_date: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
-              <label>Zoning District</label>
-              <input placeholder="e.g. R-1 Shoreland Residential" value={planForm.zoning_district} onChange={(e) => setPlanForm((f) => ({ ...f, zoning_district: e.target.value }))} />
+              <label htmlFor="permitplanningtab-zoning-district">Zoning District</label>
+              <input id="permitplanningtab-zoning-district" placeholder="e.g. R-1 Shoreland Residential" value={planForm.zoning_district} onChange={(e) => setPlanForm((f) => ({ ...f, zoning_district: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Abutting Neighbor Notice Sent</label>
-              <input type="date" value={planForm.neighbor_notice_sent_date} onChange={(e) => setPlanForm((f) => ({ ...f, neighbor_notice_sent_date: e.target.value }))} />
+              <label htmlFor="permitplanningtab-abutting-neighbor-notice-sen">Abutting Neighbor Notice Sent</label>
+              <input id="permitplanningtab-abutting-neighbor-notice-sen" type="date" value={planForm.neighbor_notice_sent_date} onChange={(e) => setPlanForm((f) => ({ ...f, neighbor_notice_sent_date: e.target.value }))} />
             </div>
           </div>
 
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Planning Commission Date</label>
-              <input type="date" value={planForm.planning_commission_date} onChange={(e) => setPlanForm((f) => ({ ...f, planning_commission_date: e.target.value }))} />
+              <label htmlFor="permitplanningtab-planning-commission-date">Planning Commission Date</label>
+              <input id="permitplanningtab-planning-commission-date" type="date" value={planForm.planning_commission_date} onChange={(e) => setPlanForm((f) => ({ ...f, planning_commission_date: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Public Hearing Date</label>
-              <input type="date" value={planForm.public_hearing_date} onChange={(e) => setPlanForm((f) => ({ ...f, public_hearing_date: e.target.value }))} />
+              <label htmlFor="permitplanningtab-public-hearing-date">Public Hearing Date</label>
+              <input id="permitplanningtab-public-hearing-date" type="date" value={planForm.public_hearing_date} onChange={(e) => setPlanForm((f) => ({ ...f, public_hearing_date: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>City Council Action Date</label>
-              <input type="date" value={planForm.council_hearing_date} onChange={(e) => setPlanForm((f) => ({ ...f, council_hearing_date: e.target.value }))} />
+              <label htmlFor="permitplanningtab-city-council-action-date">City Council Action Date</label>
+              <input id="permitplanningtab-city-council-action-date" type="date" value={planForm.council_hearing_date} onChange={(e) => setPlanForm((f) => ({ ...f, council_hearing_date: e.target.value }))} />
             </div>
           </div>
 
@@ -163,15 +163,15 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             </label>
             {planForm.extended_60_days && (
               <div className="field" style={{ width: 170 }}>
-                <label>Extension Notice Date</label>
-                <input type="date" value={planForm.extension_notice_date} onChange={(e) => setPlanForm((f) => ({ ...f, extension_notice_date: e.target.value }))} />
+                <label htmlFor="permitplanningtab-extension-notice-date">Extension Notice Date</label>
+                <input id="permitplanningtab-extension-notice-date" type="date" value={planForm.extension_notice_date} onChange={(e) => setPlanForm((f) => ({ ...f, extension_notice_date: e.target.value }))} />
               </div>
             )}
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
-            <label>Conditions of Approval / Findings</label>
-            <textarea
+            <label htmlFor="permitplanningtab-conditions-of-approval-findi">Conditions of Approval / Findings</label>
+            <textarea id="permitplanningtab-conditions-of-approval-findi"
               rows={3}
               placeholder="Record conditions attached to Variance, CUP, or Site Plan approval..."
               value={planForm.conditions_of_approval}
@@ -185,7 +185,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
               {(permit.planning_data?.abutting_owners || []).length > 0 && (
                 <a className="btn sm" href={`/api/permits/${permit.id}/neighbor-notices-pdf`} target="_blank" rel="noreferrer">
                   Download Neighbor Notice Letters PDF
-                </a>
+                <span className="sr-only"> (opens in new tab)</span></a>
               )}
             </div>
             {(planForm.abutting_owners || []).length > 0 && (
@@ -206,16 +206,16 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             )}
             <div className="row" style={{ gap: '.4rem', alignItems: 'flex-end' }}>
               <div className="field" style={{ flex: 1, minWidth: 130 }}>
-                <label>Owner Name</label>
-                <input placeholder="Neighbor name" value={newAbutting.name} onChange={(e) => setNewAbutting((a) => ({ ...a, name: e.target.value }))} />
+                <label htmlFor="permitplanningtab-owner-name">Owner Name</label>
+                <input id="permitplanningtab-owner-name" placeholder="Neighbor name" value={newAbutting.name} onChange={(e) => setNewAbutting((a) => ({ ...a, name: e.target.value }))} />
               </div>
               <div className="field" style={{ flex: 2, minWidth: 160 }}>
-                <label>Mailing Address</label>
-                <input placeholder="Street, City, State ZIP" value={newAbutting.address} onChange={(e) => setNewAbutting((a) => ({ ...a, address: e.target.value }))} />
+                <label htmlFor="permitplanningtab-mailing-address">Mailing Address</label>
+                <input id="permitplanningtab-mailing-address" placeholder="Street, City, State ZIP" value={newAbutting.address} onChange={(e) => setNewAbutting((a) => ({ ...a, address: e.target.value }))} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 110 }}>
-                <label>Parcel ID</label>
-                <input placeholder="Optional" value={newAbutting.parcel_id} onChange={(e) => setNewAbutting((a) => ({ ...a, parcel_id: e.target.value }))} />
+                <label htmlFor="permitplanningtab-parcel-id">Parcel ID</label>
+                <input id="permitplanningtab-parcel-id" placeholder="Optional" value={newAbutting.parcel_id} onChange={(e) => setNewAbutting((a) => ({ ...a, parcel_id: e.target.value }))} />
               </div>
               <button
                 type="button"

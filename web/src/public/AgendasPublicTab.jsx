@@ -226,12 +226,12 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 <td>{a.item_count}</td>
                 <td>
                   <div className="actions">
-                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary</a>
-                    <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet</a>
-                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download</a>
+                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
                     <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
-                    </a>
+                    <span className="sr-only"> (opens in new tab)</span></a>
                     {a.media_url && (
                       <button
                         type="button"
@@ -284,7 +284,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <strong>{activeMedia.title} — Meeting Recording</strong>
             <div className="actions">
-              <a className="btn sm" href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">Open in New Tab</a>
+              <a className="btn sm" href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">Open in New Tab<span className="sr-only"> (opens in new tab)</span></a>
               <button type="button" className="btn sm" onClick={() => setActiveMedia(null)}>Close</button>
             </div>
           </div>
@@ -314,7 +314,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
               </div>
             ) : (
               <p className="muted" style={{ margin: 0 }}>
-                External recording link: <a href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">{activeMedia.media_url}</a>
+                External recording link: <a href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">{activeMedia.media_url}<span className="sr-only"> (opens in new tab)</span></a>
               </p>
             );
           })()}

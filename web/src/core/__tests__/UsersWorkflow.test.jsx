@@ -46,7 +46,7 @@ describe('UsersPage management workflow', () => {
       expect(screen.getByText('admin')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /\+ Add User/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /\+ Add User/i }));
     fireEvent.change(screen.getByLabelText(/^Username$/i), { target: { value: 'newclerk' } });
     fireEvent.click(screen.getByRole('button', { name: /Create User/i }));
 

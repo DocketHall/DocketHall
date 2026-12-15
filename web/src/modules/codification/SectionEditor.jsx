@@ -147,8 +147,8 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
           <h1 style={{ margin: 0 }}>Section {section.section_number} — {section.title}</h1>
         </div>
         <div className="actions">
-          <a className="btn sm" href={`/api/codification/sections/${section.id}/pdf`} target="_blank" rel="noreferrer">View Section PDF</a>
-          <a className="btn sm" href={`/code?sec=${encodeURIComponent(section.section_number)}`} target="_blank" rel="noreferrer">Public Reader</a>
+          <a className="btn sm" href={`/api/codification/sections/${section.id}/pdf`} target="_blank" rel="noreferrer">View Section PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm" href={`/code?sec=${encodeURIComponent(section.section_number)}`} target="_blank" rel="noreferrer">Public Reader<span className="sr-only"> (opens in new tab)</span></a>
         </div>
       </div>
 
@@ -156,35 +156,35 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
         <form onSubmit={handleSave}>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ minWidth: '110px' }}>
-              <label>Section #</label>
-              <input required value={secNum} onChange={(e) => setSecNum(e.target.value)} />
+              <label htmlFor="sectioneditor-section">Section #</label>
+              <input id="sectioneditor-section" required value={secNum} onChange={(e) => setSecNum(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '210px' }}>
-              <label>Section Title</label>
-              <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+              <label htmlFor="sectioneditor-section-title">Section Title</label>
+              <input id="sectioneditor-section-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '150px' }}>
-              <label>Article / Division (optional)</label>
-              <input placeholder="e.g. Article I — In General" value={article} onChange={(e) => setArticle(e.target.value)} />
+              <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
+              <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" value={article} onChange={(e) => setArticle(e.target.value)} />
             </div>
             <div className="field" style={{ minWidth: '130px' }}>
-              <label>Ordinance Ref</label>
-              <input placeholder="e.g. Ord. 2024-03" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
+              <label htmlFor="sectioneditor-ordinance-ref">Ordinance Ref</label>
+              <input id="sectioneditor-ordinance-ref" placeholder="e.g. Ord. 2024-03" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
             </div>
             <div className="field">
-              <label>Effective Date</label>
-              <input type="date" value={effDate} onChange={(e) => setEffDate(e.target.value)} />
+              <label htmlFor="sectioneditor-effective-date">Effective Date</label>
+              <input id="sectioneditor-effective-date" type="date" value={effDate} onChange={(e) => setEffDate(e.target.value)} />
             </div>
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
-            <label>Official PDF URL (external or fallback)</label>
-            <input placeholder="https://..." value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
+            <label htmlFor="sectioneditor-official-pdf-url-external-or">Official PDF URL (external or fallback)</label>
+            <input id="sectioneditor-official-pdf-url-external-or" placeholder="https://..." value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
-            <label>In Plain English (optional resident summary)</label>
-            <input placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." value={summary} onChange={(e) => setSummary(e.target.value)} />
+            <label htmlFor="sectioneditor-in-plain-english-optional-re">In Plain English (optional resident summary)</label>
+            <input id="sectioneditor-in-plain-english-optional-re" placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." value={summary} onChange={(e) => setSummary(e.target.value)} />
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
@@ -375,8 +375,8 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
 
           <div className="row" style={{ marginBottom: '.85rem', alignItems: 'center' }}>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>
-              <label>Amendment / Change Summary (for revision log)</label>
-              <input placeholder="e.g. Updated setback table per Ord. 2026-01" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
+              <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
+              <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
             </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={published} onChange={(e) => setPublished(e.target.checked)} />
@@ -463,7 +463,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
         ) : (
           <table>
             <thead>
-              <tr><th>Date</th><th>Ordinance</th><th>Effective</th><th>Summary</th><th>Edited By</th></tr>
+              <tr><th scope="col">Date</th><th scope="col">Ordinance</th><th scope="col">Effective</th><th scope="col">Summary</th><th scope="col">Edited By</th></tr>
             </thead>
             <tbody>
               {revisions.map(r => (

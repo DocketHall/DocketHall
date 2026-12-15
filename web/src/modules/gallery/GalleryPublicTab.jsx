@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 
 export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onSlugChange }) {
@@ -25,6 +26,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   const [loading, setLoading] = useState(true);
   const [likedIds, setLikedIds] = useState(() => new Set());
   const [shareMsg, setShareMsg] = useState('');
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const loadAlbums = useCallback(async () => {
     setLoading(true);
@@ -114,7 +116,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       setShareMsg('Link copied!');
       setTimeout(() => setShareMsg(''), 2500);
     } catch {
-      window.prompt('Share this gallery link:', url);
+      await askConfirm({
+        title: 'Share Gallery Link',
+        message: 'Clipboard access is unavailable. Copy the link below:',
+        promptLabel: 'Gallery URL',
+        promptDefault: url,
+        confirmLabel: 'Done',
+        cancelLabel: 'Close',
+      });
     }
   };
 
@@ -306,6 +315,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           </div>
         </ModalDialog>
       )}
+      {confirmDialog}
     </div>
   );
 }

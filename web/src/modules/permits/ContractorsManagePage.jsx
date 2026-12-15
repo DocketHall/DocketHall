@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -146,7 +147,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             style={{ textDecoration: d.is_superseded ? 'line-through' : 'underline', fontSize: '.78rem' }}
           >
             {d.filename || d.title || 'Document'}
-          </a>
+          <span className="sr-only"> (opens in new tab)</span></a>
           <button
             type="button"
             className="btn sm"
@@ -252,11 +253,11 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         </div>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
           Registered Directory ({items.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
+        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
           {editId ? 'Edit Contractor / Business' : '+ Register Contractor'}
         </button>
       </div>
@@ -394,11 +395,11 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           <table>
             <thead>
               <tr>
-                <th>License # &amp; Business</th>
-                <th>Type</th>
-                <th>Credentials &amp; Expirations</th>
-                <th>Compliance Gate</th>
-                <th style={{ width: 140 }}>Actions</th>
+                <th scope="col">License # &amp; Business</th>
+                <th scope="col">Type</th>
+                <th scope="col">Credentials &amp; Expirations</th>
+                <th scope="col">Compliance Gate</th>
+                <th scope="col" style={{ width: 140 }}>Actions</th>
               </tr>
             </thead>
             <tbody>
