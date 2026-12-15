@@ -25,8 +25,8 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
         complaints = (ROOT / "api" / "app" / "complaints" / "enforcement.py").read_text(encoding="utf-8")
         c_block = _func_block(complaints, "async def upload_complaint_document(", 2800)
         self.assertIn("validate_document_upload(safe_name, raw)", c_block)
-        self.assertIn("strip_image_metadata(raw, ext)", c_block)
-        self.assertLess(c_block.index("strip_image_metadata(raw, ext)"), c_block.index("hashlib.sha256(raw)"))
+        self.assertIn("strip_image_metadata(raw, ext", c_block)
+        self.assertLess(c_block.index("strip_image_metadata(raw, ext"), c_block.index("hashlib.sha256(raw)"))
 
         codif = (ROOT / "api" / "app" / "codification" / "routes.py").read_text(encoding="utf-8")
         ci_block = _func_block(codif, "async def upload_section_image(", 1400)
@@ -35,7 +35,7 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
         notices = (ROOT / "api" / "app" / "notices.py").read_text(encoding="utf-8")
         n_block = _func_block(notices, "async def upload_notice_attachment(", 1800)
         self.assertIn("validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)", n_block)
-        self.assertIn("strip_image_metadata(raw, ext)", n_block)
+        self.assertIn("strip_image_metadata(raw, ext", n_block)
         self.assertNotIn("file.content_type", n_block)
 
     def test_all_router_delete_endpoints_enforce_demo_mode_guard(self) -> None:

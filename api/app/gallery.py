@@ -344,13 +344,14 @@ def get_photo_image(photo_id: int, request: Request):
     safe_fn = _SAFE_FILE_RE.sub("_", row[2] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"
     detected = detect_safe_image_type(raw)
     media_type = detected[1] if detected else "application/octet-stream"
+    disp = "inline" if detected else "attachment"
     is_public_visible = bool(card_public and row[3])
     cache_hdr = "public, max-age=300, stale-while-revalidate=600" if is_public_visible else "private, no-store"
     return Response(
         content=raw,
         media_type=media_type,
         headers={
-            "Content-Disposition": f'inline; filename="{safe_fn}"',
+            "Content-Disposition": f'{disp}; filename="{safe_fn}"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": cache_hdr,
             "Vary": "Host, Cookie",
@@ -542,7 +543,10 @@ async def upload_photo(
         if not detected:
             raise HTTPException(status_code=400, detail="Unsupported image format (use PNG, JPEG, GIF, or WebP)")
         ext, ctype = detected
-        raw = _strip_image_metadata(raw, ext)
+        try:
+            raw = _strip_image_metadata(raw, ext, strict=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         pub_ts = _parse_optional_ts(publish_at) or datetime.now(timezone.utc)
         exp_dt = _parse_optional_date(expires_at)
 

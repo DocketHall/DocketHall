@@ -17,6 +17,8 @@
 from __future__ import annotations
 
 import re
+import threading
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
@@ -34,9 +36,25 @@ from ..blog_utils import (
 from ..db import pool
 from ..registry import require_public_card_enabled
 from ..integrations import get_app_base_url, send_notification_email
+from ..tenancy import get_current_tenant_slug
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_MAX_COMMENTS_PER_POST = 500
+_BLOG_COMMENT_NOTIFY_COOLDOWN_SECONDS = 300.0
+_BLOG_COMMENT_NOTIFY_LAST: dict[tuple[str, int], float] = {}
+_BLOG_COMMENT_NOTIFY_LOCK = threading.Lock()
+
+
+def _should_send_blog_comment_notification(post_id: int) -> bool:
+    now = time.monotonic()
+    key = (get_current_tenant_slug() or "default", post_id)
+    with _BLOG_COMMENT_NOTIFY_LOCK:
+        last = _BLOG_COMMENT_NOTIFY_LAST.get(key, 0.0)
+        if now - last < _BLOG_COMMENT_NOTIFY_COOLDOWN_SECONDS:
+            return False
+        _BLOG_COMMENT_NOTIFY_LAST[key] = now
+        return True
 
 
 from .helpers import *
@@ -197,13 +215,13 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT p.id, p.title, p.slug, p.is_published, p.publish_at, p.expires_at, "
             "       p.comment_policy_override, c.comment_policy, c.is_public "
             "FROM blog_posts p "
             "JOIN blog_categories c ON c.id = p.category_id "
-            "WHERE p.id = %s",
+            "WHERE p.id = %s FOR UPDATE OF p",
             (post_id,),
         ).fetchone()
         if not row or not is_post_publicly_visible(bool(row[3]), bool(row[8]), row[4], row[5]):
@@ -212,6 +230,13 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         policy = effective_comment_policy(row[7], row[6])
         if policy == "disabled":
             raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
+
+        comment_cnt = conn.execute(
+            "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s",
+            (post_id,),
+        ).fetchone()[0]
+        if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST:
+            raise HTTPException(status_code=429, detail="Comment limit reached for this post.")
 
         status = "pending" if policy == "moderated" else "approved"
         inserted = conn.execute(
@@ -222,13 +247,14 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         ).fetchone()
 
     if status == "pending":
-        send_notification_email(
-            "blog_comment_pending",
-            f"[DocketHall] Blog Comment Awaiting Moderation: {row[1]}",
-            f"A new resident comment was submitted by {author_name} on \"{row[1]}\":\n\n{text}",
-            link_path="/app#blog-manage",
-            request=request,
-        )
+        if _should_send_blog_comment_notification(post_id):
+            send_notification_email(
+                "blog_comment_pending",
+                f"[DocketHall] Blog Comment Awaiting Moderation: {row[1]}",
+                f"A new resident comment was submitted by {author_name} on \"{row[1]}\":\n\n{text}",
+                link_path="/app#blog-manage",
+                request=request,
+            )
         msg = "Thank you! Your comment has been submitted and is awaiting staff approval."
     else:
         msg = "Your comment has been published."
@@ -260,12 +286,13 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
         resp.release_conn()
     detected = detect_safe_image_type(data)
     media = detected[1] if detected else "application/octet-stream"
+    disp = "inline" if detected else "attachment"
     fname = _SAFE_FILE_RE.sub("_", filename or "image")
     return Response(
         content=data,
         media_type=media,
         headers={
-            "Content-Disposition": f'inline; filename="{fname}"',
+            "Content-Disposition": f'{disp}; filename="{fname}"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "public, max-age=300" if is_visible else "private, no-store",
         },
@@ -362,6 +389,10 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
         f"Latest updates and community articles from {city_title or 'City Hall'}.",
         items,
     )
-    return Response(content=xml_str, media_type="application/rss+xml; charset=utf-8")
+    return Response(
+        content=xml_str,
+        media_type="application/rss+xml; charset=utf-8",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
 
 

@@ -833,7 +833,11 @@ def get_email_config(user: dict = Depends(require_admin)):
 
 
 @router.put("/email")
-def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_recent_reauth)):
+def update_email_config(
+    body: EmailConfigIn,
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Modifying outgoing email configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -1063,7 +1067,11 @@ def get_print_mail_config(user: dict = Depends(require_admin)):
 
 
 @router.put("/print-mail")
-def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(require_recent_reauth)):
+def update_print_mail_config(
+    body: PrintMailConfigIn,
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Modifying Print & Mail configuration")
     with pool.connection() as conn:
         existing = conn.execute(

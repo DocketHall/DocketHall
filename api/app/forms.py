@@ -18,6 +18,8 @@ from datetime import date
 import io
 import json
 import re
+import threading
+import time
 from typing import Any, Literal
 
 from xml.sax.saxutils import escape as _xml_escape
@@ -40,6 +42,7 @@ from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import require_public_card_enabled
 from .integrations import send_notification_email
+from .tenancy import get_current_tenant_slug
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_forms (
@@ -491,13 +494,31 @@ def _format_response_value(val: Any) -> str:
     return str(val if val is not None else "")
 
 
+_MAX_SUBMISSIONS_PER_FORM = 10000
+_FORM_NOTIFY_COOLDOWN_SECONDS = 300.0
+_FORM_NOTIFY_LAST: dict[tuple[str, int], float] = {}
+_FORM_NOTIFY_LOCK = threading.Lock()
+
+
+def _should_send_form_notification(form_id: int) -> bool:
+    now = time.monotonic()
+    key = (get_current_tenant_slug() or "default", form_id)
+    with _FORM_NOTIFY_LOCK:
+        last = _FORM_NOTIFY_LAST.get(key, 0.0)
+        if now - last < _FORM_NOTIFY_COOLDOWN_SECONDS:
+            return False
+        _FORM_NOTIFY_LAST[key] = now
+        return True
+
+
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))])
 def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         f_row = conn.execute(
             sql.SQL(
                 "SELECT {} FROM city_forms "
-                "WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE)"
+                "WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE) "
+                "FOR UPDATE"
             ).format(sql.SQL(_FORM_COLS)),
             (form_id,),
         ).fetchone()
@@ -536,6 +557,13 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
                 if val_str and opts and val_str not in opts:
                     raise HTTPException(status_code=400, detail=f"Invalid option for '{fld.get('label', k)}'")
             resp[k] = v
+        cnt_row = conn.execute(
+            "SELECT COUNT(*) FROM city_form_submissions WHERE form_id = %s",
+            (form_id,),
+        ).fetchone()
+        sub_cnt = int(cnt_row[0] or 0) if cnt_row else 0
+        if sub_cnt >= _MAX_SUBMISSIONS_PER_FORM:
+            raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         serialized_resp = json.dumps(resp)
         for fld in fields:
             if not fld.get("required"):
@@ -556,13 +584,14 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         ).fetchone()
         poll_res = _compute_poll_results(conn, form_id, fields) if (f_row[3] == "poll" and f_row[7]) else None
 
-    send_notification_email(
-        "forms_submitted",
-        f"[DocketHall] New Submission: {f_row[2]}",
-        f"A new response was submitted for '{f_row[2]}' by {sname or 'Anonymous'}.",
-        link_path="/app#forms-manage",
-        request=request,
-    )
+    if _should_send_form_notification(form_id):
+        send_notification_email(
+            "forms_submitted",
+            f"[DocketHall] New Submission: {f_row[2]}",
+            f"A new response was submitted for '{f_row[2]}' by {sname or 'Anonymous'}.",
+            link_path="/app#forms-manage",
+            request=request,
+        )
     fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
     fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
     if fwd_recipients:
@@ -766,7 +795,7 @@ def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(r
 
 
 @router.get("/{form_id}/submissions.csv")
-def export_submissions_csv(form_id: int, _: dict = Depends(require_permission("forms.manage"))):
+def export_submissions_csv(form_id: int, user: dict = Depends(require_permission("forms.manage"))):
     with pool.connection() as conn:
         f_row = conn.execute("SELECT title, fields FROM city_forms WHERE id = %s", (form_id,)).fetchone()
         if not f_row:
@@ -789,6 +818,13 @@ def export_submissions_csv(form_id: int, _: dict = Depends(require_permission("f
         for k in keys:
             vals.append(_format_response_value(resp.get(k, "")))
         w.writerow([r[0], r[5].isoformat() if r[5] else "", r[1], r[2], r[4], *vals])
+    record_audit(
+        user["username"],
+        "form.submissions_export",
+        "city_forms",
+        str(form_id),
+        f"Exported {len(rows)} submission(s) CSV for '{f_row[0]}'",
+    )
     return Response(
         content=buf.getvalue().encode("utf-8"),
         media_type="text/csv",
@@ -801,7 +837,7 @@ def export_submissions_csv(form_id: int, _: dict = Depends(require_permission("f
 
 
 @router.get("/submissions/{sub_id}/pdf")
-def get_submission_pdf(sub_id: int, _: dict = Depends(require_permission("forms.manage"))):
+def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("forms.manage"))):
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT s.id, s.submitter_name, s.submitter_email, s.responses, s.status, s.created_at, "
@@ -851,6 +887,13 @@ def get_submission_pdf(sub_id: int, _: dict = Depends(require_permission("forms.
         story.append(Paragraph(f"<b>{_xml_escape(str(lbl))}:</b> {_xml_escape(txt)}", styles["Normal"]))
         story.append(Spacer(1, 6))
     doc.build(story)
+    record_audit(
+        user["username"],
+        "form.submission_pdf",
+        "form_submission",
+        str(sub_id),
+        f"Exported submission #{sub_id} PDF for '{row[6]}'",
+    )
     return Response(
         content=buf.getvalue(),
         media_type="application/pdf",
