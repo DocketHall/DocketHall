@@ -220,11 +220,20 @@ def global_public_search(q: str = Query("", max_length=200)):
 
         if "codification" in enabled and is_public_card_enabled("codification"):
             for r in conn.execute(
-                "SELECT s.section_number, s.title FROM code_sections s "
-                "JOIN code_chapters c ON c.id = s.chapter_id "
-                "WHERE s.is_published = TRUE AND c.is_published = TRUE "
-                "AND (s.section_number ILIKE %s OR s.title ILIKE %s OR s.body ILIKE %s) "
-                "ORDER BY s.sort_order ASC, s.section_number ASC LIMIT 6",
+                "WITH RECURSIVE vis AS ("
+                "  SELECT s.id, s.section_number, s.title, s.body, s.sort_order, ARRAY[s.id] AS path "
+                "  FROM code_sections s "
+                "  JOIN code_chapters c ON c.id = s.chapter_id "
+                "  WHERE s.parent_id IS NULL AND s.is_published = TRUE AND c.is_published = TRUE "
+                "  UNION ALL "
+                "  SELECT cs.id, cs.section_number, cs.title, cs.body, cs.sort_order, vis.path || cs.id "
+                "  FROM code_sections cs "
+                "  JOIN vis ON cs.parent_id = vis.id "
+                "  WHERE cs.is_published = TRUE AND NOT (cs.id = ANY(vis.path))"
+                ") "
+                "SELECT section_number, title FROM vis "
+                "WHERE (section_number ILIKE %s OR title ILIKE %s OR body ILIKE %s) "
+                "ORDER BY sort_order ASC, section_number ASC LIMIT 6",
                 (like, like, like),
             ).fetchall():
                 results.append({
