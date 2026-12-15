@@ -25,7 +25,7 @@ from psycopg.types.json import Jsonb
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission
+from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
 from ..db import pool
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug
@@ -506,7 +506,10 @@ def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
 
 
 @router.post("/run-retention")
-def trigger_retention_policies(user: dict = Depends(require_infra_admin)):
+def trigger_retention_policies(
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Running retention pruning")
     res = run_retention_policies(actor_username=user["username"], force=True)
     record_audit(
