@@ -580,11 +580,20 @@ export default function CoreShell() {
 
       <div className="shell">
         {me && (
-          <nav id="menu" className={mobileNavOpen ? 'mobile-open' : ''}>
+          <nav id="menu" aria-label="Workspace navigation" className={mobileNavOpen ? 'mobile-open' : ''}>
             {hasStaffView && hasMemberView && (
               <div
                 role="tablist"
                 aria-label="Workspace view"
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    const nextView = effectiveNavView === 'staff' ? 'member' : 'staff';
+                    setNavView(nextView);
+                    const buttons = e.currentTarget.querySelectorAll('[role="tab"]');
+                    buttons[nextView === 'staff' ? 0 : 1]?.focus();
+                  }
+                }}
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
@@ -681,7 +690,8 @@ export default function CoreShell() {
                     style={{
                       margin: 0,
                       width: 'auto',
-                      padding: '.2rem .45rem',
+                      padding: '.3rem .5rem',
+                      minHeight: 24,
                       fontSize: '.74rem',
                       fontWeight: uiMode === 'simple' ? 700 : 500,
                       borderRadius: '5px',
@@ -700,7 +710,8 @@ export default function CoreShell() {
                     style={{
                       margin: 0,
                       width: 'auto',
-                      padding: '.2rem .45rem',
+                      padding: '.3rem .5rem',
+                      minHeight: 24,
                       fontSize: '.74rem',
                       fontWeight: uiMode === 'full' ? 700 : 500,
                       borderRadius: '5px',
@@ -757,7 +768,8 @@ export default function CoreShell() {
                     width: 'auto',
                     background: 'none',
                     border: 'none',
-                    padding: '2px 4px',
+                    padding: '4px 6px',
+                    minHeight: 24,
                     margin: 0,
                     fontSize: '.74rem',
                     fontWeight: 500,

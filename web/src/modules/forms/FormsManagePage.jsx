@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
+import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -469,7 +470,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                           const target = `/app/forms-manage/${frm.id}`;
                           if (location.pathname !== target) history.pushState(null, '', target);
                         }
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        window.scrollTo({ top: 0, behavior: scrollBehavior() });
                       }}
                     >
                       Edit

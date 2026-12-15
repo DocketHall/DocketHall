@@ -244,15 +244,8 @@ export default function ActionGavel({ me, onNavigate }) {
               visibleItems.map((it) => (
                 <div
                   key={it.key}
-                  className="gavel-item is-clickable"
-                  tabIndex={0}
-                  onClick={() => handleOpenRoute(it.route)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleOpenRoute(it.route);
-                    }
-                  }}
+                  className="gavel-item"
+                  style={{ position: 'relative' }}
                 >
                   <div className="between" style={{ gap: '.4rem', marginBottom: '.2rem' }}>
                     <span
@@ -271,9 +264,18 @@ export default function ActionGavel({ me, onNavigate }) {
                       </span>
                     )}
                   </div>
-                  <div style={{ fontWeight: 600, fontSize: '.86rem', color: '#0f172a' }}>{it.title}</div>
+                  <div style={{ fontWeight: 600, fontSize: '.86rem', color: '#0f172a' }}>
+                    <button
+                      type="button"
+                      className="link-btn stretched-card-trigger"
+                      onClick={() => handleOpenRoute(it.route)}
+                      style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
+                    >
+                      {it.title}
+                    </button>
+                  </div>
                   <div className="muted" style={{ fontSize: '.8rem', margin: '.15rem 0 .45rem' }}>{it.detail}</div>
-                  <div className="actions" style={{ gap: '.35rem' }}>
+                  <div className="actions" style={{ gap: '.35rem', position: 'relative', zIndex: 1 }}>
                     <button
                       type="button"
                       className="btn sm primary"

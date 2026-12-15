@@ -44,13 +44,13 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
       }}
     >
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <input placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input aria-label="Document title" placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <textarea rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea rows={3} aria-label="Document text content" placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       <button type="submit" className="btn sm">Add Text Document</button>
-      {err && <div className="error-msg">{err}</div>}
+      {err && <div className="error-msg" role="alert">{err}</div>}
     </form>
   );
 }
@@ -154,8 +154,9 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
     >
       <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
         <div className="field" style={{ flex: 1 }}>
-          <label>Template</label>
+          <label htmlFor={`tpl-sel-${item.id}`}>Template</label>
           <select
+            id={`tpl-sel-${item.id}`}
             value={selectedTplId}
             onClick={ensureTemplates}
             onChange={(e) => {
@@ -174,21 +175,21 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
           </select>
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Document Number</label>
-          <input placeholder="e.g. ORD-2026-04 or RES-2026-12" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+          <label htmlFor={`tpl-num-${item.id}`}>Document Number</label>
+          <input id={`tpl-num-${item.id}`} placeholder="e.g. ORD-2026-04 or RES-2026-12" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Effective Date (optional)</label>
-          <input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+          <label htmlFor={`tpl-date-${item.id}`}>Effective Date (optional)</label>
+          <input id={`tpl-date-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
       </div>
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <label>Document Title</label>
-        <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label htmlFor={`tpl-title-${item.id}`}>Document Title</label>
+        <input id={`tpl-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <label>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'})</label>
-        <textarea rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
+        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'})</label>
+        <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       <div className="actions" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
         <button type="submit" className="btn sm primary" disabled={busy}>
