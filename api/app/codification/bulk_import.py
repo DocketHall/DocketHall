@@ -15,6 +15,7 @@
 
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification bulk import: URL/HTML/ZIP/PDF scraping, preview, and commit."""
+from contextlib import ExitStack
 import io
 import json
 import logging
@@ -27,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..audit import record_audit
 from ..auth import require_not_demo_mode, require_permission
 from ..codification_parser import (
     clean_pdf_pages,
@@ -151,19 +153,27 @@ def _upsert_section_tree(
                 stats["children_created"] += 1
 
         if parent_id is None:
-            raw_pair = raw_by_key.get((ch_key, sec_num.lower()))
-            if raw_pair:
-                raw_name, raw_bytes = raw_pair
-                obj_key = tenant_object_key(f"codification/{sec_id}/{uuid.uuid4().hex[:12]}_{raw_name}")
-                try:
-                    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw_bytes), length=len(raw_bytes), content_type="application/pdf"):
-                        old_obj = existing_sec[8] if existing_sec else ""
-                        conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (obj_key, sec_id))
-                    if old_obj:
-                        _remove_storage_objects([old_obj])
-                except Exception:
-                    logger.warning("Codification PDF upload failed for section %s", sec_num, exc_info=True)
-                    stats["warnings"].append(f"Section {sec_num}: stored text but PDF upload failed")
+            staged_keys = stats.get("_staged_keys") or {}
+            pre_staged_key = staged_keys.get((ch_key, sec_num.lower()))
+            if pre_staged_key:
+                old_obj = existing_sec[8] if existing_sec else ""
+                conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (pre_staged_key, sec_id))
+                if old_obj and old_obj != pre_staged_key:
+                    stats.setdefault("_old_keys", []).append(old_obj)
+            else:
+                raw_pair = raw_by_key.get((ch_key, sec_num.lower()))
+                if raw_pair:
+                    raw_name, raw_bytes = raw_pair
+                    obj_key = tenant_object_key(f"codification/{sec_id}/{uuid.uuid4().hex[:12]}_{raw_name}")
+                    try:
+                        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw_bytes), length=len(raw_bytes), content_type="application/pdf"):
+                            old_obj = existing_sec[8] if existing_sec else ""
+                            conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (obj_key, sec_id))
+                        if old_obj:
+                            stats.setdefault("_old_keys", []).append(old_obj)
+                    except Exception:
+                        logger.warning("Codification PDF upload failed for section %s", sec_num, exc_info=True)
+                        stats["warnings"].append(f"Section {sec_num}: stored text but PDF upload failed")
 
         if child_nodes:
             _upsert_section_tree(
@@ -270,91 +280,106 @@ async def upload_section_pdf(
         raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
-    obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
-    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
-        parsed_body = ""
-        parsed_ord = ""
-        parsed_eff = ""
-        parsed_art = ""
-        parsed_children: list[dict] = []
-        used_ocr = False
-        ocr_pages: list[int] = []
-        pages = 0
 
-        if auto_extract:
-            try:
-                parsed = await run_in_threadpool(parse_code_pdf, raw, orig_name, split_children, enable_ocr)
-                pages = int(parsed.get("pages") or 0)
-                used_ocr = bool(parsed.get("used_ocr"))
-                ocr_pages = list(parsed.get("ocr_pages") or [])
-                all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
-                if len(all_secs) == 1:
-                    parsed_body = (all_secs[0].get("body") or "").strip()
-                    parsed_ord = all_secs[0].get("ordinance_ref") or ""
-                    parsed_eff = all_secs[0].get("effective_date") or ""
-                    parsed_art = all_secs[0].get("article") or ""
-                    parsed_children = list(all_secs[0].get("children") or [])
+    def _upload_and_commit() -> dict:
+        obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
+        old_key = ""
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
+            parsed_body = ""
+            parsed_ord = ""
+            parsed_eff = ""
+            parsed_art = ""
+            parsed_children: list[dict] = []
+            used_ocr = False
+            ocr_pages: list[int] = []
+            pages = 0
+
+            if auto_extract:
+                try:
+                    parsed = parse_code_pdf(raw, orig_name, split_children, enable_ocr)
+                    pages = int(parsed.get("pages") or 0)
+                    used_ocr = bool(parsed.get("used_ocr"))
+                    ocr_pages = list(parsed.get("ocr_pages") or [])
+                    all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
+                    if len(all_secs) == 1:
+                        parsed_body = (all_secs[0].get("body") or "").strip()
+                        parsed_ord = all_secs[0].get("ordinance_ref") or ""
+                        parsed_eff = all_secs[0].get("effective_date") or ""
+                        parsed_art = all_secs[0].get("article") or ""
+                        parsed_children = list(all_secs[0].get("children") or [])
+                    else:
+                        doc_info = extract_pdf_document(raw, enable_ocr)
+                        pages = int(doc_info.get("page_count") or pages)
+                        used_ocr = bool(doc_info.get("used_ocr"))
+                        ocr_pages = list(doc_info.get("ocr_pages") or [])
+                        parsed_body = clean_pdf_pages(doc_info["pages_text"])
+                        meta = extract_ordinance_metadata(parsed_body, orig_name)
+                        parsed_ord = meta["ordinance_ref"]
+                        parsed_eff = meta["effective_date"]
+                except Exception:
+                    parsed_body = ""
+
+            children_created = 0
+            with pool.connection() as conn:
+                old = conn.execute(
+                    "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type "
+                    "FROM code_sections WHERE id = %s FOR UPDATE",
+                    (section_id,),
+                ).fetchone()
+                if not old:
+                    raise HTTPException(status_code=404, detail="Section not found")
+                chap_id = old[0]
+                old_key = old[1] or ""
+                if parsed_body or parsed_children:
+                    next_ord = old[3] or parsed_ord
+                    next_eff = old[4] or parsed_eff
+                    next_art = old[5] or parsed_art
+                    next_ntype = "series" if parsed_children else (old[6] or "section")
+                    conn.execute(
+                        "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
+                        (obj_key, next_ntype, parsed_body, next_ord, next_eff, next_art, section_id),
+                    )
+                    conn.execute(
+                        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                        (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old[2], parsed_body, user["username"]),
+                    )
+                    if parsed_children:
+                        stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
+                        _upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
+                        children_created = stats["children_created"]
                 else:
-                    doc_info = await run_in_threadpool(extract_pdf_document, raw, enable_ocr)
-                    pages = int(doc_info.get("page_count") or pages)
-                    used_ocr = bool(doc_info.get("used_ocr"))
-                    ocr_pages = list(doc_info.get("ocr_pages") or [])
-                    parsed_body = clean_pdf_pages(doc_info["pages_text"])
-                    meta = extract_ordinance_metadata(parsed_body, orig_name)
-                    parsed_ord = meta["ordinance_ref"]
-                    parsed_eff = meta["effective_date"]
-            except Exception:
-                parsed_body = ""
+                    next_ord = old[3]
+                    next_eff = old[4]
+                    conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
+                    conn.execute(
+                        "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
+                        (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
+                    )
+                record_audit(
+                    user["username"],
+                    "codification.section_pdf_uploaded",
+                    "code_sections",
+                    section_id,
+                    f"Uploaded PDF '{orig_name}' (extracted={bool(parsed_body or parsed_children)}, children={children_created})",
+                    conn=conn,
+                )
+        if old_key and old_key != obj_key:
+            _remove_storage_objects([old_key])
+        return {
+            "ok": True,
+            "has_uploaded_pdf": True,
+            "extracted": bool(parsed_body or parsed_children),
+            "pages": pages,
+            "used_ocr": used_ocr,
+            "ocr_pages": ocr_pages,
+            "children_created": children_created,
+            "body": parsed_body,
+            "ordinance_ref": next_ord,
+            "effective_date": next_eff,
+        }
 
-        children_created = 0
-        with pool.connection() as conn:
-            old = conn.execute(
-                "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type FROM code_sections WHERE id = %s",
-                (section_id,),
-            ).fetchone()
-            if not old:
-                raise HTTPException(status_code=404, detail="Section not found")
-            chap_id = old[0]
-            if parsed_body or parsed_children:
-                next_ord = old[3] or parsed_ord
-                next_eff = old[4] or parsed_eff
-                next_art = old[5] or parsed_art
-                next_ntype = "series" if parsed_children else (old[6] or "section")
-                conn.execute(
-                    "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
-                    (obj_key, next_ntype, parsed_body, next_ord, next_eff, next_art, section_id),
-                )
-                conn.execute(
-                    "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old[2], parsed_body, user["username"]),
-                )
-                if parsed_children:
-                    stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
-                    _upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
-                    children_created = stats["children_created"]
-            else:
-                next_ord = old[3]
-                next_eff = old[4]
-                conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
-                conn.execute(
-                    "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
-                    (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
-                )
-    if old[1]:
-        _remove_storage_objects([old[1]])
-    return {
-        "ok": True,
-        "has_uploaded_pdf": True,
-        "extracted": bool(parsed_body or parsed_children),
-        "pages": pages,
-        "used_ocr": used_ocr,
-        "ocr_pages": ocr_pages,
-        "children_created": children_created,
-        "body": parsed_body,
-        "ordinance_ref": next_ord,
-        "effective_date": next_eff,
-    }
+    return await run_in_threadpool(_upload_and_commit)
 
 
 @router.get("/sections/{section_id}/revisions")
@@ -623,102 +648,135 @@ async def import_code_pdfs(
     if len(files) > MAX_IMPORT_FILES:
         raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_FILES} files per request")
 
-    merged_chapters: list[dict] = []
-    chap_by_key: dict[str, dict] = {}
-    warnings: list[str] = []
-    files_processed = 0
-    ocr_files = 0
-    ocr_pages_total = 0
-    raw_by_key: dict[tuple[str, str], tuple[str, bytes]] = {}
-    target_chap_info = _resolve_target_chapter(target_chapter_id)
-
-    pdf_entries: list[tuple[str, str, bytes]] = []
-    total_pdf_bytes = 0
+    uploaded_inputs: list[tuple[str, str, bytes]] = []
     for up in files:
         orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
         safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
         raw = await up.read(MAX_ZIP_UNCOMPRESSED_BYTES + 1 if orig_label.lower().endswith(".zip") else MAX_CODE_PDF_BYTES + 1)
-        if orig_label.lower().endswith(".zip") or raw[:4] == b"PK\x03\x04":
-            for inner_name, inner_bytes in _unpack_pdf_zip(raw, orig_label, warnings):
-                if len(pdf_entries) >= MAX_IMPORT_FILES:
-                    warnings.append(f"{inner_name}: skipped (exceeds {MAX_IMPORT_FILES}-file import limit)")
-                    break
-                if total_pdf_bytes + len(inner_bytes) > MAX_ZIP_UNCOMPRESSED_BYTES:
-                    warnings.append(f"{inner_name}: skipped (exceeds cumulative import size limit)")
-                    break
-                total_pdf_bytes += len(inner_bytes)
-                safe_inner = _SAFE_FILENAME_RE.sub("_", inner_name) or "section.pdf"
-                pdf_entries.append((inner_name, safe_inner, inner_bytes))
-            continue
-        if len(raw) > MAX_CODE_PDF_BYTES:
-            warnings.append(f"{orig_label}: skipped (exceeds 50 MB limit)")
-            continue
-        if not raw.startswith(b"%PDF-"):
-            warnings.append(f"{orig_label}: skipped (not a valid PDF)")
-            continue
-        if len(pdf_entries) >= MAX_IMPORT_FILES:
-            warnings.append(f"{orig_label}: skipped (exceeds {MAX_IMPORT_FILES}-file import limit)")
-            continue
-        if total_pdf_bytes + len(raw) > MAX_ZIP_UNCOMPRESSED_BYTES:
-            warnings.append(f"{orig_label}: skipped (exceeds cumulative import size limit)")
-            continue
-        total_pdf_bytes += len(raw)
-        pdf_entries.append((orig_label, safe_fname, raw))
+        uploaded_inputs.append((orig_label, safe_fname, raw))
 
-    for orig_label, safe_fname, raw in pdf_entries:
-        parsed = await run_in_threadpool(parse_code_pdf, raw, orig_label, split_children, enable_ocr)
-        files_processed += 1
-        if parsed.get("used_ocr"):
-            ocr_files += 1
-            ocr_pages_total += len(parsed.get("ocr_pages") or [])
-        warnings.extend(parsed.get("warnings") or [])
-        _append_parsed_to_chapters(
-            parsed,
-            orig_label,
-            merged_chapters,
-            chap_by_key,
-            target_chap_info,
-            raw_by_key=raw_by_key,
-            raw_bytes=raw,
-            safe_fname=safe_fname,
-        )
+    def _process_import() -> dict:
+        merged_chapters: list[dict] = []
+        chap_by_key: dict[str, dict] = {}
+        warnings: list[str] = []
+        files_processed = 0
+        ocr_files = 0
+        ocr_pages_total = 0
+        raw_by_key: dict[tuple[str, str], tuple[str, bytes]] = {}
+        target_chap_info = _resolve_target_chapter(target_chapter_id)
 
-    if commit and override_tree_json:
-        if len(override_tree_json) > 2 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="override_tree_json exceeds maximum size")
-        try:
-            custom_chapters = json.loads(override_tree_json)
-            if not isinstance(custom_chapters, list):
-                raise ValueError("override_tree_json must be a JSON array")
-            merged_chapters = [ch for ch in custom_chapters if isinstance(ch, dict) and isinstance(ch.get("sections"), list)]
-        except Exception:
-            logger.warning("Invalid override_tree_json payload during bulk PDF import", exc_info=True)
-            raise HTTPException(status_code=400, detail="Invalid override_tree_json")
+        pdf_entries: list[tuple[str, str, bytes]] = []
+        total_pdf_bytes = 0
+        for orig_label, safe_fname, raw in uploaded_inputs:
+            if orig_label.lower().endswith(".zip") or raw[:4] == b"PK\x03\x04":
+                for inner_name, inner_bytes in _unpack_pdf_zip(raw, orig_label, warnings):
+                    if len(pdf_entries) >= MAX_IMPORT_FILES:
+                        warnings.append(f"{inner_name}: skipped (exceeds {MAX_IMPORT_FILES}-file import limit)")
+                        break
+                    if total_pdf_bytes + len(inner_bytes) > MAX_ZIP_UNCOMPRESSED_BYTES:
+                        warnings.append(f"{inner_name}: skipped (exceeds cumulative import size limit)")
+                        break
+                    total_pdf_bytes += len(inner_bytes)
+                    safe_inner = _SAFE_FILENAME_RE.sub("_", inner_name) or "section.pdf"
+                    pdf_entries.append((inner_name, safe_inner, inner_bytes))
+                continue
+            if len(raw) > MAX_CODE_PDF_BYTES:
+                warnings.append(f"{orig_label}: skipped (exceeds 50 MB limit)")
+                continue
+            if not raw.startswith(b"%PDF-"):
+                warnings.append(f"{orig_label}: skipped (not a valid PDF)")
+                continue
+            if len(pdf_entries) >= MAX_IMPORT_FILES:
+                warnings.append(f"{orig_label}: skipped (exceeds {MAX_IMPORT_FILES}-file import limit)")
+                continue
+            if total_pdf_bytes + len(raw) > MAX_ZIP_UNCOMPRESSED_BYTES:
+                warnings.append(f"{orig_label}: skipped (exceeds cumulative import size limit)")
+                continue
+            total_pdf_bytes += len(raw)
+            pdf_entries.append((orig_label, safe_fname, raw))
 
-    if not commit:
-        return _build_preview_payload(merged_chapters, files_processed, ocr_files, ocr_pages_total, warnings)
+        for orig_label, safe_fname, raw in pdf_entries:
+            parsed = parse_code_pdf(raw, orig_label, split_children, enable_ocr)
+            files_processed += 1
+            if parsed.get("used_ocr"):
+                ocr_files += 1
+                ocr_pages_total += len(parsed.get("ocr_pages") or [])
+            warnings.extend(parsed.get("warnings") or [])
+            _append_parsed_to_chapters(
+                parsed,
+                orig_label,
+                merged_chapters,
+                chap_by_key,
+                target_chap_info,
+                raw_by_key=raw_by_key,
+                raw_bytes=raw,
+                safe_fname=safe_fname,
+            )
 
-    stats = {
-        "chapters_created": 0,
-        "sections_created": 0,
-        "sections_updated": 0,
-        "sections_skipped": 0,
-        "children_created": 0,
-        "children_updated": 0,
-        "warnings": warnings,
-    }
-    with pool.connection() as conn:
-        _commit_chapters_tree(
-            conn, merged_chapters, target_chap_info, overwrite_existing, publish_immediately, user, stats, raw_by_key
-        )
+        if commit and override_tree_json:
+            if len(override_tree_json) > 2 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="override_tree_json exceeds maximum size")
+            try:
+                custom_chapters = json.loads(override_tree_json)
+                if not isinstance(custom_chapters, list):
+                    raise ValueError("override_tree_json must be a JSON array")
+                merged_chapters = [ch for ch in custom_chapters if isinstance(ch, dict) and isinstance(ch.get("sections"), list)]
+            except Exception:
+                logger.warning("Invalid override_tree_json payload during bulk PDF import", exc_info=True)
+                raise HTTPException(status_code=400, detail="Invalid override_tree_json")
 
-    return {
-        "mode": "committed",
-        "files_processed": files_processed,
-        "ocr_files": ocr_files,
-        "ocr_pages": ocr_pages_total,
-        **stats,
-    }
+        if not commit:
+            return _build_preview_payload(merged_chapters, files_processed, ocr_files, ocr_pages_total, warnings)
+
+        stats: dict = {
+            "chapters_created": 0,
+            "sections_created": 0,
+            "sections_updated": 0,
+            "sections_skipped": 0,
+            "children_created": 0,
+            "children_updated": 0,
+            "warnings": warnings,
+        }
+        staged_keys: dict[tuple[str, str], str] = {}
+        old_keys_to_remove: list[str] = []
+        with ExitStack() as stack:
+            storage_client = _storage()
+            bucket = _bucket()
+            for k, (raw_name, raw_bytes) in raw_by_key.items():
+                obj_key = tenant_object_key(f"codification/bulk/{uuid.uuid4().hex[:12]}_{raw_name}")
+                stack.enter_context(
+                    staged_object(storage_client, bucket, obj_key, io.BytesIO(raw_bytes), length=len(raw_bytes), content_type="application/pdf")
+                )
+                staged_keys[k] = obj_key
+            stats["_staged_keys"] = staged_keys
+
+            with pool.connection() as conn:
+                _commit_chapters_tree(
+                    conn, merged_chapters, target_chap_info, overwrite_existing, publish_immediately, user, stats, {}
+                )
+                old_keys_to_remove = stats.pop("_old_keys", [])
+                stats.pop("_staged_keys", None)
+                record_audit(
+                    user["username"],
+                    "codification.import_pdfs",
+                    "code_chapters",
+                    target_chapter_id if target_chapter_id is not None else "all",
+                    f"Imported {files_processed} PDF(s): created={stats['sections_created']}, updated={stats['sections_updated']}",
+                    conn=conn,
+                )
+
+        if old_keys_to_remove:
+            _remove_storage_objects(old_keys_to_remove)
+
+        return {
+            "mode": "committed",
+            "files_processed": files_processed,
+            "ocr_files": ocr_files,
+            "ocr_pages": ocr_pages_total,
+            **stats,
+        }
+
+    return await run_in_threadpool(_process_import)
 
 
 class ImportTreeIn(BaseModel):
@@ -750,6 +808,14 @@ def import_code_tree(
     with pool.connection() as conn:
         _commit_chapters_tree(
             conn, cleaned_chaps, target_chap_info, body.overwrite_existing, body.publish_immediately, user, stats, {}
+        )
+        record_audit(
+            user["username"],
+            "codification.import_tree",
+            "code_chapters",
+            body.target_chapter_id if body.target_chapter_id is not None else "all",
+            f"Imported code tree: created={stats['sections_created']}, updated={stats['sections_updated']}",
+            conn=conn,
         )
     return {"mode": "committed", **stats}
 
@@ -827,6 +893,14 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
     with pool.connection() as conn:
         _commit_chapters_tree(
             conn, merged_chapters, target_chap_info, body.overwrite_existing, body.publish_immediately, user, stats, {}
+        )
+        record_audit(
+            user["username"],
+            "codification.import_urls",
+            "code_chapters",
+            body.target_chapter_id if body.target_chapter_id is not None else "all",
+            f"Imported {files_processed} URL PDF(s): created={stats['sections_created']}, updated={stats['sections_updated']}",
+            conn=conn,
         )
     return {
         "mode": "committed",

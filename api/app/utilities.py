@@ -26,6 +26,7 @@ import urllib.request
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
@@ -934,210 +935,214 @@ async def import_utility_csv(
     raw_bytes = await file.read(5 * 1024 * 1024 + 1)
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
-    try:
-        text = raw_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw_bytes.decode("latin-1")
 
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
-        raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
+    def _run_utility_import() -> dict:
+        try:
+            text = raw_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw_bytes.decode("latin-1")
 
-    batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
-    created_bills: list[dict] = []
-    errors: list[dict] = []
+        reader = csv.DictReader(io.StringIO(text))
+        if not reader.fieldnames:
+            raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
 
-    with pool.connection() as conn:
-        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-        settings = _row_to_settings(sr)
+        batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
+        created_bills: list[dict] = []
+        errors: list[dict] = []
 
-        with conn.transaction():
-            for row_num, raw_row in enumerate(reader, start=2):
-                if row_num - 1 > MAX_UTILITY_CSV_ROWS:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
+        with pool.connection() as conn:
+            conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+            sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+            settings = _row_to_settings(sr)
+
+            with conn.transaction():
+                for row_num, raw_row in enumerate(reader, start=2):
+                    if row_num - 1 > MAX_UTILITY_CSV_ROWS:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
+                        )
+                    row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
+                    account_number = row.get("account_number", "")
+                    customer_name = row.get("customer_name", "")
+                    if not account_number or not customer_name:
+                        errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
+                        continue
+                    try:
+                        customer_email = _validate_optional_email(row.get("customer_email", ""))
+                    except HTTPException:
+                        errors.append({"row": row_num, "error": "Invalid customer_email"})
+                        continue
+
+                    try:
+                        prev_read = _num_field(row, "prev_read", 0.0)
+                        cur_read = _num_field(row, "cur_read", 0.0)
+                        meter_cons = max(0.0, cur_read - prev_read)
+                        total_cons_raw = row.get("total_consumption", "")
+                        total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
+
+                        prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
+                        if prev_bal_raw:
+                            prev_bal = _num_field(row, "previous_balance", 0.0)
+                        else:
+                            ex_acct = conn.execute(
+                                "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
+                                (account_number,),
+                            ).fetchone()
+                            prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
+                        pmt = _num_field(row, "payments", 0.0)
+                        adj = _num_field(row, "adjustments", 0.0)
+                    except ValueError as exc:
+                        errors.append({"row": row_num, "error": str(exc)})
+                        continue
+
+                    calc = calculate_utility_charges(
+                        settings,
+                        water_consumption=total_cons,
+                        previous_balance=prev_bal,
+                        payments=pmt,
+                        adjustments=adj,
                     )
-                row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
-                account_number = row.get("account_number", "")
-                customer_name = row.get("customer_name", "")
-                if not account_number or not customer_name:
-                    errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
-                    continue
-                try:
-                    customer_email = _validate_optional_email(row.get("customer_email", ""))
-                except HTTPException:
-                    errors.append({"row": row_num, "error": "Invalid customer_email"})
-                    continue
+                    if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
+                        errors.append({"row": row_num, "error": "Calculated total due cannot be negative"})
+                        continue
 
-                try:
-                    prev_read = _num_field(row, "prev_read", 0.0)
-                    cur_read = _num_field(row, "cur_read", 0.0)
-                    meter_cons = max(0.0, cur_read - prev_read)
-                    total_cons_raw = row.get("total_consumption", "")
-                    total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
+                    meter_id = row.get("meter_id", "")
+                    prev_date = row.get("prev_date") or row.get("service_period_from", "")
+                    cur_date = row.get("cur_date") or row.get("service_period_to", "")
+                    meter_rows = []
+                    if meter_id:
+                        meter_rows.append({
+                            "meter_id": meter_id,
+                            "prev_date": prev_date,
+                            "cur_date": cur_date,
+                            "prev_read": prev_read,
+                            "cur_read": cur_read,
+                            "prev_read_display": f"{int(prev_read):,}" if prev_read.is_integer() else f"{prev_read:,}",
+                            "cur_read_display": f"{int(cur_read):,}" if cur_read.is_integer() else f"{cur_read:,}",
+                            "consumption": meter_cons,
+                            "consumption_display": f"{int(meter_cons):,}" if meter_cons.is_integer() else f"{meter_cons:,}",
+                        })
 
-                    prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
-                    if prev_bal_raw:
-                        prev_bal = _num_field(row, "previous_balance", 0.0)
-                    else:
-                        ex_acct = conn.execute(
-                            "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
-                            (account_number,),
-                        ).fetchone()
-                        prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
-                    pmt = _num_field(row, "payments", 0.0)
-                    adj = _num_field(row, "adjustments", 0.0)
-                except ValueError as exc:
-                    errors.append({"row": row_num, "error": str(exc)})
-                    continue
+                    sp_from = row.get("service_period_from", "")
+                    sp_to = row.get("service_period_to", "")
+                    service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
+                    total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
+                    due_date = row.get("due_date", "")
+                    billing_date = row.get("billing_date", "")
+                    service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
+                    cycle = row.get("billing_cycle") or "1"
 
-                calc = calculate_utility_charges(
-                    settings,
-                    water_consumption=total_cons,
-                    previous_balance=prev_bal,
-                    payments=pmt,
-                    adjustments=adj,
-                )
-                if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
-                    errors.append({"row": row_num, "error": "Calculated total due cannot be negative"})
-                    continue
+                    statement_meta = {
+                        "batch_id": batch_id,
+                        "utility_name": settings["utility_name"],
+                        "utility_address_line1": settings["utility_address_line1"],
+                        "utility_address_line2": settings["utility_address_line2"],
+                        "billing_phone": settings["billing_phone"],
+                        "water_emergency_phone": settings["water_emergency_phone"],
+                        "sewer_emergency_phone": settings["sewer_emergency_phone"],
+                        "payable_to": settings["payable_to"] or settings["utility_name"],
+                        "remit_to_name": settings["remit_to_name"],
+                        "remit_to_address_line1": settings["remit_to_address_line1"],
+                        "remit_to_address_line2": settings["remit_to_address_line2"],
+                        "promo_notice": settings["promo_notice"],
+                        "late_penalty_pct": settings["late_penalty_pct"],
+                        "customer_name": customer_name,
+                        "mailing_address_line1": row.get("mailing_address_line1", ""),
+                        "mailing_address_line2": row.get("mailing_address_line2", ""),
+                        "billing_date": billing_date,
+                        "due_date": due_date,
+                        "account_number": account_number,
+                        "billing_cycle": cycle,
+                        "service_address": service_addr,
+                        "service_period": service_period,
+                        "previous_balance_display": calc["previous_balance_display"],
+                        "payments_display": calc["payments_display"],
+                        "adjustments_display": calc["adjustments_display"],
+                        "meter_readings": meter_rows,
+                        "total_consumption_display": total_cons_display,
+                        "after_due_date_amount": calc["after_due_date_amount"],
+                    }
 
-                meter_id = row.get("meter_id", "")
-                prev_date = row.get("prev_date") or row.get("service_period_from", "")
-                cur_date = row.get("cur_date") or row.get("service_period_to", "")
-                meter_rows = []
-                if meter_id:
-                    meter_rows.append({
-                        "meter_id": meter_id,
-                        "prev_date": prev_date,
-                        "cur_date": cur_date,
-                        "prev_read": prev_read,
-                        "cur_read": cur_read,
-                        "prev_read_display": f"{int(prev_read):,}" if prev_read.is_integer() else f"{prev_read:,}",
-                        "cur_read_display": f"{int(cur_read):,}" if cur_read.is_integer() else f"{cur_read:,}",
-                        "consumption": meter_cons,
-                        "consumption_display": f"{int(meter_cons):,}" if meter_cons.is_integer() else f"{meter_cons:,}",
-                    })
+                    ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
+                    desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
+                    br = conn.execute(
+                        sql.SQL(
+                            "INSERT INTO municipal_bills "
+                            "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
+                            "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
+                            "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
+                            "RETURNING {}"
+                        ).format(sql.SQL(_BILL_COLS)),
+                        (
+                            ref,
+                            account_number,
+                            customer_name,
+                            customer_email,
+                            service_addr,
+                            desc,
+                            calc["total_due_display"],
+                            due_date,
+                            json.dumps(calc["line_items"]),
+                            settings["gl_account_code"],
+                            json.dumps(statement_meta),
+                            user["username"],
+                        ),
+                    ).fetchone()
+                    created_bills.append(_row_to_bill(br, include_private=True))
+                    conn.execute(
+                        "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
+                        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+                        "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
+                        (account_number, br[0]),
+                    )
 
-                sp_from = row.get("service_period_from", "")
-                sp_to = row.get("service_period_to", "")
-                service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
-                total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
-                due_date = row.get("due_date", "")
-                billing_date = row.get("billing_date", "")
-                service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
-                cycle = row.get("billing_cycle") or "1"
+                    conn.execute(
+                        "INSERT INTO utility_accounts "
+                        "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "ON CONFLICT (account_number) DO UPDATE SET "
+                        "customer_name=EXCLUDED.customer_name, "
+                        "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
+                        "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
+                        "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
+                        "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
+                        "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
+                        "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
+                        "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
+                        (
+                            account_number,
+                            customer_name,
+                            customer_email,
+                            row.get("mailing_address_line1", ""),
+                            row.get("mailing_address_line2", ""),
+                            service_addr,
+                            cycle,
+                            meter_id,
+                            cur_date,
+                            cur_read,
+                            calc["total_due"],
+                            settings["gl_account_code"],
+                        ),
+                    )
 
-                statement_meta = {
-                    "batch_id": batch_id,
-                    "utility_name": settings["utility_name"],
-                    "utility_address_line1": settings["utility_address_line1"],
-                    "utility_address_line2": settings["utility_address_line2"],
-                    "billing_phone": settings["billing_phone"],
-                    "water_emergency_phone": settings["water_emergency_phone"],
-                    "sewer_emergency_phone": settings["sewer_emergency_phone"],
-                    "payable_to": settings["payable_to"] or settings["utility_name"],
-                    "remit_to_name": settings["remit_to_name"],
-                    "remit_to_address_line1": settings["remit_to_address_line1"],
-                    "remit_to_address_line2": settings["remit_to_address_line2"],
-                    "promo_notice": settings["promo_notice"],
-                    "late_penalty_pct": settings["late_penalty_pct"],
-                    "customer_name": customer_name,
-                    "mailing_address_line1": row.get("mailing_address_line1", ""),
-                    "mailing_address_line2": row.get("mailing_address_line2", ""),
-                    "billing_date": billing_date,
-                    "due_date": due_date,
-                    "account_number": account_number,
-                    "billing_cycle": cycle,
-                    "service_address": service_addr,
-                    "service_period": service_period,
-                    "previous_balance_display": calc["previous_balance_display"],
-                    "payments_display": calc["payments_display"],
-                    "adjustments_display": calc["adjustments_display"],
-                    "meter_readings": meter_rows,
-                    "total_consumption_display": total_cons_display,
-                    "after_due_date_amount": calc["after_due_date_amount"],
-                }
+        record_audit(
+            user["username"],
+            "utilities.import_csv",
+            "utility_batch",
+            batch_id,
+            f"Imported {len(created_bills)} utility statements in {batch_id}",
+        )
+        return {
+            "batch_id": batch_id,
+            "created_count": len(created_bills),
+            "errors": errors,
+            "bills": created_bills,
+            "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
+        }
 
-                ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
-                desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
-                br = conn.execute(
-                    sql.SQL(
-                        "INSERT INTO municipal_bills "
-                        "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
-                        "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
-                        "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
-                        "RETURNING {}"
-                    ).format(sql.SQL(_BILL_COLS)),
-                    (
-                        ref,
-                        account_number,
-                        customer_name,
-                        customer_email,
-                        service_addr,
-                        desc,
-                        calc["total_due_display"],
-                        due_date,
-                        json.dumps(calc["line_items"]),
-                        settings["gl_account_code"],
-                        json.dumps(statement_meta),
-                        user["username"],
-                    ),
-                ).fetchone()
-                created_bills.append(_row_to_bill(br, include_private=True))
-                conn.execute(
-                    "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
-                    "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-                    "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
-                    (account_number, br[0]),
-                )
-
-                conn.execute(
-                    "INSERT INTO utility_accounts "
-                    "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-                    "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT (account_number) DO UPDATE SET "
-                    "customer_name=EXCLUDED.customer_name, "
-                    "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
-                    "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
-                    "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
-                    "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
-                    "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
-                    "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
-                    "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
-                    (
-                        account_number,
-                        customer_name,
-                        customer_email,
-                        row.get("mailing_address_line1", ""),
-                        row.get("mailing_address_line2", ""),
-                        service_addr,
-                        cycle,
-                        meter_id,
-                        cur_date,
-                        cur_read,
-                        calc["total_due"],
-                        settings["gl_account_code"],
-                    ),
-                )
-
-    record_audit(
-        user["username"],
-        "utilities.import_csv",
-        "utility_batch",
-        batch_id,
-        f"Imported {len(created_bills)} utility statements in {batch_id}",
-    )
-    return {
-        "batch_id": batch_id,
-        "created_count": len(created_bills),
-        "errors": errors,
-        "bills": created_bills,
-        "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
-    }
+    return await run_in_threadpool(_run_utility_import)
 
 
 @router.get("/batches")
@@ -1518,91 +1523,94 @@ async def print_mail_webhook(request: Request):
         chunks.append(chunk)
     raw_body = b"".join(chunks)
 
-    with pool.connection() as conn:
-        _, vendor, _, cfg = _load_print_mail_runtime(conn)
-    secret = (cfg.get("webhook_secret") or "").strip() or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
-    if not secret:
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+    def _process_webhook() -> dict:
+        with pool.connection() as conn:
+            _, vendor, _, cfg = _load_print_mail_runtime(conn)
+        secret = (cfg.get("webhook_secret") or "").strip() or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
+        if not secret:
+            raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
-    sig_hdr = (
-        (request.headers.get("Lob-Signature") or "").strip()
-        or (request.headers.get("X-Webhook-Signature") or "").strip()
-    )
-    ts_hdr = (
-        (request.headers.get("Lob-Signature-Timestamp") or "").strip()
-        or (request.headers.get("X-Webhook-Timestamp") or "").strip()
-    )
-    verified = False
-    if sig_hdr:
-        ts = ts_hdr
-        v1_sigs: list[str] = []
-        has_kv = False
-        for item in sig_hdr.split(","):
-            if "=" in item:
-                has_kv = True
-                k, v = item.split("=", 1)
-                k = k.strip()
-                v = v.strip()
-                if k == "t" and not ts:
-                    ts = v
-                elif k == "v1" and v:
-                    v1_sigs.append(v)
-        if not has_kv and sig_hdr:
-            v1_sigs.append(sig_hdr)
-        if ts and v1_sigs:
-            try:
-                if abs(time.time() - int(ts)) <= 300:
-                    signed_payload = f"{ts}.".encode("utf-8") + raw_body
-                    expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
-                    verified = any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
-            except ValueError:
-                verified = False
-    if (
-        not verified
-        and vendor == "custom_webhook"
-        and bool(cfg.get("allow_static_webhook_secret", False))
-        and provided_secret
-        and hmac.compare_digest(provided_secret, secret)
-    ):
-        verified = True
-    if not verified:
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+        provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
+        sig_hdr = (
+            (request.headers.get("Lob-Signature") or "").strip()
+            or (request.headers.get("X-Webhook-Signature") or "").strip()
+        )
+        ts_hdr = (
+            (request.headers.get("Lob-Signature-Timestamp") or "").strip()
+            or (request.headers.get("X-Webhook-Timestamp") or "").strip()
+        )
+        verified = False
+        if sig_hdr:
+            ts = ts_hdr
+            v1_sigs: list[str] = []
+            has_kv = False
+            for item in sig_hdr.split(","):
+                if "=" in item:
+                    has_kv = True
+                    k, v = item.split("=", 1)
+                    k = k.strip()
+                    v = v.strip()
+                    if k == "t" and not ts:
+                        ts = v
+                    elif k == "v1" and v:
+                        v1_sigs.append(v)
+            if not has_kv and sig_hdr:
+                v1_sigs.append(sig_hdr)
+            if ts and v1_sigs:
+                try:
+                    if abs(time.time() - int(ts)) <= 300:
+                        signed_payload = f"{ts}.".encode("utf-8") + raw_body
+                        expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+                        verified = any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
+                except ValueError:
+                    verified = False
+        if (
+            not verified
+            and vendor == "custom_webhook"
+            and bool(cfg.get("allow_static_webhook_secret", False))
+            and provided_secret
+            and hmac.compare_digest(provided_secret, secret)
+        ):
+            verified = True
+        if not verified:
+            raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    try:
-        payload = json.loads(raw_body)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Invalid webhook payload")
+        try:
+            payload = json.loads(raw_body)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="Invalid webhook payload")
 
-    body_obj = payload.get("body") if isinstance(payload.get("body"), dict) else payload
-    job_id = str(body_obj.get("id") or payload.get("job_id") or "").strip()
-    ev_type = str(
-        (payload.get("event_type") or {}).get("id")
-        if isinstance(payload.get("event_type"), dict)
-        else payload.get("status") or payload.get("event_type") or ""
-    ).strip().lower()
-    if not job_id:
-        return {"ok": True, "ignored": True}
+        body_obj = payload.get("body") if isinstance(payload.get("body"), dict) else payload
+        job_id = str(body_obj.get("id") or payload.get("job_id") or "").strip()
+        ev_type = str(
+            (payload.get("event_type") or {}).get("id")
+            if isinstance(payload.get("event_type"), dict)
+            else payload.get("status") or payload.get("event_type") or ""
+        ).strip().lower()
+        if not job_id:
+            return {"ok": True, "ignored": True}
 
-    new_status = "mailed"
-    if "deliver" in ev_type:
-        new_status = "delivered"
-    elif "return" in ev_type:
-        new_status = "returned"
-    elif "transit" in ev_type or "processed_for_delivery" in ev_type:
-        new_status = "in_transit"
-    elif "fail" in ev_type or "reject" in ev_type:
-        new_status = "failed"
+        new_status = "mailed"
+        if "deliver" in ev_type:
+            new_status = "delivered"
+        elif "return" in ev_type:
+            new_status = "returned"
+        elif "transit" in ev_type or "processed_for_delivery" in ev_type:
+            new_status = "in_transit"
+        elif "fail" in ev_type or "reject" in ev_type:
+            new_status = "failed"
 
-    with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE municipal_bills SET mail_status = %s, updated_at = now() "
-            "WHERE mail_job_id = %s RETURNING id",
-            (new_status, job_id),
-        ).fetchone()
-    return {"ok": True, "updated": bool(row), "mail_status": new_status}
+        with pool.connection() as conn:
+            row = conn.execute(
+                "UPDATE municipal_bills SET mail_status = %s, updated_at = now() "
+                "WHERE mail_job_id = %s RETURNING id",
+                (new_status, job_id),
+            ).fetchone()
+        return {"ok": True, "updated": bool(row), "mail_status": new_status}
+
+    return await run_in_threadpool(_process_webhook)
 
 
 # ------------------------------------------------------------------ transfers, applications, late fees & tax certification

@@ -25,6 +25,7 @@ import uuid
 from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -87,50 +88,10 @@ async def upload_permit_document(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     require_not_demo_mode("Uploading permit documents")
-    with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id)
-        _check_permit_access(permit, user)
-        if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Documents cannot be uploaded to a {permit['status']} permit",
-            )
-        if inspection_id is not None:
-            insp_ok = conn.execute(
-                "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
-                (inspection_id, permit_id),
-            ).fetchone()
-            if not insp_ok:
-                raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
-
-    raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
-    if len(raw) > MAX_PERMIT_DOC_BYTES:
-        raise HTTPException(status_code=413, detail="Uploaded file exceeds 50 MB limit")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
-
-    orig_name = (file.filename or "document").strip() or "document"
-    safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
-    ctype = validate_document_upload(safe_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
-    obj_key = tenant_object_key(f"permits/{permit_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    sha = hashlib.sha256(raw).hexdigest()
-    clean_title = title.strip() or orig_name
-    clean_cat = doc_category.strip() or "Other"
-
-    with staged_object(
-        _storage(),
-        _bucket(),
-        obj_key,
-        io.BytesIO(raw),
-        length=len(raw),
-        content_type=ctype,
-    ):
-        with pool.connection() as conn, conn.transaction():
-            conn.execute(
-                "SELECT id, status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
-                (permit_id,),
-            )
-            permit = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    def _preflight_permit() -> dict:
+        with pool.connection() as conn:
+            permit = _get_permit_or_404(conn, permit_id)
+            _check_permit_access(permit, user)
             if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
                 raise HTTPException(
                     status_code=400,
@@ -143,74 +104,121 @@ async def upload_permit_document(
                 ).fetchone()
                 if not insp_ok:
                     raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
-            conn.execute(
-                "INSERT INTO permit_documents "
-                "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (permit_id, clean_cat, clean_title, orig_name, ctype, len(raw), sha, obj_key, user["username"], inspection_id, max(1, revision_round)),
-            )
-            conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
-            conn.execute(
-                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                "VALUES (%s, 'Document Uploaded', %s, %s)",
-                (permit_id, user["username"], f"{clean_cat}: {orig_name}"),
-            )
-            if not has_permission(user, "permits.manage"):
-                _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
-            is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
-            is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
-            if is_survey_doc:
-                prop_id = _find_or_create_parcel_for_permit(
-                    conn, permit, allow_create=has_permission(user, "permits.manage")
-                )
-                if prop_id is not None:
-                    s_type = "as_built" if is_as_built_doc else "boundary"
-                    conn.execute(
-                        "INSERT INTO property_surveys "
-                        "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-                        "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
-                        (prop_id, permit_id, s_type, date.today(), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
-                    )
-            approver_emails: list[str] = []
-            if (
-                is_as_built_doc
-                and permit.get("requires_as_built")
-                and (permit.get("as_built_status") or "") in ("pending_submission", "revisions_required")
-            ):
+            return permit
+
+    await run_in_threadpool(_preflight_permit)
+
+    raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
+    if len(raw) > MAX_PERMIT_DOC_BYTES:
+        raise HTTPException(status_code=413, detail="Uploaded file exceeds 50 MB limit")
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+
+    def _store_permit_doc() -> dict:
+        orig_name = (file.filename or "document").strip() or "document"
+        safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
+        ctype = validate_document_upload(safe_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
+        obj_key = tenant_object_key(f"permits/{permit_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
+        sha = hashlib.sha256(raw).hexdigest()
+        clean_title = title.strip() or orig_name
+        clean_cat = doc_category.strip() or "Other"
+
+        with staged_object(
+            _storage(),
+            _bucket(),
+            obj_key,
+            io.BytesIO(raw),
+            length=len(raw),
+            content_type=ctype,
+        ):
+            with pool.connection() as conn, conn.transaction():
                 conn.execute(
-                    "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
+                    "SELECT id, status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
                     (permit_id,),
                 )
+                permit = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+                if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Documents cannot be uploaded to a {permit['status']} permit",
+                    )
+                if inspection_id is not None:
+                    insp_ok = conn.execute(
+                        "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
+                        (inspection_id, permit_id),
+                    ).fetchone()
+                    if not insp_ok:
+                        raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
+                conn.execute(
+                    "INSERT INTO permit_documents "
+                    "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (permit_id, clean_cat, clean_title, orig_name, ctype, len(raw), sha, obj_key, user["username"], inspection_id, max(1, revision_round)),
+                )
+                conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
                 conn.execute(
                     "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                    "VALUES (%s, 'As-Built Submitted', %s, %s)",
-                    (permit_id, user["username"], f"As-built drawing uploaded ({orig_name}); awaiting review."),
+                    "VALUES (%s, 'Document Uploaded', %s, %s)",
+                    (permit_id, user["username"], f"{clean_cat}: {orig_name}"),
                 )
-                approver_role = (permit.get("as_built_approver_role") or "city_engineer").replace("_", " ").strip()
-                approver_rows = conn.execute(
-                    "SELECT email FROM users WHERE is_active = TRUE AND email <> '' "
-                    "AND (LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
-                    (f"%{approver_role.lower()}%", (permit.get("as_built_approver_role") or "").lower()),
-                ).fetchall()
-                approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
-            updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    if approver_emails:
-        send_direct_email(
-            approver_emails,
-            f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
-            f"An As-Built drawing ({orig_name}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
-            link_path=f"/app#permits-review/{permit_id}",
+                if not has_permission(user, "permits.manage"):
+                    _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+                is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
+                is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
+                if is_survey_doc:
+                    prop_id = _find_or_create_parcel_for_permit(
+                        conn, permit, allow_create=has_permission(user, "permits.manage")
+                    )
+                    if prop_id is not None:
+                        s_type = "as_built" if is_as_built_doc else "boundary"
+                        conn.execute(
+                            "INSERT INTO property_surveys "
+                            "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+                            "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
+                            (prop_id, permit_id, s_type, date.today(), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
+                        )
+                approver_emails: list[str] = []
+                if (
+                    is_as_built_doc
+                    and permit.get("requires_as_built")
+                    and (permit.get("as_built_status") or "") in ("pending_submission", "revisions_required")
+                ):
+                    conn.execute(
+                        "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
+                        (permit_id,),
+                    )
+                    conn.execute(
+                        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                        "VALUES (%s, 'As-Built Submitted', %s, %s)",
+                        (permit_id, user["username"], f"As-built drawing uploaded ({orig_name}); awaiting review."),
+                    )
+                    approver_role = (permit.get("as_built_approver_role") or "city_engineer").replace("_", " ").strip()
+                    approver_rows = conn.execute(
+                        "SELECT email FROM users WHERE is_active = TRUE AND email <> '' "
+                        "AND (LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
+                        (f"%{approver_role.lower()}%", (permit.get("as_built_approver_role") or "").lower()),
+                    ).fetchall()
+                    approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
+                updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        if approver_emails:
+            send_direct_email(
+                approver_emails,
+                f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
+                f"An As-Built drawing ({orig_name}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
+                link_path=f"/app#permits-review/{permit_id}",
+                request=request,
+            )
+        _notify_permit_staff(
+            "permits_documents",
+            updated,
+            "Document Uploaded",
+            f"Category: {clean_cat}\nFile: {clean_title} ({orig_name}, Round {max(1, revision_round)})",
+            user["username"],
             request=request,
         )
-    _notify_permit_staff(
-        "permits_documents",
-        updated,
-        "Document Uploaded",
-        f"Category: {clean_cat}\nFile: {clean_title} ({orig_name}, Round {max(1, revision_round)})",
-        user["username"],
-        request=request,
-    )
-    return updated
+        return updated
+
+    return await run_in_threadpool(_store_permit_doc)
 
 
 def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool = False) -> int | None:
@@ -333,35 +341,39 @@ async def upload_historical_survey(
     raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
         raise HTTPException(status_code=400, detail="File is empty or exceeds max size")
-    with pool.connection() as conn:
-        exists = conn.execute("SELECT id FROM permit_parcels WHERE id = %s", (parcel_db_id,)).fetchone()
-        if not exists:
-            raise HTTPException(status_code=404, detail="Parcel not found")
-    orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
-    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
-    obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
-    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+
+    def _store_survey() -> dict:
         with pool.connection() as conn:
-            row = conn.execute(
-                "INSERT INTO property_surveys "
-                "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-                "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
-                (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
-            ).fetchone()
-    return {
-        "id": row[0],
-        "property_id": row[1],
-        "permit_id": row[2],
-        "permit_number": "",
-        "survey_type": row[3],
-        "survey_date": row[4].isoformat() if row[4] else None,
-        "surveyor_name": row[5] or "",
-        "filename": row[6] or "",
-        "notes": row[7] or "",
-        "uploaded_by": row[8] or "",
-        "created_at": row[9].isoformat() if row[9] else None,
-    }
+            exists = conn.execute("SELECT id FROM permit_parcels WHERE id = %s", (parcel_db_id,)).fetchone()
+            if not exists:
+                raise HTTPException(status_code=404, detail="Parcel not found")
+        orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
+        ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
+        obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+            with pool.connection() as conn:
+                row = conn.execute(
+                    "INSERT INTO property_surveys "
+                    "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+                    "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                    "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
+                    (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
+                ).fetchone()
+        return {
+            "id": row[0],
+            "property_id": row[1],
+            "permit_id": row[2],
+            "permit_number": "",
+            "survey_type": row[3],
+            "survey_date": row[4].isoformat() if row[4] else None,
+            "surveyor_name": row[5] or "",
+            "filename": row[6] or "",
+            "notes": row[7] or "",
+            "uploaded_by": row[8] or "",
+            "created_at": row[9].isoformat() if row[9] else None,
+        }
+
+    return await run_in_threadpool(_store_survey)
 
 
 @router.get("/surveys/{survey_id}/download")
