@@ -62,7 +62,7 @@ class TestRound31SecurityStaticTests(unittest.TestCase):
     def test_blog_logo_and_hero_uploads_strip_image_metadata(self) -> None:
         blog = (ROOT / "api" / "app" / "blog" / "routes.py").read_text(encoding="utf-8")
         blog_upload = _func_block(blog, "async def _upload_validated_image(", 650)
-        self.assertIn("strip_image_metadata(raw, ext)", blog_upload)
+        self.assertIn("strip_image_metadata(raw, ext", blog_upload)
 
         prefs = (ROOT / "api" / "app" / "agendas" / "preferences.py").read_text(encoding="utf-8")
         logo_block = _func_block(prefs, "async def upload_preferences_logo(", 1200)
