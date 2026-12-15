@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
-import { checkPdfFileBeforeUpload, getLinkTextWarnings } from '../../core/a11y.js';
+import { checkPdfFileBeforeUpload, getLinkTextWarnings, scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -161,7 +161,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
       is_pinned: Boolean(n.is_pinned),
       is_published: Boolean(n.is_published),
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }, [setTab]);
 
   useEffect(() => {

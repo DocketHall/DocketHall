@@ -34,13 +34,14 @@ function PublicCityCode() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f5f7fa' }}>
+      <a className="skip-link" href="#code-main">Skip to main content</a>
       <UrgentAlertBanner branding={branding} />
       <PublicHeader branding={branding} subtitle="City Code" logoHeight={56}>
         <a className="btn sm" href="/portal">Permits Portal</a>
         <a className="btn sm primary" href="/">Sign In</a>
       </PublicHeader>
 
-      <main style={{ margin: '0 auto', width: '100%', maxWidth: '1440px', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
+      <main id="code-main" style={{ margin: '0 auto', width: '100%', maxWidth: '1440px', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
         <CodeLibraryViewer branding={branding} standalone />
       </main>
       <PublicFooter branding={branding} />

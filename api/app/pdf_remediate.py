@@ -111,6 +111,8 @@ def remediate_pdf_bytes(
     reader_check = PdfReader(io.BytesIO(pdf_bytes))
     if reader_check.is_encrypted:
         raise HTTPException(status_code=400, detail="Encrypted PDFs cannot be remediated automatically")
+    if len(reader_check.pages) > 500:
+        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
 
     before = check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
     working_bytes = pdf_bytes
@@ -456,45 +458,50 @@ def audit_stored_pdfs(
     _: dict = Depends(require_permission("settings.manage")),
 ):
     """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
-    from .pdf_check import check_pdf_compliance
+    from .pdf_check import _PDF_CHECK_SEMAPHORE, check_pdf_compliance
 
-    with pool.connection() as conn:
-        all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
-    targets = all_targets[offset : offset + limit]
+    if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+    try:
+        with pool.connection() as conn:
+            all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
+        targets = all_targets[offset : offset + limit]
 
-    client = _storage()
-    bucket = _bucket()
-    items: list[dict[str, Any]] = []
-    bytes_read = 0
-    truncated = False
-    for t in targets:
-        if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
-            truncated = True
-            break
-        try:
-            raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
-            bytes_read += len(raw)
-            rep = check_pdf_compliance(raw, filename=t["filename"])
-        except HTTPException as exc:
-            rep = {
-                "filename": t["filename"],
-                "page_count": 0,
-                "compliant": False,
-                "summary": "Non-Compliant",
-                "score": 0,
-                "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc.detail)}],
-            }
-        except Exception:
-            logger.warning("Failed reading or checking stored PDF %s", t["object_key"], exc_info=True)
-            rep = {
-                "filename": t["filename"],
-                "page_count": 0,
-                "compliant": False,
-                "summary": "Non-Compliant",
-                "score": 0,
-                "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
-            }
-        items.append({**t, **rep})
+        client = _storage()
+        bucket = _bucket()
+        items: list[dict[str, Any]] = []
+        bytes_read = 0
+        truncated = False
+        for t in targets:
+            if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
+                truncated = True
+                break
+            try:
+                raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
+                bytes_read += len(raw)
+                rep = check_pdf_compliance(raw, filename=t["filename"])
+            except HTTPException as exc:
+                rep = {
+                    "filename": t["filename"],
+                    "page_count": 0,
+                    "compliant": False,
+                    "summary": "Non-Compliant",
+                    "score": 0,
+                    "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc.detail)}],
+                }
+            except Exception:
+                logger.warning("Failed reading or checking stored PDF %s", t["object_key"], exc_info=True)
+                rep = {
+                    "filename": t["filename"],
+                    "page_count": 0,
+                    "compliant": False,
+                    "summary": "Non-Compliant",
+                    "score": 0,
+                    "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
+                }
+            items.append({**t, **rep})
+    finally:
+        _PDF_CHECK_SEMAPHORE.release()
 
     total = len(items)
     compliant_cnt = sum(1 for it in items if it["summary"] == "Compliant")

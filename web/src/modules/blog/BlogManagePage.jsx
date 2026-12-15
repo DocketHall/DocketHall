@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
+import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -330,7 +331,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       comment_policy_override: p.comment_policy_override || 'inherit',
       notify_subscribers: false,
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }, [setTab]);
 
   const resetCategoryForm = () => {
@@ -402,7 +403,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       sort_order: Number(c.sort_order) || 0,
       is_public: Boolean(c.is_public),
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }, [setTab]);
 
   useEffect(() => {

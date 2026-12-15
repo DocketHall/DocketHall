@@ -222,8 +222,14 @@ def _record_gemini_usage(model: str, resp: dict) -> None:
 
 
 _BUDGET_LOCK = threading.Lock()
-_INFLIGHT_RESERVED_USD = 0.0
+_INFLIGHT_RESERVED_USD: dict[str, float] = {}
 _RESERVE_ESTIMATE_USD = 0.01
+
+
+def _inflight_tenant_key() -> str:
+    from ..tenancy import get_current_tenant_slug
+
+    return (get_current_tenant_slug() or "default").strip().lower() or "default"
 
 
 def _enforce_daily_budget() -> None:
@@ -231,8 +237,9 @@ def _enforce_daily_budget() -> None:
     if limit <= 0:
         return
     spent, _ = _get_today_usage()
+    tkey = _inflight_tenant_key()
     with _BUDGET_LOCK:
-        effective = spent + _INFLIGHT_RESERVED_USD
+        effective = spent + _INFLIGHT_RESERVED_USD.get(tkey, 0.0)
     if effective >= limit:
         raise HTTPException(
             status_code=429,
@@ -242,7 +249,6 @@ def _enforce_daily_budget() -> None:
 
 @contextmanager
 def _reserve_daily_budget(enforce: bool):
-    global _INFLIGHT_RESERVED_USD
     if not enforce:
         yield
         return
@@ -251,21 +257,27 @@ def _reserve_daily_budget(enforce: bool):
         yield
         return
     spent, _ = _get_today_usage()
+    tkey = _inflight_tenant_key()
     reserved = 0.0
     with _BUDGET_LOCK:
-        if spent + _INFLIGHT_RESERVED_USD >= limit:
+        cur_inflight = _INFLIGHT_RESERVED_USD.get(tkey, 0.0)
+        if spent + cur_inflight >= limit:
             raise HTTPException(
                 status_code=429,
                 detail=f"Daily AI spend limit (${limit:.2f}/day) reached (today's estimated spend: ${spent:.4f}). An administrator can adjust the limit in Integrations.",
             )
         reserved = _RESERVE_ESTIMATE_USD
-        _INFLIGHT_RESERVED_USD += reserved
+        _INFLIGHT_RESERVED_USD[tkey] = cur_inflight + reserved
     try:
         yield
     finally:
         if reserved:
             with _BUDGET_LOCK:
-                _INFLIGHT_RESERVED_USD = max(0.0, _INFLIGHT_RESERVED_USD - reserved)
+                rem = max(0.0, _INFLIGHT_RESERVED_USD.get(tkey, 0.0) - reserved)
+                if rem <= 0.0:
+                    _INFLIGHT_RESERVED_USD.pop(tkey, None)
+                else:
+                    _INFLIGHT_RESERVED_USD[tkey] = rem
 
 
 def _lowercase_schema_types(schema: Any) -> Any:
