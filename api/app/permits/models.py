@@ -849,7 +849,7 @@ def _clean_checklist(raw: list[dict[str, Any]] | None) -> list[dict[str, str]]:
 
 
 class PermitMessageIn(BaseModel):
-    body: str = Field(..., max_length=200000)
+    body: str = Field(..., max_length=20000)
     is_internal: bool = False
 
 
