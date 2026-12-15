@@ -56,14 +56,14 @@ def _submit_background_email(fn, label: str) -> None:
         return
     ctx = contextvars.copy_context()
 
-    def _run() -> None:
+    def _worker() -> None:
         try:
-            ctx.run(fn)
+            fn()
         finally:
             _EMAIL_QUEUE_SEM.release()
 
     try:
-        _EMAIL_EXECUTOR.submit(_run)
+        _EMAIL_EXECUTOR.submit(ctx.run, _worker)
     except Exception:
         _EMAIL_QUEUE_SEM.release()
         raise
