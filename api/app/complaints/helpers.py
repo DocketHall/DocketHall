@@ -67,22 +67,60 @@ def _fetch_docs(conn, complaint_id: int, include_confidential: bool) -> list[dic
     ]
 
 
-def _fetch_activity(conn, complaint_id: int, include_internal: bool) -> list[dict]:
-    sql = """
+def _mask_activity_actor(
+    action: str,
+    actor: str,
+    include_internal: bool,
+    include_complainant_private: bool,
+    complainant_username: str,
+) -> str:
+    if not include_internal:
+        return ""
+    if not include_complainant_private:
+        if complainant_username and actor.lower() == complainant_username.lower():
+            return "Resident"
+        if action == "submitted" and actor not in ("", "anonymous", "public"):
+            return "Resident"
+    return actor
+
+
+def _mask_message_sender(
+    sender: str,
+    sender_role: str,
+    include_sender: bool,
+    include_complainant_private: bool,
+    complainant_username: str,
+) -> str:
+    if not include_sender:
+        return "City Staff" if sender_role != "applicant" else "Resident"
+    if not include_complainant_private:
+        if sender_role == "applicant" or (complainant_username and sender.lower() == complainant_username.lower()):
+            return "Resident"
+    return sender
+
+
+def _fetch_activity(
+    conn,
+    complaint_id: int,
+    include_internal: bool,
+    include_complainant_private: bool = True,
+    complainant_username: str = "",
+) -> list[dict]:
+    sql_q = """
         SELECT id, complaint_id, action, actor_username, is_internal, note, created_at
         FROM complaint_activity_log
         WHERE complaint_id = %s
     """
     if not include_internal:
-        sql += " AND is_internal = FALSE"
-    sql += " ORDER BY id DESC"
-    rows = conn.execute(sql, (complaint_id,)).fetchall()
+        sql_q += " AND is_internal = FALSE"
+    sql_q += " ORDER BY id DESC"
+    rows = conn.execute(sql_q, (complaint_id,)).fetchall()
     return [
         {
             "id": r[0],
             "complaint_id": r[1],
             "action": r[2],
-            "actor_username": r[3] if include_internal else "",
+            "actor_username": _mask_activity_actor(r[2], r[3] or "", include_internal, include_complainant_private, complainant_username),
             "is_internal": r[4],
             "note": r[5],
             "created_at": _iso(r[6]),
@@ -91,21 +129,28 @@ def _fetch_activity(conn, complaint_id: int, include_internal: bool) -> list[dic
     ]
 
 
-def _fetch_messages(conn, complaint_id: int, include_internal: bool, include_sender: bool = True) -> list[dict]:
-    sql = """
+def _fetch_messages(
+    conn,
+    complaint_id: int,
+    include_internal: bool,
+    include_sender: bool = True,
+    include_complainant_private: bool = True,
+    complainant_username: str = "",
+) -> list[dict]:
+    sql_q = """
         SELECT id, complaint_id, sender_username, sender_role, is_internal, body, created_at
         FROM complaint_messages
         WHERE complaint_id = %s
     """
     if not include_internal:
-        sql += " AND is_internal = FALSE"
-    sql += " ORDER BY id ASC"
-    rows = conn.execute(sql, (complaint_id,)).fetchall()
+        sql_q += " AND is_internal = FALSE"
+    sql_q += " ORDER BY id ASC"
+    rows = conn.execute(sql_q, (complaint_id,)).fetchall()
     return [
         {
             "id": r[0],
             "complaint_id": r[1],
-            "sender_username": r[2] if include_sender else ("City Staff" if r[3] != "applicant" else "Resident"),
+            "sender_username": _mask_message_sender(r[2] or "", r[3] or "", include_sender, include_complainant_private, complainant_username),
             "sender_role": r[3],
             "is_internal": bool(r[4]),
             "body": r[5],
