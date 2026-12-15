@@ -14,7 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar & Configurable Facility Reservations module."""
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+import math
 import secrets
 from typing import Literal
 import uuid
@@ -367,9 +368,12 @@ def _parse_money_float(raw: str) -> float | None:
     if not clean:
         return None
     try:
-        return float(clean)
+        val = float(clean)
     except ValueError:
         return None
+    if not math.isfinite(val) or val < 0:
+        return None
+    return val
 
 
 def _format_money(val: float) -> str:
@@ -531,6 +535,8 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
     ev_date = _parse_date(body.event_date, "Reservation date")
     if ev_date < date.today():
         raise HTTPException(status_code=400, detail="Reservation date cannot be in the past")
+    if ev_date > date.today() + timedelta(days=365):
+        raise HTTPException(status_code=400, detail="Reservations cannot be requested more than 365 days in advance")
 
     rental_mode = body.rental_mode
     start_time = body.start_time.strip()
@@ -560,6 +566,26 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
             raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
         if rental_mode == "hourly" and not (fac[3] or "").strip():
             raise HTTPException(status_code=400, detail=f"{fac[1]} only supports full-day rentals")
+
+        fac_pending = conn.execute(
+            "SELECT COUNT(*) FROM facility_reservations WHERE facility_id = %s AND status = 'pending'",
+            (body.facility_id,),
+        ).fetchone()[0]
+        if fac_pending >= 25:
+            raise HTTPException(status_code=429, detail="Too many pending reservation requests for this facility; please try again later")
+
+        req_email_clean = body.requester_email.strip().lower()
+        req_phone_clean = body.requester_phone.strip()
+        req_pending = conn.execute(
+            "SELECT COUNT(*) FROM facility_reservations "
+            "WHERE status = 'pending' AND ("
+            "  (%s <> '' AND LOWER(requester_email) = %s) "
+            "  OR (%s <> '' AND requester_phone = %s)"
+            ")",
+            (req_email_clean, req_email_clean, req_phone_clean, req_phone_clean),
+        ).fetchone()[0]
+        if req_pending >= 3:
+            raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
 
         conflict = _find_reservation_conflict(
             conn, body.facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True
@@ -743,13 +769,19 @@ def delete_facility(fac_id: int, user: dict = Depends(require_permission("calend
 
 
 @router.get("/reservations")
-def list_reservations(status: str = "", _: dict = Depends(require_permission("calendar.manage"))):
+def list_reservations(
+    status: str = "",
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(require_permission("calendar.manage")),
+):
     params: list = []
     where = sql.SQL("")
     if status and status != "all":
         where = sql.SQL("WHERE status = %s ")
         params.append(status)
-    query = sql.SQL("SELECT {} FROM facility_reservations {}ORDER BY event_date ASC, id DESC").format(
+    params.extend([limit, offset])
+    query = sql.SQL("SELECT {} FROM facility_reservations {}ORDER BY event_date ASC, id DESC LIMIT %s OFFSET %s").format(
         sql.SQL(_RES_COLS), where
     )
     with pool.connection() as conn:
@@ -764,6 +796,7 @@ def update_reservation(
     request: Request,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
+    require_not_demo_mode("Updating reservations")
     with pool.connection() as conn, conn.transaction():
         if body.status == "approved":
             fac_ref = conn.execute(
@@ -858,11 +891,16 @@ def delete_reservation(res_id: int, user: dict = Depends(require_permission("cal
 
 
 @router.get("/events")
-def list_calendar_events(_: dict = Depends(require_permission("calendar.manage"))):
+def list_calendar_events(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(require_permission("calendar.manage")),
+):
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at "
-            "FROM calendar_events ORDER BY event_date ASC, start_time ASC, id ASC"
+            "FROM calendar_events ORDER BY event_date ASC, start_time ASC, id ASC LIMIT %s OFFSET %s",
+            (limit, offset),
         ).fetchall()
     return [_row_to_event(r) for r in rows]
 

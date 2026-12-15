@@ -18,6 +18,7 @@
 import hashlib
 import io
 import os
+import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -358,7 +359,7 @@ async def upload_backlog_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Backlog item not found")
 
-        object_key = tenant_object_key(f"backlog/{item_id}/{digest[:12]}_{safe_name}")
+        object_key = tenant_object_key(f"backlog/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(
             _storage(),
             _bucket(),
@@ -410,7 +411,11 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
             conn=conn,
         )
         items = _load_backlog(conn)
-    _remove_storage_objects([row[0]])
+        still_referenced = bool(
+            row[0] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row[0],)).fetchone()
+        )
+    if not still_referenced:
+        _remove_storage_objects([row[0]])
     return items
 
 
