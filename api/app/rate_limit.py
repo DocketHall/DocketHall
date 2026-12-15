@@ -76,6 +76,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/complaints/work-orders/public", 30, 60),
     ("GET", "/api/complaints/work-orders/public-lookup", 60, 60),
     ("GET", "/api/records/public", 30, 60),
+    ("GET", "/api/notices/public", 60, 60),
     ("POST", "/api/records/requests/public", 30, 60),
     ("GET", "/api/records/requests/public-lookup", 60, 60),
     ("GET", "/api/records/requests/public-download", 30, 60),
@@ -159,6 +160,9 @@ def is_rate_limiting_enabled() -> bool:
 
 def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:
     m = method.upper()
+    if m == "GET":
+        if path.startswith("/api/notices/public/") and path.endswith("/attachment"):
+            return "/api/notices/public/attachment", 30, 60
     for rule_m, prefix, limit, window in _RULES:
         if m == rule_m and (path == prefix or path.startswith(prefix + "/")):
             return prefix, limit, window
