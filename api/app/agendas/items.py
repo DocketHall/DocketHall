@@ -84,7 +84,7 @@ def add_item(agenda_id: int, body: ItemIn, _: dict = Depends(get_staff_user)):
 def reorder_items(
     agenda_id: int, body: ReorderItemsIn, _: dict = Depends(get_staff_user)
 ):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         _require_agenda_not_finalized(conn, agenda_id)
         existing = [
             r[0]
@@ -109,9 +109,10 @@ def reorder_items(
 def update_item(
     agenda_id: int, item_id: int, body: ItemPatch, _: dict = Depends(get_staff_user)
 ):
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         cur = conn.execute(
-            "SELECT id, position FROM agenda_items WHERE id = %s AND agenda_id = %s",
+            "SELECT id, position FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
             (item_id, agenda_id),
         ).fetchone()
         if not cur:
@@ -304,12 +305,12 @@ def _insert_copied_item(
 @router.delete("/{agenda_id}/items/{item_id}")
 def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda items")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         _require_agenda_not_finalized(conn, agenda_id)
         keys = [
             r[0]
             for r in conn.execute(
-                "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s",
+                "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE",
                 (item_id,),
             ).fetchall()
         ]
@@ -378,9 +379,13 @@ def move_item(
                 _remove_storage_objects(copied_keys)
             raise
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        conn.execute(
+            "SELECT id FROM agendas WHERE id IN (%s, %s) ORDER BY id FOR UPDATE",
+            (agenda_id, body.target_agenda_id),
+        ).fetchall()
         item = conn.execute(
-            "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
+            "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
             (item_id, agenda_id),
         ).fetchone()
         if not item:
@@ -497,7 +502,11 @@ def move_section(
                 _remove_storage_objects(copied_keys)
             raise
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        conn.execute(
+            "SELECT id FROM agendas WHERE id IN (%s, %s) ORDER BY id FOR UPDATE",
+            (agenda_id, body.target_agenda_id),
+        ).fetchall()
         target = conn.execute(
             "SELECT title FROM agendas WHERE id = %s", (body.target_agenda_id,)
         ).fetchone()
@@ -506,7 +515,7 @@ def move_section(
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
         _require_agenda_not_finalized(conn, agenda_id)
         rows = conn.execute(
-            "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id",
+            "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id FOR UPDATE",
             (agenda_id, section_name),
         ).fetchall()
         if not rows:
@@ -515,29 +524,26 @@ def move_section(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
         ).fetchone()[0]
-        if False:
-            pass
-        else:
-            for offset, (iid,) in enumerate(rows):
-                conn.execute(
-                    "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
-                    (body.target_agenda_id, next_pos + offset, iid),
-                )
-            _renumber_items(conn, agenda_id)
-            _touch_agenda(conn, agenda_id)
-            _touch_agenda(conn, body.target_agenda_id)
-            _log_agenda_event(
-                conn,
-                agenda_id,
-                f'moved section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
-                user["username"],
+        for offset, (iid,) in enumerate(rows):
+            conn.execute(
+                "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
+                (body.target_agenda_id, next_pos + offset, iid),
             )
-            _log_agenda_event(
-                conn,
-                body.target_agenda_id,
-                f'received section "{section_name}" ({len(rows)} item(s))',
-                user["username"],
-            )
+        _renumber_items(conn, agenda_id)
+        _touch_agenda(conn, agenda_id)
+        _touch_agenda(conn, body.target_agenda_id)
+        _log_agenda_event(
+            conn,
+            agenda_id,
+            f'moved section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
+            user["username"],
+        )
+        _log_agenda_event(
+            conn,
+            body.target_agenda_id,
+            f'received section "{section_name}" ({len(rows)} item(s))',
+            user["username"],
+        )
         return _load_agenda(conn, agenda_id)
 
 

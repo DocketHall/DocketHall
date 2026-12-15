@@ -880,9 +880,9 @@ def update_contractor(
 @router.delete("/contractors/{contractor_id}")
 def delete_contractor(contractor_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting contractors")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         lic_row = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
+            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not lic_row:
@@ -890,7 +890,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
         doc_keys = [
             r[0]
             for r in conn.execute(
-                "SELECT object_key FROM contractor_documents WHERE contractor_id = %s AND object_key <> ''",
+                "SELECT object_key FROM contractor_documents WHERE contractor_id = %s AND object_key <> '' FOR UPDATE",
                 (contractor_id,),
             ).fetchall()
         ]
@@ -1149,9 +1149,9 @@ def delete_contractor_coi(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting contractor certificates of insurance")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s",
+            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not cur:

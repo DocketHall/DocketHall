@@ -753,9 +753,14 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
 def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
     from psycopg.errors import UniqueViolation
     clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url) if body.source_pdf_url is not None else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        if "parent_id" in body.model_fields_set:
+            conn.execute(
+                "SELECT id FROM code_chapters WHERE id = (SELECT chapter_id FROM code_sections WHERE id = %s) FOR UPDATE",
+                (section_id,),
+            )
         cur = conn.execute(
-            "SELECT chapter_id, parent_id, body, title, ordinance_ref, effective_date FROM code_sections WHERE id = %s",
+            "SELECT chapter_id, parent_id, body, title, ordinance_ref, effective_date FROM code_sections WHERE id = %s FOR UPDATE",
             (section_id,),
         ).fetchone()
         if not cur:
