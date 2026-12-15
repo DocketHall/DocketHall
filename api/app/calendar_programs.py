@@ -269,7 +269,17 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
             (program_id,),
         ).fetchone()[0]
         capacity = int(prog[5] or 0)
-        reg_status = "waitlisted" if (capacity > 0 and enrolled_cnt >= capacity) else "confirmed"
+        if capacity > 0 and enrolled_cnt >= capacity:
+            waitlist_cnt = conn.execute(
+                "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'waitlisted'",
+                (program_id,),
+            ).fetchone()[0]
+            waitlist_cap = max(50, capacity * 2)
+            if waitlist_cnt >= waitlist_cap:
+                raise HTTPException(status_code=409, detail="Program waitlist is full")
+            reg_status = "waitlisted"
+        else:
+            reg_status = "confirmed"
         fee_str = (prog[6] or "$0.00").strip()
         pay_status = "waived" if _parse_money_cents(fee_str) == 0 else "unpaid"
 

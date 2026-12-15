@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatSize } from '../../core/api.js';
+import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 
@@ -245,7 +246,7 @@ export default function CouncilPage({ onNavigate }) {
                     <button
                       type="button"
                       aria-label={`Remove ${f.name}`}
-                      style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, padding: 0, lineHeight: 1 }}
+                      style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
                       onClick={() => setQueuedFiles(prev => prev.filter((_, i) => i !== idx))}
                     >
                       &times;
@@ -367,7 +368,7 @@ export default function CouncilPage({ onNavigate }) {
                               setDescription(s.description || '');
                               setQueuedFiles([]);
                               setMsg({ text: '', isError: false });
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                              window.scrollTo({ top: 0, behavior: scrollBehavior() });
                             }}
                           >
                             Edit

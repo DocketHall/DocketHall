@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import MarkdownMessage from '../MarkdownMessage.jsx';
+import MarkdownMessage, { normalizeSafeHref } from '../MarkdownMessage.jsx';
 
 describe('MarkdownMessage', () => {
   it('renders LaTeX math expressions cleanly without raw TeX commands', () => {
@@ -99,5 +99,21 @@ describe('MarkdownMessage', () => {
     ]);
     expect(container.textContent).toContain('phish');
     expect(container.textContent).toContain('bs');
+  });
+
+  it('blocks control characters in normalizeSafeHref and unsafe image URLs', () => {
+    expect(normalizeSafeHref('https://example.gov/\x00evil')).toBeNull();
+    expect(normalizeSafeHref('https://example.gov/\x07evil')).toBeNull();
+    expect(normalizeSafeHref('https://example.gov/\x7fevil')).toBeNull();
+    expect(normalizeSafeHref('javascript:alert(1)')).toBeNull();
+    expect(normalizeSafeHref('#section-1')).toBe('#section-1');
+    expect(normalizeSafeHref('./permits')).toBe('/permits');
+
+    const text =
+      'Link [bad](javascript:alert(1)) and ![badimg](javascript:alert(1)) and ![goodimg](/logo.png).';
+    const { container } = render(<MarkdownMessage text={text} />);
+    expect(container.querySelectorAll('a')).toHaveLength(0);
+    const imgs = Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'));
+    expect(imgs).toEqual(['/logo.png']);
   });
 });

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 
 export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onSlugChange }) {
   const [albums, setAlbums] = useState([]);
@@ -244,12 +245,10 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       )}
 
       {activePhoto && (
-        <div
+        <ModalDialog
           className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Slideshow: ${activePhoto.title}`}
-          onClick={(e) => { if (e.target === e.currentTarget) setSlideIdx(null); }}
+          ariaLabel={`Slideshow: ${activePhoto.title}`}
+          onClose={() => setSlideIdx(null)}
         >
           <div className="modal-card" style={{ maxWidth: 860, width: '95vw', maxHeight: '92vh', overflowY: 'auto' }}>
             <div className="between" style={{ marginBottom: '.5rem' }}>
@@ -305,7 +304,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               </div>
             </div>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );
