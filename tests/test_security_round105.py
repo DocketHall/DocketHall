@@ -31,7 +31,8 @@ class Round105InfraAndNginxTests(unittest.TestCase):
         self.assertIn("-filer.ip.bind=127.0.0.1", stack)
         self.assertIn("-master.ip.bind=127.0.0.1", stack)
         self.assertIn("-volume.ip.bind=127.0.0.1", stack)
-        self.assertIn('TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1}"', stack)
+        self.assertIn("10.240.0.0/24", stack)
+        self.assertIn('TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,10.240.0.0/24}"', stack)
         self.assertNotIn("172.16.0.0/12", stack)
         self.assertNotIn("10.0.0.0/8", stack)
 

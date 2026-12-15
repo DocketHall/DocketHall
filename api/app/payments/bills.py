@@ -192,9 +192,24 @@ _BILL_COLS = (
 )
 
 
+def _matches_bill_verify(row, verify: str) -> bool:
+    """Verify a secondary token (street number, ZIP, or last name) for account_number lookups."""
+    v = (verify or "").strip().lower()
+    if len(v) < 2:
+        return False
+    payer = (row[4] or "").strip().lower()
+    addr = (row[6] or "").strip().lower()
+    payer_tokens = [t.strip(".,") for t in payer.split() if t.strip(".,")]
+    addr_tokens = [t.strip(".,") for t in addr.replace(",", " ").split() if t.strip(".,")]
+    return v in payer_tokens or v in addr_tokens
+
+
 @router.get("/bills/public-lookup")
-def public_lookup_bills(q: str = Query(..., min_length=3, max_length=64)):
-    """Public lookup of utility bills, citations, or misc fees by exact reference or account number."""
+def public_lookup_bills(
+    q: str = Query(..., min_length=3, max_length=64),
+    verify: str = Query("", max_length=64),
+):
+    """Public lookup of utility bills, citations, or misc fees by exact reference number, or account number + verification token."""
     allow_util = is_public_card_enabled("utilities")
     allow_cit = is_public_card_enabled("citations")
     if not allow_util and not allow_cit:
@@ -206,11 +221,21 @@ def public_lookup_bills(q: str = Query(..., min_length=3, max_length=64)):
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM municipal_bills "
-                "WHERE UPPER(reference_number) = UPPER(%s) OR (account_number != '' AND UPPER(account_number) = UPPER(%s)) "
+                "WHERE UPPER(reference_number) = UPPER(%s) "
                 "ORDER BY (payment_status = 'unpaid') DESC, id DESC LIMIT 20"
             ).format(sql.SQL(_BILL_COLS)),
-            (term, term),
+            (term,),
         ).fetchall()
+        if not rows and verify.strip():
+            acct_rows = conn.execute(
+                sql.SQL(
+                    "SELECT {} FROM municipal_bills "
+                    "WHERE account_number != '' AND UPPER(account_number) = UPPER(%s) "
+                    "ORDER BY (payment_status = 'unpaid') DESC, id DESC LIMIT 20"
+                ).format(sql.SQL(_BILL_COLS)),
+                (term,),
+            ).fetchall()
+            rows = [r for r in acct_rows if _matches_bill_verify(r, verify)]
     return [
         _row_to_bill(r, include_private=False)
         for r in rows

@@ -34,8 +34,10 @@ from psycopg.types.json import Jsonb
 from typing import Annotated
 from pydantic import BaseModel, Field
 
+from .crypto import decrypt_secret, encrypt_secret
+
 from .audit import record_audit
-from .auth import is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode
+from .auth import is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode, require_recent_reauth
 from .db import pool
 from .tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 
@@ -159,12 +161,13 @@ def _mask_secret(secret: str) -> str:
 
 
 def _row_to_webhook(r) -> dict:
+    plain_secret = decrypt_secret(r[3])
     return {
         "id": r[0],
         "name": r[1],
         "target_url": r[2],
-        "has_secret": bool((r[3] or "").strip()),
-        "secret_preview": _mask_secret(r[3]),
+        "has_secret": bool(plain_secret.strip()),
+        "secret_preview": _mask_secret(plain_secret),
         "events": r[4] if isinstance(r[4], list) else [],
         "enabled": bool(r[5]),
         "created_by": r[6],
@@ -275,7 +278,7 @@ def dispatch_webhook_event(event_type: str, data: dict) -> None:
     for wid, url, secret, evs in rows:
         ev_list = evs if isinstance(evs, list) else []
         if "*" in ev_list or event_type in ev_list:
-            matching.append((wid, url, secret))
+            matching.append((wid, url, decrypt_secret(secret)))
     if not matching:
         return
 
@@ -358,7 +361,7 @@ def list_webhooks(user: dict = Depends(require_admin)):
 @router.post("/webhooks", status_code=201)
 def create_webhook(
     body: WebhookIn,
-    admin: dict = Depends(require_infra_admin),
+    admin: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Creating webhooks")
     url = _validate_target_url(body.target_url)
@@ -375,7 +378,7 @@ def create_webhook(
             "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s) "
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
-            (body.name.strip(), url, secret, Jsonb(events), body.enabled, admin["username"]),
+            (body.name.strip(), url, encrypt_secret(secret), Jsonb(events), body.enabled, admin["username"]),
         ).fetchone()
     record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row[0]), f"Created webhook {body.name.strip()}")
     out = _row_to_webhook(row)
@@ -387,7 +390,7 @@ def create_webhook(
 def update_webhook(
     webhook_id: int,
     body: WebhookPatch,
-    admin: dict = Depends(require_infra_admin),
+    admin: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Updating webhooks")
     url = _validate_target_url(body.target_url) if body.target_url is not None else None
@@ -406,7 +409,7 @@ def update_webhook(
             (
                 body.name.strip() if body.name is not None else None,
                 url,
-                body.secret.strip() if body.secret is not None else None,
+                encrypt_secret(body.secret.strip()) if (body.secret is not None and body.secret.strip()) else ("" if body.secret is not None else None),
                 events_json,
                 body.enabled,
                 webhook_id,
@@ -454,6 +457,6 @@ def test_webhook(
         "tenant": get_current_tenant_slug() or "default",
         "data": {"webhook_id": row[0], "webhook_name": row[1], "message": "Test delivery from DocketHall"},
     }
-    delivery = _send_single_delivery(row[0], row[2], row[3], "webhook.test", envelope)
+    delivery = _send_single_delivery(row[0], row[2], decrypt_secret(row[3]), "webhook.test", envelope)
     record_audit(admin["username"], "integrations.webhook_test", "outbound_webhook", str(webhook_id), f"Tested webhook #{webhook_id} (success={delivery['success']})")
     return delivery
