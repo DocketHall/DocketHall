@@ -95,6 +95,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/subscriptions/unsubscribe", 30, 60),
     ("POST", "/api/subscriptions/bulletin", 5, 300),
     ("POST", "/api/ai/public/command", 20, 300),
+    ("GET", "/api/permits/public/catalog", 60, 60),
     ("GET", "/api/permits/public/lookup", 60, 60),
     ("GET", "/api/public/search", 60, 60),
     ("GET", "/api/public/share-card", 60, 60),
@@ -200,6 +201,12 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
         if path.startswith("/api/codification/sections/") and path.endswith("/pdf"):
             return "/api/codification/sections/pdf", 20, 60
     if m == "POST":
+        if path == "/api/permits":
+            return "/api/permits", 10, 60
+        if path.startswith("/api/permits/") and path.endswith("/submit"):
+            return "/api/permits/submit", 10, 60
+        if path.startswith("/api/permits/") and path.endswith("/documents"):
+            return "/api/permits/documents", 20, 60
         if path.startswith("/api/forms/public/") and path.endswith("/submit"):
             return "/api/forms/public/submit", 10, 60
         if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
