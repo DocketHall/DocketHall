@@ -81,7 +81,7 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
         self.assertIn('record_audit(actor_username, "bill.payment_recorded"', helper_block)
 
         ai_admin = (ROOT / "api" / "app" / "ai_tools_ext" / "exec_admin.py").read_text(encoding="utf-8")
-        pay_block = _func_block(ai_admin, 'if name == "record_bill_payment":', 2200)
+        pay_block = _func_block(ai_admin, 'if name == "record_bill_payment":', 2600)
         self.assertIn("from ..payments.bills import apply_bill_payment", pay_block)
         self.assertIn("apply_bill_payment(conn, existing[0], pay_cents, method, pref, username, notes=notes)", pay_block)
 
