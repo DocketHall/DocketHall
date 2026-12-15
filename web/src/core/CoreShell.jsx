@@ -16,7 +16,7 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLE_LABELS, api, downloadBackupArchive, hasPermission, todayIso } from './api.js';
+import { ROLE_LABELS, api, clearClientSessionCaches, downloadBackupArchive, hasPermission, todayIso } from './api.js';
 import { loadEnabledFrontendModules } from './registry.js';
 import ServiceIcon from './ServiceIcon.jsx';
 import { DemoBanner, DocketHallLogo, PoweredByDocketHall } from './PublicChrome.jsx';
@@ -561,14 +561,7 @@ export default function CoreShell() {
             type="button"
             className="btn sm"
             onClick={async () => {
-              try {
-                localStorage.removeItem('dockethall_inspector_queue_cache_v1');
-                localStorage.removeItem('dockethall_inspector_parcels_v1');
-                localStorage.removeItem('dockethall_inspector_drafts_v1');
-                if (typeof caches !== 'undefined') {
-                  caches.delete('dockethall-shell-v1').catch(() => {});
-                }
-              } catch { /* ignore storage errors */ }
+              clearClientSessionCaches();
               await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
               location.replace('/');
             }}
