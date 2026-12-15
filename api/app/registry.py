@@ -21,6 +21,7 @@ from typing import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
+from psycopg_pool import PoolClosed
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -121,6 +122,9 @@ def get_enabled_module_ids() -> list[str]:
             ).fetchall()
         enabled = {r[0] for r in rows}
         return [mid for mid in _REGISTERED if mid in enabled]
+    except PoolClosed:
+        defaults = _default_enabled_set()
+        return [mid for mid in _REGISTERED if mid in defaults]
     except Exception as exc:
         logger.warning("Failed to query enabled modules; failing closed", exc_info=True)
         raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
@@ -153,6 +157,8 @@ def get_hidden_home_cards() -> set[str]:
             row = conn.execute("SELECT home_hidden_cards FROM agenda_preferences WHERE id = 1").fetchone()
         if row and row[0]:
             return {str(c).strip().lower() for c in row[0] if c and str(c).strip()}
+    except PoolClosed:
+        return set()
     except Exception as exc:
         logger.warning("Failed to query hidden home cards; failing closed", exc_info=True)
         raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
@@ -204,6 +210,8 @@ def get_all_module_features() -> dict[str, dict[str, bool]]:
         for mid, feats in rows:
             if isinstance(feats, dict):
                 stored[mid] = feats
+    except PoolClosed:
+        pass
     except Exception as exc:
         logger.warning("Failed to query module features; failing closed", exc_info=True)
         raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
