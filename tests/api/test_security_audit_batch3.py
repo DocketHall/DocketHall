@@ -34,7 +34,7 @@ def test_get_app_base_url_respects_allowed_hosts(monkeypatch):
             "headers": [(b"host", b"evil.attacker.com"), (b"origin", b"https://evil.attacker.com")],
         }
     )
-    assert get_app_base_url(evil_req) == "http://localhost:8080"
+    assert get_app_base_url(evil_req, require_configured=False) == "http://localhost:8080"
 
     ok_req = Request(
         {
@@ -44,7 +44,7 @@ def test_get_app_base_url_respects_allowed_hosts(monkeypatch):
             "headers": [(b"host", b"oak.dockethall.com"), (b"origin", b"https://oak.dockethall.com")],
         }
     )
-    assert get_app_base_url(ok_req) == "https://oak.dockethall.com"
+    assert get_app_base_url(ok_req, require_configured=False) == "https://oak.dockethall.com"
 
 
 def test_demo_mode_blocks_password_reset_confirm_and_backup_import(admin_client, anon_client, monkeypatch):
