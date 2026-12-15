@@ -19,7 +19,9 @@ import contextvars
 import json
 import logging
 import os
+import re
 import smtplib
+import threading
 import urllib.error
 import urllib.request
 from email.message import EmailMessage
@@ -44,6 +46,27 @@ from .db import pool
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
 _EMAIL_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="smtp-mail")
+_MAX_PENDING_EMAIL_TASKS = 64
+_EMAIL_QUEUE_SEM = threading.BoundedSemaphore(_MAX_PENDING_EMAIL_TASKS)
+
+
+def _submit_background_email(fn, label: str) -> None:
+    if not _EMAIL_QUEUE_SEM.acquire(blocking=False):
+        logger.warning("Email background queue full (%d pending); dropping %s", _MAX_PENDING_EMAIL_TASKS, label)
+        return
+    ctx = contextvars.copy_context()
+
+    def _run() -> None:
+        try:
+            ctx.run(fn)
+        finally:
+            _EMAIL_QUEUE_SEM.release()
+
+    try:
+        _EMAIL_EXECUTOR.submit(_run)
+    except Exception:
+        _EMAIL_QUEUE_SEM.release()
+        raise
 
 GOOGLE_DISCOVERY_URL = "https://www.googleapis.com/discovery/v1/apis?fields=kind"
 
@@ -338,6 +361,13 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
         with pool.connection() as conn:
             state = _load_google_cloud_state(conn)
 
+    record_audit(
+        admin["username"],
+        "integrations.google_cloud_validated",
+        "core_integrations",
+        "google_cloud",
+        f"Validated Google Cloud API key (valid={ok}, saved={testing_saved})",
+    )
     return {"valid": ok, "message": msg, "config": state}
 
 
@@ -565,7 +595,8 @@ def _resolve_event_recipients(conn, event_key: str) -> list[str]:
     user_ids = [int(uid) for uid in (ev.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
     if user_ids:
         u_rows = conn.execute(
-            "SELECT email FROM users WHERE id = ANY(%s) AND is_active = TRUE AND email <> ''",
+            "SELECT email FROM users WHERE id = ANY(%s) AND is_active = TRUE AND email <> '' "
+            "AND role NOT IN ('applicant', 'read_only')",
             (user_ids,),
         ).fetchall()
         for (em,) in u_rows:
@@ -584,10 +615,10 @@ def _resolve_event_recipients(conn, event_key: str) -> list[str]:
 
 
 def _is_allowed_host(netloc: str) -> bool:
-    """Validate host header against ALLOWED_HOSTS env var when configured."""
+    """Validate host header against ALLOWED_HOSTS env var (fail-closed when unset)."""
     raw = os.environ.get("ALLOWED_HOSTS", "").strip()
     if not raw:
-        return True
+        return False
     host = (netloc or "").split(":")[0].strip().lower()
     if not host:
         return False
@@ -600,7 +631,7 @@ def _is_allowed_host(netloc: str) -> bool:
     return False
 
 
-def get_app_base_url(request: Request | None = None, *, require_configured: bool = False) -> str:
+def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:
     """Resolve the public base URL for links in notification emails."""
     env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
     if env_url:
@@ -679,8 +710,7 @@ def send_notification_email(
         except Exception:
             logger.warning("Background notification email failed for event %s", event_key, exc_info=True)
 
-    ctx = contextvars.copy_context()
-    _EMAIL_EXECUTOR.submit(ctx.run, _worker)
+    _submit_background_email(_worker, f"notification:{event_key}")
 
 
 def send_direct_email(
@@ -726,8 +756,7 @@ def send_direct_email(
         except Exception:
             logger.warning("Background direct email failed", exc_info=True)
 
-    ctx = contextvars.copy_context()
-    _EMAIL_EXECUTOR.submit(ctx.run, _worker)
+    _submit_background_email(_worker, "direct_email")
 
 
 class EmailConfigIn(BaseModel):
@@ -891,6 +920,13 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
                 (msg, admin["username"]),
             )
             state = _load_email_state(conn)
+        record_audit(
+            admin["username"],
+            "integrations.email_tested",
+            "core_integrations",
+            "gmail_smtp",
+            f"SMTP test succeeded (recipients={len(recipients)})",
+        )
         return {"ok": True, "message": msg, "config": state}
     except Exception:
         logger.warning("SMTP test email failed", exc_info=True)
@@ -901,6 +937,13 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
                 "WHERE provider = 'gmail_smtp'",
                 (err_msg, admin["username"]),
             )
+        record_audit(
+            admin["username"],
+            "integrations.email_test_failed",
+            "core_integrations",
+            "gmail_smtp",
+            f"SMTP test failed (recipients={len(recipients)})",
+        )
         raise HTTPException(status_code=400, detail="SMTP test failed. Check server logs or SMTP settings.")
 
 
@@ -1167,10 +1210,13 @@ def update_module_notifications(
     require_not_demo_mode("Modifying notification routing")
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
+    _EV_KEY_RE = re.compile(r"^[a-z0-9_]{1,64}$")
     validated_rules: dict[str, dict] = {}
     for ev_key, rule in body.rules.items():
         if not ev_key.startswith(prefix):
             continue
+        if not _EV_KEY_RE.match(ev_key):
+            raise HTTPException(status_code=400, detail="Invalid notification event key")
         clean_extra = _parse_and_validate_email_list(rule.extra_emails, field_label="Extra notification emails")
         validated_rules[ev_key] = {
             "user_ids": sorted({int(uid) for uid in rule.user_ids})[:_MAX_NOTIFICATION_USER_IDS],
@@ -1178,8 +1224,19 @@ def update_module_notifications(
             "email_enabled": bool(rule.email_enabled),
             "gavel_enabled": bool(rule.gavel_enabled),
         }
+    all_uids = sorted({uid for r in validated_rules.values() for uid in r["user_ids"]})
     with pool.connection() as conn:
         with conn.transaction():
+            if all_uids:
+                valid_rows = conn.execute(
+                    "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
+                    (all_uids,),
+                ).fetchall()
+                if len({r[0] for r in valid_rows}) != len(all_uids):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Notification recipients must be active staff or administrator accounts",
+                    )
             conn.execute(
                 "INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at) "
                 "VALUES ('email_routing', TRUE, '{}'::jsonb, %s, now()) "

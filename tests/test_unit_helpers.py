@@ -39,12 +39,15 @@ except ImportError:
 class UnitHelpersTest(unittest.TestCase):
     def test_get_app_base_url_priority(self):
         prev = os.environ.pop("APP_BASE_URL", None)
+        prev_hosts = os.environ.get("ALLOWED_HOSTS")
         try:
+            os.environ["ALLOWED_HOSTS"] = "city.example.gov"
             req = SimpleNamespace(
                 headers={"origin": "https://city.example.gov/"},
                 url=SimpleNamespace(scheme="http"),
             )
-            self.assertEqual(get_app_base_url(req), "https://city.example.gov")
+            self.assertEqual(get_app_base_url(req), "")
+            self.assertEqual(get_app_base_url(req, require_configured=False), "https://city.example.gov")
             os.environ["APP_BASE_URL"] = "https://override.example.gov/"
             self.assertEqual(get_app_base_url(req), "https://override.example.gov")
         finally:
@@ -52,6 +55,10 @@ class UnitHelpersTest(unittest.TestCase):
                 os.environ.pop("APP_BASE_URL", None)
             else:
                 os.environ["APP_BASE_URL"] = prev
+            if prev_hosts is None:
+                os.environ.pop("ALLOWED_HOSTS", None)
+            else:
+                os.environ["ALLOWED_HOSTS"] = prev_hosts
 
     def test_validate_media(self):
         self.assertEqual(_validate_media("https://youtube.com/watch?v=1", ""), ("https://youtube.com/watch?v=1", "video"))
