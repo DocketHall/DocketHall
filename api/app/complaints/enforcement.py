@@ -479,7 +479,8 @@ def post_complaint_message(
 @router.delete("/{complaint_id}")
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
-    with pool.connection() as conn, conn.transaction():
+    with pool.connection() as conn:
+        with conn.transaction():
             locked = conn.execute(
                 "SELECT id, complaint_number FROM complaints WHERE id = %s FOR UPDATE",
                 (complaint_id,),
