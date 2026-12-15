@@ -107,6 +107,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/directory/locations/public", 60, 60),
     ("GET", "/api/docs/public", 60, 60),
     ("POST", "/api/utilities/accounts/apply", 15, 300),
+    ("PUT", "/api/my-account/profile", 10, 300),
     ("POST", "/api/utilities/mail-webhook", 60, 60),
     ("POST", "/api/integrations/webhooks", 20, 60),
     ("GET", "/api/platform/tenants", 20, 60),

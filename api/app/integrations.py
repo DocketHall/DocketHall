@@ -925,6 +925,7 @@ class PrintMailConfigIn(BaseModel):
     vendor: str | None = Field(None, max_length=64)
     api_url: str | None = Field(None, max_length=2048)
     api_key: str | None = Field(None, max_length=512)
+    webhook_secret: str | None = Field(None, max_length=512)
     from_name: str | None = Field(None, max_length=160)
     from_address_line1: str | None = Field(None, max_length=200)
     from_city: str | None = Field(None, max_length=100)
@@ -947,6 +948,8 @@ def _load_print_mail_state(conn) -> dict:
             "api_url": "https://api.lob.com/v1/letters",
             "has_api_key": False,
             "api_key_masked": "",
+            "has_webhook_secret": False,
+            "webhook_secret_masked": "",
             "from_name": "",
             "from_address_line1": "",
             "from_city": "",
@@ -966,6 +969,8 @@ def _load_print_mail_state(conn) -> dict:
         "api_url": (cfg.get("api_url") or "https://api.lob.com/v1/letters").strip(),
         "has_api_key": bool((row[1] or "").strip()),
         "api_key_masked": _mask_key(row[1] or ""),
+        "has_webhook_secret": bool((cfg.get("webhook_secret") or "").strip()),
+        "webhook_secret_masked": _mask_key(cfg.get("webhook_secret") or ""),
         "from_name": (cfg.get("from_name") or "").strip(),
         "from_address_line1": (cfg.get("from_address_line1") or "").strip(),
         "from_city": (cfg.get("from_city") or "").strip(),
@@ -1053,6 +1058,8 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
         cur_cfg["address_placement"] = ap if ap in ("insert_blank_page", "top_first_page") else "insert_blank_page"
     if body.color is not None:
         cur_cfg["color"] = bool(body.color)
+    if body.webhook_secret is not None and body.webhook_secret.strip():
+        cur_cfg["webhook_secret"] = body.webhook_secret.strip()
 
     if new_enabled:
         if not new_key:

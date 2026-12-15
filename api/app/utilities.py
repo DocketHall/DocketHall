@@ -25,12 +25,12 @@ import urllib.error
 import urllib.request
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
@@ -162,7 +162,8 @@ def bootstrap() -> None:
 
 def _d(val) -> Decimal:
     try:
-        return Decimal(str(val or 0))
+        d = Decimal(str(val or 0))
+        return d if d.is_finite() else Decimal("0")
     except Exception:
         return Decimal("0")
 
@@ -366,6 +367,39 @@ def calculate_utility_charges(
     }
 
 
+class WaterTierIn(BaseModel):
+    label: str = Field("", max_length=120)
+    up_to: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    rate: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    rate_per_unit: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)
+
+
+class FixedChargeIn(BaseModel):
+    label: str = Field(..., min_length=1, max_length=120)
+    amount: float = Field(..., ge=-1_000_000, le=1_000_000, allow_inf_nan=False)
+
+
+class LineItemOverrideIn(BaseModel):
+    label: str = Field(..., min_length=1, max_length=120)
+    amount: float | str = Field(...)
+
+    @field_validator("amount")
+    @classmethod
+    def _validate_amount(cls, v):
+        if isinstance(v, (int, float)):
+            if not math.isfinite(float(v)) or abs(float(v)) > 1_000_000:
+                raise ValueError("Line item amount must be finite and within bounds")
+            return v
+        raw = str(v or "").strip().lstrip("$").replace(",", "").strip()
+        try:
+            d = Decimal(raw)
+        except Exception as exc:
+            raise ValueError("Invalid line item amount") from exc
+        if not d.is_finite() or abs(d) > Decimal("1000000"):
+            raise ValueError("Line item amount must be finite and within bounds")
+        return str(v).strip()[:32]
+
+
 class UtilitySettingsIn(BaseModel):
     utility_name: str = Field("", max_length=200)
     utility_address_line1: str = Field("", max_length=200)
@@ -389,11 +423,11 @@ class UtilitySettingsIn(BaseModel):
     water_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     water_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
     water_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
-    water_tiers: list[dict] = Field(default_factory=list, max_length=50)
+    water_tiers: list[WaterTierIn] = Field(default_factory=list, max_length=50)
     sewer_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     sewer_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
     sewer_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
-    fixed_charges: list[dict] = Field(default_factory=list, max_length=50)
+    fixed_charges: list[FixedChargeIn] = Field(default_factory=list, max_length=50)
     gl_account_code: str = Field("4000-UTIL", max_length=64)
 
 
@@ -445,11 +479,11 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_requi
                 body.water_rate_per_unit,
                 body.water_unit_divisor,
                 body.water_min_charge,
-                json.dumps(body.water_tiers),
+                json.dumps([t.model_dump(exclude_none=True) for t in body.water_tiers]),
                 body.sewer_rate_per_unit,
                 body.sewer_unit_divisor,
                 body.sewer_min_charge,
-                json.dumps(body.fixed_charges),
+                json.dumps([fc.model_dump() for fc in body.fixed_charges]),
                 body.gl_account_code.strip() or "4000-UTIL",
             ),
         ).fetchone()
@@ -689,7 +723,7 @@ class GenerateBillIn(BaseModel):
     meter_readings: list[MeterReadingIn] = Field(default_factory=list, max_length=20)
     total_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
     sewer_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
-    line_items_override: list[dict] | None = Field(default=None, max_length=100)
+    line_items_override: list[LineItemOverrideIn] | None = Field(default=None, max_length=100)
     gl_account_code: str = Field("", max_length=64)
 
 
@@ -755,7 +789,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
         )
 
         if body.line_items_override is not None:
-            line_items = body.line_items_override
+            line_items = [it.model_dump() for it in body.line_items_override]
             cur_total = sum((_d(str(it.get("amount") or "0").replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
             prev_bal = _d(eff_prev_bal)
             pmt = _d(body.payments)
@@ -1740,6 +1774,7 @@ def apply_for_utility_account(
 def approve_utility_account(
     account_id: int,
     close_existing_at_address: bool = True,
+    force_close_with_balance: bool = False,
     user: dict = Depends(_require_utilities_staff),
 ):
     """Approve a pending utility account application, optionally closing any prior active account at the same meter/address."""
@@ -1755,16 +1790,29 @@ def approve_utility_account(
             raise HTTPException(status_code=400, detail="Only pending applications can be approved")
 
         prev_id = None
+        carry_read = None
+        carry_date = None
+        carry_meter = ""
+        closed_prior_balance = 0.0
         if close_existing_at_address and (acct["meter_id"] or acct["service_address"]):
             prior = conn.execute(
-                "SELECT id, last_read_value, last_read_date, meter_id FROM utility_accounts "
+                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance FROM utility_accounts "
                 "WHERE id <> %s AND status = 'active' "
                 "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
                 "ORDER BY id DESC LIMIT 1 FOR UPDATE",
                 (account_id, acct["meter_id"], acct["meter_id"], acct["service_address"], acct["service_address"]),
             ).fetchone()
             if prior:
+                closed_prior_balance = float(prior[4] or 0)
+                if closed_prior_balance > 0 and not force_close_with_balance:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Prior active account has an unpaid balance of ${closed_prior_balance:.2f}; pass force_close_with_balance=true to close it.",
+                    )
                 prev_id = prior[0]
+                carry_read = prior[1]
+                carry_date = prior[2]
+                carry_meter = (prior[3] or "").strip()
                 conn.execute(
                     "UPDATE utility_accounts SET status = 'closed', closed_at = now(), updated_at = now() WHERE id = %s",
                     (prev_id,),
@@ -1772,13 +1820,20 @@ def approve_utility_account(
         updated = conn.execute(
             sql.SQL(
                 "UPDATE utility_accounts SET status = 'active', opened_at = COALESCE(opened_at, now()), "
-                "transferred_from_account_id = COALESCE(transferred_from_account_id, %s), updated_at = now() "
+                "transferred_from_account_id = COALESCE(transferred_from_account_id, %s), "
+                "last_read_value = COALESCE(%s, last_read_value), "
+                "last_read_date = COALESCE(NULLIF(%s, ''), last_read_date), "
+                "meter_id = CASE WHEN meter_id = '' AND %s <> '' THEN %s ELSE meter_id END, "
+                "updated_at = now() "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_ACCOUNT_COLS)),
-            (prev_id, account_id),
+            (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, account_id),
         ).fetchone()
     record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}")
-    return _row_to_account(updated)
+    out = _row_to_account(updated)
+    if prev_id is not None:
+        out["closed_prior_balance"] = closed_prior_balance
+    return out
 
 
 @router.post("/apply-late-fees")
@@ -1864,7 +1919,7 @@ def _load_tax_certification_rows(
 
 @router.get("/tax-certification")
 def get_tax_certification_list(
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=2000, le=2100),
     include_certified: bool = False,
     _: dict = Depends(_require_utilities_staff),
 ):
@@ -1886,7 +1941,7 @@ def get_tax_certification_list(
 
 @router.get("/tax-certification.csv")
 def export_tax_certification_csv(
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=2000, le=2100),
     _: dict = Depends(_require_utilities_staff),
 ):
     from datetime import date
@@ -1920,7 +1975,7 @@ def export_tax_certification_csv(
 
 @router.get("/tax-certification.pdf")
 def export_tax_certification_pdf(
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=2000, le=2100),
     _: dict = Depends(_require_utilities_staff),
 ):
     from datetime import date
@@ -1991,7 +2046,7 @@ def export_tax_certification_pdf(
 
 @router.post("/tax-certification/certify")
 def mark_tax_certification_applied(
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=2000, le=2100),
     user: dict = Depends(_require_utilities_staff),
 ):
     """Mark eligible delinquent utility balances as certified to property taxes for `year` and zero utility ledger balances."""
