@@ -264,6 +264,9 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
     kid = header.get("kid")
     jwks = _fetch_o365_jwks(cfg["tenant_id"])
     jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
+    if not jwk:
+        jwks = _fetch_o365_jwks(cfg["tenant_id"], force_refresh=True)
+        jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
     if not jwk or "n" not in jwk or "e" not in jwk:
         raise ValueError("Signing key not found in Microsoft JWKS")
 

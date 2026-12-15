@@ -267,7 +267,11 @@ def save_ai_config(body: AiConfigIn, user: dict = Depends(require_recent_reauth)
 
 
 @router.delete("/config")
-def delete_ai_config(provider: str | None = None, user: dict = Depends(require_infra_admin)):
+def delete_ai_config(
+    provider: str | None = None,
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     _require_ai_module_enabled()
     require_not_demo_mode("Removing AI Assistant keys")
     with pool.connection() as conn:

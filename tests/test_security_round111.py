@@ -59,13 +59,45 @@ class Round111StaticTests(unittest.TestCase):
         self.assertIn("Depends(require_admin_recent_reauth)", stripe_src)
 
         webhooks_src = (ROOT / "api" / "app" / "webhooks.py").read_text(encoding="utf-8")
-        self.assertGreaterEqual(webhooks_src.count("Depends(require_recent_reauth)"), 2)
+        self.assertGreaterEqual(webhooks_src.count("Depends(require_recent_reauth)"), 3)
 
         offsite_src = (ROOT / "api" / "app" / "backup" / "offsite_and_demo.py").read_text(encoding="utf-8")
         self.assertGreaterEqual(offsite_src.count("Depends(require_recent_reauth)"), 2)
 
         ai_src = (ROOT / "api" / "app" / "ai_assistant" / "routes.py").read_text(encoding="utf-8")
         self.assertIn("def save_ai_config(body: AiConfigIn, user: dict = Depends(require_recent_reauth)):", ai_src)
+        self.assertGreaterEqual(ai_src.count("Depends(require_recent_reauth)"), 2)
+
+        integ_src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")
+        self.assertGreaterEqual(integ_src.count("Depends(require_recent_reauth)"), 6)
+
+    def test_round111_secret_encryption_and_decryption_consistency(self) -> None:
+        subs_src = (ROOT / "api" / "app" / "subscriptions.py").read_text(encoding="utf-8")
+        self.assertIn('app_pw = decrypt_secret((row[1] or "").strip())', subs_src)
+
+        integ_src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")
+        self.assertIn("(encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed))", integ_src)
+        self.assertIn('key_to_test = decrypt_secret((row[0] or "").strip()) if row else ""', integ_src)
+
+        my_acct_src = (ROOT / "api" / "app" / "my_account.py").read_text(encoding="utf-8")
+        self.assertIn('decrypt_secret(stripe_row[1] or "").strip()', my_acct_src)
+
+    def test_round111_auth_and_sso_hardening(self) -> None:
+        auth_src = (ROOT / "api" / "app" / "auth.py").read_text(encoding="utf-8")
+        self.assertIn(
+            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) FROM users WHERE id = %s AND is_active FOR UPDATE",
+            auth_src,
+        )
+        self.assertIn("FOR UPDATE OF t", auth_src)
+        self.assertIn("validate_password_strength(body.new_password, uname, role=role)", auth_src)
+        reset_fn = auth_src.split("def confirm_password_reset", 1)[1]
+        self.assertLess(
+            reset_fn.index("validate_password_strength(body.new_password, uname, role=role)"),
+            reset_fn.index("UPDATE password_reset_tokens SET used_at = now()"),
+        )
+
+        sso_src = (ROOT / "api" / "app" / "sso.py").read_text(encoding="utf-8")
+        self.assertIn('_fetch_o365_jwks(cfg["tenant_id"], force_refresh=True)', sso_src)
 
     def test_supply_chain_alignment_and_gpg_passphrase_file(self) -> None:
         install = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
@@ -133,6 +165,26 @@ class Round111RuntimeTests(unittest.TestCase):
             d2 = sso_mod._fetch_o365_jwks("11111111-1111-1111-1111-111111111111")
             self.assertEqual(d1, d2)
             self.assertEqual(mock_open.call_count, 1)
+
+    def test_o365_verify_rs256_refreshes_jwks_on_unknown_kid(self) -> None:
+        import base64
+        import json
+
+        def _b64u(obj: dict) -> str:
+            return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=").decode()
+
+        token = f"{_b64u({'alg': 'RS256', 'kid': 'rotated-k2'})}.{_b64u({'aud': 'cid'})}.{_b64u({'s': 1})}"
+        cfg = {"tenant_id": "11111111-1111-1111-1111-111111111111", "client_id": "cid"}
+        calls: list[bool] = []
+
+        def _fake_fetch(tid: str, *, force_refresh: bool = False) -> dict:
+            calls.append(force_refresh)
+            return {"keys": [{"kid": "old-k1"}]}
+
+        with patch.object(sso_mod, "_fetch_o365_jwks", side_effect=_fake_fetch):
+            with self.assertRaises(ValueError):
+                sso_mod._verify_rs256_id_token(token, cfg, "nonce")
+        self.assertEqual(calls, [False, True])
 
 
 if __name__ == "__main__":
