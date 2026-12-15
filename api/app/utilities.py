@@ -1311,13 +1311,15 @@ def _resolve_bill_mailing_address(conn, bill: dict) -> tuple[dict | None, str]:
 
 
 def _load_print_mail_runtime(conn) -> tuple[bool, str, str, dict]:
+    from .crypto import decrypt_config_secrets, decrypt_secret
+
     row = conn.execute(
         "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
     ).fetchone()
     if not row:
         return False, "lob", "", {}
-    cfg = row[2] if isinstance(row[2], dict) else {}
-    return bool(row[0]), (cfg.get("vendor") or "lob").strip(), (row[1] or "").strip(), cfg
+    cfg = decrypt_config_secrets(row[2] if isinstance(row[2], dict) else {}, ("webhook_secret",))
+    return bool(row[0]), (cfg.get("vendor") or "lob").strip(), decrypt_secret((row[1] or "").strip()), cfg
 
 
 def _send_letter_to_print_mail_api(

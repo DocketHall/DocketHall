@@ -30,7 +30,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
-from ..auth import current_user, has_permission, require_admin, require_not_demo_mode
+from ..auth import current_user, has_permission, require_admin, require_admin_recent_reauth, require_not_demo_mode
+from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..registry import is_module_enabled, is_public_card_enabled
 from ..integrations import get_app_base_url
@@ -78,7 +79,7 @@ def get_stripe_config(_: dict = Depends(require_admin)):
 
 
 @router.put("/admin/stripe")
-def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin)):
+def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Modifying Stripe configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -86,7 +87,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             "FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
     cur_enabled = bool(existing[0]) if existing else False
-    cur_sk = (existing[1] or "") if existing else ""
+    cur_sk = decrypt_secret((existing[1] or "") if existing else "")
     cur_pk = (existing[2] or "") if existing else ""
     cur_cfg = dict(existing[3]) if existing and isinstance(existing[3], dict) else {}
     cur_val_at = existing[4] if existing else None
@@ -94,7 +95,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
 
     new_sk = cur_sk if body.secret_key is None else body.secret_key.strip()
     new_pk = cur_pk if body.publishable_key is None else body.publishable_key.strip()
-    new_wh = cur_cfg.get("webhook_secret", "") if body.webhook_secret is None else body.webhook_secret.strip()
+    new_wh = decrypt_secret(cur_cfg.get("webhook_secret", "")) if body.webhook_secret is None else body.webhook_secret.strip()
     new_cur = (cur_cfg.get("currency") or "usd") if body.currency is None else (body.currency.strip().lower() or "usd")
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
 
@@ -129,7 +130,8 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             parsed_ext = urllib.parse.urlsplit(new_ext_url)
             if parsed_ext.scheme.lower() not in ("http", "https") or not parsed_ext.netloc:
                 raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
-    new_cfg = {"webhook_secret": new_wh, "currency": new_cur, "external_payment_url": new_ext_url}
+    new_cfg = {"webhook_secret": encrypt_secret(new_wh), "currency": new_cur, "external_payment_url": new_ext_url}
+    enc_sk = encrypt_secret(new_sk)
     with pool.connection() as conn:
         if validated_now:
             conn.execute(
@@ -139,7 +141,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
                 "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, project_id = EXCLUDED.project_id, "
                 "config = EXCLUDED.config, validated_at = now(), last_status = EXCLUDED.last_status, "
                 "updated_by = EXCLUDED.updated_by, updated_at = now()",
-                (new_enabled, new_sk, new_pk, Jsonb(new_cfg), new_status, admin["username"]),
+                (new_enabled, enc_sk, new_pk, Jsonb(new_cfg), new_status, admin["username"]),
             )
         else:
             conn.execute(
@@ -149,7 +151,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
                 "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, project_id = EXCLUDED.project_id, "
                 "config = EXCLUDED.config, validated_at = EXCLUDED.validated_at, last_status = EXCLUDED.last_status, "
                 "updated_by = EXCLUDED.updated_by, updated_at = now()",
-                (new_enabled, new_sk, new_pk, Jsonb(new_cfg), cur_val_at, new_status, admin["username"]),
+                (new_enabled, enc_sk, new_pk, Jsonb(new_cfg), cur_val_at, new_status, admin["username"]),
             )
         record_audit(admin["username"], "integrations.stripe_update", "integration", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
         return _load_stripe_row(conn)
