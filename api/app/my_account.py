@@ -22,7 +22,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import current_user, require_not_demo_mode
+from .auth import _verify_recent_reauth_for_user, current_user, require_not_demo_mode
 from .blog_utils import validate_optional_email
 from .db import pool
 from .payments.schema import _get_external_payment_url
@@ -43,7 +43,7 @@ class ProfileUpdateIn(BaseModel):
 
 
 @router.put("/profile")
-def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authenticated)):
+def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(_require_authenticated)):
     require_not_demo_mode("Updating account profile")
     try:
         email = validate_optional_email(body.email or "")
@@ -51,6 +51,10 @@ def update_my_profile(body: ProfileUpdateIn, user: dict = Depends(_require_authe
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
         with pool.connection() as conn:
+            cur_row = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
+            cur_email = (cur_row[0] if cur_row else "") or ""
+            if email.lower() != cur_email.strip().lower():
+                _verify_recent_reauth_for_user(request, user)
             if email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
