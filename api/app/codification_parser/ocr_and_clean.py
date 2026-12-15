@@ -412,7 +412,7 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
                         if budget_exceeded:
                             warnings.append("OCR time budget exceeded; remaining scanned pages were skipped.")
 
-                        for (p_idx, reason), ocr_txt in zip(flagged, results):
+                        for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
                             clean_ocr = ocr_txt.strip()
                             if clean_ocr:
                                 pages_text[p_idx] = clean_ocr
