@@ -68,5 +68,5 @@ class SecurityRound63Tests(unittest.TestCase):
         self.assertIn("check_form_forward_email_rate_limit(form_id)", forms_src)
         self.assertIn("except UniqueViolation:", forms_src)
         self.assertIn("except UniqueViolation:", pages_src)
-        self.assertIn("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", search_src)
+        self.assertIn("default-src 'none'; frame-ancestors 'none'", search_src)
         self.assertIn("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", subs_src)
