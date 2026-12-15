@@ -150,7 +150,7 @@ class TestRound41PermitUploadsAndAsBuilt(unittest.TestCase):
         fn_src = ast.get_source_segment(src, _find_func(tree, "upload_permit_document")) or ""
         self.assertIn("require_not_demo_mode(", fn_src)
         self.assertIn('"denied", "withdrawn", "expired", "closed"', fn_src)
-        self.assertIn('"pending_submission", "revisions_required"', fn_src)
+        self.assertIn('"pending_submission", "revision_requested"', fn_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_applicant_blocked_on_terminal_permits_and_approved_as_built_not_reset(self):

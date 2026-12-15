@@ -37,10 +37,11 @@ from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, staged_object, validate_document_upload
 from ..db import pool
-from ..tenancy import tenant_object_key
+from ..tenancy import resolve_tenant_base_url, tenant_object_key
 from .models import *  # noqa: F401,F403
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+MAX_DOCS_PER_PERMIT = int(os.environ.get("MAX_DOCS_PER_PERMIT", "50"))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
@@ -97,6 +98,16 @@ async def upload_permit_document(
                     status_code=400,
                     detail=f"Documents cannot be uploaded to a {permit['status']} permit",
                 )
+            doc_count_row = conn.execute(
+                "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",
+                (permit_id,),
+            ).fetchone()
+            doc_count = doc_count_row[0] if doc_count_row else 0
+            if isinstance(doc_count, int) and doc_count >= MAX_DOCS_PER_PERMIT:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum number of documents per permit reached ({MAX_DOCS_PER_PERMIT})",
+                )
             if inspection_id is not None:
                 insp_ok = conn.execute(
                     "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
@@ -142,6 +153,16 @@ async def upload_permit_document(
                         status_code=400,
                         detail=f"Documents cannot be uploaded to a {permit['status']} permit",
                     )
+                doc_count_row = conn.execute(
+                    "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",
+                    (permit_id,),
+                ).fetchone()
+                doc_count = doc_count_row[0] if doc_count_row else 0
+                if isinstance(doc_count, int) and doc_count >= MAX_DOCS_PER_PERMIT:
+                    raise HTTPException(
+                        status_code=429,
+                        detail=f"Maximum number of documents per permit reached ({MAX_DOCS_PER_PERMIT})",
+                    )
                 if inspection_id is not None:
                     insp_ok = conn.execute(
                         "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
@@ -171,9 +192,11 @@ async def upload_permit_document(
                 )
                 if not has_permission(user, "permits.manage"):
                     _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+                is_mgr = has_permission(user, "permits.manage")
                 is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
                 is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
-                if is_survey_doc:
+                can_promote_survey = is_mgr or (permit.get("status") in ("approved", "issued", "closed"))
+                if is_survey_doc and can_promote_survey:
                     prop_id = _find_or_create_parcel_for_permit(
                         conn, permit, allow_create=has_permission(user, "permits.manage")
                     )
@@ -189,7 +212,7 @@ async def upload_permit_document(
                 if (
                     is_as_built_doc
                     and permit.get("requires_as_built")
-                    and (permit.get("as_built_status") or "") in ("pending_submission", "revisions_required")
+                    and (permit.get("as_built_status") or "") in ("pending_submission", "revision_requested")
                 ):
                     conn.execute(
                         "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
@@ -700,7 +723,7 @@ def get_permit_pdf(
                 f"• {_xml_escape(str(ins['inspection_type'] or ''))} ({_xml_escape(str(ins['scheduled_date'] or 'unscheduled'))}): {_xml_escape(str(ins['result'] or ''))}{notes_part}",
                 styles["Normal"],
             ))
-    base_url = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+    base_url = resolve_tenant_base_url()
     verify_url = f"{base_url}/app/my-permits/{permit['id']}" if base_url else f"/app/my-permits/{permit['id']}"
     story.extend(_qr_verification_block(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", verify_url, styles))
     doc.build(story)
