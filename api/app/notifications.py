@@ -121,7 +121,7 @@ def list_pending_notifications(request: Request):
             cur.execute(
                 "SELECT item_key FROM user_notification_resolutions "
                 "WHERE user_id = %s AND resolved_at >= now() - interval '90 days' "
-                "ORDER BY resolved_at DESC, id DESC LIMIT %s",
+                "ORDER BY resolved_at DESC, item_key DESC LIMIT %s",
                 (uid, _MAX_USER_RESOLUTIONS),
             )
             resolved_keys = {r[0] for r in cur.fetchall()}
@@ -667,9 +667,9 @@ def _prune_user_resolutions(cur, uid: int) -> None:
         "DELETE FROM user_notification_resolutions "
         "WHERE user_id = %s AND ("
         "  resolved_at < now() - interval '90 days' "
-        "  OR id NOT IN ("
-        "    SELECT id FROM user_notification_resolutions "
-        "    WHERE user_id = %s ORDER BY resolved_at DESC, id DESC LIMIT %s"
+        "  OR item_key NOT IN ("
+        "    SELECT item_key FROM user_notification_resolutions "
+        "    WHERE user_id = %s ORDER BY resolved_at DESC, item_key DESC LIMIT %s"
         "  )"
         ")",
         (uid, uid, _MAX_USER_RESOLUTIONS),
