@@ -180,6 +180,8 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "list_form_submissions":
+        import json
+        from ..ai_assistant.tool_helpers import _wrap_untrusted
         fid = int(args["form_id"])
         lim = max(1, min(int(args.get("limit") or 15), 30))
         rows = conn.execute(
@@ -187,7 +189,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             (fid, lim),
         ).fetchall()
         return (
-            {"ok": True, "submissions": [{"id": r[0], "submitter_name": r[1], "submitter_email": r[2], "responses": r[3], "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+            {"ok": True, "submissions": [{"id": r[0], "submitter_name": r[1], "submitter_email": r[2], "responses": _wrap_untrusted(json.dumps(r[3])) if r[3] is not None else "", "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
             None,
         )
 
