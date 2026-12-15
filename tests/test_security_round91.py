@@ -76,7 +76,7 @@ class SecurityRound91Tests(unittest.TestCase):
             ),
             self.assertRaises(HTTPException) as ctx,
         ):
-            sso.o365_login_callback(req, code="c", state="s")
+            sso.o365_login_callback(req, code="c", state="s", error="")
         self.assertEqual(ctx.exception.status_code, 403)
         self.assertEqual(len(conn.executed), 1)
 
