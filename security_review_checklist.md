@@ -27,7 +27,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 
 ## F. Nginx & API Routing Parity
 - [x] **Deduplicate Nginx rate-limit blocks** by extracting shared `limit_req` `location` blocks from [`web/nginx.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.conf) and [`web/nginx.demo.conf`](file:///Users/hankinsr/civic/civicdesk/web/nginx.demo.conf) into a shared `nginx_rate_limits.conf` included by both.
-- [ ] **Add a route-parity unit test** in `tests/` that inspects FastAPI `app.routes` for all unauthenticated/public mutating endpoints and asserts each path pattern is covered in both [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) and the shared Nginx rate-limit config.
+- [x] **Add a route-parity unit test** in `tests/` that inspects FastAPI `app.routes` for all unauthenticated/public mutating endpoints and asserts each path pattern is covered in both [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) and the shared Nginx rate-limit config.
 
 ---
 
@@ -36,7 +36,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 ### Quick Wins (Low Effort, High Leverage)
 - [x] Configure `ConnectionPool(..., timeout=10.0)` and `statement_timeout` in [`api/app/db.py`](file:///Users/hankinsr/civic/civicdesk/api/app/db.py).
 - [x] Expand [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py) AST checks for `async def` blocking calls, in-transaction S3 calls/deletes, and audit coverage.
-- [ ] Extract shared Nginx rate-limit `location` blocks and add the route-parity test in `tests/`.
+- [x] Extract shared Nginx rate-limit `location` blocks and add the route-parity test in `tests/`.
 - [x] Add startup warnings in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py) for plaintext secrets in managed hosting.
 
 ### Medium-Term
