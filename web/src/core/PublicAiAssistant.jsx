@@ -297,6 +297,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                 border: 'none',
                 borderRadius: '6px',
                 padding: '.25rem .5rem',
+                minWidth: '24px',
+                minHeight: '24px',
                 fontSize: '.75rem',
                 cursor: 'pointer',
               }}
@@ -316,6 +318,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                 border: 'none',
                 borderRadius: '6px',
                 padding: '.25rem .55rem',
+                minWidth: '24px',
+                minHeight: '24px',
                 fontSize: '.85rem',
                 lineHeight: 1,
                 cursor: 'pointer',

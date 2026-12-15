@@ -115,8 +115,9 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
           </div>
         </div>
         <table>
+          <caption className="sr-only">Public permit types and fees</caption>
           <thead>
-            <tr><th>Category</th><th>Permit / Use</th><th>Description</th><th>Fee</th><th></th></tr>
+            <tr><th scope="col">Category</th><th scope="col">Permit / Use</th><th scope="col">Description</th><th scope="col">Fee</th><th scope="col"><span className="sr-only">Action</span></th></tr>
           </thead>
           <tbody>
             {!filteredUses.length ? (
@@ -157,6 +158,7 @@ export function RecordsPublicTab({ features = {} }) {
   const [showFoia, setShowFoia] = useState(false);
   const [foiaForm, setFoiaForm] = useState({ requester_name: '', requester_email: '', requester_phone: '', subject: '', description: '' });
   const [foiaResult, setFoiaResult] = useState(null);
+  const [foiaErr, setFoiaErr] = useState('');
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
   const [foiaLookupRes, setFoiaLookupRes] = useState(null);
 
@@ -217,7 +219,7 @@ export function RecordsPublicTab({ features = {} }) {
             {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
           {features.foia_requests !== false && (
-            <button type="button" className="btn sm" onClick={() => setShowFoia((v) => !v)}>
+            <button type="button" className="btn sm" aria-expanded={showFoia} onClick={() => setShowFoia((v) => !v)}>
               {showFoia ? 'Hide Data Request' : '+ Request Public Record (FOIA)'}
             </button>
           )}
@@ -232,15 +234,22 @@ export function RecordsPublicTab({ features = {} }) {
             style={{ gap: '.5rem', alignItems: 'flex-end', marginBottom: '.75rem' }}
             onSubmit={async (e) => {
               e.preventDefault();
-              const r = await fetch('/api/records/requests/public', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(foiaForm),
-              });
-              const d = await r.json();
-              if (r.ok) {
+              setFoiaErr('');
+              try {
+                const r = await fetch('/api/records/requests/public', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(foiaForm),
+                });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                  setFoiaErr(d.detail || 'Unable to submit public records request.');
+                  return;
+                }
                 setFoiaResult(d);
                 setFoiaForm({ requester_name: '', requester_email: '', requester_phone: '', subject: '', description: '' });
+              } catch {
+                setFoiaErr('Network error submitting public records request. Please try again.');
               }
             }}
           >
@@ -250,6 +259,7 @@ export function RecordsPublicTab({ features = {} }) {
             <input aria-label="Records request details or date range" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
             <button type="submit" className="btn sm primary">Submit Request</button>
           </form>
+          {foiaErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{foiaErr}</div>}
           {foiaResult && (
             <div role="status" style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
               Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{foiaResult.due_date}</strong>
@@ -269,7 +279,7 @@ export function RecordsPublicTab({ features = {} }) {
               Check Status
             </button>
             {foiaLookupRes && (
-              <span style={{ fontSize: '.88rem' }}>
+              <span role="status" aria-live="polite" style={{ fontSize: '.88rem' }}>
                 {foiaLookupRes.error ? foiaLookupRes.error : (
                   <>
                     {foiaLookupRes.request_number}: {foiaLookupRes.status.replace('_', ' ')} (Due {foiaLookupRes.due_date || '—'})
@@ -285,14 +295,15 @@ export function RecordsPublicTab({ features = {} }) {
       )}
 
       {loading ? (
-        <p className="muted">Loading public records…</p>
+        <p className="muted" role="status">Loading public records…</p>
       ) : !visibleItems.length ? (
-        <p className="muted">No public repository documents match your search.</p>
+        <p className="muted" role="status">No public repository documents match your search.</p>
       ) : (
         <>
         <table>
+          <caption className="sr-only">Public contracts, resolutions, and records</caption>
           <thead>
-            <tr><th>Doc #</th><th>Title</th><th>Category</th><th>Counterparty</th><th>Effective</th><th>Files</th></tr>
+            <tr><th scope="col">Doc #</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Counterparty</th><th scope="col">Effective</th><th scope="col">Files</th></tr>
           </thead>
           <tbody>
             {pg.pageItems.map((r) => (
@@ -307,9 +318,9 @@ export function RecordsPublicTab({ features = {} }) {
                 <td style={{ whiteSpace: 'nowrap' }}>{r.effective_date || '—'}</td>
                 <td>
                   {(r.files || []).length === 0 ? '—' : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {r.files.map((f) => (
-                        <a key={f.id} href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer">
+                        <a key={f.id} href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>
                           {f.filename} ({formatSize(f.size_bytes)})
                         </a>
                       ))}

@@ -19,6 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate, formatTime12h } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
+import { scrollBehavior } from '../core/a11y.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
@@ -64,13 +65,16 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const [commentMsg, setCommentMsg] = useState('');
   const [commentErr, setCommentErr] = useState('');
   const [liveBoardOpen, setLiveBoardOpen] = useState(false);
+  const detailHeadingRef = React.useRef(null);
+  const listHeadingRef = React.useRef(null);
 
   const openAgendaDetail = useCallback(async (agendaId) => {
     setSelectedAgendaId(agendaId);
     setDetailLoading(true);
     setCommentErr('');
     setCommentMsg('');
-    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
+    requestAnimationFrame(() => detailHeadingRef.current?.focus?.());
     try {
       const d = await api(`/api/agendas/public/${agendaId}`);
       setAgendaDetail(d);
@@ -174,7 +178,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
               <ServiceIcon id="agendas" size={20} badge />
               <div>
-                <h2 style={{ margin: 0 }}>Meeting Agendas &amp; Minutes</h2>
+                <h2 ref={listHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Meeting Agendas &amp; Minutes</h2>
                 <p className="muted" style={{ margin: '4px 0 0' }}>Finalized meeting agendas, packets, and approved minutes.</p>
               </div>
             </div>
@@ -197,14 +201,15 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             </div>
           </div>
           {loading ? (
-            <p className="muted">Loading agendas…</p>
+            <p className="muted" role="status">Loading agendas…</p>
           ) : !filtered.length ? (
-            <p className="muted">No finalized agendas are currently published.</p>
+            <p className="muted" role="status">No finalized agendas are currently published.</p>
           ) : (
             <>
             <table>
+              <caption className="sr-only">Published meeting agendas and minutes</caption>
               <thead>
-                <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Documents</th></tr>
+                <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Documents</th></tr>
               </thead>
               <tbody>
                 {pg.pageItems.map((a) => (
@@ -231,6 +236,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                       <button
                         type="button"
                         className="btn sm"
+                        aria-expanded={activeMedia?.id === a.id}
                         onClick={() => {
                           setMediaStartSec(0);
                           setActiveMedia(activeMedia?.id === a.id ? null : a);
@@ -310,9 +316,19 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
         <div>
           <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
-              <button type="button" className="btn sm" onClick={() => { setSelectedAgendaId(null); onItemChange?.(''); }}>← Back to All Agendas</button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setSelectedAgendaId(null);
+                  onItemChange?.('');
+                  requestAnimationFrame(() => listHeadingRef.current?.focus?.());
+                }}
+              >
+                ← Back to All Agendas
+              </button>
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
+                <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
                 {agendaDetail && (
                   <p className="muted" style={{ margin: '.15rem 0 0', fontSize: '.85rem' }}>
                     {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDate(agendaDetail.meeting_date)}` : ''}

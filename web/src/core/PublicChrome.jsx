@@ -113,7 +113,7 @@ export function PublicFooter({ branding }) {
         marginTop: 'auto',
         borderTop: '1px solid #e2e8f0',
         background: '#fff',
-        padding: '1rem 1.25rem',
+        padding: '1rem 1.25rem 4.5rem',
         fontSize: '.88rem',
         color: '#475569',
       }}
@@ -202,7 +202,7 @@ export function PublicHeader({
         >
           {branding?.has_city_logo && (
             <img
-              alt="City Logo"
+              alt={branding?.city_title ? '' : 'City Portal Home'}
               src="/api/branding/logo"
               style={{ height: `${logoHeight}px`, width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
               onError={(e) => { e.currentTarget.hidden = true; }}
