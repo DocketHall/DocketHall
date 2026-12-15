@@ -116,7 +116,13 @@ def issue_notice_of_violation(
             )
             can_view_private = bool(user and has_permission(user, "complaints.view_private"))
             docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-            act = _fetch_activity(conn, complaint_id, include_internal=True)
+            act = _fetch_activity(
+                conn,
+                complaint_id,
+                include_internal=True,
+                include_complainant_private=can_view_private,
+                complainant_username=row[6] or "",
+            )
     res = _serialize_private(
         row,
         docs=docs,
@@ -265,7 +271,13 @@ async def upload_complaint_document(
                     ).fetchone()
                     can_view_private = bool(user and has_permission(user, "complaints.view_private"))
                     docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
-                    act = _fetch_activity(conn, complaint_id, include_internal=is_staff)
+                    act = _fetch_activity(
+                        conn,
+                        complaint_id,
+                        include_internal=is_staff,
+                        include_complainant_private=(can_view_private or is_owner),
+                        complainant_username=row[6] or "",
+                    )
 
         if is_staff or is_owner:
             return _serialize_private(
@@ -382,9 +394,23 @@ def post_complaint_message(
                 text[:120],
             ),
         )
-        docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or row[5] == user["id"]))
-        act = _fetch_activity(conn, complaint_id, include_internal=is_mgr)
-        msgs = _fetch_messages(conn, complaint_id, include_internal=is_mgr, include_sender=True)
+        can_priv = can_view_private or row[5] == user["id"]
+        docs = _fetch_docs(conn, complaint_id, include_confidential=can_priv)
+        act = _fetch_activity(
+            conn,
+            complaint_id,
+            include_internal=is_mgr,
+            include_complainant_private=can_priv,
+            complainant_username=row[6] or "",
+        )
+        msgs = _fetch_messages(
+            conn,
+            complaint_id,
+            include_internal=is_mgr,
+            include_sender=True,
+            include_complainant_private=can_priv,
+            complainant_username=row[6] or "",
+        )
 
     if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
         from ..integrations import send_direct_email
