@@ -189,7 +189,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             (fid, lim),
         ).fetchall()
         return (
-            {"ok": True, "submissions": [{"id": r[0], "submitter_name": r[1], "submitter_email": r[2], "responses": _wrap_untrusted(json.dumps(r[3])) if r[3] is not None else "", "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+            {"ok": True, "submissions": [{"id": r[0], "submitter_name": _wrap_untrusted(r[1]), "submitter_email": _wrap_untrusted(r[2]), "responses": _wrap_untrusted(json.dumps(r[3])) if r[3] is not None else "", "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
             None,
         )
 
@@ -251,6 +251,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         from fastapi import HTTPException
         from ..auth import has_permission
         from ..payments.bills import apply_bill_payment
+        from ..registry import is_module_enabled
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
             "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
@@ -258,6 +259,10 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not existing:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+        if existing[1] == "utility" and not is_module_enabled("utilities"):
+            return {"ok": False, "error": "The 'utilities' module is currently disabled."}, None
+        if existing[1] == "citation" and not is_module_enabled("citations"):
+            return {"ok": False, "error": "The 'citations' module is currently disabled."}, None
         req_perm = "utilities.manage" if existing[1] == "utility" else ("citations.manage" if existing[1] == "citation" else "settings.manage")
         if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
             return {"ok": False, "error": f"Insufficient permissions to record payment on {existing[1]} bill {ref}"}, None
@@ -295,6 +300,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         import math
         from ..audit import record_audit
         from ..auth import has_permission
+        from ..registry import is_module_enabled
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
             "SELECT id, bill_type, payment_status FROM municipal_bills WHERE reference_number = %s FOR UPDATE",
@@ -302,6 +308,10 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not existing:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+        if existing[1] == "utility" and not is_module_enabled("utilities"):
+            return {"ok": False, "error": "The 'utilities' module is currently disabled."}, None
+        if existing[1] == "citation" and not is_module_enabled("citations"):
+            return {"ok": False, "error": "The 'citations' module is currently disabled."}, None
         req_perm = "utilities.manage" if existing[1] == "utility" else ("citations.manage" if existing[1] == "citation" else "settings.manage")
         if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
             return {"ok": False, "error": f"Insufficient permissions to update {existing[1]} bill {ref}"}, None
@@ -436,6 +446,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         )
 
     if name == "list_audit_log":
+        from ..ai_assistant.tool_helpers import _wrap_untrusted
         lim = max(1, min(int(args.get("limit") or 20), 50))
         q = str(args.get("action_filter") or "").strip()
         if q:
@@ -449,7 +460,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
                 (lim,),
             ).fetchall()
         return (
-            {"ok": True, "audit_log": [{"id": r[0], "actor": r[1], "action": r[2], "target_type": r[3], "summary": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+            {"ok": True, "audit_log": [{"id": r[0], "actor": r[1], "action": r[2], "target_type": r[3], "summary": _wrap_untrusted(r[4]), "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
             None,
         )
 
