@@ -499,13 +499,20 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agendas")
     with pool.connection() as conn, conn.transaction():
         ag = conn.execute(
-            "SELECT title, body, meeting_date, uploaded_packet_key, uploaded_minutes_key "
+            "SELECT title, body, meeting_date, uploaded_packet_key, uploaded_minutes_key, "
+            "       status, finalized_at, minutes_status "
             "FROM agendas WHERE id = %s FOR UPDATE",
             (agenda_id,),
         ).fetchone()
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        ag_title, ag_body, ag_date, pkt_key, min_key = ag
+        ag_title, ag_body, ag_date, pkt_key, min_key, ag_status, ag_finalized_at, ag_minutes_status = ag
+        is_finalized = bool(ag_finalized_at is not None or (ag_status or "").lower().startswith("finalized"))
+        if (is_finalized or ag_minutes_status == "approved") and user.get("role") != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Only an administrator can delete a finalized agenda or approved minutes",
+            )
         recover_folder = f"From: {ag_title}" + (f" ({ag_date.isoformat()})" if ag_date else "")
 
         items = conn.execute(

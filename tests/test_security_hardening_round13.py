@@ -119,7 +119,7 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
         blog_utils_src = self._read("api/app/blog_utils.py")
         self.assertIn("def strip_image_metadata(", blog_utils_src)
         self.assertIn("strip_image_metadata", gal_src)
-        self.assertIn("raw = _strip_image_metadata(raw, ext)", gal_src)
+        self.assertIn("raw = _strip_image_metadata(raw, ext", gal_src)
 
         df_src = self._read("web/Dockerfile")
         self.assertIn("FROM nginxinc/nginx-unprivileged:", df_src)

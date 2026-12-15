@@ -389,7 +389,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
             "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
             "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
-            (bool(cur_cfg.get("enabled")), cur_secret, Jsonb(cur_cfg), actor_username),
+            (bool(cur_cfg.get("enabled")), encrypt_secret(cur_secret), Jsonb(cur_cfg), actor_username),
         )
     return {"ran": True, "object_key": obj_key, "size_bytes": size_bytes, "pruned_snapshots": pruned}
 
@@ -405,7 +405,7 @@ def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", 
                 "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
                 "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
                 "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
-                (bool(cur_cfg.get("enabled")), cur_secret, Jsonb(cur_cfg), actor_username),
+                (bool(cur_cfg.get("enabled")), encrypt_secret(cur_secret), Jsonb(cur_cfg), actor_username),
             )
     except Exception:
         logger.warning("Failed to persist offsite backup error", exc_info=True)
@@ -485,7 +485,7 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
             "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
             "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
             "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
-            (bool(cfg.get("enabled")), secret, Jsonb(cfg), actor_username),
+            (bool(cfg.get("enabled")), encrypt_secret(secret), Jsonb(cfg), actor_username),
         )
     if keys_to_remove:
         _remove_storage_objects(keys_to_remove)
