@@ -150,11 +150,14 @@ class TestRound46EmailUniqueness(unittest.TestCase):
             self.assertEqual(ctx.exception.detail, "Email address is already registered")
 
         with patch.object(my_account, "require_not_demo_mode"), patch.object(
+            my_account, "_verify_recent_reauth_for_user"
+        ), patch.object(
             my_account.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))
         ):
             with self.assertRaises(HTTPException) as ctx:
                 my_account.update_my_profile(
                     my_account.ProfileUpdateIn(email="dup@example.com"),
+                    MagicMock(),
                     {"id": 2, "username": "bob", "role": "applicant"},
                 )
             self.assertEqual(ctx.exception.status_code, 409)

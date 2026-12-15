@@ -96,7 +96,7 @@ class TestRound36NotificationsAuthzWildcardAndModules(unittest.TestCase):
         self.assertIn("ESCAPE '\\\\'", fn_src)
 
         # Every module must be checked via is_module_enabled
-        for mod in ("permits", "agendas", "complaints", "calendar", "records", "forms", "blog", "notices", "citations"):
+        for mod in ("permits", "agendas", "complaints", "calendar", "records", "communications", "citations"):
             self.assertIn(f'is_module_enabled("{mod}")', fn_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
