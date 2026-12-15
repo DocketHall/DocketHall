@@ -203,7 +203,9 @@ async def origin_csrf_middleware(request: Request, call_next):
 
         req_host = (request.headers.get("host") or "").lower()
         app_url = (os.environ.get("APP_BASE_URL") or "").strip()
-        app_host = (urlparse(app_url).netloc or "").lower() if app_url else ""
+        parsed_app = urlparse(app_url) if app_url else None
+        app_host = (parsed_app.netloc or "").lower() if parsed_app else ""
+        require_https = bool((parsed_app and (parsed_app.scheme or "").lower() == "https") or auth.COOKIE_SECURE)
         if app_host and not tenancy.is_multi_tenant():
             allowed = {app_host}
         else:
@@ -213,8 +215,10 @@ async def origin_csrf_middleware(request: Request, call_next):
         if origin:
             if origin.lower() == "null":
                 return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
-            orig_host = (urlparse(origin).netloc or "").lower()
-            if not orig_host or not allowed or orig_host not in allowed:
+            parsed_orig = urlparse(origin)
+            orig_host = (parsed_orig.netloc or "").lower()
+            orig_scheme = (parsed_orig.scheme or "").lower()
+            if not orig_host or not allowed or orig_host not in allowed or (require_https and orig_scheme != "https"):
                 return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
         else:
             sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
@@ -222,8 +226,10 @@ async def origin_csrf_middleware(request: Request, call_next):
                 return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
             referer = (request.headers.get("referer") or "").strip()
             if referer:
-                ref_host = (urlparse(referer).netloc or "").lower()
-                if not ref_host or not allowed or ref_host not in allowed:
+                parsed_ref = urlparse(referer)
+                ref_host = (parsed_ref.netloc or "").lower()
+                ref_scheme = (parsed_ref.scheme or "").lower()
+                if not ref_host or not allowed or ref_host not in allowed or (require_https and ref_scheme != "https"):
                     return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
             elif auth.SESSION_COOKIE in request.cookies:
                 has_custom_hdr = bool((request.headers.get("x-requested-with") or "").strip())
@@ -299,12 +305,17 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
     if auth.COOKIE_SECURE:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    has_auth_hdr = bool(
+        request.cookies.get(auth.SESSION_COOKIE)
+        or (request.headers.get("authorization") or "").strip()
+        or (request.headers.get("x-platform-admin-token") or "").strip()
+    )
     if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
         p = request.url.path
         if p in ("/api/branding/logo", "/api/branding/hero", "/api/agendas/preferences/logo"):
             response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
             response.headers["Vary"] = "Host"
-        elif not request.cookies.get(auth.SESSION_COOKIE) and p in (
+        elif not has_auth_hdr and p in (
             "/api/branding",
             "/api/modules/public",
             "/api/codification/public",
@@ -326,11 +337,11 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
             "/api/permits/public/catalog",
         ):
             response.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=60"
-            response.headers["Vary"] = "Host, Cookie"
-        elif request.cookies.get(auth.SESSION_COOKIE):
+            response.headers["Vary"] = "Host, Cookie, Authorization"
+        else:
             response.headers["Cache-Control"] = "private, no-store"
-            response.headers["Vary"] = "Host, Cookie"
-    elif "cache-control" not in response.headers and request.cookies.get(auth.SESSION_COOKIE):
+            response.headers["Vary"] = "Host, Cookie, Authorization"
+    elif "cache-control" not in response.headers and has_auth_hdr:
         response.headers["Cache-Control"] = "private, no-store"
     if response.status_code >= 500:
         observability.send_error_alert(f"HTTP_{response.status_code}", "Server error response", request.url.path, req_id)
@@ -399,9 +410,14 @@ def readiness(request: Request):
     peer = request.client.host if getattr(request, "client", None) and request.client.host else ""
     xff = (request.headers.get("x-forwarded-for") or "").strip()
     is_local_probe = peer in ("127.0.0.1", "::1", "testclient") and not xff
-    if not is_local_probe and not auth.current_user(request):
-        return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
+    show_checks = is_local_probe
+    if not is_local_probe:
+        user = auth.current_user(request)
+        if not user:
+            return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
+        show_checks = auth.has_permission(user, "settings.manage")
     ok, checks = observability.check_readiness(pool, storage.get_storage_client, agendas_mod._bucket)
     if not ok:
-        return JSONResponse(status_code=503, content={"status": "degraded", "checks": checks})
-    return {"status": "ready", "checks": checks}
+        payload = {"status": "degraded", "checks": checks} if show_checks else {"status": "degraded"}
+        return JSONResponse(status_code=503, content=payload)
+    return {"status": "ready", "checks": checks} if show_checks else {"status": "ready"}
