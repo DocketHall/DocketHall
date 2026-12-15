@@ -13,7 +13,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [ ] **Back `LoginAttemptTracker` and `SlidingWindowLimiter` with shared state** in [`api/app/rate_limit.py`](file:///Users/hankinsr/civic/civicdesk/api/app/rate_limit.py) (Redis or a Postgres `UNLOGGED TABLE`) when running `replicas > 1` so lockouts and rate limits survive restarts and apply cluster-wide.
 
 ## C. Transactional Object-Storage Cleanup
-- [ ] **Add a shared post-commit cleanup helper** (e.g., `StorageCleanupBag` / `post_commit_delete` in `api/app/storage.py`) that wraps `with pool.connection() as conn:` so S3/MinIO deletions only execute after the DB transaction commits.
+- [x] **Add a shared post-commit cleanup helper** (e.g., `StorageCleanupBag` / `post_commit_delete` in `api/app/storage.py`) that wraps `with pool.connection() as conn:` so S3/MinIO deletions only execute after the DB transaction commits.
 - [ ] **Add an AST check in [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py)** forbidding `_remove_storage_objects(` or `.remove_object(` inside a `with pool.connection()` scope.
 
 ## D. Centralized Audit Logging
@@ -40,7 +40,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [ ] Add startup warnings in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py) for plaintext secrets in managed hosting.
 
 ### Medium-Term
-- [ ] Introduce `StorageCleanupBag` / `post_commit_delete` helper for post-commit object-storage cleanup.
+- [x] Introduce `StorageCleanupBag` / `post_commit_delete` helper for post-commit object-storage cleanup.
 - [ ] Migrate sensitive stack variables in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) to `*_FILE` Docker secrets.
 - [ ] Require recent re-authentication on destructive admin/infra endpoints.
 
