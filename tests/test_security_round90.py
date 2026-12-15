@@ -1,15 +1,17 @@
 """Regression tests for Round 90 backup & storage security hardening."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import json
+import os
 import pathlib
 import sys
 import unittest
 import zipfile
 from contextlib import contextmanager
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import HTTPException
 
@@ -51,22 +53,32 @@ class _FakeConn:
 class SecurityRound90Tests(unittest.TestCase):
     def test_import_archive_disables_imported_webhooks_and_integrations(self):
         buf = io.BytesIO()
-        wh_rows = [{"id": 1, "name": "Hook", "target_url": "http://127.0.0.1:9000/hook", "secret": "s", "events": ["*"], "enabled": True, "created_by": "admin", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"}]
-        int_rows = [{"provider": "offsite_backup_policy", "enabled": True, "api_key": "", "project_id": "", "config": {"s3_endpoint": "http://169.254.169.254"}, "validated_at": None, "last_status": "", "updated_by": "admin", "updated_at": "2026-01-01T00:00:00Z"}]
-        wh_bytes = json.dumps(wh_rows).encode()
-        int_bytes = json.dumps(int_rows).encode()
-        manifest = {
-            "schema_version": 1,
-            "checksums": {
-                "data/outbound_webhooks.json": hashlib.sha256(wh_bytes).hexdigest(),
-                "data/core_integrations.json": hashlib.sha256(int_bytes).hexdigest(),
-            },
-        }
+        wh_rows = [{
+            "id": 1, "name": "Hook", "target_url": "http://127.0.0.1:9000/hook",
+            "secret": "s", "events": ["*"], "enabled": True,
+            "created_by": "admin", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+        }]
+        int_rows = [{
+            "provider": "offsite_backup_policy", "enabled": True, "api_key": "",
+            "project_id": "", "config": {"s3_endpoint": "http://169.254.169.254"},
+            "validated_at": None, "last_status": "", "updated_by": "admin", "updated_at": "2026-01-01T00:00:00Z",
+        }]
+        table_checksums: dict[str, str] = {}
         with zipfile.ZipFile(buf, "w") as zf:
+            for tname, _, _, _ in archive._CORE_TABLES:
+                if tname == "users":
+                    continue
+                rows = wh_rows if tname == "outbound_webhooks" else (int_rows if tname == "core_integrations" else [])
+                payload = json.dumps(rows).encode()
+                path = f"data/{tname}.json"
+                zf.writestr(path, payload)
+                table_checksums[path] = hashlib.sha256(payload).hexdigest()
+            manifest = {
+                "format": archive.BACKUP_FORMAT,
+                "table_checksums": table_checksums,
+                "file_checksums": {},
+            }
             zf.writestr("manifest.json", json.dumps(manifest))
-            zf.writestr("data/outbound_webhooks.json", wh_bytes)
-            zf.writestr("data/core_integrations.json", int_bytes)
-        buf.seek(0)
 
         conn = _FakeConn([])
 
@@ -75,13 +87,17 @@ class SecurityRound90Tests(unittest.TestCase):
             yield conn
 
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
+        fake_file = MagicMock()
+        fake_file.read = AsyncMock(side_effect=[buf.getvalue(), b""])
         with (
+            patch.object(archive, "require_not_demo_mode"),
+            patch.object(archive, "_get_export_tables", return_value=archive._CORE_TABLES),
             patch.object(archive, "pool", fake_pool),
             patch.object(archive, "record_audit"),
             patch.object(archive, "_storage", return_value=MagicMock()),
             patch.object(archive, "_bucket", return_value="bkt"),
         ):
-            res = archive.import_archive(buf.getvalue(), {"username": "admin"}, replace_existing=True, include_users=False)
+            res = asyncio.run(archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {}))
 
         self.assertTrue(res["ok"])
         inserts = [(q, p) for q, p in conn.executed if "INSERT INTO" in q]
@@ -96,33 +112,42 @@ class SecurityRound90Tests(unittest.TestCase):
         fake_storage = MagicMock()
         fake_storage.get_object.return_value = fake_obj
         fake_storage.list_objects.return_value = []
+        conn = _FakeConn([])
 
-        conn = MagicMock()
+        @contextmanager
+        def _fake_conn_ctx():
+            yield conn
+
+        fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
+        doc_rows = [
+            {"id": 1, "agenda_item_id": 1, "position": 1, "title": "A", "filename": "a.pdf", "object_key": "tenants/oakdale/agendas/a.pdf"},
+            {"id": 2, "agenda_item_id": 1, "position": 2, "title": "B", "filename": "secret.pdf", "object_key": "tenants/other/secret.pdf"},
+            {"id": 3, "agenda_item_id": 1, "position": 3, "title": "C", "filename": "unprefixed.pdf", "object_key": "agendas/unprefixed.pdf"},
+            {"id": 4, "agenda_item_id": 1, "position": 4, "title": "D", "filename": "escape.pdf", "object_key": "tenants/oakdale/../other/escape.pdf"},
+            {"id": 5, "agenda_item_id": 1, "position": 5, "title": "E", "filename": "bad.pdf", "object_key": "tenants/oakdale/bad\\key.pdf"},
+        ]
         with (
+            patch.object(archive, "pool", fake_pool),
             patch.object(archive, "get_current_tenant_slug", return_value="oakdale"),
             patch.object(archive, "_storage", return_value=fake_storage),
             patch.object(archive, "_bucket", return_value="bkt"),
-            patch.object(archive, "_export_schema_tables", return_value=([("agenda_documents", ["id", "object_key"], set(), True)], set())),
-            patch.object(archive, "_fetch_table_rows", return_value=(
-                [
-                    {"id": 1, "object_key": "tenants/oakdale/agendas/a.pdf"},
-                    {"id": 2, "object_key": "tenants/other/secret.pdf"},
-                    {"id": 3, "object_key": "agendas/unprefixed.pdf"},
-                    {"id": 4, "object_key": "tenants/oakdale/../other/escape.pdf"},
-                    {"id": 5, "object_key": "tenants/oakdale/bad\\key.pdf"},
-                ],
-                ["tenants/oakdale/agendas/a.pdf", "tenants/other/secret.pdf", "agendas/unprefixed.pdf", "tenants/oakdale/../other/escape.pdf", "tenants/oakdale/bad\\key.pdf"],
-            )),
+            patch.object(archive, "_get_export_tables", return_value=[("agenda_documents", ["id", "agenda_item_id", "position", "title", "filename", "object_key"], set(), True)]),
+            patch.object(archive, "_fetch_table", return_value=doc_rows),
             patch("api.app.storage.read_object_limited", return_value=b"%PDF-1.4"),
         ):
-            zip_bytes, _counts, warnings, _skipped = archive._build_backup_zip(conn, include_users=False, include_files=True)
+            tmp_path = archive._build_backup_zip(include_users=False, exported_by="admin")
 
-        fake_storage.get_object.assert_called_once_with("bkt", "tenants/oakdale/agendas/a.pdf")
-        self.assertEqual(len(warnings), 4)
-        with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
-            names = zf.namelist()
-        self.assertIn("files/tenants/oakdale/agendas/a.pdf", names)
-        self.assertNotIn("files/tenants/other/secret.pdf", names)
+        try:
+            fake_storage.get_object.assert_called_once_with("bkt", "tenants/oakdale/agendas/a.pdf")
+            with zipfile.ZipFile(tmp_path, "r") as zf:
+                names = zf.namelist()
+                manifest = json.loads(zf.read("manifest.json"))
+            self.assertIn("files/tenants/oakdale/agendas/a.pdf", names)
+            self.assertNotIn("files/tenants/other/secret.pdf", names)
+            self.assertEqual(len(manifest["warnings"]), 4)
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
     def test_offsite_local_s3_forces_platform_bucket_and_rejects_blank_s3_compatible_endpoint(self):
         fake_storage = MagicMock()
