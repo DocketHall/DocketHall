@@ -419,11 +419,11 @@ def o365_login_callback(
     )
     allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
     is_multi_tenant_cfg = cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers")
-    if (is_multi_tenant_cfg or allowed_raw) and not (verified_email_claim and claim_verified):
-        raise HTTPException(status_code=403, detail="Verified email claim is required for Microsoft 365 SSO")
+    if is_multi_tenant_cfg and not (verified_email_claim and claim_verified):
+        raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant Microsoft 365 SSO")
     if is_multi_tenant_cfg and cfg["auto_provision"] and not allowed_raw:
         raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
-    domain = (verified_email_claim if (is_multi_tenant_cfg or allowed_raw) else email).split("@", 1)[1]
+    domain = (verified_email_claim if is_multi_tenant_cfg else email).split("@", 1)[1]
     if allowed_raw and domain not in allowed_raw:
         raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
 
@@ -464,8 +464,8 @@ def o365_login_callback(
                 no_acct_resp = RedirectResponse(url="/?sso_error=no_account", status_code=302)
                 no_acct_resp.delete_cookie(_STATE_COOKIE, path="/")
                 return no_acct_resp
-            if not (verified_email_claim and claim_verified):
-                raise HTTPException(status_code=403, detail="Verified email claim is required for SSO auto-provisioning")
+            if is_multi_tenant_cfg and not (verified_email_claim and claim_verified):
+                raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant SSO auto-provisioning")
             existing_email = conn.execute(
                 "SELECT 1 FROM users WHERE LOWER(email) = %s LIMIT 1",
                 (email,),
