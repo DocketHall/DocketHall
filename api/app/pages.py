@@ -15,7 +15,6 @@
 
 """Custom City Info Pages & Quick Links module."""
 from datetime import date
-import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.errors import UniqueViolation
