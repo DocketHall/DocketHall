@@ -339,6 +339,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
         "platform_tenants",
         "revoked_platform_tokens",
         "ai_consumed_confirm_tokens",
+        "oidc_states",
     }
     export_map = {t: set(cols) for t, cols, _, _ in _get_export_tables()}
 

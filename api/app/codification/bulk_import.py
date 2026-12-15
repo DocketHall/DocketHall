@@ -160,20 +160,6 @@ def _upsert_section_tree(
                 conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (pre_staged_key, sec_id))
                 if old_obj and old_obj != pre_staged_key:
                     stats.setdefault("_old_keys", []).append(old_obj)
-            else:
-                raw_pair = raw_by_key.get((ch_key, sec_num.lower()))
-                if raw_pair:
-                    raw_name, raw_bytes = raw_pair
-                    obj_key = tenant_object_key(f"codification/{sec_id}/{uuid.uuid4().hex[:12]}_{raw_name}")
-                    try:
-                        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw_bytes), length=len(raw_bytes), content_type="application/pdf"):
-                            old_obj = existing_sec[8] if existing_sec else ""
-                            conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (obj_key, sec_id))
-                        if old_obj:
-                            stats.setdefault("_old_keys", []).append(old_obj)
-                    except Exception:
-                        logger.warning("Codification PDF upload failed for section %s", sec_num, exc_info=True)
-                        stats["warnings"].append(f"Section {sec_num}: stored text but PDF upload failed")
 
         if child_nodes:
             _upsert_section_tree(
@@ -408,15 +394,14 @@ async def extract_section_pdf_text(
     _: dict = Depends(require_permission("codification.manage")),
 ):
     require_not_demo_mode("Extracting section PDF text")
-    with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT object_key, source_pdf_url FROM code_sections WHERE id = %s", (section_id,)
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Section not found")
-    obj_key, src_url = row[0], (row[1] or "").strip()
-
     def _run_extract() -> dict:
+        with pool.connection() as conn:
+            row = conn.execute(
+                "SELECT object_key, source_pdf_url FROM code_sections WHERE id = %s", (section_id,)
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Section not found")
+        obj_key, src_url = row[0], (row[1] or "").strip()
         pdf_bytes: bytes | None = None
         if obj_key:
             obj = _storage().get_object(_bucket(), obj_key)
@@ -470,11 +455,15 @@ def reformat_section_body(
     payload: SectionBodyIn | None = Body(default=None),
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    if apply:
+        require_not_demo_mode("Reformatting code sections")
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT body, ordinance_ref, effective_date FROM code_sections WHERE id = %s",
-            (section_id,),
-        ).fetchone()
+        q = (
+            "SELECT body, ordinance_ref, effective_date FROM code_sections WHERE id = %s FOR UPDATE"
+            if apply
+            else "SELECT body, ordinance_ref, effective_date FROM code_sections WHERE id = %s"
+        )
+        row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
         cur_body, cur_ord, cur_eff = row[0] or "", row[1] or "", row[2] or ""
@@ -493,6 +482,14 @@ def reformat_section_body(
                 "VALUES (%s, %s, %s, 'Reformatted code text', %s, %s, %s)",
                 (section_id, next_ord, next_eff, cur_body, cleaned, user["username"]),
             )
+            record_audit(
+                user["username"],
+                "codification.section_reformatted",
+                "code_sections",
+                section_id,
+                f"Reformatted section #{section_id}",
+                conn=conn,
+            )
     return {
         "id": section_id,
         "body": cleaned,
@@ -510,11 +507,15 @@ def split_section_into_children_endpoint(
     payload: SectionBodyIn | None = Body(default=None),
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    if apply:
+        require_not_demo_mode("Splitting code sections")
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT chapter_id, section_number, body, ordinance_ref, effective_date FROM code_sections WHERE id = %s",
-            (section_id,),
-        ).fetchone()
+        q = (
+            "SELECT chapter_id, section_number, body, ordinance_ref, effective_date FROM code_sections WHERE id = %s FOR UPDATE"
+            if apply
+            else "SELECT chapter_id, section_number, body, ordinance_ref, effective_date FROM code_sections WHERE id = %s"
+        )
+        row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row[0], row[1], row[2] or "", row[3] or "", row[4] or ""
@@ -541,6 +542,14 @@ def split_section_into_children_endpoint(
             _upsert_section_tree(conn, chap_id, children, section_id, True, user, stats, {}, "")
             created = stats["children_created"]
             updated = stats["children_updated"]
+            record_audit(
+                user["username"],
+                "codification.section_split",
+                "code_sections",
+                section_id,
+                f"Split section {sec_num} into {len(children)} child section(s) (created={created}, updated={updated})",
+                conn=conn,
+            )
 
     return {
         "id": section_id,

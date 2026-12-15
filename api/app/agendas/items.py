@@ -234,33 +234,68 @@ def update_item(
         return _load_agenda(conn, agenda_id)
 
 
-def _copy_item_to_agenda(conn, src_item_id: int, target_agenda_id: int, position: int) -> int:
-    src = conn.execute(
-        "SELECT title, description, section, presenter, recommended_motion, fiscal_impact, revision_status "
-        "FROM agenda_items WHERE id = %s",
-        (src_item_id,),
-    ).fetchone()
+def _fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[tuple, list[tuple]]]:
+    """Read source items and their attached document metadata for out-of-connection S3 copying."""
+    sources: list[tuple[tuple, list[tuple]]] = []
+    for src_item_id in item_ids:
+        src = conn.execute(
+            "SELECT title, description, section, presenter, recommended_motion, fiscal_impact, revision_status "
+            "FROM agenda_items WHERE id = %s",
+            (src_item_id,),
+        ).fetchone()
+        if not src:
+            raise HTTPException(status_code=404, detail="Agenda item not found")
+        docs = conn.execute(
+            "SELECT position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "
+            "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
+            (src_item_id,),
+        ).fetchall()
+        sources.append((src, docs))
+    return sources
+
+
+def _copy_sources_in_storage(
+    sources: list[tuple[tuple, list[tuple]]], target_agenda_id: int
+) -> tuple[list[tuple[tuple, list[tuple]]], list[str]]:
+    """Copy source attachment objects in S3 outside a DB connection; clean up on partial failure."""
+    copied_keys: list[str] = []
+    prepared: list[tuple[tuple, list[tuple]]] = []
+    bucket = _bucket()
+    storage = _storage()
+    try:
+        for src, docs in sources:
+            new_docs: list[tuple] = []
+            for d in docs:
+                old_key = d[6]
+                ext = os.path.splitext(d[2])[1].lower()
+                new_key = tenant_object_key(f"agendas/{target_agenda_id}/copies/{uuid.uuid4().hex}{ext}")
+                storage.copy_object(bucket, new_key, CopySource(bucket, old_key))
+                copied_keys.append(new_key)
+                new_docs.append((d[0], d[1], d[2], d[3], d[4], d[5], new_key, d[7]))
+            prepared.append((src, new_docs))
+    except Exception:
+        if copied_keys:
+            _remove_storage_objects(copied_keys)
+        raise
+    return prepared, copied_keys
+
+
+def _insert_copied_item(
+    conn, src: tuple, new_docs: list[tuple], target_agenda_id: int, position: int
+) -> int:
+    """Insert a copied agenda item and its pre-copied document rows inside a DB transaction."""
     new_item_id = conn.execute(
         "INSERT INTO agenda_items "
         "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact, revision_status) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (target_agenda_id, position, src[0], src[1], src[2], src[3], src[4], src[5], src[6]),
     ).fetchone()[0]
-    docs = conn.execute(
-        "SELECT position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "
-        "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
-        (src_item_id,),
-    ).fetchall()
-    for d in docs:
-        old_key = d[6]
-        ext = os.path.splitext(d[2])[1].lower()
-        new_key = tenant_object_key(f"agendas/{target_agenda_id}/{new_item_id}/{uuid.uuid4().hex}{ext}")
-        _storage().copy_object(_bucket(), new_key, CopySource(_bucket(), old_key))
+    for d in new_docs:
         conn.execute(
             "INSERT INTO agenda_documents "
             "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (new_item_id, d[0], d[1], d[2], d[3], d[4], d[5], new_key, d[7]),
+            (new_item_id, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]),
         )
     return new_item_id
 
@@ -299,6 +334,41 @@ def move_item(
 ):
     if body.target_agenda_id == agenda_id:
         raise HTTPException(status_code=400, detail="Item is already on this agenda")
+    if body.copy:
+        with pool.connection() as conn:
+            item = conn.execute(
+                "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
+                (item_id, agenda_id),
+            ).fetchone()
+            if not item:
+                raise HTTPException(status_code=404, detail="Agenda item not found")
+            target = conn.execute(
+                "SELECT title FROM agendas WHERE id = %s", (body.target_agenda_id,)
+            ).fetchone()
+            if not target:
+                raise HTTPException(status_code=404, detail="Target agenda not found")
+            _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+            sources = _fetch_copy_sources(conn, [item_id])
+
+        prepared, copied_keys = _copy_sources_in_storage(sources, body.target_agenda_id)
+        try:
+            with pool.connection() as conn, conn.transaction():
+                _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+                next_pos = conn.execute(
+                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+                    (body.target_agenda_id,),
+                ).fetchone()[0]
+                src, new_docs = prepared[0]
+                _insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
+                _touch_agenda(conn, body.target_agenda_id)
+                _log_agenda_event(conn, agenda_id, f'copied item "{item[0]}" to {target[0]}', user["username"])
+                _log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item[0]}"', user["username"])
+                return _load_agenda(conn, agenda_id)
+        except Exception:
+            if copied_keys:
+                _remove_storage_objects(copied_keys)
+            raise
+
     with pool.connection() as conn:
         item = conn.execute(
             "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
@@ -312,27 +382,20 @@ def move_item(
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-        if not body.copy:
-            _require_agenda_not_finalized(conn, agenda_id)
+        _require_agenda_not_finalized(conn, agenda_id)
         next_pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
         ).fetchone()[0]
-        if body.copy:
-            _copy_item_to_agenda(conn, item_id, body.target_agenda_id, next_pos)
-            _touch_agenda(conn, body.target_agenda_id)
-            _log_agenda_event(conn, agenda_id, f'copied item "{item[0]}" to {target[0]}', user["username"])
-            _log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item[0]}"', user["username"])
-        else:
-            conn.execute(
-                "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
-                (body.target_agenda_id, next_pos, item_id),
-            )
-            _renumber_items(conn, agenda_id)
-            _touch_agenda(conn, agenda_id)
-            _touch_agenda(conn, body.target_agenda_id)
-            _log_agenda_event(conn, agenda_id, f'moved item "{item[0]}" to {target[0]}', user["username"])
-            _log_agenda_event(conn, body.target_agenda_id, f'received item "{item[0]}"', user["username"])
+        conn.execute(
+            "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
+            (body.target_agenda_id, next_pos, item_id),
+        )
+        _renumber_items(conn, agenda_id)
+        _touch_agenda(conn, agenda_id)
+        _touch_agenda(conn, body.target_agenda_id)
+        _log_agenda_event(conn, agenda_id, f'moved item "{item[0]}" to {target[0]}', user["username"])
+        _log_agenda_event(conn, body.target_agenda_id, f'received item "{item[0]}"', user["username"])
         return _load_agenda(conn, agenda_id)
 
 
@@ -380,6 +443,51 @@ def move_section(
         raise HTTPException(status_code=400, detail="Section name is required")
     if body.target_agenda_id == agenda_id:
         raise HTTPException(status_code=400, detail="Section is already on this agenda")
+    if body.copy:
+        with pool.connection() as conn:
+            target = conn.execute(
+                "SELECT title FROM agendas WHERE id = %s", (body.target_agenda_id,)
+            ).fetchone()
+            if not target:
+                raise HTTPException(status_code=404, detail="Target agenda not found")
+            _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+            rows = conn.execute(
+                "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id",
+                (agenda_id, section_name),
+            ).fetchall()
+            if not rows:
+                raise HTTPException(status_code=404, detail="Section not found on this agenda")
+            sources = _fetch_copy_sources(conn, [iid for (iid,) in rows])
+
+        prepared, copied_keys = _copy_sources_in_storage(sources, body.target_agenda_id)
+        try:
+            with pool.connection() as conn, conn.transaction():
+                _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+                next_pos = conn.execute(
+                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+                    (body.target_agenda_id,),
+                ).fetchone()[0]
+                for offset, (src, new_docs) in enumerate(prepared):
+                    _insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos + offset)
+                _touch_agenda(conn, body.target_agenda_id)
+                _log_agenda_event(
+                    conn,
+                    agenda_id,
+                    f'copied section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
+                    user["username"],
+                )
+                _log_agenda_event(
+                    conn,
+                    body.target_agenda_id,
+                    f'received copy of section "{section_name}" ({len(rows)} item(s))',
+                    user["username"],
+                )
+                return _load_agenda(conn, agenda_id)
+        except Exception:
+            if copied_keys:
+                _remove_storage_objects(copied_keys)
+            raise
+
     with pool.connection() as conn:
         target = conn.execute(
             "SELECT title FROM agendas WHERE id = %s", (body.target_agenda_id,)
@@ -387,8 +495,7 @@ def move_section(
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-        if not body.copy:
-            _require_agenda_not_finalized(conn, agenda_id)
+        _require_agenda_not_finalized(conn, agenda_id)
         rows = conn.execute(
             "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id",
             (agenda_id, section_name),
@@ -399,22 +506,8 @@ def move_section(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
         ).fetchone()[0]
-        if body.copy:
-            for offset, (iid,) in enumerate(rows):
-                _copy_item_to_agenda(conn, iid, body.target_agenda_id, next_pos + offset)
-            _touch_agenda(conn, body.target_agenda_id)
-            _log_agenda_event(
-                conn,
-                agenda_id,
-                f'copied section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
-                user["username"],
-            )
-            _log_agenda_event(
-                conn,
-                body.target_agenda_id,
-                f'received copy of section "{section_name}" ({len(rows)} item(s))',
-                user["username"],
-            )
+        if False:
+            pass
         else:
             for offset, (iid,) in enumerate(rows):
                 conn.execute(

@@ -32,6 +32,7 @@ EPHEMERAL_TABLES = {
     "password_reset_tokens",
     "revoked_platform_tokens",
     "ai_consumed_confirm_tokens",
+    "oidc_states",
 }
 
 _CREATE_TABLE_RE = re.compile(

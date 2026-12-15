@@ -199,6 +199,13 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
     used_at     TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS password_reset_tokens_uid_idx ON password_reset_tokens(user_id);
+CREATE TABLE IF NOT EXISTS oidc_states (
+    state       TEXT PRIMARY KEY,
+    nonce       TEXT NOT NULL,
+    verifier    TEXT NOT NULL,
+    next_url    TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 PLATFORM_REVOCATION_SCHEMA = """
