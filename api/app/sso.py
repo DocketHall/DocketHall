@@ -31,6 +31,7 @@ from .auth import (
     require_admin_recent_reauth,
     require_not_demo_mode,
 )
+from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .integrations import get_app_base_url
 
@@ -92,7 +93,7 @@ def _load_o365_config(conn) -> dict:
     cfg = row[3] if isinstance(row[3], dict) else {}
     return {
         "enabled": bool(row[0]),
-        "client_secret": row[1] or "",
+        "client_secret": decrypt_secret(row[1] or ""),
         "tenant_id": row[2] or "",
         "client_id": str(cfg.get("client_id") or ""),
         "allowed_domains": str(cfg.get("allowed_domains") or ""),
@@ -163,7 +164,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
             "config = EXCLUDED.config, "
             "updated_by = EXCLUDED.updated_by, "
             "updated_at = now()",
-            (_PROVIDER_KEY, body.enabled, secret, tid, cfg_json, admin["username"]),
+            (_PROVIDER_KEY, body.enabled, encrypt_secret(secret), tid, cfg_json, admin["username"]),
         )
     record_audit(admin["username"], "integrations.o365_update", "integration", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
     return get_o365_config(request, admin)
@@ -207,16 +208,27 @@ def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code
         return json.loads(raw.decode("utf-8"))
 
 
-def _fetch_o365_jwks(tenant_id: str) -> dict:
+_JWKS_CACHE: dict[str, tuple[float, dict]] = {}
+_JWKS_CACHE_TTL_SECONDS = 1800
+
+
+def _fetch_o365_jwks(tenant_id: str, *, force_refresh: bool = False) -> dict:
     tid = _validate_o365_tenant_id(tenant_id)
     if not tid:
         raise ValueError("Missing tenant_id")
+    now = time.monotonic()
+    if not force_refresh:
+        cached = _JWKS_CACHE.get(tid)
+        if cached and (now - cached[0]) < _JWKS_CACHE_TTL_SECONDS:
+            return cached[1]
     jwks_url = f"https://login.microsoftonline.com/{tid}/discovery/v2.0/keys"
     with urllib.request.urlopen(jwks_url, timeout=10) as resp:
         raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
         if len(raw) > _MAX_OIDC_RESP_BYTES:
             raise ValueError("OIDC JWKS response too large")
-        return json.loads(raw.decode("utf-8"))
+        data = json.loads(raw.decode("utf-8"))
+    _JWKS_CACHE[tid] = (now, data)
+    return data
 
 
 def _resolve_o365_tenant_guid(tenant_id: str) -> str:

@@ -108,11 +108,12 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     limit = _parse_daily_limit(cfg)
     demo = is_demo_mode()
 
+    from ..crypto import decrypt_secret
     from ..auth import _read_env_or_file
 
     env_gemini_key = _read_env_or_file("GEMINI_API_KEY")
     if g_row and g_row[1] and (g_row[2] or "").strip():
-        gemini_key, gemini_source = g_row[2].strip(), "integrations"
+        gemini_key, gemini_source = decrypt_secret(g_row[2].strip()), "integrations"
     elif env_gemini_key:
         gemini_key, gemini_source = env_gemini_key, "env"
     else:
@@ -120,7 +121,7 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
 
     env_meta_key = _read_env_or_file("META_API_KEY")
     if m_row and m_row[1] and (m_row[2] or "").strip():
-        meta_key, meta_source = m_row[2].strip(), "integrations"
+        meta_key, meta_source = decrypt_secret(m_row[2].strip()), "integrations"
     elif env_meta_key:
         meta_key, meta_source = env_meta_key, "env"
     else:

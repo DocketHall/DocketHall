@@ -72,8 +72,8 @@ services:
       POSTGRES_DB: civicdesk
       POSTGRES_USER: civicdesk
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1}"
-      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-${TRUSTED_PROXIES:-127.0.0.1}}"
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,10.240.0.0/24}"
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-${TRUSTED_PROXIES:-127.0.0.1,10.240.0.0/24}}"
       # Local record storage (PDFs written 0444 + SHA-256 sidecar)
       LOCAL_RECORDS_DIR: /data/records
       # Multi-tenancy (schema-per-tenant; disabled by default for single-tenant)
@@ -84,6 +84,7 @@ services:
       ADMIN_INITIAL_PASSWORD_FILE: /run/secrets/admin_initial_password
       PLATFORM_ADMIN_TOKEN_FILE: "${PLATFORM_ADMIN_TOKEN_FILE:-/run/secrets/platform_admin_token}"
       SESSION_SECRET_FILE: "${SESSION_SECRET_FILE:-/run/secrets/session_secret}"
+      SECRETS_ENCRYPTION_KEY_FILE: "${SECRETS_ENCRYPTION_KEY_FILE:-/run/secrets/secrets_encryption_key}"
       # Auth cookie security (auto-detected from APP_BASE_URL when unset)
       COOKIE_SECURE: "${COOKIE_SECURE:-}"
       APP_BASE_URL: "${APP_BASE_URL:-}"
@@ -115,6 +116,7 @@ services:
       - s3_access_key
       - s3_secret_key
       - session_secret
+      - secrets_encryption_key
       - platform_admin_token
       - smtp_password
       - gemini_api_key
@@ -214,6 +216,9 @@ networks:
     attachable: false
     driver_opts:
       encrypted: "true"
+    ipam:
+      config:
+        - subnet: 10.240.0.0/24
   backend:
     driver: overlay
     attachable: false
@@ -251,6 +256,9 @@ secrets:
   session_secret:
     external: true
     name: ${CIVICDESK_SECRET_PREFIX:-}session_secret
+  secrets_encryption_key:
+    external: true
+    name: ${CIVICDESK_SECRET_PREFIX:-}secrets_encryption_key
   platform_admin_token:
     external: true
     name: ${CIVICDESK_SECRET_PREFIX:-}platform_admin_token

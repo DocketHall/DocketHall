@@ -123,6 +123,7 @@ jobs:
             -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
             -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
             -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
+            -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e RATE_LIMIT_ENABLED=false \
             civicdesk-api:ci
           docker run -d --name web --network ci-net -p 8080:8080 civicdesk-web:ci
           for i in $(seq 1 30); do curl -sf http://localhost:8080/api/health >/dev/null && break; sleep 2; done
