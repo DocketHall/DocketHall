@@ -83,6 +83,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
     ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),
     ("GET", "/api/codification/public/full.pdf", 10, 60),
+    ("GET", "/api/pdf/audit", 5, 60),
     ("POST", "/api/pdf/check", 20, 60),
     ("POST", "/api/pdf/remediate", 10, 60),
     ("POST", "/api/pdf/accessible-html", 10, 60),
@@ -177,7 +178,7 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/codification/sections/pdf", 20, 60
     if m == "POST":
         if path.startswith("/api/forms/public/") and path.endswith("/submit"):
-            return "/api/forms/public/submit", 30, 60
+            return "/api/forms/public/submit", 10, 60
         if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
             return "/api/agendas/public/speakers", 20, 60
         if path.startswith("/api/agendas/public/") and path.endswith("/comments"):
@@ -210,6 +211,17 @@ def check_public_confirm_email_rate_limit(email: str, limit: int = 3, window_sec
     tenant = (get_current_tenant_slug() or "default").lower().strip()
     key = f"{tenant}:{(email or '').strip().lower()}"
     allowed, _, _ = rate_limiter.check("public_confirm_email", key, limit, window_sec)
+    return allowed
+
+
+def check_form_forward_email_rate_limit(form_id: int, limit: int = 10, window_sec: int = 300) -> bool:
+    """Tenant- and form-scoped rate limit for outbound form-forwarding emails."""
+    if not is_rate_limiting_enabled():
+        return True
+    from .tenancy import get_current_tenant_slug
+
+    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    allowed, _, _ = rate_limiter.check(f"{tenant}:forms_forward", str(form_id), limit, window_sec)
     return allowed
 
 
