@@ -379,7 +379,7 @@ def get_preferences_logo():
     return Response(
         content=data,
         media_type=media_type,
-        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -513,10 +513,7 @@ def get_preferences_hero():
     return Response(
         content=data,
         media_type=media_type,
-        headers={
-            "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
-            "X-Content-Type-Options": "nosniff",
-        },
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 
