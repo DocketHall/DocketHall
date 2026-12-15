@@ -64,6 +64,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/auth/totp", 10, 300),
     ("GET", "/api/auth/o365/login", 30, 60),
     ("GET", "/api/auth/o365/callback", 30, 60),
+    ("POST", "/api/agendas/council/submissions", 20, 60),
     ("POST", "/api/payments/checkout", 20, 60),
     ("POST", "/api/payments/verify-session", 30, 60),
     ("POST", "/api/payments/webhook", 60, 60),
@@ -169,6 +170,8 @@ def is_rate_limiting_enabled() -> bool:
 
 def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:
     m = method.upper()
+    if m == "POST" and path.startswith("/api/agendas/council/submissions/") and path.endswith("/documents"):
+        return "/api/agendas/council/submissions/documents", 20, 60
     for rule_m, prefix, limit, window in _RULES:
         if m == rule_m and (path == prefix or path.startswith(prefix + "/")):
             return prefix, limit, window
