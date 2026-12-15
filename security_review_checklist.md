@@ -21,7 +21,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 
 ## E. Secrets & Session Lifecycle Hygiene
 - [ ] **Standardize on `*_FILE` Docker secrets** in [`docker-stack.yml`](file:///Users/hankinsr/civic/civicdesk/docker-stack.yml) for sensitive credentials (`PLATFORM_ADMIN_TOKEN`, `SESSION_SECRET`, `SMTP_PASSWORD`, `GEMINI_API_KEY`, `PLATFORM_SUPPORT_PASSWORD`).
-- [ ] **Warn on plaintext secrets in managed hosting** in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py): emit a startup warning when `is_managed_hosting()` is true and sensitive secrets are supplied via plaintext environment variables instead of `*_FILE`.
+- [x] **Warn on plaintext secrets in managed hosting** in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py): emit a startup warning when `is_managed_hosting()` is true and sensitive secrets are supplied via plaintext environment variables instead of `*_FILE`.
 - [ ] **Add optional TOTP 2FA** for privileged `admin` and `infra_admin` roles.
 - [ ] **Require recent re-authentication** (e.g., password confirmation within the last 10 minutes) for destructive infrastructure actions (`POST /api/backup/import`, `POST /api/system/upgrade`, and `/api/platform/tenants`).
 
@@ -37,7 +37,7 @@ Actionable checklist of architectural, operational, and developer-experience imp
 - [x] Configure `ConnectionPool(..., timeout=10.0)` and `statement_timeout` in [`api/app/db.py`](file:///Users/hankinsr/civic/civicdesk/api/app/db.py).
 - [x] Expand [`scripts/security_guard.py`](file:///Users/hankinsr/civic/civicdesk/scripts/security_guard.py) AST checks for `async def` blocking calls, in-transaction S3 calls/deletes, and audit coverage.
 - [ ] Extract shared Nginx rate-limit `location` blocks and add the route-parity test in `tests/`.
-- [ ] Add startup warnings in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py) for plaintext secrets in managed hosting.
+- [x] Add startup warnings in [`api/app/main.py`](file:///Users/hankinsr/civic/civicdesk/api/app/main.py) for plaintext secrets in managed hosting.
 
 ### Medium-Term
 - [x] Introduce `StorageCleanupBag` / `post_commit_delete` helper for post-commit object-storage cleanup.
