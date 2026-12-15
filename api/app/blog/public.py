@@ -107,7 +107,7 @@ def list_public_blog(
             "AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)"
         ).fetchall()
 
-    posts = [_row_to_post(r) for r in post_rows]
+    posts = [_row_to_post(r, public=True) for r in post_rows]
     if tag_filter:
         posts = [
             p for p in posts
@@ -172,7 +172,7 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
         ).fetchall()
 
     return {
-        "post": _row_to_post(post_row),
+        "post": _row_to_post(post_row, public=not can_preview),
         "category": _row_to_category(cat_row) if cat_row else None,
         "comments": [_row_to_public_comment(c) for c in comment_rows],
     }

@@ -74,6 +74,7 @@ def list_categories(_: dict = Depends(require_permission("blog.manage"))):
 @router.post("/categories", status_code=201)
 def create_category(body: CategoryIn, user: dict = Depends(require_permission("blog.manage"))):
     """Create a new blog category with custom header text, comment policy, and RSS settings."""
+    require_not_demo_mode("Creating blog categories")
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Category name is required")
@@ -100,7 +101,7 @@ def create_category(body: CategoryIn, user: dict = Depends(require_permission("b
                 body.is_public,
             ),
         ).fetchone()
-    record_audit(user["username"], "blog.category_create", f"Created blog category '{name}'")
+    record_audit(user["username"], "blog.category_create", "blog_categories", str(row[0]), f"Created blog category '{name}'")
     return _row_to_category(row)
 
 
@@ -111,6 +112,7 @@ def update_category(
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Update an existing blog category."""
+    require_not_demo_mode("Updating blog categories")
     if body.name is not None and not body.name.strip():
         raise HTTPException(status_code=400, detail="Category name cannot be empty")
     with pool.connection() as conn:
@@ -144,7 +146,7 @@ def update_category(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Blog category not found")
-    record_audit(user["username"], "blog.category_update", f"Updated blog category #{category_id}")
+    record_audit(user["username"], "blog.category_update", "blog_categories", str(category_id), f"Updated blog category #{category_id}")
     return _row_to_category(row)
 
 
@@ -166,7 +168,7 @@ def delete_category(category_id: int, user: dict = Depends(require_permission("b
         conn.execute("DELETE FROM blog_categories WHERE id = %s", (category_id,))
     keys = [k for k in ([cat_row[2]] + [r[0] for r in post_imgs]) if k]
     _remove_storage_objects(keys)
-    record_audit(user["username"], "blog.category_delete", f"Deleted blog category #{category_id}: {cat_row[1]}")
+    record_audit(user["username"], "blog.category_delete", "blog_categories", str(category_id), f"Deleted blog category #{category_id}: {cat_row[1]}")
     return {"deleted": True, "id": category_id}
 
 
@@ -178,7 +180,10 @@ async def _upload_validated_image(file: UploadFile, prefix: str) -> tuple[str, s
     if not detected:
         raise HTTPException(status_code=400, detail="Only PNG, JPEG, GIF, or WEBP images are supported")
     ext, ctype = detected
-    raw = strip_image_metadata(raw, ext)
+    try:
+        raw = await run_in_threadpool(lambda: strip_image_metadata(raw, ext, strict=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"image.{ext}")) or f"image.{ext}"
     obj_key = tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}-{orig}")
     return obj_key, orig, ctype, raw
@@ -223,7 +228,7 @@ async def upload_category_image(
                 ).fetchone()
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
-        record_audit(user["username"], "blog.category_image", f"Uploaded {orig} to category #{category_id}")
+        record_audit(user["username"], "blog.category_image", "blog_categories", str(category_id), f"Uploaded {orig} to category #{category_id}")
         return _row_to_category(row)
 
     return await run_in_threadpool(_store_cat_img)
@@ -250,7 +255,7 @@ def delete_category_image(category_id: int, user: dict = Depends(require_permiss
         ).fetchone()
     if old_key:
         _remove_storage_objects([old_key])
-    record_audit(user["username"], "blog.category_image_delete", f"Removed image from category #{category_id}")
+    record_audit(user["username"], "blog.category_image_delete", "blog_categories", str(category_id), f"Removed image from category #{category_id}")
     return _row_to_category(row)
 
 
@@ -324,6 +329,7 @@ def create_post(
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Create a blog post in a category with tags, rich text, scheduling, RSS, and alerts."""
+    require_not_demo_mode("Creating blog posts")
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Post title is required")
@@ -373,7 +379,7 @@ def create_post(
         ).fetchone()
 
     post = _row_to_post(full_row)
-    record_audit(user["username"], "blog.post_create", f"Created blog post '{title}' ({post['computed_status']})")
+    record_audit(user["username"], "blog.post_create", "blog_posts", str(row_id), f"Created blog post '{title}' ({post['computed_status']})")
     _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request)
     return post
 
@@ -386,6 +392,7 @@ def update_post(
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Update a blog post's content, category, schedule, RSS flag, or publish state."""
+    require_not_demo_mode("Updating blog posts")
     if body.title is not None and not body.title.strip():
         raise HTTPException(status_code=400, detail="Post title cannot be empty")
     pub_dt = _parse_publish_at(body.publish_at) if body.publish_at is not None else None
@@ -461,7 +468,7 @@ def update_post(
         ).fetchone()
 
     post = _row_to_post(full_row)
-    record_audit(user["username"], "blog.post_update", f"Updated blog post #{post_id}")
+    record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
     if (not was_published and post["is_published"]) or (body.notify_subscribers and post["is_published"]):
         _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request)
     return post
@@ -480,7 +487,7 @@ def delete_post(post_id: int, user: dict = Depends(require_permission("blog.mana
             raise HTTPException(status_code=404, detail="Blog post not found")
     if row[2]:
         _remove_storage_objects([row[2]])
-    record_audit(user["username"], "blog.post_delete", f"Deleted blog post #{post_id}: {row[1]}")
+    record_audit(user["username"], "blog.post_delete", "blog_posts", str(post_id), f"Deleted blog post #{post_id}: {row[1]}")
     return {"deleted": True, "id": post_id}
 
 
@@ -525,7 +532,7 @@ async def upload_post_image(
                 ).fetchone()
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
-        record_audit(user["username"], "blog.post_image", f"Uploaded {orig} to blog post #{post_id}")
+        record_audit(user["username"], "blog.post_image", "blog_posts", str(post_id), f"Uploaded {orig} to blog post #{post_id}")
         return _row_to_post(full_row)
 
     return await run_in_threadpool(_store_post_img)
@@ -554,7 +561,7 @@ def delete_post_image(post_id: int, user: dict = Depends(require_permission("blo
         ).fetchone()
     if old_key:
         _remove_storage_objects([old_key])
-    record_audit(user["username"], "blog.post_image_delete", f"Removed image from blog post #{post_id}")
+    record_audit(user["username"], "blog.post_image_delete", "blog_posts", str(post_id), f"Removed image from blog post #{post_id}")
     return _row_to_post(full_row)
 
 
@@ -621,6 +628,7 @@ def moderate_comment(
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Approve, reject, or return a blog comment to pending moderation."""
+    require_not_demo_mode("Moderating blog comments")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE blog_comments SET status = %s, moderated_by = %s, moderated_at = now() "
@@ -629,7 +637,7 @@ def moderate_comment(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
-    record_audit(user["username"], "blog.comment_moderate", f"Set comment #{comment_id} -> {body.status}")
+    record_audit(user["username"], "blog.comment_moderate", "blog_comments", str(comment_id), f"Set comment #{comment_id} -> {body.status}")
     return {
         "id": row[0],
         "post_id": row[1],
@@ -650,5 +658,5 @@ def delete_comment(comment_id: int, user: dict = Depends(require_permission("blo
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
-    record_audit(user["username"], "blog.comment_delete", f"Deleted comment #{comment_id} by {row[1]}")
+    record_audit(user["username"], "blog.comment_delete", "blog_comments", str(comment_id), f"Deleted comment #{comment_id} by {row[1]}")
     return {"deleted": True, "id": comment_id}

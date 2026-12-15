@@ -127,7 +127,7 @@ def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
     return None
 
 
-def strip_image_metadata(raw: bytes, ext: str) -> bytes:
+def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:
     """Strip EXIF/GPS/camera metadata from uploaded images while preserving orientation."""
     import io
 
@@ -138,6 +138,8 @@ def strip_image_metadata(raw: bytes, ext: str) -> bytes:
     try:
         with Image.open(io.BytesIO(raw)) as img:
             if getattr(img, "is_animated", False):
+                if strict:
+                    raise ValueError("Animated images are not permitted")
                 return raw
             transposed = ImageOps.exif_transpose(img)
             out = io.BytesIO()
@@ -153,10 +155,22 @@ def strip_image_metadata(raw: bytes, ext: str) -> bytes:
             elif fmt_ext == "gif":
                 transposed.save(out, format="GIF")
             else:
+                if strict:
+                    raise ValueError("Unsupported image format")
                 return raw
             stripped = out.getvalue()
-            return stripped if stripped else raw
-    except Exception:
+            if not stripped:
+                if strict:
+                    raise ValueError("Failed to re-encode uploaded image")
+                return raw
+            return stripped
+    except ValueError:
+        if strict:
+            raise
+        return raw
+    except Exception as exc:
+        if strict:
+            raise ValueError("Invalid or unsupported image file") from exc
         return raw
 
 
