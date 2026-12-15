@@ -767,7 +767,22 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     assert sub.status_code == 201, sub.text
     pid = sub.json()["id"]
 
-    # Upload a Survey document on Permit #1 -> auto-indexed into property_surveys
+    # Unverified applicant upload on a 'submitted' permit must NOT pollute property_surveys
+    unverified_up = applicant_client.post(
+        f"/api/permits/{pid}/documents",
+        data={"doc_category": "Land Survey / Photos", "title": "Unverified Draft Survey"},
+        files={"file": ("unverified.pdf", b"%PDF-1.4\nunverified", "application/pdf")},
+    )
+    assert unverified_up.status_code == 201, unverified_up.text
+    prof_before = admin_client.get("/api/permits/parcels/profile?parcel_id=PID-SURV-101")
+    assert prof_before.status_code == 200, prof_before.text
+    assert len(prof_before.json()["surveys"]) == 0
+
+    # Approve the permit; subsequent survey upload is promoted into property_surveys
+    appr = admin_client.patch(f"/api/permits/{pid}", json={"status": "approved"})
+    assert appr.status_code == 200, appr.text
+
+    # Upload a Survey document on approved Permit #1 -> auto-indexed into property_surveys
     up = applicant_client.post(
         f"/api/permits/{pid}/documents",
         data={"doc_category": "Land Survey / Photos", "title": "2026 Boundary Survey"},
