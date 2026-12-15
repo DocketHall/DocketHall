@@ -524,12 +524,6 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         ).fetchone()
         if not f_row:
             raise HTTPException(status_code=404, detail="Form or poll not found or closed")
-        sub_cnt = conn.execute(
-            "SELECT COUNT(*) FROM city_form_submissions WHERE form_id = %s",
-            (form_id,),
-        ).fetchone()[0]
-        if int(sub_cnt or 0) >= _MAX_SUBMISSIONS_PER_FORM:
-            raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         fields = list(f_row[5]) if isinstance(f_row[5], list) else []
         allow_anon = bool(f_row[6])
         sname = body.submitter_name.strip()
@@ -563,6 +557,13 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
                 if val_str and opts and val_str not in opts:
                     raise HTTPException(status_code=400, detail=f"Invalid option for '{fld.get('label', k)}'")
             resp[k] = v
+        cnt_row = conn.execute(
+            "SELECT COUNT(*) FROM city_form_submissions WHERE form_id = %s",
+            (form_id,),
+        ).fetchone()
+        sub_cnt = int(cnt_row[0] or 0) if cnt_row else 0
+        if sub_cnt >= _MAX_SUBMISSIONS_PER_FORM:
+            raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         serialized_resp = json.dumps(resp)
         for fld in fields:
             if not fld.get("required"):
