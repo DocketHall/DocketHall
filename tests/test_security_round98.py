@@ -70,10 +70,17 @@ class SecurityRound98Tests(unittest.TestCase):
             self.assertEqual(c5.exception.status_code, 403)
 
     def test_all_12_blog_routes_audit_calls_use_five_arg_signature(self):
+        import ast
+
         src = (ROOT / "api" / "app" / "blog" / "routes.py").read_text(encoding="utf-8")
-        self.assertEqual(src.count('"blog_categories"'), 5)
-        self.assertEqual(src.count('"blog_posts"'), 5)
-        self.assertEqual(src.count('"blog_comments"'), 2)
+        tree = ast.parse(src)
+        audit_calls = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "record_audit"
+        ]
+        self.assertEqual(len(audit_calls), 12)
+        for call in audit_calls:
+            self.assertGreaterEqual(len(call.args), 5)
 
 
 if __name__ == "__main__":
