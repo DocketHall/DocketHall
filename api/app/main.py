@@ -301,7 +301,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
         p = request.url.path
-        if p == "/api/branding/logo":
+        if p in ("/api/branding/logo", "/api/branding/hero", "/api/agendas/preferences/logo"):
             response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
             response.headers["Vary"] = "Host"
         elif not request.cookies.get(auth.SESSION_COOKIE) and p in (
@@ -309,12 +309,17 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
             "/api/modules/public",
             "/api/codification/public",
             "/api/agendas/public",
+            "/api/calendar/public",
+            "/api/calendar/programs/public",
             "/api/records/public",
             "/api/forms/public",
             "/api/public/transparency",
             "/api/blog/public",
             "/api/gallery/public/albums",
             "/api/pages/public",
+            "/api/directory/public",
+            "/api/directory/locations/public",
+            "/api/docs/public",
             "/api/subscriptions/topics",
             "/api/ai/public/status",
         ):

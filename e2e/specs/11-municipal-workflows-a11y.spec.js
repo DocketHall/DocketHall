@@ -149,8 +149,8 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     await page.goto('/calendar', { waitUntil: 'networkidle' });
     await assertA11yClean(page, '/calendar');
 
-    // Pick a unique future date far enough out to avoid colliding with prior runs
-    const dayOffset = 300 + (Math.floor(Math.random() * 400));
+    // Pick a unique future date within the 365-day booking horizon
+    const dayOffset = 30 + (Math.floor(Math.random() * 300));
     const targetDate = new Date(Date.now() + dayOffset * 86400_000).toISOString().slice(0, 10);
 
     const book1 = await page.request.post('/api/calendar/reservations/public', {

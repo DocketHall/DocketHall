@@ -136,7 +136,9 @@ def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
                     ),
                 )
         _log_agenda_event(conn, agenda_id, "created", user["username"], note)
-        return _load_agenda(conn, agenda_id)
+        loaded = _load_agenda(conn, agenda_id)
+    record_audit(user["username"], "agenda.created", "agendas", str(agenda_id), f"Created agenda '{title}'")
+    return loaded
 
 
 
@@ -151,7 +153,7 @@ def _query_finalized_agendas() -> list[dict]:
         "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
         "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
         f"WHERE {_COUNCIL_FINALIZED_WHERE} "
-        "GROUP BY a.id ORDER BY a.meeting_date DESC NULLS LAST, a.updated_at DESC, a.id DESC"
+        "GROUP BY a.id ORDER BY a.meeting_date DESC NULLS LAST, a.updated_at DESC, a.id DESC LIMIT 200"
     )
     with pool.connection() as conn:
         rows = conn.execute(sql).fetchall()
@@ -264,11 +266,11 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
 def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)
+            "SELECT status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        prev_status, prev_finalized_at = prev[0], prev[1]
+        prev_status, prev_finalized_at, prev_minutes_status = prev[0], prev[1], prev[2]
 
         prefs = _load_preferences(conn) if (body.body is not None or body.status is not None) else None
         if body.body is not None:
@@ -295,7 +297,14 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             )
         )
         set_finalized = is_next_final and not is_prev_final
-        clear_finalized = (next_status is not None) and (not is_next_final)
+        clear_finalized = is_prev_final and (next_status is not None) and (not is_next_final)
+        if clear_finalized and user.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="Only an administrator can un-finalize a finalized agenda")
+        if prev_minutes_status == "approved" and user.get("role") != "admin":
+            if body.minutes_status is not None and body.minutes_status != "approved":
+                raise HTTPException(status_code=403, detail="Only an administrator can revert approved minutes")
+            if body.minutes_notes is not None or body.minutes_attendance is not None:
+                raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
         media_url, media_type = _validate_media(body.media_url, body.media_type)
         set_sched_pub = body.scheduled_publish_at is not None
         sched_pub_dt = None
@@ -368,6 +377,13 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         )
         from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
         prewarm_finalized_agenda_pdfs_async(agenda_id)
+    if clear_finalized:
+        record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{loaded['title']}'")
+    if body.minutes_status is not None and body.minutes_status != prev_minutes_status:
+        if body.minutes_status == "approved":
+            record_audit(user["username"], "agenda.minutes_approved", "agendas", agenda_id, f"Approved minutes for '{loaded['title']}'")
+        elif prev_minutes_status == "approved":
+            record_audit(user["username"], "agenda.minutes_reverted", "agendas", agenda_id, f"Reverted approved minutes for '{loaded['title']}' to '{body.minutes_status}'")
     return loaded
 
 
@@ -435,12 +451,14 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
                 (new_id, it[0], it[1], it[2], it[3], it[4], it[5], it[6]),
             )
         _log_agenda_event(conn, new_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
-        return _load_agenda(conn, new_id)
+        loaded = _load_agenda(conn, new_id)
+    record_audit(user["username"], "agenda.cloned", "agendas", str(new_id), f"Cloned agenda #{agenda_id} as '{src[0]}'")
+    return loaded
 
 
 @router.post("/{agenda_id}/save-template", status_code=201)
 def save_agenda_as_template(
-    agenda_id: int, body: SaveTemplateIn, _: dict = Depends(get_staff_user)
+    agenda_id: int, body: SaveTemplateIn, user: dict = Depends(get_staff_user)
 ):
     name = body.name.strip()
     if not name:
@@ -472,7 +490,8 @@ def save_agenda_as_template(
             "VALUES (%s, %s, %s, %s::jsonb) RETURNING id",
             (name, ag[0], ag[1], json.dumps(tpl_items)),
         ).fetchone()
-        return {"id": row[0], "name": name, "item_count": len(tpl_items)}
+    record_audit(user["username"], "agenda.template_saved", "agendas", str(agenda_id), f"Saved agenda #{agenda_id} as template '{name}'")
+    return {"id": row[0], "name": name, "item_count": len(tpl_items)}
 
 
 @router.delete("/{agenda_id}")

@@ -80,7 +80,9 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/records/requests/public", 30, 60),
     ("GET", "/api/records/requests/public-lookup", 60, 60),
     ("GET", "/api/records/requests/public-download", 30, 60),
-    ("POST", "/api/calendar/reservations/public", 30, 60),
+    ("GET", "/api/calendar/public", 60, 60),
+    ("GET", "/api/calendar/programs/public", 60, 60),
+    ("POST", "/api/calendar/reservations/public", 10, 300),
     ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
     ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),
     ("GET", "/api/codification/public/full.pdf", 10, 60),
@@ -102,6 +104,9 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/blog/rss.xml", 30, 60),
     ("GET", "/api/gallery/public/albums", 60, 60),
     ("GET", "/api/pages/public", 60, 60),
+    ("GET", "/api/directory/public", 60, 60),
+    ("GET", "/api/directory/locations/public", 60, 60),
+    ("GET", "/api/docs/public", 60, 60),
     ("POST", "/api/utilities/accounts/apply", 15, 300),
     ("POST", "/api/utilities/mail-webhook", 60, 60),
     ("POST", "/api/integrations/webhooks", 20, 60),
@@ -182,6 +187,12 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             path.endswith("/packet.pdf") or path.endswith("/minutes.pdf")
         ):
             return "/api/agendas/public/pdf", 20, 60
+        if path.startswith("/api/agendas/public/") and path.endswith("/live-board"):
+            return "/api/agendas/public/live-board", 60, 60
+        if path.startswith("/api/agendas/public/") and path.endswith("/speakers"):
+            return "/api/agendas/public/speakers", 60, 60
+        if path.startswith("/api/agendas/public/") and path.count("/") == 4:
+            return "/api/agendas/public/detail", 60, 60
         if path.startswith("/api/codification/sections/") and path.endswith("/pdf"):
             return "/api/codification/sections/pdf", 20, 60
     if m == "POST":
