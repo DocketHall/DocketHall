@@ -526,7 +526,21 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
             for key in object_keys:
                 if key in seen_keys:
                     continue
-                if current_slug == "default" and key.lstrip("/").startswith("tenants/"):
+                clean_key = (key or "").strip().lstrip("/")
+                if (
+                    not clean_key
+                    or "\\" in clean_key
+                    or "//" in clean_key
+                    or any(ord(c) < 32 or ord(c) == 127 for c in clean_key)
+                    or ".." in clean_key.split("/")
+                ):
+                    warnings.append(f"Skipped invalid object key {key}")
+                    continue
+                if current_slug == "default":
+                    if clean_key.startswith("tenants/"):
+                        warnings.append(f"Skipped cross-tenant object key {key}")
+                        continue
+                elif not clean_key.startswith(f"tenants/{current_slug}/"):
                     warnings.append(f"Skipped cross-tenant object key {key}")
                     continue
                 seen_keys.add(key)
@@ -793,6 +807,8 @@ async def import_archive(
                                     v = tenant_object_key(strip_tenant_prefix(v))
                                 except ValueError as exc:
                                     raise HTTPException(status_code=400, detail=str(exc)) from exc
+                            if tname in ("outbound_webhooks", "core_integrations") and c == "enabled":
+                                v = False
                             if c == "email" and v is None:
                                 v = ""
                             if tname == "public_subscriptions" and c == "token" and not v:

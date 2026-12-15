@@ -146,14 +146,18 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
         prefix += "/"
     tenant = get_current_tenant_slug() or "default"
     full_prefix = f"{prefix}{tenant}/"
-    raw_bucket = (cfg.get("s3_bucket") or "").strip()
-    bucket = _validate_s3_bucket(raw_bucket) if raw_bucket else _bucket()
-    if cfg.get("target_type") == "s3_compatible" and (cfg.get("s3_endpoint") or "").strip():
+    target_type = (cfg.get("target_type") or "local_s3").strip()
+    if target_type == "s3_compatible":
+        endpoint = (cfg.get("s3_endpoint") or "").strip()
+        if not endpoint:
+            raise ValueError("S3-compatible offsite backups require a non-empty s3_endpoint")
+        raw_bucket = (cfg.get("s3_bucket") or "").strip()
+        bucket = _validate_s3_bucket(raw_bucket) if raw_bucket else _bucket()
         allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
         secure = bool(cfg.get("s3_secure", True))
         if not secure and not allow_private:
             raise ValueError("Public S3-compatible backups require TLS (s3_secure=true)")
-        validated_ep, pinned_ip = _resolve_s3_endpoint_target(cfg["s3_endpoint"], require_https=not allow_private)
+        validated_ep, pinned_ip = _resolve_s3_endpoint_target(endpoint, require_https=not allow_private)
         client = BotoS3StorageClient(
             validated_ep,
             access_key=(cfg.get("s3_access_key") or "").strip(),
@@ -163,7 +167,7 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
             pinned_ip=pinned_ip,
         )
         return client, bucket, full_prefix
-    return _storage(), bucket, full_prefix
+    return _storage(), _bucket(), full_prefix
 
 
 class BackupPolicyIn(BaseModel):
