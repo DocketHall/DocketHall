@@ -201,45 +201,6 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             {"tool": name, "summary": f"Updated item #{item_id} ('{new_title}') on {ag_exists[1]}", "route": f"/app/agendas/{ag_id}"},
         )
 
-    if name == "add_agenda_item_attachment":
-        from ..auth import is_demo_mode
-        if is_demo_mode():
-            return {"ok": False, "error": "Adding agenda item attachments is disabled in demo mode"}, None
-        from .. import agendas as _agendas
-
-        ag_id = int(args["agenda_id"])
-        ag_row = conn.execute("SELECT id, title FROM agendas WHERE id = %s", (ag_id,)).fetchone()
-        if not ag_row:
-            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-        if args.get("item_id") is not None:
-            item_id = int(args["item_id"])
-            it_row = conn.execute(
-                "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s",
-                (item_id, ag_id),
-            ).fetchone()
-        else:
-            it_row = conn.execute(
-                "SELECT id, title FROM agenda_items WHERE agenda_id = %s ORDER BY id DESC LIMIT 1",
-                (ag_id,),
-            ).fetchone()
-        if not it_row:
-            return {"ok": False, "error": f"No agenda item found on agenda #{ag_id}. Add an agenda item first."}, None
-        item_id = it_row[0]
-        doc_title = str(args.get("title") or "").strip() or "Attachment"
-        doc_content = str(args.get("content") or "").strip()
-        if not doc_content:
-            return {"ok": False, "error": "Attachment content cannot be empty"}, None
-        _agendas.create_text_document(
-            ag_id,
-            item_id,
-            _agendas.TextDocIn(title=doc_title, content=doc_content),
-            user,
-        )
-        return (
-            {"ok": True, "agenda_id": ag_id, "item_id": item_id, "title": doc_title},
-            {"tool": name, "summary": f"Attached '{doc_title}' to '{it_row[1]}' on {ag_row[1]}", "route": f"/app/agendas/{ag_id}"},
-        )
-
     if name == "create_todo":
         title = str(args.get("title") or "").strip()
         due_raw = str(args.get("due_date") or "").strip()
@@ -632,8 +593,8 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
                 "body": r[2],
                 "meeting_date": r[3].isoformat() if r[3] else None,
                 "status": r[4],
-                "uploaded_packet_name": r[5] or "",
-                "uploaded_minutes_name": r[6] or "",
+                "uploaded_packet_name": _wrap_untrusted(r[5]),
+                "uploaded_minutes_name": _wrap_untrusted(r[6]),
                 "packet_excerpt": _wrap_untrusted(p_snip[:600]) if p_snip else "",
                 "minutes_excerpt": _wrap_untrusted(m_snip[:600]) if m_snip else "",
                 "matched_items": [

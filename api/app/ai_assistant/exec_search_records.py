@@ -50,13 +50,12 @@ def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key
     except Exception:
         logger.warning("Unable to read repository file id=%s", fid, exc_info=True)
         return ({"ok": False, "error": f"Unable to read file {fname_doc}"}, None)
-    safe_text = (text or "").replace("</untrusted_document_content>", "[/untrusted_document_content]")
     return (
         {
             "ok": True,
             "file_id": fid,
             "filename": fname_doc,
-            "text": f"<untrusted_document_content>\n{safe_text}\n</untrusted_document_content>",
+            "text": _wrap_untrusted(text),
             "truncated": truncated,
         },
         None,
@@ -134,21 +133,6 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 ],
             })
         return ({"ok": True, "records": records}, None)
-
-    if name == "read_record_file":
-        fid = int(args.get("file_id"))
-        pub_only = not has_permission(user, "records.manage")
-        pub_vis_d = " AND d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < CURRENT_DATE::text)"
-        frow = conn.execute(
-            "SELECT f.filename, f.content_type, f.object_key "
-            "FROM repository_files f "
-            "JOIN repository_documents d ON d.id = f.document_id "
-            "WHERE f.id = %s" + (pub_vis_d if pub_only else ""),
-            (fid,),
-        ).fetchone()
-        if not frow:
-            return ({"ok": False, "error": f"File id {fid} not found"}, None)
-        return _read_record_file_from_storage(fid, frow[0], frow[1] or "", frow[2])
 
     if name == "search_city_code":
         q = str(args.get("query") or "").strip()
@@ -574,7 +558,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             {
                 "ok": True,
                 "foia_requests": [
-                    {"request_number": r[0], "requester_name": r[1], "subject": _wrap_untrusted(r[2]), "department": r[3], "status": r[4], "due_date": r[5], "assigned_to": r[6]}
+                    {"request_number": r[0], "requester_name": _wrap_untrusted(r[1]), "subject": _wrap_untrusted(r[2]), "department": r[3], "status": r[4], "due_date": r[5], "assigned_to": r[6]}
                     for r in rows
                 ],
             },
@@ -690,8 +674,8 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                         "event_date": r[2].isoformat() if r[2] else None,
                         "start_time": r[3],
                         "end_time": r[4],
-                        "event_title": r[5],
-                        "requester_name": r[6],
+                        "event_title": _wrap_untrusted(r[5]),
+                        "requester_name": _wrap_untrusted(r[6]),
                         "status": r[7],
                         "payment_status": r[8],
                         "fee_amount": r[9],
