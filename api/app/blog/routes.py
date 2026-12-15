@@ -23,6 +23,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
@@ -191,34 +192,41 @@ async def upload_category_image(
 ):
     """Upload a header image for a blog category."""
     require_not_demo_mode("Uploading blog category images")
-    with pool.connection() as conn:
-        existing = conn.execute(
-            "SELECT image_key FROM blog_categories WHERE id = %s",
-            (category_id,),
-        ).fetchone()
-        if not existing:
-            raise HTTPException(status_code=404, detail="Blog category not found")
-    obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/categories/{category_id}")
-    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        with pool.connection() as conn, conn.transaction():
-            locked = conn.execute(
-                "SELECT image_key FROM blog_categories WHERE id = %s FOR UPDATE",
+    def _preflight_cat() -> None:
+        with pool.connection() as conn:
+            existing = conn.execute(
+                "SELECT image_key FROM blog_categories WHERE id = %s",
                 (category_id,),
             ).fetchone()
-            if not locked:
+            if not existing:
                 raise HTTPException(status_code=404, detail="Blog category not found")
-            old_key = locked[0]
-            row = conn.execute(
-                sql.SQL(
-                    "UPDATE blog_categories SET image_key = %s, image_filename = %s, updated_at = now() "
-                    "WHERE id = %s RETURNING {}"
-                ).format(sql.SQL(_CAT_COLS)),
-                (obj_key, orig, category_id),
-            ).fetchone()
-    if old_key and old_key != obj_key:
-        _remove_storage_objects([old_key])
-    record_audit(user["username"], "blog.category_image", f"Uploaded {orig} to category #{category_id}")
-    return _row_to_category(row)
+
+    await run_in_threadpool(_preflight_cat)
+    obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/categories/{category_id}")
+
+    def _store_cat_img() -> dict:
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+            with pool.connection() as conn, conn.transaction():
+                locked = conn.execute(
+                    "SELECT image_key FROM blog_categories WHERE id = %s FOR UPDATE",
+                    (category_id,),
+                ).fetchone()
+                if not locked:
+                    raise HTTPException(status_code=404, detail="Blog category not found")
+                old_key = locked[0]
+                row = conn.execute(
+                    sql.SQL(
+                        "UPDATE blog_categories SET image_key = %s, image_filename = %s, updated_at = now() "
+                        "WHERE id = %s RETURNING {}"
+                    ).format(sql.SQL(_CAT_COLS)),
+                    (obj_key, orig, category_id),
+                ).fetchone()
+        if old_key and old_key != obj_key:
+            _remove_storage_objects([old_key])
+        record_audit(user["username"], "blog.category_image", f"Uploaded {orig} to category #{category_id}")
+        return _row_to_category(row)
+
+    return await run_in_threadpool(_store_cat_img)
 
 
 @router.delete("/categories/{category_id}/image")
@@ -484,36 +492,43 @@ async def upload_post_image(
 ):
     """Upload a featured cover image for a blog post."""
     require_not_demo_mode("Uploading blog post images")
-    with pool.connection() as conn:
-        existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
-        if not existing:
-            raise HTTPException(status_code=404, detail="Blog post not found")
-    obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/posts/{post_id}")
-    with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        with pool.connection() as conn, conn.transaction():
-            locked = conn.execute(
-                "SELECT image_key FROM blog_posts WHERE id = %s FOR UPDATE",
-                (post_id,),
-            ).fetchone()
-            if not locked:
+    def _preflight_post() -> None:
+        with pool.connection() as conn:
+            existing = conn.execute("SELECT image_key FROM blog_posts WHERE id = %s", (post_id,)).fetchone()
+            if not existing:
                 raise HTTPException(status_code=404, detail="Blog post not found")
-            old_key = locked[0]
-            conn.execute(
-                "UPDATE blog_posts SET image_key = %s, image_filename = %s, updated_at = now() WHERE id = %s",
-                (obj_key, orig, post_id),
-            )
-            full_row = conn.execute(
-                sql.SQL(
-                    "SELECT {} FROM blog_posts p "
-                    "JOIN blog_categories c ON c.id = p.category_id "
-                    "{} WHERE p.id = %s"
-                ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
-                (post_id,),
-            ).fetchone()
-    if old_key and old_key != obj_key:
-        _remove_storage_objects([old_key])
-    record_audit(user["username"], "blog.post_image", f"Uploaded {orig} to blog post #{post_id}")
-    return _row_to_post(full_row)
+
+    await run_in_threadpool(_preflight_post)
+    obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/posts/{post_id}")
+
+    def _store_post_img() -> dict:
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+            with pool.connection() as conn, conn.transaction():
+                locked = conn.execute(
+                    "SELECT image_key FROM blog_posts WHERE id = %s FOR UPDATE",
+                    (post_id,),
+                ).fetchone()
+                if not locked:
+                    raise HTTPException(status_code=404, detail="Blog post not found")
+                old_key = locked[0]
+                conn.execute(
+                    "UPDATE blog_posts SET image_key = %s, image_filename = %s, updated_at = now() WHERE id = %s",
+                    (obj_key, orig, post_id),
+                )
+                full_row = conn.execute(
+                    sql.SQL(
+                        "SELECT {} FROM blog_posts p "
+                        "JOIN blog_categories c ON c.id = p.category_id "
+                        "{} WHERE p.id = %s"
+                    ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
+                    (post_id,),
+                ).fetchone()
+        if old_key and old_key != obj_key:
+            _remove_storage_objects([old_key])
+        record_audit(user["username"], "blog.post_image", f"Uploaded {orig} to blog post #{post_id}")
+        return _row_to_post(full_row)
+
+    return await run_in_threadpool(_store_post_img)
 
 
 @router.delete("/posts/{post_id}/image")

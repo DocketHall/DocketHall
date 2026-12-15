@@ -849,37 +849,37 @@ def send_minutes_for_approval(
     doc_title = f"Draft Minutes — {agenda['title']}{date_part}"
     digest = hashlib.sha256(pdf_bytes).hexdigest()
 
-    with pool.connection() as conn, conn.transaction():
-        pos_row = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-            (body.target_agenda_id,),
-        ).fetchone()
-        next_pos = pos_row[0] if pos_row else 1
-        item_row = conn.execute(
-            "INSERT INTO agenda_items "
-            "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (
-                body.target_agenda_id,
-                next_pos,
-                item_title,
-                f"Proposed meeting minutes from {agenda['title']}{date_part} submitted for approval.",
-                section_name,
-                rec_motion,
-                agenda_id,
-            ),
-        ).fetchone()
-        new_item_id = item_row[0]
-
-        obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/items/{new_item_id}/{uuid.uuid4().hex[:8]}_{filename}")
-        with staged_object(
-            _storage(),
-            _bucket(),
-            obj_key,
-            io.BytesIO(pdf_bytes),
-            length=len(pdf_bytes),
-            content_type="application/pdf",
-        ):
+    obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/minutes/{uuid.uuid4().hex[:8]}_{filename}")
+    with staged_object(
+        _storage(),
+        _bucket(),
+        obj_key,
+        io.BytesIO(pdf_bytes),
+        length=len(pdf_bytes),
+        content_type="application/pdf",
+    ):
+        with pool.connection() as conn, conn.transaction():
+            _require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
+            pos_row = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+                (body.target_agenda_id,),
+            ).fetchone()
+            next_pos = pos_row[0] if pos_row else 1
+            item_row = conn.execute(
+                "INSERT INTO agenda_items "
+                "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (
+                    body.target_agenda_id,
+                    next_pos,
+                    item_title,
+                    f"Proposed meeting minutes from {agenda['title']}{date_part} submitted for approval.",
+                    section_name,
+                    rec_motion,
+                    agenda_id,
+                ),
+            ).fetchone()
+            new_item_id = item_row[0]
             conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "

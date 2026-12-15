@@ -24,6 +24,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -670,26 +671,30 @@ async def upload_my_contractor_coi(
 ):
     """Allow a contractor to upload an updated Certificate of Insurance (sets status to pending for verification)."""
     require_not_demo_mode("Uploading contractor COI")
-    with pool.connection() as conn, conn.transaction():
-        cur = _find_user_contractor_row(conn, user)
-        if not cur:
-            raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
-        cur_status = (cur[14] or "").strip().lower()
-        if cur_status in ("revoked", "suspended"):
-            raise HTTPException(
-                status_code=403,
-                detail=f"Your contractor registration is {cur_status} and cannot be updated online; please contact City Hall for reinstatement.",
-            )
-        cid = cur[0]
-        doc_cnt = conn.execute(
-            "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
-            (cid,),
-        ).fetchone()[0]
-        if doc_cnt >= MAX_SELF_CONTRACTOR_DOCS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached",
-            )
+    def _find_contractor_preflight() -> int:
+        with pool.connection() as conn, conn.transaction():
+            cur = _find_user_contractor_row(conn, user)
+            if not cur:
+                raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
+            cur_status = (cur[14] or "").strip().lower()
+            if cur_status in ("revoked", "suspended"):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Your contractor registration is {cur_status} and cannot be updated online; please contact City Hall for reinstatement.",
+                )
+            cid_val = cur[0]
+            doc_cnt = conn.execute(
+                "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
+                (cid_val,),
+            ).fetchone()[0]
+            if doc_cnt >= MAX_SELF_CONTRACTOR_DOCS:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached",
+                )
+            return cid_val
+
+    cid = await run_in_threadpool(_find_contractor_preflight)
     c = await _store_contractor_coi_doc(
         cid,
         file,
@@ -708,7 +713,8 @@ async def upload_my_contractor_coi(
         tenant = (get_current_tenant_slug() or "default").lower().strip()
         can_email, _, _ = rate_limiter.check("contractor_coi_email", f"{tenant}:{cid}", 2, 3600)
     if can_email:
-        send_notification_email(
+        await run_in_threadpool(
+            send_notification_email,
             "permits_submitted",
             f"[DocketHall] Contractor COI Uploaded (Pending Review): {c['business_name']}",
             f"Contractor {c['business_name']} ({c['license_number']}) uploaded a new Certificate of Insurance for verification.",

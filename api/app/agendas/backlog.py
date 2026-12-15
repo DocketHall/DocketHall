@@ -348,19 +348,26 @@ async def upload_backlog_document(
                 (item_id,),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Backlog item not found")
-            next_pos = conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-                (item_id,),
-            ).fetchone()[0]
-            object_key = tenant_object_key(f"backlog/{item_id}/{digest[:12]}_{safe_name}")
-            with staged_object(
-                _storage(),
-                _bucket(),
-                object_key,
-                io.BytesIO(data),
-                length=len(data),
-                content_type=content_type,
-            ):
+
+        object_key = tenant_object_key(f"backlog/{item_id}/{digest[:12]}_{safe_name}")
+        with staged_object(
+            _storage(),
+            _bucket(),
+            object_key,
+            io.BytesIO(data),
+            length=len(data),
+            content_type=content_type,
+        ):
+            with pool.connection() as conn, conn.transaction():
+                if not conn.execute(
+                    "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
+                    (item_id,),
+                ).fetchone():
+                    raise HTTPException(status_code=404, detail="Backlog item not found")
+                next_pos = conn.execute(
+                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
+                    (item_id,),
+                ).fetchone()[0]
                 conn.execute(
                     "INSERT INTO agenda_documents "
                     "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
