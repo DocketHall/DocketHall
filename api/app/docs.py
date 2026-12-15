@@ -233,7 +233,7 @@ def list_public_docs():
             "       is_published, updated_by, created_at, updated_at "
             "FROM core_help_docs "
             "WHERE is_published = TRUE AND audience IN ('all', 'public') "
-            "ORDER BY sort_order ASC, id ASC"
+            "ORDER BY sort_order ASC, id ASC LIMIT 200"
         ).fetchall()
     return [_row_to_dict(r) for r in rows]
 
@@ -268,6 +268,7 @@ def create_doc(
     body: DocIn,
     user: dict = Depends(require_permission("settings.manage")),
 ):
+    require_not_demo_mode("Creating help documentation")
     title = (body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
@@ -301,6 +302,7 @@ def update_doc(
     body: DocIn,
     user: dict = Depends(require_permission("settings.manage")),
 ):
+    require_not_demo_mode("Updating help documentation")
     title = (body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
