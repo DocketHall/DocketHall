@@ -27,8 +27,8 @@ def csv_safe(val: Any) -> Any:
         return val
     if not val:
         return val
-    stripped = val.lstrip(" \t\r\n")
-    if val[0] in ("=", "+", "-", "@", "\t", "\r", "\n") or (stripped and stripped[0] in ("=", "+", "-", "@")):
+    stripped = val.lstrip()
+    if val[0] in ("=", "+", "-", "@") or val[0].isspace() or (stripped and stripped[0] in ("=", "+", "-", "@")):
         if val[0] == "-" and _NEG_NUM_RE.fullmatch(val):
             return val
         return "'" + val
