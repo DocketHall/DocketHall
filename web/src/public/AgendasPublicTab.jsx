@@ -221,7 +221,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                   )}
                 </td>
                 <td>{a.body || '—'}</td>
-                <td>{a.meeting_date || '—'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{a.meeting_date || '—'}</td>
                 <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
                 <td>{a.item_count}</td>
                 <td>
