@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
