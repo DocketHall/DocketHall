@@ -18,10 +18,11 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import require_not_demo_mode
+from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..integrations import send_notification_email
 from ..registry import require_public_card_enabled
@@ -38,6 +39,11 @@ class PublicSpeakerIn(BaseModel):
     phone: str = Field("", max_length=60)
     stance: Literal["in_favor", "opposed", "neutral"] = "neutral"
     topic_note: str = Field("", max_length=500)
+
+    @field_validator("email")
+    @classmethod
+    def _check_email(cls, v: str) -> str:
+        return validate_optional_email(v)
 
 
 class StaffSpeakerIn(PublicSpeakerIn):
