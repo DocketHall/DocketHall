@@ -577,5 +577,9 @@ def export_gl_reconciliation_csv(
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="dockethall-gl-reconciliation.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="dockethall-gl-reconciliation.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
