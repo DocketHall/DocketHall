@@ -32,6 +32,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, staged_object, validate_document_upload
 from ..db import pool
@@ -125,6 +126,23 @@ async def upload_permit_document(
         content_type=ctype,
     ):
         with pool.connection() as conn, conn.transaction():
+            conn.execute(
+                "SELECT id, status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
+                (permit_id,),
+            )
+            permit = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+            if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Documents cannot be uploaded to a {permit['status']} permit",
+                )
+            if inspection_id is not None:
+                insp_ok = conn.execute(
+                    "SELECT 1 FROM permit_inspections WHERE id = %s AND permit_id = %s",
+                    (inspection_id, permit_id),
+                ).fetchone()
+                if not insp_ok:
+                    raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
             conn.execute(
                 "INSERT INTO permit_documents "
                 "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round) "
@@ -437,6 +455,7 @@ def toggle_supersede_document(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    require_not_demo_mode("Toggling permit document superseded status")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE permit_documents SET is_superseded = NOT is_superseded "
@@ -466,11 +485,18 @@ def delete_permit_document(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     require_not_demo_mode("Deleting permit documents")
-    with pool.connection() as conn:
+    object_key_to_remove = ""
+    with pool.connection() as conn, conn.transaction():
+        locked_row = conn.execute(
+            "SELECT status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
+            (permit_id,),
+        ).fetchone()
+        if not locked_row:
+            raise HTTPException(status_code=404, detail="Permit not found")
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and permit["status"] not in ("submitted", "needs_info"):
+        if not is_mgr and locked_row[0] not in ("submitted", "needs_info"):
             raise HTTPException(status_code=400, detail="Documents cannot be removed after review approval")
         if not is_mgr:
             doc_owner = conn.execute(
@@ -488,12 +514,28 @@ def delete_permit_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
+        object_key_to_remove = row[0] or ""
         conn.execute(
             "DELETE FROM property_surveys WHERE permit_id = %s AND object_key = %s",
-            (permit_id, row[0]),
+            (permit_id, object_key_to_remove),
         )
-        _remove_storage_objects([row[0]])
-        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Document Removed', %s, %s)",
+            (permit_id, user["username"], f"{row[1]}: {row[2]} ({row[3]})"),
+        )
+        record_audit(
+            user["username"],
+            "permits.document_deleted",
+            "permits",
+            permit_id,
+            f"Deleted {row[1]}: {row[2]} ({row[3]})",
+            conn=conn,
+        )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+    if object_key_to_remove:
+        _remove_storage_objects([object_key_to_remove])
     _notify_permit_staff(
         "permits_documents",
         updated,

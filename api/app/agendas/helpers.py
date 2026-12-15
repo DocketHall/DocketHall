@@ -74,9 +74,9 @@ def _is_council_finalized(conn, agenda_id: int) -> bool:
 
 
 def _require_agenda_not_finalized(conn, agenda_id: int, not_found_detail: str = "Agenda not found") -> None:
-    """Raise 404 if agenda does not exist, or 400 if it is finalized."""
+    """Raise 404 if agenda does not exist, or 400 if it is finalized. Locks the agenda row."""
     ag = conn.execute(
-        "SELECT status, finalized_at FROM agendas WHERE id = %s",
+        "SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE",
         (agenda_id,),
     ).fetchone()
     if not ag:
