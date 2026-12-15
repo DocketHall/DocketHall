@@ -16,6 +16,8 @@
 """AI Assistant model config, provider helpers, and Gemini tool declarations."""
 from __future__ import annotations
 
+import re
+
 from fastapi import HTTPException, Request
 from psycopg import sql
 
@@ -79,12 +81,17 @@ _DEMO_BLOCKED_TOOLS = frozenset({
 })
 
 
+_UNTRUSTED_CLOSE_TAG_RE = re.compile(r"</\s*untrusted_document_content\s*>", re.IGNORECASE)
+_UNTRUSTED_OPEN_TAG_RE = re.compile(r"<\s*untrusted_document_content\s*>", re.IGNORECASE)
+
+
 def _wrap_untrusted(text: object) -> str:
     """Wrap untrusted citizen-submitted or external text in prompt-injection delimiters."""
     raw = str(text or "")
     if not raw:
         return ""
-    safe = raw.replace("</untrusted_document_content>", "[/untrusted_document_content]")
+    safe = _UNTRUSTED_CLOSE_TAG_RE.sub("[/untrusted_document_content]", raw)
+    safe = _UNTRUSTED_OPEN_TAG_RE.sub("[untrusted_document_content]", safe)
     return f"<untrusted_document_content>\n{safe}\n</untrusted_document_content>"
 
 
