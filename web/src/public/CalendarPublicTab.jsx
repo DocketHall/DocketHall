@@ -197,7 +197,7 @@ export default function CalendarPublicTab({ features = {} }) {
                   onClick={() => setEvDate(iso)}
                   style={{
                     minHeight: 74,
-                    border: evDate === iso ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                    border: evDate === iso ? '2px solid #1d4ed8' : '1px solid #e2e8f0',
                     borderRadius: 4,
                     padding: 4,
                     background: '#fff',
@@ -209,6 +209,7 @@ export default function CalendarPublicTab({ features = {} }) {
                 >
                   <button
                     type="button"
+                    aria-pressed={evDate === iso}
                     aria-label={`${dayNum} — ${iso}${dayItems.length ? `, ${dayItems.length} event(s)` : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();

@@ -197,7 +197,8 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     <button
                       type="button"
                       className="btn sm danger"
-                      style={{ fontSize: '.72rem', padding: '1px 6px' }}
+                      aria-label={`Remove custom question ${f.label || idx + 1}`}
+                      style={{ fontSize: '.72rem', padding: '1px 6px', minWidth: 24, minHeight: 24 }}
                       onClick={() => onSave(fields.filter((_, i) => i !== idx))}
                     >
                       &times;
@@ -464,6 +465,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
         <div
           role="button"
           tabIndex={0}
+          aria-expanded={expanded}
           onClick={() => setExpanded(v => !v)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
           style={{ cursor: 'pointer', flex: 1, minWidth: 240 }}
@@ -500,7 +502,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           {permitType.description && <div className="muted" style={{ fontSize: '.84rem', marginTop: 2, marginLeft: '1.1rem' }}>{permitType.description}</div>}
         </div>
         <div className="actions">
-          <button type="button" className="btn sm" onClick={() => setExpanded(v => !v)}>
+          <button type="button" className="btn sm" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
             {expanded ? 'Collapse' : 'Expand'}
           </button>
           <button type="button" className="btn sm" onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}>

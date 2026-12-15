@@ -341,6 +341,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Remove question ${f.label || idx + 1}`}
                         onClick={() => {
                           if (editingFieldIdx === idx) resetFieldBuilder();
                           setFormDraft((d) => ({ ...d, fields: d.fields.filter((_, i) => i !== idx) }));
@@ -443,7 +444,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <>
       <div className="card">
         <h2>Configured Forms &amp; Polls ({forms.length})</h2>
-        <table aria-label="Configured Forms & Polls ( )">
+        <table aria-label="Configured Forms & Polls">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
           </thead>
@@ -519,7 +520,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             <p className="muted">No submissions yet.</p>
           ) : (
             <>
-            <table aria-label="Responses: ( )">
+            <table aria-label={`Responses for ${selectedForm.title}`}>
               <thead>
                 <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>
               </thead>

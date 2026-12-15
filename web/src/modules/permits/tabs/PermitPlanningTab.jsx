@@ -196,6 +196,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Remove abutting owner ${ow.name || ow.address || idx + 1}`}
                       onClick={() => setPlanForm((f) => ({ ...f, abutting_owners: f.abutting_owners.filter((_, j) => j !== idx) }))}
                     >
                       ×

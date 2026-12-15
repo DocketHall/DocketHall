@@ -464,7 +464,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table aria-label="My Facility Reservations ( )">
+              <table aria-label="My Facility Reservations">
                 <thead>
                   <tr>
                     <th scope="col">Confirmation #</th>
@@ -513,7 +513,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table aria-label="My FOIA / Public Records Requests ( )">
+              <table aria-label="My FOIA / Public Records Requests">
                 <thead>
                   <tr>
                     <th scope="col">Request #</th>
@@ -569,7 +569,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table aria-label="My Utility Bills, Citations & Fees ( )">
+              <table aria-label="My Utility Bills, Citations & Fees">
                 <thead>
                   <tr>
                     <th scope="col">Reference #</th>
@@ -614,7 +614,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 </p>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
-                  <table aria-label="Submitted Forms ( )">
+                  <table aria-label="Submitted Forms">
                     <thead>
                       <tr>
                         <th scope="col">Form</th>

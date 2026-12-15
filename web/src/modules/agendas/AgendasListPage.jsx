@@ -35,7 +35,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
         <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
       ) : (
         <>
-          <table aria-label="( )">
+          <table aria-label={sec.name}>
             <thead>
               <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
             </thead>
