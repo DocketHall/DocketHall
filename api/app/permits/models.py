@@ -849,7 +849,7 @@ def _clean_checklist(raw: list[dict[str, Any]] | None) -> list[dict[str, str]]:
 
 
 class PermitMessageIn(BaseModel):
-    body: str = Field(..., max_length=200000)
+    body: str = Field(..., max_length=20000)
     is_internal: bool = False
 
 
@@ -892,12 +892,12 @@ class ComplianceProgramIn(BaseModel):
     program_type: str = Field(default="Rental Housing", max_length=1000)
     property_address: str = Field(..., max_length=500)
     parcel_id: str = Field(default="", max_length=500)
-    unit_count: int = 1
+    unit_count: int = Field(default=1, ge=1, le=100_000)
     owner_name: str = Field(default="", max_length=500)
     local_agent_name: str = Field(default="", max_length=500)
     local_agent_phone: str = Field(default="", max_length=40)
     local_agent_email: str = Field(default="", max_length=254)
-    cycle_months: int = 12
+    cycle_months: int = Field(default=12, ge=1, le=600)
     last_inspected_date: str = Field(default="", max_length=64)
     next_inspection_date: str = Field(default="", max_length=64)
     last_result: str = Field(default="pending", max_length=1000)
@@ -916,12 +916,12 @@ class ComplianceProgramPatch(BaseModel):
     program_type: str | None = Field(default=None, max_length=1000)
     property_address: str | None = Field(default=None, max_length=500)
     parcel_id: str | None = Field(default=None, max_length=500)
-    unit_count: int | None = None
+    unit_count: int | None = Field(default=None, ge=1, le=100_000)
     owner_name: str | None = Field(default=None, max_length=500)
     local_agent_name: str | None = Field(default=None, max_length=500)
     local_agent_phone: str | None = Field(default=None, max_length=40)
     local_agent_email: str | None = Field(default=None, max_length=254)
-    cycle_months: int | None = None
+    cycle_months: int | None = Field(default=None, ge=1, le=600)
     last_inspected_date: str | None = Field(default=None, max_length=64)
     next_inspection_date: str | None = Field(default=None, max_length=64)
     last_result: str | None = Field(default=None, max_length=1000)
