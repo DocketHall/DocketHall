@@ -196,7 +196,8 @@ tbody tr:hover { background: #f8fafc; }
 .badge.draft { background: #fef3c7; color: #92400e; }
 .actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
 .muted { color: #616e7c; font-size: .9rem; }
-.editable { cursor: pointer; border-radius: 4px; transition: background .12s; }
+.editable { cursor: pointer; border-radius: 4px; transition: background .12s; min-height: 24px; min-width: 24px; }
+span.editable { display: inline-flex; align-items: center; }
 .editable:hover { background: var(--cd-tint); }
 .editable-empty { font-style: italic; color: #52606d; }
 .tabs { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--cd-border); padding-bottom: 0; overflow-x: auto; scrollbar-width: thin; }
