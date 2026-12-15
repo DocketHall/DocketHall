@@ -272,14 +272,21 @@ def update_asset(
 @router.delete("/assets/{asset_id}")
 def delete_asset(asset_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting municipal assets")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "DELETE FROM municipal_assets WHERE id = %s RETURNING asset_tag",
             (asset_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Asset not found")
-    record_audit(user["username"], "complaints.asset_delete", "municipal_assets", str(asset_id), f"Deleted asset {row[0]}", conn=conn)
+        record_audit(
+            user["username"],
+            "complaints.asset_delete",
+            "municipal_assets",
+            str(asset_id),
+            f"Deleted asset {row[0]}",
+            conn=conn,
+        )
     return {"deleted": True, "id": asset_id}
 
 
