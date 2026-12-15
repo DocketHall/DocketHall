@@ -513,11 +513,12 @@ def get_section_pdf(section_id: int, request: Request):
             raise HTTPException(status_code=404, detail="Code section not found")
         child_rows = conn.execute(
             "WITH RECURSIVE sub AS ("
-            "  SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date, sort_order, 1 AS depth "
+            "  SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date, sort_order, 1 AS depth, ARRAY[id] AS path "
             "  FROM code_sections WHERE parent_id = %s AND is_published = TRUE "
             "  UNION ALL "
-            "  SELECT cs.id, cs.parent_id, cs.section_number, cs.title, cs.body, cs.ordinance_ref, cs.effective_date, cs.sort_order, sub.depth + 1 "
-            "  FROM code_sections cs JOIN sub ON cs.parent_id = sub.id WHERE cs.is_published = TRUE"
+            "  SELECT cs.id, cs.parent_id, cs.section_number, cs.title, cs.body, cs.ordinance_ref, cs.effective_date, cs.sort_order, sub.depth + 1, sub.path || cs.id "
+            "  FROM code_sections cs JOIN sub ON cs.parent_id = sub.id "
+            "  WHERE cs.is_published = TRUE AND NOT (cs.id = ANY(sub.path)) AND sub.depth < 32"
             ") SELECT section_number, title, body, ordinance_ref, effective_date, depth FROM sub ORDER BY depth, sort_order, section_number",
             (section_id,),
         ).fetchall()
