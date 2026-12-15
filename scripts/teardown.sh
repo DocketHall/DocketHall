@@ -35,11 +35,20 @@ fi
 docker stack rm "$STACK_NAME"
 
 if [ "$PURGE" = true ]; then
+  if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
+    if [ "$STACK_NAME" = "civicdesk" ]; then
+      CIVICDESK_SECRET_PREFIX=""
+    else
+      CIVICDESK_SECRET_PREFIX="${STACK_NAME}_"
+    fi
+  fi
   echo "Waiting for services to stop..."
   while docker ps -q --filter "label=com.docker.stack.namespace=$STACK_NAME" | grep -q .; do sleep 2; done
   sleep 3
   docker volume rm "${STACK_NAME}_records_data" "${STACK_NAME}_pgdata" "${STACK_NAME}_seaweedfs_data" "${STACK_NAME}_upgrade_data" 2>/dev/null || true
-  docker secret rm postgres_password 2>/dev/null || true
-  docker config rm civicdesk_db_init_v1 2>/dev/null || true
+  docker secret rm "${CIVICDESK_SECRET_PREFIX}postgres_password" 2>/dev/null || true
+  if [ "$STACK_NAME" = "civicdesk" ]; then
+    docker config rm civicdesk_db_init_v1 civicdesk_db_init_v2 2>/dev/null || true
+  fi
   echo "Purged volumes, secrets and configs."
 fi

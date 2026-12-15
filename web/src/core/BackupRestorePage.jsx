@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, downloadBackupArchive, downloadOffsiteSnapshot } from './api.js';
+import { safeHttpUrl } from './safeUrl.js';
 import StorageFilesPanel from './StorageFilesPanel.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -113,13 +114,10 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/backup/import', {
+      const data = await api('/api/backup/import', {
         method: 'POST',
-        credentials: 'same-origin',
         body: fd,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `Restore failed (${res.status})`);
       if (fileRef.current) fileRef.current.value = '';
       const totalRows = Object.values(data.row_counts || {}).reduce((a, b) => a + b, 0);
       setMsg({ text: `Restored ${totalRows} database rows and ${data.restored_files || 0} files.`, isError: false });
@@ -249,8 +247,8 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                       <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                       <strong>{chk.label}</strong>
                     </div>
-                    {!chk.done && (
-                      <a className="btn sm" href={chk.route}>Configure &rarr;</a>
+                    {!chk.done && safeHttpUrl(chk.route) && (
+                      <a className="btn sm" href={safeHttpUrl(chk.route)}>Configure &rarr;</a>
                     )}
                   </div>
                 ))}
