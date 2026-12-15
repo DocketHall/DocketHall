@@ -39,6 +39,7 @@ from .auth import (
     require_infra_admin,
     require_not_demo_mode,
     require_permission,
+    require_recent_reauth,
 )
 from .blog_utils import validate_optional_email
 from .db import pool
@@ -244,7 +245,11 @@ def get_google_cloud_config(user: dict = Depends(require_admin)):
 
 
 @router.put("/google-cloud")
-def update_google_cloud_config(body: GoogleCloudConfigIn, admin: dict = Depends(require_infra_admin)):
+def update_google_cloud_config(
+    body: GoogleCloudConfigIn,
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Modifying Google Cloud configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -372,7 +377,10 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
 
 
 @router.delete("/google-cloud")
-def delete_google_cloud_config(admin: dict = Depends(require_infra_admin)):
+def delete_google_cloud_config(
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Removing Google Cloud configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'google_cloud'")
@@ -816,7 +824,11 @@ def get_email_config(user: dict = Depends(require_admin)):
 
 
 @router.put("/email")
-def update_email_config(body: EmailConfigIn, admin: dict = Depends(require_infra_admin)):
+def update_email_config(
+    body: EmailConfigIn,
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Modifying outgoing email configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -948,7 +960,10 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
 
 
 @router.delete("/email")
-def delete_email_config(admin: dict = Depends(require_infra_admin)):
+def delete_email_config(
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Removing outgoing email configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
@@ -1042,7 +1057,11 @@ def get_print_mail_config(user: dict = Depends(require_admin)):
 
 
 @router.put("/print-mail")
-def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(require_infra_admin)):
+def update_print_mail_config(
+    body: PrintMailConfigIn,
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Modifying Print & Mail configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -1138,7 +1157,10 @@ def update_print_mail_config(body: PrintMailConfigIn, admin: dict = Depends(requ
 
 
 @router.delete("/print-mail")
-def delete_print_mail_config(admin: dict = Depends(require_infra_admin)):
+def delete_print_mail_config(
+    admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Removing Print & Mail configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
