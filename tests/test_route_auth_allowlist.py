@@ -139,6 +139,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/records/requests/public-lookup"),
     ("GET", "/api/subscriptions/topics"),
     ("POST", "/api/subscriptions/subscribe"),
+    ("GET", "/api/subscriptions/confirm"),
     ("GET", "/api/subscriptions/unsubscribe"),
     # Public Payments & Signed Webhooks
     ("GET", "/api/payments/config"),

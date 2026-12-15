@@ -223,20 +223,19 @@ def subscribe(body: SubscribeIn, request: Request):
     phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
     # Never activate outbound SMS directly from unauthenticated public signups without verification.
     sms_enabled = False
-    tokens_by_topic: list[tuple[str, str]] = []
+    tokens_by_topic: list[tuple[str, str, bool]] = []
     with pool.connection() as conn, conn.transaction():
         for t in chosen:
             tok = secrets.token_urlsafe(24)
             row = conn.execute(
                 "INSERT INTO public_subscriptions (email, topic, token, is_active, phone, sms_enabled) "
-                "VALUES (%s, %s, %s, TRUE, %s, %s) "
+                "VALUES (%s, %s, %s, FALSE, %s, %s) "
                 "ON CONFLICT (email, topic) DO UPDATE SET "
-                "is_active = TRUE, "
-                "phone = CASE WHEN public_subscriptions.phone = '' AND EXCLUDED.phone != '' THEN EXCLUDED.phone ELSE public_subscriptions.phone END "
-                "RETURNING token",
+                "token = CASE WHEN public_subscriptions.is_active THEN public_subscriptions.token ELSE EXCLUDED.token END "
+                "RETURNING token, is_active",
                 (email, t, tok, phone, sms_enabled),
             ).fetchone()
-            tokens_by_topic.append((t, row[0]))
+            tokens_by_topic.append((t, row[0], bool(row[1])))
         smtp = None if is_demo_mode() else _get_smtp_config(conn)
 
     if smtp:
@@ -247,23 +246,26 @@ def subscribe(body: SubscribeIn, request: Request):
         base = get_app_base_url(request, require_configured=True)
         smtp_host, smtp_port, sender, app_pw, smtp_user = smtp
         header_line = (
-            f"You are now subscribed to DocketHall public email alerts ({base}):"
+            f"Please confirm your DocketHall public email alert subscription ({base}):"
             if base
-            else "You are now subscribed to DocketHall public email alerts:"
+            else "Please confirm your DocketHall public email alert subscription:"
         )
         lines = [header_line, ""]
-        for t, tok in tokens_by_topic:
-            if base:
-                lines.append(f"- {_TOPIC_LABELS.get(t, t)} (Unsubscribe: {base}/api/subscriptions/unsubscribe?token={tok})")
+        for t, tok, already_active in tokens_by_topic:
+            label = _TOPIC_LABELS.get(t, t)
+            if base and not already_active:
+                lines.append(f"- {label}: Confirm at {base}/api/subscriptions/confirm?token={tok}")
+            elif base:
+                lines.append(f"- {label}: Already active (Unsubscribe: {base}/api/subscriptions/unsubscribe?token={tok})")
             else:
-                lines.append(f"- {_TOPIC_LABELS.get(t, t)}")
+                lines.append(f"- {label}")
         msg_body = "\n".join(lines)
 
         def _confirm():
             try:
                 _send_smtp_mail(
                     smtp_host, smtp_port, sender, app_pw, [email],
-                    "[DocketHall] Public Email Alert Subscription Confirmed",
+                    "[DocketHall] Confirm Your Public Email Alert Subscription",
                     msg_body,
                     smtp_username=smtp_user,
                 )
@@ -275,9 +277,42 @@ def subscribe(body: SubscribeIn, request: Request):
 
     return {
         "email": email,
-        "subscribed_topics": [t for t, _ in tokens_by_topic],
-        "message": f"Subscribed {email} to {len(tokens_by_topic)} alert topic(s).",
+        "subscribed_topics": [t for t, _, _ in tokens_by_topic],
+        "message": f"Confirmation email sent to {email} for {len(tokens_by_topic)} alert topic(s).",
     }
+
+
+_HTML_SECURITY_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+}
+
+
+@router.get("/confirm", response_class=HTMLResponse)
+def confirm_subscription(token: str = Query(..., min_length=8, max_length=128)):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE public_subscriptions SET is_active = TRUE "
+            "WHERE token = %s RETURNING email, topic",
+            (token.strip(),),
+        ).fetchone()
+    if not row:
+        return HTMLResponse(
+            "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
+            "<h2>Confirmation Link Invalid</h2><p>This confirmation link is invalid or expired.</p>"
+            "<p><a href='/'>Return to DocketHall</a></p></body></html>",
+            status_code=404,
+            headers=_HTML_SECURITY_HEADERS,
+        )
+    label = _TOPIC_LABELS.get(row[1], row[1])
+    return HTMLResponse(
+        "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
+        f"<h2>Subscription Confirmed</h2><p><strong>{_html_escape(row[0])}</strong> is now subscribed to "
+        f"<strong>{_html_escape(label)}</strong> alerts.</p>"
+        "<p><a href='/'>Return to DocketHall Public Portal</a></p></body></html>",
+        headers=_HTML_SECURITY_HEADERS,
+    )
 
 
 @router.get("/unsubscribe", response_class=HTMLResponse)
@@ -288,14 +323,13 @@ def unsubscribe(token: str = Query(..., min_length=8, max_length=128)):
             "WHERE token = %s RETURNING email, topic",
             (token.strip(),),
         ).fetchone()
-    csp_headers = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"}
     if not row:
         return HTMLResponse(
             "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
             "<h2>Subscription Not Found</h2><p>This unsubscribe link is invalid or already removed.</p>"
             "<p><a href='/'>Return to DocketHall</a></p></body></html>",
             status_code=404,
-            headers=csp_headers,
+            headers=_HTML_SECURITY_HEADERS,
         )
     label = _TOPIC_LABELS.get(row[1], row[1])
     return HTMLResponse(
@@ -303,30 +337,40 @@ def unsubscribe(token: str = Query(..., min_length=8, max_length=128)):
         f"<h2>Unsubscribed</h2><p><strong>{_html_escape(row[0])}</strong> has been unsubscribed from "
         f"<strong>{_html_escape(label)}</strong> alerts.</p>"
         "<p><a href='/'>Return to DocketHall Public Portal</a></p></body></html>",
-        headers=csp_headers,
+        headers=_HTML_SECURITY_HEADERS,
     )
 
 
 @router.get("")
-def list_subscribers(_: dict = Depends(require_permission("settings.manage"))):
+def list_subscribers(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(require_permission("settings.manage")),
+):
     with pool.connection() as conn:
+        cnt_rows = conn.execute(
+            "SELECT topic, COUNT(*) FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
+        ).fetchall()
         rows = conn.execute(
             "SELECT id, email, topic, is_active, created_at "
-            "FROM public_subscriptions ORDER BY created_at DESC, id DESC"
+            "FROM public_subscriptions ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
+            (limit, offset),
         ).fetchall()
     counts: dict[str, int] = {t["id"]: 0 for t in PUBLIC_TOPICS}
-    subs = []
-    for r in rows:
-        if r[3] and r[2] in counts:
-            counts[r[2]] += 1
-        subs.append({
+    for topic_id, cnt in cnt_rows:
+        if topic_id in counts:
+            counts[topic_id] = int(cnt)
+    subs = [
+        {
             "id": r[0],
             "email": r[1],
             "topic": r[2],
             "topic_label": _TOPIC_LABELS.get(r[2], r[2]),
             "is_active": bool(r[3]),
             "created_at": r[4].isoformat() if r[4] else None,
-        })
+        }
+        for r in rows
+    ]
     return {"topics": PUBLIC_TOPICS, "counts": counts, "subscribers": subs}
 
 
