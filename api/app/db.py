@@ -32,16 +32,24 @@ def _read_secret(path_env: str, fallback_env: str) -> str:
 
 
 def conninfo() -> str:
+    stmt_timeout_ms = int(os.environ.get("DB_STATEMENT_TIMEOUT_MS", "30000"))
     return psycopg.conninfo.make_conninfo(
         host=os.environ.get("POSTGRES_HOST", "db"),
         port=os.environ.get("POSTGRES_PORT", "5432"),
         dbname=os.environ.get("POSTGRES_DB", "civicdesk"),
         user=os.environ.get("POSTGRES_USER", "civicdesk"),
         password=_read_secret("POSTGRES_PASSWORD_FILE", "POSTGRES_PASSWORD"),
+        options=f"-c statement_timeout={stmt_timeout_ms}",
     )
 
 
-_raw_pool = ConnectionPool(conninfo(), min_size=1, max_size=10, open=False)
+_raw_pool = ConnectionPool(
+    conninfo(),
+    min_size=1,
+    max_size=10,
+    timeout=float(os.environ.get("DB_POOL_TIMEOUT", "10.0")),
+    open=False,
+)
 
 
 @contextmanager
