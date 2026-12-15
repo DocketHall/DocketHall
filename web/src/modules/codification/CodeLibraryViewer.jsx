@@ -491,9 +491,9 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem', minWidth: 0 }}>
             <ServiceIcon id="codification" size={18} badge />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: '1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <h1 style={{ margin: 0, fontWeight: 700, fontSize: '1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {cityTitle ? `${cityTitle} Code of Ordinances` : 'Municipal Code of Ordinances'}
-              </div>
+              </h1>
               <div className="muted" style={{ fontSize: '.78rem' }}>
                 {fullChapters.length} Chapters · {totalNodeCount} Sections
               </div>
@@ -582,7 +582,12 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                           className={`code-lib-toc-chap-btn${isChActive ? ' active' : ''}`}
                           onClick={() => openChapter(ch)}
                         >
-                          <span className="code-lib-chap-code">{ch.code_prefix}</span>{' '}
+                          <span
+                            className="code-lib-chap-code"
+                            aria-hidden={String(ch.title || '').trim().toLowerCase().startsWith(String(ch.code_prefix || '').trim().toLowerCase()) ? 'true' : undefined}
+                          >
+                            {ch.code_prefix}
+                          </span>{' '}
                           <span>{ch.title}</span>
                         </button>
                       </div>
@@ -739,7 +744,13 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                     <div key={ch.id} className="code-lib-chapter-card">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                         <button type="button" className="link-btn" style={{ fontSize: '1.02rem' }} onClick={() => openChapter(ch)}>
-                          <span className="badge active" style={{ marginRight: 6 }}>{ch.code_prefix}</span>
+                          <span
+                            className="badge active"
+                            aria-hidden={String(ch.title || '').trim().toLowerCase().startsWith(String(ch.code_prefix || '').trim().toLowerCase()) ? 'true' : undefined}
+                            style={{ marginRight: 6, whiteSpace: 'nowrap', flexShrink: 0 }}
+                          >
+                            {ch.code_prefix}
+                          </span>
                           {ch.title}
                         </button>
                         <span className="muted" style={{ fontSize: '.8rem', whiteSpace: 'nowrap' }}>
@@ -781,7 +792,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   <div className="muted" style={{ fontSize: '.85rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>
                     Chapter {activeChapter.code_prefix}
                   </div>
-                  <h1 style={{ margin: '.2rem 0 0' }}>{activeChapter.title}</h1>
+                  <h2 style={{ margin: '.2rem 0 0' }}>{activeChapter.title}</h2>
                   {activeChapter.description && <p className="muted" style={{ margin: '.35rem 0 0' }}>{activeChapter.description}</p>}
                 </div>
                 <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
