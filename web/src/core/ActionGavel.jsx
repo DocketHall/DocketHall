@@ -158,6 +158,7 @@ export default function ActionGavel({ me, onNavigate }) {
         type="button"
         className={`btn sm gavel-btn${count > 0 ? ' has-pending' : ''}${hasUrgent ? ' is-urgent' : ''}`}
         aria-expanded={open}
+        aria-label={`Action items, ${count > 99 ? '99+' : count} pending`}
         title={count > 0 ? `${count} pending action item(s)` : 'Action items (all caught up)'}
         onClick={() => {
           const next = !open;
