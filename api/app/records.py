@@ -543,6 +543,8 @@ def download_foia_fulfillment_file(request_number: str):
 def list_foia_requests(
     status: str = Query("", max_length=64),
     q: str = Query("", max_length=120),
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("records.view", "records.manage")),
 ):
     st = status.strip().lower()
@@ -553,9 +555,9 @@ def list_foia_requests(
                 "SELECT {} FROM public_records_requests "
                 "WHERE (%s = '' OR status = %s) "
                 "AND (%s = '%%' OR request_number ILIKE %s OR subject ILIKE %s OR requester_name ILIKE %s) "
-                "ORDER BY id DESC"
+                "ORDER BY id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_FOIA_COLS)),
-            (st, st, ql, ql, ql, ql),
+            (st, st, ql, ql, ql, ql, limit, offset),
         ).fetchall()
     return [_row_to_foia(r) for r in rows]
 
@@ -571,7 +573,14 @@ def update_foia_request(
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
     due_date = _validate_optional_iso_date(body.due_date, "due_date") if body.due_date is not None else None
     ful_clause = sql.SQL(", fulfilled_at = COALESCE(fulfilled_at, now())") if norm_status == "fulfilled" else sql.SQL("")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        prev_row = conn.execute(
+            "SELECT status FROM public_records_requests WHERE id = %s FOR UPDATE",
+            (req_id,),
+        ).fetchone()
+        if not prev_row:
+            raise HTTPException(status_code=404, detail="Records request not found")
+        prev_status = (prev_row[0] or "").strip().lower()
         row = conn.execute(
             sql.SQL(
                 "UPDATE public_records_requests SET "
@@ -595,7 +604,7 @@ def update_foia_request(
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
     record_audit(user["username"], "records.foia_update", f"Updated {row[1]} -> {row[8]}")
-    if row[3] and "@" in row[3] and body.status in ("ready", "fulfilled", "denied"):
+    if row[3] and "@" in row[3] and norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
         from .integrations import send_direct_email
         send_direct_email(
             [row[3]],
@@ -632,29 +641,49 @@ def list_records(
     category: str = Query("", max_length=120),
     status: str = Query("", max_length=64),
     expiring_only: bool = False,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("records.view", "records.manage")),
 ):
-    with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL("SELECT {} FROM repository_documents ORDER BY updated_at DESC, id DESC").format(
-                sql.SQL(_COLS)
+    cat = category.strip()
+    st = status.strip()
+    like = f"%{q.strip()}%"
+    exp_pred = (
+        "status IN ('active', 'pending') "
+        "AND expiration_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
+        "AND expiration_date::date <= (CURRENT_DATE + renewal_notice_days)"
+    )
+    clauses = [sql.SQL("TRUE")]
+    params: list = []
+    if cat:
+        clauses.append(sql.SQL("category = %s"))
+        params.append(cat)
+    if st:
+        clauses.append(sql.SQL("status = %s"))
+        params.append(st)
+    if expiring_only:
+        clauses.append(sql.SQL(exp_pred))
+    if q.strip():
+        clauses.append(
+            sql.SQL(
+                "(doc_number ILIKE %s OR title ILIKE %s OR counterparty ILIKE %s "
+                "OR tags ILIKE %s OR notes ILIKE %s)"
             )
+        )
+        params.extend([like, like, like, like, like])
+    where_sql = sql.SQL(" AND ").join(clauses)
+    with pool.connection() as conn:
+        expiring_count = int(
+            conn.execute(sql.SQL("SELECT COUNT(*) FROM repository_documents WHERE {}").format(sql.SQL(exp_pred))).fetchone()[0]
+            or 0
+        )
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM repository_documents WHERE {} ORDER BY updated_at DESC, id DESC LIMIT %s OFFSET %s").format(
+                sql.SQL(_COLS), where_sql
+            ),
+            (*params, limit, offset),
         ).fetchall()
         items = _hydrate_records(conn, rows)
-
-    expiring_count = sum(1 for x in items if x["expiry_flag"] in ("expired", "expiring_soon"))
-    if category.strip():
-        items = [x for x in items if x["category"] == category.strip()]
-    if status.strip():
-        items = [x for x in items if x["status"] == status.strip()]
-    if expiring_only:
-        items = [x for x in items if x["expiry_flag"] in ("expired", "expiring_soon")]
-    ql = q.strip().lower()
-    if ql:
-        items = [
-            x for x in items
-            if ql in f"{x['doc_number']} {x['title']} {x['counterparty']} {x['tags']} {x['notes']}".lower()
-        ]
     return {"items": items, "expiring_count": expiring_count}
 
 
