@@ -74,7 +74,7 @@ describe('Consolidated Agenda Workflow', () => {
 
     rerender(<AgendaDetailPage agendaId={10} tab="contents" onNavigate={onNavigate} />);
     expect(screen.getByText('Packet & Publishing')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Full Packet PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Full Packet PDF/i })).toBeInTheDocument();
 
     rerender(<AgendaDetailPage agendaId={10} tab="live" onNavigate={onNavigate} />);
     expect(screen.getByRole('button', { name: 'Live Clerk Console' })).toBeInTheDocument();

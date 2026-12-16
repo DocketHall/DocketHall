@@ -80,14 +80,14 @@ export default function ComplaintLogPage({ initialId = null }) {
       </div>
 
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <input
+        <input aria-label="Search complaint #, property, ordinance, conduct, resolution"
           className="input"
           style={{ flex: '1 1 240px' }}
           placeholder="Search complaint #, property, ordinance, conduct, resolution..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select
+        <select aria-label="Status Filter"
           className="input"
           style={{ width: 'auto' }}
           value={statusFilter}
@@ -108,16 +108,16 @@ export default function ComplaintLogPage({ initialId = null }) {
             <p className="muted">No complaints in the log book match the current filters.</p>
           ) : (
             <>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Complaint Log Book" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: '8px 6px' }}>Complaint #</th>
-                  <th style={{ padding: '8px 6px' }}>Received</th>
-                  <th style={{ padding: '8px 6px' }}>Channel</th>
-                  <th style={{ padding: '8px 6px' }}>Property / Subject</th>
-                  <th style={{ padding: '8px 6px' }}>Ordinance</th>
-                  <th style={{ padding: '8px 6px' }}>Status</th>
-                  <th style={{ padding: '8px 6px' }}>Resolution</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Complaint #</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Received</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Channel</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Property / Subject</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Resolution</th>
                 </tr>
               </thead>
               <tbody>
@@ -252,7 +252,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                         rel="noreferrer"
                       >
                         {d.filename}
-                      </a>{' '}
+                      <span className="sr-only"> (opens in new tab)</span></a>{' '}
                       <span className="muted" style={{ fontSize: 12 }}>
                         ({d.doc_category}, {formatSize(d.size_bytes)})
                       </span>

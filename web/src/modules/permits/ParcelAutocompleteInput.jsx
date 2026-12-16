@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 
 /**
@@ -22,6 +22,8 @@ export default function ParcelAutocompleteInput({
   type = 'text',
   listboxLabel = 'Matching properties',
 }) {
+  const autoId = useId();
+  const baseId = id || `parcel-ac-${autoId}`;
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [remoteMatches, setRemoteMatches] = useState([]);
@@ -74,7 +76,11 @@ export default function ParcelAutocompleteInput({
     onSelect(pr);
   };
 
-  const listboxId = `${id || 'parcel-ac'}-listbox`;
+  const listboxId = `${baseId}-listbox`;
+  const isExpanded = open && q.length >= minChars && matches.length > 0;
+  const activeOptionId = isExpanded && activeIdx >= 0 && matches[activeIdx]
+    ? `${baseId}-opt-${activeIdx}`
+    : undefined;
 
   return (
     <div style={{ position: 'relative' }}>
@@ -83,8 +89,9 @@ export default function ParcelAutocompleteInput({
         type={type}
         autoComplete="off"
         role="combobox"
-        aria-expanded={open && matches.length > 0}
+        aria-expanded={isExpanded}
         aria-controls={listboxId}
+        aria-activedescendant={activeOptionId}
         aria-autocomplete="list"
         placeholder={placeholder}
         value={value}
@@ -119,7 +126,7 @@ export default function ParcelAutocompleteInput({
           }
         }}
       />
-      {open && q.length >= minChars && matches.length > 0 && (
+      {isExpanded && (
         <div
           id={listboxId}
           role="listbox"
@@ -140,9 +147,9 @@ export default function ParcelAutocompleteInput({
           }}
         >
           {matches.map((pr, idx) => (
-            <button
+            <div
               key={pr.id || pr.parcel_id}
-              type="button"
+              id={`${baseId}-opt-${idx}`}
               role="option"
               aria-selected={idx === activeIdx}
               onMouseDown={(e) => {
@@ -156,7 +163,6 @@ export default function ParcelAutocompleteInput({
                 alignItems: 'center',
                 gap: '.6rem',
                 padding: '.5rem .75rem',
-                border: 'none',
                 borderBottom: idx < matches.length - 1 ? '1px solid #f1f5f9' : 'none',
                 background: idx === activeIdx ? 'var(--cd-tint, #eff6ff)' : 'transparent',
                 textAlign: 'left',
@@ -171,7 +177,7 @@ export default function ParcelAutocompleteInput({
                 )}
               </span>
               <code style={{ fontSize: '.78rem', flexShrink: 0 }}>{pr.parcel_id}</code>
-            </button>
+            </div>
           ))}
         </div>
       )}

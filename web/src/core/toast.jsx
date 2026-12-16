@@ -15,44 +15,114 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 const ToastContext = createContext(() => {});
 
 let nextToastId = 1;
 
+function ToastItem({ toast, onDismiss }) {
+  const pausedRef = useRef(false);
+  const remainingRef = useRef(toast.duration);
+  const startRef = useRef(Date.now());
+  const timerRef = useRef(null);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const startTimer = useCallback(() => {
+    clearTimer();
+    if (pausedRef.current) return;
+    startRef.current = Date.now();
+    timerRef.current = setTimeout(() => {
+      onDismiss(toast.id);
+    }, Math.max(remainingRef.current, 250));
+  }, [clearTimer, onDismiss, toast.id]);
+
+  const pauseTimer = useCallback(() => {
+    if (pausedRef.current) return;
+    pausedRef.current = true;
+    const elapsed = Date.now() - startRef.current;
+    remainingRef.current = Math.max(remainingRef.current - elapsed, 1000);
+    clearTimer();
+  }, [clearTimer]);
+
+  const resumeTimer = useCallback(() => {
+    if (!pausedRef.current) return;
+    pausedRef.current = false;
+    startTimer();
+  }, [startTimer]);
+
+  useEffect(() => {
+    startTimer();
+    return clearTimer;
+  }, [startTimer, clearTimer]);
+
+  const isError = toast.type === 'error';
+
+  return (
+    <div
+      className={`toast ${toast.type}`}
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+      aria-atomic="true"
+      onMouseEnter={pauseTimer}
+      onMouseLeave={resumeTimer}
+      onFocus={pauseTimer}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          resumeTimer();
+        }
+      }}
+    >
+      <span>{toast.message}</span>
+      <span className="toast-actions">
+        {toast.action?.label && typeof toast.action?.onClick === 'function' && (
+          <button
+            type="button"
+            onClick={() => {
+              onDismiss(toast.id);
+              toast.action.onClick();
+            }}
+          >
+            {toast.action.label}
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Dismiss notification"
+          onClick={() => onDismiss(toast.id)}
+        >
+          &times;
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
   const removeToast = useCallback((id) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const showToast = useCallback((message, type = 'info', action = null) => {
     const id = nextToastId++;
-    setToasts(prev => [...prev, { id, message, type, action }]);
-    setTimeout(() => removeToast(id), action ? 6500 : 4500);
-  }, [removeToast]);
+    const duration = action ? 6500 : 4500;
+    setToasts((prev) => [...prev, { id, message, type, action, duration }]);
+  }, []);
 
   return (
     <ToastContext.Provider value={showToast}>
       {children}
-      <div id="toast-container" className="toast-container" aria-live="polite">
-        {toasts.map(t => (
-          <div key={t.id} className={`toast ${t.type}`}>
-            <span>{t.message}</span>
-            {t.action?.label && typeof t.action?.onClick === 'function' && (
-              <button
-                type="button"
-                onClick={() => {
-                  removeToast(t.id);
-                  t.action.onClick();
-                }}
-              >
-                {t.action.label}
-              </button>
-            )}
-          </div>
+      <div id="toast-container" className="toast-container">
+        {toasts.map((t) => (
+          <ToastItem key={t.id} toast={t} onDismiss={removeToast} />
         ))}
       </div>
     </ToastContext.Provider>

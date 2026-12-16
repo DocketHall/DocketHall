@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
-import { checkPdfFileBeforeUpload, getLinkTextWarnings, scrollBehavior } from '../../core/a11y.js';
+import { checkPdfFileBeforeUpload, getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -177,14 +177,14 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
     <section id="section-notices-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>News, Public Notices, Bids &amp; Jobs</h1>
-        <a href="/notices" target="_blank" rel="noreferrer" className="btn sm">View Public Notices</a>
+        <a href="/notices" target="_blank" rel="noreferrer" className="btn sm">View Public Notices<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
           All Posts ({items.length})
         </button>
-        <button
+        <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'create' ? ' active' : ''}`}
           onClick={() => {
@@ -197,7 +197,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         >
           {editingId ? 'Edit Post' : '+ Create Post'}
         </button>
-        <button type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
+        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
           Email Notifications
         </button>
       </div>
@@ -372,13 +372,13 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <h2 style={{ margin: 0 }}>All Posts ({items.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+            <select aria-label="Cat Filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
               <option value="">All Categories</option>
               {NOTICE_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
-            <input
+            <input aria-label="Search posts"
               placeholder="Search posts…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -391,14 +391,14 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           <p className="muted">No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</p>
         ) : (
           <>
-          <table>
+          <table aria-label="All Posts ( )">
             <thead>
               <tr>
-                <th>Title</th>
-                <th>Category</th>
-                <th>Deadline / Expires</th>
-                <th>Status</th>
-                <th style={{ width: 200 }}>Actions</th>
+                <th scope="col">Title</th>
+                <th scope="col">Category</th>
+                <th scope="col">Deadline / Expires</th>
+                <th scope="col">Status</th>
+                <th scope="col" style={{ width: 200 }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -511,9 +511,9 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           {!respPanel.items.length ? (
             <p className="muted" style={{ margin: 0 }}>No responses submitted yet.</p>
           ) : (
-            <table>
+            <table aria-label="— ( )">
               <thead>
-                <tr><th>Name</th><th>Contact</th><th>Organization</th><th>Note</th><th>Submitted</th></tr>
+                <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
               </thead>
               <tbody>
                 {respPanel.items.map((r) => (

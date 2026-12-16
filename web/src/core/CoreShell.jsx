@@ -161,7 +161,10 @@ export default function CoreShell() {
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const [pwMsg, setPwMsg] = useState({ text: '', isError: false });
+  const [routeAnnouncement, setRouteAnnouncement] = useState('');
   const pwDlgRef = useRef(null);
+  const mainRef = useRef(null);
+  const hasNavigatedRef = useRef(false);
   const showToast = useToast();
 
   const applyBranding = useCallback(({ cityTitle, hasLogo, logoVer, demoMode }) => {
@@ -479,6 +482,17 @@ export default function CoreShell() {
     return null;
   }, [hash, moduleMenus, activeSection]);
 
+  useEffect(() => {
+    const baseTitle = branding.cityTitle ? `${branding.cityTitle} - DocketHall` : 'DocketHall';
+    const sectionTitle = activeNavMeta?.itemLabel || '';
+    document.title = sectionTitle ? `${sectionTitle} — ${baseTitle}` : baseTitle;
+    if (sectionTitle && hasNavigatedRef.current) {
+      setRouteAnnouncement(`Navigated to ${sectionTitle}`);
+      mainRef.current?.focus?.();
+    }
+    hasNavigatedRef.current = true;
+  }, [activeNavMeta, branding.cityTitle, hash]);
+
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -601,6 +615,7 @@ export default function CoreShell() {
                   type="button"
                   role="tab"
                   aria-selected={effectiveNavView === 'staff'}
+                  tabIndex={effectiveNavView === 'staff' ? 0 : -1}
                   onClick={() => {
                     setNavView('staff');
                     const isMemberOnly = activeSection === 'my-account' || memberModuleMenus.some((m) => m.items.some((it) => it.section === activeSection));
@@ -630,6 +645,7 @@ export default function CoreShell() {
                   type="button"
                   role="tab"
                   aria-selected={effectiveNavView === 'member'}
+                  tabIndex={effectiveNavView === 'member' ? 0 : -1}
                   onClick={() => {
                     setNavView('member');
                     const clean = hash.split('?')[0];
@@ -724,6 +740,7 @@ export default function CoreShell() {
                 <button
                   type="button"
                   className={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'active' : ''}
+                  aria-current={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'page' : undefined}
                   onClick={() => navigate('#my-account')}
                   style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                 >
@@ -794,6 +811,7 @@ export default function CoreShell() {
                     key={mod.id}
                     type="button"
                     className={activeSection === it.section || cleanHash === it.section ? 'active' : ''}
+                    aria-current={activeSection === it.section || cleanHash === it.section ? 'page' : undefined}
                     onClick={() => navigate(`#${it.section}`)}
                     title={it.label}
                   >
@@ -833,6 +851,7 @@ export default function CoreShell() {
                             key={it.section}
                             type="button"
                             className={isItemActive ? 'active' : ''}
+                            aria-current={isItemActive ? 'page' : undefined}
                             onClick={() => navigate(`#${it.section}`)}
                             style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                           >
@@ -909,6 +928,7 @@ export default function CoreShell() {
                             key={it.section}
                             type="button"
                             className={activeSection === it.section ? 'active' : ''}
+                            aria-current={activeSection === it.section ? 'page' : undefined}
                             onClick={() => navigate(`#${it.section}`)}
                             style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                           >
@@ -925,7 +945,10 @@ export default function CoreShell() {
           </nav>
         )}
 
-        <main id="main-content">
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {routeAnnouncement}
+        </div>
+        <main id="main-content" ref={mainRef} tabIndex={-1}>
           {me?.is_default_password && (
             <div
               className="banner show"
@@ -988,14 +1011,14 @@ export default function CoreShell() {
           )}
 
           {activeNavMeta && (
-            <div className="page-breadcrumb" aria-label="Current section">
+            <nav className="page-breadcrumb" aria-label="Breadcrumb">
               <ServiceIcon id={activeNavMeta.iconId} size={14} />
-              <div className="page-breadcrumb-trail">
-                <span>{activeNavMeta.groupLabel}</span>
-                <span aria-hidden="true">/</span>
-                <span className="page-breadcrumb-current">{activeNavMeta.itemLabel}</span>
-              </div>
-            </div>
+              <ol className="page-breadcrumb-trail">
+                <li>{activeNavMeta.groupLabel}</li>
+                <li aria-hidden="true">/</li>
+                <li className="page-breadcrumb-current" aria-current="page">{activeNavMeta.itemLabel}</li>
+              </ol>
+            </nav>
           )}
 
           {ActiveComponent && activeSection !== 'agendas' && (

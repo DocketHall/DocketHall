@@ -104,7 +104,7 @@ export default function UtilityDelinquencyTab({ settings }) {
             </a>
             <a className="btn sm" href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}`} target="_blank" rel="noreferrer">
               Generate Tax Roll PDF
-            </a>
+            <span className="sr-only"> (opens in new tab)</span></a>
             <button type="button" className="btn sm primary" disabled={certifying || roll.count === 0} onClick={handleCertify}>
               {certifying ? 'Certifying…' : `Certify ${roll.count} Account(s)`}
             </button>
@@ -117,17 +117,17 @@ export default function UtilityDelinquencyTab({ settings }) {
           <p className="muted">No unpaid utility accounts currently qualify for {year} property tax certification.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table>
+            <table aria-label="Utility Delinquency table">
               <thead>
                 <tr>
-                  <th>Parcel ID</th>
-                  <th>Service Address</th>
-                  <th>Account #</th>
-                  <th>Customer / Owner</th>
-                  <th>Status</th>
-                  <th>Utility Balance</th>
-                  <th>Admin Fee</th>
-                  <th>Total Certified</th>
+                  <th scope="col">Parcel ID</th>
+                  <th scope="col">Service Address</th>
+                  <th scope="col">Account #</th>
+                  <th scope="col">Customer / Owner</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Utility Balance</th>
+                  <th scope="col">Admin Fee</th>
+                  <th scope="col">Total Certified</th>
                 </tr>
               </thead>
               <tbody>

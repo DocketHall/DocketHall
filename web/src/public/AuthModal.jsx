@@ -254,6 +254,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
               id="auth-ident"
               required
               autoComplete="username"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'auth-error-msg' : undefined}
               placeholder="you@example.com"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
@@ -269,6 +271,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                 required
                 minLength={8}
                 autoComplete="new-password"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'auth-error-msg' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -281,6 +285,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                 required
                 minLength={8}
                 autoComplete="new-password"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'auth-error-msg' : undefined}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
@@ -294,6 +300,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                 id="auth-username"
                 required
                 autoComplete="username"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'auth-error-msg' : undefined}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
@@ -305,6 +313,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                   id="auth-email"
                   type="email"
                   autoComplete="email"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'auth-error-msg' : undefined}
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -321,13 +331,15 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                 required
                 minLength={mode === 'register' ? 8 : 1}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'auth-error-msg' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
           </>
         )}
-        {error && <div className="error-msg" role="alert">{error}</div>}
+        {error && <div id="auth-error-msg" className="error-msg" role="alert">{error}</div>}
         {info && <div className="ok-msg" role="status">{info}</div>}
         <div className="dialog-actions" style={{ marginTop: '.75rem' }}>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>

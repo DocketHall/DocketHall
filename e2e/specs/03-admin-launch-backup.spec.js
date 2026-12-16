@@ -13,13 +13,13 @@ test.describe('Admin Launch Readiness, Backup & System Settings', () => {
     await expect(page.getByRole('button', { name: 'Download Full Archive (.zip)' })).toBeVisible();
 
     // Switch to Launch & Demo Setup tab and verify Launch Readiness Checklist resolves
-    await page.getByRole('button', { name: 'Launch & Demo Setup' }).click();
+    await page.getByRole('tab', { name: 'Launch & Demo Setup' }).click();
     await expect(page.getByRole('heading', { name: 'City Launch Readiness Checklist' })).toBeVisible();
     await expect(page.getByText('Loading readiness checks…')).toBeHidden({ timeout: 10_000 });
     await expect(page.getByText(/ready/i).first()).toBeVisible();
 
     // Switch to Scheduled Offsite (S3) tab and verify backup schedule controls
-    await page.getByRole('button', { name: 'Scheduled Offsite (S3)' }).click();
+    await page.getByRole('tab', { name: 'Scheduled Offsite (S3)' }).click();
     await expect(page.getByRole('heading', { name: /Automated Scheduled Backups/i })).toBeVisible();
     errors.assertClean('/app/preferences-backup');
   });

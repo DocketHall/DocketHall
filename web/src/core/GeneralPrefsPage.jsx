@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
 import { DEFAULT_THEME, THEME_PRESETS, applyTheme, getThemeContrastWarnings } from './theme.js';
 import RichTextEditor from './RichTextEditor.jsx';
@@ -216,17 +217,17 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
   return (
     <section id="section-preferences-general">
       <h1>General &amp; Branding</h1>
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'identity' ? ' active' : ''}`} onClick={() => setTab('identity')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'identity'} tabIndex={tab === 'identity' ? 0 : -1} type="button" className={`btn sm${tab === 'identity' ? ' active' : ''}`} onClick={() => setTab('identity')}>
           Identity &amp; Footer
         </button>
-        <button type="button" className={`btn sm${tab === 'homepage' ? ' active' : ''}`} onClick={() => setTab('homepage')}>
+        <button role="tab" aria-selected={tab === 'homepage'} tabIndex={tab === 'homepage' ? 0 : -1} type="button" className={`btn sm${tab === 'homepage' ? ' active' : ''}`} onClick={() => setTab('homepage')}>
           Homepage Text &amp; Alerts
         </button>
-        <button type="button" className={`btn sm${tab === 'theme' ? ' active' : ''}`} onClick={() => setTab('theme')}>
+        <button role="tab" aria-selected={tab === 'theme'} tabIndex={tab === 'theme' ? 0 : -1} type="button" className={`btn sm${tab === 'theme' ? ' active' : ''}`} onClick={() => setTab('theme')}>
           Color Theme
         </button>
-        <button type="button" className={`btn sm${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
+        <button role="tab" aria-selected={tab === 'updates'} tabIndex={tab === 'updates' ? 0 : -1} type="button" className={`btn sm${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
           System Updates
         </button>
       </div>

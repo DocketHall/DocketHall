@@ -362,15 +362,15 @@ export default function CalendarPublicTab({ features = {} }) {
             <div className="row">
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="res-name">Your Name *</label>
-                <input id="res-name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
+                <input id="res-name" autoComplete="name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="res-email">Email</label>
-                <input id="res-email" type="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
+                <input id="res-email" type="email" autoComplete="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="res-phone">Phone</label>
-                <input id="res-phone" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
+                <input id="res-phone" type="tel" autoComplete="tel" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
               </div>
             </div>
             <div className="row">

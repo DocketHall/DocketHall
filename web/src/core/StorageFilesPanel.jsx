@@ -201,7 +201,7 @@ export default function StorageFilesPanel() {
             <option value={168}>Grace window: 7 days</option>
             <option value={0}>Grace window: None (0h)</option>
           </select>
-          <input
+          <input aria-label="Filter by key, module, or reference"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -220,15 +220,15 @@ export default function StorageFilesPanel() {
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table className="table" style={{ width: '100%' }}>
+            <table aria-label="Storage Files table" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th>Object Key</th>
-                  <th>Module</th>
-                  <th>Size</th>
-                  <th>Modified</th>
-                  <th>Status &amp; References</th>
-                  <th>Action</th>
+                  <th scope="col">Object Key</th>
+                  <th scope="col">Module</th>
+                  <th scope="col">Size</th>
+                  <th scope="col">Modified</th>
+                  <th scope="col">Status &amp; References</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>

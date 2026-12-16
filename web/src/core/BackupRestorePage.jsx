@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import { api, downloadBackupArchive, downloadOffsiteSnapshot } from './api.js';
 import { safeHttpUrl } from './safeUrl.js';
 import StorageFilesPanel from './StorageFilesPanel.jsx';
@@ -208,22 +209,22 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           )}
         </div>
       )}
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'manual' ? ' active' : ''}`} onClick={() => setTab('manual')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'manual'} tabIndex={tab === 'manual' ? 0 : -1} type="button" className={`btn sm${tab === 'manual' ? ' active' : ''}`} onClick={() => setTab('manual')}>
           Manual Backup &amp; Restore
         </button>
         {!isManagedLocked && (
-          <button type="button" className={`btn sm${tab === 'offsite' ? ' active' : ''}`} onClick={() => setTab('offsite')}>
+          <button role="tab" aria-selected={tab === 'offsite'} tabIndex={tab === 'offsite' ? 0 : -1} type="button" className={`btn sm${tab === 'offsite' ? ' active' : ''}`} onClick={() => setTab('offsite')}>
             Scheduled Offsite (S3)
           </button>
         )}
-        <button type="button" className={`btn sm${tab === 'retention' ? ' active' : ''}`} onClick={() => setTab('retention')}>
+        <button role="tab" aria-selected={tab === 'retention'} tabIndex={tab === 'retention' ? 0 : -1} type="button" className={`btn sm${tab === 'retention' ? ' active' : ''}`} onClick={() => setTab('retention')}>
           Record Retention
         </button>
-        <button type="button" className={`btn sm${tab === 'storage' ? ' active' : ''}`} onClick={() => setTab('storage')}>
+        <button role="tab" aria-selected={tab === 'storage'} tabIndex={tab === 'storage' ? 0 : -1} type="button" className={`btn sm${tab === 'storage' ? ' active' : ''}`} onClick={() => setTab('storage')}>
           Storage &amp; Files
         </button>
-        <button type="button" className={`btn sm${tab === 'onboarding' ? ' active' : ''}`} onClick={() => setTab('onboarding')}>
+        <button role="tab" aria-selected={tab === 'onboarding'} tabIndex={tab === 'onboarding' ? 0 : -1} type="button" className={`btn sm${tab === 'onboarding' ? ' active' : ''}`} onClick={() => setTab('onboarding')}>
           Launch &amp; Demo Setup
         </button>
       </div>
@@ -236,7 +237,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               Verify core configuration before sharing your public portal with residents.
             </p>
             {readinessErr ? (
-              <p className="error-msg">{readinessErr}</p>
+              <p role="alert" className="error-msg">{readinessErr}</p>
             ) : !readiness ? (
               <p className="muted">Loading readiness checks…</p>
             ) : (
@@ -452,9 +453,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
         {snapshots.length > 0 && (
           <div style={{ marginTop: '.85rem' }}>
             <h3 style={{ fontSize: '.95rem', marginBottom: '.4rem' }}>Recent Offsite Snapshots ({snapshots.length})</h3>
-            <table>
+            <table aria-label="Recent Offsite Snapshots ( )">
               <thead>
-                <tr><th>Object Key</th><th>Size</th><th>Timestamp</th><th>Action</th></tr>
+                <tr><th scope="col">Object Key</th><th scope="col">Size</th><th scope="col">Timestamp</th><th scope="col">Action</th></tr>
               </thead>
               <tbody>
                 {snapshots.map((s) => (
@@ -514,8 +515,8 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.65rem' }}>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Closed 311 / Complaints (Years)</label>
-              <input
+              <label htmlFor="backuprestorepage-closed-311-complaints-years" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Closed 311 / Complaints (Years)</label>
+              <input id="backuprestorepage-closed-311-complaints-years"
                 type="number"
                 min={0}
                 max={100}
@@ -524,8 +525,8 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               />
             </div>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Fulfilled FOIA Requests (Years)</label>
-              <input
+              <label htmlFor="backuprestorepage-fulfilled-foia-requests-year" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Fulfilled FOIA Requests (Years)</label>
+              <input id="backuprestorepage-fulfilled-foia-requests-year"
                 type="number"
                 min={0}
                 max={100}
@@ -534,8 +535,8 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               />
             </div>
             <div>
-              <label className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Audit Log Entries (Years)</label>
-              <input
+              <label htmlFor="backuprestorepage-audit-log-entries-years" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Audit Log Entries (Years)</label>
+              <input id="backuprestorepage-audit-log-entries-years"
                 type="number"
                 min={0}
                 max={100}

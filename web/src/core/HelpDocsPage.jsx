@@ -53,7 +53,7 @@ function renderInline(text) {
         tokens.push(
           <a key={key++} href={safeHref} target="_blank" rel="noreferrer" style={{ color: 'var(--cd-primary)' }}>
             {lm[1]}
-          </a>,
+          <span className="sr-only"> (opens in new tab)</span></a>,
         );
       } else {
         tokens.push(tok);

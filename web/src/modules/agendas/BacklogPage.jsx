@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatSize, todayIso } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -110,17 +111,17 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
       </p>
       <form onSubmit={handleSubmit}>
         <div className="field">
-          <label>Todo Title</label>
-          <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+          <label htmlFor="backlogpage-todo-title">Todo Title</label>
+          <input id="backlogpage-todo-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="row" style={{ marginBottom: '.65rem' }}>
           <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-            <label>Assigned To (optional)</label>
-            <input placeholder="e.g. City Clerk" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
+            <label htmlFor="backlogpage-assigned-to-optional">Assigned To (optional)</label>
+            <input id="backlogpage-assigned-to-optional" placeholder="e.g. City Clerk" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-            <label>Target Body</label>
-            <select value={targetBody} onChange={(e) => setTargetBody(e.target.value)}>
+            <label htmlFor="backlogpage-target-body">Target Body</label>
+            <select id="backlogpage-target-body" value={targetBody} onChange={(e) => setTargetBody(e.target.value)}>
               <option value="">Any Body</option>
               {bodies.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
@@ -128,12 +129,12 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
         </div>
         <div className="row" style={{ marginBottom: '.65rem' }}>
           <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-            <label>Due / Pop-Up Date</label>
-            <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+            <label htmlFor="backlogpage-due-pop-up-date">Due / Pop-Up Date</label>
+            <input id="backlogpage-due-pop-up-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: '140px' }}>
-            <label>Recurrence</label>
-            <select value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+            <label htmlFor="backlogpage-recurrence">Recurrence</label>
+            <select id="backlogpage-recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
               <option value="none">One-time</option>
               <option value="every_agenda">Every Agenda</option>
               <option value="monthly">Monthly</option>
@@ -144,16 +145,16 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
           </div>
           {recurrence === 'first_agenda_month' && (
             <div className="field">
-              <label>Month</label>
-              <select value={recMonth} onChange={(e) => setRecMonth(e.target.value)}>
+              <label htmlFor="backlogpage-month">Month</label>
+              <select id="backlogpage-month" value={recMonth} onChange={(e) => setRecMonth(e.target.value)}>
                 {MONTHS.slice(1).map((m, idx) => <option key={m} value={idx + 1}>{m}</option>)}
               </select>
             </div>
           )}
         </div>
         <div className="field">
-          <label>Notes</label>
-          <textarea rows={2} placeholder="Follow-up details..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <label htmlFor="backlogpage-notes">Notes</label>
+          <textarea id="backlogpage-notes" rows={2} placeholder="Follow-up details..." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         {err && <div className="error-msg" role="alert">{err}</div>}
         <div className="dialog-actions">
@@ -297,11 +298,11 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
         {folderOptions.map(f => <option key={f} value={f} />)}
       </datalist>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
           Todos &amp; Backlog ({filteredItems.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
+        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
           + Add Todo Item
         </button>
       </div>
@@ -583,7 +584,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             {d.title} <span className="muted">({formatSize(d.size_bytes)})</span>
                           </span>
                           <div className="actions">
-                            <a className="btn sm" href={`/api/agendas/backlog/documents/${d.id}/download`} target="_blank" rel="noreferrer">Download</a>
+                            <a className="btn sm" href={`/api/agendas/backlog/documents/${d.id}/download`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
                             <button
                               type="button"
                               className="btn sm danger"

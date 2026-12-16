@@ -16,7 +16,7 @@
  */
 
 export const DEFAULT_THEME = {
-  theme_primary: '#2563eb',
+  theme_primary: '#1d4ed8',
   theme_secondary: '#1d4ed8',
   theme_tint: '#e6f0ff',
   theme_bg: '#f3f5f8',
@@ -47,7 +47,7 @@ export const THEME_PRESETS = [
     label: 'Woodland Forest',
     colors: {
       theme_primary: '#2d4a2d',
-      theme_secondary: '#4a7c59',
+      theme_secondary: '#3a6647',
       theme_tint: '#e8f0e8',
       theme_bg: '#f4f7f4',
       theme_surface: '#ffffff',

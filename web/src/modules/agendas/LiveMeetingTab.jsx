@@ -318,7 +318,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               >
                 {formatClock(remainingSec)}
               </div>
-              <input
+              <input aria-label="Speaker name (optional)"
                 placeholder="Speaker name (optional)"
                 value={speakerName}
                 onChange={(e) => setSpeakerName(e.target.value)}
@@ -367,18 +367,18 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             <h3 style={{ marginTop: 0 }}>Live Motion &amp; Roll-Call Vote</h3>
             <div className="row" style={{ marginBottom: '.6rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
-                <label>Action / Outcome</label>
-                <input list="live-action-datalist" placeholder="e.g. Approved" value={action} onChange={(e) => setAction(e.target.value)} />
+                <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
+                <input id="livemeetingtab-action-outcome" list="live-action-datalist" placeholder="e.g. Approved" value={action} onChange={(e) => setAction(e.target.value)} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 140 }}>
-                <label>Vote Tally</label>
-                <input placeholder="e.g. 5-0" value={vote} onChange={(e) => setVote(e.target.value)} />
+                <label htmlFor="livemeetingtab-vote-tally">Vote Tally</label>
+                <input id="livemeetingtab-vote-tally" placeholder="e.g. 5-0" value={vote} onChange={(e) => setVote(e.target.value)} />
               </div>
             </div>
             <div className="row" style={{ marginBottom: '.6rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
-                <label>Motion By</label>
-                <input
+                <label htmlFor="livemeetingtab-motion-by">Motion By</label>
+                <input id="livemeetingtab-motion-by"
                   list="live-roster-datalist"
                   placeholder="Councilmember…"
                   value={motionBy}
@@ -386,8 +386,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
-                <label>Second By</label>
-                <input
+                <label htmlFor="livemeetingtab-second-by">Second By</label>
+                <input id="livemeetingtab-second-by"
                   list="live-roster-datalist"
                   placeholder="Councilmember…"
                   value={secondBy}
@@ -426,8 +426,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             )}
 
             <div className="field" style={{ marginBottom: '.7rem' }}>
-              <label>Item Discussion / Minutes Notes</label>
-              <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes for this item…" />
+              <label htmlFor="livemeetingtab-item-discussion-minutes-note">Item Discussion / Minutes Notes</label>
+              <textarea id="livemeetingtab-item-discussion-minutes-note" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes for this item…" />
             </div>
 
             <div className="actions">

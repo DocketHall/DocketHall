@@ -162,3 +162,26 @@ export function attachDialogA11y(container, onClose) {
     }
   };
 }
+
+/**
+ * Keyboard navigation handler for WAI-ARIA tablist containers (ArrowLeft,
+ * ArrowRight, Home, End) with automatic activation.
+ */
+export function handleTabListKeyDown(e) {
+  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+  const tablist = e.currentTarget;
+  if (!tablist) return;
+  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]:not([disabled])'));
+  if (tabs.length === 0) return;
+  const currentIdx = tabs.indexOf(document.activeElement);
+  if (currentIdx === -1) return;
+  e.preventDefault();
+  let nextIdx = currentIdx;
+  if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % tabs.length;
+  else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + tabs.length) % tabs.length;
+  else if (e.key === 'Home') nextIdx = 0;
+  else if (e.key === 'End') nextIdx = tabs.length - 1;
+  tabs[nextIdx].focus();
+  tabs[nextIdx].click();
+}
+

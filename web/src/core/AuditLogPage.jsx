@@ -94,14 +94,14 @@ export default function AuditLogPage() {
           <p className="muted">No audit events recorded yet.</p>
         ) : (
           <>
-          <table>
+          <table aria-label="Audit Log table">
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Actor</th>
-                <th>Category</th>
-                <th>Action</th>
-                <th>Summary</th>
+                <th scope="col">Time</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Category</th>
+                <th scope="col">Action</th>
+                <th scope="col">Summary</th>
               </tr>
             </thead>
             <tbody>

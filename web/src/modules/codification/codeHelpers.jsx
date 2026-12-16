@@ -461,7 +461,7 @@ export function StructuredCodeBody({
               className="code-lib-table-wrap"
               style={{ overflowX: 'auto', margin: '0.65rem 0 0.9rem' }}
             >
-              <table
+              <table aria-label="Code Helpers table"
                 className="code-lib-table"
                 style={{
                   width: '100%',
@@ -474,7 +474,7 @@ export function StructuredCodeBody({
                 <thead>
                   <tr style={{ background: 'var(--cd-tint, #f1f5f9)' }}>
                     {blk.headers.map((h, hIdx) => (
-                      <th
+                      <th scope="col"
                         key={hIdx}
                         style={{
                           textAlign: 'left',

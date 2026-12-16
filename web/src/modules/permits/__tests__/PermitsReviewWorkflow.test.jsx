@@ -121,7 +121,7 @@ describe('PermitsReviewPage full staff workflow', () => {
     });
 
     // Switch to Inspections tab, schedule an inspection
-    fireEvent.click(screen.getByRole('button', { name: /^Inspections/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Inspections/i }));
     const typeInput = screen.getByPlaceholderText(/e\.g\. Footing, Framing/i);
     fireEvent.change(typeInput, { target: { value: 'Framing' } });
     fireEvent.click(screen.getByRole('button', { name: /Schedule Inspection/i }));
@@ -227,7 +227,7 @@ describe('PermitsReviewPage full staff workflow', () => {
     });
 
     // Merged Workflow & Messages tab shows both workflow step, message, and All Activity toggle
-    fireEvent.click(screen.getByRole('button', { name: /^Workflow & Messages/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Workflow & Messages/i }));
     await waitFor(() => {
       expect(screen.getAllByText('City Engineer Review').length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText(/Check setback/).length).toBeGreaterThanOrEqual(1);

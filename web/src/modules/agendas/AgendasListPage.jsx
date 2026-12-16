@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
@@ -34,9 +35,9 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
         <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
       ) : (
         <>
-          <table>
+          <table aria-label="( )">
             <thead>
-              <tr><th>Title</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Updated</th><th>Actions</th></tr>
+              <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
             </thead>
             <tbody>
               {pg.pageItems.map(a => {
@@ -168,7 +169,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
           </span>
         ) : (
           <>
-            <select style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label="Sel Agenda" style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
               ))}
@@ -176,8 +177,8 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
             </select>
             {selAgenda === '__new__' && (
               <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
-                <input placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
-                <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <input aria-label="New agenda title" placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
+                <input aria-label="New Date" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
               </div>
             )}
           </>
@@ -511,11 +512,11 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'agendas'} tabIndex={tab === 'agendas' ? 0 : -1} type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
           Agendas ({agendas.length})
         </button>
-        <button
+        <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'queue' ? ' active' : ''}`}
           onClick={() => setTab('queue')}
@@ -528,7 +529,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             </span>
           )}
         </button>
-        <button type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+        <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
           + New Agenda
         </button>
       </div>
@@ -548,9 +549,9 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             {submissions.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>No pending council or staff proposals.</p>
             ) : (
-              <table>
+              <table aria-label="Council & Staff Proposals">
                 <thead>
-                  <tr><th>Submitted Item</th><th>From</th><th>Requested</th><th>Assign to Agenda</th><th>Actions</th></tr>
+                  <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>
                 </thead>
                 <tbody>
                   {submissions.map(s => (

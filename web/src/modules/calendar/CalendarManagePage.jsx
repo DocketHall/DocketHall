@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -69,14 +70,14 @@ export default function CalendarManagePage({ initialTab = '' }) {
     <section id="section-calendar-manage">
       <h1>Calendar &amp; Facility Reservations</h1>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'reservations' ? ' active' : ''}`} onClick={() => setTab('reservations')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'reservations'} tabIndex={tab === 'reservations' ? 0 : -1} type="button" className={`btn sm${tab === 'reservations' ? ' active' : ''}`} onClick={() => setTab('reservations')}>
           Facility Reservations ({reservations.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'events' ? ' active' : ''}`} onClick={() => setTab('events')}>
+        <button role="tab" aria-selected={tab === 'events'} tabIndex={tab === 'events' ? 0 : -1} type="button" className={`btn sm${tab === 'events' ? ' active' : ''}`} onClick={() => setTab('events')}>
           City Events &amp; Closures ({events.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
+        <button role="tab" aria-selected={tab === 'programs'} tabIndex={tab === 'programs' ? 0 : -1} type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
           Programs &amp; Activities ({programCount})
         </button>
       </div>
@@ -87,7 +88,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
         <div className="card">
           <div className="between" style={{ marginBottom: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Reservation Requests</h2>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+            <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
@@ -98,16 +99,16 @@ export default function CalendarManagePage({ initialTab = '' }) {
           {!reservations.length ? (
             <p className="muted" style={{ margin: 0 }}>No facility reservations found.</p>
           ) : (
-            <table>
+            <table aria-label="Reservation Requests">
               <thead>
                 <tr>
-                  <th>Reservation #</th>
-                  <th>Facility</th>
-                  <th>Event Date</th>
-                  <th>Requester</th>
-                  <th>Fee / Payment</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th scope="col">Reservation #</th>
+                  <th scope="col">Facility</th>
+                  <th scope="col">Event Date</th>
+                  <th scope="col">Requester</th>
+                  <th scope="col">Fee / Payment</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -287,16 +288,16 @@ export default function CalendarManagePage({ initialTab = '' }) {
           >
             <div className="row">
               <div className="field" style={{ flex: 2, minWidth: 200 }}>
-                <label>Event Title *</label>
-                <input required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => setEvForm(f => ({ ...f, title: e.target.value }))} />
+                <label htmlFor="calendarmanagepage-event-title">Event Title *</label>
+                <input id="calendarmanagepage-event-title" required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => setEvForm(f => ({ ...f, title: e.target.value }))} />
               </div>
               <div className="field" style={{ minWidth: 150 }}>
-                <label>Date *</label>
-                <input type="date" required value={evForm.event_date} onChange={(e) => setEvForm(f => ({ ...f, event_date: e.target.value }))} />
+                <label htmlFor="calendarmanagepage-date">Date *</label>
+                <input id="calendarmanagepage-date" type="date" required value={evForm.event_date} onChange={(e) => setEvForm(f => ({ ...f, event_date: e.target.value }))} />
               </div>
               <div className="field" style={{ minWidth: 160 }}>
-                <label>Category</label>
-                <select value={evForm.category} onChange={(e) => setEvForm(f => ({ ...f, category: e.target.value }))}>
+                <label htmlFor="calendarmanagepage-category">Category</label>
+                <select id="calendarmanagepage-category" value={evForm.category} onChange={(e) => setEvForm(f => ({ ...f, category: e.target.value }))}>
                   <option value="Community Event">Community Event</option>
                   <option value="Holiday / Closure">Holiday / Closure</option>
                   <option value="Public Works">Public Works</option>
@@ -307,20 +308,20 @@ export default function CalendarManagePage({ initialTab = '' }) {
             </div>
             <div className="row">
               <div className="field" style={{ minWidth: 120 }}>
-                <label>Start Time</label>
-                <input placeholder="e.g. 9:00 AM" value={evForm.start_time} onChange={(e) => setEvForm(f => ({ ...f, start_time: e.target.value }))} />
+                <label htmlFor="calendarmanagepage-start-time">Start Time</label>
+                <input id="calendarmanagepage-start-time" placeholder="e.g. 9:00 AM" value={evForm.start_time} onChange={(e) => setEvForm(f => ({ ...f, start_time: e.target.value }))} />
               </div>
               <div className="field" style={{ minWidth: 120 }}>
-                <label>End Time</label>
-                <input placeholder="e.g. 5:00 PM" value={evForm.end_time} onChange={(e) => setEvForm(f => ({ ...f, end_time: e.target.value }))} />
+                <label htmlFor="calendarmanagepage-end-time">End Time</label>
+                <input id="calendarmanagepage-end-time" placeholder="e.g. 5:00 PM" value={evForm.end_time} onChange={(e) => setEvForm(f => ({ ...f, end_time: e.target.value }))} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
-                <label>Location</label>
-                <input placeholder="e.g. Community Center" value={evForm.location} onChange={(e) => setEvForm(f => ({ ...f, location: e.target.value }))} />
+                <label htmlFor="calendarmanagepage-location">Location</label>
+                <input id="calendarmanagepage-location" placeholder="e.g. Community Center" value={evForm.location} onChange={(e) => setEvForm(f => ({ ...f, location: e.target.value }))} />
               </div>
               <div className="field" style={{ flex: 2, minWidth: 200 }}>
-                <label>Notes / Description</label>
-                <input value={evForm.description} onChange={(e) => setEvForm(f => ({ ...f, description: e.target.value }))} />
+                <label htmlFor="calendarmanagepage-notes-description">Notes / Description</label>
+                <input id="calendarmanagepage-notes-description" value={evForm.description} onChange={(e) => setEvForm(f => ({ ...f, description: e.target.value }))} />
               </div>
             </div>
             <div className="actions" style={{ alignItems: 'center' }}>
@@ -347,9 +348,9 @@ export default function CalendarManagePage({ initialTab = '' }) {
           {!events.length ? (
             <p className="muted" style={{ margin: 0 }}>No custom calendar events added yet.</p>
           ) : (
-            <table>
+            <table aria-label="Calendar Manage table">
               <thead>
-                <tr><th>Date</th><th>Title</th><th>Category</th><th>Time / Location</th><th>Visibility</th><th>Action</th></tr>
+                <tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Time / Location</th><th scope="col">Visibility</th><th scope="col">Action</th></tr>
               </thead>
               <tbody>
                 {events.map((ev) => (

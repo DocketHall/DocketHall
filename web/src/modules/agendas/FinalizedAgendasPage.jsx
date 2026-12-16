@@ -89,9 +89,9 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             </div>
           )}
         </div>
-        <table>
+        <table aria-label="Finalized Agendas">
           <thead>
-            <tr><th>Meeting</th><th>Body</th><th>Date</th><th>Time</th><th>Items</th><th>Packet &amp; Minutes</th></tr>
+            <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
           </thead>
           <tbody>
             {!filtered.length ? (
@@ -110,16 +110,16 @@ export default function FinalizedAgendasPage({ onNavigate }) {
                 <td>{a.item_count}</td>
                 <td>
                   <div className="actions">
-                    <a className="btn sm" href={`/api/agendas/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary</a>
-                    <a className="btn sm primary" href={`/api/agendas/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet</a>
-                    <a className="btn sm" href={`/api/agendas/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download</a>
+                    <a className="btn sm" href={`/api/agendas/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm primary" href={`/api/agendas/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" href={`/api/agendas/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
                     <a className="btn sm" href={`/api/agendas/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
-                    </a>
+                    <span className="sr-only"> (opens in new tab)</span></a>
                     {safeHttpUrl(a.media_url) && (
                       <a className="btn sm" href={safeHttpUrl(a.media_url)} target="_blank" rel="noreferrer">
                         {a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'}
-                      </a>
+                      <span className="sr-only"> (opens in new tab)</span></a>
                     )}
                   </div>
                 </td>

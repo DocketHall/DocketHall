@@ -18,8 +18,13 @@
 import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { handleTabListKeyDown } from '../a11y.js';
+import { useConfirmDialog } from '../ConfirmDialog.jsx';
 import ModalDialog from '../ModalDialog.jsx';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
+import TermTip from '../TermTip.jsx';
+import { DEFAULT_THEME, THEME_PRESETS, getThemeContrastWarnings } from '../theme.js';
+import { ToastProvider, useToast } from '../toast.jsx';
 import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';
 
 function ModalHarness() {
@@ -34,6 +39,39 @@ function ModalHarness() {
           <button type="button" onClick={() => setOpen(false)}>Close</button>
         </ModalDialog>
       )}
+    </div>
+  );
+}
+
+function ToastHarness() {
+  const showToast = useToast();
+  return (
+    <div>
+      <button type="button" onClick={() => showToast('Saved cleanly', 'ok')}>Trigger Ok</button>
+      <button type="button" onClick={() => showToast('Request failed', 'error')}>Trigger Error</button>
+    </div>
+  );
+}
+
+function ConfirmHarness({ onResult }) {
+  const { askConfirm, confirmDialog } = useConfirmDialog();
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={async () => {
+          const val = await askConfirm({
+            title: 'Save as Template',
+            promptLabel: 'Template name',
+            promptDefault: 'Council Template',
+            confirmLabel: 'Save Template',
+          });
+          onResult(val);
+        }}
+      >
+        Open Prompt
+      </button>
+      {confirmDialog}
     </div>
   );
 }
@@ -90,5 +128,87 @@ describe('Accessibility helpers and widgets', () => {
 
     fireEvent.click(searchBtn);
     expect(screen.getByRole('status')).toHaveTextContent(/at least 2 characters/i);
+  });
+
+  it('handleTabListKeyDown supports ArrowRight, ArrowLeft, Home, and End navigation', () => {
+    render(
+      <div role="tablist" aria-label="Test tabs" onKeyDown={handleTabListKeyDown}>
+        <button type="button" role="tab" aria-selected="true">Tab 1</button>
+        <button type="button" role="tab" aria-selected="false">Tab 2</button>
+        <button type="button" role="tab" aria-selected="false">Tab 3</button>
+      </div>,
+    );
+    const tabs = screen.getAllByRole('tab');
+    tabs[0].focus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tabs[1]);
+
+    fireEvent.keyDown(tabs[1], { key: 'End' });
+    expect(document.activeElement).toBe(tabs[2]);
+
+    fireEvent.keyDown(tabs[2], { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tabs[0]);
+
+    fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(tabs[2]);
+
+    fireEvent.keyDown(tabs[2], { key: 'Home' });
+    expect(document.activeElement).toBe(tabs[0]);
+  });
+
+  it('ToastProvider exposes assertive alert for errors, polite status for ok, and explicit dismiss', () => {
+    render(
+      <ToastProvider>
+        <ToastHarness />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger Ok' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved cleanly');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Request failed');
+
+    const dismissButtons = screen.getAllByRole('button', { name: 'Dismiss notification' });
+    fireEvent.click(dismissButtons[0]);
+    expect(screen.queryByText('Saved cleanly')).not.toBeInTheDocument();
+  });
+
+  it('TermTip links tooltip via aria-describedby and preserves visible label text', () => {
+    render(<TermTip term="Quorum" tip="Minimum number of voting members required to conduct business." />);
+    const btn = screen.getByRole('button', { name: 'Quorum' });
+    expect(btn).not.toHaveAttribute('aria-describedby');
+
+    fireEvent.click(btn);
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip).toHaveTextContent(/Minimum number of voting members/i);
+    expect(btn).toHaveAttribute('aria-describedby', tooltip.id);
+  });
+
+  it('useConfirmDialog renders accessible prompt modal and resolves submitted value', async () => {
+    const onResult = vi.fn();
+    render(<ConfirmHarness onResult={onResult} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Prompt' }));
+    expect(screen.getByRole('dialog', { name: 'Save as Template' })).toBeInTheDocument();
+
+    const input = screen.getByLabelText('Template name');
+    fireEvent.change(input, { target: { value: 'Regular Meeting Template' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+
+    await waitFor(() => {
+      expect(onResult).toHaveBeenCalledWith('Regular Meeting Template');
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('DEFAULT_THEME and all THEME_PRESETS pass WCAG 2.2 AA contrast checks', () => {
+    expect(getThemeContrastWarnings(DEFAULT_THEME)).toEqual([]);
+    for (const preset of THEME_PRESETS) {
+      expect(
+        getThemeContrastWarnings(preset),
+        `Contrast warnings for preset ${preset.name}`,
+      ).toEqual([]);
+    }
   });
 });
