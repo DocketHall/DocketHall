@@ -772,7 +772,7 @@ function SystemUpdatesCard() {
           {info.upgrade_log && (
             <details>
               <summary style={{ cursor: 'pointer', fontSize: '.82rem', color: '#2563eb' }}>View Upgrade Log</summary>
-              <pre style={{ marginTop: '.4rem', padding: '.6rem', background: '#0f172a', color: '#e2e8f0', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
+              <pre tabIndex={0} aria-label="Upgrade log" style={{ marginTop: '.4rem', padding: '.6rem', background: '#0f172a', color: '#e2e8f0', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
                 {info.upgrade_log}
               </pre>
             </details>

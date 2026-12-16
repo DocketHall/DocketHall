@@ -214,7 +214,7 @@ export default function WebhooksTab() {
         {!webhooks.length ? (
           <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Configured Endpoints" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Configured Endpoints" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -262,7 +262,7 @@ export default function WebhooksTab() {
         {!deliveries.length ? (
           <div className="empty-state">No webhook deliveries recorded yet.</div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Recent Deliveries" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Recent Deliveries" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>

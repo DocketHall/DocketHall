@@ -101,7 +101,7 @@ export default function ComplaintLogPage({ initialId = null }) {
       </div>
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div className="card" style={{ overflowX: 'auto' }}>
+        <div className="card" role="region" aria-label="Complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
           {loading ? (
             <p className="muted">Loading complaint log...</p>
           ) : items.length === 0 ? (

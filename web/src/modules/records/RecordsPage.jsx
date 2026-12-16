@@ -551,7 +551,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       </div>
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div className="card" style={{ overflowX: 'auto' }}>
+        <div className="card" role="region" aria-label="Public records repository" tabIndex={0} style={{ overflowX: 'auto' }}>
           {loading ? (
             <p className="muted">Loading repository records...</p>
           ) : items.length === 0 ? (

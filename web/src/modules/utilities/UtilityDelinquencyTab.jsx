@@ -117,8 +117,8 @@ export default function UtilityDelinquencyTab({ settings }) {
         ) : !roll.items?.length ? (
           <p className="muted">No unpaid utility accounts currently qualify for {year} property tax certification.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Utility Delinquency table">
+          <div role="region" aria-label="Delinquent utility accounts" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <table aria-label="Delinquent utility accounts">
               <thead>
                 <tr>
                   <th scope="col">Parcel ID</th>
