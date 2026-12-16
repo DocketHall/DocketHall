@@ -327,7 +327,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           <button type="submit" className="btn danger">Restore Archive</button>
         </form>
         {msg.text && (
-          <div id="backup-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">{msg.text}</div>
+          <div id="backup-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>
         )}
       </div>
       )}

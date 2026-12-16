@@ -986,7 +986,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
             </div>
           </div>
           <button type="submit" className="btn primary">Save Portal Settings</button>
-          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">{msg.text}</div>}
+          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
         </form>
       </div>
       )}

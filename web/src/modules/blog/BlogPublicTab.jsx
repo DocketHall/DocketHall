@@ -398,7 +398,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               </button>
             </div>
             {subMsg.text && (
-              <div className={subMsg.isError ? 'error-msg' : 'ok-msg'} role="status">
+              <div className={subMsg.isError ? 'error-msg' : 'ok-msg'} role={subMsg.isError ? 'alert' : 'status'}>
                 {subMsg.text}
               </div>
             )}
@@ -680,7 +680,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                         {cBusy ? 'Submitting…' : 'Submit Comment'}
                       </button>
                       {cMsg.text && (
-                        <div className={cMsg.isError ? 'error-msg' : 'ok-msg'} role="status">
+                        <div className={cMsg.isError ? 'error-msg' : 'ok-msg'} role={cMsg.isError ? 'alert' : 'status'}>
                           {cMsg.text}
                         </div>
                       )}
