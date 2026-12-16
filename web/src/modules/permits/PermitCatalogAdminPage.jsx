@@ -506,7 +506,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           <button type="button" className="btn sm" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
             {expanded ? 'Collapse' : 'Expand'}
           </button>
-          <button type="button" className="btn sm" onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}>
+          <button type="button" className="btn sm" aria-expanded={editingCat} onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}>
             {editingCat ? 'Close Editor' : 'Edit Category & Form'}
           </button>
           <button

@@ -303,6 +303,7 @@ export function NotifyMeCard({ t = (k) => k }) {
           <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'center', maxWidth: 680 }}>
             <input
               type="email"
+              autoComplete="email"
               required
               aria-label="Email address for public alerts"
               placeholder={t('Enter your email address…')}
@@ -312,6 +313,7 @@ export function NotifyMeCard({ t = (k) => k }) {
             />
             <input
               type="tel"
+              autoComplete="tel"
               aria-label="Mobile phone for SMS alerts"
               placeholder={t('Mobile phone (optional)')}
               value={phone}
