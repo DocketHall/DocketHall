@@ -149,7 +149,7 @@ input, select, textarea {
   padding: .5rem .65rem; font-size: .92rem; border: 1px solid #64748b; border-radius: 6px;
   background: #fff; font-family: inherit; color: #1f2933; max-width: 100%;
 }
-::placeholder { color: #616e7c; opacity: 1; }
+::placeholder { color: #475569; opacity: 1; }
 button.btn, a.btn {
   display: inline-block; text-decoration: none;
   padding: .5rem .9rem; font-size: .9rem; border: 1px solid #64748b;
@@ -178,7 +178,7 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .ok-msg { color: #065f46; font-size: .88rem; margin-top: .6rem; min-height: 1.1rem; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; overflow-wrap: normal; word-break: normal; }
 th, td { text-align: left; padding: .6rem .5rem; border-bottom: 1px solid #e4e7eb; }
-th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: #616e7c; white-space: nowrap; }
+th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: #475569; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #f8fafc; }
 .badge {
@@ -197,7 +197,7 @@ tbody tr:hover { background: #f8fafc; }
 .badge.text { background: #e0f2fe; color: #0369a1; }
 .badge.draft { background: #fef3c7; color: #92400e; }
 .actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
-.muted { color: #616e7c; font-size: .9rem; }
+.muted { color: #475569; font-size: .9rem; }
 .editable { cursor: pointer; border-radius: 4px; transition: background .12s; min-height: 24px; min-width: 24px; }
 span.editable { display: inline-flex; align-items: center; }
 .editable:hover { background: var(--cd-tint); }
@@ -276,7 +276,7 @@ span.editable { display: inline-flex; align-items: center; }
   justify-content: space-between; align-items: center; gap: .5rem; user-select: none;
 }
 .multi-filter > summary::-webkit-details-marker { display: none; }
-.multi-filter > summary::after { content: '▾'; font-size: .75rem; color: #616e7c; }
+.multi-filter > summary::after { content: '▾'; font-size: .75rem; color: #475569; }
 .multi-filter-menu {
   position: absolute; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content;
   max-width: 280px; max-height: 240px; overflow-y: auto; z-index: 30;

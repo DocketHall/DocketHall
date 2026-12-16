@@ -227,7 +227,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.55rem' }}>
             <div>
               <label htmlFor="prog-part-name">Participant Name *</label>
-              <input id="prog-part-name" required value={regForm.participant_name} onChange={(e) => setRegForm((f) => ({ ...f, participant_name: e.target.value }))} />
+              <input id="prog-part-name" autoComplete="name" required value={regForm.participant_name} onChange={(e) => setRegForm((f) => ({ ...f, participant_name: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="prog-part-age">Participant Age</label>
@@ -239,11 +239,11 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
             </div>
             <div>
               <label htmlFor="prog-email">Contact Email *</label>
-              <input id="prog-email" type="email" required value={regForm.contact_email} onChange={(e) => setRegForm((f) => ({ ...f, contact_email: e.target.value }))} />
+              <input id="prog-email" type="email" autoComplete="email" required value={regForm.contact_email} onChange={(e) => setRegForm((f) => ({ ...f, contact_email: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="prog-phone">Contact Phone</label>
-              <input id="prog-phone" value={regForm.contact_phone} onChange={(e) => setRegForm((f) => ({ ...f, contact_phone: e.target.value }))} />
+              <input id="prog-phone" type="tel" autoComplete="tel" value={regForm.contact_phone} onChange={(e) => setRegForm((f) => ({ ...f, contact_phone: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="prog-emerg">Emergency Contact</label>

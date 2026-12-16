@@ -216,6 +216,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
             <label htmlFor="self-ctr-contact">Contact Name</label>
             <input
               id="self-ctr-contact"
+              autoComplete="name"
               value={form.contact_name}
               onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
             />
@@ -225,6 +226,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
             <input
               id="self-ctr-email"
               type="email"
+              autoComplete="email"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
@@ -233,6 +235,8 @@ export default function ContractorProfileCard({ userEmail = '' }) {
             <label htmlFor="self-ctr-phone">Phone</label>
             <input
               id="self-ctr-phone"
+              type="tel"
+              autoComplete="tel"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
@@ -243,6 +247,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           <label htmlFor="self-ctr-addr">Business Address</label>
           <input
             id="self-ctr-addr"
+            autoComplete="street-address"
             value={form.address}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
           />

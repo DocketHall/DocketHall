@@ -214,8 +214,8 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <option value="Other">Other</option>
             </select>
             <input aria-label="Location or nearest address" placeholder="Location / Nearest Address" value={woForm.location} onChange={(e) => setWoForm((f) => ({ ...f, location: e.target.value }))} />
-            <input aria-label="Your name (optional)" placeholder="Your Name (optional)" value={woForm.reporter_name} onChange={(e) => setWoForm((f) => ({ ...f, reporter_name: e.target.value }))} />
-            <input type="email" aria-label="Your email (optional)" placeholder="Email (optional)" value={woForm.reporter_email} onChange={(e) => setWoForm((f) => ({ ...f, reporter_email: e.target.value }))} />
+            <input autoComplete="name" aria-label="Your name (optional)" placeholder="Your Name (optional)" value={woForm.reporter_name} onChange={(e) => setWoForm((f) => ({ ...f, reporter_name: e.target.value }))} />
+            <input type="email" autoComplete="email" aria-label="Your email (optional)" placeholder="Email (optional)" value={woForm.reporter_email} onChange={(e) => setWoForm((f) => ({ ...f, reporter_email: e.target.value }))} />
           </div>
           <textarea required rows={3} aria-label="Describe the maintenance issue" placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
