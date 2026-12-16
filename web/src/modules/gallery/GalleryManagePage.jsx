@@ -393,6 +393,7 @@ export default function GalleryManagePage() {
                   <button
                     type="button"
                     className="btn sm"
+                    aria-label={`Edit album ${alb.title}`}
                     onClick={() => {
                       setEditingAlbumId(alb.id);
                       setAlbumForm({
@@ -605,10 +606,10 @@ export default function GalleryManagePage() {
                       <button type="button" className="btn sm" onClick={() => copyMarkdown(p)}>
                         Copy for Blog
                       </button>
-                      <button type="button" className="btn sm" onClick={() => setEditingPhoto({ ...p, expires_at: p.expires_at ? p.expires_at.slice(0, 10) : '' })}>
+                      <button type="button" className="btn sm" aria-label={`Edit photo ${p.title || p.id}`} onClick={() => setEditingPhoto({ ...p, expires_at: p.expires_at ? p.expires_at.slice(0, 10) : '' })}>
                         Edit
                       </button>
-                      <button type="button" className="btn sm danger" onClick={() => deletePhoto(p)}>
+                      <button type="button" className="btn sm danger" aria-label={`Delete photo ${p.title || p.id}`} onClick={() => deletePhoto(p)}>
                         Delete
                       </button>
                     </div>

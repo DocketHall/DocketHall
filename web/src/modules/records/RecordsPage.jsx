@@ -866,6 +866,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                           <button
                             type="button"
                             className="btn sm danger"
+                            aria-label={`Remove file ${f.filename || f.id}`}
                             onClick={() => handleDeleteFile(f.id)}
                           >
                             Remove

@@ -552,6 +552,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete backlog item ${it.title}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete "${it.title}" from backlog?`))) return;
                           await api(`/api/agendas/backlog/${it.id}`, { method: 'DELETE' });
@@ -589,6 +590,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             <button
                               type="button"
                               className="btn sm danger"
+                              aria-label={`Remove document ${d.title}`}
                               onClick={async () => {
                                 await api(`/api/agendas/backlog/${it.id}/documents/${d.id}`, { method: 'DELETE' });
                                 await loadAll();

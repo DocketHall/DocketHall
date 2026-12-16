@@ -190,7 +190,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                   {p.caption && <div className="muted" style={{ fontSize: '.82rem' }}>{p.caption}</div>}
                   {p.credit && <div className="muted" style={{ fontSize: '.75rem' }}>Credit: {p.credit}</div>}
                   <div className="between" style={{ marginTop: 'auto', paddingTop: '.25rem' }}>
-                    <button type="button" className="btn sm" onClick={() => setSlideIdx(idx)}>
+                    <button type="button" className="btn sm" aria-label={`View photo ${p.title || idx + 1}`} onClick={() => setSlideIdx(idx)}>
                       View
                     </button>
                     {selectedAlbum.allow_likes && (
