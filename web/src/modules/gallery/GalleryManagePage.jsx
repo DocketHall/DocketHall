@@ -424,7 +424,7 @@ export default function GalleryManagePage() {
             <div className="row">
               <div className="field" style={{ flex: 1, minWidth: 220 }}>
                 <label htmlFor="gal-photo-file">Image File (PNG, JPEG, GIF, WebP) *</label>
-                <input
+                <input aria-required="true"
                   id="gal-photo-file"
                   type="file"
                   accept="image/png,image/jpeg,image/gif,image/webp"
