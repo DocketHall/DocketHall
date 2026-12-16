@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_DB: civicdesk_test
           POSTGRES_USER: civicdesk
@@ -113,18 +113,18 @@ jobs:
           cache-to: type=gha,mode=max,scope=ci-web
       - name: Scan API container image for HIGH/CRITICAL CVEs
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock mirror.gcr.io/aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-api:ci
       - name: Scan Web container image for HIGH/CRITICAL CVEs
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock mirror.gcr.io/aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed civicdesk-web:ci
       - name: Boot isolated Docker stack
         run: |
           docker network create ci-net
           docker run -d --name db --network ci-net \
             -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
-            postgres:16-alpine
+            mirror.gcr.io/library/postgres:16-alpine
           for i in $(seq 1 30); do docker exec db pg_isready -U civicdesk >/dev/null 2>&1 && break; sleep 1; done
           docker run -d --name api --network ci-net \
             -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
