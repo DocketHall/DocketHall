@@ -306,7 +306,7 @@ export default function CalendarPublicTab({ features = {} }) {
           <p className="muted" style={{ marginTop: 0 }}>
             Click a date on the calendar above or choose a date below to request a reservation.
           </p>
-          <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem', maxWidth: 680 }}>
+          <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem' }}>
             <div className="row">
               <div className="field" style={{ flex: 2, minWidth: 220 }}>
                 <label htmlFor="res-facility">Facility *</label>
@@ -323,7 +323,7 @@ export default function CalendarPublicTab({ features = {} }) {
                 <input id="res-date" type="date" required value={evDate} onChange={(e) => setEvDate(e.target.value)} />
               </div>
               {hasHourly && (
-                <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                <div className="field" style={{ flex: 1, minWidth: 220 }}>
                   <label htmlFor="res-mode">Rental Type</label>
                   <select id="res-mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
                     <option value="full_day">Full Day / 24hrs ({selectedFac.daily_fee})</option>
