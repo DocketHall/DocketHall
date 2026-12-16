@@ -553,6 +553,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 <button
                   type="button"
                   className="btn sm"
+                  aria-label={`Remove external URL ${url || idx + 1}`}
                   onClick={() => setExternalUrls((prev) => prev.filter((_, i) => i !== idx))}
                 >
                   Remove

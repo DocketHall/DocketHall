@@ -690,7 +690,7 @@ export default function CoreShell() {
                 }}
               >
                 <span style={{ color: '#475569', fontWeight: 600 }}>Menu</span>
-                <div style={{ display: 'inline-flex', gap: '.2rem' }}>
+                <div role="group" aria-label="Admin menu mode" style={{ display: 'inline-flex', gap: '.2rem' }}>
                   <button
                     type="button"
                     onClick={() => setUiMode('simple')}
