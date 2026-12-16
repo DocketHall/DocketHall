@@ -136,7 +136,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         </div>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="SLA and escalation sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'alerts'} tabIndex={tab === 'alerts' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'alerts' ? ' active' : ''}`}
@@ -261,7 +261,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                 <th scope="col">Status</th>
                 <th scope="col">Due Date</th>
                 <th scope="col">SLA State</th>
-                <th scope="col"></th>
+                <th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>

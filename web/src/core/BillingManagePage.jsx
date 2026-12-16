@@ -280,7 +280,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       </div>
 
       {!hideTabs && (
-        <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <div className="tabs" role="tablist" aria-label="Billing sections" onKeyDown={handleTabListKeyDown}>
           <button role="tab" aria-selected={tab === 'ledger'} tabIndex={tab === 'ledger' ? 0 : -1} type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
             Bills &amp; Ledger ({bills.length})
           </button>

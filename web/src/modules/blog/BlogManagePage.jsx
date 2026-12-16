@@ -433,7 +433,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
         </div>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="News and updates sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'posts'} tabIndex={tab === 'posts' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'posts' ? ' active' : ''}`}

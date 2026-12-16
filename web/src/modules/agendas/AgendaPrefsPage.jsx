@@ -139,7 +139,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
   return (
     <section id="section-preferences-agenda">
       <h1>Agenda Preferences</h1>
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Agenda settings sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'cover'} tabIndex={tab === 'cover' ? 0 : -1} type="button" className={`btn sm${tab === 'cover' ? ' active' : ''}`} onClick={() => setTab('cover')}>
           Cover Sheet &amp; Timing
         </button>

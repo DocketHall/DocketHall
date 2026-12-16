@@ -305,7 +305,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
             <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
               <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
                 <div className="between" style={{ marginBottom: '.65rem' }}>
-                  <h3 style={{ margin: 0 }}>Insert Image / Diagram</h3>
+                  <h2 style={{ margin: 0 }}>Insert Image / Diagram</h2>
                   <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
                 </div>
                 <div className="field" style={{ marginBottom: '.65rem' }}>

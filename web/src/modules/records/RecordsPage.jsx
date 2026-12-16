@@ -307,7 +307,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         </p>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Public records sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'repository'} tabIndex={tab === 'repository' ? 0 : -1} type="button" className={`btn sm${tab === 'repository' ? ' active' : ''}`} onClick={() => setTab('repository')}>
           Document Repository ({items.length})
         </button>

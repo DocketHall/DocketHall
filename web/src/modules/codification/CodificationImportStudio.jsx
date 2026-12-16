@@ -17,6 +17,7 @@
 
 
 import React, { useCallback, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { PreviewTreeNode } from './SectionEditor.jsx';
@@ -483,7 +484,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Bulk Import &amp; Codify Studio</h2>
 
-        <div className="code-import-tabs" role="tablist" aria-label="Bulk import methods">
+        <div className="code-import-tabs" role="tablist" aria-label="Bulk import methods" onKeyDown={handleTabListKeyDown}>
           <button
             type="button"
             role="tab"
@@ -709,7 +710,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                 <div style={{ maxHeight: 260, overflowY: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
                   <table aria-label="City Code Import table">
                     <thead>
-                      <tr><th scope="col" style={{ width: 32 }}></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
+                      <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
                     </thead>
                     <tbody>
                       {filteredUrls.map((it) => (

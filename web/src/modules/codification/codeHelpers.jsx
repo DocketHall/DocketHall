@@ -459,6 +459,9 @@ export function StructuredCodeBody({
             <div
               key={idx}
               className="code-lib-table-wrap"
+              tabIndex={0}
+              role="region"
+              aria-label="Scrollable city code table"
               style={{ overflowX: 'auto', margin: '0.65rem 0 0.9rem' }}
             >
               <table aria-label="Code Helpers table"
