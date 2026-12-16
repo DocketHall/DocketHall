@@ -75,13 +75,13 @@ describe('Utilities module workflows', () => {
     expect(screen.getByText('APP-200')).toBeInTheDocument();
 
     // Approve pending application
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(screen.getByRole('button', { name: /approve/i }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/utilities/accounts/2/approve', { method: 'POST' });
     });
 
     // Open transfer modal for Alice Seller
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    fireEvent.click(screen.getByRole('button', { name: /transfer/i }));
     expect(screen.getByRole('button', { name: 'Complete Account Transfer' })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/New Resident Name/), {

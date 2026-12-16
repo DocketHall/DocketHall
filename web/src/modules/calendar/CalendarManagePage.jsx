@@ -100,6 +100,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
           {!reservations.length ? (
             <p className="muted" style={{ margin: 0 }}>No facility reservations found.</p>
           ) : (
+            <div role="region" aria-label="Reservation Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Reservation Requests">
               <thead>
                 <tr>
@@ -167,6 +168,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           <button
                             type="button"
                             className="btn sm primary"
+                            aria-label={`Approve reservation ${r.reservation_number}`}
                             onClick={async () => {
                               try {
                                 await api(`/api/calendar/reservations/${r.id}`, {
@@ -187,6 +189,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Decline reservation ${r.reservation_number}`}
                             onClick={async () => {
                               await api(`/api/calendar/reservations/${r.id}`, {
                                 method: 'PATCH',
@@ -202,6 +205,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Edit Notes/Fee for reservation ${r.reservation_number}`}
                           onClick={() => setEditingRes({
                             id: r.id,
                             reservation_number: r.reservation_number,
@@ -215,6 +219,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Cancel reservation ${r.reservation_number}`}
                             onClick={async () => {
                               await api(`/api/calendar/reservations/${r.id}`, {
                                 method: 'PATCH',
@@ -230,6 +235,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Delete reservation ${r.reservation_number}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
                             await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
@@ -244,6 +250,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       ) : (
@@ -349,7 +356,8 @@ export default function CalendarManagePage({ initialTab = '' }) {
           {!events.length ? (
             <p className="muted" style={{ margin: 0 }}>No custom calendar events added yet.</p>
           ) : (
-            <table aria-label="Calendar Manage table">
+            <div role="region" aria-label="City events and closures" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <table aria-label="City events and closures">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Time / Location</th><th scope="col">Visibility</th><th scope="col">Action</th></tr>
               </thead>
@@ -366,6 +374,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Edit event ${ev.title}`}
                           onClick={() => {
                             setEditingEvId(ev.id);
                             setEvForm({
@@ -385,6 +394,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove event ${ev.title}`}
                           onClick={async () => {
                             await api(`/api/calendar/events/${ev.id}`, { method: 'DELETE' });
                             await loadAll();
@@ -398,6 +408,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

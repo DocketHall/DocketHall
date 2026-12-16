@@ -656,6 +656,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                             type="button"
                             className="btn sm"
                             aria-pressed={active}
+                            aria-label={`${lbl}: ${item.label}`}
                             onClick={() => setChecklistStatus(idx, st)}
                             style={{
                               minWidth: 56,
@@ -679,7 +680,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
 
           <div>
             <h3 style={{ margin: '0 0 .45rem', fontSize: '1rem' }}>Field Photos (Camera Capture)</h3>
-            <input aria-label="Upload file"
+            <input aria-label="Upload field inspection photos"
               type="file"
               accept="image/*"
               capture="environment"
