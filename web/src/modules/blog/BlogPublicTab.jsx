@@ -355,7 +355,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             <span>Blog &amp; Community Updates</span>
           </h2>
           <div className="actions">
-            <input
+            <input aria-label="Search blog posts"
               type="search"
               placeholder="Search blog posts…"
               value={q}
@@ -364,7 +364,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             />
             <a href={rssUrl} target="_blank" rel="noreferrer" className="btn sm">
               RSS Feed
-            </a>
+            <span className="sr-only"> (opens in new tab)</span></a>
             <button type="button" className="btn sm" onClick={() => setSubOpen((v) => !v)}>
               {subOpen ? 'Close Subscribe' : 'Subscribe by Email'}
             </button>
@@ -383,7 +383,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             }}
           >
             <div className="row" style={{ alignItems: 'center', gap: '.5rem' }}>
-              <input
+              <input aria-label="Enter your email for new blog post alerts"
                 type="email"
                 required
                 placeholder="Enter your email for new blog post alerts…"

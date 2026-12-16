@@ -364,7 +364,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
           <span>{sectionTitle}</span>
         </h2>
         <div className="actions">
-          <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS</a>
+          <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS<span className="sr-only"> (opens in new tab)</span></a>
           <button type="button" className="btn sm" onClick={onViewAll}>View All Blog Posts →</button>
         </div>
       </div>

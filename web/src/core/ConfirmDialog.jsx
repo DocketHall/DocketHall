@@ -1,0 +1,141 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useId, useRef, useState } from 'react';
+import ModalDialog from './ModalDialog.jsx';
+
+/**
+ * Accessible replacement for native window.confirm() / window.prompt().
+ */
+export function ConfirmDialog({
+  open,
+  title = 'Confirm action',
+  message,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  danger = false,
+  promptLabel,
+  promptDefault = '',
+  promptPlaceholder = '',
+  onConfirm,
+  onCancel,
+}) {
+  const titleId = useId();
+  const descId = useId();
+  const inputId = useId();
+  const [value, setValue] = useState(promptDefault);
+
+  if (!open) return null;
+
+  const isPrompt = Boolean(promptLabel);
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onConfirm(isPrompt ? value : true);
+  };
+
+  return (
+    <ModalDialog
+      onClose={onCancel}
+      ariaLabelledBy={titleId}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1100,
+        background: 'rgba(15, 23, 42, 0.5)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
+      <div
+        className="card"
+        style={{ width: '100%', maxWidth: 440, margin: 0, boxShadow: '0 20px 45px rgba(15, 23, 42, 0.3)' }}
+      >
+        <h2 id={titleId} style={{ marginTop: 0 }}>{title}</h2>
+        {message && (
+          <p id={descId} style={{ margin: '0 0 1rem', lineHeight: 1.5 }}>
+            {message}
+          </p>
+        )}
+        <form onSubmit={handleSubmit}>
+          {isPrompt && (
+            <div className="field" style={{ marginBottom: '1rem' }}>
+              <label htmlFor={inputId}>{promptLabel}</label>
+              <input
+                id={inputId}
+                type="text"
+                value={value}
+                placeholder={promptPlaceholder}
+                onChange={(e) => setValue(e.target.value)}
+                autoFocus
+              />
+            </div>
+          )}
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn" onClick={onCancel}>
+              {cancelLabel}
+            </button>
+            <button type="submit" className={`btn ${danger ? 'danger' : 'primary'}`}>
+              {confirmLabel}
+            </button>
+          </div>
+        </form>
+      </div>
+    </ModalDialog>
+  );
+}
+
+export function useConfirmDialog() {
+  const [state, setState] = useState(null);
+  const resolverRef = useRef(null);
+
+  const askConfirm = useCallback((options) => {
+    return new Promise((resolve) => {
+      resolverRef.current = resolve;
+      setState({
+        title: options.title || 'Confirm action',
+        message: options.message || '',
+        confirmLabel: options.confirmLabel || 'Confirm',
+        cancelLabel: options.cancelLabel || 'Cancel',
+        danger: Boolean(options.danger),
+        promptLabel: options.promptLabel || null,
+        promptDefault: options.promptDefault || '',
+        promptPlaceholder: options.promptPlaceholder || '',
+      });
+    });
+  }, []);
+
+  const handleClose = useCallback((result) => {
+    const resolve = resolverRef.current;
+    resolverRef.current = null;
+    setState(null);
+    if (resolve) resolve(result);
+  }, []);
+
+  const dialog = state ? (
+    <ConfirmDialog
+      key={state.title + state.message}
+      open
+      {...state}
+      onConfirm={(val) => handleClose(val)}
+      onCancel={() => handleClose(state.promptLabel ? null : false)}
+    />
+  ) : null;
+
+  return { askConfirm, confirmDialog: dialog };
+}

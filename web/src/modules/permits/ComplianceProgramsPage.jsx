@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -150,11 +151,11 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         </div>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
           Registered Directory ({items.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
+        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
           {editId ? 'Edit Program' : '+ Register Property'}
         </button>
       </div>
@@ -266,12 +267,12 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <h2 style={{ margin: 0 }}>Registered Compliance Properties ({items.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <input placeholder="Search address, owner, agent, cert #…" value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 210 }} />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <input aria-label="Search address, owner, agent, cert #" placeholder="Search address, owner, agent, cert #…" value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 210 }} />
+            <select aria-label="Type Filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
               <option value="">All Program Types</option>
               {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All Statuses</option>
               <option value="active">Active</option>
               <option value="non_compliant">Non-Compliant</option>
@@ -284,14 +285,14 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No compliance programs match your filter.</p>
         ) : (
-          <table>
+          <table aria-label="Registered Compliance Properties ( )">
             <thead>
               <tr>
-                <th>Property &amp; Program</th>
-                <th>Owner / Local Agent</th>
-                <th>Schedule &amp; Due</th>
-                <th>Last Result / Cert</th>
-                <th style={{ width: 250 }}>Actions</th>
+                <th scope="col">Property &amp; Program</th>
+                <th scope="col">Owner / Local Agent</th>
+                <th scope="col">Schedule &amp; Due</th>
+                <th scope="col">Last Result / Cert</th>
+                <th scope="col" style={{ width: 250 }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -322,7 +323,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                     {p.certificate_number && (
                       <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">
                         Cert {p.certificate_number} PDF
-                      </a>
+                      <span className="sr-only"> (opens in new tab)</span></a>
                     )}
                   </td>
                   <td>

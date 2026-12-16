@@ -107,7 +107,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
       <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.65rem', marginBottom: '.5rem' }}>
         {!others.length && <p className="muted">Create another agenda first to import items from it.</p>}
         {loading && <p className="muted">Loading…</p>}
-        {err && <p className="error-msg">{err}</p>}
+        {err && <p role="alert" className="error-msg">{err}</p>}
         {!loading && srcData && !(srcData.items || []).length && <p className="muted">This agenda has no items.</p>}
         {!loading && sections.map(({ secName, secItems }) => (
           <div key={secName || '__none__'} style={{ border: '1px solid #d9e2ec', borderRadius: '8px', padding: '.65rem .8rem', background: '#f8fafc' }}>

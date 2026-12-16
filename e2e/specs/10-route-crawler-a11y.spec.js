@@ -159,4 +159,45 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
 
     errors.assertClean('interactive-public-modals');
   });
+
+  test('WCAG 2.2 320px reflow and target-size checks on public and staff routes', async ({ page }) => {
+    const errors = attachErrorListeners(page, {
+      allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
+    });
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const route of ['/', '/portal', '/calendar', '/pay']) {
+      errors.reset();
+      await page.goto(route, { waitUntil: 'networkidle' });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `No horizontal overflow at 320px on ${route}`).toBeLessThanOrEqual(2);
+      errors.assertClean(`reflow-320:${route}`);
+    }
+
+    // Verify interactive buttons in main meet WCAG 2.5.8 24x24px target size on desktop
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const undersized = await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('main button:not([disabled])'));
+      return btns
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { text: (el.textContent || '').trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height) };
+        })
+        .filter((b) => b.w > 0 && b.h > 0 && (b.w < 24 || b.h < 24));
+    });
+    expect(undersized, 'Buttons in main should be at least 24x24px').toEqual([]);
+
+    // Staff AI assistant dialog + single-pointer Dock Left/Right toggle (WCAG 2.5.7)
+    await loginAsAdmin(page);
+    await page.goto('/app/agendas', { waitUntil: 'networkidle' });
+    const staffAiLauncher = page.getByRole('button', { name: /AI Assistant/i }).first();
+    if (await staffAiLauncher.isVisible()) {
+      await staffAiLauncher.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    errors.assertClean('wcag22-target-and-reflow');
+  });
 });

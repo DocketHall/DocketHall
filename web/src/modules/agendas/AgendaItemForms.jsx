@@ -18,6 +18,7 @@
 
 import React, { useState } from 'react';
 import { api } from '../../core/api.js';
+import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 
 export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
   const [title, setTitle] = useState('');
@@ -67,6 +68,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   const [busy, setBusy] = useState(false);
   const [tplMsg, setTplMsg] = useState('');
   const [err, setErr] = useState('');
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   async function ensureTemplates() {
     if (loaded) return;
@@ -86,7 +88,13 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   }
 
   async function handleSaveAsNewTemplate() {
-    const name = window.prompt('New template name (e.g. Street Closure Resolution):', title || 'Custom Template');
+    const name = await askConfirm({
+      title: 'Save as New Template',
+      promptLabel: 'New template name',
+      promptPlaceholder: 'e.g. Street Closure Resolution',
+      promptDefault: title || 'Custom Template',
+      confirmLabel: 'Save Template',
+    });
     if (!name || !name.trim()) return;
     setErr('');
     setTplMsg('');
@@ -125,6 +133,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   }
 
   return (
+    <>
     <form
       style={{ marginTop: '.5rem', padding: '.6rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #cbd5e1' }}
       onFocus={ensureTemplates}
@@ -204,9 +213,11 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
           Save as New Template
         </button>
       </div>
-      {tplMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{tplMsg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      {tplMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{tplMsg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
     </form>
+    {confirmDialog}
+    </>
   );
 }
 
@@ -264,8 +275,8 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
     >
       <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
         <div className="field" style={{ flex: 1 }}>
-          <label>Code Chapter</label>
-          <select required value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
+          <label htmlFor="agendaitemforms-code-chapter">Code Chapter</label>
+          <select id="agendaitemforms-code-chapter" required value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
             <option value="">-- Select chapter --</option>
             {chapters.map((c) => (
               <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>
@@ -273,31 +284,31 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
           </select>
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Section Number</label>
-          <input required placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
+          <label htmlFor="agendaitemforms-section-number">Section Number</label>
+          <input id="agendaitemforms-section-number" required placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Ordinance Number</label>
-          <input required placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
+          <label htmlFor="agendaitemforms-ordinance-number">Ordinance Number</label>
+          <input id="agendaitemforms-ordinance-number" required placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
         </div>
       </div>
       <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
         <div className="field" style={{ flex: 2 }}>
-          <label>Code Section Title</label>
-          <input value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} />
+          <label htmlFor="agendaitemforms-code-section-title">Code Section Title</label>
+          <input id="agendaitemforms-code-section-title" value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Effective Date</label>
-          <input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+          <label htmlFor="agendaitemforms-effective-date">Effective Date</label>
+          <input id="agendaitemforms-effective-date" type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
       </div>
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <label>Adopted Code Text</label>
-        <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+        <label htmlFor="agendaitemforms-adopted-code-text">Adopted Code Text</label>
+        <textarea id="agendaitemforms-adopted-code-text" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       <button type="submit" className="btn sm primary">Adopt &amp; Tag City Code</button>
-      {statusMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      {statusMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
     </form>
   );
 }
@@ -346,8 +357,8 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
     >
       <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
         <div className="field" style={{ flex: 1 }}>
-          <label>Record Category</label>
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <label htmlFor="agendaitemforms-record-category">Record Category</label>
+          <select id="agendaitemforms-record-category" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="Resolution">Resolution</option>
             <option value="Contract">Contract</option>
             <option value="Agreement">Agreement</option>
@@ -359,26 +370,26 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           </select>
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Document Number</label>
-          <input placeholder="e.g. RES-2026-09 or CTR-2026-04" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+          <label htmlFor="agendaitemforms-document-number">Document Number</label>
+          <input id="agendaitemforms-document-number" placeholder="e.g. RES-2026-09 or CTR-2026-04" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Counterparty / Vendor (optional)</label>
-          <input placeholder="e.g. Heartland Electric" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} />
+          <label htmlFor="agendaitemforms-counterparty-vendor-optional">Counterparty / Vendor (optional)</label>
+          <input id="agendaitemforms-counterparty-vendor-optional" placeholder="e.g. Heartland Electric" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} />
         </div>
       </div>
       <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
         <div className="field" style={{ flex: 2 }}>
-          <label>Record Title</label>
-          <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+          <label htmlFor="agendaitemforms-record-title">Record Title</label>
+          <input id="agendaitemforms-record-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Effective Date</label>
-          <input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+          <label htmlFor="agendaitemforms-effective-date-2">Effective Date</label>
+          <input id="agendaitemforms-effective-date-2" type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label>Expiration Date (optional)</label>
-          <input type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} />
+          <label htmlFor="agendaitemforms-expiration-date-optional">Expiration Date (optional)</label>
+          <input id="agendaitemforms-expiration-date-optional" type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} />
         </div>
       </div>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '.5rem' }}>
@@ -390,8 +401,8 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           {busy ? 'Archiving…' : 'Archive to Public Records'}
         </button>
       </div>
-      {statusMsg && <div className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      {statusMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
     </form>
   );
 }

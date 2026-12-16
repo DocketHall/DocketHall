@@ -121,7 +121,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                     }}
                     style={{ display: 'flex', gap: 6 }}
                   >
-                    <input
+                    <input aria-label="Reply to city staff"
                       style={{ flex: 1 }}
                       placeholder="Reply to city staff..."
                       value={replyById[c.id] || ''}

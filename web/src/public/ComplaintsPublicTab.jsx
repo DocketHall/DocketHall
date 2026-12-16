@@ -497,7 +497,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                     <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
                       {selected.documents.map((d) => (
                         <li key={d.id}>
-                          <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">{d.filename}</a>
+                          <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </li>
                       ))}
                     </ul>

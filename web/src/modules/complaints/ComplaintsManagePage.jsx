@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -311,14 +312,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       {tab !== 'work_orders' && tab !== 'assets' && (
-        <div className="tabs">
-          <button type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
+        <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+          <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1} type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
             Complaint Queue ({items.length})
           </button>
-          <button type="button" className={`btn sm${tab === 'reinspection' ? ' active' : ''}`} onClick={() => setTab('reinspection')}>
+          <button role="tab" aria-selected={tab === 'reinspection'} tabIndex={tab === 'reinspection' ? 0 : -1} type="button" className={`btn sm${tab === 'reinspection' ? ' active' : ''}`} onClick={() => setTab('reinspection')}>
             Reinspection &amp; Deadlines
           </button>
-          <button type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
+          <button role="tab" aria-selected={tab === 'intake'} tabIndex={tab === 'intake' ? 0 : -1} type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
             + Log Oral / Staff Complaint
           </button>
         </div>
@@ -367,14 +368,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <input
+        <input aria-label="Search #, property, complainant (staff only), ordinance"
           className="input"
           style={{ flex: '1 1 240px' }}
           placeholder="Search #, property, complainant (staff only), ordinance..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select
+        <select aria-label="Status Filter"
           className="input"
           style={{ width: 'auto' }}
           value={statusFilter}
@@ -395,14 +396,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
             <p className="muted">No complaints match the current filters.</p>
           ) : (
             <>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Complaints Manage table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: '8px 6px' }}>#</th>
-                  <th style={{ padding: '8px 6px' }}>Received</th>
-                  <th style={{ padding: '8px 6px' }}>Property</th>
-                  <th style={{ padding: '8px 6px' }}>Ordinance</th>
-                  <th style={{ padding: '8px 6px' }}>Status</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>#</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Received</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Property</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>
+                  <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -647,7 +648,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     rel="noreferrer"
                   >
                     NOV / Citation PDF
-                  </a>
+                  <span className="sr-only"> (opens in new tab)</span></a>
                   <button
                     type="button"
                     className="btn"
@@ -754,14 +755,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   }
                 }}
               >
-                <input
+                <input aria-label="Inspect date"
                   type="date"
                   className="input"
                   style={{ width: 'auto' }}
                   value={reinspForm.inspect_date}
                   onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
                 />
-                <select
+                <select aria-label="Outcome"
                   className="input"
                   style={{ width: 'auto' }}
                   value={reinspForm.outcome}
@@ -772,7 +773,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <option value="non_compliant">Still Non-Compliant</option>
                   <option value="extended">Deadline Extended</option>
                 </select>
-                <input
+                <input aria-label="Field observations / notes"
                   className="input"
                   style={{ flex: '1 1 160px' }}
                   placeholder="Field observations / notes..."
@@ -823,7 +824,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               </summary>
               <div style={{ display: 'grid', gap: 8 }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select
+                <select aria-label="Doc Category"
                   className="input"
                   style={{ width: 'auto' }}
                   value={docCategory}
@@ -844,7 +845,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   />
                   <span>Confidential (exclude from public log)</span>
                 </label>
-                <input
+                <input aria-label="Upload file"
                   type="file"
                   multiple
                   disabled={uploading}
@@ -858,7 +859,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <div key={d.id} style={{ fontSize: 13 }}>
                   <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
                     {d.filename}
-                  </a>{' '}
+                  <span className="sr-only"> (opens in new tab)</span></a>{' '}
                   <span className="muted">
                     ({d.doc_category}, {formatSize(d.size_bytes)})
                   </span>
@@ -918,7 +919,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 }}
                 style={{ display: 'grid', gap: 6 }}
               >
-                <textarea
+                <textarea aria-label="Write an update for the complainant or an internal staff note"
                   rows={2}
                   placeholder="Write an update for the complainant or an internal staff note..."
                   value={msgText}

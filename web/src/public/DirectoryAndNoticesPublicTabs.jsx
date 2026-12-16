@@ -201,7 +201,7 @@ export function DirectoryPublicTab({ features = {} }) {
                         <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', marginTop: '.4rem', fontSize: '.83rem' }}>
                           {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
                           {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
-                          {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website ↗</a>}
+                          {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website ↗<span className="sr-only"> (opens in new tab)</span></a>}
                         </div>
                       </div>
                     ))}
@@ -230,7 +230,7 @@ export function DirectoryPublicTab({ features = {} }) {
                         {loc.address && (
                           <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
                             Map ↗
-                          </a>
+                          <span className="sr-only"> (opens in new tab)</span></a>
                         )}
                       </div>
                     </div>
@@ -406,7 +406,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                           style={{ marginLeft: '.4rem' }}
                         >
                           View Attachment / PDF
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                       )}
                       {(n.category === 'job' || n.category === 'bid') && (
                         <button

@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
+import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 const EMPTY_ALBUM = {
@@ -40,6 +41,7 @@ const EMPTY_PHOTO_FORM = {
 
 export default function GalleryManagePage() {
   const showToast = useToast();
+  const { askConfirm, confirmDialog } = useConfirmDialog();
   const [albums, setAlbums] = useState([]);
   const [selectedAlbumId, setSelectedAlbumId] = useState(null);
   const [photos, setPhotos] = useState([]);
@@ -248,7 +250,14 @@ export default function GalleryManagePage() {
       await navigator.clipboard.writeText(md);
       showToast('Copied image Markdown for Blog Posts & Pages', 'ok');
     } catch {
-      window.prompt('Copy image Markdown:', md);
+      await askConfirm({
+        title: 'Copy Image Markdown',
+        message: 'Clipboard access is unavailable. Copy the Markdown below:',
+        promptLabel: 'Image Markdown',
+        promptDefault: md,
+        confirmLabel: 'Done',
+        cancelLabel: 'Close',
+      });
     }
   };
 
@@ -263,7 +272,7 @@ export default function GalleryManagePage() {
         </div>
         <a href="/#gallery" target="_blank" rel="noreferrer" className="btn sm">
           View Public Gallery →
-        </a>
+        <span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       <div className="card" style={{ marginBottom: '1rem' }}>
@@ -610,6 +619,7 @@ export default function GalleryManagePage() {
           )}
         </div>
       )}
+      {confirmDialog}
     </section>
   );
 }

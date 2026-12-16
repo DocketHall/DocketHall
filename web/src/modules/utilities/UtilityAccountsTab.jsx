@@ -163,13 +163,13 @@ export default function UtilityAccountsTab() {
         )}
 
         <div className="row" style={{ marginBottom: '.75rem', gap: '.5rem', alignItems: 'center' }}>
-          <input
+          <input aria-label="Search account #, customer, meter ID, parcel, or address"
             style={{ flex: 1, minWidth: '220px' }}
             placeholder="Search account #, customer, meter ID, parcel, or address…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
             <option value="all">All Statuses ({accounts.length})</option>
             <option value="active">Active</option>
             <option value="pending">Pending Applications</option>
@@ -183,17 +183,17 @@ export default function UtilityAccountsTab() {
           <p className="muted">No utility accounts match your filter.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table>
+            <table aria-label="Utility Accounts table">
               <thead>
                 <tr>
-                  <th>Account #</th>
-                  <th>Resident / Customer</th>
-                  <th>Service Address</th>
-                  <th>Meter ID</th>
-                  <th>Parcel ID</th>
-                  <th>Status</th>
-                  <th>Balance</th>
-                  <th>Actions</th>
+                  <th scope="col">Account #</th>
+                  <th scope="col">Resident / Customer</th>
+                  <th scope="col">Service Address</th>
+                  <th scope="col">Meter ID</th>
+                  <th scope="col">Parcel ID</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Balance</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>

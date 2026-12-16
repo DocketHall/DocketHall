@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -120,13 +121,13 @@ function CustomFieldsEditor({ permitType, onSave }) {
             <div key={`${f.key}-${idx}`} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4, padding: '4px 8px', fontSize: '.78rem' }}>
               {editIdx === idx && editDraft ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.3rem', alignItems: 'center' }}>
-                  <input
+                  <input aria-label="Section"
                     placeholder="Section"
                     value={editDraft.section || ''}
                     onChange={(e) => setEditDraft(d => ({ ...d, section: e.target.value }))}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
                   />
-                  <select
+                  <select aria-label="Filter permit catalog admin"
                     value={editDraft.type || 'text'}
                     onChange={(e) => setEditDraft(d => ({ ...d, type: e.target.value }))}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
@@ -138,7 +139,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     <option value="number">Number</option>
                     <option value="date">Date</option>
                   </select>
-                  <input
+                  <input aria-label="Question / Field Label"
                     placeholder="Question / Field Label"
                     value={editDraft.label || ''}
                     onChange={(e) => setEditDraft(d => ({ ...d, label: e.target.value }))}
@@ -209,13 +210,13 @@ function CustomFieldsEditor({ permitType, onSave }) {
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.3rem' }}>
-        <input
+        <input aria-label="Section (e.g. G. City Code)"
           placeholder="Section (e.g. G. City Code)"
           value={section}
           onChange={(e) => setSection(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
-        <select value={ftype} onChange={(e) => setFtype(e.target.value)} style={{ fontSize: '.76rem', padding: '3px 6px' }}>
+        <select aria-label="Ftype" value={ftype} onChange={(e) => setFtype(e.target.value)} style={{ fontSize: '.76rem', padding: '3px 6px' }}>
           <option value="text">Short Text</option>
           <option value="textarea">Long Text</option>
           <option value="yes_no_explain">Yes / No + Explain</option>
@@ -223,7 +224,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
           <option value="number">Number</option>
           <option value="date">Date</option>
         </select>
-        <input
+        <input aria-label="Question / Field Label"
           placeholder="Question / Field Label"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
@@ -343,19 +344,19 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '.3rem' }}>
-        <input
+        <input aria-label="Step (e.g. Zoning Tech Check)"
           placeholder="Step (e.g. Zoning Tech Check)"
           value={stepName}
           onChange={(e) => setStepName(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
-        <input
+        <input aria-label="Department (e.g. Zoning)"
           placeholder="Department (e.g. Zoning)"
           value={dept}
           onChange={(e) => setDept(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
-        <input
+        <input aria-label="Default Assignee (optional)"
           placeholder="Default Assignee (optional)"
           value={assignee}
           onChange={(e) => setAssignee(e.target.value)}
@@ -527,19 +528,19 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
         <form onSubmit={saveCat} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.75rem' }}>
           <div className="row" style={{ marginBottom: '.55rem' }}>
             <div className="field" style={{ flex: 2, minWidth: 180 }}>
-              <label>Category Name</label>
-              <input value={catName} onChange={(e) => setCatName(e.target.value)} required />
+              <label htmlFor="permitcatalogadminpage-category-name">Category Name</label>
+              <input id="permitcatalogadminpage-category-name" value={catName} onChange={(e) => setCatName(e.target.value)} required />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Form Style</label>
-              <select value={catKind} onChange={(e) => setCatKind(e.target.value)}>
+              <label htmlFor="permitcatalogadminpage-form-style">Form Style</label>
+              <select id="permitcatalogadminpage-form-style" value={catKind} onChange={(e) => setCatKind(e.target.value)}>
                 <option value="construction">Zoning / Construction</option>
                 <option value="annual_license">Annual License / Permit</option>
               </select>
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label>Auto-Expiration</label>
-              <select value={catExp} onChange={(e) => setCatExp(e.target.value)}>
+              <label htmlFor="permitcatalogadminpage-auto-expiration">Auto-Expiration</label>
+              <select id="permitcatalogadminpage-auto-expiration" value={catExp} onChange={(e) => setCatExp(e.target.value)}>
                 <option value="none">No Auto-Expiration</option>
                 <option value="calendar_year">Expires Dec 31</option>
                 <option value="one_year">Expires +365 Days</option>
@@ -547,25 +548,25 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             </div>
           </div>
           <div className="field" style={{ marginBottom: '.55rem' }}>
-            <label>Description (optional)</label>
-            <input value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
+            <label htmlFor="permitcatalogadminpage-description-optional">Description (optional)</label>
+            <input id="permitcatalogadminpage-description-optional" value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
           </div>
           <div className="row" style={{ marginBottom: '.55rem', alignItems: 'flex-end' }}>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
-              <label>Pricing Mode</label>
-              <select value={catPricingMode} onChange={(e) => setCatPricingMode(e.target.value)}>
+              <label htmlFor="permitcatalogadminpage-pricing-mode">Pricing Mode</label>
+              <select id="permitcatalogadminpage-pricing-mode" value={catPricingMode} onChange={(e) => setCatPricingMode(e.target.value)}>
                 <option value="quote_required">Quote Required ($0 at submission)</option>
                 <option value="fixed_instant">Fixed Instant (seeded upfront)</option>
                 <option value="base_plus_review">Base + Review (base upfront, extras later)</option>
               </select>
             </div>
             <div className="field" style={{ width: 140 }}>
-              <label>Base Fee ($)</label>
-              <input type="number" step="0.01" min="0" placeholder="150.00" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
+              <label htmlFor="permitcatalogadminpage-base-fee">Base Fee ($)</label>
+              <input id="permitcatalogadminpage-base-fee" type="number" step="0.01" min="0" placeholder="150.00" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
             </div>
             <div className="field" style={{ width: 150 }}>
-              <label>State Surcharge ($)</label>
-              <input type="number" step="0.01" min="0" placeholder="1.00" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
+              <label htmlFor="permitcatalogadminpage-state-surcharge">State Surcharge ($)</label>
+              <input id="permitcatalogadminpage-state-surcharge" type="number" step="0.01" min="0" placeholder="1.00" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.84rem', paddingBottom: '.35rem' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
@@ -580,8 +581,8 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               </label>
               {catRequiresAsBuilt && (
                 <div className="field" style={{ minWidth: 180, marginBottom: 0 }}>
-                  <label>Approver Role</label>
-                  <select value={catAsBuiltRole} onChange={(e) => setCatAsBuiltRole(e.target.value)}>
+                  <label htmlFor="permitcatalogadminpage-approver-role">Approver Role</label>
+                  <select id="permitcatalogadminpage-approver-role" value={catAsBuiltRole} onChange={(e) => setCatAsBuiltRole(e.target.value)}>
                     <option value="city_engineer">City Engineer</option>
                     <option value="building_inspector">Building Inspector</option>
                     <option value="zoning_admin">Zoning Admin</option>
@@ -592,8 +593,8 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             </div>
             {catRequiresAsBuilt && (
               <div className="field" style={{ marginBottom: 0 }}>
-                <label>Applicant As-Built Checklist / Instructions</label>
-                <input
+                <label htmlFor="permitcatalogadminpage-applicant-as-built-checklist">Applicant As-Built Checklist / Instructions</label>
+                <input id="permitcatalogadminpage-applicant-as-built-checklist"
                   placeholder="e.g. Submit final grade elevations, impervious surface totals, and culvert location"
                   value={catAsBuiltReqText}
                   onChange={(e) => setCatAsBuiltReqText(e.target.value)}
@@ -650,9 +651,9 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
 
       {expanded && (
         <>
-          <table>
+          <table aria-label="Permit Catalog Admin table">
         <thead>
-          <tr><th>Permit Item / Use</th><th>Fee</th><th>GL Code</th><th>Required Attachments</th><th style={{ width: 150 }}>Actions</th></tr>
+          <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
         </thead>
         <tbody>
           {uses.length === 0 ? (
@@ -819,19 +820,19 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           }
         }}
       >
-        <input
+        <input aria-label="New Item Name"
           placeholder={`+ Add item under ${permitType.name}...`}
           value={newItemName}
           onChange={(e) => setNewItemName(e.target.value)}
           style={{ flex: 2, minWidth: 180, fontSize: '.84rem', padding: '4px 8px' }}
         />
-        <input
+        <input aria-label="Fee (e.g. $75)"
           placeholder="Fee (e.g. $75)"
           value={newItemFee}
           onChange={(e) => setNewItemFee(e.target.value)}
           style={{ width: 105, fontSize: '.84rem', padding: '4px 8px' }}
         />
-        <input
+        <input aria-label="GL Code (optional)"
           placeholder="GL Code (optional)"
           value={newItemGl}
           onChange={(e) => setNewItemGl(e.target.value)}
@@ -908,17 +909,17 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
     <section id="section-permits-catalog-admin">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Permit Catalog &amp; Portal Settings</h1>
-        <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Portal</a>
+        <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Portal<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'catalog' ? ' active' : ''}`} onClick={() => setTab('catalog')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'catalog'} tabIndex={tab === 'catalog' ? 0 : -1} type="button" className={`btn sm${tab === 'catalog' ? ' active' : ''}`} onClick={() => setTab('catalog')}>
           Permit Catalog &amp; Fees ({types.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'portal' ? ' active' : ''}`} onClick={() => setTab('portal')}>
+        <button role="tab" aria-selected={tab === 'portal'} tabIndex={tab === 'portal' ? 0 : -1} type="button" className={`btn sm${tab === 'portal' ? ' active' : ''}`} onClick={() => setTab('portal')}>
           Portal Instructions &amp; Links
         </button>
-        <button type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
+        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
           Email Notifications
         </button>
       </div>
@@ -928,31 +929,31 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
         <h2>Public Portal Instructions &amp; Payment Links</h2>
         <form onSubmit={handleSaveSettings}>
           <div className="field" style={{ marginBottom: '.75rem' }}>
-            <label>General Instructions</label>
-            <textarea rows={3} value={settings.general_instructions} onChange={(e) => setSettings(s => ({ ...s, general_instructions: e.target.value }))} />
+            <label htmlFor="permitcatalogadminpage-general-instructions">General Instructions</label>
+            <textarea id="permitcatalogadminpage-general-instructions" rows={3} value={settings.general_instructions} onChange={(e) => setSettings(s => ({ ...s, general_instructions: e.target.value }))} />
           </div>
           <div className="field" style={{ marginBottom: '.75rem' }}>
-            <label>Required Documents Checklist</label>
-            <textarea rows={3} value={settings.required_documents_note} onChange={(e) => setSettings(s => ({ ...s, required_documents_note: e.target.value }))} />
+            <label htmlFor="permitcatalogadminpage-required-documents-checklist">Required Documents Checklist</label>
+            <textarea id="permitcatalogadminpage-required-documents-checklist" rows={3} value={settings.required_documents_note} onChange={(e) => setSettings(s => ({ ...s, required_documents_note: e.target.value }))} />
           </div>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: '200px' }}>
-              <label>Fee Schedule Link Label</label>
-              <input value={settings.fee_schedule_label} onChange={(e) => setSettings(s => ({ ...s, fee_schedule_label: e.target.value }))} />
+              <label htmlFor="permitcatalogadminpage-fee-schedule-link-label">Fee Schedule Link Label</label>
+              <input id="permitcatalogadminpage-fee-schedule-link-label" value={settings.fee_schedule_label} onChange={(e) => setSettings(s => ({ ...s, fee_schedule_label: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
-              <label>Fee Schedule URL (optional PDF or webpage)</label>
-              <input placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => setSettings(s => ({ ...s, fee_schedule_url: e.target.value }))} />
+              <label htmlFor="permitcatalogadminpage-fee-schedule-url-optional-pd">Fee Schedule URL (optional PDF or webpage)</label>
+              <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => setSettings(s => ({ ...s, fee_schedule_url: e.target.value }))} />
             </div>
           </div>
           <div className="row" style={{ marginBottom: '.85rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
-              <label>Payment Instructions</label>
-              <input value={settings.payment_instructions} onChange={(e) => setSettings(s => ({ ...s, payment_instructions: e.target.value }))} />
+              <label htmlFor="permitcatalogadminpage-payment-instructions">Payment Instructions</label>
+              <input id="permitcatalogadminpage-payment-instructions" value={settings.payment_instructions} onChange={(e) => setSettings(s => ({ ...s, payment_instructions: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '220px' }}>
-              <label>External Payment URL (optional)</label>
-              <input
+              <label htmlFor="permitcatalogadminpage-external-payment-url-optiona">External Payment URL (optional)</label>
+              <input id="permitcatalogadminpage-external-payment-url-optiona"
                 placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
                 value={settings.payment_url}
                 onChange={(e) => setSettings(s => ({ ...s, payment_url: e.target.value }))}
@@ -1004,12 +1005,12 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
           }}
         >
           <div className="field" style={{ flex: 2, minWidth: '200px' }}>
-            <label>New Permit Category</label>
-            <input placeholder="e.g. Small Craft Permits, Golf Cart Permits" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} />
+            <label htmlFor="permitcatalogadminpage-new-permit-category">New Permit Category</label>
+            <input id="permitcatalogadminpage-new-permit-category" placeholder="e.g. Small Craft Permits, Golf Cart Permits" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: '170px' }}>
-            <label>Form Style</label>
-            <select
+            <label htmlFor="permitcatalogadminpage-form-style-2">Form Style</label>
+            <select id="permitcatalogadminpage-form-style-2"
               value={newTypeKind}
               onChange={(e) => {
                 const k = e.target.value;
@@ -1022,8 +1023,8 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
             </select>
           </div>
           <div className="field" style={{ minWidth: '180px' }}>
-            <label>Auto-Expiration on Issue</label>
-            <select value={newTypeExpRule} onChange={(e) => setNewTypeExpRule(e.target.value)}>
+            <label htmlFor="permitcatalogadminpage-auto-expiration-on-issue">Auto-Expiration on Issue</label>
+            <select id="permitcatalogadminpage-auto-expiration-on-issue" value={newTypeExpRule} onChange={(e) => setNewTypeExpRule(e.target.value)}>
               <option value="none">None</option>
               <option value="calendar_year">End of Year (Dec 31)</option>
               <option value="one_year">1 Year (365 days)</option>

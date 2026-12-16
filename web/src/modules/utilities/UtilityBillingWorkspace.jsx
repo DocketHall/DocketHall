@@ -276,7 +276,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               </div>
               {(settings.fixed_charges || []).map((fc, idx) => (
                 <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-                  <input
+                  <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
                     style={{ flex: 2 }}
                     placeholder="Charge Description (e.g. STATE SURCHARGE)"
                     value={fc.label}
@@ -286,7 +286,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                       setSettings({ ...settings, fixed_charges: next });
                     }}
                   />
-                  <input
+                  <input aria-label="Amount"
                     style={{ flex: 1 }}
                     type="number"
                     step="0.01"
@@ -429,7 +429,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               </a>
             </div>
             <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input ref={csvInputRef} type="file" accept=".csv,text/csv" />
+              <input aria-label="Upload file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
               <button type="submit" className="btn btn-primary" disabled={uploadingCsv}>
                 {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
               </button>
@@ -443,7 +443,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 <div className="actions" style={{ gap: '.4rem' }}>
                   <a className="btn btn-sm btn-primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
                     Download Combined Statements PDF ({batchResult.created_count} pages)
-                  </a>
+                  <span className="sr-only"> (opens in new tab)</span></a>
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
@@ -461,14 +461,14 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
               <h3 style={{ margin: 0 }}>Recent Statement Batches</h3>
               <div style={{ overflowX: 'auto' }}>
-                <table className="data-table">
+                <table aria-label="Recent Statement Batches" className="data-table">
                   <thead>
                     <tr>
-                      <th>Batch ID</th>
-                      <th>Billing Date</th>
-                      <th>Bills</th>
-                      <th>Paid</th>
-                      <th />
+                      <th scope="col">Batch ID</th>
+                      <th scope="col">Billing Date</th>
+                      <th scope="col">Bills</th>
+                      <th scope="col">Paid</th>
+                      <th scope="col" />
                     </tr>
                   </thead>
                   <tbody>
@@ -481,7 +481,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                           <a className="btn btn-sm btn-secondary" href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
                             Download All Statements PDF
-                          </a>
+                          <span className="sr-only"> (opens in new tab)</span></a>
                           <button
                             type="button"
                             className="btn btn-sm btn-primary"
@@ -505,18 +505,18 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               <p style={{ margin: 0, color: '#64748b' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table className="data-table">
+                <table aria-label="Utility Bills ( )" className="data-table">
                   <thead>
                     <tr>
-                      <th>Ref #</th>
-                      <th>Account #</th>
-                      <th>Customer</th>
-                      <th>Service Address</th>
-                      <th>Due Date</th>
-                      <th>Amount Due</th>
-                      <th>Status</th>
-                      <th>Mail Status</th>
-                      <th>Actions</th>
+                      <th scope="col">Ref #</th>
+                      <th scope="col">Account #</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Service Address</th>
+                      <th scope="col">Due Date</th>
+                      <th scope="col">Amount Due</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Mail Status</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -544,7 +544,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                             rel="noreferrer"
                           >
                             PDF
-                          </a>
+                          <span className="sr-only"> (opens in new tab)</span></a>
                           {b.payment_status !== 'paid' && (
                             <>
                               <button

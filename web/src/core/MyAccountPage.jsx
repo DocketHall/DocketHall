@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import { ROLE_LABELS, api, formatDate, formatTime12h } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -293,7 +294,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                       rel="noreferrer"
                     >
                       Pay Online
-                    </a>
+                    <span className="sr-only"> (opens in new tab)</span></a>
                   ) : (
                     <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                   )}
@@ -391,7 +392,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       <div className="card" style={{ padding: '.6rem .8rem' }}>
         <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div className="tabs" style={{ marginBottom: 0 }}>
+          <div className="tabs" style={{ marginBottom: 0 }} role="tablist" onKeyDown={handleTabListKeyDown}>
             {[
               ['all', 'All Activity'],
               ...(enabled.has('calendar') ? [['reservations', `Reservations (${reservations.length})`]] : []),
@@ -399,7 +400,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
               ['bills', `Bills & Citations (${bills.length})`],
               ['forms', `Forms & Alerts (${formSubmissions.length + subscriptions.length})`],
             ].map(([id, label]) => (
-              <button
+              <button role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
                 key={id}
                 type="button"
                 className={`btn sm${tab === id ? ' active' : ''}`}
@@ -463,15 +464,15 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table>
+              <table aria-label="My Facility Reservations ( )">
                 <thead>
                   <tr>
-                    <th>Confirmation #</th>
-                    <th>Facility</th>
-                    <th>Event</th>
-                    <th>Date &amp; Time</th>
-                    <th>Status</th>
-                    <th>Fee</th>
+                    <th scope="col">Confirmation #</th>
+                    <th scope="col">Facility</th>
+                    <th scope="col">Event</th>
+                    <th scope="col">Date &amp; Time</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Fee</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -512,15 +513,15 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table>
+              <table aria-label="My FOIA / Public Records Requests ( )">
                 <thead>
                   <tr>
-                    <th>Request #</th>
-                    <th>Subject</th>
-                    <th>Department</th>
-                    <th>Status</th>
-                    <th>Due Date</th>
-                    <th>Response File</th>
+                    <th scope="col">Request #</th>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Due Date</th>
+                    <th scope="col">Response File</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -540,7 +541,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                             rel="noreferrer"
                           >
                             Download ({req.fulfillment_filename})
-                          </a>
+                          <span className="sr-only"> (opens in new tab)</span></a>
                         ) : (
                           <span className="muted">—</span>
                         )}
@@ -568,16 +569,16 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table>
+              <table aria-label="My Utility Bills, Citations & Fees ( )">
                 <thead>
                   <tr>
-                    <th>Reference #</th>
-                    <th>Type</th>
-                    <th>Account / Address</th>
-                    <th>Description</th>
-                    <th>Amount</th>
-                    <th>Due Date</th>
-                    <th>Status</th>
+                    <th scope="col">Reference #</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Account / Address</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Due Date</th>
+                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -613,13 +614,13 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 </p>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
-                  <table>
+                  <table aria-label="Submitted Forms ( )">
                     <thead>
                       <tr>
-                        <th>Form</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Submitted</th>
+                        <th scope="col">Form</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Submitted</th>
                       </tr>
                     </thead>
                     <tbody>

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -184,11 +185,11 @@ export default function PdfAccessibilityPage() {
         Audit stored PDFs for WCAG 2.1 AA / PDF/UA compliance, remediate metadata, bookmarks, and scanned OCR text layers, or generate accessible HTML companions.
       </p>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'audit' ? ' active' : ''}`} onClick={() => setTab('audit')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'audit'} tabIndex={tab === 'audit' ? 0 : -1} type="button" className={`btn sm${tab === 'audit' ? ' active' : ''}`} onClick={() => setTab('audit')}>
           Site-Wide PDF Audit &amp; Remediation
         </button>
-        <button type="button" className={`btn sm${tab === 'upload' ? ' active' : ''}`} onClick={() => setTab('upload')}>
+        <button role="tab" aria-selected={tab === 'upload'} tabIndex={tab === 'upload' ? 0 : -1} type="button" className={`btn sm${tab === 'upload' ? ' active' : ''}`} onClick={() => setTab('upload')}>
           Check &amp; Remediate Uploaded PDF
         </button>
       </div>
@@ -263,15 +264,15 @@ export default function PdfAccessibilityPage() {
             <p className="muted" style={{ margin: 0 }}>No stored PDFs match the current filter.</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table className="table" style={{ width: '100%' }}>
+              <table aria-label="Pdf Accessibility table" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
-                    <th>Document</th>
-                    <th>Module</th>
-                    <th>Pages</th>
-                    <th>Compliance</th>
-                    <th>Findings</th>
-                    <th>Actions</th>
+                    <th scope="col">Document</th>
+                    <th scope="col">Module</th>
+                    <th scope="col">Pages</th>
+                    <th scope="col">Compliance</th>
+                    <th scope="col">Findings</th>
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -352,8 +353,8 @@ export default function PdfAccessibilityPage() {
                 />
               </div>
               <div>
-                <label className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Language</label>
-                <input
+                <label htmlFor="pdfaccessibilitypage-language" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Language</label>
+                <input id="pdfaccessibilitypage-language"
                   type="text"
                   value={uploadLang}
                   onChange={(e) => setUploadLang(e.target.value)}

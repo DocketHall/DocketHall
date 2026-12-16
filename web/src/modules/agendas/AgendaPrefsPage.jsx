@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -138,17 +139,17 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
   return (
     <section id="section-preferences-agenda">
       <h1>Agenda Preferences</h1>
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'cover' ? ' active' : ''}`} onClick={() => setTab('cover')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'cover'} tabIndex={tab === 'cover' ? 0 : -1} type="button" className={`btn sm${tab === 'cover' ? ' active' : ''}`} onClick={() => setTab('cover')}>
           Cover Sheet &amp; Timing
         </button>
-        <button type="button" className={`btn sm${tab === 'structure' ? ' active' : ''}`} onClick={() => setTab('structure')}>
+        <button role="tab" aria-selected={tab === 'structure'} tabIndex={tab === 'structure' ? 0 : -1} type="button" className={`btn sm${tab === 'structure' ? ' active' : ''}`} onClick={() => setTab('structure')}>
           Bodies, Sections &amp; Categories
         </button>
-        <button type="button" className={`btn sm${tab === 'templates' ? ' active' : ''}`} onClick={() => setTab('templates')}>
+        <button role="tab" aria-selected={tab === 'templates'} tabIndex={tab === 'templates' ? 0 : -1} type="button" className={`btn sm${tab === 'templates' ? ' active' : ''}`} onClick={() => setTab('templates')}>
           Meeting Templates ({templates.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
+        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
           Email Notifications
         </button>
       </div>
@@ -233,7 +234,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input
+              <input aria-label="Add governing body (e.g. Finance Committee)"
                 placeholder="Add governing body (e.g. Finance Committee)"
                 value={newBody}
                 onChange={(e) => setNewBody(e.target.value)}
@@ -281,7 +282,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input
+              <input aria-label="Add section (e.g. Executive Session)"
                 placeholder="Add section (e.g. Executive Session)"
                 value={newSection}
                 onChange={(e) => setNewSection(e.target.value)}
@@ -341,7 +342,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem', alignItems: 'center' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input
+              <input aria-label="Add category (e.g. Archived Agendas)"
                 placeholder="Add category (e.g. Archived Agendas)"
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
@@ -398,9 +399,9 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         ) : !templates.length ? (
           <div className="muted">No saved meeting templates.</div>
         ) : (
-          <table>
+          <table aria-label="Meeting Templates">
             <thead>
-              <tr><th>Template Name</th><th>Body</th><th>Time</th><th>Items</th><th>Actions</th></tr>
+              <tr><th scope="col">Template Name</th><th scope="col">Body</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Actions</th></tr>
             </thead>
             <tbody>
               {templates.map(t => (
@@ -507,12 +508,12 @@ function DocumentTemplatesCard() {
                 >
                   <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
                     <div className="field" style={{ flex: 2 }}>
-                      <label>Name</label>
-                      <input required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                      <label htmlFor="agendaprefspage-name">Name</label>
+                      <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Kind</label>
-                      <select value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
+                      <label htmlFor="agendaprefspage-kind">Kind</label>
+                      <select id="agendaprefspage-kind" value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
                         <option value="resolution">resolution</option>
                         <option value="ordinance">ordinance</option>
                         <option value="proclamation">proclamation</option>
@@ -521,8 +522,8 @@ function DocumentTemplatesCard() {
                     </div>
                   </div>
                   <div className="field" style={{ marginBottom: '.5rem' }}>
-                    <label>Template Body</label>
-                    <textarea rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
+                    <label htmlFor="agendaprefspage-template-body">Template Body</label>
+                    <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
                   </div>
                   <div className="actions">
                     <button type="submit" className="btn sm primary">Save Template</button>
@@ -582,12 +583,12 @@ function DocumentTemplatesCard() {
         >
           <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
             <div className="field" style={{ flex: 2 }}>
-              <label>Template Name</label>
-              <input required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              <label htmlFor="agendaprefspage-template-name">Template Name</label>
+              <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1 }}>
-              <label>Kind</label>
-              <select value={newKind} onChange={(e) => setNewKind(e.target.value)}>
+              <label htmlFor="agendaprefspage-kind-2">Kind</label>
+              <select id="agendaprefspage-kind-2" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
                 <option value="resolution">resolution</option>
                 <option value="ordinance">ordinance</option>
                 <option value="proclamation">proclamation</option>
@@ -596,14 +597,14 @@ function DocumentTemplatesCard() {
             </div>
           </div>
           <div className="field" style={{ marginBottom: '.5rem' }}>
-            <label>Template Body</label>
-            <textarea rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
+            <label htmlFor="agendaprefspage-template-body-2">Template Body</label>
+            <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">Create Template</button>
         </form>
       </details>
-      {msg && <div className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
-      {err && <div className="error-msg" style={{ marginTop: '.5rem' }}>{err}</div>}
+      {msg && <div role="status" className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
+      {err && <div role="alert" className="error-msg" style={{ marginTop: '.5rem' }}>{err}</div>}
     </div>
   );
 }

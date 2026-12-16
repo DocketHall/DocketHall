@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
@@ -258,23 +259,23 @@ export default function DirectoryManagePage({ initialTab = '' }) {
     <section id="section-directory-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Directory, Local Resources &amp; FAQs</h1>
-        <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory</a>
+        <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'contacts' ? ' active' : ''}`} onClick={() => setTab('contacts')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'contacts'} tabIndex={tab === 'contacts' ? 0 : -1} type="button" className={`btn sm${tab === 'contacts' ? ' active' : ''}`} onClick={() => setTab('contacts')}>
           Staff &amp; Council ({contacts.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'resources' ? ' active' : ''}`} onClick={() => setTab('resources')}>
+        <button role="tab" aria-selected={tab === 'resources'} tabIndex={tab === 'resources' ? 0 : -1} type="button" className={`btn sm${tab === 'resources' ? ' active' : ''}`} onClick={() => setTab('resources')}>
           Local Business &amp; Resources ({resources.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'boards' ? ' active' : ''}`} onClick={() => setTab('boards')}>
+        <button role="tab" aria-selected={tab === 'boards'} tabIndex={tab === 'boards' ? 0 : -1} type="button" className={`btn sm${tab === 'boards' ? ' active' : ''}`} onClick={() => setTab('boards')}>
           Boards &amp; Commissions ({boards.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'locations' ? ' active' : ''}`} onClick={() => setTab('locations')}>
+        <button role="tab" aria-selected={tab === 'locations'} tabIndex={tab === 'locations' ? 0 : -1} type="button" className={`btn sm${tab === 'locations' ? ' active' : ''}`} onClick={() => setTab('locations')}>
           Locations &amp; Parks ({locations.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'faqs' ? ' active' : ''}`} onClick={() => setTab('faqs')}>
+        <button role="tab" aria-selected={tab === 'faqs'} tabIndex={tab === 'faqs' ? 0 : -1} type="button" className={`btn sm${tab === 'faqs' ? ' active' : ''}`} onClick={() => setTab('faqs')}>
           Self-Service FAQs ({faqs.length})
         </button>
       </div>
@@ -344,9 +345,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {contacts.length === 0 ? (
               <p className="muted">No directory entries yet.</p>
             ) : (
-              <table>
+              <table aria-label="Directory Entries ( )">
                 <thead>
-                  <tr><th>Name &amp; Role</th><th>Department</th><th>Contact</th><th>Visibility</th><th style={{ width: 150 }}>Actions</th></tr>
+                  <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>
                 <tbody>
                   {contacts.map((c) => (
@@ -466,9 +467,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {resources.length === 0 ? (
               <p className="muted">No local businesses or community resources added yet.</p>
             ) : (
-              <table>
+              <table aria-label="Local Businesses & Community Resources ( )">
                 <thead>
-                  <tr><th>Name &amp; Details</th><th>Category</th><th>Contact</th><th>Visibility</th><th style={{ width: 150 }}>Actions</th></tr>
+                  <tr><th scope="col">Name &amp; Details</th><th scope="col">Category</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>
                 <tbody>
                   {resources.map((r) => (
@@ -483,7 +484,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td style={{ fontSize: '.84rem' }}>
                         {r.phone && <div>{r.phone}</div>}
                         {r.email && <div>{r.email}</div>}
-                        {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website</a></div>}
+                        {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website<span className="sr-only"> (opens in new tab)</span></a></div>}
                       </td>
                       <td><span className={`badge ${r.is_public ? 'active' : 'disabled'}`}>{r.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
@@ -541,34 +542,34 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             >
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label>Board / Commission *</label>
-                  <input required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => setBoardForm((f) => ({ ...f, board_name: e.target.value }))} />
+                  <label htmlFor="directorymanagepage-board-commission">Board / Commission *</label>
+                  <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => setBoardForm((f) => ({ ...f, board_name: e.target.value }))} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
-                  <label>Seat / Role</label>
-                  <input placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => setBoardForm((f) => ({ ...f, seat_name: e.target.value }))} />
+                  <label htmlFor="directorymanagepage-seat-role">Seat / Role</label>
+                  <input id="directorymanagepage-seat-role" placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => setBoardForm((f) => ({ ...f, seat_name: e.target.value }))} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label>Member Name</label>
-                  <input placeholder="Leave blank if vacant" value={boardForm.member_name} onChange={(e) => setBoardForm((f) => ({ ...f, member_name: e.target.value }))} />
+                  <label htmlFor="directorymanagepage-member-name">Member Name</label>
+                  <input id="directorymanagepage-member-name" placeholder="Leave blank if vacant" value={boardForm.member_name} onChange={(e) => setBoardForm((f) => ({ ...f, member_name: e.target.value }))} />
                 </div>
               </div>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 170 }}>
-                  <label>Email</label>
-                  <input type="email" value={boardForm.email} onChange={(e) => setBoardForm((f) => ({ ...f, email: e.target.value }))} />
+                  <label htmlFor="directorymanagepage-email">Email</label>
+                  <input id="directorymanagepage-email" type="email" value={boardForm.email} onChange={(e) => setBoardForm((f) => ({ ...f, email: e.target.value }))} />
                 </div>
                 <div className="field" style={{ width: 145 }}>
-                  <label>Term Start</label>
-                  <input type="date" value={boardForm.term_start} onChange={(e) => setBoardForm((f) => ({ ...f, term_start: e.target.value }))} />
+                  <label htmlFor="directorymanagepage-term-start">Term Start</label>
+                  <input id="directorymanagepage-term-start" type="date" value={boardForm.term_start} onChange={(e) => setBoardForm((f) => ({ ...f, term_start: e.target.value }))} />
                 </div>
                 <div className="field" style={{ width: 145 }}>
-                  <label>Term End</label>
-                  <input type="date" value={boardForm.term_end} onChange={(e) => setBoardForm((f) => ({ ...f, term_end: e.target.value }))} />
+                  <label htmlFor="directorymanagepage-term-end">Term End</label>
+                  <input id="directorymanagepage-term-end" type="date" value={boardForm.term_end} onChange={(e) => setBoardForm((f) => ({ ...f, term_end: e.target.value }))} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
-                  <label>Notes</label>
-                  <input value={boardForm.notes} onChange={(e) => setBoardForm((f) => ({ ...f, notes: e.target.value }))} />
+                  <label htmlFor="directorymanagepage-notes">Notes</label>
+                  <input id="directorymanagepage-notes" value={boardForm.notes} onChange={(e) => setBoardForm((f) => ({ ...f, notes: e.target.value }))} />
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '1.25rem', marginBottom: '.85rem', flexWrap: 'wrap' }}>
@@ -589,8 +590,8 @@ export default function DirectoryManagePage({ initialTab = '' }) {
           </div>
           <div className="card">
             <h2>Boards &amp; Commissions Roster ({boards.length})</h2>
-            <table>
-              <thead><tr><th>Board &amp; Seat</th><th>Member</th><th>Term</th><th>Actions</th></tr></thead>
+            <table aria-label="Boards & Commissions Roster ( )">
+              <thead><tr><th scope="col">Board &amp; Seat</th><th scope="col">Member</th><th scope="col">Term</th><th scope="col">Actions</th></tr></thead>
               <tbody>
                 {boards.map((b) => (
                   <tr key={b.id}>
@@ -656,9 +657,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {faqs.length === 0 ? (
               <p className="muted">No FAQs added yet.</p>
             ) : (
-              <table>
+              <table aria-label="FAQs ( )">
                 <thead>
-                  <tr><th>Question</th><th>Category</th><th>Visibility</th><th style={{ width: 150 }}>Actions</th></tr>
+                  <tr><th scope="col">Question</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>
                 <tbody>
                   {faqs.map((fq) => (
@@ -799,9 +800,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
             {locations.length === 0 ? (
               <p className="muted">No locations yet.</p>
             ) : (
-              <table>
+              <table aria-label="Locations & Parks ( )">
                 <thead>
-                  <tr><th>Location</th><th>Category</th><th>Address &amp; Hours</th><th>Visibility</th><th style={{ width: 150 }}>Actions</th></tr>
+                  <tr><th scope="col">Location</th><th scope="col">Category</th><th scope="col">Address &amp; Hours</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
                 </thead>
                 <tbody>
                   {locations.map((loc) => (

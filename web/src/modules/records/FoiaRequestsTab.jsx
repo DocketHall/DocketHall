@@ -48,15 +48,15 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
             <>
-            <table className="border-collapse">
+            <table aria-label="Public Records / FOIA Requests ( )" className="border-collapse">
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th style={{ padding: 6 }}>Request #</th>
-                  <th style={{ padding: 6 }}>Requester</th>
-                  <th style={{ padding: 6 }}>Subject</th>
-                  <th style={{ padding: 6 }}>Due Date</th>
-                  <th style={{ padding: 6 }}>Fulfillment File</th>
-                  <th style={{ padding: 6 }}>Status</th>
+                  <th scope="col" style={{ padding: 6 }}>Request #</th>
+                  <th scope="col" style={{ padding: 6 }}>Requester</th>
+                  <th scope="col" style={{ padding: 6 }}>Subject</th>
+                  <th scope="col" style={{ padding: 6 }}>Due Date</th>
+                  <th scope="col" style={{ padding: 6 }}>Fulfillment File</th>
+                  <th scope="col" style={{ padding: 6 }}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -69,7 +69,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                     <td style={{ padding: 6 }}>
                       {fr.fulfillment_filename && (
                         <div style={{ fontSize: 11, marginBottom: 3 }}>
-                          <a href={`/api/records/requests/public-download/${encodeURIComponent(fr.request_number)}`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}</a>
+                          <a href={`/api/records/requests/public-download/${encodeURIComponent(fr.request_number)}`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </div>
                       )}
                       {canManage && (

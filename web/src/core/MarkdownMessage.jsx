@@ -49,7 +49,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
           title={`Open City Code § ${sec}`}
         >
           {raw}
-        </a>
+        <span className="sr-only"> (opens in new tab)</span></a>
       );
     }
     last = m.index + raw.length;
@@ -214,7 +214,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       table: ({ children }) => (
         <div style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }}>
-          <table
+          <table aria-label="Markdown Message table"
             style={{
               width: '100%',
               borderCollapse: 'collapse',
@@ -234,7 +234,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         <tr>{children}</tr>
       ),
       th: ({ children }) => (
-        <th
+        <th scope="col"
           style={{
             textAlign: 'left',
             padding: '0.35rem 0.45rem',

@@ -173,13 +173,13 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
             }}
           >
             <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-              <label>Review Step</label>
-              <input placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
+              <label htmlFor="permitworkflowtab-review-step">Review Step</label>
+              <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '170px' }}>
               <label>Assignee</label>
               {staffUsers.length > 0 ? (
-                <select
+                <select aria-label="Assignee"
                   value={wfAssign}
                   onChange={(e) => setWfAssign(e.target.value)}
                 >
@@ -191,7 +191,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   ))}
                 </select>
               ) : (
-                <input placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
+                <input aria-label="Wf Assign" placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
               )}
             </div>
             <button type="submit" className="btn sm primary" disabled={busy}>Add Step</button>
@@ -201,9 +201,9 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         {!workflow.length ? (
           <p className="muted">No workflow steps recorded yet.</p>
         ) : (
-          <table>
+          <table aria-label="Permit Workflow table">
             <thead>
-              <tr><th>Step</th><th>Department / Title</th><th>Assignee</th><th>Status</th><th>Notes</th>{isManager && <th>Actions</th>}</tr>
+              <tr><th scope="col">Step</th><th scope="col">Department / Title</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
             </thead>
             <tbody>
               {workflow.map((w) => (
@@ -212,7 +212,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   <td>{w.department || '—'}</td>
                   <td>
                     {isManager && staffUsers.length > 0 ? (
-                      <select
+                      <select aria-label="Filter permit workflow"
                         className="btn sm"
                         style={{ width: 'auto' }}
                         value={w.assigned_to || ''}
@@ -246,7 +246,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   </td>
                   <td>
                     {isManager ? (
-                      <select
+                      <select aria-label="Status"
                         className="btn sm"
                         style={{ width: 'auto' }}
                         value={w.status}
@@ -398,7 +398,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           }}
         >
           <div className="field" style={{ marginBottom: '.55rem' }}>
-            <textarea rows={2} required placeholder="Write a message..." value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+            <textarea aria-label="Write a message" rows={2} required placeholder="Write a message..." value={msgText} onChange={(e) => setMsgText(e.target.value)} />
           </div>
           <div className="between">
             {isManager ? (

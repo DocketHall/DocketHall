@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
-import { scrollBehavior } from '../../core/a11y.js';
+import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -428,27 +428,27 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Blog &amp; Community Articles</h1>
         <div className="actions">
-          <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS Feed XML</a>
-          <a href="/blog" target="_blank" rel="noreferrer" className="btn sm">View Public Blog</a>
+          <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS Feed XML<span className="sr-only"> (opens in new tab)</span></a>
+          <a href="/blog" target="_blank" rel="noreferrer" className="btn sm">View Public Blog<span className="sr-only"> (opens in new tab)</span></a>
         </div>
       </div>
 
-      <div className="tabs">
-        <button
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'posts'} tabIndex={tab === 'posts' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'posts' ? ' active' : ''}`}
           onClick={() => setTab('posts')}
         >
           Blog Posts ({posts.length})
         </button>
-        <button
+        <button role="tab" aria-selected={tab === 'categories'} tabIndex={tab === 'categories' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'categories' ? ' active' : ''}`}
           onClick={() => setTab('categories')}
         >
           Categories &amp; Custom Headers ({categories.length})
         </button>
-        <button
+        <button role="tab" aria-selected={tab === 'comments'} tabIndex={tab === 'comments' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'comments' ? ' active' : ''}`}
           onClick={() => setTab('comments')}
@@ -459,7 +459,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
             <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>{pendingCount}</span>
           )}
         </button>
-        <button
+        <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'settings' ? ' active' : ''}`}
           onClick={() => setTab('settings')}
@@ -691,20 +691,20 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
             <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
               <h2 style={{ margin: 0 }}>All Blog Posts ({posts.length})</h2>
               <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-                <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Cat Filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
                   <option value="">All Categories</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
                   <option value="">All Statuses</option>
                   <option value="published">Published</option>
                   <option value="draft">Draft</option>
                   <option value="scheduled">Scheduled</option>
                   <option value="expired">Expired</option>
                 </select>
-                <input
+                <input aria-label="Search posts or tags"
                   placeholder="Search posts or tags…"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
@@ -717,15 +717,15 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
               <p className="muted">No matching blog posts yet.</p>
             ) : (
               <>
-              <table>
+              <table aria-label="All Blog Posts ( )">
                 <thead>
                   <tr>
-                    <th>Post</th>
-                    <th>Category</th>
-                    <th>Display Window</th>
-                    <th>Comments</th>
-                    <th>Status</th>
-                    <th style={{ width: 210 }}>Actions</th>
+                    <th scope="col">Post</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Display Window</th>
+                    <th scope="col">Comments</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" style={{ width: 210 }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>

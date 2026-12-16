@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -333,8 +334,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           >
             + Create Follow-Up Permit
           </button>
-          <a className="btn sm primary" href={`/api/permits/${permit.id}/pdf`} target="_blank" rel="noreferrer">Permit PDF</a>
-          <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">Receipt PDF</a>
+          <a className="btn sm primary" href={`/api/permits/${permit.id}/pdf`} target="_blank" rel="noreferrer">Permit PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">Receipt PDF<span className="sr-only"> (opens in new tab)</span></a>
           {(permit.status === 'issued' || permit.status === 'closed') && (
             <a
               className="btn sm"
@@ -344,7 +345,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               title="Download Certificate of Occupancy / Completion (requires all active inspections passed)"
             >
               Certificate of Occupancy PDF
-            </a>
+            <span className="sr-only"> (opens in new tab)</span></a>
           )}
         </div>
       </div>
@@ -405,7 +406,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 <span className="muted">Balance Due: </span>
                 <strong style={{ color: '#92400e' }}>{fmtUsd(balance)}</strong>
                 <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>· Pay Online →</span>
-              </a>
+              <span className="sr-only"> (opens in new tab)</span></a>
             ) : balance > 0 ? (
               <button
                 type="button"
@@ -666,7 +667,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             )}
             {isManager && permit.as_built_status !== 'approved' && (
               <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
-                <input
+                <input aria-label="Optional review note"
                   placeholder="Optional review note…"
                   value={asBuiltNote}
                   onChange={(e) => setAsBuiltNote(e.target.value)}
@@ -724,7 +725,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         </div>
       )}
 
-      <div className="tabs">
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
         {[
           ['overview', 'Overview & Review'],
           ['planning', 'Planning & Zoning'],
@@ -733,7 +734,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           ...(inspectionsEnabled ? [['inspections', `Inspections (${inspections.length})`]] : []),
           ['documents', `Documents (${docs.length})`],
         ].map(([k, lbl]) => (
-          <button key={k} type="button" className={`btn sm${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>
+          <button role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} key={k} type="button" className={`btn sm${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>
             {lbl}
           </button>
         ))}
@@ -783,49 +784,49 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   }}
                 >
                   <div className="field">
-                    <label>Applicant Name *</label>
-                    <input required value={details.applicant_name} onChange={(e) => setDetails(d => ({ ...d, applicant_name: e.target.value }))} />
+                    <label htmlFor="permitdetailworkspace-applicant-name">Applicant Name *</label>
+                    <input id="permitdetailworkspace-applicant-name" required value={details.applicant_name} onChange={(e) => setDetails(d => ({ ...d, applicant_name: e.target.value }))} />
                   </div>
                   <div className="row">
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Email</label>
-                      <input type="email" value={details.applicant_email} onChange={(e) => setDetails(d => ({ ...d, applicant_email: e.target.value }))} />
+                      <label htmlFor="permitdetailworkspace-email">Email</label>
+                      <input id="permitdetailworkspace-email" type="email" value={details.applicant_email} onChange={(e) => setDetails(d => ({ ...d, applicant_email: e.target.value }))} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Phone</label>
-                      <input value={details.applicant_phone} onChange={(e) => setDetails(d => ({ ...d, applicant_phone: e.target.value }))} />
+                      <label htmlFor="permitdetailworkspace-phone">Phone</label>
+                      <input id="permitdetailworkspace-phone" value={details.applicant_phone} onChange={(e) => setDetails(d => ({ ...d, applicant_phone: e.target.value }))} />
                     </div>
                   </div>
                   <div className="field">
-                    <label>{permit.permit_kind === 'annual_license' ? 'Location / Rack / Resident Address' : 'Land Address'}</label>
-                    <input value={details.property_address} onChange={(e) => setDetails(d => ({ ...d, property_address: e.target.value }))} />
+                    <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li">{permit.permit_kind === 'annual_license' ? 'Location / Rack / Resident Address' : 'Land Address'}</label>
+                    <input id="permitdetailworkspace-permit-permit-kind-annual-li" value={details.property_address} onChange={(e) => setDetails(d => ({ ...d, property_address: e.target.value }))} />
                   </div>
                   <div className="row">
                     <div className="field" style={{ flex: 1 }}>
-                      <label>{permit.permit_kind === 'annual_license' ? 'Beach / Zone' : 'Building Name'}</label>
-                      <input value={details.building_name} onChange={(e) => setDetails(d => ({ ...d, building_name: e.target.value }))} />
+                      <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-2">{permit.permit_kind === 'annual_license' ? 'Beach / Zone' : 'Building Name'}</label>
+                      <input id="permitdetailworkspace-permit-permit-kind-annual-li-2" value={details.building_name} onChange={(e) => setDetails(d => ({ ...d, building_name: e.target.value }))} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>{permit.permit_kind === 'annual_license' ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}</label>
-                      <input value={details.suite_name} onChange={(e) => setDetails(d => ({ ...d, suite_name: e.target.value }))} />
+                      <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-3">{permit.permit_kind === 'annual_license' ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}</label>
+                      <input id="permitdetailworkspace-permit-permit-kind-annual-li-3" value={details.suite_name} onChange={(e) => setDetails(d => ({ ...d, suite_name: e.target.value }))} />
                     </div>
                   </div>
                   {permit.permit_kind !== 'annual_license' && (
                     <>
                       <div className="row">
                         <div className="field" style={{ flex: 1 }}>
-                          <label>Parcel ID</label>
-                          <input value={details.parcel_id} onChange={(e) => setDetails(d => ({ ...d, parcel_id: e.target.value }))} />
+                          <label htmlFor="permitdetailworkspace-parcel-id">Parcel ID</label>
+                          <input id="permitdetailworkspace-parcel-id" value={details.parcel_id} onChange={(e) => setDetails(d => ({ ...d, parcel_id: e.target.value }))} />
                         </div>
                         <div className="field" style={{ flex: 1 }}>
-                          <label>Owner Name</label>
-                          <input value={details.owner_name} onChange={(e) => setDetails(d => ({ ...d, owner_name: e.target.value }))} />
+                          <label htmlFor="permitdetailworkspace-owner-name">Owner Name</label>
+                          <input id="permitdetailworkspace-owner-name" value={details.owner_name} onChange={(e) => setDetails(d => ({ ...d, owner_name: e.target.value }))} />
                         </div>
                       </div>
                       {registeredContractors.length > 0 && (
                         <div className="field">
-                          <label>Registered Contractor</label>
-                          <select
+                          <label htmlFor="permitdetailworkspace-registered-contractor">Registered Contractor</label>
+                          <select id="permitdetailworkspace-registered-contractor"
                             value={details.contractor_id}
                             onChange={(e) => {
                               const val = e.target.value;
@@ -849,27 +850,27 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       )}
                       <div className="row">
                         <div className="field" style={{ flex: 1 }}>
-                          <label>Contractor Name</label>
-                          <input value={details.contractor_name} onChange={(e) => setDetails(d => ({ ...d, contractor_name: e.target.value }))} />
+                          <label htmlFor="permitdetailworkspace-contractor-name">Contractor Name</label>
+                          <input id="permitdetailworkspace-contractor-name" value={details.contractor_name} onChange={(e) => setDetails(d => ({ ...d, contractor_name: e.target.value }))} />
                         </div>
                         <div className="field" style={{ flex: 1 }}>
-                          <label>Contractor License #</label>
-                          <input value={details.contractor_license} onChange={(e) => setDetails(d => ({ ...d, contractor_license: e.target.value }))} />
+                          <label htmlFor="permitdetailworkspace-contractor-license">Contractor License #</label>
+                          <input id="permitdetailworkspace-contractor-license" value={details.contractor_license} onChange={(e) => setDetails(d => ({ ...d, contractor_license: e.target.value }))} />
                         </div>
                       </div>
                       <div className="field">
-                        <label>Estimated Value</label>
-                        <input value={details.estimated_value} onChange={(e) => setDetails(d => ({ ...d, estimated_value: e.target.value }))} />
+                        <label htmlFor="permitdetailworkspace-estimated-value">Estimated Value</label>
+                        <input id="permitdetailworkspace-estimated-value" value={details.estimated_value} onChange={(e) => setDetails(d => ({ ...d, estimated_value: e.target.value }))} />
                       </div>
                     </>
                   )}
                   <div className="field">
-                    <label>Project Name</label>
-                    <input value={details.project_name} onChange={(e) => setDetails(d => ({ ...d, project_name: e.target.value }))} />
+                    <label htmlFor="permitdetailworkspace-project-name">Project Name</label>
+                    <input id="permitdetailworkspace-project-name" value={details.project_name} onChange={(e) => setDetails(d => ({ ...d, project_name: e.target.value }))} />
                   </div>
                   <div className="field">
-                    <label>{permit.permit_kind === 'annual_license' ? 'Vessel / Item Details' : 'Project Description'}</label>
-                    <textarea rows={3} value={details.project_description} onChange={(e) => setDetails(d => ({ ...d, project_description: e.target.value }))} />
+                    <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-4">{permit.permit_kind === 'annual_license' ? 'Vessel / Item Details' : 'Project Description'}</label>
+                    <textarea id="permitdetailworkspace-permit-permit-kind-annual-li-4" rows={3} value={details.project_description} onChange={(e) => setDetails(d => ({ ...d, project_description: e.target.value }))} />
                   </div>
                   <div className="actions">
                     <button type="submit" className="btn sm primary" disabled={busy}>Save Details</button>
@@ -922,7 +923,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                                   title="View Certificate of Insurance linked from contractor registration"
                                 >
                                   COI on File ({contractorCheck.contractor.coi_filename || 'View'})
-                                </a>
+                                <span className="sr-only"> (opens in new tab)</span></a>
                               )}
                               {isManager && (
                                 <a
@@ -985,8 +986,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 >
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Status</label>
-                      <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                      <label htmlFor="permitdetailworkspace-status">Status</label>
+                      <select id="permitdetailworkspace-status" value={status} onChange={(e) => setStatus(e.target.value)}>
                         <option value="submitted">Submitted</option>
                         <option value="under_review">Under Review</option>
                         <option value="needs_info">Needs Info</option>
@@ -1020,12 +1021,12 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   </div>
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Assessed Fee</label>
-                      <input placeholder="e.g. $150.00" value={fee} onChange={(e) => setFee(e.target.value)} />
+                      <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
+                      <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" value={fee} onChange={(e) => setFee(e.target.value)} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Payment Status</label>
-                      <select value={payStatus} onChange={(e) => setPayStatus(e.target.value)}>
+                      <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
+                      <select id="permitdetailworkspace-payment-status" value={payStatus} onChange={(e) => setPayStatus(e.target.value)}>
                         <option value="unpaid">Unpaid</option>
                         <option value="paid">Paid</option>
                         <option value="waived">Waived</option>
@@ -1034,13 +1035,13 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   </div>
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Expiration Date (optional)</label>
-                      <input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                      <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
+                      <input id="permitdetailworkspace-expiration-date-optional" type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
                     </div>
                   </div>
                   <div className="field" style={{ marginBottom: '.65rem' }}>
-                    <label>Review Notes (visible to applicant)</label>
-                    <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
+                    <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
                   </div>
                   {issuanceIssues.length > 0 && (
                     <div
@@ -1192,7 +1193,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         rel="noreferrer"
                       >
                         Pay Fee Online{permit.fee_amount ? ` (${permit.fee_amount})` : ''}
-                      </a>
+                      <span className="sr-only"> (opens in new tab)</span></a>
                     </div>
                   )}
                   <div><strong>Assigned Reviewer:</strong> {permit.assigned_to || 'Unassigned'}</div>
@@ -1454,16 +1455,16 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               }}
             >
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                <label>Relationship</label>
-                <select value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
+                <label htmlFor="permitdetailworkspace-relationship">Relationship</label>
+                <select id="permitdetailworkspace-relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
                   <option value="enabled_by">Requires Prerequisite Permit (e.g. Variance)</option>
                   <option value="enables">Enables Follow-Up Permit (e.g. Building Permit)</option>
                   <option value="related">Related Project Permit</option>
                 </select>
               </div>
               <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                <label>Select Permit</label>
-                <select value={linkTargetId} onChange={(e) => setLinkTargetId(e.target.value)}>
+                <label htmlFor="permitdetailworkspace-select-permit">Select Permit</label>
+                <select id="permitdetailworkspace-select-permit" value={linkTargetId} onChange={(e) => setLinkTargetId(e.target.value)}>
                   <option value="">Choose a permit...</option>
                   {linkCandidates.map((c) => (
                     <option key={c.id} value={String(c.id)}>

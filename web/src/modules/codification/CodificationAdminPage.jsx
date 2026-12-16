@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -217,7 +218,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               >
                 Edit / Codify
               </button>
-              <a className="btn sm" href={`/api/codification/sections/${s.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
+              <a className="btn sm" href={`/api/codification/sections/${s.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
               <button
                 type="button"
                 className="btn sm danger"
@@ -244,14 +245,14 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
     <section id="section-codification-admin">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>City Code &amp; Rules</h1>
-        <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader</a>
+        <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`btn sm${tab === 'tree' ? ' active' : ''}`} onClick={() => setTab('tree')}>
+      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <button role="tab" aria-selected={tab === 'tree'} tabIndex={tab === 'tree' ? 0 : -1} type="button" className={`btn sm${tab === 'tree' ? ' active' : ''}`} onClick={() => setTab('tree')}>
           Code Tree &amp; Editor ({chapters.length})
         </button>
-        <button type="button" className={`btn sm${tab === 'import' ? ' active' : ''}`} onClick={() => setTab('import')}>
+        <button role="tab" aria-selected={tab === 'import'} tabIndex={tab === 'import' ? 0 : -1} type="button" className={`btn sm${tab === 'import' ? ' active' : ''}`} onClick={() => setTab('import')}>
           Bulk Import &amp; Codify Studio
         </button>
       </div>
@@ -286,12 +287,12 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
           }}
         >
           <div className="field" style={{ minWidth: '110px' }}>
-            <label>Chapter Prefix</label>
-            <input required placeholder="e.g. 10XX" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
+            <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix</label>
+            <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 2, minWidth: '200px' }}>
-            <label>New Chapter Title</label>
-            <input required placeholder="e.g. Environmental Regulations" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
+            <label htmlFor="codificationadminpage-new-chapter-title">New Chapter Title</label>
+            <input id="codificationadminpage-new-chapter-title" required placeholder="e.g. Environmental Regulations" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">Add Chapter</button>
         </form>
@@ -316,14 +317,14 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
           }}
         >
           <div className="field" style={{ minWidth: '175px' }}>
-            <label>Chapter</label>
-            <select value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
+            <label htmlFor="codificationadminpage-chapter">Chapter</label>
+            <select id="codificationadminpage-chapter" value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
               {chapters.map(c => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
             </select>
           </div>
           <div className="field" style={{ minWidth: '165px' }}>
-            <label>Parent Section (optional)</label>
-            <select value={newSecParentId} onChange={(e) => setNewSecParentId(e.target.value)}>
+            <label htmlFor="codificationadminpage-parent-section-optional">Parent Section (optional)</label>
+            <select id="codificationadminpage-parent-section-optional" value={newSecParentId} onChange={(e) => setNewSecParentId(e.target.value)}>
               <option value="">Top-level section</option>
               {parentCandidates.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -333,12 +334,12 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
             </select>
           </div>
           <div className="field" style={{ minWidth: '100px' }}>
-            <label>Section #</label>
-            <input required placeholder="e.g. 101.010" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
+            <label htmlFor="codificationadminpage-section">Section #</label>
+            <input id="codificationadminpage-section" required placeholder="e.g. 101.010" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-            <label>New Section Title</label>
-            <input required placeholder="e.g. Stormwater Runoff" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
+            <label htmlFor="codificationadminpage-new-section-title">New Section Title</label>
+            <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">Add Section</button>
         </form>
@@ -480,9 +481,9 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               </div>
             </summary>
             <div style={{ marginTop: '.85rem' }}>
-              <table>
+              <table aria-label="City Code Admin table">
                 <thead>
-                  <tr><th style={{ width: 32 }}></th><th>Section</th><th>Title</th><th>Status</th><th>PDF / Text</th><th>Actions</th></tr>
+                  <tr><th scope="col" style={{ width: 32 }}></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
                 </thead>
                 <tbody>
                   {renderAdminSectionRows(c.sections || [], 0)}

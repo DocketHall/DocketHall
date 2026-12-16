@@ -56,7 +56,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
         <h2 style={{ margin: 0 }}>Itemized Fee &amp; Escrow Ledger</h2>
         <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
           Download Receipt PDF
-        </a>
+        <span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.65rem', marginBottom: '1rem' }}>
@@ -201,16 +201,16 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
       {!entries.length ? (
         <p className="muted">No itemized fee or escrow entries recorded yet.</p>
       ) : (
-        <table>
+        <table aria-label="Permit Fees table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Type / Category</th>
-              <th>Description</th>
-              <th>Status</th>
-              <th>Method / Ref</th>
-              <th style={{ textAlign: 'right' }}>Amount</th>
-              {isManager && <th>Actions</th>}
+              <th scope="col">Date</th>
+              <th scope="col">Type / Category</th>
+              <th scope="col">Description</th>
+              <th scope="col">Status</th>
+              <th scope="col">Method / Ref</th>
+              <th scope="col" style={{ textAlign: 'right' }}>Amount</th>
+              {isManager && <th scope="col">Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -228,8 +228,8 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 <td>
                   {editingEntryId === fe.id ? (
                     <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
-                      <input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
-                      <input type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
+                      <input aria-label="Edit Desc" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
+                      <input aria-label="Edit Amt" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
                       <button
                         type="button"
                         className="btn sm primary"
