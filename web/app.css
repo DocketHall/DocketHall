@@ -149,6 +149,7 @@ input, select, textarea {
   padding: .5rem .65rem; font-size: .92rem; border: 1px solid #64748b; border-radius: 6px;
   background: #fff; font-family: inherit; color: #1f2933; max-width: 100%;
 }
+.input { width: 100%; min-width: 0; }
 ::placeholder { color: #475569; opacity: 1; }
 button.btn, a.btn {
   display: inline-block; text-decoration: none;
