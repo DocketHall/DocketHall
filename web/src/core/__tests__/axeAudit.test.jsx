@@ -10,6 +10,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import AuthModal from '../../public/AuthModal.jsx';
 import ModalDialog from '../ModalDialog.jsx';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
+import { ToastProvider } from '../toast.jsx';
+import UsersPage from '../UsersPage.jsx';
 import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';
 import ComplaintsPublicTab from '../../public/ComplaintsPublicTab.jsx';
 import CalendarPublicTab from '../../public/CalendarPublicTab.jsx';
@@ -337,5 +339,86 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
       </main>,
     );
     await expectNoAxeViolations(pay.container, 'PayBillsPublicTab');
+  });
+
+  it('Empty states and form error states pass axe-core with aria-invalid linkage', async () => {
+    stubPublicFetch({
+      '/api/complaints/public-log': { categories: [], items: [] },
+      '/api/complaints/public-lookup': () => ({
+        ok: false,
+        status: 404,
+        json: async () => ({ detail: 'Complaint not found' }),
+      }),
+      '/api/notices/public': [],
+      '/api/forms/public': [],
+    });
+
+    const comp = render(
+      <main>
+        <h1>Complaints</h1>
+        <ComplaintsPublicTab me={null} onRequireAuth={() => {}} features={{}} />
+      </main>,
+    );
+    await screen.findByText(/No complaints in the public log/i);
+    await expectNoAxeViolations(comp.container, 'ComplaintsPublicTab (empty state)');
+
+    const trackInput = screen.getByLabelText('Track complaint by number');
+    fireEvent.change(trackInput, { target: { value: 'COM-9999-0001' } });
+    fireEvent.submit(trackInput.closest('form'));
+    const errAlert = await screen.findByRole('alert');
+    expect(errAlert).toHaveTextContent(/Complaint not found/i);
+    expect(trackInput).toHaveAttribute('aria-invalid', 'true');
+    expect(trackInput).toHaveAttribute('aria-describedby', 'pub-track-err');
+    await expectNoAxeViolations(comp.container, 'ComplaintsPublicTab (lookup error state)');
+    cleanup();
+
+    const emptyNotices = render(
+      <main>
+        <h1>News &amp; Notices</h1>
+        <NoticesPublicTab features={{}} />
+      </main>,
+    );
+    await screen.findByText(/No active notices/i);
+    await expectNoAxeViolations(emptyNotices.container, 'NoticesPublicTab (empty state)');
+    cleanup();
+
+    const emptyForms = render(
+      <main>
+        <h1>Forms &amp; Polls</h1>
+        <FormsPublicTab />
+      </main>,
+    );
+    await screen.findByText(/No active forms/i);
+    await expectNoAxeViolations(emptyForms.container, 'FormsPublicTab (empty state)');
+  });
+
+  it('Staff UsersPage passes axe-core in Directory and Add User tabs', async () => {
+    stubPublicFetch({
+      '/api/users': [
+        {
+          id: 1,
+          username: 'admin',
+          email: 'admin@city.example',
+          title: 'City Clerk',
+          role: 'admin',
+          is_active: true,
+          permissions: ['*'],
+          last_login_at: '2026-06-01T12:00:00Z',
+        },
+      ],
+    });
+
+    const { container } = render(
+      <ToastProvider>
+        <main>
+          <UsersPage me={{ id: 1, username: 'admin', role: 'admin', permissions: ['*'] }} permissionsCatalog={[]} />
+        </main>
+      </ToastProvider>,
+    );
+    await screen.findByText('admin@city.example');
+    await expectNoAxeViolations(container, 'UsersPage (Directory)');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Add User/i }));
+    await expectNoAxeViolations(container, 'UsersPage (Add User)');
   });
 });

@@ -73,7 +73,7 @@ function PublicPermitsPortal() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f5f7fa' }}>
-      <a className="skip-link" href="#portal-main">Skip To Main Content</a>
+      <a className="skip-link" href="#portal-main" onClick={(e) => { const el = document.getElementById('portal-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip To Main Content</a>
       <UrgentAlertBanner branding={branding} />
       <PublicHeader branding={branding} subtitle="Permits Portal" logoHeight={56}>
         {me ? (

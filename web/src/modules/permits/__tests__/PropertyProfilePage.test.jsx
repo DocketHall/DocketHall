@@ -63,7 +63,7 @@ describe('PropertyProfilePage address autocomplete', () => {
     expect(listbox).toHaveTextContent('315 Cedar Lane');
     expect(listbox).not.toHaveTextContent('900 Oak Avenue');
 
-    fireEvent.mouseDown(screen.getByRole('option', { name: /312 Cedar Lane/i }));
+    fireEvent.click(screen.getByRole('option', { name: /312 Cedar Lane/i }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(

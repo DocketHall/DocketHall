@@ -163,6 +163,9 @@ export default function CoreShell() {
   const [confirmPw, setConfirmPw] = useState('');
   const [pwMsg, setPwMsg] = useState({ text: '', isError: false });
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
+  const [sessionExpiresAt, setSessionExpiresAt] = useState(null);
+  const [sessionWarnMinutes, setSessionWarnMinutes] = useState(null);
+  const [extendingSession, setExtendingSession] = useState(false);
   const pwDlgRef = useRef(null);
   const mainRef = useRef(null);
   const hasNavigatedRef = useRef(false);
@@ -229,6 +232,7 @@ export default function CoreShell() {
         api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
       ]);
       setMe(user);
+      if (user?.session_expires_at) setSessionExpiresAt(user.session_expires_at);
       const mods = Array.isArray(modResp.modules) ? modResp.modules : [];
       setModulesMeta(mods);
       setPermissionsCatalog(Array.isArray(modResp.permissions_catalog) ? modResp.permissions_catalog : []);
@@ -258,6 +262,43 @@ export default function CoreShell() {
     if (pwOpen && !dlg.open) dlg.showModal();
     if (!pwOpen && dlg.open) dlg.close();
   }, [pwOpen]);
+
+  useEffect(() => {
+    if (!sessionExpiresAt) {
+      setSessionWarnMinutes(null);
+      return undefined;
+    }
+    const checkExpiry = () => {
+      const expMs = Date.parse(sessionExpiresAt);
+      if (!Number.isFinite(expMs)) {
+        setSessionWarnMinutes(null);
+        return;
+      }
+      const remainingMs = expMs - Date.now();
+      if (remainingMs > 0 && remainingMs <= 5 * 60 * 1000) {
+        setSessionWarnMinutes(Math.max(1, Math.ceil(remainingMs / 60000)));
+      } else {
+        setSessionWarnMinutes(null);
+      }
+    };
+    checkExpiry();
+    const timer = window.setInterval(checkExpiry, 30000);
+    return () => window.clearInterval(timer);
+  }, [sessionExpiresAt]);
+
+  const handleExtendSession = useCallback(async () => {
+    setExtendingSession(true);
+    try {
+      const res = await api('/api/session/extend', { method: 'POST' });
+      if (res?.session_expires_at) setSessionExpiresAt(res.session_expires_at);
+      setSessionWarnMinutes(null);
+      showToast('Session extended.', 'ok');
+    } catch (err) {
+      showToast(err.message || 'Could not extend session.', 'error');
+    } finally {
+      setExtendingSession(false);
+    }
+  }, [showToast]);
 
   useEffect(() => {
     if (!mobileNavOpen) return undefined;
@@ -514,7 +555,7 @@ export default function CoreShell() {
 
   return (
     <>
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={branding.demoMode} />
       <header>
         <a
@@ -969,6 +1010,26 @@ export default function CoreShell() {
           {routeAnnouncement}
         </div>
         <main id="main-content" ref={mainRef} tabIndex={-1}>
+          {sessionWarnMinutes !== null && (
+            <div
+              className="banner show"
+              role="alert"
+              style={{ background: '#fffbeb', borderColor: '#f59e0b', color: '#78350f', marginBottom: '1rem' }}
+            >
+              <span>
+                <strong>Session Expiring Soon:</strong> Your session will expire in about {sessionWarnMinutes} minute{sessionWarnMinutes === 1 ? '' : 's'}. Extend your session to avoid losing unsaved work.
+              </span>
+              <button
+                type="button"
+                className="btn sm primary"
+                disabled={extendingSession}
+                onClick={handleExtendSession}
+              >
+                {extendingSession ? 'Extending…' : 'Stay Signed In'}
+              </button>
+            </div>
+          )}
+
           {me?.is_default_password && (
             <div
               className="banner show"
@@ -1106,17 +1167,17 @@ export default function CoreShell() {
         >
           <div className="field">
             <label htmlFor="cur-pw">Current password</label>
-            <input id="cur-pw" type="password" required autoComplete="current-password" value={curPw} onChange={(e) => setCurPw(e.target.value)} />
+            <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="new-pw">New password (min 8 chars)</label>
-            <input id="new-pw" type="password" required minLength={8} autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+            <input id="new-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="confirm-pw">Confirm new password</label>
-            <input id="confirm-pw" type="password" required minLength={8} autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
+            <input id="confirm-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
           </div>
-          {pwMsg.text && <div className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role="alert">{pwMsg.text}</div>}
+          {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role="alert">{pwMsg.text}</div>}
           <div className="dialog-actions">
             <button type="button" className="btn" onClick={() => setPwOpen(false)}>Close</button>
             <button type="submit" className="btn primary">Update Password</button>
