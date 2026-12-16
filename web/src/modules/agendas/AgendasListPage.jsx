@@ -579,7 +579,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         <div className="between" style={{ marginBottom: '.65rem' }}>
           <h2 style={{ margin: 0 }}>New Agenda</h2>
           <button type="button" className="link-btn" style={{ fontSize: '.86rem' }} onClick={() => onNavigate('#preferences-agenda')}>
-            Manage Boards &amp; Templates &rarr;
+            Manage Boards &amp; Templates <span aria-hidden="true">&rarr;</span>
           </button>
         </div>
         <form onSubmit={handleCreate}>
@@ -633,11 +633,12 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       {tab === 'agendas' && (
       <div className="card">
         <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
-          <button type="button" className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
+          <button type="button" aria-pressed={stageFilter === 'all'} className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
             All ({agendas.length})
           </button>
           <button
             type="button"
+            aria-pressed={stageFilter === 'in_progress'}
             className={`btn sm${stageFilter === 'in_progress' ? ' primary' : ''}`}
             onClick={() => setStageFilter('in_progress')}
           >
@@ -645,6 +646,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
           </button>
           <button
             type="button"
+            aria-pressed={stageFilter === 'finalized'}
             className={`btn sm${stageFilter === 'finalized' ? ' primary' : ''}`}
             onClick={() => setStageFilter('finalized')}
           >
