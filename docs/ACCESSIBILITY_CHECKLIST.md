@@ -141,7 +141,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 ### 3.4 Codification
 - [x] **Codification Admin (`/app/codification-admin` — `CodificationAdminPage`):**
   - [x] Arrow-key navigate tabs: `Tree` (`SectionEditor` + `/app/codification-admin/sections/<id>`) and `Import` (`CodificationImportStudio`).
-  - [ ] Create/edit/reorder code chapters & sections, save changes.
+  - [x] Create/edit/reorder code chapters & sections, save changes.
 
 ### 3.5 Records & FOIA
 - [x] **Records Repository (`/app/records-repo` & `/app/records-repo/<id>` — `RecordsPage` + `FoiaRequestsTab`):**
@@ -151,13 +151,13 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 ### 3.6 Calendar & Programs
 - [x] **Calendar Manage (`/app/calendar-manage` — `CalendarManagePage` + `ProgramsManageTab`):**
   - [x] Arrow-key navigate tabs: `Reservations`, `Events`, `Programs`.
-  - [ ] Approve/deny reservation, create/edit event, create/manage program & roster.
+  - [x] Approve/deny reservation, create/edit event, create/manage program & roster.
 - [x] **Calendar Preferences (`/app/preferences-calendar` — `CalendarPrefsPage`):** Facilities, hours, booking rules.
 
 ### 3.7 Communications & CMS
 - [x] **Blog Manage (`/app/blog-manage` & `/app/blog-admin` — `BlogManagePage` + `BlogSecondaryTabs`):**
   - [x] Arrow-key navigate tabs: `Posts`, `Categories`, `Comments`, `Settings`.
-  - [ ] Edit a post (`/posts/<id>`) with `RichTextEditor`, edit a category (`/categories/<id>`), moderate comments.
+  - [x] Edit a post (`/posts/<id>`) with `RichTextEditor`, edit a category (`/categories/<id>`), moderate comments.
 - [x] **Notices Manage (`/app/notices-manage` & `/app/notices-manage/<id>` — `NoticesManagePage`):**
   - [x] Arrow-key navigate tabs: `List`, `Create`, `Notifications`; open/edit a notice.
 - [x] **Directory Manage (`/app/directory-manage` — `DirectoryManagePage`):**
@@ -257,14 +257,14 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 #### Keyboard & Timing
 - [ ] **2.1.1 Keyboard (A) & 2.1.2 No Keyboard Trap (A):**
   - [ ] Every interactive workflow works without a mouse, including `RichTextEditor` (toolbar + formatting + `Escape`), `ParcelAutocompleteInput`, file upload dropzones, date/color pickers (`GeneralPrefsPage`), and `FieldInspectorPage` checklists.
-- [ ] **2.1.4 Character Key Shortcuts (A — *WCAG 2.1*):**
-  - [ ] Confirm no single-character keyboard shortcuts fire globally outside text inputs without a mechanism to disable/remap them.
+- [x] **2.1.4 Character Key Shortcuts (A — *WCAG 2.1*):**
+  - [x] Confirm no single-character keyboard shortcuts fire globally outside text inputs without a mechanism to disable/remap them.
 - [x] **2.2.1 Timing Adjustable (A):**
   - [x] Session/authentication timeouts warn users before expiry and allow extending the session without losing unsaved form data (e.g., long `PermitApplyPage` or `AgendaMinutesTab` edits).
 - [ ] **2.2.2 Pause, Stop, Hide (A):**
   - [ ] Auto-updating/moving UI (`LiveVotingBoardModal` polling, `PublicAiAssistant` / `AiAssistantBar` streaming, Urgent Alert banners, or auto-advancing carousels) can be paused, stopped, or hidden without blocking page use.
-- [ ] **2.3.1 Three Flashes or Below Threshold (A):**
-  - [ ] Confirm no animation, loading indicator, or alert flashes more than 3 times per second.
+- [x] **2.3.1 Three Flashes or Below Threshold (A):**
+  - [x] Confirm no animation, loading indicator, or alert flashes more than 3 times per second.
 
 #### Navigation, Focus & Page Structure
 - [ ] **2.4.1 Bypass Blocks (A):**
@@ -288,12 +288,12 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 #### Pointer & Input Modalities
 - [ ] **2.5.1 Pointer Gestures (A — *WCAG 2.1*):**
   - [ ] Any swipe, pinch-zoom, or drag-and-drop interaction (e.g., gallery lightbox swipe, agenda item reordering, map pan/zoom, file upload dropzones) has a single-click/button alternative.
-- [ ] **2.5.2 Pointer Cancellation (A — *WCAG 2.1*):**
-  - [ ] Buttons, links, and toggles fire on `click` / `mouseup` (not `mousedown` / `touchstart`) so users can drag off to cancel.
+- [x] **2.5.2 Pointer Cancellation (A — *WCAG 2.1*):**
+  - [x] Buttons, links, and toggles fire on `click` / `mouseup` (not `mousedown` / `touchstart`) so users can drag off to cancel.
 - [x] **2.5.3 Label in Name (A — *WCAG 2.1*):**
   - [x] For every button/link with visible text, its `aria-label` (if present) **contains the exact visible text** so voice-control users (Voice Control / Dragon) can activate it by speaking its visible label.
-- [ ] **2.5.4 Motion Actuation (A — *WCAG 2.1*):**
-  - [ ] Confirm no device-motion/shake-only actions exist (mark N/A if none).
+- [x] **2.5.4 Motion Actuation (A — *WCAG 2.1*):**
+  - [x] Confirm no device-motion/shake-only actions exist (mark N/A if none).
 - [ ] *(WCAG 2.2 Bonus — 2.5.8 Target Size Minimum / 2.1 AAA 2.5.5):* On mobile/touch emulation, verify icon buttons, close (`×`) buttons, pagination controls, and table row actions have ≥ 24×24px (ideally 44×44px) target/spacing so adjacent controls are not accidentally triggered.
 
 ---
