@@ -357,6 +357,7 @@ export default function PermitsReportsPage({ onNavigate }) {
             <button
               type="button"
               className="btn sm"
+              aria-expanded={showLedgerCfg}
               onClick={() => setShowLedgerCfg((v) => !v)}
             >
               {showLedgerCfg ? 'Close Settings' : 'Configure'}
@@ -456,7 +457,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           const cfg = doliData.config || ledgerCfg;
           return (
           <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Permits Reports table" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
+            <table aria-label="Permit and Contractor Report" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
               <thead>
                 <tr>
                   <th scope="col">Permit #</th>
@@ -559,7 +560,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           <p className="muted">No permits match the selected assessor filters.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Permits Reports table">
+            <table aria-label="Assessor Permit Summary">
               <thead>
                 <tr>
                   <th scope="col">Permit #</th><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th>
@@ -636,7 +637,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           <p className="muted">No active permits match the selected inspection filters.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Permits Reports table">
+            <table aria-label="Active Building Inspection Summary">
               <thead>
                 <tr>
                   <th scope="col">Permit #</th><th scope="col">Address</th><th scope="col">Applicant / Contractor</th>

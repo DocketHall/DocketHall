@@ -365,7 +365,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             <a href={rssUrl} target="_blank" rel="noreferrer" className="btn sm">
               RSS Feed
             <span className="sr-only"> (opens in new tab)</span></a>
-            <button type="button" className="btn sm" onClick={() => setSubOpen((v) => !v)}>
+            <button type="button" className="btn sm" aria-expanded={subOpen} onClick={() => setSubOpen((v) => !v)}>
               {subOpen ? 'Close Subscribe' : 'Subscribe by Email'}
             </button>
           </div>
@@ -385,6 +385,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             <div className="row" style={{ alignItems: 'center', gap: '.5rem' }}>
               <input aria-label="Enter your email for new blog post alerts"
                 type="email"
+                autoComplete="email"
                 required
                 placeholder="Enter your email for new blog post alerts…"
                 value={subEmail}
@@ -627,6 +628,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                           <label htmlFor="blog-cm-name">Your Name *</label>
                           <input
                             id="blog-cm-name"
+                            autoComplete="name"
                             required
                             maxLength={120}
                             value={cName}
@@ -638,6 +640,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                           <input
                             id="blog-cm-email"
                             type="email"
+                            autoComplete="email"
                             maxLength={254}
                             value={cEmail}
                             onChange={(e) => setCEmail(e.target.value)}

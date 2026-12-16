@@ -253,8 +253,8 @@ export function RecordsPublicTab({ features = {} }) {
               }
             }}
           >
-            <input required aria-label="Requester name" placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: 1, minWidth: 150 }} />
-            <input type="email" aria-label="Requester email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: 1, minWidth: 160 }} />
+            <input required autoComplete="name" aria-label="Requester name" placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: 1, minWidth: 150 }} />
+            <input type="email" autoComplete="email" aria-label="Requester email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: 1, minWidth: 160 }} />
             <input required aria-label="Records request subject" placeholder="Records Subject *" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
             <input aria-label="Records request details or date range" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
             <button type="submit" className="btn sm primary">Submit Request</button>

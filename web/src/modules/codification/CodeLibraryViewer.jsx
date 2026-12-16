@@ -491,9 +491,9 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem', minWidth: 0 }}>
             <ServiceIcon id="codification" size={18} badge />
             <div style={{ minWidth: 0 }}>
-              <h1 style={{ margin: 0, fontWeight: 700, fontSize: '1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ margin: 0, fontWeight: 700, fontSize: '1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {cityTitle ? `${cityTitle} Code of Ordinances` : 'Municipal Code of Ordinances'}
-              </h1>
+              </div>
               <div className="muted" style={{ fontSize: '.78rem' }}>
                 {fullChapters.length} Chapters · {totalNodeCount} Sections
               </div>
@@ -540,6 +540,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                 <button
                   type="button"
                   className="link-btn"
+                  aria-expanded={allExpanded}
                   style={{ fontSize: '.76rem', fontWeight: 500 }}
                   onClick={toggleAllChapters}
                 >
@@ -675,9 +676,9 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           {/* MODE 1: SEARCH RESULTS */}
           {viewMode === 'search' && (
             <div>
-              <h2 style={{ marginTop: 0 }}>
+              <h1 style={{ marginTop: 0, fontSize: '1.3rem' }}>
                 Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
-              </h2>
+              </h1>
               {!flatSearchHitsByChapter.length ? (
                 <p className="muted">No code sections match “{q.trim()}”.</p>
               ) : (
@@ -792,7 +793,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   <div className="muted" style={{ fontSize: '.85rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>
                     Chapter {activeChapter.code_prefix}
                   </div>
-                  <h2 style={{ margin: '.2rem 0 0' }}>{activeChapter.title}</h2>
+                  <h1 style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>{activeChapter.title}</h1>
                   {activeChapter.description && <p className="muted" style={{ margin: '.35rem 0 0' }}>{activeChapter.description}</p>}
                 </div>
                 <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
@@ -907,6 +908,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                     <button
                       type="button"
                       className="btn sm code-lib-no-print"
+                      aria-pressed={inlineAllChildren}
                       onClick={() => setInlineAllChildren((v) => !v)}
                     >
                       {inlineAllChildren ? 'Show Index Only' : `Read All ${activeSection.children.length} Sections Together`}

@@ -233,6 +233,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
               <input
                 id="my-account-email"
                 type="email"
+                autoComplete="email"
                 value={emailInput}
                 onChange={e => setEmailInput(e.target.value)}
                 placeholder="you@example.com"

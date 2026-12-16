@@ -269,11 +269,11 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
               <div className="row">
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="pub-frm-name">Your Name{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-name" required={!activeForm.allow_anonymous} value={subName} onChange={(e) => setSubName(e.target.value)} />
+                  <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} value={subName} onChange={(e) => setSubName(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="pub-frm-email">Email{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-email" type="email" required={!activeForm.allow_anonymous} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
+                  <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
                 </div>
               </div>
             )}
