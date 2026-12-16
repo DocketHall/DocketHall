@@ -445,6 +445,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <>
       <div className="card">
         <h2>Configured Forms &amp; Polls ({forms.length})</h2>
+        <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" style={{ overflowX: 'auto' }}>
         <table aria-label="Configured Forms & Polls">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
@@ -497,6 +498,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {selectedForm && (
@@ -523,6 +525,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             <p className="muted">No submissions yet.</p>
           ) : (
             <>
+            <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} style={{ overflowX: 'auto' }}>
             <table aria-label={`Responses for ${selectedForm.title}`}>
               <thead>
                 <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>
@@ -588,6 +591,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               page={subPg.page}
               totalPages={subPg.totalPages}

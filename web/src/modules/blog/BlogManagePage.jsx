@@ -718,6 +718,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
               <p className="muted">No matching blog posts yet.</p>
             ) : (
               <>
+              <div role="region" tabIndex={0} aria-label="All Blog Posts" style={{ overflowX: 'auto' }}>
               <table aria-label="All Blog Posts">
                 <thead>
                   <tr>
@@ -815,6 +816,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                   })}
                 </tbody>
               </table>
+              </div>
               <Pagination
                 page={postsPg.page}
                 totalPages={postsPg.totalPages}

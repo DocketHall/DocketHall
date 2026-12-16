@@ -286,6 +286,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No compliance programs match your filter.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Registered Compliance Properties" style={{ overflowX: 'auto' }}>
           <table aria-label="Registered Compliance Properties">
             <thead>
               <tr>
@@ -373,6 +374,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       )}

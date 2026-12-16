@@ -400,6 +400,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         ) : !templates.length ? (
           <div className="muted">No saved meeting templates.</div>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Meeting Templates" style={{ overflowX: 'auto' }}>
           <table aria-label="Meeting Templates">
             <thead>
               <tr><th scope="col">Template Name</th><th scope="col">Body</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Actions</th></tr>
@@ -429,6 +430,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       <DocumentTemplatesCard />

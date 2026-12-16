@@ -149,6 +149,7 @@ export default function ModulesPage({ onModulesChanged }) {
         <p className="muted" style={{ marginTop: 0 }}>
           Enable or disable pluggable DocketHall modules, or expand a module to toggle finer-grained capabilities. Disabling a module or feature hides its navigation while preserving database records.
         </p>
+        <div role="region" tabIndex={0} aria-label="Modules & Sub-Features" style={{ overflowX: 'auto' }}>
         <table aria-label="Modules & Sub-Features">
           <thead>
             <tr>
@@ -251,6 +252,7 @@ export default function ModulesPage({ onModulesChanged }) {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </section>
   );
