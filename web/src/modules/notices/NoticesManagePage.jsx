@@ -424,11 +424,12 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                   </td>
                   <td>
                     <div className="actions">
-                      <button type="button" className="btn sm" onClick={() => startEdit(n)}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit notice ${n.title}`} onClick={() => startEdit(n)}>Edit</button>
                       {(n.category === 'job' || n.category === 'bid') && (
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Responses for ${n.title}`}
                           onClick={async () => {
                             try {
                               const d = await api(`/api/notices/${n.id}/responses`);
@@ -444,6 +445,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`${n.is_published ? 'Unpublish' : 'Publish'} notice ${n.title}`}
                         onClick={async () => {
                           await api(`/api/notices/${n.id}`, {
                             method: 'PATCH',
@@ -457,6 +459,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete notice ${n.title}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete "${n.title}"?`))) return;
                           await api(`/api/notices/${n.id}`, { method: 'DELETE' });

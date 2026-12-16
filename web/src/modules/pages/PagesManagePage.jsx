@@ -243,10 +243,11 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" onClick={() => { setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => { setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Delete page ${p.title}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Delete page "${p.title}"?`))) return;
                             await api(`/api/pages/${p.id}`, { method: 'DELETE' });
@@ -325,10 +326,11 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" onClick={() => { setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => { setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove quick link ${l.label}`}
                           onClick={async () => {
                             await api(`/api/pages/quick-links/${l.id}`, { method: 'DELETE' });
                             await loadAll();

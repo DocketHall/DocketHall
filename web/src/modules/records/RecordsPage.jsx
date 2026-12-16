@@ -302,7 +302,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0 }}>Contracts, Resolutions &amp; Document Repository</h2>
+        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Contracts, Resolutions &amp; Document Repository</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
           Central archive for city contracts, resolutions, ordinances, agreements, and renewal tracking.
         </p>
@@ -333,7 +333,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
       {tab === 'add' && canManage && (
         <form className="card" onSubmit={handleCreate} style={{ display: 'grid', gap: 12 }}>
-          <h3 style={{ margin: 0 }}>New Repository Record</h3>
+          <h2 style={{ margin: 0 }}>New Repository Record</h2>
           <div
             style={{
               display: 'grid',
@@ -558,7 +558,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <p className="muted">No repository records match the current filters.</p>
           ) : (
             <>
-            <table aria-label="Records table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Public records and contracts" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>
@@ -624,7 +624,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         {selected && editForm && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>{selected.title}</h3>
+              <h2 style={{ margin: 0 }}>{selected.title}</h2>
               <button
                 type="button"
                 className="btn sm"
@@ -790,7 +790,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             </form>
 
             <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: 12 }}>
-              <h4 style={{ margin: '0 0 8px' }}>Attached Files</h4>
+              <h3 style={{ margin: '0 0 8px' }}>Attached Files</h3>
               {canManage && (
                 <div
                   onDragOver={(e) => {
