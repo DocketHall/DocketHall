@@ -791,7 +791,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="live-post-cat">Category *</label>
-                  <select
+                  <select aria-required="true"
                     id="live-post-cat"
                     value={postModal.category_id}
                     onChange={(e) => setPostModal((m) => ({ ...m, category_id: e.target.value }))}

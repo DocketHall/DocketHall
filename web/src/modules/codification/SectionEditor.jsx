@@ -310,7 +310,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 </div>
                 <div className="field" style={{ marginBottom: '.65rem' }}>
                   <label htmlFor="code-img-alt">Alternative (Alt) Text *</label>
-                  <input
+                  <input aria-required="true"
                     id="code-img-alt"
                     placeholder="Describe the diagram, map, or table for screen readers..."
                     value={imgAlt}

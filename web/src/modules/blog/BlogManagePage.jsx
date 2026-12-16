@@ -491,7 +491,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 180 }}>
                     <label htmlFor="blog-post-cat">Blog Category *</label>
-                    <select
+                    <select aria-required="true"
                       id="blog-post-cat"
                       value={postForm.category_id}
                       onChange={(e) => setPostForm((f) => ({ ...f, category_id: e.target.value }))}
