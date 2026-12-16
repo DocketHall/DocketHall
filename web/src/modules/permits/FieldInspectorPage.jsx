@@ -425,7 +425,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
       {!activeIns ? (
         <div className="card">
           <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div className="tabs" style={{ marginBottom: 0 }} role="tablist" onKeyDown={handleTabListKeyDown}>
+            <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
               {[
                 ['today', "Today's Queue"],
                 ['mine', 'Assigned to Me'],

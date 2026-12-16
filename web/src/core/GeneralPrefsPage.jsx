@@ -217,7 +217,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
   return (
     <section id="section-preferences-general">
       <h1>General &amp; Branding</h1>
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="General settings sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'identity'} tabIndex={tab === 'identity' ? 0 : -1} type="button" className={`btn sm${tab === 'identity' ? ' active' : ''}`} onClick={() => setTab('identity')}>
           Identity &amp; Footer
         </button>

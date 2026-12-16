@@ -211,7 +211,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           Email (SMTP), Google Cloud, and AI Assistant credentials are managed by your hosting provider. You can still send test emails, manage Subscribers &amp; Bulletins, and configure Stripe payments and Microsoft 365 SSO.
         </div>
       )}
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Integrations sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'email'} tabIndex={tab === 'email' ? 0 : -1} type="button" className={`btn sm${tab === 'email' ? ' active' : ''}`} onClick={() => setTab('email')}>
           Outgoing Email (SMTP)
         </button>

@@ -312,7 +312,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       {tab !== 'work_orders' && tab !== 'assets' && (
-        <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+        <div className="tabs" role="tablist" aria-label="Complaint management sections" onKeyDown={handleTabListKeyDown}>
           <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1} type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
             Complaint Queue ({items.length})
           </button>
@@ -447,7 +447,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         {selected && editForm && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>{selected.complaint_number}</h3>
+              <h2 style={{ margin: 0 }}>{selected.complaint_number}</h2>
               <button
                 type="button"
                 className="btn sm"

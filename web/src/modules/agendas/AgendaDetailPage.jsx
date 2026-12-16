@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, categoryBadgeClass, toTimeInputValue } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
@@ -625,7 +626,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
         </div>
       )}
 
-      <div className="tabs" role="tablist" aria-label="Agenda workflow stages">
+      <div className="tabs" role="tablist" aria-label="Agenda workflow stages" onKeyDown={handleTabListKeyDown}>
         <button
           type="button"
           role="tab"
