@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { ORDINANCE_PRESETS } from './constants.jsx';
 
@@ -84,7 +85,7 @@ export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
                           type="button"
                           className="btn sm danger"
                           onClick={async () => {
-                            if (!window.confirm(`Delete work order ${wo.work_order_number}?`)) return;
+                            if (!(await confirmAction(`Delete work order ${wo.work_order_number}?`))) return;
                             await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
                             setWoList((prev) => prev.filter((x) => x.id !== wo.id));
                             showToast('Work order deleted', 'ok');

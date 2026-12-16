@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
@@ -245,7 +246,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   }
 
   async function handleDeleteRecord(rec) {
-    if (!window.confirm(`Delete "${rec.title}" and all attached files?`)) return;
+    if (!(await confirmAction(`Delete "${rec.title}" and all attached files?`))) return;
     try {
       await api(`/api/records/${rec.id}`, { method: 'DELETE' });
       showToast('Record deleted', 'ok');
@@ -285,7 +286,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
   async function handleDeleteFile(fileId) {
     if (!selected) return;
-    if (!window.confirm('Remove this attached file?')) return;
+    if (!(await confirmAction('Remove this attached file?'))) return;
     try {
       const updated = await api(`/api/records/${selected.id}/files/${fileId}`, {
         method: 'DELETE',

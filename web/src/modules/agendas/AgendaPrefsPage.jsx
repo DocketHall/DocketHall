@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -415,7 +416,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                       type="button"
                       className="btn sm danger"
                       onClick={async () => {
-                        if (!confirm(`Delete template "${t.name}"?`)) return;
+                        if (!(await confirmAction(`Delete template "${t.name}"?`))) return;
                         await api(`/api/agendas/templates/${t.id}`, { method: 'DELETE' });
                         await loadTemplates();
                       }}
@@ -543,7 +544,7 @@ function DocumentTemplatesCard() {
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!confirm(`Delete document template "${t.name}"?`)) return;
+                          if (!(await confirmAction(`Delete document template "${t.name}"?`))) return;
                           await api(`/api/agendas/doc-templates/${t.id}`, { method: 'DELETE' });
                           await load();
                         }}

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import { api, formatDate } from './api.js';
@@ -260,7 +261,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   };
 
   const handleDelete = async (bill) => {
-    if (!window.confirm(`Delete ${bill.reference_number}?`)) return;
+    if (!(await confirmAction(`Delete ${bill.reference_number}?`))) return;
     try {
       await api(`/api/payments/bills/${bill.id}`, { method: 'DELETE' });
       showToast(`Deleted ${bill.reference_number}`, 'ok');

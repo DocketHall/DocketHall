@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -370,7 +371,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                             type="button"
                             className="btn sm danger"
                             onClick={async () => {
-                              if (!window.confirm(`Remove "${c.name}"?`)) return;
+                              if (!(await confirmAction(`Remove "${c.name}"?`))) return;
                               await api(`/api/directory/contacts/${c.id}`, { method: 'DELETE' });
                               await loadAll();
                             }}
@@ -494,7 +495,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                             type="button"
                             className="btn sm danger"
                             onClick={async () => {
-                              if (!window.confirm(`Remove "${r.name}"?`)) return;
+                              if (!(await confirmAction(`Remove "${r.name}"?`))) return;
                               await api(`/api/directory/resources/${r.id}`, { method: 'DELETE' });
                               await loadAll();
                             }}
@@ -677,7 +678,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                             type="button"
                             className="btn sm danger"
                             onClick={async () => {
-                              if (!window.confirm(`Delete FAQ "${fq.question}"?`)) return;
+                              if (!(await confirmAction(`Delete FAQ "${fq.question}"?`))) return;
                               await api(`/api/directory/faqs/${fq.id}`, { method: 'DELETE' });
                               await loadAll();
                             }}
@@ -825,7 +826,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                             type="button"
                             className="btn sm danger"
                             onClick={async () => {
-                              if (!window.confirm(`Delete location "${loc.name}"?`)) return;
+                              if (!(await confirmAction(`Delete location "${loc.name}"?`))) return;
                               await api(`/api/directory/locations/${loc.id}`, { method: 'DELETE' });
                               await loadAll();
                             }}

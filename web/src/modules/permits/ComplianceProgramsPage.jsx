@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -357,7 +358,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!window.confirm(`Delete compliance program for "${p.property_address}"?`)) return;
+                          if (!(await confirmAction(`Delete compliance program for "${p.property_address}"?`))) return;
                           await api(`/api/permits/compliance-programs/${p.id}`, { method: 'DELETE' });
                           await load();
                         }}

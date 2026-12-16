@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
 import { DEFAULT_THEME, THEME_PRESETS, applyTheme, getThemeContrastWarnings } from './theme.js';
@@ -680,7 +681,7 @@ function SystemUpdatesCard() {
   }, [state]);
 
   const startUpgrade = async () => {
-    if (!window.confirm('Pull the latest DocketHall release from GitHub and restart services? Your database and uploaded files will be preserved.')) {
+    if (!(await confirmAction('Pull the latest DocketHall release from GitHub and restart services? Your database and uploaded files will be preserved.'))) {
       return;
     }
     setTriggering(true);

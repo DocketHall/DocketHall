@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatSize } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -377,7 +378,7 @@ export default function CouncilPage({ onNavigate }) {
                             type="button"
                             className="btn sm danger"
                             onClick={async () => {
-                              if (!confirm(`Delete pending submission "${s.title}"?`)) return;
+                              if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
                               try {
                                 await api(`/api/agendas/council/submissions/${s.id}`, { method: 'DELETE' });
                                 if (editingId === s.id) resetForm();

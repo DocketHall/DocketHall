@@ -20,7 +20,7 @@ import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, categoryBadgeClass, toTimeInputValue } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
-import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
+import { useConfirmDialog, confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { recurrenceLabel } from './BacklogPage.jsx';
 import { isAgendaFinalized } from './BacklogPage.jsx';
@@ -292,7 +292,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
               const wasFinal = Boolean(fromCfg?.warn_on_leave || (agenda.status || '').toLowerCase().startsWith('finalized'));
               if (fromCfg?.warn_on_leave) {
                 const destLabel = targetCat ? ` and moving it to "${targetCat}"` : '';
-                if (!confirm(`Warning: "${agenda.title}" is in "${agenda.status}". Removing it from "${agenda.status}"${destLabel} may affect published/distributed materials. Continue?`)) {
+                if (!(await confirmAction(`Warning: "${agenda.title}" is in "${agenda.status}". Removing it from "${agenda.status}"${destLabel} may affect published/distributed materials. Continue?`))) {
                   return;
                 }
               }
@@ -302,7 +302,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                 const hoursLeft = (meetingDt.getTime() - Date.now()) / (1000 * 60 * 60);
                 if (!Number.isNaN(hoursLeft) && hoursLeft < postingNoticeHours) {
                   const desc = hoursLeft < 0 ? 'already in the past' : `only ${Math.max(0, Math.round(hoursLeft))} hour(s) away`;
-                  if (!confirm(`Open-Meeting Posting Warning: This meeting is ${desc}, which is less than the configured ${postingNoticeHours}-hour posting notice window. Finalize anyway?`)) {
+                  if (!(await confirmAction(`Open-Meeting Posting Warning: This meeting is ${desc}, which is less than the configured ${postingNoticeHours}-hour posting notice window. Finalize anyway?`))) {
                     return;
                   }
                 }
@@ -382,7 +382,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                     style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                     onClick={async () => {
                       setMoreOpen(false);
-                      if (!confirm('Remove the uploaded agenda PDF and revert to assembled packet generation?')) return;
+                      if (!(await confirmAction('Remove the uploaded agenda PDF and revert to assembled packet generation?'))) return;
                       await api(`/api/agendas/${agenda.id}/packet-pdf`, { method: 'DELETE' });
                       setSaveMsg({ text: 'Reverted to assembled agenda packet.', isError: false });
                       await loadAll();
@@ -412,7 +412,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                     style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                     onClick={async () => {
                       setMoreOpen(false);
-                      if (!confirm('Remove the uploaded minutes PDF and revert to generated minutes?')) return;
+                      if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
                       await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
                       setSaveMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
                       await loadAll();

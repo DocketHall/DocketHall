@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -206,7 +207,7 @@ export default function CalendarPrefsPage() {
                       type="button"
                       className="btn sm danger"
                       onClick={async () => {
-                        if (!confirm(`Remove "${fac.name}" and its reservations?`)) return;
+                        if (!(await confirmAction(`Remove "${fac.name}" and its reservations?`))) return;
                         await api(`/api/calendar/facilities/${fac.id}`, { method: 'DELETE' });
                         await load();
                       }}

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -512,7 +513,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             type="button"
             className="btn sm danger"
             onClick={async () => {
-              if (!window.confirm(`Remove category "${permitType.name}" and its items?`)) return;
+              if (!(await confirmAction(`Remove category "${permitType.name}" and its items?`))) return;
               try {
                 await api(`/api/permits/admin/types/${permitType.id}`, { method: 'DELETE' });
                 await onReload();

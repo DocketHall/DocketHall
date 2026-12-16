@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -798,7 +799,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                               type="button"
                               className="btn sm danger"
                               onClick={async () => {
-                                if (!window.confirm(`Delete post "${p.title}"?`)) return;
+                                if (!(await confirmAction(`Delete post "${p.title}"?`))) return;
                                 await api(`/api/blog/posts/${p.id}`, { method: 'DELETE' });
                                 await Promise.all([loadPosts(), loadCategories()]);
                               }}

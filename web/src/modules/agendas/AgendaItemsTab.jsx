@@ -16,6 +16,7 @@
  */
 
 import React, { useMemo, useRef, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatSize } from '../../core/api.js';
 import { checkPdfFileBeforeUpload } from '../../core/a11y.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
@@ -41,7 +42,7 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
         const targetId = Number(idStr);
         const targetTitle = e.target.options[e.target.selectedIndex].textContent;
         const verb = mode === 'copy' ? 'Copy' : 'Move';
-        if (!confirm(`${verb} ${subjectLabel} to "${targetTitle}"?`)) {
+        if (!(await confirmAction(`${verb} ${subjectLabel} to "${targetTitle}"?`))) {
           e.target.value = '';
           return;
         }
@@ -398,7 +399,7 @@ function ItemCard({
               type="button"
               className="btn sm"
               onClick={async () => {
-                if (!confirm(`Move "${item.title}" out of this agenda and into Todos & Backlog?`)) return;
+                if (!(await confirmAction(`Move "${item.title}" out of this agenda and into Todos & Backlog?`))) return;
                 onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/move-to-backlog`, { method: 'POST' }));
                 showToast(`Moved "${item.title}" to Todos & Backlog`, 'ok');
               }}
@@ -410,7 +411,7 @@ function ItemCard({
               type="button"
               className="btn sm danger"
               onClick={async () => {
-                if (!confirm(`Remove item "${item.title}" and its documents?`)) return;
+                if (!(await confirmAction(`Remove item "${item.title}" and its documents?`))) return;
                 onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, { method: 'DELETE' }));
               }}
             >
@@ -568,7 +569,7 @@ function ItemCard({
                       type="button"
                       className="btn sm danger"
                       onClick={async () => {
-                        if (!confirm(`Remove document "${d.title}"?`)) return;
+                        if (!(await confirmAction(`Remove document "${d.title}"?`))) return;
                         onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, { method: 'DELETE' }));
                       }}
                     >

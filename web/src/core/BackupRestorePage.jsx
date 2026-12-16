@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown } from './a11y.js';
 import { api, downloadBackupArchive, downloadOffsiteSnapshot } from './api.js';
 import { safeHttpUrl } from './safeUrl.js';
@@ -110,7 +111,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     e.preventDefault();
     const file = fileRef.current?.files?.[0];
     if (!file) return;
-    if (!confirm('Restore from this archive? This will replace current agendas, items, documents, and settings.')) return;
+    if (!(await confirmAction('Restore from this archive? This will replace current agendas, items, documents, and settings.'))) return;
     setMsg({ text: 'Restoring archive…', isError: false });
     try {
       const fd = new FormData();
@@ -170,7 +171,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
   }
 
   async function runRetentionNow() {
-    if (!confirm('Run record retention cleanup now? Closed records older than the configured retention years will be permanently removed.')) return;
+    if (!(await confirmAction('Run record retention cleanup now? Closed records older than the configured retention years will be permanently removed.'))) return;
     setRunningRetention(true);
     try {
       const res = await api('/api/backup/run-retention', { method: 'POST' });
