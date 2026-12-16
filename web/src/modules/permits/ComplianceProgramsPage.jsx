@@ -268,7 +268,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <h2 style={{ margin: 0 }}>Registered Compliance Properties ({items.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <input aria-label="Search address, owner, agent, cert #" placeholder="Search address, owner, agent, cert #…" value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 210 }} />
+            <input aria-label="Search address, owner, agent, cert #" placeholder="Search address, owner, agent, cert #…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'min(315px, 100%)', maxWidth: '100%' }} />
             <select aria-label="Type Filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
               <option value="">All Program Types</option>
               {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}

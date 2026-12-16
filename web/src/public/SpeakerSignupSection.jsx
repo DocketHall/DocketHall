@@ -119,9 +119,10 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '.5rem', maxWidth: 680 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.5rem' }}>
+      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem' }}>
           <input
+            className="input"
             required
             autoComplete="name"
             aria-label="Speaker name"
@@ -132,6 +133,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
             onChange={(e) => setSpeakerName(e.target.value)}
           />
           <input
+            className="input"
             autoComplete="organization"
             aria-label="Organization or neighborhood (optional)"
             placeholder="Organization / Neighborhood (optional)"
@@ -139,6 +141,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
             onChange={(e) => setOrganization(e.target.value)}
           />
           <input
+            className="input"
             type="email"
             autoComplete="email"
             aria-label="Speaker email (optional)"
@@ -149,19 +152,20 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.5rem' }}>
-          <select value={itemId} onChange={(e) => setItemId(e.target.value)} aria-label="Speaker agenda item">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem' }}>
+          <select className="input" value={itemId} onChange={(e) => setItemId(e.target.value)} aria-label="Speaker agenda item">
             <option value="">General Public Comment</option>
             {items.map((it) => (
               <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
             ))}
           </select>
-          <select value={stance} onChange={(e) => setStance(e.target.value)} aria-label="Speaker stance">
+          <select className="input" value={stance} onChange={(e) => setStance(e.target.value)} aria-label="Speaker stance">
             <option value="neutral">Neutral / Informational</option>
             <option value="in_favor">In Favor</option>
             <option value="opposed">Opposed</option>
           </select>
           <input
+            className="input"
             aria-label="Topic or comment summary (optional)"
             placeholder="Topic / Comment summary (optional)"
             value={topicNote}

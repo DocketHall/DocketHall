@@ -81,7 +81,7 @@ export function DirectoryPublicTab({ features = {} }) {
             placeholder="Search contacts, businesses, resources, or FAQs…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 240 }}
+            style={{ width: 'min(100%, 370px)' }}
           />
         </div>
 
@@ -347,7 +347,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
               placeholder="Search notices, bids, jobs…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              style={{ minWidth: 200 }}
+              style={{ width: 'min(100%, 240px)' }}
             />
           </div>
         </div>
