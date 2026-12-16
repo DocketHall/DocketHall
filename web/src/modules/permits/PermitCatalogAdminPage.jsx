@@ -733,6 +733,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       <button
                         type="button"
                         className="btn sm primary"
+                        aria-label={`Save permit item ${u.name}`}
                         onClick={async () => {
                           if (!useDraft.name.trim()) return;
                           try {

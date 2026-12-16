@@ -257,7 +257,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                               onChange={(e) => setNewCheckItem(e.target.value)}
                               style={{ flex: 1 }}
                             />
-                            <button type="submit" className="btn sm">+ Add Item</button>
+                            <button type="submit" className="btn sm" aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</button>
                           </form>
                         )}
                         <div style={{ marginTop: '.65rem', paddingTop: '.55rem', borderTop: '1px dashed #cbd5e1' }}>

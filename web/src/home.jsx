@@ -736,7 +736,8 @@ function PublicHomePage() {
                     try { localStorage.setItem('dockethall.showAllServices', String(next)); } catch { /* ignore */ }
                   }}
                 >
-                  {showAllServices ? 'Show Fewer Services ▴' : `Show All City Services (${visibleTabs.length}) ▾`}
+                  {showAllServices ? 'Show Fewer Services' : `Show All City Services (${visibleTabs.length})`}{' '}
+                  <span aria-hidden="true">{showAllServices ? '▴' : '▾'}</span>
                 </button>
               </div>
             )}

@@ -169,6 +169,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                           <button
                             type="button"
                             className="btn sm primary"
+                            aria-label={`Resume Draft permit ${p.permit_number}`}
                             onClick={() => {
                               sessionStorage.setItem('civicdesk_permit_draft_id', String(p.id));
                               onNavigate('#permits-apply');
@@ -204,6 +205,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                           {safeHttpUrl(paymentInfo.url) && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
                             <a
                               className="btn sm"
+                              aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
                               href={buildPermitPaymentUrl(paymentInfo.url, p)}
                               target="_blank"
                               rel="noreferrer"
@@ -215,6 +217,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`Renew permit ${p.permit_number}`}
                               onClick={async () => {
                                 const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
                                 showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
