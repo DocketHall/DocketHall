@@ -131,7 +131,12 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
                   <td className="muted">{u.description || '—'}</td>
                   <td>{u.fee_amount || 'TBD'}</td>
                   <td style={{ textAlign: 'right' }}>
-                    <button type="button" className="btn sm primary" onClick={() => handleApply(u.permit_type_id, u.id)}>
+                    <button
+                      type="button"
+                      className="btn sm primary"
+                      aria-label={`Apply Online for ${t?.name ? `${t.name} — ` : ''}${u.name}`}
+                      onClick={() => handleApply(u.permit_type_id, u.id)}
+                    >
                       Apply Online
                     </button>
                   </td>

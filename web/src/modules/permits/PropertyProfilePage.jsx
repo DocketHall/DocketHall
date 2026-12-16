@@ -652,7 +652,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                         No saved parcels match &ldquo;{q}&rdquo;.
                       </div>
                     ) : (
-                      <table aria-label="Property Profile table" style={{ margin: 0 }}>
+                      <table aria-label="Saved parcels" style={{ margin: 0 }}>
                         <thead>
                           <tr><th scope="col">Address</th><th scope="col">Parcel ID</th><th scope="col">Owner</th></tr>
                         </thead>
@@ -840,6 +840,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 <button
                   type="button"
                   className="btn sm primary"
+                  aria-expanded={showSurveyForm}
                   onClick={() => setShowSurveyForm((v) => !v)}
                 >
                   {showSurveyForm ? 'Cancel' : '+ Upload Historical Survey'}
@@ -913,7 +914,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!(profile.surveys || []).length ? (
               <p className="muted">No surveys on file for this property yet.</p>
             ) : (
-              <table aria-label="Property Profile table">
+              <table aria-label="Surveys on file">
                 <thead>
                   <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
                 </thead>

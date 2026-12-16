@@ -279,8 +279,6 @@ function PublicHomePage() {
   useEffect(() => {
     const cancelBranding = fetchBrandingWithRetry((b) => {
       setBranding(b);
-      const title = (b?.city_title || '').trim();
-      document.title = title ? `${title} - DocketHall` : 'DocketHall — Public Portal';
     });
 
     fetch('/api/me', { credentials: 'same-origin' })

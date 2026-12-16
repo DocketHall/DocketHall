@@ -169,9 +169,9 @@ export default function CalendarPublicTab({ features = {} }) {
             </div>
           </div>
           <div className="actions">
-            <button type="button" className="btn sm" onClick={() => shiftMonth(-1)}>&larr; Prev</button>
+            <button type="button" className="btn sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>&larr; Prev</button>
             <strong style={{ minWidth: 140, textAlign: 'center' }}>{monthLabel}</strong>
-            <button type="button" className="btn sm" onClick={() => shiftMonth(1)}>Next &rarr;</button>
+            <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
           </div>
         </div>
 
@@ -286,6 +286,7 @@ export default function CalendarPublicTab({ features = {} }) {
                       {rawId && (
                         <a
                           className="btn sm"
+                          aria-label={`Add ${it.title} (${it.event_date}) to calendar (.ics)`}
                           href={`/api/calendar/public/ics?kind=${encodeURIComponent(it.kind)}&item_id=${encodeURIComponent(rawId)}`}
                         >
                           + Add to Calendar (.ics)
