@@ -265,7 +265,7 @@ export default function CouncilPage({ onNavigate }) {
               </button>
             )}
           </div>
-          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">{msg.text}</div>}
+          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
         </form>
       </div>
 

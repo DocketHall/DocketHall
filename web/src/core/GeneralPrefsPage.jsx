@@ -659,7 +659,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
 
             <button type="submit" className="btn primary">Save General Preferences</button>
             {msg.text && (
-              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">{msg.text}</div>
+              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>
             )}
           </form>
         </div>
