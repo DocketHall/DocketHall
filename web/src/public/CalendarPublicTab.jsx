@@ -309,7 +309,7 @@ export default function CalendarPublicTab({ features = {} }) {
             <div className="row">
               <div className="field" style={{ flex: 2, minWidth: 220 }}>
                 <label htmlFor="res-facility">Facility *</label>
-                <select id="res-facility" value={facId} onChange={(e) => setFacId(e.target.value)}>
+                <select aria-required="true" id="res-facility" value={facId} onChange={(e) => setFacId(e.target.value)}>
                   {data.facilities.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name} ({f.daily_fee}/day{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})

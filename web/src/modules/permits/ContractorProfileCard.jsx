@@ -172,7 +172,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       )}
 
       {contractor && contractor.issues?.length > 0 && (
-        <div style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', fontSize: '.86rem', color: '#991b1b' }}>
+        <div role="alert" style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', fontSize: '.86rem', color: '#991b1b' }}>
           <strong>Compliance Notice:</strong> {contractor.issues.join('; ')}
         </div>
       )}
