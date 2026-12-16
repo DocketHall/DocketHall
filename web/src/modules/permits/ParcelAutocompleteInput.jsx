@@ -155,6 +155,8 @@ export default function ParcelAutocompleteInput({
               aria-selected={idx === activeIdx}
               onMouseDown={(e) => {
                 e.preventDefault();
+              }}
+              onClick={() => {
                 handleSelect(pr);
               }}
               style={{
