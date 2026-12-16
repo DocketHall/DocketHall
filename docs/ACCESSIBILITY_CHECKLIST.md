@@ -222,7 +222,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 #### Adaptable Structure & Input Purpose
 - [ ] **1.3.1 Info & Relationships (A):**
   - [ ] Verify logical heading hierarchy (`h1` → `h2` → `h3` without skipped levels) on `/`, `/portal`, `/code`, and `/app/*` workspaces (`PermitDetailWorkspace`, `AgendaDetailPage`).
-  - [ ] Data tables (`TransparencyPublicTab`, `UtilityAccountsTab`, `AuditLogPage`, `RecordsPublicTab`) use `<th scope="col">` / `<th scope="row">` and `<caption>` or `aria-label`.
+  - [x] Data tables (`TransparencyPublicTab`, `UtilityAccountsTab`, `AuditLogPage`, `RecordsPublicTab`) use `<th scope="col">` / `<th scope="row">` and `<caption>` or `aria-label`.
   - [ ] Radio/checkbox groups (e.g., `CustomFieldsRenderer`, `PermitCatalogAdminPage`, `GeneralPrefsPage` homepage toggles) are grouped with `<fieldset>`/`<legend>` or `role="group"`.
 - [ ] **1.3.2 Meaningful Sequence (A):**
   - [ ] DOM reading order matches visual layout in CSS Grid/Flexbox cards (City Services Grid, `PermitDetailWorkspace` columns, mobile nav drawer, and `ModalDialog`).
@@ -267,9 +267,9 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
   - [x] Confirm no animation, loading indicator, or alert flashes more than 3 times per second.
 
 #### Navigation, Focus & Page Structure
-- [ ] **2.4.1 Bypass Blocks (A):**
+- [x] **2.4.1 Bypass Blocks (A):**
   - [x] Skip link works on `/`, `/portal`, `/code`, and `/app`.
-  - [ ] Landmark regions (`<header>`, `<nav>`, `<main>`, `<footer>`, `<aside>`) are uniquely labeled when multiple exist (e.g., sidebar nav vs. breadcrumb nav vs. pagination nav).
+  - [x] Landmark regions (`<header>`, `<nav>`, `<main>`, `<footer>`, `<aside>`) are uniquely labeled when multiple exist (e.g., sidebar nav vs. breadcrumb nav vs. pagination nav).
 - [x] **2.4.2 Page Titled (A):**
   - [x] `document.title` updates uniquely and descriptively on every route and tab change (`/agendas`, `/app/permits-review/<id>`, `/code`, etc.).
 - [ ] **2.4.3 Focus Order (A):**
@@ -286,8 +286,8 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
   - [x] **Toast vs. Floating "Ask City Hall" Overlap:** Toast notifications do not cover or get covered by the floating "Ask City Hall" button (desktop & mobile), and the dismiss button remains clickable/focusable.
 
 #### Pointer & Input Modalities
-- [ ] **2.5.1 Pointer Gestures (A — *WCAG 2.1*):**
-  - [ ] Any swipe, pinch-zoom, or drag-and-drop interaction (e.g., gallery lightbox swipe, agenda item reordering, map pan/zoom, file upload dropzones) has a single-click/button alternative.
+- [x] **2.5.1 Pointer Gestures (A — *WCAG 2.1*):**
+  - [x] Any swipe, pinch-zoom, or drag-and-drop interaction (e.g., gallery lightbox swipe, agenda item reordering, map pan/zoom, file upload dropzones) has a single-click/button alternative.
 - [x] **2.5.2 Pointer Cancellation (A — *WCAG 2.1*):**
   - [x] Buttons, links, and toggles fire on `click` / `mouseup` (not `mousedown` / `touchstart`) so users can drag off to cancel.
 - [x] **2.5.3 Label in Name (A — *WCAG 2.1*):**
@@ -317,8 +317,8 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 
 ### 5.4 Principle 4 — Robust
 
-- [ ] **4.1.1 Parsing / Unique IDs (A — *WCAG 2.1*):**
-  - [ ] Verify no duplicate `id` attributes exist in dynamic lists, repeatable `CustomFieldsRenderer` rows, or multiple open/closed dialogs.
+- [x] **4.1.1 Parsing / Unique IDs (A — *WCAG 2.1*):**
+  - [x] Verify no duplicate `id` attributes exist in dynamic lists, repeatable `CustomFieldsRenderer` rows, or multiple open/closed dialogs.
 - [ ] **4.1.2 Name, Role, Value (A):**
   - [ ] Custom interactive widgets expose accurate ARIA roles and states:
     - [x] Tabs (`aria-selected`, `aria-controls`, `aria-labelledby`).
