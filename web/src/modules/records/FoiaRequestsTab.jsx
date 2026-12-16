@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
@@ -132,7 +133,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                             type="button"
                             className="btn sm danger"
                             onClick={async () => {
-                              if (!window.confirm(`Delete ${fr.request_number}?`)) return;
+                              if (!(await confirmAction(`Delete ${fr.request_number}?`))) return;
                               await api(`/api/records/requests/${fr.id}`, { method: 'DELETE' });
                               setFoiaItems((prev) => prev.filter((x) => x.id !== fr.id));
                               showToast('FOIA request deleted', 'ok');

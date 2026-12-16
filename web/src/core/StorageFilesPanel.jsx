@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 
@@ -69,7 +70,7 @@ export default function StorageFilesPanel() {
   }, [loadStorage]);
 
   async function handleDelete(item) {
-    if (!confirm(`Permanently delete unreferenced file "${item.key}" (${formatBytes(item.size_bytes)})?`)) {
+    if (!(await confirmAction(`Permanently delete unreferenced file "${item.key}" (${formatBytes(item.size_bytes)})?`))) {
       return;
     }
     setDeletingKey(item.key);
@@ -97,7 +98,7 @@ export default function StorageFilesPanel() {
         showToast('No orphaned files found to purge.', 'ok');
         return;
       }
-      const ok = confirm(
+      const ok = await confirmAction(
         `Permanently delete ${preview.count} orphaned file(s) totaling ${formatBytes(preview.total_bytes)}?`
       );
       if (!ok) return;

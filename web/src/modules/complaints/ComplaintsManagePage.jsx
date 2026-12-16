@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
@@ -280,7 +281,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   }
 
   async function handleDeleteCase(c) {
-    if (!window.confirm(`Delete complaint ${c.complaint_number}?`)) return;
+    if (!(await confirmAction(`Delete complaint ${c.complaint_number}?`))) return;
     try {
       await api(`/api/complaints/${c.id}`, { method: 'DELETE' });
       showToast('Complaint deleted', 'ok');

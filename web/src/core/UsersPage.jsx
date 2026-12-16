@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import { ROLE_LABELS, api, formatDate } from './api.js';
@@ -467,7 +468,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                           type="button"
                           className="btn sm danger"
                           onClick={async () => {
-                            if (!confirm(`Remove user "${u.username}"? This cannot be undone.`)) return;
+                            if (!(await confirmAction(`Remove user "${u.username}"? This cannot be undone.`))) return;
                             await api(`/api/users/${u.id}`, { method: 'DELETE' });
                             await loadUsers();
                           }}

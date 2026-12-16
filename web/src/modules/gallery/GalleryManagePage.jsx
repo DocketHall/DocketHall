@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
-import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
+import { useConfirmDialog, confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 const EMPTY_ALBUM = {
@@ -138,7 +138,7 @@ export default function GalleryManagePage() {
   };
 
   const deleteAlbum = async (album) => {
-    if (!window.confirm(`Delete album "${album.title}" and all its photos?`)) return;
+    if (!(await confirmAction(`Delete album "${album.title}" and all its photos?`))) return;
     setBusy(true);
     try {
       await api(`/api/gallery/albums/${album.id}`, { method: 'DELETE' });
@@ -234,7 +234,7 @@ export default function GalleryManagePage() {
   };
 
   const deletePhoto = async (photo) => {
-    if (!window.confirm(`Delete photo "${photo.title}"?`)) return;
+    if (!(await confirmAction(`Delete photo "${photo.title}"?`))) return;
     try {
       await api(`/api/gallery/photos/${photo.id}`, { method: 'DELETE' });
       showToast('Photo deleted', 'ok');

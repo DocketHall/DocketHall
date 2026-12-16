@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
@@ -219,7 +220,7 @@ export function BlogCategoriesTab({
                           type="button"
                           className="btn sm danger"
                           onClick={async () => {
-                            if (!window.confirm(`Delete category "${c.name}" and all of its posts and comments?`)) return;
+                            if (!(await confirmAction(`Delete category "${c.name}" and all of its posts and comments?`))) return;
                             await api(`/api/blog/categories/${c.id}`, { method: 'DELETE' });
                             await Promise.all([loadCategories(), loadPosts(), loadComments()]);
                           }}

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlItemId } from '../../core/useUrlTab.js';
@@ -406,7 +407,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!confirm(`Delete permit ${p.permit_number}?`)) return;
+                          if (!(await confirmAction(`Delete permit ${p.permit_number}?`))) return;
                           await api(`/api/permits/${p.id}`, { method: 'DELETE' });
                           setPermits(prev => prev.filter(x => x.id !== p.id));
                         }}

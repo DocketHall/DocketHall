@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 
@@ -128,7 +129,7 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
   }
 
   async function deleteAsset(a) {
-    if (!confirm(`Delete asset ${a.asset_tag} (${a.name})?`)) return;
+    if (!(await confirmAction(`Delete asset ${a.asset_tag} (${a.name})?`))) return;
     try {
       await api(`/api/complaints/assets/${a.id}`, { method: 'DELETE' });
       showToast('Asset deleted', 'ok');

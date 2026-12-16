@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -480,7 +481,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       type="button"
                       className="btn sm danger"
                       onClick={async () => {
-                        if (!window.confirm(`Delete "${frm.title}" and all its submissions?`)) return;
+                        if (!(await confirmAction(`Delete "${frm.title}" and all its submissions?`))) return;
                         await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
                         if (selectedForm?.id === frm.id) setSelectedForm(null);
                         await loadForms();

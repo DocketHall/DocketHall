@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
@@ -230,7 +231,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           type="button"
                           className="btn sm danger"
                           onClick={async () => {
-                            if (!confirm(`Delete reservation ${r.reservation_number}?`)) return;
+                            if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
                             await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
                             await loadAll();
                           }}

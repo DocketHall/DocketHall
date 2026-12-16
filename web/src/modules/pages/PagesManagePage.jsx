@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -247,7 +248,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                           type="button"
                           className="btn sm danger"
                           onClick={async () => {
-                            if (!window.confirm(`Delete page "${p.title}"?`)) return;
+                            if (!(await confirmAction(`Delete page "${p.title}"?`))) return;
                             await api(`/api/pages/${p.id}`, { method: 'DELETE' });
                             await loadAll();
                           }}

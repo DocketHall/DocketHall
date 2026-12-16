@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 
@@ -101,7 +102,7 @@ export default function ProgramsManageTab({ onCountChange }) {
   }
 
   async function deleteProgram(p) {
-    if (!confirm(`Delete program "${p.title}" and all its registrations?`)) return;
+    if (!(await confirmAction(`Delete program "${p.title}" and all its registrations?`))) return;
     try {
       await api(`/api/calendar/programs/${p.id}`, { method: 'DELETE' });
       showToast('Program deleted', 'ok');

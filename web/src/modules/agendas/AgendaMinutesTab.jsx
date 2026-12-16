@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
 
@@ -361,7 +362,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   }
 
   async function handleRevertMinutesPdf() {
-    if (!confirm('Remove the uploaded minutes PDF and revert to generated minutes?')) return;
+    if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
     setUploadingMinutes(true);
     setMsg({ text: '', isError: false });
     try {

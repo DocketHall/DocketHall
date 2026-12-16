@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { checkPdfFileBeforeUpload, getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -456,7 +457,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!window.confirm(`Delete "${n.title}"?`)) return;
+                          if (!(await confirmAction(`Delete "${n.title}"?`))) return;
                           await api(`/api/notices/${n.id}`, { method: 'DELETE' });
                           await loadItems();
                         }}

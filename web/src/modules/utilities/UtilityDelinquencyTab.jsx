@@ -8,6 +8,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 
@@ -49,7 +50,7 @@ export default function UtilityDelinquencyTab({ settings }) {
   };
 
   const handleCertify = async () => {
-    if (!window.confirm(`Certify ${roll.count} delinquent account(s) totaling $${Number(roll.total_certified || 0).toFixed(2)} to ${year} property taxes and clear their utility ledger balances?`)) {
+    if (!(await confirmAction(`Certify ${roll.count} delinquent account(s) totaling $${Number(roll.total_certified || 0).toFixed(2)} to ${year} property taxes and clear their utility ledger balances?`))) {
       return;
     }
     setCertifying(true);
