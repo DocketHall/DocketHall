@@ -215,10 +215,11 @@ export function BlogCategoriesTab({
                         >
                           RSS
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        <button type="button" className="btn sm" onClick={() => startEditCategory(c)}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit category ${c.name}`} onClick={() => startEditCategory(c)}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Delete category ${c.name}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Delete category "${c.name}" and all of its posts and comments?`))) return;
                             await api(`/api/blog/categories/${c.id}`, { method: 'DELETE' });
@@ -299,6 +300,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                             <button
                               type="button"
                               className="btn sm primary"
+                              aria-label={`Approve comment by ${cm.author_name || cm.id}`}
                               onClick={async () => {
                                 await api(`/api/blog/comments/${cm.id}`, {
                                   method: 'PATCH',
@@ -314,6 +316,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`Reject comment by ${cm.author_name || cm.id}`}
                               onClick={async () => {
                                 await api(`/api/blog/comments/${cm.id}`, {
                                   method: 'PATCH',
@@ -328,6 +331,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                           <button
                             type="button"
                             className="btn sm danger"
+                            aria-label={`Delete comment by ${cm.author_name || cm.id}`}
                             onClick={async () => {
                               await api(`/api/blog/comments/${cm.id}`, { method: 'DELETE' });
                               await Promise.all([loadComments(), loadPosts()]);

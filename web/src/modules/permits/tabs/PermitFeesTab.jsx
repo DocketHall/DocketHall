@@ -255,7 +255,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                       >
                         Save
                       </button>
-                      <button type="button" className="btn sm" onClick={() => setEditingEntryId(null)}>Cancel</button>
+                      <button type="button" className="btn sm" aria-label={`Cancel editing fee ${fe.description || fe.id}`} onClick={() => setEditingEntryId(null)}>Cancel</button>
                     </div>
                   ) : (
                     fe.description

@@ -70,6 +70,7 @@ export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Edit work order ${wo.work_order_number}`}
                           onClick={() => setEditingWo({
                             id: wo.id,
                             work_order_number: wo.work_order_number,
@@ -85,6 +86,7 @@ export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Delete work order ${wo.work_order_number}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Delete work order ${wo.work_order_number}?`))) return;
                             await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
@@ -138,6 +140,7 @@ export function ReinspectionQueueTab({ reinspQueue, items, openCase, setTab }) {
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`Open reinspection ${rq.complaint_number || rq.id}`}
                         onClick={() => {
                           const match = items.find((x) => x.id === rq.id);
                           if (match) {

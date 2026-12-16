@@ -273,8 +273,8 @@ export default function ProgramsManageTab({ onCountChange }) {
                         <button type="button" className="btn sm primary" onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
                         </button>
-                        <button type="button" className="btn sm" onClick={() => startEdit(p)}>Edit</button>
-                        <button type="button" className="btn sm danger" onClick={() => deleteProgram(p)}>Delete</button>
+                        <button type="button" className="btn sm" aria-label={`Edit program ${p.title || p.name}`} onClick={() => startEdit(p)}>Edit</button>
+                        <button type="button" className="btn sm danger" aria-label={`Delete program ${p.title || p.name}`} onClick={() => deleteProgram(p)}>Delete</button>
                       </div>
                     </td>
                   </tr>
