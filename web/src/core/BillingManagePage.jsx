@@ -541,26 +541,26 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                     </td>
                     <td>
                       <div className="actions">
-                        <a className="btn sm" href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
+                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
                         {b.payment_status !== 'paid' && (
                           <>
-                            <button type="button" className="btn sm" onClick={() => handleRecordPayment(b, 'payment')}>
+                            <button type="button" className="btn sm" aria-label={`Record Payment for bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
                               Payment
                             </button>
-                            <button type="button" className="btn sm" onClick={() => handleSetStatus(b, 'paid')}>
+                            <button type="button" className="btn sm" aria-label={`Mark Paid for bill ${b.reference_number}`} onClick={() => handleSetStatus(b, 'paid')}>
                               Mark Paid
                             </button>
                           </>
                         )}
                         {(b.payment_status === 'paid' || b.payment_status === 'partial') && (
-                          <button type="button" className="btn sm" onClick={() => handleRecordPayment(b, 'refund')}>
+                          <button type="button" className="btn sm" aria-label={`Refund bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'refund')}>
                             Refund
                           </button>
                         )}
                         {b.payment_status === 'unpaid' && (
-                          <button type="button" className="btn sm" onClick={() => handleSetStatus(b, 'waived')}>
+                          <button type="button" className="btn sm" aria-label={`Waive bill ${b.reference_number}`} onClick={() => handleSetStatus(b, 'waived')}>
                             Waive
                           </button>
                         )}

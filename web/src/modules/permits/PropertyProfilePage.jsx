@@ -628,7 +628,8 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     aria-expanded={showTable}
                     onClick={() => setShowSavedList((v) => !v)}
                   >
-                    {showTable ? '▾ Hide Saved Parcels' : `▸ Browse Saved Parcels (${allParcels.length})`}
+                    <span aria-hidden="true">{showTable ? '▾' : '▸'}</span>{' '}
+                    {showTable ? 'Hide Saved Parcels' : `Browse Saved Parcels (${allParcels.length})`}
                   </button>
                   <input
                     aria-label="Filter saved parcels"

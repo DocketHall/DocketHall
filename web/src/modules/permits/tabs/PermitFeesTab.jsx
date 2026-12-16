@@ -234,6 +234,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                       <button
                         type="button"
                         className="btn sm primary"
+                        aria-label={`Save fee ${fe.description || fe.id}`}
                         disabled={busy}
                         onClick={async () => {
                           const parsed = parseFloat(editAmt);

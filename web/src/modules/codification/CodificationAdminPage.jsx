@@ -192,10 +192,10 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 aria-label={isOpen ? `Collapse ${s.section_number}` : `Expand ${s.section_number}`}
                 onClick={() => setExpandedAdminRows((prev) => ({ ...prev, [s.id]: !isOpen }))}
               >
-                {isOpen ? '▾' : '▸'}
+                <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
               </button>
             ) : depth > 0 ? (
-              <span className="muted" style={{ marginRight: 6 }}>↳</span>
+              <span className="muted" aria-hidden="true" style={{ marginRight: 6 }}>↳</span>
             ) : null}
             <strong>{s.section_number}</strong>
             {hasChildren && <span className="muted" style={{ fontSize: '.78rem', marginLeft: 5 }}>({children.length})</span>}
