@@ -400,7 +400,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             </select>
           </div>
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Public complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
               {loading ? (
                 <p className="muted" role="status">Loading complaint log…</p>
               ) : !items.length ? (

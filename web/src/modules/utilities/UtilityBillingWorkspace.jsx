@@ -461,7 +461,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           {batches.length > 0 && (
             <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
               <h3 style={{ margin: 0 }}>Recent Statement Batches</h3>
-              <div style={{ overflowX: 'auto' }}>
+              <div role="region" aria-label="Recent Statement Batches" tabIndex={0} style={{ overflowX: 'auto' }}>
                 <table aria-label="Recent Statement Batches" className="data-table">
                   <thead>
                     <tr>
@@ -505,7 +505,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             {bills.length === 0 ? (
               <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div role="region" aria-label="Utility Bills" tabIndex={0} style={{ overflowX: 'auto' }}>
                 <table aria-label="Utility Bills" className="data-table">
                   <thead>
                     <tr>

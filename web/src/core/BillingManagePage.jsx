@@ -495,7 +495,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           <p className="muted">No utility bills, citations, or fees found.</p>
         ) : (
           <>
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Bills and ledger" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Bills and ledger">
               <thead>
                 <tr>
