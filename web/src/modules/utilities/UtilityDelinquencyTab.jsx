@@ -67,10 +67,11 @@ export default function UtilityDelinquencyTab({ settings }) {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
+      <h1 style={{ margin: 0 }}>Delinquency &amp; Tax Certification</h1>
       <div className="card" style={{ padding: '1rem' }}>
         <div className="between" style={{ flexWrap: 'wrap', gap: '.75rem' }}>
           <div>
-            <h3 style={{ margin: 0 }}>Late-Fee Aging</h3>
+            <h2 style={{ margin: 0 }}>Late-Fee Aging</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
               City Rule:{' '}
               {settings?.late_fee_mode === 'flat'
@@ -88,7 +89,7 @@ export default function UtilityDelinquencyTab({ settings }) {
       <div className="card" style={{ padding: '1rem' }}>
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.75rem' }}>
           <div>
-            <h3 style={{ margin: 0 }}>Year-End Delinquent Utility Roll (Certify to Property Taxes)</h3>
+            <h2 style={{ margin: 0 }}>Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
               Unpaid utility balances over ${Number(settings?.tax_cert_min_balance || 0).toFixed(2)}
               {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
