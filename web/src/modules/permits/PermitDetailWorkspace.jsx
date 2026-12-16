@@ -791,7 +791,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div className="row">
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-email">Email</label>
-                      <input id="permitdetailworkspace-email" type="email" value={details.applicant_email} onChange={(e) => setDetails(d => ({ ...d, applicant_email: e.target.value }))} />
+                      <input id="permitdetailworkspace-email" type="email" autoComplete="email" value={details.applicant_email} onChange={(e) => setDetails(d => ({ ...d, applicant_email: e.target.value }))} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-phone">Phone</label>

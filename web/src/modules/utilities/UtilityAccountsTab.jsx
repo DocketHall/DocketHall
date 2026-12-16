@@ -150,7 +150,7 @@ export default function UtilityAccountsTab() {
             <div className="row" style={{ marginBottom: '.55rem' }}>
               <label className="field" style={{ flex: 1 }}><span>Account # *</span><input required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
               <label className="field" style={{ flex: 1 }}><span>Customer / Resident Name *</span><input required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
-              <label className="field" style={{ flex: 1 }}><span>Email</span><input type="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Email</span><input type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
             </div>
             <div className="row" style={{ marginBottom: '.55rem' }}>
               <label className="field" style={{ flex: 2 }}><span>Service Address *</span><input required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
@@ -260,7 +260,7 @@ export default function UtilityAccountsTab() {
           </p>
           <div className="row" style={{ marginBottom: '.6rem' }}>
             <label className="field" style={{ flex: 1 }}><span>New Resident Name *</span><input required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
-            <label className="field" style={{ flex: 1 }}><span>New Resident Email</span><input type="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>New Resident Email</span><input type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
             <label className="field" style={{ flex: 1 }}><span>New Account # (optional)</span><input value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
           </div>
           <div className="row" style={{ marginBottom: '.75rem' }}>

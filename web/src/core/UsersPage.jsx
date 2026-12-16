@@ -219,6 +219,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             <input
               id="new-email"
               type="email"
+              autoComplete="email"
               placeholder="e.g. jsmith@city.gov"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
