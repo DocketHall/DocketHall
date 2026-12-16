@@ -470,6 +470,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={downloadingKey === s.object_key ? `Downloading snapshot ${s.object_key}` : `Download snapshot ${s.object_key}`}
                         disabled={downloadingKey === s.object_key}
                         onClick={async () => {
                           setDownloadingKey(s.object_key);

@@ -440,6 +440,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm"
+                        aria-expanded={openPermitsId === c.id}
+                        aria-label={openPermitsId === c.id ? `Hide Permits for ${c.business_name || c.license_number}` : `Permits for ${c.business_name || c.license_number}`}
                         onClick={async () => {
                           if (openPermitsId === c.id) {
                             setOpenPermitsId(null);
@@ -461,7 +463,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm"
-                        aria-label={`Edit contractor ${c.company_name || c.name}`}
+                        aria-label={`Edit contractor ${c.business_name || c.license_number}`}
                         onClick={() => {
                           setEditId(c.id);
                           setTab('add');

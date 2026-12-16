@@ -347,6 +347,7 @@ export default function CouncilPage({ onNavigate }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Add Attachment for ${s.title || `submission ${s.id}`}`}
                             onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
                           >
                             + Add Attachment (or drop on row)

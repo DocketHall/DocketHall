@@ -93,7 +93,7 @@ describe('BackupRestorePage', () => {
       expect(screen.getByText('backups/default/dockethall_backup_20261120_215018.zip')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download snapshot backups/default/dockethall_backup_20261120_215018.zip' }));
     await waitFor(() => {
       expect(mockDownloadOffsiteSnapshot).toHaveBeenCalledWith(
         'backups/default/dockethall_backup_20261120_215018.zip',
