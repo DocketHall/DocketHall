@@ -326,14 +326,16 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
               type="button"
               className="btn"
               aria-expanded={moreOpen}
-              aria-haspopup="menu"
+              aria-controls="agenda-more-actions-menu"
               onClick={() => setMoreOpen(v => !v)}
             >
               More Actions ▾
             </button>
             {moreOpen && (
               <div
-                role="menu"
+                id="agenda-more-actions-menu"
+                role="region"
+                aria-label="More agenda actions"
                 style={{
                   position: 'absolute',
                   right: 0,
@@ -349,7 +351,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                   gap: '.2rem',
                 }}
               >
-                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#64748b', padding: '.25rem .45rem .1rem' }}>
+                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569', padding: '.25rem .45rem .1rem' }}>
                   PDFs &amp; Accessibility
                 </div>
                 <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
@@ -366,7 +368,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                   <input
                     type="file"
                     accept=".pdf,application/pdf"
-                    style={{ display: 'none' }}
+                    className="sr-only"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       e.target.value = '';
@@ -396,7 +398,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                   <input
                     type="file"
                     accept=".pdf,application/pdf"
-                    style={{ display: 'none' }}
+                    className="sr-only"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       e.target.value = '';
@@ -422,7 +424,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                   </button>
                 )}
                 <div style={{ borderTop: '1px solid #e2e8f0', margin: '.2rem 0' }} />
-                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#64748b', padding: '.15rem .45rem .1rem' }}>
+                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569', padding: '.15rem .45rem .1rem' }}>
                   Reuse &amp; Templates
                 </div>
                 <button

@@ -48,6 +48,7 @@ export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
                     <td style={{ padding: 6 }}>
                       <select
                         className="input"
+                        aria-label={`Status for work order ${wo.work_order_number}`}
                         style={{ width: 'auto' }}
                         value={wo.status}
                         onChange={async (e) => {

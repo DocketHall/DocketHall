@@ -537,7 +537,14 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                             {ins.scheduled_date || 'Unscheduled'}{m ? ` · GPS: ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : ' · No parcel GPS coordinates'}
                           </div>
                         </div>
-                        <button type="button" className="btn sm">Open</button>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={`Open ${ins.inspection_type} for ${ins.property_address || ins.permit_number}`}
+                          onClick={(e) => { e.stopPropagation(); openInspection(ins); }}
+                        >
+                          Open
+                        </button>
                       </div>
                     );
                   })}
@@ -584,7 +591,14 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                       <span className={`badge ${ins.result === 'passed' ? 'final' : ins.result === 'failed' ? 'disabled' : ''}`}>
                         {ins.result}
                       </span>
-                      <button type="button" className="btn sm primary">Inspect</button>
+                      <button
+                        type="button"
+                        className="btn sm primary"
+                        aria-label={`Inspect ${ins.inspection_type} for ${ins.property_address || ins.permit_number}`}
+                        onClick={(e) => { e.stopPropagation(); openInspection(ins); }}
+                      >
+                        Inspect
+                      </button>
                     </div>
                   </div>
                 );

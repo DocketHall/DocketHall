@@ -229,7 +229,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                   style={{
                     width: '100%', height: 170, borderRadius: 6,
                     background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#64748b', fontSize: '.9rem',
+                    color: '#475569', fontSize: '.9rem',
                   }}
                 >
                   No Cover Photo

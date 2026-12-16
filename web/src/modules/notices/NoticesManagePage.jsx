@@ -285,6 +285,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               />
               <input
                 type="file"
+                aria-label="Upload notice attachment"
                 accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
                 style={{ marginTop: 4, fontSize: '.8rem' }}
                 onChange={async (e) => {

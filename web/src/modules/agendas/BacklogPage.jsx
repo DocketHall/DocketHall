@@ -609,7 +609,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                       browse
                       <input
                         type="file"
-                        hidden
+                        className="sr-only"
                         onChange={async (e) => {
                           const f = e.target.files?.[0];
                           if (f) {
