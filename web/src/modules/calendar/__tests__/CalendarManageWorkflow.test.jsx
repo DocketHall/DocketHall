@@ -57,7 +57,7 @@ describe('CalendarManagePage reservation workflow', () => {
       expect(screen.getByText('Family Picnic')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(screen.getByRole('button', { name: /approve/i }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
