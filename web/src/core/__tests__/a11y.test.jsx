@@ -288,6 +288,9 @@ describe('Accessibility helpers and widgets', () => {
     const nestedSummaryControls = [];
     const unwrappedTables = [];
     const genericUploadInputs = [];
+    const staticErrorStatusRoles = [];
+    const unboundedGridMinmax = [];
+    const modalLabelIssues = [];
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
       const text = fs.readFileSync(fp, 'utf8');
@@ -366,6 +369,26 @@ describe('Accessibility helpers and widgets', () => {
           nestedSummaryControls.push(rel);
         }
       }
+      if (/isError\s*\?\s*['"]error-msg['"]\s*:\s*['"]ok-msg['"][^>]*role="status"/.test(text)) {
+        staticErrorStatusRoles.push(rel);
+      }
+      for (const gm of text.matchAll(/minmax\(\s*(\d+)px\s*,/g)) {
+        if (Number(gm[1]) >= 290) {
+          unboundedGridMinmax.push(`${rel} (minmax(${gm[1]}px, ...))`);
+        }
+      }
+      for (const mm of text.matchAll(/<ModalDialog\b([\s\S]*?)>/g)) {
+        const props = mm[1];
+        const hasLabel = /\bariaLabel(?:ledBy)?\s*=/.test(props);
+        if (!hasLabel) {
+          modalLabelIssues.push(`${rel} (missing ariaLabel/ariaLabelledBy)`);
+        } else {
+          const idMatch = props.match(/ariaLabelledBy=["']([^"']+)["']/);
+          if (idMatch && !text.includes(`id="${idMatch[1]}"`) && !text.includes(`id='${idMatch[1]}'`)) {
+            modalLabelIssues.push(`${rel} (missing id="${idMatch[1]}")`);
+          }
+        }
+      }
     }
     expect(nativeConfirms, 'No native confirm/prompt/alert calls outside ConfirmDialog fallback').toEqual([]);
     expect(hiddenFileLabels, 'No keyboard-unreachable display:none/hidden file inputs inside <label> (use className="sr-only")').toEqual([]);
@@ -382,6 +405,9 @@ describe('Accessibility helpers and widgets', () => {
     expect(genericUploadInputs, 'No generic aria-label="Upload file" inputs').toEqual([]);
     expect(unlabeledDialogs, 'Every native <dialog> has aria-label or aria-labelledby').toEqual([]);
     expect(nestedSummaryControls, 'No interactive controls nested inside <summary>').toEqual([]);
+    expect(staticErrorStatusRoles, 'Error banners using isError must use role={isError ? "alert" : "status"}').toEqual([]);
+    expect(unboundedGridMinmax, 'No minmax(>=290px, ...) without min(100%, ...) (WCAG 1.4.10 Reflow at 320px)').toEqual([]);
+    expect(modalLabelIssues, 'Every ModalDialog has a valid ariaLabel or ariaLabelledBy target ID').toEqual([]);
 
     const css = fs.readFileSync(path.join(webRoot, 'app.css'), 'utf8');
     expect(css).toContain('prefers-reduced-motion');

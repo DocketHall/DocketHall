@@ -473,7 +473,7 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: .75rem 1rem;
 }
 .code-lib-chap-index-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .35rem .85rem; margin-top: .45rem;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: .35rem .85rem; margin-top: .45rem;
 }
 .code-lib-section-article { padding-bottom: 1.35rem; border-bottom: 1px solid #e2e8f0; }
 .code-lib-section-article:last-child { border-bottom: 0; }
@@ -593,10 +593,17 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   gap: 1rem;
   align-items: start;
 }
+.parcel-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: .75rem;
+  align-items: start;
+}
 @media (max-width: 900px) {
   .split-detail-layout,
   .complaints-split-layout,
-  .help-split-layout {
+  .help-split-layout,
+  .parcel-map-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -702,7 +702,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           </div>
 
           {statusMsg.text && (
-            <div className={statusMsg.isError ? 'error-msg' : 'ok-msg'} role="status">
+            <div className={statusMsg.isError ? 'error-msg' : 'ok-msg'} role={statusMsg.isError ? 'alert' : 'status'}>
               {statusMsg.text}
             </div>
           )}
@@ -932,7 +932,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           </div>
 
           {emailMsg.text && (
-            <div className={emailMsg.isError ? 'error-msg' : 'ok-msg'} role="status">
+            <div className={emailMsg.isError ? 'error-msg' : 'ok-msg'} role={emailMsg.isError ? 'alert' : 'status'}>
               {emailMsg.text}
             </div>
           )}

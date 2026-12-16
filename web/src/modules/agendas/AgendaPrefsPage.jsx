@@ -385,7 +385,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           )}
 
           <button type="submit" className="btn primary">Save Preferences</button>
-          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role="status">{msg.text}</div>}
+          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
         </form>
       </div>
       )}
