@@ -127,7 +127,7 @@ export default function CitationsContestsTab() {
         ) : filtered.length === 0 ? (
           <p className="muted">No citations match this filter.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Hearing Queue" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Hearing Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
@@ -159,7 +159,7 @@ export default function CitationsContestsTab() {
                       {c.dispute_notes || '—'}
                     </td>
                     <td align="right">
-                      <button type="button" className="btn sm" onClick={() => openReview(c)}>
+                      <button type="button" className="btn sm" aria-label={`Review / Resolve citation ${c.reference_number}`} onClick={() => openReview(c)}>
                         Review / Resolve
                       </button>
                     </td>
@@ -174,9 +174,9 @@ export default function CitationsContestsTab() {
       {reviewing && (
         <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '1px solid var(--border-strong, #cbd5e1)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ margin: 0 }}>
+            <h3 style={{ margin: 0 }}>
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})
-            </h4>
+            </h3>
             <button type="button" className="btn sm" onClick={() => setReviewing(null)}>
               Close
             </button>

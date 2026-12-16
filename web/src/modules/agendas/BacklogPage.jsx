@@ -105,8 +105,8 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   };
 
   return (
-    <dialog ref={dlgRef} style={{ maxWidth: '480px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
-      <h2>Create Todo from Item</h2>
+    <dialog ref={dlgRef} aria-labelledby="create-todo-dialog-title" style={{ maxWidth: '480px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
+      <h2 id="create-todo-dialog-title">Create Todo from Item</h2>
       <p className="muted" style={{ marginTop: 0 }}>
         Create a tracked follow-up todo linked to this agenda item.
       </p>

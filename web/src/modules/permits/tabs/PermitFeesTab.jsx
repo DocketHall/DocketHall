@@ -228,8 +228,8 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 <td>
                   {editingEntryId === fe.id ? (
                     <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
-                      <input aria-label="Edit Desc" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
-                      <input aria-label="Edit Amt" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
+                      <input aria-label="Edit fee description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
+                      <input aria-label="Edit fee amount" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
                       <button
                         type="button"
                         className="btn sm primary"
@@ -278,6 +278,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Adjust fee ${fe.description}`}
                             onClick={() => {
                               setEditingEntryId(fe.id);
                               setEditDesc(fe.description);
@@ -289,6 +290,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Waive fee ${fe.description}`}
                             disabled={busy}
                             onClick={async () => {
                               setBusy(true);
@@ -311,6 +313,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Remove ledger entry ${fe.description}`}
                         onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }))}
                       >
                         Remove

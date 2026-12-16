@@ -46,11 +46,12 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
                 <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
               </span>
               <div className="actions">
-                <a className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm" aria-label={`View ${d.title} (opens in new tab)`} href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View<span className="sr-only"> (opens in new tab)</span></a>
                 {isManager && (
                   <button
                     type="button"
                     className="btn sm"
+                    aria-label={`${d.is_superseded ? 'Restore' : 'Supersede'} ${d.title}`}
                     onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}/supersede`, { method: 'PATCH' }))}
                   >
                     {d.is_superseded ? 'Restore' : 'Supersede'}
@@ -60,6 +61,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
                   <button
                     type="button"
                     className="btn sm danger"
+                    aria-label={`Remove ${d.title}`}
                     onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}`, { method: 'DELETE' }))}
                   >
                     Remove
@@ -73,7 +75,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
         <p className="muted">No documents uploaded yet.</p>
       )}
       <div className="row" style={{ alignItems: 'center', marginTop: '.5rem' }}>
-        <select aria-label="Doc Cat" value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
+        <select aria-label="Document category" value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
