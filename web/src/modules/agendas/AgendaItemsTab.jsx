@@ -568,6 +568,7 @@ function ItemCard({
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Remove document ${d.title}`}
                       onClick={async () => {
                         if (!(await confirmAction(`Remove document "${d.title}"?`))) return;
                         onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, { method: 'DELETE' }));

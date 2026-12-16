@@ -333,6 +333,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                   <button
                     type="button"
                     className="btn sm danger"
+                    aria-label={`Remove category ${cat.label || idx + 1}`}
                     onClick={() => setCategories(prev => prev.filter((_, i) => i !== idx))}
                   >
                     Remove

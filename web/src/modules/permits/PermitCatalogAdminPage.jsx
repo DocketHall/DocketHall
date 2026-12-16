@@ -190,6 +190,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`Edit custom field ${f.label}`}
                       style={{ fontSize: '.72rem', padding: '1px 6px' }}
                       onClick={() => { setEditIdx(idx); setEditDraft({ ...f }); }}
                     >
@@ -473,7 +474,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
           style={{ cursor: 'pointer', flex: 1, minWidth: 240 }}
         >
-          <span style={{ display: 'inline-block', width: '1.1rem', fontWeight: 700, color: '#475569' }}>
+          <span aria-hidden="true" style={{ display: 'inline-block', width: '1.1rem', fontWeight: 700, color: '#475569' }}>
             {expanded ? '▾' : '▸'}
           </span>
           <strong style={{ fontSize: '1.02rem' }}>{permitType.name}</strong>
@@ -505,15 +506,28 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           {permitType.description && <div className="muted" style={{ fontSize: '.84rem', marginTop: 2, marginLeft: '1.1rem' }}>{permitType.description}</div>}
         </div>
         <div className="actions">
-          <button type="button" className="btn sm" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+          <button
+            type="button"
+            className="btn sm"
+            aria-expanded={expanded}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${permitType.name}`}
+            onClick={() => setExpanded(v => !v)}
+          >
             {expanded ? 'Collapse' : 'Expand'}
           </button>
-          <button type="button" className="btn sm" aria-expanded={editingCat} onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}>
+          <button
+            type="button"
+            className="btn sm"
+            aria-expanded={editingCat}
+            aria-label={`${editingCat ? 'Close Editor' : 'Edit Category & Form'} for ${permitType.name}`}
+            onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}
+          >
             {editingCat ? 'Close Editor' : 'Edit Category & Form'}
           </button>
           <button
             type="button"
             className="btn sm danger"
+            aria-label={`Remove Category ${permitType.name}`}
             onClick={async () => {
               if (!(await confirmAction(`Remove category "${permitType.name}" and its items?`))) return;
               try {

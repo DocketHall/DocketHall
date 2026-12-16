@@ -303,6 +303,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
+                    aria-label={`Remove fixed charge ${fc.label || idx + 1}`}
                     onClick={() => setSettings({ ...settings, fixed_charges: settings.fixed_charges.filter((_, i) => i !== idx) })}
                   >
                     Remove
