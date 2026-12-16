@@ -49,6 +49,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
             <>
+            <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" style={{ overflowX: 'auto' }}>
             <table aria-label="Public Records / FOIA Requests" className="border-collapse">
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -151,6 +152,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               page={pg.page}
               totalPages={pg.totalPages}

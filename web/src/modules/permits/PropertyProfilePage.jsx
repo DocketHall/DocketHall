@@ -652,6 +652,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                         No saved parcels match &ldquo;{q}&rdquo;.
                       </div>
                     ) : (
+                      <div role="region" tabIndex={0} aria-label="Saved parcels" style={{ overflowX: 'auto' }}>
                       <table aria-label="Saved parcels" style={{ margin: 0 }}>
                         <thead>
                           <tr><th scope="col">Address</th><th scope="col">Parcel ID</th><th scope="col">Owner</th></tr>
@@ -674,6 +675,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     )}
                   </div>
                   <Pagination
@@ -811,6 +813,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.permits.length ? (
               <p className="muted">No permits linked to this property.</p>
             ) : (
+              <div role="region" tabIndex={0} aria-label="Permits" style={{ overflowX: 'auto' }}>
               <table aria-label="Permits">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Contractor</th><th scope="col">Status</th><th scope="col">Submitted</th><th scope="col">Open</th></tr>
@@ -830,6 +833,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
 
@@ -914,6 +918,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!(profile.surveys || []).length ? (
               <p className="muted">No surveys on file for this property yet.</p>
             ) : (
+              <div role="region" tabIndex={0} aria-label="Surveys on file" style={{ overflowX: 'auto' }}>
               <table aria-label="Surveys on file">
                 <thead>
                   <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
@@ -934,6 +939,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
 
@@ -942,6 +948,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.inspections.length ? (
               <p className="muted">No permit inspections recorded for this property.</p>
             ) : (
+              <div role="region" tabIndex={0} aria-label="Field Inspections" style={{ overflowX: 'auto' }}>
               <table aria-label="Field Inspections">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Inspection Type</th><th scope="col">Date</th><th scope="col">Inspector</th><th scope="col">Result</th><th scope="col">Notes</th></tr>
@@ -959,6 +966,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
 
@@ -967,6 +975,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.compliance_programs.length ? (
               <p className="muted">No Rental / STR / Fire recurring compliance programs on this property.</p>
             ) : (
+              <div role="region" tabIndex={0} aria-label="Recurring Compliance Programs" style={{ overflowX: 'auto' }}>
               <table aria-label="Recurring Compliance Programs">
                 <thead>
                   <tr><th scope="col">Program</th><th scope="col">Owner / Agent</th><th scope="col">Next Due</th><th scope="col">Last Result</th><th scope="col">Status</th></tr>
@@ -983,6 +992,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
 
@@ -991,6 +1001,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             {!profile.code_enforcement.length ? (
               <p className="muted">No code enforcement cases on record for this address.</p>
             ) : (
+              <div role="region" tabIndex={0} aria-label="Code Enforcement Cases" style={{ overflowX: 'auto' }}>
               <table aria-label="Code Enforcement Cases">
                 <thead>
                   <tr><th scope="col">Case #</th><th scope="col">Ordinance</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Reinspection / NOV</th><th scope="col">Open</th></tr>
@@ -1010,6 +1021,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         </>

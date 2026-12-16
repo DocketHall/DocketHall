@@ -114,7 +114,8 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       {!inspections.length ? (
         <p className="muted">No inspections scheduled yet.</p>
       ) : (
-        <table aria-label="Permit Inspections table">
+        <div role="region" tabIndex={0} aria-label="Permit inspections" style={{ overflowX: 'auto' }}>
+        <table aria-label="Permit inspections">
           <thead>
             <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
           </thead>
@@ -310,6 +311,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
             })}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

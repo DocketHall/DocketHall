@@ -330,6 +330,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           ) : !recSummary.length ? (
             <p className="muted" style={{ margin: 0 }}>No billing records match the selected filters.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" style={{ overflowX: 'auto' }}>
             <table aria-label="GL account reconciliation summary">
               <thead>
                 <tr>
@@ -352,6 +353,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
