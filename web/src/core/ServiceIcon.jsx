@@ -22,7 +22,7 @@ const SERVICE_STYLES = {
   permits: { color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
   licensing: { color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4' },
   codification: { color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
-  records: { color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+  records: { color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
   complaints: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
   calendar: { color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
   communications: { color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4' },
