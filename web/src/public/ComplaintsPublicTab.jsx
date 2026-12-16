@@ -203,7 +203,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           }}
         >
           <h3 style={{ margin: 0 }}>Report a Public Works / 311 Issue</h3>
-          {woErr && <div className="error-msg" role="alert">{woErr}</div>}
+          {woErr && <div id="pub-311-err" className="error-msg" role="alert">{woErr}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
             <div className="field" style={{ margin: 0 }}>
               <label htmlFor="pub-311-category">Category</label>
@@ -231,7 +231,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           </div>
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor="pub-311-desc">Maintenance Issue Description *</label>
-            <textarea id="pub-311-desc" required rows={3} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
+            <textarea id="pub-311-desc" required rows={3} aria-invalid={Boolean(woErr) || undefined} aria-describedby={woErr ? 'pub-311-err' : undefined} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <button
@@ -375,6 +375,8 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             <textarea
               rows={8}
               required
+              aria-invalid={formMsg.isError || undefined}
+              aria-describedby={formMsg.isError ? 'pub-complaint-msg' : undefined}
               style={{ width: '100%', minHeight: 180, boxSizing: 'border-box', resize: 'vertical' }}
               value={conduct}
               onChange={(e) => setConduct(e.target.value)}
@@ -385,7 +387,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             <div className="muted" style={{ fontSize: 12 }}>Supporting Photos or Documents (optional)</div>
             <input type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} />
           </label>
-          {formMsg.text && <div className={formMsg.isError ? 'error-msg' : 'ok-msg'} role={formMsg.isError ? 'alert' : 'status'}>{formMsg.text}</div>}
+          {formMsg.text && <div id="pub-complaint-msg" className={formMsg.isError ? 'error-msg' : 'ok-msg'} role={formMsg.isError ? 'alert' : 'status'}>{formMsg.text}</div>}
           <div>
             <button type="submit" className="btn primary" disabled={submitting}>
               {submitting ? 'Submitting…' : 'Submit Complaint (No Fee)'}
@@ -412,10 +414,10 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e5e7eb' }}
           >
             <strong style={{ fontSize: '.9rem' }}>Track by Number:</strong>
-            <input name="trackNum" aria-label="Track complaint by number" placeholder="e.g. COM-2026-0001" style={{ maxWidth: 200 }} />
+            <input name="trackNum" aria-label="Track complaint by number" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. COM-2026-0001" style={{ maxWidth: 200 }} />
             <button type="submit" className="btn sm">Look Up</button>
           </form>
-          {trackErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
+          {trackErr && <div id="pub-track-err" className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: '1rem' }}>
             <input aria-label="Search complaints" style={{ flex: '1 1 240px' }} placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
             <select aria-label="Filter complaints by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
