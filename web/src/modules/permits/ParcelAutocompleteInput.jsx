@@ -83,7 +83,7 @@ export default function ParcelAutocompleteInput({
     : undefined;
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div style={{ position: 'relative', width: '100%' }}>
       <input
         id={id}
         type={type}
@@ -95,6 +95,7 @@ export default function ParcelAutocompleteInput({
         aria-autocomplete="list"
         placeholder={placeholder}
         value={value}
+        style={{ width: '100%' }}
         onFocus={() => {
           if (q.length >= minChars) setOpen(true);
         }}
