@@ -149,14 +149,14 @@ export default function ProgramsManageTab({ onCountChange }) {
       <div className="card">
         <h2 style={{ marginTop: 0 }}>{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
         <form onSubmit={saveProgram} style={{ display: 'grid', gap: '.65rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '.65rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.65rem' }}>
             <div>
               <label htmlFor="programsmanagetab-program-title" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Program Title *</label>
-              <input id="programsmanagetab-program-title" required value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Youth Soccer Clinic" />
+              <input id="programsmanagetab-program-title" style={{ width: '100%' }} required value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Youth Soccer Clinic" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-category" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Category</label>
-              <select id="programsmanagetab-category" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
+              <select id="programsmanagetab-category" style={{ width: '100%' }} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
                 <option value="Recreation">Recreation</option>
                 <option value="Youth Sports">Youth Sports</option>
                 <option value="Fitness">Fitness</option>
@@ -168,43 +168,43 @@ export default function ProgramsManageTab({ onCountChange }) {
             </div>
             <div>
               <label htmlFor="programsmanagetab-age-group" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Age Group</label>
-              <input id="programsmanagetab-age-group" value={form.age_group} onChange={(e) => setForm((f) => ({ ...f, age_group: e.target.value }))} placeholder="e.g. Ages 6-12" />
+              <input id="programsmanagetab-age-group" style={{ width: '100%' }} value={form.age_group} onChange={(e) => setForm((f) => ({ ...f, age_group: e.target.value }))} placeholder="e.g. Ages 6-12" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-location" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Location</label>
-              <input id="programsmanagetab-location" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="e.g. North Park Field A" />
+              <input id="programsmanagetab-location" style={{ width: '100%' }} value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="e.g. North Park Field A" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-instructor" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Instructor</label>
-              <input id="programsmanagetab-instructor" value={form.instructor} onChange={(e) => setForm((f) => ({ ...f, instructor: e.target.value }))} placeholder="Instructor name" />
+              <input id="programsmanagetab-instructor" style={{ width: '100%' }} value={form.instructor} onChange={(e) => setForm((f) => ({ ...f, instructor: e.target.value }))} placeholder="Instructor name" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-schedule-summary" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Schedule Summary</label>
-              <input id="programsmanagetab-schedule-summary" value={form.schedule_summary} onChange={(e) => setForm((f) => ({ ...f, schedule_summary: e.target.value }))} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
+              <input id="programsmanagetab-schedule-summary" style={{ width: '100%' }} value={form.schedule_summary} onChange={(e) => setForm((f) => ({ ...f, schedule_summary: e.target.value }))} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-start-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Start Date *</label>
-              <input id="programsmanagetab-start-date" type="date" required value={form.start_date} onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))} />
+              <input id="programsmanagetab-start-date" style={{ width: '100%' }} type="date" required value={form.start_date} onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-end-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>End Date</label>
-              <input id="programsmanagetab-end-date" type="date" value={form.end_date} onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))} />
+              <input id="programsmanagetab-end-date" style={{ width: '100%' }} type="date" value={form.end_date} onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-registration-deadline" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Registration Deadline</label>
-              <input id="programsmanagetab-registration-deadline" type="date" value={form.registration_deadline} onChange={(e) => setForm((f) => ({ ...f, registration_deadline: e.target.value }))} />
+              <input id="programsmanagetab-registration-deadline" style={{ width: '100%' }} type="date" value={form.registration_deadline} onChange={(e) => setForm((f) => ({ ...f, registration_deadline: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-capacity-0-unlimited" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Capacity (0 = unlimited)</label>
-              <input id="programsmanagetab-capacity-0-unlimited" type="number" min={0} max={10000} value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} />
+              <input id="programsmanagetab-capacity-0-unlimited" style={{ width: '100%' }} type="number" min={0} max={10000} value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-fee-amount" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Fee Amount</label>
-              <input id="programsmanagetab-fee-amount" value={form.fee_amount} onChange={(e) => setForm((f) => ({ ...f, fee_amount: e.target.value }))} placeholder="$25.00" />
+              <input id="programsmanagetab-fee-amount" style={{ width: '100%' }} value={form.fee_amount} onChange={(e) => setForm((f) => ({ ...f, fee_amount: e.target.value }))} placeholder="$25.00" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-status" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Status</label>
-              <select id="programsmanagetab-status" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+              <select id="programsmanagetab-status" style={{ width: '100%' }} value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
                 <option value="open">Open</option>
                 <option value="closed">Closed</option>
                 <option value="cancelled">Cancelled</option>
@@ -213,7 +213,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           </div>
           <div>
             <label htmlFor="programsmanagetab-description" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Description</label>
-            <textarea id="programsmanagetab-description" rows={2} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Details, equipment needed, etc." />
+            <textarea id="programsmanagetab-description" style={{ width: '100%' }} rows={2} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Details, equipment needed, etc." />
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem' }}>
             <input type="checkbox" checked={!!form.is_public} onChange={(e) => setForm((f) => ({ ...f, is_public: e.target.checked }))} />

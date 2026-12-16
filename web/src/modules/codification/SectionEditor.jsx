@@ -163,7 +163,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
               <label htmlFor="sectioneditor-section-title">Section Title</label>
               <input id="sectioneditor-section-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+            <div className="field" style={{ flex: 1, minWidth: '210px' }}>
               <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
               <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" value={article} onChange={(e) => setArticle(e.target.value)} />
             </div>

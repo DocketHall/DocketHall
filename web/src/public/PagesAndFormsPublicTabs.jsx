@@ -272,11 +272,11 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
               <div className="row">
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="pub-frm-name">Your Name{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} value={subName} onChange={(e) => setSubName(e.target.value)} />
+                  <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} aria-invalid={msg.isError || undefined} aria-describedby={msg.isError ? 'pub-frm-msg' : undefined} value={subName} onChange={(e) => setSubName(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="pub-frm-email">Email{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
+                  <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} aria-invalid={msg.isError || undefined} aria-describedby={msg.isError ? 'pub-frm-msg' : undefined} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
                 </div>
               </div>
             )}
@@ -288,7 +288,7 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
                 {busy ? 'Submitting…' : (activeForm.form_kind === 'poll' ? 'Submit Vote' : 'Submit Form')}
               </button>
             </div>
-            {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
+            {msg.text && <div id="pub-frm-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
           </form>
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (

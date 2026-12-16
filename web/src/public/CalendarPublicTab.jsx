@@ -320,7 +320,7 @@ export default function CalendarPublicTab({ features = {} }) {
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="res-date">Event Date *</label>
-                <input id="res-date" type="date" required value={evDate} onChange={(e) => setEvDate(e.target.value)} />
+                <input id="res-date" type="date" required aria-invalid={dateBooked || undefined} aria-describedby={dateBooked ? 'res-date-booked-err' : undefined} value={evDate} onChange={(e) => setEvDate(e.target.value)} />
               </div>
               {hasHourly && (
                 <div className="field" style={{ flex: 1, minWidth: 220 }}>
@@ -357,14 +357,14 @@ export default function CalendarPublicTab({ features = {} }) {
               </div>
             )}
             {dateBooked && (
-              <div className="error-msg" role="alert">
+              <div id="res-date-booked-err" className="error-msg" role="alert">
                 {selectedFac?.name || 'This facility'} is already reserved on {evDate}. Please choose another date.
               </div>
             )}
             <div className="row">
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="res-name">Your Name *</label>
-                <input id="res-name" autoComplete="name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
+                <input id="res-name" autoComplete="name" required aria-invalid={msg.isError || undefined} aria-describedby={msg.isError ? 'res-form-msg' : undefined} value={reqName} onChange={(e) => setReqName(e.target.value)} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="res-email">Email</label>
@@ -391,7 +391,7 @@ export default function CalendarPublicTab({ features = {} }) {
               </button>
             </div>
             {msg.text && (
-              <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>
+              <div id="res-form-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>
                 {msg.text}
               </div>
             )}
@@ -451,6 +451,8 @@ export default function CalendarPublicTab({ features = {} }) {
             >
               <input
                 aria-label="Reservation number"
+                aria-invalid={Boolean(resLookupErr) || undefined}
+                aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
                 placeholder="Enter Reservation # (e.g. RES-2026-0001)"
                 value={resLookupNum}
                 onChange={(e) => setResLookupNum(e.target.value)}
@@ -458,7 +460,7 @@ export default function CalendarPublicTab({ features = {} }) {
               />
               <button type="submit" className="btn sm">Check Status</button>
             </form>
-            {resLookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
+            {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
             {resLookupRes && (
               <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
                 <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {resLookupRes.event_date}{' '}
