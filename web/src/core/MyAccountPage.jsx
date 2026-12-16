@@ -392,7 +392,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       <div className="card" style={{ padding: '.6rem .8rem' }}>
         <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div className="tabs" style={{ marginBottom: 0 }} role="tablist" onKeyDown={handleTabListKeyDown}>
+          <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
             {[
               ['all', 'All Activity'],
               ...(enabled.has('calendar') ? [['reservations', `Reservations (${reservations.length})`]] : []),

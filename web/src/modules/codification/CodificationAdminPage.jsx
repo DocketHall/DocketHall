@@ -248,7 +248,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
         <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="City code administration sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'tree'} tabIndex={tab === 'tree' ? 0 : -1} type="button" className={`btn sm${tab === 'tree' ? ' active' : ''}`} onClick={() => setTab('tree')}>
           Code Tree &amp; Editor ({chapters.length})
         </button>
@@ -483,7 +483,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
             <div style={{ marginTop: '.85rem' }}>
               <table aria-label="City Code Admin table">
                 <thead>
-                  <tr><th scope="col" style={{ width: 32 }}></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
+                  <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
                 </thead>
                 <tbody>
                   {renderAdminSectionRows(c.sections || [], 0)}

@@ -914,7 +914,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
         <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Portal<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Permit catalog sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'catalog'} tabIndex={tab === 'catalog' ? 0 : -1} type="button" className={`btn sm${tab === 'catalog' ? ' active' : ''}`} onClick={() => setTab('catalog')}>
           Permit Catalog &amp; Fees ({types.length})
         </button>

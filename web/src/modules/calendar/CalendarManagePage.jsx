@@ -70,7 +70,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
     <section id="section-calendar-manage">
       <h1>Calendar &amp; Facility Reservations</h1>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Calendar management sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'reservations'} tabIndex={tab === 'reservations' ? 0 : -1} type="button" className={`btn sm${tab === 'reservations' ? ' active' : ''}`} onClick={() => setTab('reservations')}>
           Facility Reservations ({reservations.length})
         </button>

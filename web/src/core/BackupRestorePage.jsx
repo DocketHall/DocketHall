@@ -209,7 +209,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           )}
         </div>
       )}
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Backup and restore sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'manual'} tabIndex={tab === 'manual' ? 0 : -1} type="button" className={`btn sm${tab === 'manual' ? ' active' : ''}`} onClick={() => setTab('manual')}>
           Manual Backup &amp; Restore
         </button>

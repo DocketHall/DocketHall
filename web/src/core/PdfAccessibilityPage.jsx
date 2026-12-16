@@ -185,7 +185,7 @@ export default function PdfAccessibilityPage() {
         Audit stored PDFs for WCAG 2.1 AA / PDF/UA compliance, remediate metadata, bookmarks, and scanned OCR text layers, or generate accessible HTML companions.
       </p>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="PDF accessibility sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'audit'} tabIndex={tab === 'audit' ? 0 : -1} type="button" className={`btn sm${tab === 'audit' ? ' active' : ''}`} onClick={() => setTab('audit')}>
           Site-Wide PDF Audit &amp; Remediation
         </button>
