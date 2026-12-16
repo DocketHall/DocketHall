@@ -297,6 +297,7 @@ export default function ActionGavel({ me, onNavigate }) {
                     <button
                       type="button"
                       className="btn sm primary"
+                      aria-label={`Open ${it.title}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleOpenRoute(it.route);
@@ -307,6 +308,7 @@ export default function ActionGavel({ me, onNavigate }) {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`Resolve ${it.title}`}
                       disabled={busyKey === it.key}
                       onClick={(e) => {
                         e.stopPropagation();

@@ -73,7 +73,7 @@ describe('ActionGavel', () => {
     // Reopen, switch back to All, and resolve one item
     fireEvent.click(screen.getByRole('button', { name: /Action items, 2 pending/ }));
     fireEvent.click(screen.getByRole('button', { name: 'All (2)' }));
-    const resolveButtons = screen.getAllByRole('button', { name: /Resolve$/ });
+    const resolveButtons = screen.getAllByRole('button', { name: /^Resolve / });
     fireEvent.click(resolveButtons[0]);
 
     await waitFor(() => {
@@ -142,7 +142,7 @@ describe('ActionGavel', () => {
     expect(screen.queryByText('P-2026-041 · 123 Oak St')).not.toBeInTheDocument();
 
     // Clicking Resolve must NOT navigate
-    fireEvent.click(screen.getByRole('button', { name: /Resolve$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Resolve / }));
     expect(onNavigate).not.toHaveBeenCalled();
 
     // Reopen / switch to All and click on the notification text itself
