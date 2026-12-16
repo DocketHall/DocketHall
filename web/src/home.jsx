@@ -647,14 +647,14 @@ function PublicHomePage() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexShrink: 0 }}>
                   {me ? (
-                    <a className="btn primary" href="/app">Go to Workspace &rarr;</a>
+                    <a className="btn primary" href="/app">Go to Workspace <span aria-hidden="true">&rarr;</span></a>
                   ) : (
                     <button
                       type="button"
                       className="btn primary"
                       onClick={() => openAuth('/app', false, 'Choose any role below to explore DocketHall instantly—no credentials required.')}
                     >
-                      Try One-Click Sign In &rarr;
+                      Try One-Click Sign In <span aria-hidden="true">&rarr;</span>
                     </button>
                   )}
                 </div>
@@ -773,7 +773,7 @@ function PublicHomePage() {
                 }}
                 style={{ fontSize: '.92rem', fontWeight: 500, color: 'var(--cd-primary)', textDecoration: 'none' }}
               >
-                {t('← All Public Services')}
+                <span aria-hidden="true">← </span>{t('← All Public Services').replace(/^←\s*/, '')}
               </a>
             </div>
             {activeTabHeading && (

@@ -139,7 +139,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           </p>
         </div>
         {me && (me.permissions || []).some((p) => p === '*' || p === 'gallery.manage') && (
-          <a href="/app/gallery-manage" className="btn sm">Manage Photo Gallery →</a>
+          <a href="/app/gallery-manage" className="btn sm">Manage Photo Gallery <span aria-hidden="true">→</span></a>
         )}
       </div>
 
@@ -148,7 +148,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
               <button type="button" className="btn sm" onClick={() => openAlbum('')}>
-                ← All Albums
+                <span aria-hidden="true">←</span> All Albums
               </button>
               <h3 style={{ margin: 0 }}>{selectedAlbum.title}</h3>
               <span className="badge">{photos.length} photo{photos.length === 1 ? '' : 's'}</span>
@@ -201,7 +201,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                         onClick={() => handleLike(p)}
                         aria-label={`Like ${p.title} (${p.likes_count || 0})`}
                       >
-                        👍 {p.likes_count || 0}
+                        <span aria-hidden="true">👍</span> {p.likes_count || 0}
                       </button>
                     )}
                   </div>
@@ -243,10 +243,11 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               <button
                 type="button"
                 className="btn sm primary"
+                aria-label={`Open Album: ${alb.title}`}
                 style={{ marginTop: 'auto', alignSelf: 'flex-start' }}
                 onClick={() => openAlbum(alb.slug || String(alb.id))}
               >
-                Open Album →
+                Open Album <span aria-hidden="true">→</span>
               </button>
             </div>
           ))}
@@ -285,7 +286,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                   disabled={photos.length <= 1}
                   onClick={() => setSlideIdx((slideIdx - 1 + photos.length) % photos.length)}
                 >
-                  ← Previous
+                  <span aria-hidden="true">←</span> Previous
                 </button>
                 <button
                   type="button"
@@ -293,7 +294,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                   disabled={photos.length <= 1}
                   onClick={() => setSlideIdx((slideIdx + 1) % photos.length)}
                 >
-                  Next →
+                  Next <span aria-hidden="true">→</span>
                 </button>
               </div>
               <div className="actions">
@@ -304,7 +305,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                     disabled={likedIds.has(activePhoto.id)}
                     onClick={() => handleLike(activePhoto)}
                   >
-                    👍 Like ({activePhoto.likes_count || 0})
+                    <span aria-hidden="true">👍</span> Like ({activePhoto.likes_count || 0})
                   </button>
                 )}
                 <button type="button" className="btn sm" onClick={handleShare}>

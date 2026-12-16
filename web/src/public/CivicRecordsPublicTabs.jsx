@@ -328,7 +328,18 @@ export function RecordsPublicTab({ features = {} }) {
                   {(r.files || []).length === 0 ? '—' : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {r.files.map((f) => (
-                        <a key={f.id} href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>
+                        <a
+                          key={f.id}
+                          href={`/api/records/public/files/${f.id}/download`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            display: 'inline-block',
+                            padding: '2px 0',
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-word',
+                          }}
+                        >
                           {f.filename} ({formatSize(f.size_bytes)})
                         <span className="sr-only"> (opens in new tab)</span></a>
                       ))}
