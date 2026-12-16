@@ -306,8 +306,8 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             </select>
           </div>
         </div>
-        <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
-        <table aria-label="Users ( of )">
+        <div role="region" aria-label="Users directory" tabIndex={0} style={{ overflowX: 'auto', maxWidth: '100%' }}>
+        <table aria-label="Users directory">
           <thead>
             <tr>
               <th scope="col">Username</th>
@@ -422,6 +422,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                           type="button"
                           className="btn sm"
                           style={{ whiteSpace: 'nowrap' }}
+                          aria-label={`Edit module grants for ${u.username}`}
                           onClick={() => openGrantsModal(u)}
                         >
                           Edit Grants
@@ -441,6 +442,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`${u.is_active ? 'Disable' : 'Enable'} user ${u.username}`}
                           onClick={async () => {
                             await api(`/api/users/${u.id}`, {
                               method: 'PATCH',
@@ -455,6 +457,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`Reset password for ${u.username}`}
                         onClick={async () => {
                           const res = await api(`/api/users/${u.id}/reset-password`, { method: 'POST' });
                           setPwBanner({ username: res.username, password: res.generated_password });
@@ -467,6 +470,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove user ${u.username}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Remove user "${u.username}"? This cannot be undone.`))) return;
                             await api(`/api/users/${u.id}`, { method: 'DELETE' });

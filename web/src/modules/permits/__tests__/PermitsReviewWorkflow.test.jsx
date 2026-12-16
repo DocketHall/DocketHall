@@ -100,7 +100,7 @@ describe('PermitsReviewPage full staff workflow', () => {
     });
 
     // Open permit detail workspace
-    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage permit PRM-2026-0055' }));
 
     await waitFor(() => {
       expect(screen.getByText('742 Evergreen Terrace')).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe('PermitsReviewPage full staff workflow', () => {
       expect(screen.getByText('PRM-2026-0055')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage permit PRM-2026-0055' }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Request Review' })).toBeInTheDocument();

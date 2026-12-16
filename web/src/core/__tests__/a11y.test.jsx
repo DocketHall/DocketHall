@@ -277,6 +277,7 @@ describe('Accessibility helpers and widgets', () => {
     const hiddenFileLabels = [];
     const badRoleMenus = [];
     const dupTableLabels = [];
+    const malformedTableLabels = [];
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
       const text = fs.readFileSync(fp, 'utf8');
@@ -289,15 +290,19 @@ describe('Accessibility helpers and widgets', () => {
       if (/role=["']menu["']/.test(text) && !/role=["']menuitem/.test(text)) {
         badRoleMenus.push(rel);
       }
-      const tableLabels = [...text.matchAll(/<table\b[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
+      const tableLabels = [...text.matchAll(/<table\b[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
       if (tableLabels.length !== new Set(tableLabels).size) {
         dupTableLabels.push(rel);
+      }
+      if (tableLabels.some((lbl) => !lbl.trim() || /\(\s*of\s*\)/i.test(lbl))) {
+        malformedTableLabels.push(rel);
       }
     }
     expect(nativeConfirms, 'No native confirm/prompt/alert calls outside ConfirmDialog fallback').toEqual([]);
     expect(hiddenFileLabels, 'No keyboard-unreachable display:none/hidden file inputs inside <label> (use className="sr-only")').toEqual([]);
     expect(badRoleMenus, 'No role="menu" containers without role="menuitem" children').toEqual([]);
     expect(dupTableLabels, 'Tables within the same component have distinct aria-labels').toEqual([]);
+    expect(malformedTableLabels, 'No empty or malformed "( of )" table aria-labels').toEqual([]);
 
     const css = fs.readFileSync(path.join(webRoot, 'app.css'), 'utf8');
     expect(css).toContain('prefers-reduced-motion');
