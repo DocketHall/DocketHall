@@ -271,6 +271,7 @@ export default function CouncilPage({ onNavigate }) {
 
       <div className="card">
         <h2>My Submissions</h2>
+        <div role="region" tabIndex={0} aria-label="My Submissions" style={{ overflowX: 'auto' }}>
         <table aria-label="My Submissions">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
@@ -346,6 +347,7 @@ export default function CouncilPage({ onNavigate }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Add Attachment for ${s.title || `submission ${s.id}`}`}
                             onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
                           >
                             + Add Attachment (or drop on row)
@@ -357,6 +359,7 @@ export default function CouncilPage({ onNavigate }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Edit submission ${s.title}`}
                             onClick={() => {
                               setEditingId(s.id);
                               setTitle(s.title || '');
@@ -377,6 +380,7 @@ export default function CouncilPage({ onNavigate }) {
                           <button
                             type="button"
                             className="btn sm danger"
+                            aria-label={`Delete submission ${s.title}`}
                             onClick={async () => {
                               if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
                               try {
@@ -400,6 +404,7 @@ export default function CouncilPage({ onNavigate }) {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </section>
   );

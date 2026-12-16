@@ -89,6 +89,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             </div>
           )}
         </div>
+        <div role="region" tabIndex={0} aria-label="Finalized Agendas" style={{ overflowX: 'auto' }}>
         <table aria-label="Finalized Agendas">
           <thead>
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
@@ -110,14 +111,14 @@ export default function FinalizedAgendasPage({ onNavigate }) {
                 <td>{a.item_count}</td>
                 <td>
                   <div className="actions">
-                    <a className="btn sm" href={`/api/agendas/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
-                    <a className="btn sm primary" href={`/api/agendas/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> (opens in new tab)</span></a>
-                    <a className="btn sm" href={`/api/agendas/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
-                    <a className="btn sm" href={`/api/agendas/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
+                    <a className="btn sm" aria-label={`Summary for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm primary" aria-label={`Full Packet for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" aria-label={`Download packet for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" aria-label={`${a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'} for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
                     <span className="sr-only"> (opens in new tab)</span></a>
                     {safeHttpUrl(a.media_url) && (
-                      <a className="btn sm" href={safeHttpUrl(a.media_url)} target="_blank" rel="noreferrer">
+                      <a className="btn sm" aria-label={`${a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'} for ${a.title} (opens in new tab)`} href={safeHttpUrl(a.media_url)} target="_blank" rel="noreferrer">
                         {a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'}
                       <span className="sr-only"> (opens in new tab)</span></a>
                     )}
@@ -127,6 +128,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </section>
   );

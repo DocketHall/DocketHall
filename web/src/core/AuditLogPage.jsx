@@ -94,7 +94,8 @@ export default function AuditLogPage() {
           <p className="muted">No audit events recorded yet.</p>
         ) : (
           <>
-          <table aria-label="Administration audit log">
+          <div role="region" tabIndex={0} aria-label="Audit log" style={{ overflowX: 'auto' }}>
+          <table aria-label="Audit log">
             <thead>
               <tr>
                 <th scope="col">Time</th>
@@ -116,6 +117,7 @@ export default function AuditLogPage() {
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={pg.page}
             totalPages={pg.totalPages}

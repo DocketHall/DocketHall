@@ -36,6 +36,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
         <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
       ) : (
         <>
+          <div role="region" tabIndex={0} aria-label={sec.name} style={{ overflowX: 'auto' }}>
           <table aria-label={sec.name}>
             <thead>
               <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
@@ -58,7 +59,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                     <td className="muted">{formatDate(a.updated_at)}</td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm primary" onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
+                        <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
                         <select
                           className="btn sm"
                           style={{ width: 'auto' }}
@@ -72,6 +73,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Clone agenda ${a.title}`}
                           onClick={async () => {
                             const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
                             onNavigate(`#agendas/${cloned.id}`);
@@ -82,6 +84,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove agenda ${a.title}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                             const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
@@ -102,6 +105,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
               })}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={pg.page}
             totalPages={pg.totalPages}
@@ -170,7 +174,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
           </span>
         ) : (
           <>
-            <select aria-label="Sel Agenda" style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label={`Assign agenda for ${sub.title}`} style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
               ))}
@@ -178,8 +182,8 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
             </select>
             {selAgenda === '__new__' && (
               <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
-                <input aria-label="New agenda title" placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
-                <input aria-label="New Date" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
+                <input aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
               </div>
             )}
           </>
@@ -235,6 +239,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
               <button
                 type="button"
                 className="btn sm primary"
+                aria-label={`Accept and add ${sub.title}`}
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
@@ -260,6 +265,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
               <button
                 type="button"
                 className="btn sm danger"
+                aria-label={`Decline ${sub.title}`}
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
@@ -550,6 +556,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             {submissions.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>No pending council or staff proposals.</p>
             ) : (
+              <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" style={{ overflowX: 'auto' }}>
               <table aria-label="Council & Staff Proposals">
                 <thead>
                   <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>
@@ -560,6 +567,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
           <BacklogPage embedded onNavigate={onNavigate} onBacklogCount={onBacklogCount} onAgendasChanged={loadAll} />
@@ -571,7 +579,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         <div className="between" style={{ marginBottom: '.65rem' }}>
           <h2 style={{ margin: 0 }}>New Agenda</h2>
           <button type="button" className="link-btn" style={{ fontSize: '.86rem' }} onClick={() => onNavigate('#preferences-agenda')}>
-            Manage Boards &amp; Templates &rarr;
+            Manage Boards &amp; Templates <span aria-hidden="true">&rarr;</span>
           </button>
         </div>
         <form onSubmit={handleCreate}>
@@ -625,11 +633,12 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       {tab === 'agendas' && (
       <div className="card">
         <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
-          <button type="button" className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
+          <button type="button" aria-pressed={stageFilter === 'all'} className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
             All ({agendas.length})
           </button>
           <button
             type="button"
+            aria-pressed={stageFilter === 'in_progress'}
             className={`btn sm${stageFilter === 'in_progress' ? ' primary' : ''}`}
             onClick={() => setStageFilter('in_progress')}
           >
@@ -637,6 +646,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
           </button>
           <button
             type="button"
+            aria-pressed={stageFilter === 'finalized'}
             className={`btn sm${stageFilter === 'finalized' ? ' primary' : ''}`}
             onClick={() => setStageFilter('finalized')}
           >

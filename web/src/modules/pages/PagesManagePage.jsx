@@ -228,6 +228,7 @@ export default function PagesManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Published &amp; Draft Pages ({pages.length})</h2>
+            <div role="region" tabIndex={0} aria-label="Published & Draft Pages" style={{ overflowX: 'auto' }}>
             <table aria-label="Published & Draft Pages">
               <thead>
                 <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
@@ -243,10 +244,11 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" onClick={() => { setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => { setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Delete page ${p.title}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Delete page "${p.title}"?`))) return;
                             await api(`/api/pages/${p.id}`, { method: 'DELETE' });
@@ -261,6 +263,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}
@@ -310,6 +313,7 @@ export default function PagesManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Quick Links ({links.length})</h2>
+            <div role="region" tabIndex={0} aria-label="Quick Links" style={{ overflowX: 'auto' }}>
             <table aria-label="Quick Links">
               <thead>
                 <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
@@ -325,10 +329,11 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" onClick={() => { setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => { setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove quick link ${l.label}`}
                           onClick={async () => {
                             await api(`/api/pages/quick-links/${l.id}`, { method: 'DELETE' });
                             await loadAll();
@@ -342,6 +347,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}

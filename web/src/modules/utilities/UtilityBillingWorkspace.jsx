@@ -239,8 +239,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
       {section === 'rates' && (
         <form onSubmit={handleSaveSettings} style={{ display: 'grid', gap: '1rem', maxWidth: '860px' }}>
+          <h1 style={{ margin: 0 }}>Utility Rates &amp; Statement Settings</h1>
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h3 style={{ margin: 0 }}>Utility Header & Emergency Contacts</h3>
+            <h2 style={{ margin: 0 }}>Utility Header & Emergency Contacts</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
               <label className="field"><span>Utility / City Name</span><input value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
               <label className="field"><span>Address Line 1</span><input value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="100 MAIN STREET" /></label>
@@ -252,7 +253,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           </div>
 
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h3 style={{ margin: 0 }}>Water & Sewer Rates</h3>
+            <h2 style={{ margin: 0 }}>Water & Sewer Rates</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem' }}>
               <label className="field"><span>Water Rate ($ per divisor)</span><input type="number" step="0.0001" value={settings.water_rate_per_unit} onChange={(e) => setSettings({ ...settings, water_rate_per_unit: e.target.value })} /></label>
               <label className="field"><span>Water Unit Divisor</span><input type="number" step="1" value={settings.water_unit_divisor} onChange={(e) => setSettings({ ...settings, water_unit_divisor: e.target.value })} /></label>
@@ -302,6 +303,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
+                    aria-label={`Remove fixed charge ${fc.label || idx + 1}`}
                     onClick={() => setSettings({ ...settings, fixed_charges: settings.fixed_charges.filter((_, i) => i !== idx) })}
                   >
                     Remove
@@ -312,7 +314,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           </div>
 
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h3 style={{ margin: 0 }}>Late Fee &amp; Property Tax Certification Rules (City-Specific)</h3>
+            <h2 style={{ margin: 0 }}>Late Fee &amp; Property Tax Certification Rules (City-Specific)</h2>
             <p className="muted" style={{ margin: 0, fontSize: '.9rem' }}>
               Configure how delinquent utility balances accrue late penalties and qualify for annual county property tax certification.
             </p>
@@ -394,7 +396,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           </div>
 
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h3 style={{ margin: 0 }}>Remittance Stub & Statement Notice</h3>
+            <h2 style={{ margin: 0 }}>Remittance Stub & Statement Notice</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
               <label className="field"><span>Checks Payable To</span><input value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
               <label className="field"><span>Remit To Name</span><input value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="CITY OF OAKDALE UTILITY BILLING" /></label>
@@ -417,10 +419,11 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
       {section === 'batch' && (
         <div style={{ display: 'grid', gap: '1.25rem' }}>
+          <h1 style={{ margin: 0 }}>Meter Reader &amp; Batch Billing</h1>
           <form onSubmit={handleCsvUpload} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
               <div>
-                <h3 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h3>
+                <h2 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h2>
                 <p style={{ margin: '.25rem 0 0', fontSize: '.85rem', color: '#475569' }}>
                   Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
                 </p>
@@ -430,7 +433,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               </a>
             </div>
             <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input aria-label="Upload file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
+              <input aria-label="Upload meter readings CSV file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
               <button type="submit" className="btn btn-primary" disabled={uploadingCsv}>
                 {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
               </button>
@@ -460,8 +463,8 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
           {batches.length > 0 && (
             <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
-              <h3 style={{ margin: 0 }}>Recent Statement Batches</h3>
-              <div style={{ overflowX: 'auto' }}>
+              <h2 style={{ margin: 0 }}>Recent Statement Batches</h2>
+              <div role="region" aria-label="Recent Statement Batches" tabIndex={0} style={{ overflowX: 'auto' }}>
                 <table aria-label="Recent Statement Batches" className="data-table">
                   <thead>
                     <tr>
@@ -469,7 +472,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                       <th scope="col">Billing Date</th>
                       <th scope="col">Bills</th>
                       <th scope="col">Paid</th>
-                      <th scope="col" />
+                      <th scope="col"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -480,12 +483,13 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{b.bill_count}</td>
                         <td>{b.paid_count} / {b.bill_count}</td>
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                          <a className="btn btn-sm btn-secondary" href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
+                          <a className="btn btn-sm btn-secondary" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
                             Download All Statements PDF
                           <span className="sr-only"> (opens in new tab)</span></a>
                           <button
                             type="button"
                             className="btn btn-sm btn-primary"
+                            aria-label={`Send via Mail Service for batch ${b.batch_id}`}
                             disabled={mailingBatchId === b.batch_id}
                             onClick={() => handleMailBatch(b.batch_id)}
                           >
@@ -501,11 +505,11 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           )}
 
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h3 style={{ margin: 0 }}>Utility Bills ({bills.length})</h3>
+            <h2 style={{ margin: 0 }}>Utility Bills ({bills.length})</h2>
             {bills.length === 0 ? (
               <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div role="region" aria-label="Utility Bills" tabIndex={0} style={{ overflowX: 'auto' }}>
                 <table aria-label="Utility Bills" className="data-table">
                   <thead>
                     <tr>
@@ -540,6 +544,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                           <a
                             className="btn btn-sm btn-secondary"
+                            aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`}
                             href={`/api/payments/bills/${b.id}/receipt.pdf`}
                             target="_blank"
                             rel="noreferrer"
@@ -551,6 +556,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                               <button
                                 type="button"
                                 className="btn btn-sm btn-primary"
+                                aria-label={`Record Payment for bill ${b.reference_number}`}
                                 onClick={() => {
                                   setPaymentBill(b);
                                   setPayAmount(String(b.amount_due || '').replace('$', '').replace(',', ''));
@@ -562,6 +568,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-secondary"
+                                  aria-label={`Pay Online for bill ${b.reference_number}`}
                                   onClick={() => handlePayOnline(b)}
                                 >
                                   Pay Online
@@ -580,7 +587,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
           {paymentBill && (
             <form onSubmit={handleRecordPayment} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '2px solid var(--cd-primary, #0f2942)' }}>
-              <h3 style={{ margin: 0 }}>Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h3>
+              <h2 style={{ margin: 0 }}>Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
                 <label className="field"><span>Amount ($)</span><input required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
                 <label className="field">

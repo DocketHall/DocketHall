@@ -105,8 +105,8 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   };
 
   return (
-    <dialog ref={dlgRef} style={{ maxWidth: '480px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
-      <h2>Create Todo from Item</h2>
+    <dialog ref={dlgRef} aria-labelledby="create-todo-dialog-title" style={{ maxWidth: '480px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
+      <h2 id="create-todo-dialog-title">Create Todo from Item</h2>
       <p className="muted" style={{ marginTop: 0 }}>
         Create a tracked follow-up todo linked to this agenda item.
       </p>
@@ -539,6 +539,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`${isDone ? 'Reopen' : 'Mark Done'} ${it.title}`}
                         onClick={async () => {
                           await api(`/api/agendas/backlog/${it.id}`, {
                             method: 'PATCH',
@@ -552,6 +553,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete backlog item ${it.title}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete "${it.title}" from backlog?`))) return;
                           await api(`/api/agendas/backlog/${it.id}`, { method: 'DELETE' });
@@ -589,6 +591,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             <button
                               type="button"
                               className="btn sm danger"
+                              aria-label={`Remove document ${d.title}`}
                               onClick={async () => {
                                 await api(`/api/agendas/backlog/${it.id}/documents/${d.id}`, { method: 'DELETE' });
                                 await loadAll();

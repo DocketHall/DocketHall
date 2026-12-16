@@ -187,6 +187,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       pre: ({ children }) => (
         <pre
+          tabIndex={0}
           style={{
             background: '#f1f5f9',
             padding: '0.5rem 0.65rem',
@@ -213,7 +214,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         </code>
       ),
       table: ({ children }) => (
-        <div style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }} tabIndex={0} role="region" aria-label="Scrollable message table">
+        <div role="region" aria-label="Message data table" tabIndex={0} style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }}>
           <table aria-label="Message data"
             style={{
               width: '100%',

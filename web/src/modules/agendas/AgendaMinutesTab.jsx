@@ -584,6 +584,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
           {!ordinances.length ? (
             <p className="muted" style={{ margin: 0 }}>No ordinances or resolutions recorded yet.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Ordinance & Resolution Passage History" style={{ overflowX: 'auto' }}>
             <table aria-label="Ordinance & Resolution Passage History">
               <thead>
                 <tr><th scope="col">Ord / Res #</th><th scope="col">Title</th><th scope="col">Meeting</th><th scope="col">Motion / Second</th><th scope="col">Vote</th><th scope="col">Action</th></tr>
@@ -601,6 +602,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

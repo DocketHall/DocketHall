@@ -114,6 +114,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       {!inspections.length ? (
         <p className="muted">No inspections scheduled yet.</p>
       ) : (
+        <div role="region" tabIndex={0} aria-label="Permit inspections" style={{ overflowX: 'auto' }}>
         <table aria-label="Permit inspections">
           <thead>
             <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
@@ -173,6 +174,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove inspection ${ins.inspection_type || ins.id}`}
                           onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' }))}
                         >
                           Remove
@@ -255,7 +257,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                               onChange={(e) => setNewCheckItem(e.target.value)}
                               style={{ flex: 1 }}
                             />
-                            <button type="submit" className="btn sm">+ Add Item</button>
+                            <button type="submit" className="btn sm" aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</button>
                           </form>
                         )}
                         <div style={{ marginTop: '.65rem', paddingTop: '.55rem', borderTop: '1px dashed #cbd5e1' }}>
@@ -309,6 +311,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
             })}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

@@ -165,6 +165,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           {!inspQueue.length ? (
             <p className="muted">No scheduled inspections in the queue.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Daily Inspection Queue (Scheduled)" style={{ overflowX: 'auto' }}>
             <table aria-label="Daily Inspection Queue (Scheduled)">
               <thead>
                 <tr>
@@ -194,7 +195,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                       <td>{iq.inspector || 'Unassigned'}</td>
                       <td>{done}/{cl.length}</td>
                       <td>
-                        <button type="button" className="btn sm" onClick={() => setSelectedId(iq.permit_id)}>
+                        <button type="button" className="btn sm" aria-label={`Open permit ${iq.permit_number}`} onClick={() => setSelectedId(iq.permit_id)}>
                           Open Permit
                         </button>
                       </td>
@@ -203,6 +204,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -268,6 +270,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           {!parcels.length ? (
             <p className="muted">No saved parcels yet.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Parcel Directory" style={{ overflowX: 'auto' }}>
             <table aria-label="Parcel Directory">
               <thead>
                 <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
@@ -283,6 +286,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Remove parcel ${pr.parcel_id}`}
                         onClick={async () => {
                           await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
                           await loadParcels(parcelQuery);
@@ -295,6 +299,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -335,6 +340,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <p className="muted">No matching permit applications.</p>
         ) : (
           <>
+          <div role="region" tabIndex={0} aria-label="Permit Applications" style={{ overflowX: 'auto' }}>
           <table aria-label="Permit Applications">
             <thead>
               <tr>
@@ -388,11 +394,12 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                   <td className="muted">{formatDate(p.created_at)}</td>
                   <td>
                     <div className="actions">
-                      <button type="button" className="btn sm primary" onClick={() => setSelectedId(p.id)}>Manage</button>
+                      <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>
                       {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Renew permit ${p.permit_number}`}
                           onClick={async () => {
                             const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
                             showToast(`Renewal ${renewed.permit_number} created`, 'ok');
@@ -406,6 +413,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete permit ${p.permit_number}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete permit ${p.permit_number}?`))) return;
                           await api(`/api/permits/${p.id}`, { method: 'DELETE' });
@@ -420,6 +428,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={pg.page}
             totalPages={pg.totalPages}

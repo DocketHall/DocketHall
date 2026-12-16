@@ -539,7 +539,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             </div>
             {externalUrls.map((url, idx) => (
               <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-                <input aria-label="https://example.gov/"
+                <input aria-label={`External website URL ${idx + 1}`}
                   style={{ flex: 1 }}
                   type="url"
                   placeholder="https://example.gov/"
@@ -553,6 +553,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 <button
                   type="button"
                   className="btn sm"
+                  aria-label={`Remove external URL ${url || idx + 1}`}
                   onClick={() => setExternalUrls((prev) => prev.filter((_, i) => i !== idx))}
                 >
                   Remove
@@ -963,6 +964,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           <p className="muted" style={{ margin: 0 }}>No public subscribers yet.</p>
         ) : (
           <>
+          <div role="region" tabIndex={0} aria-label="Public Alert Subscribers" style={{ overflowX: 'auto' }}>
           <table aria-label="Public Alert Subscribers">
             <thead>
               <tr><th scope="col">Email</th><th scope="col">Topic</th><th scope="col">Status</th><th scope="col">Subscribed</th><th scope="col">Action</th></tr>
@@ -982,6 +984,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Remove subscriber ${s.email || s.phone || s.id}`}
                       onClick={async () => {
                         await api(`/api/subscriptions/${s.id}`, { method: 'DELETE' });
                         setSubData((prev) => ({
@@ -998,6 +1001,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={subPg.page}
             totalPages={subPg.totalPages}

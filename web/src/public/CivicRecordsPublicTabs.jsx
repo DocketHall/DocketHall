@@ -114,6 +114,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
             </select>
           </div>
         </div>
+        <div role="region" tabIndex={0} aria-label="Public permit types and fees" style={{ overflowX: 'auto' }}>
         <table>
           <caption className="sr-only">Public permit types and fees</caption>
           <thead>
@@ -145,6 +146,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
@@ -305,6 +307,7 @@ export function RecordsPublicTab({ features = {} }) {
         <p className="muted" role="status">No public repository documents match your search.</p>
       ) : (
         <>
+        <div role="region" tabIndex={0} aria-label="Public contracts, resolutions, and records" style={{ overflowX: 'auto' }}>
         <table>
           <caption className="sr-only">Public contracts, resolutions, and records</caption>
           <thead>
@@ -325,7 +328,18 @@ export function RecordsPublicTab({ features = {} }) {
                   {(r.files || []).length === 0 ? '—' : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {r.files.map((f) => (
-                        <a key={f.id} href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>
+                        <a
+                          key={f.id}
+                          href={`/api/records/public/files/${f.id}/download`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            display: 'inline-block',
+                            padding: '2px 0',
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-word',
+                          }}
+                        >
                           {f.filename} ({formatSize(f.size_bytes)})
                         <span className="sr-only"> (opens in new tab)</span></a>
                       ))}
@@ -336,6 +350,7 @@ export function RecordsPublicTab({ features = {} }) {
             ))}
           </tbody>
         </table>
+        </div>
         <Pagination
           page={pg.page}
           totalPages={pg.totalPages}
@@ -434,6 +449,7 @@ export function TransparencyPublicTab() {
         {!compList.length ? (
           <p className="muted" style={{ margin: 0 }}>No resolved 311/code cases recorded yet.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="311 & Code Response Time by Category" style={{ overflowX: 'auto' }}>
           <table aria-label="311 & Code Response Time by Category">
             <thead>
               <tr><th scope="col">Category</th><th scope="col">Total Cases</th><th scope="col">Resolved</th><th scope="col">Avg Resolution Time</th></tr>
@@ -458,6 +474,7 @@ export function TransparencyPublicTab() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
@@ -466,6 +483,7 @@ export function TransparencyPublicTab() {
         {!permList.length ? (
           <p className="muted" style={{ margin: 0 }}>No permit applications recorded yet.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Permit Turnaround Times by Type" style={{ overflowX: 'auto' }}>
           <table aria-label="Permit Turnaround Times by Type">
             <thead>
               <tr><th scope="col">Permit Type</th><th scope="col">Applications</th><th scope="col">Approved / Issued</th><th scope="col">Avg Turnaround</th></tr>
@@ -490,6 +508,7 @@ export function TransparencyPublicTab() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
@@ -498,6 +517,7 @@ export function TransparencyPublicTab() {
         {!foiaList.length ? (
           <p className="muted" style={{ margin: 0 }}>No FOIA requests recorded yet.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="FOIA Fulfillment Compliance by Department" style={{ overflowX: 'auto' }}>
           <table aria-label="FOIA Fulfillment Compliance by Department">
             <thead>
               <tr><th scope="col">Department</th><th scope="col">Total Requests</th><th scope="col">Fulfilled</th><th scope="col">On-Time Rate</th><th scope="col">Avg Days</th></tr>
@@ -514,6 +534,7 @@ export function TransparencyPublicTab() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

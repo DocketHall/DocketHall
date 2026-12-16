@@ -692,7 +692,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
             <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
               <h2 style={{ margin: 0 }}>All Blog Posts ({posts.length})</h2>
               <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-                <select aria-label="Cat Filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
                   <option value="">All Categories</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -718,6 +718,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
               <p className="muted">No matching blog posts yet.</p>
             ) : (
               <>
+              <div role="region" tabIndex={0} aria-label="All Blog Posts" style={{ overflowX: 'auto' }}>
               <table aria-label="All Blog Posts">
                 <thead>
                   <tr>
@@ -781,10 +782,11 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         </td>
                         <td>
                           <div className="actions">
-                            <button type="button" className="btn sm" onClick={() => startEditPost(p)}>Edit</button>
+                            <button type="button" className="btn sm" aria-label={`Edit post ${p.title}`} onClick={() => startEditPost(p)}>Edit</button>
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`${p.is_published ? 'Unpublish' : 'Publish'} post ${p.title}`}
                               onClick={async () => {
                                 await api(`/api/blog/posts/${p.id}`, {
                                   method: 'PATCH',
@@ -798,6 +800,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                             <button
                               type="button"
                               className="btn sm danger"
+                              aria-label={`Delete post ${p.title}`}
                               onClick={async () => {
                                 if (!(await confirmAction(`Delete post "${p.title}"?`))) return;
                                 await api(`/api/blog/posts/${p.id}`, { method: 'DELETE' });
@@ -813,6 +816,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                   })}
                 </tbody>
               </table>
+              </div>
               <Pagination
                 page={postsPg.page}
                 totalPages={postsPg.totalPages}

@@ -126,6 +126,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       ) : (
         <div className="card">
           <h2>My Permits</h2>
+          <div role="region" tabIndex={0} aria-label="My Permits" style={{ overflowX: 'auto' }}>
           <table aria-label="My Permits">
             <thead>
               <tr>
@@ -168,6 +169,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                           <button
                             type="button"
                             className="btn sm primary"
+                            aria-label={`Resume Draft permit ${p.permit_number}`}
                             onClick={() => {
                               sessionStorage.setItem('civicdesk_permit_draft_id', String(p.id));
                               onNavigate('#permits-apply');
@@ -178,6 +180,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Open permit ${p.permit_number}`}
                             onClick={() => openPermit(p.id)}
                           >
                             Open
@@ -185,6 +188,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                           <button
                             type="button"
                             className="btn sm danger"
+                            aria-label={`Delete draft permit ${p.permit_number}`}
                             onClick={async () => {
                               await api(`/api/permits/${p.id}`, { method: 'DELETE' });
                               showToast(`Draft ${p.permit_number} deleted`, 'ok');
@@ -196,11 +200,12 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                         </>
                       ) : (
                         <>
-                          <button type="button" className="btn sm primary" onClick={() => openPermit(p.id)}>Open</button>
-                          <a className="btn sm" href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
+                          <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
+                          <a className="btn sm" aria-label={`PDF for permit ${p.permit_number} (opens in new tab)`} href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
                           {safeHttpUrl(paymentInfo.url) && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
                             <a
                               className="btn sm"
+                              aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
                               href={buildPermitPaymentUrl(paymentInfo.url, p)}
                               target="_blank"
                               rel="noreferrer"
@@ -212,6 +217,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`Renew permit ${p.permit_number}`}
                               onClick={async () => {
                                 const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
                                 showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
@@ -230,6 +236,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={pg.page}
             totalPages={pg.totalPages}

@@ -135,12 +135,12 @@ export default function UtilityAccountsTab() {
       <div className="card" style={{ padding: '1rem' }}>
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
-            <h3 style={{ margin: 0 }}>Utility Accounts &amp; Meter Transfers</h3>
+            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Utility Accounts &amp; Meter Transfers</h1>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
               Manage customer accounts tied to water meters and parcels, approve new resident applications, and transfer meters when properties change hands.
             </p>
           </div>
-          <button type="button" className="btn primary" onClick={() => setShowNew((v) => !v)}>
+          <button type="button" className="btn primary" aria-expanded={showNew} onClick={() => setShowNew((v) => !v)}>
             {showNew ? 'Cancel' : '+ New Utility Account'}
           </button>
         </div>
@@ -182,7 +182,7 @@ export default function UtilityAccountsTab() {
         ) : !filtered.length ? (
           <p className="muted">No utility accounts match your filter.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable utility accounts list">
+          <div role="region" aria-label="Utility accounts" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Utility accounts">
               <thead>
                 <tr>
@@ -216,7 +216,7 @@ export default function UtilityAccountsTab() {
                     <td>
                       <div className="actions">
                         {a.status === 'pending' && (
-                          <button type="button" className="btn sm primary" onClick={() => handleApprove(a)}>
+                          <button type="button" className="btn sm primary" aria-label={`Approve utility account ${a.account_number}`} onClick={() => handleApprove(a)}>
                             Approve
                           </button>
                         )}
@@ -224,6 +224,7 @@ export default function UtilityAccountsTab() {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Transfer utility account ${a.account_number}`}
                             onClick={() => {
                               setTransferSource(a);
                               setTransferForm({
@@ -251,9 +252,9 @@ export default function UtilityAccountsTab() {
 
       {transferSource && (
         <form onSubmit={handleTransfer} className="card" style={{ padding: '1rem', borderLeft: '4px solid #2563eb' }}>
-          <h3 style={{ marginTop: 0 }}>
+          <h2 style={{ marginTop: 0 }}>
             Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})
-          </h3>
+          </h2>
           <p className="muted" style={{ fontSize: '.85rem' }}>
             Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance ${Number(transferSource.previous_balance || 0).toFixed(2)}) and opens a new active account for the incoming resident.
           </p>

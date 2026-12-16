@@ -72,7 +72,7 @@ export default function ComplaintLogPage({ initialId = null }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0 }}>Complaint Log Book</h2>
+        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Complaint Log Book</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
           Official log of written, anonymous, and investigated oral complaints and their final resolutions.
           Complainant names and confidential data are excluded per applicable public-records law.
@@ -101,7 +101,7 @@ export default function ComplaintLogPage({ initialId = null }) {
       </div>
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div className="card" style={{ overflowX: 'auto' }}>
+        <div className="card" role="region" aria-label="Complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
           {loading ? (
             <p className="muted">Loading complaint log...</p>
           ) : items.length === 0 ? (
@@ -175,7 +175,7 @@ export default function ComplaintLogPage({ initialId = null }) {
         {selected && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>{selected.complaint_number}</h3>
+              <h2 style={{ margin: 0 }}>{selected.complaint_number}</h2>
               <button type="button" className="btn sm" onClick={() => selectCase(null)}>
                 Close
               </button>

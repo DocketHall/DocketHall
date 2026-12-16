@@ -115,6 +115,7 @@ export default function CalendarPrefsPage() {
           </div>
         </form>
 
+        <div role="region" aria-label="Reservable facilities" tabIndex={0} style={{ overflowX: 'auto' }}>
         <table aria-label="Reservable facilities">
           <thead>
             <tr><th scope="col">Facility</th><th scope="col">Daily Fee</th><th scope="col">Hourly Fee</th><th scope="col">Deposit</th><th scope="col">Capacity</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
@@ -193,6 +194,7 @@ export default function CalendarPrefsPage() {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={fac.is_active ? `Hide facility ${fac.name}` : `Enable facility ${fac.name}`}
                       onClick={async () => {
                         await api(`/api/calendar/facilities/${fac.id}`, {
                           method: 'PATCH',
@@ -206,6 +208,7 @@ export default function CalendarPrefsPage() {
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Remove facility ${fac.name}`}
                       onClick={async () => {
                         if (!(await confirmAction(`Remove "${fac.name}" and its reservations?`))) return;
                         await api(`/api/calendar/facilities/${fac.id}`, { method: 'DELETE' });
@@ -220,6 +223,7 @@ export default function CalendarPrefsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       <ModuleNotificationsCard

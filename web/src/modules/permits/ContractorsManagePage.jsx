@@ -393,6 +393,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No contractor or business licenses match your filter.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" style={{ overflowX: 'auto' }}>
           <table aria-label="Registered Contractors & Businesses">
             <thead>
               <tr>
@@ -439,6 +440,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm"
+                        aria-expanded={openPermitsId === c.id}
+                        aria-label={openPermitsId === c.id ? `Hide Permits for ${c.business_name || c.license_number}` : `Permits for ${c.business_name || c.license_number}`}
                         onClick={async () => {
                           if (openPermitsId === c.id) {
                             setOpenPermitsId(null);
@@ -460,6 +463,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`Edit contractor ${c.business_name || c.license_number}`}
                         onClick={() => {
                           setEditId(c.id);
                           setTab('add');
@@ -487,6 +491,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete contractor ${c.company_name || c.name}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete license "${c.license_number}"?`))) return;
                           await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });
@@ -529,6 +534,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       )}

@@ -73,8 +73,9 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                     color: 'inherit',
                   }}
                 >
-                  <strong style={{ color: 'var(--cd-primary, #2563eb)' }}>{l.label} &rarr;</strong>
+                  <strong style={{ color: 'var(--cd-primary, #2563eb)' }}>{l.label} <span aria-hidden="true">&rarr;</span></strong>
                   {l.description && <div className="muted" style={{ fontSize: '.83rem', marginTop: 3 }}>{l.description}</div>}
+                  {isExternal && <span className="sr-only"> (opens in new tab)</span>}
                 </a>
               );
             })}
@@ -116,6 +117,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                       type="button"
                       className="btn sm"
                       aria-expanded={isOpen}
+                      aria-label={`${isOpen ? 'Collapse' : 'Read Page'}: ${p.title}`}
                       onClick={() => {
                         const nextOpen = isOpen ? null : p.id;
                         setOpenId(nextOpen);
@@ -239,6 +241,7 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
                   <button
                     type="button"
                     className={`btn sm ${activeFormId === frm.id ? 'primary' : ''}`}
+                    aria-label={`${frm.form_kind === 'poll' ? 'Vote / View Poll' : 'Open Form'}: ${frm.title}`}
                     onClick={() => {
                       setActiveFormId(frm.id);
                       setResponses({});

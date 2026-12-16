@@ -30,11 +30,12 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
   return (
     <dialog
       ref={dlgRef}
+      aria-labelledby="agenda-quick-guide-title"
       onCancel={(e) => { e.preventDefault(); onClose?.(); }}
       style={{ maxWidth: 680, width: '94%' }}
     >
       <div className="between" style={{ marginBottom: '.75rem' }}>
-        <h2 style={{ margin: 0 }}>Clerk &amp; Councilmember Quick Guide</h2>
+        <h2 id="agenda-quick-guide-title" style={{ margin: 0 }}>Clerk &amp; Councilmember Quick Guide</h2>
         <button type="button" className="btn sm" onClick={onClose}>Close</button>
       </div>
 

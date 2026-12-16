@@ -374,7 +374,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <h2 style={{ margin: 0 }}>All Posts ({items.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <select aria-label="Cat Filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+            <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
               <option value="">All Categories</option>
               {NOTICE_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
@@ -393,6 +393,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           <p className="muted">No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</p>
         ) : (
           <>
+          <div role="region" tabIndex={0} aria-label="All Posts" style={{ overflowX: 'auto' }}>
           <table aria-label="All Posts">
             <thead>
               <tr>
@@ -424,11 +425,12 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                   </td>
                   <td>
                     <div className="actions">
-                      <button type="button" className="btn sm" onClick={() => startEdit(n)}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit notice ${n.title}`} onClick={() => startEdit(n)}>Edit</button>
                       {(n.category === 'job' || n.category === 'bid') && (
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Responses for ${n.title}`}
                           onClick={async () => {
                             try {
                               const d = await api(`/api/notices/${n.id}/responses`);
@@ -444,6 +446,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`${n.is_published ? 'Unpublish' : 'Publish'} notice ${n.title}`}
                         onClick={async () => {
                           await api(`/api/notices/${n.id}`, {
                             method: 'PATCH',
@@ -457,6 +460,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete notice ${n.title}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete "${n.title}"?`))) return;
                           await api(`/api/notices/${n.id}`, { method: 'DELETE' });
@@ -471,6 +475,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={pg.page}
             totalPages={pg.totalPages}
@@ -513,6 +518,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           {!respPanel.items.length ? (
             <p className="muted" style={{ margin: 0 }}>No responses submitted yet.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} style={{ overflowX: 'auto' }}>
             <table aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
               <thead>
                 <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
@@ -529,6 +535,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

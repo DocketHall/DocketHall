@@ -48,7 +48,7 @@ export default function MyComplaintsPage({ onNavigate }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ margin: 0 }}>My Complaints</h2>
+          <h1 style={{ margin: 0, fontSize: '1.35rem' }}>My Complaints</h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
             Track non-anonymous complaints you have submitted. Anonymous filings are tracked in the public Complaint Log Book.
           </p>
@@ -121,13 +121,19 @@ export default function MyComplaintsPage({ onNavigate }) {
                     }}
                     style={{ display: 'flex', gap: 6 }}
                   >
-                    <input aria-label="Reply to city staff"
+                    <input
+                      aria-label={`Reply to city staff on ${c.complaint_number}`}
                       style={{ flex: 1 }}
                       placeholder="Reply to city staff..."
                       value={replyById[c.id] || ''}
                       onChange={(e) => setReplyById((prev) => ({ ...prev, [c.id]: e.target.value }))}
                     />
-                    <button type="submit" className="btn sm primary" disabled={sendingId === c.id}>
+                    <button
+                      type="submit"
+                      className="btn sm primary"
+                      aria-label={sendingId === c.id ? `Sending reply on ${c.complaint_number}` : `Send reply on ${c.complaint_number}`}
+                      disabled={sendingId === c.id}
+                    >
                       {sendingId === c.id ? 'Sending…' : 'Send'}
                     </button>
                   </form>

@@ -250,7 +250,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                       <strong>{chk.label}</strong>
                     </div>
                     {!chk.done && safeHttpUrl(chk.route) && (
-                      <a className="btn sm" href={safeHttpUrl(chk.route)}>Configure &rarr;</a>
+                      <a className="btn sm" aria-label={`Configure ${chk.label}`} href={safeHttpUrl(chk.route)}>
+                        Configure <span aria-hidden="true">&rarr;</span>
+                      </a>
                     )}
                   </div>
                 ))}
@@ -455,6 +457,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
         {snapshots.length > 0 && (
           <div style={{ marginTop: '.85rem' }}>
             <h3 style={{ fontSize: '.95rem', marginBottom: '.4rem' }}>Recent Offsite Snapshots ({snapshots.length})</h3>
+            <div role="region" tabIndex={0} aria-label="Recent Offsite Snapshots" style={{ overflowX: 'auto' }}>
             <table aria-label="Recent Offsite Snapshots">
               <thead>
                 <tr><th scope="col">Object Key</th><th scope="col">Size</th><th scope="col">Timestamp</th><th scope="col">Action</th></tr>
@@ -469,6 +472,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={downloadingKey === s.object_key ? `Downloading snapshot ${s.object_key}` : `Download snapshot ${s.object_key}`}
                         disabled={downloadingKey === s.object_key}
                         onClick={async () => {
                           setDownloadingKey(s.object_key);
@@ -488,6 +492,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>

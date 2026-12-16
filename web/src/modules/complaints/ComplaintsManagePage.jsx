@@ -390,14 +390,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       <div className={`complaints-split-layout${selected ? '' : ' single'}`}>
-        <div className="card" style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable complaints list">
+        <div className="card" role="region" aria-label="Complaints queue" tabIndex={0} style={{ overflowX: 'auto' }}>
           {loading ? (
             <p className="muted">Loading complaints...</p>
           ) : items.length === 0 ? (
             <p className="muted">No complaints match the current filters.</p>
           ) : (
             <>
-            <table aria-label="Code enforcement complaints" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Complaints and code enforcement cases" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>#</th>
@@ -827,7 +827,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               </summary>
               <div style={{ display: 'grid', gap: 8 }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select aria-label="Doc Category"
+                <select aria-label="Document category"
                   className="input"
                   style={{ width: 'auto' }}
                   value={docCategory}
@@ -848,7 +848,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   />
                   <span>Confidential (exclude from public log)</span>
                 </label>
-                <input aria-label="Upload file"
+                <input aria-label="Upload complaint supporting documents"
                   type="file"
                   multiple
                   disabled={uploading}

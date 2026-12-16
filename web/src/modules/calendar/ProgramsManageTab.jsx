@@ -237,7 +237,7 @@ export default function ProgramsManageTab({ onCountChange }) {
         {!programs.length ? (
           <p className="muted">No programs created yet.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Programs & Activities" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Programs & Activities" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -273,8 +273,8 @@ export default function ProgramsManageTab({ onCountChange }) {
                         <button type="button" className="btn sm primary" onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
                         </button>
-                        <button type="button" className="btn sm" onClick={() => startEdit(p)}>Edit</button>
-                        <button type="button" className="btn sm danger" onClick={() => deleteProgram(p)}>Delete</button>
+                        <button type="button" className="btn sm" aria-label={`Edit program ${p.title || p.name}`} onClick={() => startEdit(p)}>Edit</button>
+                        <button type="button" className="btn sm danger" aria-label={`Delete program ${p.title || p.name}`} onClick={() => deleteProgram(p)}>Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -312,7 +312,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           ) : roster.length === 0 ? (
             <p className="muted">No registrations yet.</p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Program roster" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="Roster" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>

@@ -179,6 +179,7 @@ export function BlogCategoriesTab({
 
           <div className="card">
             <h2>Blog Categories ({categories.length})</h2>
+            <div role="region" tabIndex={0} aria-label="Blog Categories" style={{ overflowX: 'auto' }}>
             <table aria-label="Blog Categories">
               <thead>
                 <tr>
@@ -212,13 +213,15 @@ export function BlogCategoriesTab({
                           target="_blank"
                           rel="noreferrer"
                           className="btn sm"
+                          aria-label={`RSS feed for ${c.name} (opens in new tab)`}
                         >
                           RSS
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        <button type="button" className="btn sm" onClick={() => startEditCategory(c)}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit category ${c.name}`} onClick={() => startEditCategory(c)}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Delete category ${c.name}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Delete category "${c.name}" and all of its posts and comments?`))) return;
                             await api(`/api/blog/categories/${c.id}`, { method: 'DELETE' });
@@ -233,6 +236,7 @@ export function BlogCategoriesTab({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
   );
@@ -243,7 +247,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
         <div className="card">
           <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <h2 style={{ margin: 0 }}>Resident Comment Moderation</h2>
-            <div className="actions">
+            <div className="actions" role="group" aria-label="Filter comments by status">
               {[
                 { key: 'pending', label: `Pending (${commentData.counts.pending || 0})` },
                 { key: 'approved', label: `Approved (${commentData.counts.approved || 0})` },
@@ -253,6 +257,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                 <button
                   key={opt.key}
                   type="button"
+                  aria-pressed={commentFilter === opt.key}
                   className={`btn sm${commentFilter === opt.key ? ' primary' : ''}`}
                   onClick={() => setCommentFilter(opt.key)}
                 >
@@ -265,6 +270,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
           {commentData.items.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No comments in this queue.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" style={{ overflowX: 'auto' }}>
             <table aria-label="Resident Comment Moderation">
               <thead>
                 <tr>
@@ -299,6 +305,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                             <button
                               type="button"
                               className="btn sm primary"
+                              aria-label={`Approve comment by ${cm.author_name || cm.id}`}
                               onClick={async () => {
                                 await api(`/api/blog/comments/${cm.id}`, {
                                   method: 'PATCH',
@@ -314,6 +321,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`Reject comment by ${cm.author_name || cm.id}`}
                               onClick={async () => {
                                 await api(`/api/blog/comments/${cm.id}`, {
                                   method: 'PATCH',
@@ -328,6 +336,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                           <button
                             type="button"
                             className="btn sm danger"
+                            aria-label={`Delete comment by ${cm.author_name || cm.id}`}
                             onClick={async () => {
                               await api(`/api/blog/comments/${cm.id}`, { method: 'DELETE' });
                               await Promise.all([loadComments(), loadPosts()]);
@@ -342,6 +351,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
   );

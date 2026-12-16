@@ -214,7 +214,7 @@ export default function WebhooksTab() {
         {!webhooks.length ? (
           <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Configured Endpoints" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Configured Endpoints" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -237,16 +237,28 @@ export default function WebhooksTab() {
                     <td style={{ fontSize: '.8rem' }}>{(h.events || []).join(', ')}</td>
                     <td style={{ fontFamily: 'monospace', fontSize: '.78rem' }}>{h.secret_preview || '—'}</td>
                     <td>
-                      <button type="button" className={`btn sm${h.enabled ? ' primary' : ''}`} onClick={() => toggleEnabled(h)}>
+                      <button
+                        type="button"
+                        className={`btn sm${h.enabled ? ' primary' : ''}`}
+                        aria-pressed={Boolean(h.enabled)}
+                        aria-label={h.enabled ? `Enabled webhook ${h.name || h.target_url}, click to disable` : `Disabled webhook ${h.name || h.target_url}, click to enable`}
+                        onClick={() => toggleEnabled(h)}
+                      >
                         {h.enabled ? 'Enabled' : 'Disabled'}
                       </button>
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem' }}>
-                        <button type="button" className="btn sm" disabled={testingId === h.id} onClick={() => testHook(h)}>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={testingId === h.id ? `Testing webhook ${h.name || h.target_url}` : `Send Test for webhook ${h.name || h.target_url}`}
+                          disabled={testingId === h.id}
+                          onClick={() => testHook(h)}
+                        >
                           {testingId === h.id ? 'Testing…' : 'Send Test'}
                         </button>
-                        <button type="button" className="btn sm danger" onClick={() => deleteHook(h)}>Delete</button>
+                        <button type="button" className="btn sm danger" aria-label={`Delete webhook ${h.name || h.url}`} onClick={() => deleteHook(h)}>Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -262,7 +274,7 @@ export default function WebhooksTab() {
         {!deliveries.length ? (
           <div className="empty-state">No webhook deliveries recorded yet.</div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Recent Deliveries" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Recent Deliveries" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>

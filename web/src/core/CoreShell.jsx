@@ -458,6 +458,7 @@ export default function CoreShell() {
       'sla-rules': 'SLA & Escalations',
       'pdf-accessibility': 'PDF Accessibility',
       'preferences-backup': 'Backup & Restore',
+      billing: 'Utility Bills, Citations & Fees',
     };
     if (adminMap[activeSection]) {
       return {
@@ -690,7 +691,7 @@ export default function CoreShell() {
                 }}
               >
                 <span style={{ color: '#475569', fontWeight: 600 }}>Menu</span>
-                <div style={{ display: 'inline-flex', gap: '.2rem' }}>
+                <div role="group" aria-label="Admin menu mode" style={{ display: 'inline-flex', gap: '.2rem' }}>
                   <button
                     type="button"
                     onClick={() => setUiMode('simple')}
@@ -1060,8 +1061,8 @@ export default function CoreShell() {
         </div>
       </footer>
 
-      <dialog ref={pwDlgRef} onCancel={(e) => { e.preventDefault(); setPwOpen(false); }}>
-        <h2>Change Password</h2>
+      <dialog ref={pwDlgRef} aria-labelledby="pw-dialog-title" onCancel={(e) => { e.preventDefault(); setPwOpen(false); }}>
+        <h2 id="pw-dialog-title">Change Password</h2>
         <form
           onSubmit={async (e) => {
             e.preventDefault();

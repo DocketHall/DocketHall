@@ -24,7 +24,7 @@ import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import Pagination, { usePagination } from './Pagination.jsx';
 
-const BILLING_TABS = ['ledger', 'create', 'reconciliation'];
+const BILLING_TABS = ['ledger', 'create', 'tools', 'reconciliation'];
 
 const BILL_TYPE_LABELS = {
   utility: 'Utility Bill',
@@ -330,6 +330,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           ) : !recSummary.length ? (
             <p className="muted" style={{ margin: 0 }}>No billing records match the selected filters.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" style={{ overflowX: 'auto' }}>
             <table aria-label="GL account reconciliation summary">
               <thead>
                 <tr>
@@ -352,6 +353,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -495,7 +497,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           <p className="muted">No utility bills, citations, or fees found.</p>
         ) : (
           <>
-          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable bills and ledger">
+          <div role="region" aria-label="Bills and ledger" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Bills and ledger">
               <thead>
                 <tr>
@@ -539,31 +541,30 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                     </td>
                     <td>
                       <div className="actions">
-                        <a className="btn sm" href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
+                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
-                          <span className="sr-only"> receipt for {b.reference_number} (opens in new tab)</span>
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                         {b.payment_status !== 'paid' && (
                           <>
-                            <button type="button" className="btn sm" aria-label={`Payment for ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
+                            <button type="button" className="btn sm" aria-label={`Record Payment for bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
                               Payment
                             </button>
-                            <button type="button" className="btn sm" aria-label={`Mark Paid for ${b.reference_number}`} onClick={() => handleSetStatus(b, 'paid')}>
+                            <button type="button" className="btn sm" aria-label={`Mark Paid for bill ${b.reference_number}`} onClick={() => handleSetStatus(b, 'paid')}>
                               Mark Paid
                             </button>
                           </>
                         )}
                         {(b.payment_status === 'paid' || b.payment_status === 'partial') && (
-                          <button type="button" className="btn sm" aria-label={`Refund for ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'refund')}>
+                          <button type="button" className="btn sm" aria-label={`Refund bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'refund')}>
                             Refund
                           </button>
                         )}
                         {b.payment_status === 'unpaid' && (
-                          <button type="button" className="btn sm" aria-label={`Waive ${b.reference_number}`} onClick={() => handleSetStatus(b, 'waived')}>
+                          <button type="button" className="btn sm" aria-label={`Waive bill ${b.reference_number}`} onClick={() => handleSetStatus(b, 'waived')}>
                             Waive
                           </button>
                         )}
-                        <button type="button" className="btn sm danger" aria-label={`Delete ${b.reference_number}`} onClick={() => handleDelete(b)}>
+                        <button type="button" className="btn sm danger" aria-label={`Delete bill ${b.reference_number}`} onClick={() => handleDelete(b)}>
                           Delete
                         </button>
                       </div>

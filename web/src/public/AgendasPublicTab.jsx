@@ -206,6 +206,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <p className="muted" role="status">No finalized agendas are currently published.</p>
           ) : (
             <>
+            <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" style={{ overflowX: 'auto' }}>
             <table>
               <caption className="sr-only">Published meeting agendas and minutes</caption>
               <thead>
@@ -268,6 +269,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             ))}
           </tbody>
         </table>
+            </div>
         <Pagination
           page={pg.page}
           totalPages={pg.totalPages}
@@ -336,7 +338,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                   requestAnimationFrame(() => listHeadingRef.current?.focus?.());
                 }}
               >
-                ← Back to All Agendas
+                <span aria-hidden="true">←</span> Back to All Agendas
               </button>
               <div>
                 <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
@@ -375,10 +377,11 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`${it.video_timestamp} — Jump to ${it.title}`}
                               onClick={() => jumpToTimestamp(agendaDetail, it.video_timestamp)}
                               title={`Jump video to ${it.video_timestamp}`}
                             >
-                              ▶ {it.video_timestamp}
+                              <span aria-hidden="true">▶</span> {it.video_timestamp}
                             </button>
                           )}
                         </div>

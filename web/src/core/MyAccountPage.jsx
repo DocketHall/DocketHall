@@ -276,6 +276,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm primary"
+                      aria-label={payingKey === item.key ? `Redirecting to pay ${item.label}` : `Pay Online for ${item.label}`}
                       disabled={payingKey === item.key}
                       onClick={() => handlePayOnline(item)}
                     >
@@ -284,6 +285,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                   ) : data?.external_payment_url ? (
                     <a
                       className="btn sm primary"
+                      aria-label={`Pay Online for ${item.label} (opens in new tab)`}
                       href={buildItemPaymentUrl(data.external_payment_url, {
                         reference_number: item.reference_number || (item.label.split(' ').slice(1).join(' ')),
                         fee_amount: item.fee_amount,
@@ -303,26 +305,29 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`View ${item.label}`}
                       onClick={() => onNavigate(`my-permits/${item.item_id}`)}
                     >
-                      View Permit →
+                      View Permit <span aria-hidden="true">→</span>
                     </button>
                   )}
                   {item.item_type === 'reservation' && (
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`View ${item.label}`}
                       onClick={() => setTab('reservations')}
                     >
-                      View Reservation →
+                      View Reservation <span aria-hidden="true">→</span>
                     </button>
                   )}
                   {item.item_type === 'bill' && (
                     <a
                       className="btn sm"
+                      aria-label={`View / Pay ${item.label}`}
                       href={item.reference_number ? `/pay?ref=${encodeURIComponent(item.reference_number)}` : '/pay'}
                     >
-                      View / Pay →
+                      View / Pay <span aria-hidden="true">→</span>
                     </a>
                   )}
                 </div>
@@ -464,7 +469,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to see facility reservations matched to your email.'}
             </p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My Facility Reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="My Facility Reservations">
                 <thead>
                   <tr>
@@ -513,7 +518,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to see FOIA requests matched to your email.'}
             </p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="My FOIA / Public Records Requests">
                 <thead>
                   <tr>
@@ -569,7 +574,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to link utility bills and citations, or look up by account/citation # on the public portal.'}
             </p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="My Utility Bills, Citations & Fees">
                 <thead>
                   <tr>
@@ -614,7 +619,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     : 'Add an email address above to see form submissions matched to your email.'}
                 </p>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
+                <div role="region" aria-label="Submitted Forms" tabIndex={0} style={{ overflowX: 'auto' }}>
                   <table aria-label="Submitted Forms">
                     <thead>
                       <tr>

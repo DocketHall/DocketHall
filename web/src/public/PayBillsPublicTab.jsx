@@ -146,7 +146,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
         results.length === 0 ? (
           <p className="muted" role="status">No matching utility bills, citations, or fees found for "{query.trim()}".</p>
         ) : (
-          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable bills, citations, and fees">
+          <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table>
               <caption className="sr-only">Public bills, citations, and fees</caption>
               <thead>
@@ -191,22 +191,16 @@ export default function PayBillsPublicTab({ billType = '' }) {
                     </td>
                     <td>
                       <div className="actions">
-                        <a
-                          className="btn sm"
-                          href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
+                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
-                          <span className="sr-only"> receipt for {b.reference_number} (opens in new tab)</span>
-                        </a>
+                        <span className="sr-only"> (opens in new tab)</span></a>
                         {b.payment_status === 'unpaid' && (
                           <>
                             {paymentsEnabled ? (
                               <button
                                 type="button"
                                 className="btn sm primary"
-                                aria-label={payingId === b.id ? `Redirecting to pay ${b.reference_number}` : `Pay Online for ${b.reference_number}`}
+                                aria-label={payingId === b.id ? `Redirecting to pay bill ${b.reference_number}` : `Pay Online for bill ${b.reference_number}`}
                                 disabled={payingId === b.id}
                                 onClick={() => startPay(b)}
                               >
@@ -215,13 +209,13 @@ export default function PayBillsPublicTab({ billType = '' }) {
                             ) : externalPaymentUrl ? (
                               <a
                                 className="btn sm primary"
+                                aria-label={`Pay Online for bill ${b.reference_number} (opens in new tab)`}
                                 href={buildItemPaymentUrl(externalPaymentUrl, b)}
                                 target="_blank"
                                 rel="noreferrer"
                               >
                                 Pay Online
-                                <span className="sr-only"> for {b.reference_number} (opens in new tab)</span>
-                              </a>
+                              <span className="sr-only"> (opens in new tab)</span></a>
                             ) : (
                               <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                             )}

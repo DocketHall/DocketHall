@@ -98,11 +98,11 @@ function AgendaCommentsPanel({ agendaId }) {
                 </div>
                 <div className="actions">
                   {c.status === 'approved' ? (
-                    <button type="button" className="btn sm" onClick={() => setStatus(c.id, 'hidden')}>Hide</button>
+                    <button type="button" className="btn sm" aria-label={`Hide comment by ${c.author_name || c.id}`} onClick={() => setStatus(c.id, 'hidden')}>Hide</button>
                   ) : (
-                    <button type="button" className="btn sm" onClick={() => setStatus(c.id, 'approved')}>Approve</button>
+                    <button type="button" className="btn sm" aria-label={`Approve comment by ${c.author_name || c.id}`} onClick={() => setStatus(c.id, 'approved')}>Approve</button>
                   )}
-                  <button type="button" className="btn sm" onClick={() => removeComment(c.id)}>Delete</button>
+                  <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} onClick={() => removeComment(c.id)}>Delete</button>
                 </div>
               </div>
               <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
@@ -329,7 +329,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
               aria-controls="agenda-more-actions-menu"
               onClick={() => setMoreOpen(v => !v)}
             >
-              More Actions ▾
+              More Actions <span aria-hidden="true">▾</span>
             </button>
             {moreOpen && (
               <div

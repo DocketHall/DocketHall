@@ -710,8 +710,8 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                     </button>
                   </div>
                 </div>
-                <div style={{ maxHeight: 260, overflowY: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-                  <table aria-label="Discovered city code URLs for import">
+                <div role="region" tabIndex={0} aria-label="City Code import preview" style={{ maxHeight: 260, overflowY: 'auto', overflowX: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                  <table aria-label="City Code import preview">
                     <thead>
                       <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
                     </thead>

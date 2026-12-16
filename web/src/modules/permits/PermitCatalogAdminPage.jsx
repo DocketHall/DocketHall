@@ -128,7 +128,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     onChange={(e) => setEditDraft(d => ({ ...d, section: e.target.value }))}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
                   />
-                  <select aria-label="Filter permit catalog admin"
+                  <select aria-label="Field type"
                     value={editDraft.type || 'text'}
                     onChange={(e) => setEditDraft(d => ({ ...d, type: e.target.value }))}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
@@ -190,6 +190,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`Edit custom field ${f.label}`}
                       style={{ fontSize: '.72rem', padding: '1px 6px' }}
                       onClick={() => { setEditIdx(idx); setEditDraft({ ...f }); }}
                     >
@@ -218,7 +219,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
           onChange={(e) => setSection(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
-        <select aria-label="Ftype" value={ftype} onChange={(e) => setFtype(e.target.value)} style={{ fontSize: '.76rem', padding: '3px 6px' }}>
+        <select aria-label="New question field type" value={ftype} onChange={(e) => setFtype(e.target.value)} style={{ fontSize: '.76rem', padding: '3px 6px' }}>
           <option value="text">Short Text</option>
           <option value="textarea">Long Text</option>
           <option value="yes_no_explain">Yes / No + Explain</option>
@@ -317,6 +318,7 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
                   style={{ fontSize: '.72rem', padding: '1px 5px' }}
                   disabled={idx === 0}
                   onClick={() => moveStep(idx, -1)}
+                  aria-label={`Move workflow step ${idx + 1} up`}
                   title="Move up"
                 >
                   &uarr;
@@ -327,6 +329,7 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
                   style={{ fontSize: '.72rem', padding: '1px 5px' }}
                   disabled={idx === steps.length - 1}
                   onClick={() => moveStep(idx, 1)}
+                  aria-label={`Move workflow step ${idx + 1} down`}
                   title="Move down"
                 >
                   &darr;
@@ -471,7 +474,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
           style={{ cursor: 'pointer', flex: 1, minWidth: 240 }}
         >
-          <span style={{ display: 'inline-block', width: '1.1rem', fontWeight: 700, color: '#475569' }}>
+          <span aria-hidden="true" style={{ display: 'inline-block', width: '1.1rem', fontWeight: 700, color: '#475569' }}>
             {expanded ? '▾' : '▸'}
           </span>
           <strong style={{ fontSize: '1.02rem' }}>{permitType.name}</strong>
@@ -503,15 +506,28 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           {permitType.description && <div className="muted" style={{ fontSize: '.84rem', marginTop: 2, marginLeft: '1.1rem' }}>{permitType.description}</div>}
         </div>
         <div className="actions">
-          <button type="button" className="btn sm" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+          <button
+            type="button"
+            className="btn sm"
+            aria-expanded={expanded}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${permitType.name}`}
+            onClick={() => setExpanded(v => !v)}
+          >
             {expanded ? 'Collapse' : 'Expand'}
           </button>
-          <button type="button" className="btn sm" aria-expanded={editingCat} onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}>
+          <button
+            type="button"
+            className="btn sm"
+            aria-expanded={editingCat}
+            aria-label={`${editingCat ? 'Close Editor' : 'Edit Category & Form'} for ${permitType.name}`}
+            onClick={() => (editingCat ? setEditingCat(false) : startEditCat())}
+          >
             {editingCat ? 'Close Editor' : 'Edit Category & Form'}
           </button>
           <button
             type="button"
             className="btn sm danger"
+            aria-label={`Remove Category ${permitType.name}`}
             onClick={async () => {
               if (!(await confirmAction(`Remove category "${permitType.name}" and its items?`))) return;
               try {
@@ -654,7 +670,8 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
 
       {expanded && (
         <>
-          <table aria-label="Permit items and uses">
+          <div role="region" aria-label={`Permit items in ${permitType.name}`} tabIndex={0} style={{ overflowX: 'auto' }}>
+          <table aria-label={`Permit items in ${permitType.name}`}>
         <thead>
           <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
         </thead>
@@ -716,6 +733,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       <button
                         type="button"
                         className="btn sm primary"
+                        aria-label={`Save permit item ${u.name}`}
                         onClick={async () => {
                           if (!useDraft.name.trim()) return;
                           try {
@@ -741,7 +759,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       >
                         Save
                       </button>
-                      <button type="button" className="btn sm" onClick={() => { setEditingUseId(null); setUseDraft(null); }}>
+                      <button type="button" className="btn sm" aria-label={`Cancel editing ${u.name}`} onClick={() => { setEditingUseId(null); setUseDraft(null); }}>
                         Cancel
                       </button>
                     </div>
@@ -762,6 +780,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`Edit permit type ${u.name}`}
                       onClick={() => {
                         setEditingUseId(u.id);
                         setUseDraft({
@@ -779,6 +798,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Remove permit type ${u.name}`}
                       onClick={async () => {
                         await api(`/api/permits/admin/uses/${u.id}`, { method: 'DELETE' });
                         await onReload();
@@ -793,6 +813,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           })}
         </tbody>
       </table>
+      </div>
 
       <form
         className="row"

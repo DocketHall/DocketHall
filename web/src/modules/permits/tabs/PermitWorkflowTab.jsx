@@ -201,7 +201,8 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         {!workflow.length ? (
           <p className="muted">No workflow steps recorded yet.</p>
         ) : (
-          <table aria-label="Permit review workflow steps">
+          <div role="region" tabIndex={0} aria-label="Permit workflow" style={{ overflowX: 'auto' }}>
+          <table aria-label="Permit workflow">
             <thead>
               <tr><th scope="col">Step</th><th scope="col">Department / Title</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
             </thead>
@@ -286,6 +287,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Remove workflow step ${w.step_name || w.id}`}
                         disabled={busy}
                         onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }))}
                       >
@@ -297,6 +299,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

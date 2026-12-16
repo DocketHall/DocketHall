@@ -257,7 +257,7 @@ describe('Accessibility helpers and widgets', () => {
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
       const text = fs.readFileSync(fp, 'utf8');
-      if (/<th\b[^>]*>\s*<\/th>/.test(text)) emptyTh.push(rel);
+      if (/<th\b[^>]*>\s*<\/th>|<th\b[^>]*\/>/.test(text)) emptyTh.push(rel);
       if (/<a\b[^>]*href\s*=\s*["']#["']/.test(text)) hrefHash.push(rel);
       if (text.includes('role="tablist"')) {
         const hasLabel = /role="tablist"[^>]*aria-label|aria-label[^>]*role="tablist"/.test(text);
@@ -283,6 +283,11 @@ describe('Accessibility helpers and widgets', () => {
     const tablistsNoKeyDown = [];
     const togglesNoExpanded = [];
     const labelInNameMismatch = [];
+    const malformedTableLabels = [];
+    const unlabeledDialogs = [];
+    const nestedSummaryControls = [];
+    const unwrappedTables = [];
+    const genericUploadInputs = [];
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
       const text = fs.readFileSync(fp, 'utf8');
@@ -295,7 +300,7 @@ describe('Accessibility helpers and widgets', () => {
       if (/role=["']menu["']/.test(text) && !/role=["']menuitem/.test(text)) {
         badRoleMenus.push(rel);
       }
-      const tableLabels = [...text.matchAll(/<table\b[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
+      const tableLabels = [...text.matchAll(/<table\b[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
       if (tableLabels.length !== new Set(tableLabels).size) {
         dupTableLabels.push(rel);
       }
@@ -338,6 +343,29 @@ describe('Accessibility helpers and widgets', () => {
           labelInNameMismatch.push(`${rel} (${vis} vs ${aria})`);
         }
       }
+      if (tableLabels.some((lbl) => !lbl.trim() || /\(\s*of\s*\)/i.test(lbl))) {
+        malformedTableLabels.push(rel);
+      }
+      for (const tm of text.matchAll(/<table\b/g)) {
+        const before = text.slice(Math.max(0, tm.index - 450), tm.index);
+        if (!before.includes('role="region"') || !before.includes('tabIndex={0}')) {
+          unwrappedTables.push(rel);
+          break;
+        }
+      }
+      if (/aria-label=["']Upload file["']/.test(text)) {
+        genericUploadInputs.push(rel);
+      }
+      for (const dm of text.matchAll(/<dialog\b([^>]*)>/g)) {
+        if (!/\baria-label(?:ledby)?\s*=/.test(dm[1])) {
+          unlabeledDialogs.push(rel);
+        }
+      }
+      for (const sm of text.matchAll(/<summary\b[^>]*>([\s\S]*?)<\/summary>/g)) {
+        if (/<(?:button|input|select|a)\b/.test(sm[1])) {
+          nestedSummaryControls.push(rel);
+        }
+      }
     }
     expect(nativeConfirms, 'No native confirm/prompt/alert calls outside ConfirmDialog fallback').toEqual([]);
     expect(hiddenFileLabels, 'No keyboard-unreachable display:none/hidden file inputs inside <label> (use className="sr-only")').toEqual([]);
@@ -349,6 +377,11 @@ describe('Accessibility helpers and widgets', () => {
     expect(tablistsNoKeyDown, 'Every role="tablist" supports keyboard arrow navigation via onKeyDown').toEqual([]);
     expect(togglesNoExpanded, 'Toggle buttons declare aria-expanded or aria-pressed').toEqual([]);
     expect(labelInNameMismatch, 'Button aria-label includes visible button text (WCAG 2.5.3)').toEqual([]);
+    expect(malformedTableLabels, 'No empty or malformed "( of )" table aria-labels').toEqual([]);
+    expect(unwrappedTables, 'Every <table> is wrapped in a keyboard-focusable role="region" tabIndex={0} scroll container').toEqual([]);
+    expect(genericUploadInputs, 'No generic aria-label="Upload file" inputs').toEqual([]);
+    expect(unlabeledDialogs, 'Every native <dialog> has aria-label or aria-labelledby').toEqual([]);
+    expect(nestedSummaryControls, 'No interactive controls nested inside <summary>').toEqual([]);
 
     const css = fs.readFileSync(path.join(webRoot, 'app.css'), 'utf8');
     expect(css).toContain('prefers-reduced-motion');

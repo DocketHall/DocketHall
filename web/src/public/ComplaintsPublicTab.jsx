@@ -204,21 +204,36 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
         >
           <h3 style={{ margin: 0 }}>Report a Public Works / 311 Issue</h3>
           {woErr && <div className="error-msg" role="alert">{woErr}</div>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
-            <select aria-label="311 request category" value={woForm.category} onChange={(e) => setWoForm((f) => ({ ...f, category: e.target.value }))}>
-              <option value="Pothole / Street">Pothole / Street</option>
-              <option value="Streetlight">Streetlight Outage</option>
-              <option value="Water / Sewer">Water / Sewer</option>
-              <option value="Snow / Brush">Snow / Brush</option>
-              <option value="Parks / Facilities">Parks / Facilities</option>
-              <option value="Other">Other</option>
-            </select>
-            <input aria-label="Location or nearest address" placeholder="Location / Nearest Address" value={woForm.location} onChange={(e) => setWoForm((f) => ({ ...f, location: e.target.value }))} />
-            <input autoComplete="name" aria-label="Your name (optional)" placeholder="Your Name (optional)" value={woForm.reporter_name} onChange={(e) => setWoForm((f) => ({ ...f, reporter_name: e.target.value }))} />
-            <input type="email" autoComplete="email" aria-label="Your email (optional)" placeholder="Email (optional)" value={woForm.reporter_email} onChange={(e) => setWoForm((f) => ({ ...f, reporter_email: e.target.value }))} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+            <div className="field" style={{ margin: 0 }}>
+              <label htmlFor="pub-311-category">Category</label>
+              <select id="pub-311-category" value={woForm.category} onChange={(e) => setWoForm((f) => ({ ...f, category: e.target.value }))}>
+                <option value="Pothole / Street">Pothole / Street</option>
+                <option value="Streetlight">Streetlight Outage</option>
+                <option value="Water / Sewer">Water / Sewer</option>
+                <option value="Snow / Brush">Snow / Brush</option>
+                <option value="Parks / Facilities">Parks / Facilities</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div className="field" style={{ margin: 0 }}>
+              <label htmlFor="pub-311-location">Location / Nearest Address</label>
+              <input id="pub-311-location" placeholder="e.g. 123 Main St" value={woForm.location} onChange={(e) => setWoForm((f) => ({ ...f, location: e.target.value }))} />
+            </div>
+            <div className="field" style={{ margin: 0 }}>
+              <label htmlFor="pub-311-name">Your Name (optional)</label>
+              <input id="pub-311-name" autoComplete="name" placeholder="Your Name" value={woForm.reporter_name} onChange={(e) => setWoForm((f) => ({ ...f, reporter_name: e.target.value }))} />
+            </div>
+            <div className="field" style={{ margin: 0 }}>
+              <label htmlFor="pub-311-email">Email (optional)</label>
+              <input id="pub-311-email" type="email" autoComplete="email" placeholder="you@example.com" value={woForm.reporter_email} onChange={(e) => setWoForm((f) => ({ ...f, reporter_email: e.target.value }))} />
+            </div>
           </div>
-          <textarea required rows={3} aria-label="Describe the maintenance issue" placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="field" style={{ margin: 0 }}>
+            <label htmlFor="pub-311-desc">Maintenance Issue Description *</label>
+            <textarea id="pub-311-desc" required rows={3} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <button
               type="button"
               className="btn sm"
@@ -235,8 +250,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Pin My GPS Location
             </button>
-            <input aria-label="Work order latitude (optional)" placeholder="Latitude (optional)" value={woForm.latitude} onChange={(e) => setWoForm((f) => ({ ...f, latitude: e.target.value }))} style={{ maxWidth: 145 }} />
-            <input aria-label="Work order longitude (optional)" placeholder="Longitude (optional)" value={woForm.longitude} onChange={(e) => setWoForm((f) => ({ ...f, longitude: e.target.value }))} style={{ maxWidth: 145 }} />
+            <div className="field" style={{ margin: 0, maxWidth: 155 }}>
+              <label htmlFor="pub-311-lat">Latitude (optional)</label>
+              <input id="pub-311-lat" placeholder="e.g. 45.068000" value={woForm.latitude} onChange={(e) => setWoForm((f) => ({ ...f, latitude: e.target.value }))} />
+            </div>
+            <div className="field" style={{ margin: 0, maxWidth: 155 }}>
+              <label htmlFor="pub-311-lng">Longitude (optional)</label>
+              <input id="pub-311-lng" placeholder="e.g. -92.971000" value={woForm.longitude} onChange={(e) => setWoForm((f) => ({ ...f, longitude: e.target.value }))} />
+            </div>
           </div>
           <div className="actions"><button type="submit" className="btn primary">Submit 311 Request</button></div>
           {woDone && (
@@ -244,8 +265,11 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               Submitted Work Order <strong>{woDone.work_order_number}</strong> ({woDone.category}).
             </div>
           )}
-          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <input aria-label="Track 311 work order number" placeholder="Track 311 Work Order # (e.g. WO-2026-0001)" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} style={{ minWidth: 240 }} />
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div className="field" style={{ margin: 0, minWidth: 240 }}>
+              <label htmlFor="pub-311-track">Track 311 Work Order #</label>
+              <input id="pub-311-track" placeholder="e.g. WO-2026-0001" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
+            </div>
             <button
               type="button"
               className="btn sm"
@@ -400,7 +424,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             </select>
           </div>
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Public complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
               {loading ? (
                 <p className="muted" role="status">Loading complaint log…</p>
               ) : !items.length ? (

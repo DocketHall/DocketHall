@@ -159,6 +159,7 @@ function PublicPermitsPortal() {
             </div>
           </div>
 
+          <div role="region" tabIndex={0} aria-label="Search Permits and Apply Online" style={{ overflowX: 'auto' }}>
           <table aria-label="Search Permits and Apply Online">
             <thead>
               <tr><th scope="col">Permit Type</th><th scope="col">Permit Application / Use</th><th scope="col">Requirements</th><th scope="col">Apply Online</th></tr>
@@ -182,6 +183,7 @@ function PublicPermitsPortal() {
               ))}
             </tbody>
           </table>
+          </div>
 
           {totalPages > 1 && (
             <div className="actions" style={{ justifyContent: 'center', marginTop: '1rem' }}>
@@ -241,6 +243,7 @@ function PermitLookupCard() {
         rows.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>No matching permits found.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Check Permit Status" style={{ overflowX: 'auto' }}>
           <table aria-label="Check Permit Status">
             <thead>
               <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Property Address</th><th scope="col">Status</th></tr>
@@ -256,6 +259,7 @@ function PermitLookupCard() {
               ))}
             </tbody>
           </table>
+          </div>
         )
       )}
     </div>

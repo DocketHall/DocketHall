@@ -163,7 +163,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         ) : (
           <div style={{ display: 'grid', gap: '.85rem' }}>
             {rules.map((r) => (
-              <div key={r.rule_key} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem', background: '#f8fafc' }}>
+              <section key={r.rule_key} aria-label={r.label} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem', background: '#f8fafc' }}>
                 <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
                   <div>
                     <strong>{r.label}</strong>
@@ -172,6 +172,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.88rem' }}>
                     <input
                       type="checkbox"
+                      aria-label={`Enabled for ${r.label}`}
                       checked={!!r.enabled}
                       onChange={(e) => updateLocalRule(r.rule_key, { enabled: e.target.checked })}
                     />
@@ -180,8 +181,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem', alignItems: 'end' }}>
                   <div>
-                    <label htmlFor="slaescalationpage-target-days-sla" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target Days (SLA)</label>
-                    <input id="slaescalationpage-target-days-sla"
+                    <label htmlFor={`sla-target-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target Days (SLA)</label>
+                    <input id={`sla-target-${r.rule_key}`}
                       type="number"
                       min={1}
                       max={365}
@@ -190,8 +191,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     />
                   </div>
                   <div>
-                    <label htmlFor="slaescalationpage-warning-window-days-before" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Warning Window (Days Before)</label>
-                    <input id="slaescalationpage-warning-window-days-before"
+                    <label htmlFor={`sla-warn-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Warning Window (Days Before)</label>
+                    <input id={`sla-warn-${r.rule_key}`}
                       type="number"
                       min={0}
                       max={90}
@@ -200,8 +201,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     />
                   </div>
                   <div>
-                    <label htmlFor="slaescalationpage-manager-escalation-email-s" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Manager Escalation Email(s)</label>
-                    <input id="slaescalationpage-manager-escalation-email-s"
+                    <label htmlFor={`sla-email-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Manager Escalation Email(s)</label>
+                    <input id={`sla-email-${r.rule_key}`}
                       type="text"
                       placeholder="clerk@city.gov, manager@city.gov"
                       value={r.escalation_email}
@@ -212,6 +213,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem' }}>
                       <input
                         type="checkbox"
+                        aria-label={`Auto-escalate ${r.label}`}
                         checked={!!r.auto_escalate}
                         onChange={(e) => updateLocalRule(r.rule_key, { auto_escalate: e.target.checked })}
                       />
@@ -220,6 +222,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm primary"
+                      aria-label={`Save ${r.label}`}
                       disabled={savingKey === r.rule_key}
                       onClick={() => saveRule(r)}
                     >
@@ -227,7 +230,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     </button>
                   </div>
                 </div>
-              </div>
+              </section>
             ))}
           </div>
         )}
@@ -252,6 +255,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         {!filteredAlerts.length ? (
           <p className="muted" style={{ margin: 0 }}>All open items are currently within SLA thresholds.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Active Overdue & Approaching Items" style={{ overflowX: 'auto' }}>
           <table aria-label="Active Overdue & Approaching Items">
             <thead>
               <tr>
@@ -283,7 +287,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     )}
                   </td>
                   <td>
-                    <button type="button" className="btn sm" onClick={() => onNavigate?.(a.link_hash)}>
+                    <button type="button" className="btn sm" aria-label={`Open ${a.title || a.label || a.reference || 'overdue item'}`} onClick={() => onNavigate?.(a.link_hash)}>
                       Open
                     </button>
                   </td>
@@ -291,6 +295,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       )}

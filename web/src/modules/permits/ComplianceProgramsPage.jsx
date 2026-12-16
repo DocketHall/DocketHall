@@ -286,6 +286,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No compliance programs match your filter.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Registered Compliance Properties" style={{ overflowX: 'auto' }}>
           <table aria-label="Registered Compliance Properties">
             <thead>
               <tr>
@@ -332,6 +333,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm primary"
+                        aria-label={`Pass Cycle for ${p.property_address}`}
                         onClick={async () => {
                           await api(`/api/permits/compliance-programs/${p.id}/record-inspection`, {
                             method: 'POST',
@@ -346,6 +348,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`Edit compliance program for ${p.property_address}`}
                         onClick={() => {
                           setEditId(p.id);
                           setTab('add');
@@ -357,6 +360,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete compliance program for ${p.property_address}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete compliance program for "${p.property_address}"?`))) return;
                           await api(`/api/permits/compliance-programs/${p.id}`, { method: 'DELETE' });
@@ -371,6 +375,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       )}

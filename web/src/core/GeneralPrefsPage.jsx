@@ -54,8 +54,10 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
   const [themeColors, setThemeColors] = useState(() => ({ ...DEFAULT_THEME }));
   const [hasLogo, setHasLogo] = useState(false);
   const [logoVer, setLogoVer] = useState(() => Date.now());
+  const [logoLoadErr, setLogoLoadErr] = useState(false);
   const [hasHero, setHasHero] = useState(false);
   const [heroVer, setHeroVer] = useState(() => Date.now());
+  const [heroLoadErr, setHeroLoadErr] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
@@ -86,7 +88,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
           theme_header_bg: b.theme_header_bg || DEFAULT_THEME.theme_header_bg,
         });
         setHasLogo(!!b.has_city_logo);
+        setLogoLoadErr(false);
         setHasHero(!!b.has_hero_image);
+        setHeroLoadErr(false);
       })
       .catch(() => {});
   }, []);
@@ -117,6 +121,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
       const ver = Date.now();
       setHasLogo(!!data.has_city_logo);
       setLogoVer(ver);
+      setLogoLoadErr(false);
       setMsg({ text: 'City logo uploaded.', isError: false });
       onBrandingChange?.({ cityTitle: data.city_title ?? cityTitle, hasLogo: !!data.has_city_logo, logoVer: ver });
     } catch (err) {
@@ -140,6 +145,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
       const ver = Date.now();
       setHasHero(!!data.has_hero_image);
       setHeroVer(ver);
+      setHeroLoadErr(false);
       setMsg({ text: 'Hero banner image uploaded.', isError: false });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
@@ -152,6 +158,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
       const saved = await api('/api/branding/hero', { method: 'DELETE' });
       setHasHero(!!saved.has_hero_image);
       setHeroVer(Date.now());
+      setHeroLoadErr(false);
       setMsg({ text: 'Hero banner image removed.', isError: false });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
@@ -165,6 +172,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
       const ver = Date.now();
       setHasLogo(!!saved.has_city_logo);
       setLogoVer(ver);
+      setLogoLoadErr(false);
       setMsg({ text: 'City logo removed.', isError: false });
       onBrandingChange?.({ cityTitle: saved.city_title ?? cityTitle, hasLogo: !!saved.has_city_logo, logoVer: ver });
     } catch (err) {
@@ -253,13 +261,19 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                 <div className="field" style={{ marginBottom: '1.1rem' }}>
                   <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-                    {hasLogo && (
+                    {hasLogo && !logoLoadErr && (
                       <img
                         id="pref-logo-preview"
                         alt="City Logo"
                         src={`/api/branding/logo?t=${logoVer}`}
+                        onError={() => setLogoLoadErr(true)}
                         style={{ maxHeight: '72px', maxWidth: '220px', border: '1px solid #cbd2d9', borderRadius: '4px', padding: '4px', background: '#fff' }}
                       />
+                    )}
+                    {hasLogo && logoLoadErr && (
+                      <span className="muted" role="status" style={{ fontSize: '.84rem' }}>
+                        Logo image unavailable — upload a replacement or remove.
+                      </span>
                     )}
                     <input
                       id="pref-logo-file"
@@ -297,13 +311,19 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                 <div className="field" style={{ marginBottom: '1.1rem' }}>
                   <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-                    {hasHero && (
+                    {hasHero && !heroLoadErr && (
                       <img
                         id="pref-hero-preview"
                         alt="Public Portal Hero Banner"
                         src={`/api/branding/hero?t=${heroVer}`}
+                        onError={() => setHeroLoadErr(true)}
                         style={{ maxHeight: '90px', maxWidth: '280px', objectFit: 'cover', border: '1px solid #cbd2d9', borderRadius: '6px' }}
                       />
+                    )}
+                    {hasHero && heroLoadErr && (
+                      <span className="muted" role="status" style={{ fontSize: '.84rem' }}>
+                        Hero banner image unavailable — upload a replacement or remove.
+                      </span>
                     )}
                     <input
                       id="pref-hero-file"
@@ -752,7 +772,7 @@ function SystemUpdatesCard() {
           {info.upgrade_log && (
             <details>
               <summary style={{ cursor: 'pointer', fontSize: '.82rem', color: '#2563eb' }}>View Upgrade Log</summary>
-              <pre style={{ marginTop: '.4rem', padding: '.6rem', background: '#0f172a', color: '#e2e8f0', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
+              <pre tabIndex={0} aria-label="Upgrade log" style={{ marginTop: '.4rem', padding: '.6rem', background: '#0f172a', color: '#e2e8f0', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
                 {info.upgrade_log}
               </pre>
             </details>

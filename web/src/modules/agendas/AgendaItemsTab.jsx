@@ -272,7 +272,7 @@ function ItemCard({
             aria-expanded={!collapsed}
             onClick={onToggleCollapse}
           >
-            {collapsed ? '▸' : '▾'}
+            <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
           </button>
           <div>
             <div>
@@ -568,6 +568,7 @@ function ItemCard({
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Remove document ${d.title}`}
                       onClick={async () => {
                         if (!(await confirmAction(`Remove document "${d.title}"?`))) return;
                         onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, { method: 'DELETE' }));
@@ -964,7 +965,7 @@ export default function AgendaItemsTab({
                       });
                     }}
                   >
-                    {isSecCollapsed ? '▸' : '▾'}
+                    <span aria-hidden="true">{isSecCollapsed ? '▸' : '▾'}</span>
                   </button>
                   <span style={{ fontWeight: 700, fontSize: '.92rem', textTransform: 'uppercase', letterSpacing: '.04em', color: '#1e3a8a' }}>
                     {group.section}
