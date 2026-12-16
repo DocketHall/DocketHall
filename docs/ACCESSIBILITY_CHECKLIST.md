@@ -146,7 +146,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 ### 3.5 Records & FOIA
 - [x] **Records Repository (`/app/records-repo` & `/app/records-repo/<id>` — `RecordsPage` + `FoiaRequestsTab`):**
   - [x] Arrow-key navigate tabs: `Repository`, `FOIA`, `Add`, `Notifications`.
-  - [ ] Open a record detail view; process a FOIA request (status, redaction/response, fulfillment).
+  - [x] Open a record detail view; process a FOIA request (status, redaction/response, fulfillment).
 
 ### 3.6 Calendar & Programs
 - [x] **Calendar Manage (`/app/calendar-manage` — `CalendarManagePage` + `ProgramsManageTab`):**
