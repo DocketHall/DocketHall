@@ -415,6 +415,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Delete template ${t.name}`}
                       onClick={async () => {
                         if (!(await confirmAction(`Delete template "${t.name}"?`))) return;
                         await api(`/api/agendas/templates/${t.id}`, { method: 'DELETE' });

@@ -781,10 +781,11 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         </td>
                         <td>
                           <div className="actions">
-                            <button type="button" className="btn sm" onClick={() => startEditPost(p)}>Edit</button>
+                            <button type="button" className="btn sm" aria-label={`Edit post ${p.title}`} onClick={() => startEditPost(p)}>Edit</button>
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`${p.is_published ? 'Unpublish' : 'Publish'} post ${p.title}`}
                               onClick={async () => {
                                 await api(`/api/blog/posts/${p.id}`, {
                                   method: 'PATCH',
@@ -798,6 +799,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                             <button
                               type="button"
                               className="btn sm danger"
+                              aria-label={`Delete post ${p.title}`}
                               onClick={async () => {
                                 if (!(await confirmAction(`Delete post "${p.title}"?`))) return;
                                 await api(`/api/blog/posts/${p.id}`, { method: 'DELETE' });
