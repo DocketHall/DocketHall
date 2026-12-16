@@ -283,7 +283,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     )}
                   </td>
                   <td>
-                    <button type="button" className="btn sm" onClick={() => onNavigate?.(a.link_hash)}>
+                    <button type="button" className="btn sm" aria-label={`Open ${a.title || a.label || a.reference || 'overdue item'}`} onClick={() => onNavigate?.(a.link_hash)}>
                       Open
                     </button>
                   </td>

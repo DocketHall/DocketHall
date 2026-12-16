@@ -246,7 +246,7 @@ export default function WebhooksTab() {
                         <button type="button" className="btn sm" disabled={testingId === h.id} onClick={() => testHook(h)}>
                           {testingId === h.id ? 'Testing…' : 'Send Test'}
                         </button>
-                        <button type="button" className="btn sm danger" onClick={() => deleteHook(h)}>Delete</button>
+                        <button type="button" className="btn sm danger" aria-label={`Delete webhook ${h.name || h.url}`} onClick={() => deleteHook(h)}>Delete</button>
                       </div>
                     </td>
                   </tr>

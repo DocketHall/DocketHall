@@ -461,10 +461,11 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 <td><span className={`badge ${frm.is_public ? 'active' : 'disabled'}`}>{frm.is_public ? 'Public' : 'Hidden'}</span></td>
                 <td>
                   <div className="actions">
-                    <button type="button" className="btn sm primary" onClick={() => loadSubmissions(frm)}>Responses</button>
+                    <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => loadSubmissions(frm)}>Responses</button>
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`Edit form ${frm.title}`}
                       onClick={() => {
                         populateEditDraft(frm);
                         setTab('create', { skipUrl: true });
@@ -480,6 +481,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Delete form ${frm.title}`}
                       onClick={async () => {
                         if (!(await confirmAction(`Delete "${frm.title}" and all its submissions?`))) return;
                         await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
