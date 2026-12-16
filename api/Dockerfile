@@ -23,6 +23,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
+ARG OS_PATCH_STAMP=""
 RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 update \
  && apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 upgrade -y --no-install-recommends \
  && apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 install -y --no-install-recommends \

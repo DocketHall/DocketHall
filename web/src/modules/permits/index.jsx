@@ -34,7 +34,7 @@ const permitsModule = {
     {
       match: (hash) => {
         const [path, qs] = hash.split('?');
-        if (path !== 'permits-apply') return null;
+        if (path !== 'permits-apply' && path !== 'permit-apply') return null;
         const p = new URLSearchParams(qs || '');
         return {
           initialTypeId: p.get('type') ? Number(p.get('type')) : null,
