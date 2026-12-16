@@ -824,7 +824,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       <td><span className={permitStatusBadge(p.status)}>{p.status.replace('_', ' ')}</span></td>
                       <td>{formatDate(p.created_at)}</td>
                       <td>
-                        <button type="button" className="btn sm" onClick={() => onNavigate(`#permits-review/${p.id}`)}>Open</button>
+                        <button type="button" className="btn sm" aria-label={`Open permit ${p.permit_number || p.id}`} onClick={() => onNavigate(`#permits-review/${p.id}`)}>Open</button>
                       </td>
                     </tr>
                   ))}
@@ -1004,7 +1004,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       <td>{ce.status.replace('_', ' ')}</td>
                       <td className="muted">{ce.reinspection_date || ce.nov_compliance_deadline || '—'}</td>
                       <td>
-                        <button type="button" className="btn sm" onClick={() => onNavigate(`#complaints-manage/${ce.id}`)}>Open</button>
+                        <button type="button" className="btn sm" aria-label={`Open code enforcement case ${ce.complaint_number || ce.id}`} onClick={() => onNavigate(`#complaints-manage/${ce.id}`)}>Open</button>
                       </td>
                     </tr>
                   ))}

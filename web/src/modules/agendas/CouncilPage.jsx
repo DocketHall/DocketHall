@@ -357,6 +357,7 @@ export default function CouncilPage({ onNavigate }) {
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Edit submission ${s.title}`}
                             onClick={() => {
                               setEditingId(s.id);
                               setTitle(s.title || '');
@@ -377,6 +378,7 @@ export default function CouncilPage({ onNavigate }) {
                           <button
                             type="button"
                             className="btn sm danger"
+                            aria-label={`Delete submission ${s.title}`}
                             onClick={async () => {
                               if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
                               try {

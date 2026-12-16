@@ -173,6 +173,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove inspection ${ins.inspection_type || ins.id}`}
                           onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' }))}
                         >
                           Remove

@@ -460,6 +460,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`Edit contractor ${c.company_name || c.name}`}
                         onClick={() => {
                           setEditId(c.id);
                           setTab('add');
@@ -487,6 +488,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete contractor ${c.company_name || c.name}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete license "${c.license_number}"?`))) return;
                           await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });
