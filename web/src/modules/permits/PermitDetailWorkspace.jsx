@@ -1455,7 +1455,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 }
               }}
             >
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field" style={{ flex: '1 1 340px', minWidth: 0 }}>
                 <label htmlFor="permitdetailworkspace-relationship">Relationship</label>
                 <select id="permitdetailworkspace-relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
                   <option value="enabled_by">Requires Prerequisite Permit (e.g. Variance)</option>
@@ -1463,7 +1463,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <option value="related">Related Project Permit</option>
                 </select>
               </div>
-              <div className="field" style={{ flex: 2, minWidth: 220 }}>
+              <div className="field" style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <label htmlFor="permitdetailworkspace-select-permit">Select Permit</label>
                 <select id="permitdetailworkspace-select-permit" value={linkTargetId} onChange={(e) => setLinkTargetId(e.target.value)}>
                   <option value="">Choose a permit...</option>
