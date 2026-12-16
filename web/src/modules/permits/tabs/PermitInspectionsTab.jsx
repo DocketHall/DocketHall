@@ -265,7 +265,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                               + Upload Field Photo / File
                               <input
                                 type="file"
-                                style={{ display: 'none' }}
+                                className="sr-only"
                                 disabled={busy}
                                 onChange={async (e) => {
                                   const f = e.target.files?.[0];

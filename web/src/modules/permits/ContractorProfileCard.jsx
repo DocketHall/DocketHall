@@ -316,7 +316,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               <input
                 type="file"
                 accept=".pdf,.png,.jpg,.jpeg"
-                style={{ display: 'none' }}
+                className="sr-only"
                 disabled={uploadingCoi}
                 onChange={handleCoiUpload}
               />
