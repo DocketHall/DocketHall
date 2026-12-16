@@ -338,7 +338,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 ...mp,
                 lat: c.lat,
                 lon: c.lon,
-                color: mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#2563eb' : '#16a34a'),
+                color: mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#2563eb' : '#15803d'),
               };
             })
             .filter(Boolean);
@@ -400,7 +400,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               </div>
 
               {mapView === 'map' ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(240px, 1fr)', gap: '.75rem', alignItems: 'start' }}>
+                <div className="parcel-map-layout">
                   <ParcelTileMap
                     centerLat={centerCoords.lat}
                     centerLon={centerCoords.lon}
@@ -425,7 +425,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       </div>
                     ) : mapParcels.map((mp) => {
                       const isSel = selectedMp && selectedMp.id === mp.id;
-                      const dotColor = mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#2563eb' : '#16a34a');
+                      const dotColor = mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#2563eb' : '#15803d');
                       return (
                         <button
                           key={mp.id}
