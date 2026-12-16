@@ -307,6 +307,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             <button
               type="button"
               className="btn sm primary"
+              aria-expanded={sendReviewOpen}
               onClick={() => setSendReviewOpen((v) => !v)}
             >
               {sendReviewOpen ? 'Close' : 'Request Review'}

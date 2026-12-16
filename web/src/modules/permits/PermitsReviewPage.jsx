@@ -146,11 +146,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         <h1 style={{ margin: 0 }}>Permit Review Queue</h1>
         <div className="actions">
           {inspectionsEnabled && (
-            <button type="button" className="btn sm" onClick={() => setShowInspQueue(v => !v)}>
+            <button type="button" className="btn sm" aria-expanded={showInspQueue} onClick={() => setShowInspQueue(v => !v)}>
               {showInspQueue ? 'Hide Inspection Queue' : 'Daily Inspection Queue'}
             </button>
           )}
-          <button type="button" className="btn sm" onClick={() => setShowParcels(v => !v)}>
+          <button type="button" className="btn sm" aria-expanded={showParcels} onClick={() => setShowParcels(v => !v)}>
             {showParcels ? 'Hide Parcel Directory' : 'Parcel Directory'}
           </button>
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#permits-apply')}>
@@ -268,7 +268,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           {!parcels.length ? (
             <p className="muted">No saved parcels yet.</p>
           ) : (
-            <table aria-label="Permits Review table">
+            <table aria-label="Parcel Directory">
               <thead>
                 <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
               </thead>
@@ -335,7 +335,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <p className="muted">No matching permit applications.</p>
         ) : (
           <>
-          <table aria-label="Permits Review table">
+          <table aria-label="Permit Applications">
             <thead>
               <tr>
                 <th scope="col">Permit #</th>

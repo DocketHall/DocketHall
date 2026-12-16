@@ -447,17 +447,17 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                         >
                           <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
                           <div className="row" style={{ gap: '.5rem' }}>
-                            <input required aria-label="Full name" placeholder="Full Name *" value={respForm.applicant_name} onChange={(e) => setRespForm((f) => ({ ...f, applicant_name: e.target.value }))} style={{ flex: 1 }} />
-                            <input type="email" aria-label="Email address" placeholder="Email" value={respForm.applicant_email} onChange={(e) => setRespForm((f) => ({ ...f, applicant_email: e.target.value }))} style={{ flex: 1 }} />
-                            <input aria-label="Phone number" placeholder="Phone" value={respForm.applicant_phone} onChange={(e) => setRespForm((f) => ({ ...f, applicant_phone: e.target.value }))} style={{ flex: 1 }} />
+                            <input required autoComplete="name" aria-label="Full name" placeholder="Full Name *" value={respForm.applicant_name} onChange={(e) => setRespForm((f) => ({ ...f, applicant_name: e.target.value }))} style={{ flex: 1 }} />
+                            <input type="email" autoComplete="email" aria-label="Email address" placeholder="Email" value={respForm.applicant_email} onChange={(e) => setRespForm((f) => ({ ...f, applicant_email: e.target.value }))} style={{ flex: 1 }} />
+                            <input type="tel" autoComplete="tel" aria-label="Phone number" placeholder="Phone" value={respForm.applicant_phone} onChange={(e) => setRespForm((f) => ({ ...f, applicant_phone: e.target.value }))} style={{ flex: 1 }} />
                           </div>
                           {n.category === 'bid' && (
-                            <input aria-label="Company or organization" placeholder="Company / Organization" value={respForm.organization} onChange={(e) => setRespForm((f) => ({ ...f, organization: e.target.value }))} />
+                            <input autoComplete="organization" aria-label="Company or organization" placeholder="Company / Organization" value={respForm.organization} onChange={(e) => setRespForm((f) => ({ ...f, organization: e.target.value }))} />
                           )}
                           <textarea rows={2} aria-label={n.category === 'job' ? 'Qualifications or cover note' : 'Notes or trade categories'} placeholder={n.category === 'job' ? 'Qualifications / cover note…' : 'Notes or trade categories…'} value={respForm.cover_note} onChange={(e) => setRespForm((f) => ({ ...f, cover_note: e.target.value }))} />
                           <div className="actions">
                             <button type="submit" className="btn sm primary">Submit</button>
-                            {respMsg && <span className="muted" style={{ fontSize: '.86rem' }}>{respMsg}</span>}
+                            {respMsg && <span role="status" className="muted" style={{ fontSize: '.86rem' }}>{respMsg}</span>}
                           </div>
                         </form>
                       )}
