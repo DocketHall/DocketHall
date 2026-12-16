@@ -175,7 +175,6 @@ export default function CoreShell() {
       logoVer: logoVer ?? prev.logoVer,
       demoMode: demoMode ?? prev.demoMode,
     }));
-    document.title = t ? `${t} - DocketHall` : 'DocketHall';
   }, []);
 
   const refreshBackupBanner = useCallback(async () => {
