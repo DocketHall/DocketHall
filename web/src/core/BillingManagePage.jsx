@@ -399,7 +399,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
             <div className="row" style={{ marginBottom: '.75rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="bill-type">Type *</label>
-                <select id="bill-type" value={form.bill_type} onChange={e => setForm(f => ({ ...f, bill_type: e.target.value }))}>
+                <select aria-required="true" id="bill-type" value={form.bill_type} onChange={e => setForm(f => ({ ...f, bill_type: e.target.value }))}>
                   <option value="utility">Utility Bill (Water / Sewer / Trash)</option>
                   <option value="citation">Municipal / Parking Citation</option>
                   <option value="license">License Renewal (Pet / Business)</option>

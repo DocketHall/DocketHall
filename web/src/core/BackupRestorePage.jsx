@@ -430,6 +430,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 <input
                   id="bk-s3-sk"
                   type="password"
+                  autoComplete="new-password"
                   placeholder={policy.has_s3_secret ? '••••••••' : 'Enter secret key'}
                   value={policy.s3_secret_key}
                   onChange={(e) => setPolicy((p) => ({ ...p, s3_secret_key: e.target.value }))}

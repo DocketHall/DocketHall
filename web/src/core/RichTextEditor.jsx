@@ -397,7 +397,7 @@ export default function RichTextEditor({
             <form onSubmit={handleInsertLinkSubmit}>
               <div className="field" style={{ marginBottom: '.65rem' }}>
                 <label htmlFor={`${fieldId}-link-url`}>Link URL (https://..., /#..., or mailto:...) *</label>
-                <input
+                <input aria-required="true"
                   id={`${fieldId}-link-url`}
                   type="text"
                   value={linkUrl}
@@ -435,7 +435,7 @@ export default function RichTextEditor({
             <form onSubmit={handleInsertImageUrlSubmit}>
               <div className="field" style={{ marginBottom: '.65rem' }}>
                 <label htmlFor={`${fieldId}-img-url`}>Image URL (https://... or /...) *</label>
-                <input
+                <input aria-required="true"
                   id={`${fieldId}-img-url`}
                   type="text"
                   value={imageUrlInput}
@@ -445,7 +445,7 @@ export default function RichTextEditor({
               </div>
               <div className="field" style={{ marginBottom: '.65rem' }}>
                 <label htmlFor={`${fieldId}-img-alt`}>Alternative (Alt) Text *</label>
-                <input
+                <input aria-required="true"
                   id={`${fieldId}-img-alt`}
                   type="text"
                   placeholder="Describe the image for screen readers..."
@@ -561,7 +561,7 @@ export default function RichTextEditor({
                     </div>
                     <div className="field">
                       <label htmlFor={`${fieldId}-gal-alt`}>Alternative (Alt) Text *</label>
-                      <input
+                      <input aria-required="true"
                         id={`${fieldId}-gal-alt`}
                         placeholder="Describe the picture for screen readers..."
                         value={quickAlt}

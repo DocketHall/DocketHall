@@ -631,6 +631,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
           type="button"
           role="tab"
           aria-selected={activeTab === 'edit'}
+          tabIndex={activeTab === 'edit' ? 0 : -1}
           className={`btn sm${activeTab === 'edit' ? ' active' : ''}`}
           onClick={() => setTab('edit')}
         >
@@ -640,6 +641,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
           type="button"
           role="tab"
           aria-selected={activeTab === 'contents'}
+          tabIndex={activeTab === 'contents' ? 0 : -1}
           className={`btn sm${activeTab === 'contents' ? ' active' : ''}`}
           onClick={() => setTab('contents')}
         >
@@ -649,6 +651,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
           type="button"
           role="tab"
           aria-selected={isMeetingStage}
+          tabIndex={isMeetingStage ? 0 : -1}
           className={`btn sm${isMeetingStage ? ' active' : ''}`}
           onClick={() => setTab(activeTab === 'minutes' ? 'minutes' : 'live')}
         >
