@@ -346,6 +346,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`Edit compliance program for ${p.property_address}`}
                         onClick={() => {
                           setEditId(p.id);
                           setTab('add');
@@ -357,6 +358,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete compliance program for ${p.property_address}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete compliance program for "${p.property_address}"?`))) return;
                           await api(`/api/permits/compliance-programs/${p.id}`, { method: 'DELETE' });

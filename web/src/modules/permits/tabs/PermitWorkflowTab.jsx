@@ -286,6 +286,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Remove workflow step ${w.step_name || w.id}`}
                         disabled={busy}
                         onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }))}
                       >
