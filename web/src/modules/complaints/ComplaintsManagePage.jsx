@@ -390,7 +390,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       <div className={`complaints-split-layout${selected ? '' : ' single'}`}>
-        <div className="card" style={{ overflowX: 'auto' }}>
+        <div className="card" role="region" aria-label="Complaints queue" tabIndex={0} style={{ overflowX: 'auto' }}>
           {loading ? (
             <p className="muted">Loading complaints...</p>
           ) : items.length === 0 ? (
