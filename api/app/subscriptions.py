@@ -322,18 +322,24 @@ def confirm_subscription(token: str = Query(..., min_length=8, max_length=128)):
         ).fetchone()
     if not row:
         return HTMLResponse(
-            "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
-            "<h2>Confirmation Link Invalid</h2><p>This confirmation link is invalid or expired.</p>"
-            "<p><a href='/'>Return to DocketHall</a></p></body></html>",
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+            "<title>Confirmation Link Invalid — DocketHall</title></head>"
+            "<body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
+            "<main><h1>Confirmation Link Invalid</h1><p>This confirmation link is invalid or expired.</p>"
+            "<p><a href='/'>Return to DocketHall</a></p></main></body></html>",
             status_code=404,
             headers=_HTML_SECURITY_HEADERS,
         )
     label = _TOPIC_LABELS.get(row[1], row[1])
     return HTMLResponse(
-        "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
-        f"<h2>Subscription Confirmed</h2><p><strong>{_html_escape(row[0])}</strong> is now subscribed to "
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Subscription Confirmed — DocketHall</title></head>"
+        "<body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
+        f"<main><h1>Subscription Confirmed</h1><p><strong>{_html_escape(row[0])}</strong> is now subscribed to "
         f"<strong>{_html_escape(label)}</strong> alerts.</p>"
-        "<p><a href='/'>Return to DocketHall Public Portal</a></p></body></html>",
+        "<p><a href='/'>Return to DocketHall Public Portal</a></p></main></body></html>",
         headers=_HTML_SECURITY_HEADERS,
     )
 
@@ -348,18 +354,24 @@ def unsubscribe(token: str = Query(..., min_length=8, max_length=128)):
         ).fetchone()
     if not row:
         return HTMLResponse(
-            "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
-            "<h2>Subscription Not Found</h2><p>This unsubscribe link is invalid or already removed.</p>"
-            "<p><a href='/'>Return to DocketHall</a></p></body></html>",
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+            "<title>Subscription Not Found — DocketHall</title></head>"
+            "<body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
+            "<main><h1>Subscription Not Found</h1><p>This unsubscribe link is invalid or already removed.</p>"
+            "<p><a href='/'>Return to DocketHall</a></p></main></body></html>",
             status_code=404,
             headers=_HTML_SECURITY_HEADERS,
         )
     label = _TOPIC_LABELS.get(row[1], row[1])
     return HTMLResponse(
-        "<!doctype html><html><body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
-        f"<h2>Unsubscribed</h2><p><strong>{_html_escape(row[0])}</strong> has been unsubscribed from "
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Unsubscribed — DocketHall</title></head>"
+        "<body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
+        f"<main><h1>Unsubscribed</h1><p><strong>{_html_escape(row[0])}</strong> has been unsubscribed from "
         f"<strong>{_html_escape(label)}</strong> alerts.</p>"
-        "<p><a href='/'>Return to DocketHall Public Portal</a></p></body></html>",
+        "<p><a href='/'>Return to DocketHall Public Portal</a></p></main></body></html>",
         headers=_HTML_SECURITY_HEADERS,
     )
 
