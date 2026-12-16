@@ -78,7 +78,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                           {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}
                           <input
                             type="file"
-                            style={{ display: 'none' }}
+                            className="sr-only"
                             onChange={async (e) => {
                               const f = e.target.files?.[0];
                               if (!f) return;
@@ -95,6 +95,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                     <td style={{ padding: 6 }}>
                       <select
                         className="input"
+                        aria-label={`Status for FOIA request ${fr.request_number || fr.id}`}
                         style={{ width: 'auto' }}
                         value={fr.status}
                         disabled={!canManage}

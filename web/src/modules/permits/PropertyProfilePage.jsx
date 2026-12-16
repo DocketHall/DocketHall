@@ -381,7 +381,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       <input
                         type="file"
                         accept=".geojson,.json,application/geo+json,application/json"
-                        style={{ display: 'none' }}
+                        className="sr-only"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;

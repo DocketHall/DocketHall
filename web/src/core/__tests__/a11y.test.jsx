@@ -274,13 +274,24 @@ describe('Accessibility helpers and widgets', () => {
     expect(tablistNoRoving, 'Every role="tab" group uses roving tabIndex').toEqual([]);
 
     const nativeConfirms = [];
+    const hiddenFileLabels = [];
+    const badRoleMenus = [];
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
-      if (rel === 'src/core/ConfirmDialog.jsx') continue;
       const text = fs.readFileSync(fp, 'utf8');
-      if (/\b(?:window\.)?(?:confirm|prompt|alert)\s*\(/.test(text)) nativeConfirms.push(rel);
+      if (rel !== 'src/core/ConfirmDialog.jsx' && /\b(?:window\.)?(?:confirm|prompt|alert)\s*\(/.test(text)) {
+        nativeConfirms.push(rel);
+      }
+      if (/<label\b[^>]*>[\s\S]{0,400}?<input\b[^>]*type=["']file["'][^>]*(?:display\s*:\s*['"]none['"]|\bhidden\b)/.test(text)) {
+        hiddenFileLabels.push(rel);
+      }
+      if (/role=["']menu["']/.test(text) && !/role=["']menuitem/.test(text)) {
+        badRoleMenus.push(rel);
+      }
     }
     expect(nativeConfirms, 'No native confirm/prompt/alert calls outside ConfirmDialog fallback').toEqual([]);
+    expect(hiddenFileLabels, 'No keyboard-unreachable display:none/hidden file inputs inside <label> (use className="sr-only")').toEqual([]);
+    expect(badRoleMenus, 'No role="menu" containers without role="menuitem" children').toEqual([]);
 
     const css = fs.readFileSync(path.join(webRoot, 'app.css'), 'utf8');
     expect(css).toContain('prefers-reduced-motion');
