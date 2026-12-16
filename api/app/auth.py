@@ -408,6 +408,10 @@ def current_user(request: Request) -> dict | None:
         return None
     if token.startswith("ps.") and _verify_platform_token(token):
         support_user, _ = _platform_support_creds()
+        try:
+            exp_iso = datetime.fromtimestamp(int(token.split(".")[2]), tz=timezone.utc).isoformat()
+        except Exception:
+            exp_iso = None
         return {
             "id": 0,
             "username": support_user,
@@ -416,10 +420,11 @@ def current_user(request: Request) -> dict | None:
             "is_default_password": False,
             "is_platform_support": True,
             "permissions": ["*"],
+            "session_expires_at": exp_iso,
         }
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified "
+            "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified, s.expires_at "
             "FROM sessions s JOIN users u ON u.id = s.user_id "
             "WHERE s.token_hash = %s AND s.expires_at > now() AND u.is_active",
             (_token_hash(token),),
@@ -427,6 +432,7 @@ def current_user(request: Request) -> dict | None:
     if not row:
         return None
     explicit = list(row[3]) if row[3] else []
+    exp_at = row[7]
     return {
         "id": row[0],
         "username": row[1],
@@ -436,6 +442,7 @@ def current_user(request: Request) -> dict | None:
         "email_verified": bool(row[6]),
         "is_platform_support": False,
         "permissions": effective_permissions(row[2], explicit),
+        "session_expires_at": exp_at.isoformat() if hasattr(exp_at, "isoformat") else None,
     }
 
 
@@ -981,6 +988,37 @@ def me(request: Request):
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     return {**user, "managed_hosting": is_managed_hosting()}
+
+
+@router.post("/session/extend")
+def extend_session(request: Request, response: Response, user: dict = Depends(require_authenticated)):
+    """Extend the authenticated user's session TTL (WCAG 2.2.1 Timing Adjustable)."""
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if user.get("is_platform_support"):
+        new_ps = _issue_platform_token()
+        response.set_cookie(
+            SESSION_COOKIE, new_ps,
+            max_age=int(SESSION_TTL.total_seconds()),
+            httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
+        )
+        exp_iso = datetime.fromtimestamp(int(new_ps.split(".")[2]), tz=timezone.utc).isoformat()
+        return {"ok": True, "session_expires_at": exp_iso}
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE sessions SET expires_at = now() + %s "
+            "WHERE token_hash = %s AND expires_at > now() RETURNING expires_at",
+            (SESSION_TTL, _token_hash(token)),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=401, detail="Session expired")
+    response.set_cookie(
+        SESSION_COOKIE, token,
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
+    )
+    return {"ok": True, "session_expires_at": row[0].isoformat()}
 
 
 @router.post("/change-password")
