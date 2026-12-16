@@ -353,6 +353,7 @@ export function PrintMailCard({ showToast }) {
             <input
               id="mail-api-key"
               type="password"
+              autoComplete="new-password"
               placeholder={cfg?.has_api_key ? 'Leave blank to keep existing key' : 'live_... or test_...'}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
@@ -378,19 +379,19 @@ export function PrintMailCard({ showToast }) {
           </div>
           <div className="field" style={{ flex: 2, minWidth: 200 }}>
             <label htmlFor="mail-from-line1">Return Street Address *</label>
-            <input id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
+            <input aria-required="true" id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 120 }}>
             <label htmlFor="mail-from-city">City *</label>
-            <input id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
+            <input aria-required="true" id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
           </div>
           <div className="field" style={{ width: 80 }}>
             <label htmlFor="mail-from-state">State *</label>
-            <input id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
+            <input aria-required="true" id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
           </div>
           <div className="field" style={{ width: 110 }}>
             <label htmlFor="mail-from-zip">ZIP *</label>
-            <input id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
+            <input aria-required="true" id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
           </div>
         </div>
 

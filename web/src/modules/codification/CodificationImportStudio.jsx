@@ -489,6 +489,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
             type="button"
             role="tab"
             aria-selected={studioTab === 'upload'}
+            tabIndex={studioTab === 'upload' ? 0 : -1}
             className={`btn sm${studioTab === 'upload' ? ' primary' : ''}`}
             onClick={() => setStudioTab('upload')}
           >
@@ -498,6 +499,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
             type="button"
             role="tab"
             aria-selected={studioTab === 'urls'}
+            tabIndex={studioTab === 'urls' ? 0 : -1}
             className={`btn sm${studioTab === 'urls' ? ' primary' : ''}`}
             onClick={() => setStudioTab('urls')}
           >
@@ -507,6 +509,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
             type="button"
             role="tab"
             aria-selected={studioTab === 'sync'}
+            tabIndex={studioTab === 'sync' ? 0 : -1}
             className={`btn sm${studioTab === 'sync' ? ' primary' : ''}`}
             onClick={() => setStudioTab('sync')}
           >
