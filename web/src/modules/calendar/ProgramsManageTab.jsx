@@ -237,7 +237,7 @@ export default function ProgramsManageTab({ onCountChange }) {
         {!programs.length ? (
           <p className="muted">No programs created yet.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Programs & Activities" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Programs & Activities" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -312,7 +312,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           ) : roster.length === 0 ? (
             <p className="muted">No registrations yet.</p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Program roster" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="Roster" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>

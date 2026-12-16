@@ -182,8 +182,8 @@ export default function CustomFieldsRenderer({
                     {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
                   </div>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.4rem' }}>{f.help_text}</div>}
-                  <div style={{ overflowX: 'auto' }}>
-                    <table aria-label="Custom Fields Renderer table" style={{ fontSize: '.82rem' }}>
+                  <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} style={{ overflowX: 'auto' }}>
+                    <table aria-label={f.label || 'Custom field table'} style={{ fontSize: '.82rem' }}>
                       <thead>
                         <tr>
                           <th scope="col">Surface</th>

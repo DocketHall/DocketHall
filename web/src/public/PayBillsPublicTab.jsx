@@ -146,7 +146,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
         results.length === 0 ? (
           <p className="muted" role="status">No matching utility bills, citations, or fees found for "{query.trim()}".</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table>
               <caption className="sr-only">Public bills, citations, and fees</caption>
               <thead>

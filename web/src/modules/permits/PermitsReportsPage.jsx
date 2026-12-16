@@ -456,7 +456,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         ) : (() => {
           const cfg = doliData.config || ledgerCfg;
           return (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Permit and Contractor Report" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Permit and Contractor Report" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
               <thead>
                 <tr>
@@ -559,7 +559,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         ) : !assessorRows.length ? (
           <p className="muted">No permits match the selected assessor filters.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Assessor Permit Summary" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Assessor Permit Summary">
               <thead>
                 <tr>
@@ -636,7 +636,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         ) : !inspRows.length ? (
           <p className="muted">No active permits match the selected inspection filters.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Active Building Inspection Summary" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Active Building Inspection Summary">
               <thead>
                 <tr>

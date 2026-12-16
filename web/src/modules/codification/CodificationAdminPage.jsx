@@ -50,6 +50,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
   // Studio tabs & shared options
   const [tab, setTab] = useUrlTab('codification-admin', CODIFICATION_TABS, 'tree', initialTab); // 'tree' | 'import'
   // Multi-select bulk codify bar on chapters table
+  const [expandedChapters, setExpandedChapters] = useState({});
   const [expandedAdminRows, setExpandedAdminRows] = useState({});
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkMoveChapId, setBulkMoveChapId] = useState('');
@@ -393,31 +394,55 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
       {chapters.map(c => {
         const chapAllIds = collectChapterSectionIds(c);
         const chapAllSelected = chapAllIds.length > 0 && chapAllIds.every((id) => selectedIds.has(id));
+        const isChapOpen = Boolean(search.trim()) || !!expandedChapters[c.id];
+        const panelId = `chapter-panel-${c.id}`;
         return (
-          <details key={c.id} className="card" open={!!search.trim()}>
-            <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.6rem', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+          <div key={c.id} className="card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.6rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
                 <input
                   type="checkbox"
                   style={{ width: 'auto' }}
                   aria-label={`Select all sections in ${c.code_prefix}`}
                   checked={chapAllSelected}
-                  onClick={(e) => e.stopPropagation()}
                   onChange={() => toggleSelectChapter(c)}
                 />
-                <span className="badge active">{c.code_prefix}</span>
-                <span>{c.title}</span>
-                <span className="badge draft">{c.is_published !== false ? 'Published' : 'Hidden'}</span>
-                <span className="muted" style={{ fontWeight: 400 }}>({(c.sections || []).length} top-level)</span>
+                <button
+                  type="button"
+                  aria-expanded={isChapOpen}
+                  aria-controls={panelId}
+                  onClick={() => setExpandedChapters((prev) => ({ ...prev, [c.id]: !isChapOpen }))}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '.15rem 0',
+                    margin: 0,
+                    cursor: 'pointer',
+                    font: 'inherit',
+                    fontWeight: 700,
+                    fontSize: '1rem',
+                    color: 'inherit',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '.55rem',
+                    flexWrap: 'wrap',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span aria-hidden="true" style={{ width: '1rem', display: 'inline-block' }}>{isChapOpen ? '▾' : '▸'}</span>
+                  <span className="badge active">{c.code_prefix}</span>
+                  <span>{c.title}</span>
+                  <span className="badge draft">{c.is_published !== false ? 'Published' : 'Hidden'}</span>
+                  <span className="muted" style={{ fontWeight: 400 }}>({(c.sections || []).length} top-level)</span>
+                </button>
               </div>
-              <div className="actions" onClick={(e) => e.stopPropagation()}>
+              <div className="actions">
                 <button
                   type="button"
                   className="btn sm"
                   aria-label={`Sync PDFs for chapter ${c.code_prefix}`}
                   disabled={bulkActionBusy}
-                  onClick={async (e) => {
-                    e.preventDefault();
+                  onClick={async () => {
                     setBulkActionBusy(true);
                     try {
                       const res = await api('/api/codification/import-linked-pdfs', {
@@ -446,8 +471,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                   type="button"
                   className="btn sm"
                   aria-label={`Edit chapter ${c.code_prefix}`}
-                  onClick={(e) => {
-                    e.preventDefault();
+                  onClick={() => {
                     setEditingChapter({
                       id: c.id,
                       code_prefix: c.code_prefix || '',
@@ -461,8 +485,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                   type="button"
                   className="btn sm"
                   aria-label={`${c.is_published !== false ? 'Hide' : 'Publish'} chapter ${c.code_prefix}`}
-                  onClick={async (e) => {
-                    e.preventDefault();
+                  onClick={async () => {
                     await api(`/api/codification/chapters/${c.id}`, {
                       method: 'PATCH',
                       body: JSON.stringify({ is_published: c.is_published === false }),
@@ -476,8 +499,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                   type="button"
                   className="btn sm danger"
                   aria-label={`Delete chapter ${c.code_prefix}`}
-                  onClick={async (e) => {
-                    e.preventDefault();
+                  onClick={async () => {
                     if (!(await confirmAction(`Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`))) return;
                     await api(`/api/codification/chapters/${c.id}`, { method: 'DELETE' });
                     showToast('Chapter deleted', 'ok');
@@ -487,18 +509,26 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                   Delete
                 </button>
               </div>
-            </summary>
-            <div style={{ marginTop: '.85rem' }}>
-              <table aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
-                <thead>
-                  <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
-                </thead>
-                <tbody>
-                  {renderAdminSectionRows(c.sections || [], 0)}
-                </tbody>
-              </table>
             </div>
-          </details>
+            {isChapOpen && (
+              <div
+                id={panelId}
+                role="region"
+                aria-label={`Sections in ${c.code_prefix} ${c.title}`}
+                tabIndex={0}
+                style={{ marginTop: '.85rem', overflowX: 'auto' }}
+              >
+                <table aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
+                  <thead>
+                    <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {renderAdminSectionRows(c.sections || [], 0)}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         );
       })}
       </>

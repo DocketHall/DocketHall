@@ -464,7 +464,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to see facility reservations matched to your email.'}
             </p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My Facility Reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="My Facility Reservations">
                 <thead>
                   <tr>
@@ -513,7 +513,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to see FOIA requests matched to your email.'}
             </p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="My FOIA / Public Records Requests">
                 <thead>
                   <tr>
@@ -569,7 +569,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to link utility bills and citations, or look up by account/citation # on the public portal.'}
             </p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="My Utility Bills, Citations & Fees">
                 <thead>
                   <tr>
@@ -614,7 +614,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     : 'Add an email address above to see form submissions matched to your email.'}
                 </p>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
+                <div role="region" aria-label="Submitted Forms" tabIndex={0} style={{ overflowX: 'auto' }}>
                   <table aria-label="Submitted Forms">
                     <thead>
                       <tr>

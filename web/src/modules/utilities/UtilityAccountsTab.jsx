@@ -182,8 +182,8 @@ export default function UtilityAccountsTab() {
         ) : !filtered.length ? (
           <p className="muted">No utility accounts match your filter.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table aria-label="Utility Accounts table">
+          <div role="region" aria-label="Utility accounts" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <table aria-label="Utility accounts">
               <thead>
                 <tr>
                   <th scope="col">Account #</th>
