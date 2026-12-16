@@ -201,7 +201,7 @@ export function DirectoryPublicTab({ features = {} }) {
                         <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', marginTop: '.4rem', fontSize: '.83rem' }}>
                           {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
                           {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
-                          {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website ↗<span className="sr-only"> (opens in new tab)</span></a>}
+                          {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website <span aria-hidden="true">↗</span><span className="sr-only"> for {r.name} (opens in new tab)</span></a>}
                         </div>
                       </div>
                     ))}
@@ -229,8 +229,8 @@ export function DirectoryPublicTab({ features = {} }) {
                         {loc.phone && <a href={`tel:${loc.phone}`}>{loc.phone}</a>}
                         {loc.address && (
                           <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
-                            Map ↗
-                          <span className="sr-only"> (opens in new tab)</span></a>
+                            Map <span aria-hidden="true">↗</span>
+                          <span className="sr-only"> for {loc.name} (opens in new tab)</span></a>
                         )}
                       </div>
                     </div>
@@ -389,6 +389,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                         type="button"
                         className="btn sm"
                         aria-expanded={isOpen}
+                        aria-label={`${isOpen ? 'Hide Details' : 'Read Full Details'}: ${n.title}`}
                         onClick={() => {
                           const nextId = isOpen ? null : n.id;
                           setExpandedId(nextId);
@@ -406,13 +407,14 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                           style={{ marginLeft: '.4rem' }}
                         >
                           View Attachment / PDF
-                        <span className="sr-only"> (opens in new tab)</span></a>
+                        <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
                       )}
                       {(n.category === 'job' || n.category === 'bid') && (
                         <button
                           type="button"
                           className="btn sm primary"
                           aria-expanded={respondId === n.id}
+                          aria-label={`${n.category === 'job' ? 'Apply Online' : 'Register as Plan-Holder'}: ${n.title}`}
                           style={{ marginLeft: '.4rem' }}
                           onClick={() => {
                             setRespMsg('');

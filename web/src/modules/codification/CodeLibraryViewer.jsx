@@ -668,7 +668,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                 Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
               </span>
               <button type="button" className="btn sm" onClick={() => setViewMode('search')}>
-                &larr; Back to Search Results
+                <span aria-hidden="true">&larr;</span> Back to Search Results
               </button>
             </div>
           )}
@@ -773,8 +773,14 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                           </button>
                         ))}
                         {(ch.sections || []).length > 6 && (
-                          <button type="button" className="link-btn" style={{ fontSize: '.82rem' }} onClick={() => openChapter(ch)}>
-                            View all {(ch.sections || []).length} sections &rarr;
+                          <button
+                            type="button"
+                            className="link-btn"
+                            style={{ fontSize: '.82rem' }}
+                            aria-label={`View all ${(ch.sections || []).length} sections in ${ch.title}`}
+                            onClick={() => openChapter(ch)}
+                          >
+                            View all {(ch.sections || []).length} sections <span aria-hidden="true">&rarr;</span>
                           </button>
                         )}
                       </div>
@@ -989,14 +995,14 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   <div>
                     {prevSection && (
                       <button type="button" className="btn sm" onClick={() => openSection(prevSection)}>
-                        &larr; Sec. {prevSection.section_number}: {prevSection.title}
+                        <span aria-hidden="true">&larr;</span> Sec. {prevSection.section_number}: {prevSection.title}
                       </button>
                     )}
                   </div>
                   <div>
                     {nextSection && (
                       <button type="button" className="btn sm" onClick={() => openSection(nextSection)}>
-                        Sec. {nextSection.section_number}: {nextSection.title} &rarr;
+                        Sec. {nextSection.section_number}: {nextSection.title} <span aria-hidden="true">&rarr;</span>
                       </button>
                     )}
                   </div>
