@@ -58,7 +58,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                     <td className="muted">{formatDate(a.updated_at)}</td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm primary" onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
+                        <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
                         <select
                           className="btn sm"
                           style={{ width: 'auto' }}
@@ -72,6 +72,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                         <button
                           type="button"
                           className="btn sm"
+                          aria-label={`Clone agenda ${a.title}`}
                           onClick={async () => {
                             const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
                             onNavigate(`#agendas/${cloned.id}`);
@@ -82,6 +83,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Remove agenda ${a.title}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                             const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
@@ -170,7 +172,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
           </span>
         ) : (
           <>
-            <select aria-label="Sel Agenda" style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label={`Assign agenda for ${sub.title}`} style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
               ))}
@@ -178,8 +180,8 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
             </select>
             {selAgenda === '__new__' && (
               <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
-                <input aria-label="New agenda title" placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
-                <input aria-label="New Date" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
+                <input aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
               </div>
             )}
           </>
@@ -235,6 +237,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
               <button
                 type="button"
                 className="btn sm primary"
+                aria-label={`Accept and add ${sub.title}`}
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
@@ -260,6 +263,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
               <button
                 type="button"
                 className="btn sm danger"
+                aria-label={`Decline ${sub.title}`}
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);

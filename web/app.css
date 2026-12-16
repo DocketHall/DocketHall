@@ -116,7 +116,7 @@ nav button.active { background: var(--cd-tint); color: #1e293b; font-weight: 600
 .nav-submenu button { font-size: .84rem; padding: .36rem .6rem; color: #475569; }
 .nav-filter { width: 100%; box-sizing: border-box; padding: .38rem .55rem; font-size: .82rem; border: 1px solid #64748b; border-radius: 6px; margin-bottom: .5rem; background: #f8fafc; }
 .nav-filter:focus { background: #fff; border-color: var(--cd-primary); outline: 2px solid var(--cd-secondary); outline-offset: 1px; }
-main { flex: 1; min-width: 0; padding: 1.75rem 2rem 5rem; max-width: 1040px; }
+main { flex: 1; min-width: 0; padding: 1.75rem 2rem 5rem; max-width: 1200px; }
 main.portal-main-flush { max-width: none; width: 100%; padding: 0; }
 h1 { margin: 0 0 1.25rem; font-size: 1.35rem; }
 .card {
