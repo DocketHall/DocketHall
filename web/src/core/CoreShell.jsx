@@ -1060,8 +1060,8 @@ export default function CoreShell() {
         </div>
       </footer>
 
-      <dialog ref={pwDlgRef} onCancel={(e) => { e.preventDefault(); setPwOpen(false); }}>
-        <h2>Change Password</h2>
+      <dialog ref={pwDlgRef} aria-labelledby="pw-dialog-title" onCancel={(e) => { e.preventDefault(); setPwOpen(false); }}>
+        <h2 id="pw-dialog-title">Change Password</h2>
         <form
           onSubmit={async (e) => {
             e.preventDefault();

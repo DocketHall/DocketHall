@@ -827,7 +827,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               </summary>
               <div style={{ display: 'grid', gap: 8 }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select aria-label="Doc Category"
+                <select aria-label="Document category"
                   className="input"
                   style={{ width: 'auto' }}
                   value={docCategory}
