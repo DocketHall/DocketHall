@@ -109,10 +109,10 @@ export default function RenewalsPage() {
 
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h2 style={{ marginTop: 0 }}>Renewal Generation Settings</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '.75rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))', gap: '.75rem', alignItems: 'end' }}>
           <div>
             <label htmlFor="renewalspage-lookahead-window" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Lookahead Window</label>
-            <select id="renewalspage-lookahead-window" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            <select id="renewalspage-lookahead-window" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={30}>Next 30 Days (incl. expired)</option>
               <option value={60}>Next 60 Days (incl. expired)</option>
               <option value={90}>Next 90 Days (incl. expired)</option>
@@ -120,15 +120,15 @@ export default function RenewalsPage() {
           </div>
           <div>
             <label htmlFor="renewalspage-default-license-fee" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Default License Fee ($)</label>
-            <input id="renewalspage-default-license-fee" value={licenseFee} onChange={(e) => setLicenseFee(e.target.value)} />
+            <input id="renewalspage-default-license-fee" className="input" value={licenseFee} onChange={(e) => setLicenseFee(e.target.value)} />
           </div>
           <div>
             <label htmlFor="renewalspage-default-inspection-fee" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Default Inspection Fee ($)</label>
-            <input id="renewalspage-default-inspection-fee" value={complianceFee} onChange={(e) => setComplianceFee(e.target.value)} />
+            <input id="renewalspage-default-inspection-fee" className="input" value={complianceFee} onChange={(e) => setComplianceFee(e.target.value)} />
           </div>
           <div>
             <label htmlFor="renewalspage-default-contractor-fee" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Default Contractor Fee ($)</label>
-            <input id="renewalspage-default-contractor-fee" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
+            <input id="renewalspage-default-contractor-fee" className="input" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', paddingBottom: '.35rem' }}>
             <input type="checkbox" checked={sendEmails} onChange={(e) => setSendEmails(e.target.checked)} />

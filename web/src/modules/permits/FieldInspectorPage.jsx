@@ -444,7 +444,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               ))}
             </div>
             <input aria-label="Search permit or address"
-              style={{ maxWidth: 240 }}
+              style={{ width: 'min(260px, 100%)', maxWidth: '100%' }}
               placeholder="Search permit or address…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

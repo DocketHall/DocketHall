@@ -219,28 +219,28 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
           </button>
         </div>
         <form onSubmit={saveAsset} style={{ display: 'grid', gap: '.65rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.6rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '.6rem' }}>
             <div>
               <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Tag (auto if blank)</label>
-              <input id="assetsmanagetab-asset-tag-auto-if-blank" value={form.asset_tag} onChange={(e) => setForm((f) => ({ ...f, asset_tag: e.target.value }))} placeholder="e.g. HYD-014" />
+              <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => setForm((f) => ({ ...f, asset_tag: e.target.value }))} placeholder="e.g. HYD-014" />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-asset-name" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Name *</label>
-              <input id="assetsmanagetab-asset-name" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Oak & Main Fire Hydrant" />
+              <input id="assetsmanagetab-asset-name" className="input" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Oak & Main Fire Hydrant" />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-category" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Category</label>
-              <select id="assetsmanagetab-category" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
+              <select id="assetsmanagetab-category" className="input" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
                 {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
               <label htmlFor="assetsmanagetab-location" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Location</label>
-              <input id="assetsmanagetab-location" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="Address or intersection" />
+              <input id="assetsmanagetab-location" className="input" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="Address or intersection" />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-status" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Status</label>
-              <select id="assetsmanagetab-status" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+              <select id="assetsmanagetab-status" className="input" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
                 <option value="operational">Operational</option>
                 <option value="needs_maintenance">Needs Maintenance</option>
                 <option value="out_of_service">Out of Service</option>
@@ -249,7 +249,7 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
             </div>
             <div>
               <label htmlFor="assetsmanagetab-condition" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Condition</label>
-              <select id="assetsmanagetab-condition" value={form.condition} onChange={(e) => setForm((f) => ({ ...f, condition: e.target.value }))}>
+              <select id="assetsmanagetab-condition" className="input" value={form.condition} onChange={(e) => setForm((f) => ({ ...f, condition: e.target.value }))}>
                 <option value="excellent">Excellent</option>
                 <option value="good">Good</option>
                 <option value="fair">Fair</option>
@@ -259,28 +259,28 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
             </div>
             <div>
               <label htmlFor="assetsmanagetab-pm-interval-days-0-none" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>PM Interval (Days, 0 = none)</label>
-              <input id="assetsmanagetab-pm-interval-days-0-none" type="number" min={0} max={3650} value={form.maintenance_interval_days} onChange={(e) => setForm((f) => ({ ...f, maintenance_interval_days: e.target.value }))} />
+              <input id="assetsmanagetab-pm-interval-days-0-none" className="input" type="number" min={0} max={3650} value={form.maintenance_interval_days} onChange={(e) => setForm((f) => ({ ...f, maintenance_interval_days: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-last-maintained" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Last Maintained</label>
-              <input id="assetsmanagetab-last-maintained" type="date" value={form.last_maintained_at} onChange={(e) => setForm((f) => ({ ...f, last_maintained_at: e.target.value }))} />
+              <input id="assetsmanagetab-last-maintained" className="input" type="date" value={form.last_maintained_at} onChange={(e) => setForm((f) => ({ ...f, last_maintained_at: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-installed-date" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Installed Date</label>
-              <input id="assetsmanagetab-installed-date" type="date" value={form.installed_date} onChange={(e) => setForm((f) => ({ ...f, installed_date: e.target.value }))} />
+              <input id="assetsmanagetab-installed-date" className="input" type="date" value={form.installed_date} onChange={(e) => setForm((f) => ({ ...f, installed_date: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-manufacturer" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Manufacturer</label>
-              <input id="assetsmanagetab-manufacturer" value={form.manufacturer} onChange={(e) => setForm((f) => ({ ...f, manufacturer: e.target.value }))} />
+              <input id="assetsmanagetab-manufacturer" className="input" value={form.manufacturer} onChange={(e) => setForm((f) => ({ ...f, manufacturer: e.target.value }))} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-model-serial" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Model / Serial #</label>
-              <input id="assetsmanagetab-model-serial" value={form.model_serial} onChange={(e) => setForm((f) => ({ ...f, model_serial: e.target.value }))} />
+              <input id="assetsmanagetab-model-serial" className="input" value={form.model_serial} onChange={(e) => setForm((f) => ({ ...f, model_serial: e.target.value }))} />
             </div>
           </div>
           <div>
             <label htmlFor="assetsmanagetab-notes" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Notes</label>
-            <input id="assetsmanagetab-notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Maintenance specifications or warranty notes" />
+            <input id="assetsmanagetab-notes" className="input" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Maintenance specifications or warranty notes" />
           </div>
           <div className="actions">
             <button type="submit" className="btn sm primary" disabled={saving}>

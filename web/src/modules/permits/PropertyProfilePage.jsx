@@ -636,7 +636,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     placeholder="Quick filter by address, PIN, or owner…"
                     value={parcelFilter}
                     onChange={(e) => setParcelFilter(e.target.value)}
-                    style={{ fontSize: '.82rem', padding: '.28rem .55rem', minWidth: 230, width: 'auto' }}
+                    style={{ fontSize: '.82rem', padding: '.28rem .55rem', minWidth: 'min(285px, 100%)', width: 'min(285px, 100%)' }}
                   />
                 </div>
                 {showTable && (

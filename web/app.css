@@ -224,6 +224,7 @@ span.editable { display: inline-flex; align-items: center; }
   align-items: center;
   gap: .4rem;
   margin-bottom: .35rem;
+  width: auto;
   padding: 0;
   background: transparent;
   border: none;
@@ -389,8 +390,8 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 }
 .code-lib-topbar-left { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .code-lib-topbar-right { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
-.code-lib-search-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
-.code-lib-search-wrap input { min-width: 0; flex: 1 1 200px; }
+.code-lib-search-wrap { display: flex; align-items: center; flex-wrap: nowrap; gap: .35rem; max-width: 100%; }
+.code-lib-search-wrap input { min-width: 0; width: 305px; max-width: 100%; }
 
 .code-lib-layout {
   display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 1rem; align-items: start;
@@ -459,8 +460,15 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 .code-lib-reader { min-height: 520px; padding: 1.35rem 1.65rem; margin-bottom: 0; }
 .code-lib-breadcrumbs {
   display: flex; align-items: center; flex-wrap: wrap; gap: .4rem;
-  font-size: .82rem; color: #475569; padding-bottom: .65rem; margin-bottom: .9rem;
+  width: auto; background: transparent; border-right: 0; padding: 0 0 .65rem;
+  font-size: .82rem; color: #475569; margin-bottom: .9rem;
   border-bottom: 1px solid #e2e8f0;
+}
+.code-lib-breadcrumbs button,
+.page-breadcrumb button {
+  width: auto;
+  padding: .2rem 0;
+  color: var(--cd-primary);
 }
 .code-lib-cover { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid #e2e8f0; }
 .code-lib-chapter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: .85rem; }
@@ -573,7 +581,8 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 @media (max-width: 860px) {
   .code-lib-layout { grid-template-columns: minmax(0, 1fr); }
   .code-lib-toc { position: static; max-height: 360px; }
-  .code-lib-search-wrap input { min-width: 0; flex: 1 1 140px; }
+  .code-lib-search-wrap { flex: 1 1 100%; }
+  .code-lib-search-wrap input { min-width: 0; width: auto; flex: 1 1 140px; }
   .code-lib-reader { padding: 1rem; }
 }
 

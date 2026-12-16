@@ -315,19 +315,19 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Your Name (Private)</div>
-                  <input autoComplete="name" value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
+                  <input className="input" autoComplete="name" value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Email (Private)</div>
-                  <input type="email" autoComplete="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
+                  <input className="input" type="email" autoComplete="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Phone (Private)</div>
-                  <input type="tel" autoComplete="tel" value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
+                  <input className="input" type="tel" autoComplete="tel" value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Your Address (Private)</div>
-                  <input autoComplete="street-address" value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
+                  <input className="input" autoComplete="street-address" value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
                 </label>
               </div>
             )}
@@ -335,22 +335,22 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Property / Location Involved</div>
-              <input value={subjectProperty} onChange={(e) => setSubjectProperty(e.target.value)} placeholder="e.g. 123 Main St" />
+              <input className="input" value={subjectProperty} onChange={(e) => setSubjectProperty(e.target.value)} placeholder="e.g. 123 Main St" />
             </label>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Person(s) Involved (if known)</div>
-              <input value={subjectPerson} onChange={(e) => setSubjectPerson(e.target.value)} />
+              <input className="input" value={subjectPerson} onChange={(e) => setSubjectPerson(e.target.value)} />
             </label>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Ordinance Provision (if known)</div>
-              <input list="pub-ord-presets" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
+              <input className="input" list="pub-ord-presets" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
               <datalist id="pub-ord-presets">
                 {ORDINANCE_PRESETS.map((o) => <option key={o} value={o} />)}
               </datalist>
             </label>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Date Observed</div>
-              <input type="date" value={dateObserved} onChange={(e) => setDateObserved(e.target.value)} />
+              <input className="input" type="date" value={dateObserved} onChange={(e) => setDateObserved(e.target.value)} />
             </label>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -367,8 +367,8 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Pin My GPS Location
             </button>
-            <input aria-label="Complaint latitude (optional)" placeholder="Latitude (optional)" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ maxWidth: 145 }} />
-            <input aria-label="Complaint longitude (optional)" placeholder="Longitude (optional)" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ maxWidth: 145 }} />
+            <input aria-label="Complaint latitude (optional)" placeholder="Latitude (optional)" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
+            <input aria-label="Complaint longitude (optional)" placeholder="Longitude (optional)" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
           </div>
           <label style={{ display: 'block', width: '100%' }}>
             <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About *</div>

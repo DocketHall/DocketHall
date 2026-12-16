@@ -95,6 +95,7 @@ export default function CoreShell() {
     return 'simple';
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileMenuToggleRef = useRef(null);
   const [openSubmenus, setOpenSubmenus] = useState(() => {
     try {
       const saved = localStorage.getItem('dockethall.openSubmenus');
@@ -257,6 +258,18 @@ export default function CoreShell() {
     if (pwOpen && !dlg.open) dlg.showModal();
     if (!pwOpen && dlg.open) dlg.close();
   }, [pwOpen]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileNavOpen(false);
+        mobileMenuToggleRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen]);
 
   const navigate = useCallback((targetHash) => {
     const clean = String(targetHash || '').replace(/^\/app\/?/, '').replace(/^#/, '');
@@ -488,7 +501,13 @@ export default function CoreShell() {
     document.title = sectionTitle ? `${sectionTitle} — ${baseTitle}` : baseTitle;
     if (sectionTitle && hasNavigatedRef.current) {
       setRouteAnnouncement(`Navigated to ${sectionTitle}`);
-      mainRef.current?.focus?.();
+      const activeEl = document.activeElement;
+      const isInMainTablist = Boolean(
+        activeEl && mainRef.current?.contains(activeEl) && activeEl.closest?.('[role="tablist"]'),
+      );
+      if (!isInMainTablist) {
+        mainRef.current?.focus?.();
+      }
     }
     hasNavigatedRef.current = true;
   }, [activeNavMeta, branding.cityTitle, hash]);
@@ -522,6 +541,7 @@ export default function CoreShell() {
         <div className="user-bar">
           {me && (
             <button
+              ref={mobileMenuToggleRef}
               type="button"
               className="btn sm mobile-menu-toggle"
               aria-expanded={mobileNavOpen}
