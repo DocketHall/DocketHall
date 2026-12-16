@@ -458,6 +458,7 @@ export default function CoreShell() {
       'sla-rules': 'SLA & Escalations',
       'pdf-accessibility': 'PDF Accessibility',
       'preferences-backup': 'Backup & Restore',
+      billing: 'Utility Bills, Citations & Fees',
     };
     if (adminMap[activeSection]) {
       return {

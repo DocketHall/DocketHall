@@ -539,7 +539,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             </div>
             {externalUrls.map((url, idx) => (
               <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-                <input aria-label="https://example.gov/"
+                <input aria-label={`External website URL ${idx + 1}`}
                   style={{ flex: 1 }}
                   type="url"
                   placeholder="https://example.gov/"

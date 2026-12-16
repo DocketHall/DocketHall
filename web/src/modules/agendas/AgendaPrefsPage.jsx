@@ -322,6 +322,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem', cursor: 'pointer' }}>
                     <input
                       type="checkbox"
+                      aria-label={`Warn when removing ${cat.name}`}
                       style={{ width: 'auto' }}
                       checked={!!cat.warn_on_leave}
                       onChange={(e) => setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: e.target.checked } : c)))}
@@ -333,7 +334,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                   <button
                     type="button"
                     className="btn sm danger"
-                    aria-label={`Remove category ${cat.label || idx + 1}`}
+                    aria-label={`Remove ${cat.name || `category ${idx + 1}`}`}
                     onClick={() => setCategories(prev => prev.filter((_, i) => i !== idx))}
                   >
                     Remove
@@ -362,7 +363,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
               />
             </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem', cursor: 'pointer' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
+              <input type="checkbox" aria-label="Warn when removing new category" style={{ width: 'auto' }} checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
               <span>Warn when removing</span>
             </label>
             <button
@@ -542,11 +543,12 @@ function DocumentTemplatesCard() {
                     {t.description && <div className="muted" style={{ fontSize: '.85rem', marginTop: '.2rem' }}>{t.description}</div>}
                   </div>
                   <div className="actions">
-                    <button type="button" className="btn sm" onClick={() => setEditing({ ...t })}>Edit</button>
+                    <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} onClick={() => setEditing({ ...t })}>Edit</button>
                     {!t.is_system && (
                       <button
                         type="button"
                         className="btn sm danger"
+                        aria-label={`Delete ${t.name}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete document template "${t.name}"?`))) return;
                           await api(`/api/agendas/doc-templates/${t.id}`, { method: 'DELETE' });
