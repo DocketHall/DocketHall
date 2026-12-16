@@ -34,7 +34,7 @@ function PublicCityCode() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f5f7fa' }}>
-      <a className="skip-link" href="#code-main">Skip to main content</a>
+      <a className="skip-link" href="#code-main" onClick={(e) => { const el = document.getElementById('code-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <UrgentAlertBanner branding={branding} />
       <PublicHeader branding={branding} subtitle="City Code" logoHeight={56}>
         <a className="btn sm" href="/portal">Permits Portal</a>
