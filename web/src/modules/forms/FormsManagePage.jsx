@@ -243,7 +243,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         <a href="/forms" target="_blank" rel="noreferrer" className="btn sm">View Public Forms &amp; Polls<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Forms management sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
           Forms &amp; Polls ({forms.length})
         </button>

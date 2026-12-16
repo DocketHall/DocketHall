@@ -166,7 +166,7 @@ export default function PagesManagePage({ initialTab = '' }) {
         </div>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Website pages sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'pages'} tabIndex={tab === 'pages' ? 0 : -1} type="button" className={`btn sm${tab === 'pages' ? ' active' : ''}`} onClick={() => setTab('pages')}>
           City Info Pages ({pages.length})
         </button>

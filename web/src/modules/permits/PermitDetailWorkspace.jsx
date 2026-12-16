@@ -725,7 +725,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         </div>
       )}
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Permit detail sections" onKeyDown={handleTabListKeyDown}>
         {[
           ['overview', 'Overview & Review'],
           ['planning', 'Planning & Zoning'],

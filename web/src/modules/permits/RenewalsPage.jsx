@@ -108,7 +108,7 @@ export default function RenewalsPage() {
       </div>
 
       <div className="card" style={{ marginBottom: '1rem' }}>
-        <h3 style={{ marginTop: 0 }}>Renewal Generation Settings</h3>
+        <h2 style={{ marginTop: 0 }}>Renewal Generation Settings</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '.75rem', alignItems: 'end' }}>
           <div>
             <label htmlFor="renewalspage-lookahead-window" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Lookahead Window</label>

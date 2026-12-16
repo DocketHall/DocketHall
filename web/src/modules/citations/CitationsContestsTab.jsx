@@ -109,7 +109,7 @@ export default function CitationsContestsTab() {
       </div>
       <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem' }}>
-          <h3 style={{ margin: 0 }}>Hearing Queue</h3>
+          <h2 style={{ margin: 0 }}>Hearing Queue</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter contested citations">
               <option value="contested">Pending Hearing / Contested</option>
