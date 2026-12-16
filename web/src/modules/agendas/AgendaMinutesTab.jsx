@@ -119,8 +119,8 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
       <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem', flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0, fontSize: '1rem' }}>{item.position}. {item.title}</h3>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
-          <label htmlFor="agendaminutestab-ord-res" className="muted" style={{ fontSize: '.8rem' }}>Ord / Res #:</label>
-          <input id="agendaminutestab-ord-res"
+          <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted" style={{ fontSize: '.8rem' }}>Ord / Res #:</label>
+          <input id={`agendaminutestab-ord-res-${item.id}`}
             style={{ width: 150 }}
             placeholder="e.g. Ord. 2026-04"
             value={ordinanceNum}
@@ -131,20 +131,20 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
       <form onSubmit={handleSubmit}>
         <div className="row" style={{ marginBottom: '.6rem' }}>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
-            <label htmlFor="agendaminutestab-action-taken">Action Taken</label>
-            <input id="agendaminutestab-action-taken" list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={action} onChange={(e) => setAction(e.target.value)} />
+            <label htmlFor={`agendaminutestab-action-taken-${item.id}`}>Action Taken</label>
+            <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={action} onChange={(e) => setAction(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
-            <label htmlFor="agendaminutestab-motion-by">Motion By</label>
-            <input id="agendaminutestab-motion-by" placeholder="e.g. Councilmember Lee" value={motionBy} onChange={(e) => setMotionBy(e.target.value)} />
+            <label htmlFor={`agendaminutestab-motion-by-${item.id}`}>Motion By</label>
+            <input id={`agendaminutestab-motion-by-${item.id}`} placeholder="e.g. Councilmember Lee" value={motionBy} onChange={(e) => setMotionBy(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
-            <label htmlFor="agendaminutestab-seconded-by">Seconded By</label>
-            <input id="agendaminutestab-seconded-by" placeholder="e.g. Councilmember Patel" value={secondBy} onChange={(e) => setSecondBy(e.target.value)} />
+            <label htmlFor={`agendaminutestab-seconded-by-${item.id}`}>Seconded By</label>
+            <input id={`agendaminutestab-seconded-by-${item.id}`} placeholder="e.g. Councilmember Patel" value={secondBy} onChange={(e) => setSecondBy(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
-            <label htmlFor="agendaminutestab-vote-tally">Vote Tally</label>
-            <input id="agendaminutestab-vote-tally" placeholder="e.g. 5-0" value={vote} onChange={(e) => setVote(e.target.value)} />
+            <label htmlFor={`agendaminutestab-vote-tally-${item.id}`}>Vote Tally</label>
+            <input id={`agendaminutestab-vote-tally-${item.id}`} placeholder="e.g. 5-0" value={vote} onChange={(e) => setVote(e.target.value)} />
           </div>
         </div>
 
@@ -202,8 +202,8 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
         </div>
 
         <div className="field" style={{ marginBottom: '.6rem' }}>
-          <label htmlFor="agendaminutestab-minutes-discussion-notes">Minutes / Discussion Notes</label>
-          <textarea id="agendaminutestab-minutes-discussion-notes" rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <label htmlFor={`agendaminutestab-minutes-discussion-notes-${item.id}`}>Minutes / Discussion Notes</label>
+          <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <div className="actions">
           <button type="submit" className="btn sm primary" disabled={busy}>Save Item Minutes</button>
@@ -452,7 +452,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
             <button type="button" className="btn sm" onClick={openSendForApprovalModal}>
               Send to Agenda for Approval
             </button>
-            <button type="button" className="btn sm" onClick={toggleOrdinances}>
+            <button type="button" className="btn sm" aria-expanded={showOrdinances} onClick={toggleOrdinances}>
               {showOrdinances ? 'Hide Ordinance History' : 'Ordinance Passage History'}
             </button>
             <label className="btn sm" style={{ cursor: uploadingMinutes ? 'wait' : 'pointer', margin: 0 }}>
@@ -460,7 +460,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
               <input
                 type="file"
                 accept=".pdf,application/pdf"
-                style={{ display: 'none' }}
+                className="sr-only"
                 disabled={uploadingMinutes}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];

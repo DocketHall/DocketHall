@@ -180,7 +180,7 @@ export default function CalendarPublicTab({ features = {} }) {
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} style={{ fontSize: '.78rem', fontWeight: 700, color: '#64748b', textAlign: 'center', paddingBottom: 4 }}>
+              <div key={d} style={{ fontSize: '.78rem', fontWeight: 700, color: '#475569', textAlign: 'center', paddingBottom: 4 }}>
                 {d}
               </div>
             ))}

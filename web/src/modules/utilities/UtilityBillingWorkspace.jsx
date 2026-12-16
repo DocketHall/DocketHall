@@ -503,7 +503,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <h3 style={{ margin: 0 }}>Utility Bills ({bills.length})</h3>
             {bills.length === 0 ? (
-              <p style={{ margin: 0, color: '#64748b' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
+              <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
                 <table aria-label="Utility Bills" className="data-table">
