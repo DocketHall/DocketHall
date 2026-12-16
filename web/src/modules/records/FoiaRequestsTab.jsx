@@ -119,6 +119,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                           <button
                             type="button"
                             className="btn sm"
+                            aria-label={`Edit FOIA request ${fr.request_number}`}
                             onClick={() => setEditingFoia({
                               id: fr.id,
                               request_number: fr.request_number,
@@ -133,6 +134,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                           <button
                             type="button"
                             className="btn sm danger"
+                            aria-label={`Delete FOIA request ${fr.request_number}`}
                             onClick={async () => {
                               if (!(await confirmAction(`Delete ${fr.request_number}?`))) return;
                               await api(`/api/records/requests/${fr.id}`, { method: 'DELETE' });

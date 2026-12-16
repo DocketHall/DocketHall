@@ -61,7 +61,7 @@ describe('FormsManagePage workflow', () => {
       expect(screen.getByText('Park Improvement Survey')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Responses' }));
+    fireEvent.click(screen.getByRole('button', { name: /responses/i }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/forms/5/submissions');
@@ -137,7 +137,7 @@ describe('FormsManagePage workflow', () => {
       expect(screen.getByText("choose Oakridge's mascot")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /edit form/i }));
     const editButtons = screen.getAllByRole('button', { name: 'Edit' });
     fireEvent.click(editButtons[0]);
 
