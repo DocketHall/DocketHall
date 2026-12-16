@@ -271,6 +271,7 @@ export default function CouncilPage({ onNavigate }) {
 
       <div className="card">
         <h2>My Submissions</h2>
+        <div role="region" tabIndex={0} aria-label="My Submissions" style={{ overflowX: 'auto' }}>
         <table aria-label="My Submissions">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
@@ -402,6 +403,7 @@ export default function CouncilPage({ onNavigate }) {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </section>
   );

@@ -179,6 +179,7 @@ export function BlogCategoriesTab({
 
           <div className="card">
             <h2>Blog Categories ({categories.length})</h2>
+            <div role="region" tabIndex={0} aria-label="Blog Categories" style={{ overflowX: 'auto' }}>
             <table aria-label="Blog Categories">
               <thead>
                 <tr>
@@ -234,6 +235,7 @@ export function BlogCategoriesTab({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
   );
@@ -266,6 +268,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
           {commentData.items.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No comments in this queue.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" style={{ overflowX: 'auto' }}>
             <table aria-label="Resident Comment Moderation">
               <thead>
                 <tr>
@@ -346,6 +349,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
   );

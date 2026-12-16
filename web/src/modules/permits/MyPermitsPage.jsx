@@ -126,6 +126,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       ) : (
         <div className="card">
           <h2>My Permits</h2>
+          <div role="region" tabIndex={0} aria-label="My Permits" style={{ overflowX: 'auto' }}>
           <table aria-label="My Permits">
             <thead>
               <tr>
@@ -232,6 +233,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={pg.page}
             totalPages={pg.totalPages}

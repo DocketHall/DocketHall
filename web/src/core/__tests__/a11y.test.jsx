@@ -280,6 +280,8 @@ describe('Accessibility helpers and widgets', () => {
     const malformedTableLabels = [];
     const unlabeledDialogs = [];
     const nestedSummaryControls = [];
+    const unwrappedTables = [];
+    const genericUploadInputs = [];
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
       const text = fs.readFileSync(fp, 'utf8');
@@ -299,6 +301,16 @@ describe('Accessibility helpers and widgets', () => {
       if (tableLabels.some((lbl) => !lbl.trim() || /\(\s*of\s*\)/i.test(lbl))) {
         malformedTableLabels.push(rel);
       }
+      for (const tm of text.matchAll(/<table\b/g)) {
+        const before = text.slice(Math.max(0, tm.index - 450), tm.index);
+        if (!before.includes('role="region"') || !before.includes('tabIndex={0}')) {
+          unwrappedTables.push(rel);
+          break;
+        }
+      }
+      if (/aria-label=["']Upload file["']/.test(text)) {
+        genericUploadInputs.push(rel);
+      }
       for (const dm of text.matchAll(/<dialog\b([^>]*)>/g)) {
         if (!/\baria-label(?:ledby)?\s*=/.test(dm[1])) {
           unlabeledDialogs.push(rel);
@@ -315,6 +327,8 @@ describe('Accessibility helpers and widgets', () => {
     expect(badRoleMenus, 'No role="menu" containers without role="menuitem" children').toEqual([]);
     expect(dupTableLabels, 'Tables within the same component have distinct aria-labels').toEqual([]);
     expect(malformedTableLabels, 'No empty or malformed "( of )" table aria-labels').toEqual([]);
+    expect(unwrappedTables, 'Every <table> is wrapped in a keyboard-focusable role="region" tabIndex={0} scroll container').toEqual([]);
+    expect(genericUploadInputs, 'No generic aria-label="Upload file" inputs').toEqual([]);
     expect(unlabeledDialogs, 'Every native <dialog> has aria-label or aria-labelledby').toEqual([]);
     expect(nestedSummaryControls, 'No interactive controls nested inside <summary>').toEqual([]);
 

@@ -89,6 +89,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             </div>
           )}
         </div>
+        <div role="region" tabIndex={0} aria-label="Finalized Agendas" style={{ overflowX: 'auto' }}>
         <table aria-label="Finalized Agendas">
           <thead>
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
@@ -127,6 +128,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </section>
   );

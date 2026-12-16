@@ -228,6 +228,7 @@ export default function PagesManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Published &amp; Draft Pages ({pages.length})</h2>
+            <div role="region" tabIndex={0} aria-label="Published & Draft Pages" style={{ overflowX: 'auto' }}>
             <table aria-label="Published & Draft Pages">
               <thead>
                 <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
@@ -262,6 +263,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}
@@ -311,6 +313,7 @@ export default function PagesManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Quick Links ({links.length})</h2>
+            <div role="region" tabIndex={0} aria-label="Quick Links" style={{ overflowX: 'auto' }}>
             <table aria-label="Quick Links">
               <thead>
                 <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
@@ -344,6 +347,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}

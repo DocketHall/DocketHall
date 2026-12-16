@@ -201,7 +201,8 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
       {!entries.length ? (
         <p className="muted">No itemized fee or escrow entries recorded yet.</p>
       ) : (
-        <table aria-label="Permit Fees table">
+        <div role="region" tabIndex={0} aria-label="Permit fees" style={{ overflowX: 'auto' }}>
+        <table aria-label="Permit fees">
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -325,6 +326,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

@@ -249,6 +249,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           {!(p.by_type || []).length ? (
             <p className="muted">No permits recorded yet.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Permits by Type" style={{ overflowX: 'auto' }}>
             <table aria-label="Permits by Type">
               <thead><tr><th scope="col">Permit Type</th><th scope="col" style={{ textAlign: 'right' }}>Count</th></tr></thead>
               <tbody>
@@ -257,6 +258,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </div>

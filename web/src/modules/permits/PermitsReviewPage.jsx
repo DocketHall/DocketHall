@@ -165,6 +165,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           {!inspQueue.length ? (
             <p className="muted">No scheduled inspections in the queue.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Daily Inspection Queue (Scheduled)" style={{ overflowX: 'auto' }}>
             <table aria-label="Daily Inspection Queue (Scheduled)">
               <thead>
                 <tr>
@@ -203,6 +204,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -268,6 +270,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           {!parcels.length ? (
             <p className="muted">No saved parcels yet.</p>
           ) : (
+            <div role="region" tabIndex={0} aria-label="Parcel Directory" style={{ overflowX: 'auto' }}>
             <table aria-label="Parcel Directory">
               <thead>
                 <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
@@ -296,6 +299,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -336,6 +340,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <p className="muted">No matching permit applications.</p>
         ) : (
           <>
+          <div role="region" tabIndex={0} aria-label="Permit Applications" style={{ overflowX: 'auto' }}>
           <table aria-label="Permit Applications">
             <thead>
               <tr>
@@ -423,6 +428,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={pg.page}
             totalPages={pg.totalPages}
