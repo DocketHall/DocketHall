@@ -257,7 +257,7 @@ describe('Accessibility helpers and widgets', () => {
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
       const text = fs.readFileSync(fp, 'utf8');
-      if (/<th\b[^>]*>\s*<\/th>/.test(text)) emptyTh.push(rel);
+      if (/<th\b[^>]*>\s*<\/th>|<th\b[^>]*\/>/.test(text)) emptyTh.push(rel);
       if (/<a\b[^>]*href\s*=\s*["']#["']/.test(text)) hrefHash.push(rel);
       if (text.includes('role="tablist"')) {
         const hasLabel = /role="tablist"[^>]*aria-label|aria-label[^>]*role="tablist"/.test(text);
