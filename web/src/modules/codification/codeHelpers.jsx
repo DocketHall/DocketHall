@@ -464,7 +464,7 @@ export function StructuredCodeBody({
               aria-label="Scrollable city code table"
               style={{ overflowX: 'auto', margin: '0.65rem 0 0.9rem' }}
             >
-              <table aria-label="Code Helpers table"
+              <table aria-label="City code data"
                 className="code-lib-table"
                 style={{
                   width: '100%',

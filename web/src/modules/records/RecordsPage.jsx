@@ -551,14 +551,14 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       </div>
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div className="card" style={{ overflowX: 'auto' }}>
+        <div className="card" style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable repository records">
           {loading ? (
             <p className="muted">Loading repository records...</p>
           ) : items.length === 0 ? (
             <p className="muted">No repository records match the current filters.</p>
           ) : (
             <>
-            <table aria-label="Records table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Civic repository records" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>

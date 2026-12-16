@@ -390,14 +390,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       </div>
 
       <div className={`complaints-split-layout${selected ? '' : ' single'}`}>
-        <div className="card" style={{ overflowX: 'auto' }}>
+        <div className="card" style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable complaints list">
           {loading ? (
             <p className="muted">Loading complaints...</p>
           ) : items.length === 0 ? (
             <p className="muted">No complaints match the current filters.</p>
           ) : (
             <>
-            <table aria-label="Complaints Manage table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table aria-label="Code enforcement complaints" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>#</th>

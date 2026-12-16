@@ -811,6 +811,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             <input
               id="em-sender"
               type="email"
+              autoComplete="email"
               required
               placeholder="e.g. notifications@cityofexample.gov"
               value={senderEmail}
@@ -861,6 +862,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             <input
               id="em-test-to"
               type="email"
+              autoComplete="email"
               placeholder="Enter email address to send a test message"
               value={testRecipient}
               onChange={(e) => setTestRecipient(e.target.value)}

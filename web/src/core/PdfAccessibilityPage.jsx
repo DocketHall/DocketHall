@@ -263,8 +263,8 @@ export default function PdfAccessibilityPage() {
           {!loadingAudit && auditItems.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No stored PDFs match the current filter.</p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table aria-label="Pdf Accessibility table" className="table" style={{ width: '100%' }}>
+            <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable PDF accessibility audit">
+              <table aria-label="Stored PDF accessibility audit" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
                     <th scope="col">Document</th>

@@ -201,7 +201,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
       {!entries.length ? (
         <p className="muted">No itemized fee or escrow entries recorded yet.</p>
       ) : (
-        <table aria-label="Permit Fees table">
+        <table aria-label="Permit fee and escrow ledger">
           <thead>
             <tr>
               <th scope="col">Date</th>

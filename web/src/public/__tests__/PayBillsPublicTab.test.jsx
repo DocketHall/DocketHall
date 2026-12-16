@@ -55,7 +55,7 @@ describe('PayBillsPublicTab workflows', () => {
     expect(payLink.getAttribute('href')).toContain('Account=%7ECIT-2026-0055');
     expect(payLink.getAttribute('href')).toContain('Comments=CIT-2026-0055');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Contest' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Contest/i }));
     fireEvent.change(screen.getByPlaceholderText(/Describe the reason/i), {
       target: { value: 'Permit was visible on dashboard.' },
     });

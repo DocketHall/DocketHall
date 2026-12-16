@@ -303,7 +303,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="dir-email">Email</label>
-                  <input id="dir-email" type="email" value={contactForm.email} onChange={(e) => setContactForm((f) => ({ ...f, email: e.target.value }))} />
+                  <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => setContactForm((f) => ({ ...f, email: e.target.value }))} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 150 }}>
                   <label htmlFor="dir-phone">Phone</label>
@@ -427,7 +427,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 170 }}>
                   <label htmlFor="res-email">Email</label>
-                  <input id="res-email" type="email" value={resourceForm.email} onChange={(e) => setResourceForm((f) => ({ ...f, email: e.target.value }))} />
+                  <input id="res-email" type="email" autoComplete="email" value={resourceForm.email} onChange={(e) => setResourceForm((f) => ({ ...f, email: e.target.value }))} />
                 </div>
               </div>
               <div className="row" style={{ marginBottom: '.75rem' }}>
@@ -558,7 +558,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 170 }}>
                   <label htmlFor="directorymanagepage-email">Email</label>
-                  <input id="directorymanagepage-email" type="email" value={boardForm.email} onChange={(e) => setBoardForm((f) => ({ ...f, email: e.target.value }))} />
+                  <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => setBoardForm((f) => ({ ...f, email: e.target.value }))} />
                 </div>
                 <div className="field" style={{ width: 145 }}>
                   <label htmlFor="directorymanagepage-term-start">Term Start</label>

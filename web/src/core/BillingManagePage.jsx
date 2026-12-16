@@ -441,7 +441,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="bill-email">Payer Email (links to My Civic Account)</label>
-                <input id="bill-email" type="email" value={form.payer_email} onChange={e => setForm(f => ({ ...f, payer_email: e.target.value }))} />
+                <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={e => setForm(f => ({ ...f, payer_email: e.target.value }))} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="bill-addr">Service / Property Address</label>
@@ -495,7 +495,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           <p className="muted">No utility bills, citations, or fees found.</p>
         ) : (
           <>
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scrollable bills and ledger">
             <table aria-label="Bills and ledger">
               <thead>
                 <tr>
@@ -541,28 +541,29 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                       <div className="actions">
                         <a className="btn sm" href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
-                        <span className="sr-only"> (opens in new tab)</span></a>
+                          <span className="sr-only"> receipt for {b.reference_number} (opens in new tab)</span>
+                        </a>
                         {b.payment_status !== 'paid' && (
                           <>
-                            <button type="button" className="btn sm" onClick={() => handleRecordPayment(b, 'payment')}>
+                            <button type="button" className="btn sm" aria-label={`Payment for ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
                               Payment
                             </button>
-                            <button type="button" className="btn sm" onClick={() => handleSetStatus(b, 'paid')}>
+                            <button type="button" className="btn sm" aria-label={`Mark Paid for ${b.reference_number}`} onClick={() => handleSetStatus(b, 'paid')}>
                               Mark Paid
                             </button>
                           </>
                         )}
                         {(b.payment_status === 'paid' || b.payment_status === 'partial') && (
-                          <button type="button" className="btn sm" onClick={() => handleRecordPayment(b, 'refund')}>
+                          <button type="button" className="btn sm" aria-label={`Refund for ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'refund')}>
                             Refund
                           </button>
                         )}
                         {b.payment_status === 'unpaid' && (
-                          <button type="button" className="btn sm" onClick={() => handleSetStatus(b, 'waived')}>
+                          <button type="button" className="btn sm" aria-label={`Waive ${b.reference_number}`} onClick={() => handleSetStatus(b, 'waived')}>
                             Waive
                           </button>
                         )}
-                        <button type="button" className="btn sm danger" onClick={() => handleDelete(b)}>
+                        <button type="button" className="btn sm danger" aria-label={`Delete ${b.reference_number}`} onClick={() => handleDelete(b)}>
                           Delete
                         </button>
                       </div>

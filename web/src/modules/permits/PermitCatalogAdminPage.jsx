@@ -654,7 +654,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
 
       {expanded && (
         <>
-          <table aria-label="Permit Catalog Admin table">
+          <table aria-label="Permit items and uses">
         <thead>
           <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
         </thead>

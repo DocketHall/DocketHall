@@ -213,8 +213,8 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         </code>
       ),
       table: ({ children }) => (
-        <div style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }}>
-          <table aria-label="Markdown Message table"
+        <div style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }} tabIndex={0} role="region" aria-label="Scrollable message table">
+          <table aria-label="Message data"
             style={{
               width: '100%',
               borderCollapse: 'collapse',

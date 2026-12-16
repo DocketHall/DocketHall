@@ -349,7 +349,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
           {!events.length ? (
             <p className="muted" style={{ margin: 0 }}>No custom calendar events added yet.</p>
           ) : (
-            <table aria-label="Calendar Manage table">
+            <table aria-label="Custom calendar events">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Time / Location</th><th scope="col">Visibility</th><th scope="col">Action</th></tr>
               </thead>

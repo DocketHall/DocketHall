@@ -277,6 +277,12 @@ describe('Accessibility helpers and widgets', () => {
     const hiddenFileLabels = [];
     const badRoleMenus = [];
     const dupTableLabels = [];
+    const genericTableLabels = [];
+    const missingAutoComplete = [];
+    const missingNewTabNotice = [];
+    const tablistsNoKeyDown = [];
+    const togglesNoExpanded = [];
+    const labelInNameMismatch = [];
     for (const fp of jsxFiles) {
       const rel = path.relative(webRoot, fp);
       const text = fs.readFileSync(fp, 'utf8');
@@ -293,11 +299,56 @@ describe('Accessibility helpers and widgets', () => {
       if (tableLabels.length !== new Set(tableLabels).size) {
         dupTableLabels.push(rel);
       }
+      if (tableLabels.some((lbl) => /\btable$/i.test(lbl.trim()))) {
+        genericTableLabels.push(rel);
+      }
+      for (const m of text.matchAll(/<input\b[^>]*>/gs)) {
+        const tag = m[0];
+        if (/\btype=["'](?:email|tel|password)["']/.test(tag) && !/\bautoComplete\b/.test(tag)) {
+          missingAutoComplete.push(rel);
+          break;
+        }
+      }
+      for (const m of text.matchAll(/<a\b[^>]*target=["']_blank["'][^>]*>[\s\S]*?<\/a>/g)) {
+        const el = m[0];
+        if (!/sr-only|new tab|aria-label/i.test(el)) {
+          missingNewTabNotice.push(rel);
+          break;
+        }
+      }
+      for (const m of text.matchAll(/<[^>]*role=["']tablist["'][^>]*>/g)) {
+        if (!/\bonKeyDown\b/.test(m[0])) {
+          tablistsNoKeyDown.push(rel);
+          break;
+        }
+      }
+      for (const m of text.matchAll(/<button\b[^>]*>/gs)) {
+        const tag = m[0];
+        if (/set[A-Z]\w*\(\s*(?:\(?\w+\)?\s*=>\s*!\w+|!\w+)\s*\)/.test(tag) && !/\baria-(?:expanded|pressed)\b/.test(tag)) {
+          togglesNoExpanded.push(rel);
+          break;
+        }
+      }
+      for (const m of text.matchAll(/<button\b((?:[^>{}]|\{(?:[^{}]|\{[^}]*\})*\})*)>([^<{]+)<\/button>/g)) {
+        const ariaMatch = m[1].match(/\baria-label=["']([^"']+)["']/);
+        if (!ariaMatch) continue;
+        const aria = ariaMatch[1].trim().toLowerCase();
+        const vis = m[2].replace(/&[a-z]+;|[←→▾▴×✕•]/g, '').trim().toLowerCase();
+        if (vis.length > 1 && !aria.includes(vis)) {
+          labelInNameMismatch.push(`${rel} (${vis} vs ${aria})`);
+        }
+      }
     }
     expect(nativeConfirms, 'No native confirm/prompt/alert calls outside ConfirmDialog fallback').toEqual([]);
     expect(hiddenFileLabels, 'No keyboard-unreachable display:none/hidden file inputs inside <label> (use className="sr-only")').toEqual([]);
     expect(badRoleMenus, 'No role="menu" containers without role="menuitem" children').toEqual([]);
     expect(dupTableLabels, 'Tables within the same component have distinct aria-labels').toEqual([]);
+    expect(genericTableLabels, 'Tables use descriptive aria-labels rather than generic "... table"').toEqual([]);
+    expect(missingAutoComplete, 'Email, tel, and password inputs declare autoComplete').toEqual([]);
+    expect(missingNewTabNotice, 'External target="_blank" links announce opening in a new tab').toEqual([]);
+    expect(tablistsNoKeyDown, 'Every role="tablist" supports keyboard arrow navigation via onKeyDown').toEqual([]);
+    expect(togglesNoExpanded, 'Toggle buttons declare aria-expanded or aria-pressed').toEqual([]);
+    expect(labelInNameMismatch, 'Button aria-label includes visible button text (WCAG 2.5.3)').toEqual([]);
 
     const css = fs.readFileSync(path.join(webRoot, 'app.css'), 'utf8');
     expect(css).toContain('prefers-reduced-motion');

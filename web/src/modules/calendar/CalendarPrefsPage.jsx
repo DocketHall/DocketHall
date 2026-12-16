@@ -115,7 +115,7 @@ export default function CalendarPrefsPage() {
           </div>
         </form>
 
-        <table aria-label="Calendar Prefs table">
+        <table aria-label="Reservable facilities">
           <thead>
             <tr><th scope="col">Facility</th><th scope="col">Daily Fee</th><th scope="col">Hourly Fee</th><th scope="col">Deposit</th><th scope="col">Capacity</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
           </thead>

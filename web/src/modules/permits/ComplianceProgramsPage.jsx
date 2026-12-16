@@ -201,7 +201,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
             <div className="field" style={{ flex: 1, minWidth: 170 }}>
               <label htmlFor="cp-email">Agent Email</label>
-              <input id="cp-email" type="email" value={form.local_agent_email} onChange={(e) => setForm((f) => ({ ...f, local_agent_email: e.target.value }))} />
+              <input id="cp-email" type="email" autoComplete="email" value={form.local_agent_email} onChange={(e) => setForm((f) => ({ ...f, local_agent_email: e.target.value }))} />
             </div>
           </div>
 
