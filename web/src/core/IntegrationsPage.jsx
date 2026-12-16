@@ -980,6 +980,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm danger"
+                      aria-label={`Remove subscriber ${s.email || s.phone || s.id}`}
                       onClick={async () => {
                         await api(`/api/subscriptions/${s.id}`, { method: 'DELETE' });
                         setSubData((prev) => ({

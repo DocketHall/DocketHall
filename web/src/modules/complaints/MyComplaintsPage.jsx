@@ -48,7 +48,7 @@ export default function MyComplaintsPage({ onNavigate }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ margin: 0 }}>My Complaints</h2>
+          <h1 style={{ margin: 0, fontSize: '1.35rem' }}>My Complaints</h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
             Track non-anonymous complaints you have submitted. Anonymous filings are tracked in the public Complaint Log Book.
           </p>

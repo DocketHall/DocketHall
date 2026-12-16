@@ -562,7 +562,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                             Waive
                           </button>
                         )}
-                        <button type="button" className="btn sm danger" onClick={() => handleDelete(b)}>
+                        <button type="button" className="btn sm danger" aria-label={`Delete bill ${b.reference_number}`} onClick={() => handleDelete(b)}>
                           Delete
                         </button>
                       </div>
