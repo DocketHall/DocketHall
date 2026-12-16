@@ -269,9 +269,9 @@ export default function CalendarPublicTab({ features = {} }) {
 
         {(data.items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
           <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-            <strong style={{ fontSize: '.92rem', display: 'block', marginBottom: '.45rem' }}>
+            <h3 style={{ fontSize: '.92rem', margin: '0 0 .45rem' }}>
               Meetings &amp; City Events This Month
-            </strong>
+            </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
               {(data.items || [])
                 .filter((it) => it.kind === 'meeting' || it.kind === 'event')
@@ -286,10 +286,10 @@ export default function CalendarPublicTab({ features = {} }) {
                       {rawId && (
                         <a
                           className="btn sm"
-                          aria-label={`Add ${it.title} (${it.event_date}) to calendar (.ics)`}
+                          aria-label={`Add to Calendar (.ics): ${it.title} (${it.event_date})`}
                           href={`/api/calendar/public/ics?kind=${encodeURIComponent(it.kind)}&item_id=${encodeURIComponent(rawId)}`}
                         >
-                          + Add to Calendar (.ics)
+                          <span aria-hidden="true">+ </span>Add to Calendar (.ics)
                         </a>
                       )}
                     </div>
@@ -431,7 +431,7 @@ export default function CalendarPublicTab({ features = {} }) {
           </form>
 
           <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
-            <strong style={{ fontSize: '.92rem', display: 'block', marginBottom: '.4rem' }}>Check Existing Reservation Status</strong>
+            <h4 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h4>
             <form
               className="row"
               style={{ gap: '.5rem' }}

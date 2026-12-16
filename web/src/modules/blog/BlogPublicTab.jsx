@@ -325,6 +325,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
+                aria-pressed={liveEdit}
                 className={`btn sm${liveEdit ? ' primary' : ''}`}
                 onClick={() => setLiveEdit((v) => !v)}
               >
@@ -342,7 +343,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                   + New Blog Post
                 </button>
               )}
-              <a href="/app/blog-manage" className="btn sm">Blog Workspace →</a>
+              <a href="/app/blog-manage" className="btn sm">Blog Workspace <span aria-hidden="true">→</span></a>
             </div>
           </div>
         </div>
@@ -404,9 +405,10 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           </form>
         )}
 
-        <div className="actions" style={{ marginBottom: tags.length ? '.55rem' : 0 }}>
+        <div className="actions" role="group" aria-label="Filter posts by category" style={{ marginBottom: tags.length ? '.55rem' : 0 }}>
           <button
             type="button"
+            aria-pressed={selectedCat === ''}
             className={`btn sm${selectedCat === '' ? ' primary' : ''}`}
             onClick={() => { setSelectedCat(''); selectPostSlug(''); }}
           >
@@ -416,6 +418,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             <button
               key={c.id}
               type="button"
+              aria-pressed={selectedCat === c.slug}
               className={`btn sm${selectedCat === c.slug ? ' primary' : ''}`}
               onClick={() => { setSelectedCat(c.slug); selectPostSlug(''); }}
             >
@@ -425,7 +428,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         </div>
 
         {tags.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
+          <div role="group" aria-label="Filter posts by tag" style={{ display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
             <span className="muted" style={{ fontSize: '.8rem' }}>Tags:</span>
             {selectedTag && (
               <button
@@ -433,13 +436,14 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 className="btn sm"
                 onClick={() => setSelectedTag('')}
               >
-                Clear Tag ({selectedTag}) ×
+                Clear Tag ({selectedTag}) <span aria-hidden="true">×</span>
               </button>
             )}
             {tags.map((t) => (
               <button
                 key={t}
                 type="button"
+                aria-pressed={selectedTag.toLowerCase() === t.toLowerCase()}
                 className={`btn sm${selectedTag.toLowerCase() === t.toLowerCase() ? ' primary' : ''}`}
                 style={{ fontSize: '.78rem', padding: '.2rem .5rem' }}
                 onClick={() => {
@@ -496,7 +500,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         <div className="card" style={{ marginBottom: 0 }}>
           <div className="between" style={{ marginBottom: '.85rem' }}>
             <button type="button" className="btn sm" onClick={() => selectPostSlug('')}>
-              ← Back to All Posts
+              <span aria-hidden="true">←</span> Back to All Posts
             </button>
             <div className="actions">
               <button
@@ -735,12 +739,17 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 </span>
                 <div className="actions">
                   {liveEdit && canManage && (
-                    <button type="button" className="btn sm" onClick={() => openEditPostModal(p)}>
+                    <button type="button" className="btn sm" aria-label={`Edit: ${p.title}`} onClick={() => openEditPostModal(p)}>
                       Edit
                     </button>
                   )}
-                  <button type="button" className="btn sm primary" onClick={() => selectPostSlug(p.slug)}>
-                    Read Full Post →
+                  <button
+                    type="button"
+                    className="btn sm primary"
+                    aria-label={`Read Full Post: ${p.title}`}
+                    onClick={() => selectPostSlug(p.slug)}
+                  >
+                    Read Full Post <span aria-hidden="true">→</span>
                   </button>
                 </div>
               </div>

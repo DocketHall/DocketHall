@@ -188,7 +188,7 @@ export function TransparencySnapshotBar({ onSelectTab }) {
           <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.5rem' }}>Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
-          Full Performance Dashboard →
+          Full Performance Dashboard <span aria-hidden="true">→</span>
         </button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.6rem' }}>
@@ -367,7 +367,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
         </h2>
         <div className="actions">
           <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS<span className="sr-only"> (opens in new tab)</span></a>
-          <button type="button" className="btn sm" onClick={onViewAll}>View All Blog Posts →</button>
+          <button type="button" className="btn sm" onClick={onViewAll}>View All Blog Posts <span aria-hidden="true">→</span></button>
         </div>
       </div>
       {styleMode === 'full' ? (
@@ -429,8 +429,13 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
                     </span>
                   )}
                 </div>
-                <button type="button" className="btn sm" onClick={() => onOpenPost(p.slug)}>
-                  Open Post &amp; Comments →
+                <button
+                  type="button"
+                  className="btn sm"
+                  aria-label={`Open Post & Comments: ${p.title}`}
+                  onClick={() => onOpenPost(p.slug)}
+                >
+                  Open Post &amp; Comments <span aria-hidden="true">→</span>
                 </button>
               </div>
             </article>
