@@ -250,7 +250,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                       <strong>{chk.label}</strong>
                     </div>
                     {!chk.done && safeHttpUrl(chk.route) && (
-                      <a className="btn sm" href={safeHttpUrl(chk.route)}>Configure &rarr;</a>
+                      <a className="btn sm" aria-label={`Configure ${chk.label}`} href={safeHttpUrl(chk.route)}>
+                        Configure <span aria-hidden="true">&rarr;</span>
+                      </a>
                     )}
                   </div>
                 ))}

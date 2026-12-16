@@ -24,7 +24,7 @@ import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import Pagination, { usePagination } from './Pagination.jsx';
 
-const BILLING_TABS = ['ledger', 'create', 'reconciliation'];
+const BILLING_TABS = ['ledger', 'create', 'tools', 'reconciliation'];
 
 const BILL_TYPE_LABELS = {
   utility: 'Utility Bill',
