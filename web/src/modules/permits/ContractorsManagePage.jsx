@@ -253,7 +253,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         </div>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Contractor management sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
           Registered Directory ({items.length})
         </button>

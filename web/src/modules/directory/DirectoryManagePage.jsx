@@ -262,7 +262,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
         <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Directory management sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'contacts'} tabIndex={tab === 'contacts' ? 0 : -1} type="button" className={`btn sm${tab === 'contacts' ? ' active' : ''}`} onClick={() => setTab('contacts')}>
           Staff &amp; Council ({contacts.length})
         </button>
