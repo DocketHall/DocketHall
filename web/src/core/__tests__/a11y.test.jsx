@@ -414,5 +414,17 @@ describe('Accessibility helpers and widgets', () => {
     expect(css).toContain('forced-colors: active');
     expect(css).toContain('scroll-padding-top');
     expect(css).not.toMatch(/outline\s*:\s*none\b/i);
+
+    const toastBlock = css.match(/\.toast-container\s*\{([^}]*)\}/);
+    expect(toastBlock, '.toast-container rule exists in app.css').not.toBeNull();
+    const bottomMatch = toastBlock[1].match(/bottom\s*:\s*([\d.]+)rem/);
+    const zIndexMatch = toastBlock[1].match(/z-index\s*:\s*(\d+)/);
+    expect(Number(bottomMatch?.[1] || 0), '.toast-container clears floating Ask City Hall button').toBeGreaterThanOrEqual(4);
+    expect(Number(zIndexMatch?.[1] || 0), '.toast-container stacks above Ask City Hall (z-index 950)').toBeGreaterThan(950);
+
+    const { default: permitsModule } = await import('../../modules/permits/index.jsx');
+    const applyRoute = permitsModule.routes.find((r) => r.match('permits-apply'));
+    expect(applyRoute?.match('permits-apply')).toEqual({ initialTypeId: null, initialUseId: null });
+    expect(applyRoute?.match('permit-apply?type=2&use=5')).toEqual({ initialTypeId: 2, initialUseId: 5 });
   });
 });
