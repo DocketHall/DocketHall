@@ -213,6 +213,7 @@ export function BlogCategoriesTab({
                           target="_blank"
                           rel="noreferrer"
                           className="btn sm"
+                          aria-label={`RSS feed for ${c.name} (opens in new tab)`}
                         >
                           RSS
                         <span className="sr-only"> (opens in new tab)</span></a>
@@ -246,7 +247,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
         <div className="card">
           <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <h2 style={{ margin: 0 }}>Resident Comment Moderation</h2>
-            <div className="actions">
+            <div className="actions" role="group" aria-label="Filter comments by status">
               {[
                 { key: 'pending', label: `Pending (${commentData.counts.pending || 0})` },
                 { key: 'approved', label: `Approved (${commentData.counts.approved || 0})` },
@@ -256,6 +257,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                 <button
                   key={opt.key}
                   type="button"
+                  aria-pressed={commentFilter === opt.key}
                   className={`btn sm${commentFilter === opt.key ? ' primary' : ''}`}
                   onClick={() => setCommentFilter(opt.key)}
                 >

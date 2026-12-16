@@ -539,6 +539,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={`${isDone ? 'Reopen' : 'Mark Done'} ${it.title}`}
                         onClick={async () => {
                           await api(`/api/agendas/backlog/${it.id}`, {
                             method: 'PATCH',
