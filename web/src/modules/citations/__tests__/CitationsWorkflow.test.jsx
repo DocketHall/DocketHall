@@ -60,7 +60,7 @@ describe('Citations module workflows', () => {
     expect(await screen.findByText('CIT-2026-0011')).toBeInTheDocument();
     expect(screen.getByText('Pass fell off mirror.')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Review / Resolve' }));
+    fireEvent.click(screen.getByRole('button', { name: /Review \/ Resolve/i }));
     expect(screen.getByText(/Hearing Review: CIT-2026-0011/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Adjusted Fine Amount/), { target: { value: '25.00' } });
@@ -82,7 +82,7 @@ describe('Citations module workflows', () => {
     });
 
     // Also test Dismiss & Waive outcome
-    fireEvent.click(screen.getByRole('button', { name: 'Review / Resolve' }));
+    fireEvent.click(screen.getByRole('button', { name: /Review \/ Resolve/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/i }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(

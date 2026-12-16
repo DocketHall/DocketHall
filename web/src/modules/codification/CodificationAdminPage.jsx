@@ -187,6 +187,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 type="button"
                 className="link-btn"
                 style={{ marginRight: 6, textDecoration: 'none' }}
+                aria-expanded={isOpen}
                 aria-label={isOpen ? `Collapse ${s.section_number}` : `Expand ${s.section_number}`}
                 onClick={() => setExpandedAdminRows((prev) => ({ ...prev, [s.id]: !isOpen }))}
               >
@@ -209,6 +210,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               <button
                 type="button"
                 className="btn sm primary"
+                aria-label={`Edit section ${s.section_number}`}
                 onClick={() => {
                   setEditingSec(s);
                   if (typeof history !== 'undefined' && typeof location !== 'undefined') {
@@ -219,10 +221,11 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               >
                 Edit / Codify
               </button>
-              <a className="btn sm" href={`/api/codification/sections/${s.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
+              <a className="btn sm" aria-label={`Open PDF for section ${s.section_number} (opens in new tab)`} href={`/api/codification/sections/${s.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
               <button
                 type="button"
                 className="btn sm danger"
+                aria-label={`Delete section ${s.section_number}`}
                 onClick={async () => {
                   if (!(await confirmAction(`Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`))) return;
                   await api(`/api/codification/sections/${s.id}`, { method: 'DELETE' });
@@ -411,6 +414,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 <button
                   type="button"
                   className="btn sm"
+                  aria-label={`Sync PDFs for chapter ${c.code_prefix}`}
                   disabled={bulkActionBusy}
                   onClick={async (e) => {
                     e.preventDefault();
@@ -441,6 +445,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 <button
                   type="button"
                   className="btn sm"
+                  aria-label={`Edit chapter ${c.code_prefix}`}
                   onClick={(e) => {
                     e.preventDefault();
                     setEditingChapter({
@@ -455,6 +460,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 <button
                   type="button"
                   className="btn sm"
+                  aria-label={`${c.is_published !== false ? 'Hide' : 'Publish'} chapter ${c.code_prefix}`}
                   onClick={async (e) => {
                     e.preventDefault();
                     await api(`/api/codification/chapters/${c.id}`, {
@@ -469,6 +475,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 <button
                   type="button"
                   className="btn sm danger"
+                  aria-label={`Delete chapter ${c.code_prefix}`}
                   onClick={async (e) => {
                     e.preventDefault();
                     if (!(await confirmAction(`Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`))) return;
@@ -482,7 +489,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               </div>
             </summary>
             <div style={{ marginTop: '.85rem' }}>
-              <table aria-label="City Code Admin table">
+              <table aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
                 <thead>
                   <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
                 </thead>

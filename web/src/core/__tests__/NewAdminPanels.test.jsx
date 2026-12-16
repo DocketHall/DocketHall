@@ -77,7 +77,7 @@ describe('New admin panels & api() JSON serialization', () => {
     });
 
     render(<PdfAccessibilityPage />);
-    const remBtn = await screen.findByRole('button', { name: 'Remediate' });
+    const remBtn = await screen.findByRole('button', { name: /Remediate/i });
     fireEvent.click(remBtn);
 
     await waitFor(() => {
