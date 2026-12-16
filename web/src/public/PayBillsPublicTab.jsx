@@ -191,18 +191,25 @@ export default function PayBillsPublicTab({ billType = '' }) {
                     </td>
                     <td>
                       <div className="actions">
-                        <a className="btn sm" href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf`} target="_blank" rel="noreferrer">
+                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
                         {b.payment_status === 'unpaid' && (
                           <>
                             {paymentsEnabled ? (
-                              <button type="button" className="btn sm primary" disabled={payingId === b.id} onClick={() => startPay(b)}>
+                              <button
+                                type="button"
+                                className="btn sm primary"
+                                aria-label={payingId === b.id ? `Redirecting to pay bill ${b.reference_number}` : `Pay Online for bill ${b.reference_number}`}
+                                disabled={payingId === b.id}
+                                onClick={() => startPay(b)}
+                              >
                                 {payingId === b.id ? 'Redirecting…' : 'Pay Online'}
                               </button>
                             ) : externalPaymentUrl ? (
                               <a
                                 className="btn sm primary"
+                                aria-label={`Pay Online for bill ${b.reference_number} (opens in new tab)`}
                                 href={buildItemPaymentUrl(externalPaymentUrl, b)}
                                 target="_blank"
                                 rel="noreferrer"
@@ -216,6 +223,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                               <button
                                 type="button"
                                 className="btn sm"
+                                aria-label={`Contest citation ${b.reference_number}`}
                                 onClick={() => {
                                   setContestBill(b);
                                   setContestReason('');

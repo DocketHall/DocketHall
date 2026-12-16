@@ -333,6 +333,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm primary"
+                        aria-label={`Pass Cycle for ${p.property_address}`}
                         onClick={async () => {
                           await api(`/api/permits/compliance-programs/${p.id}/record-inspection`, {
                             method: 'POST',

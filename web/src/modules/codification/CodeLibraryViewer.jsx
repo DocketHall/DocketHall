@@ -70,7 +70,7 @@ function TocNode({
             aria-expanded={isOpen}
             onClick={() => onToggleExpand(sec.id, !isOpen)}
           >
-            {isOpen ? '▾' : '▸'}
+            <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
           </button>
         ) : (
           <span className="code-lib-toc-spacer" />
@@ -576,7 +576,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                           aria-expanded={isOpen}
                           onClick={() => setExpandedChapters((prev) => ({ ...prev, [ch.id]: !isOpen }))}
                         >
-                          {isOpen ? '▾' : '▸'}
+                          <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                         </button>
                         <button
                           type="button"

@@ -329,7 +329,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
               aria-controls="agenda-more-actions-menu"
               onClick={() => setMoreOpen(v => !v)}
             >
-              More Actions ▾
+              More Actions <span aria-hidden="true">▾</span>
             </button>
             {moreOpen && (
               <div

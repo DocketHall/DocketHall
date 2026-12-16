@@ -320,7 +320,7 @@ export default function RichTextEditor({
                 onClick={() => setColorMenuOpen((o) => !o)}
               >
                 <span style={{ borderBottom: `3px solid ${selectedColor}`, paddingBottom: '1px' }}>A</span>
-                {' ▾'}
+                <span aria-hidden="true">{' ▾'}</span>
               </button>
               {colorMenuOpen && (
                 <div className="rte-color-popover" role="dialog" aria-label="Choose text color">
