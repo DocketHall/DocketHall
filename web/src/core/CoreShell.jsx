@@ -555,7 +555,7 @@ export default function CoreShell() {
 
   return (
     <>
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={branding.demoMode} />
       <header>
         <a
