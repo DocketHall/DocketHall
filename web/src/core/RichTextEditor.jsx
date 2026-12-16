@@ -304,8 +304,8 @@ export default function RichTextEditor({
       {mode === 'write' ? (
         <>
           <div className="rte-toolbar" role="toolbar" aria-label="Text formatting tools">
-            <button type="button" className="rte-btn" title="Heading 2" aria-label="Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
-            <button type="button" className="rte-btn" title="Heading 3" aria-label="Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
+            <button type="button" className="rte-btn" title="Heading 2" aria-label="H2 — Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
+            <button type="button" className="rte-btn" title="Heading 3" aria-label="H3 — Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
             <button type="button" className="rte-btn" title="Bold" aria-label="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
             <button type="button" className="rte-btn" title="Italic" aria-label="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
             <div ref={colorWrapRef} className="rte-color-wrap">
@@ -353,7 +353,7 @@ export default function RichTextEditor({
               )}
             </div>
             <button type="button" className="rte-btn" title="Bullet List" aria-label="Bullet list" onClick={() => prefixLine('- ', 'List item')}>• List</button>
-            <button type="button" className="rte-btn" title="Numbered List" aria-label="Numbered list" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
+            <button type="button" className="rte-btn" title="Numbered List" aria-label="1. List — Numbered list" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
             <button type="button" className="rte-btn" title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
             <button type="button" className="rte-btn" title="Insert Link" onClick={openLinkModal}>Link</button>
             <button type="button" className="rte-btn" title="Insert Photo from Gallery" onClick={openPhotoPicker}>Photo</button>

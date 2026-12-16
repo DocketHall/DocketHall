@@ -221,7 +221,7 @@ export default function StorageFilesPanel() {
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
           <div role="region" aria-label="Storage files" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Storage Files table" className="table" style={{ width: '100%' }}>
+            <table aria-label="Storage files" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Object Key</th>

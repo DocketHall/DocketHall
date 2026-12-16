@@ -300,7 +300,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             </div>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
               <label htmlFor="ctr-email">Email</label>
-              <input id="ctr-email" type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+              <input id="ctr-email" type="email" autoComplete="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 140 }}>
               <label htmlFor="ctr-phone">Phone</label>
