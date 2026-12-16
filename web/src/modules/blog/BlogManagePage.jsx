@@ -692,7 +692,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
             <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
               <h2 style={{ margin: 0 }}>All Blog Posts ({posts.length})</h2>
               <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-                <select aria-label="Cat Filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
                   <option value="">All Categories</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>

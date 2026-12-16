@@ -315,7 +315,7 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
         ) : assets.length === 0 ? (
           <div className="empty-state">No municipal assets match the current filter.</div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Asset Inventory" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Asset Inventory" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -361,11 +361,11 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn sm primary" onClick={() => createWoForAsset(a)}>
+                        <button type="button" className="btn sm primary" aria-label={`Create work order for ${a.asset_tag}`} onClick={() => createWoForAsset(a)}>
                           + Work Order
                         </button>
-                        <button type="button" className="btn sm" onClick={() => startEdit(a)}>Edit</button>
-                        <button type="button" className="btn sm danger" onClick={() => deleteAsset(a)}>Delete</button>
+                        <button type="button" className="btn sm" aria-label={`Edit asset ${a.asset_tag}`} onClick={() => startEdit(a)}>Edit</button>
+                        <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} onClick={() => deleteAsset(a)}>Delete</button>
                       </div>
                     </td>
                   </tr>

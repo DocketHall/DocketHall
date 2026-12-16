@@ -263,8 +263,8 @@ export default function PdfAccessibilityPage() {
           {!loadingAudit && auditItems.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No stored PDFs match the current filter.</p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table aria-label="Pdf Accessibility table" className="table" style={{ width: '100%' }}>
+            <div role="region" aria-label="PDF accessibility audit results" tabIndex={0} style={{ overflowX: 'auto' }}>
+              <table aria-label="PDF accessibility audit results" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
                     <th scope="col">Document</th>
@@ -306,6 +306,7 @@ export default function PdfAccessibilityPage() {
                             <button
                               type="button"
                               className="btn sm primary"
+                              aria-label={`Remediate ${it.title}`}
                               disabled={remediatingKey === rowKey}
                               onClick={() => remediateStored(it)}
                             >
@@ -314,6 +315,7 @@ export default function PdfAccessibilityPage() {
                             <button
                               type="button"
                               className="btn sm"
+                              aria-label={`View accessible HTML for ${it.title}`}
                               onClick={() => openStoredHtml(it)}
                             >
                               Accessible HTML
@@ -419,6 +421,7 @@ export default function PdfAccessibilityPage() {
 
       <dialog
         ref={htmlDlgRef}
+        aria-labelledby="pdf-html-preview-title"
         onCancel={(e) => { e.preventDefault(); setHtmlPreview(null); }}
         style={{ maxWidth: 760, width: '92vw' }}
       >
@@ -426,7 +429,7 @@ export default function PdfAccessibilityPage() {
           <div>
             <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem' }}>
               <div>
-                <h2 style={{ margin: 0 }}>{htmlPreview.title}</h2>
+                <h2 id="pdf-html-preview-title" style={{ margin: 0 }}>{htmlPreview.title}</h2>
                 <div className="muted" style={{ fontSize: '.8rem' }}>
                   {htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · OCR text extracted' : ''}
                 </div>
@@ -445,10 +448,9 @@ export default function PdfAccessibilityPage() {
               }}
             >
               <article className="accessible-pdf-doc">
-                <h1>{htmlPreview.title}</h1>
                 {(htmlPreview.pages || []).map((pg) => (
                   <section key={pg.page} aria-label={`Page ${pg.page}`}>
-                    <h2>Page {pg.page}</h2>
+                    <h3>Page {pg.page}</h3>
                     {pg.paragraphs && pg.paragraphs.length > 0 ? (
                       pg.paragraphs.map((para, idx) => (
                         <p key={idx} style={{ whiteSpace: 'pre-line' }}>{para}</p>

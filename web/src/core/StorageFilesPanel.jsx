@@ -220,7 +220,7 @@ export default function StorageFilesPanel() {
         {!loading && items.length === 0 ? (
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Storage files" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Storage Files table" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -268,6 +268,7 @@ export default function StorageFilesPanel() {
                         <button
                           type="button"
                           className="btn sm danger"
+                          aria-label={`Delete storage object ${it.key}`}
                           disabled={deletingKey === it.key}
                           onClick={() => handleDelete(it)}
                         >

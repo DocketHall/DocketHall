@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 
@@ -35,6 +35,7 @@ export default function PdfComplianceButton({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const dlgRef = useRef(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dlg = dlgRef.current;
@@ -70,13 +71,14 @@ export default function PdfComplianceButton({
 
       <dialog
         ref={dlgRef}
+        aria-labelledby={titleId}
         onCancel={(e) => { e.preventDefault(); setResult(null); }}
         style={{ maxWidth: 620 }}
       >
         {result && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '.75rem' }}>
-              <h2 style={{ margin: 0 }}>PDF Accessibility Check</h2>
+              <h2 id={titleId} style={{ margin: 0 }}>PDF Accessibility Check</h2>
               <span className={`badge ${result.summary === 'Compliant' ? 'active' : (result.summary === 'Needs Attention' ? 'draft' : 'disabled')}`}>
                 {result.summary} ({result.score}%)
               </span>

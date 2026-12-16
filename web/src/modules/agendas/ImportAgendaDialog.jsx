@@ -81,8 +81,8 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
   }
 
   return (
-    <dialog ref={dlgRef} style={{ maxWidth: '640px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
-      <h2>Import Items from Another Agenda</h2>
+    <dialog ref={dlgRef} aria-labelledby="import-agenda-dialog-title" style={{ maxWidth: '640px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
+      <h2 id="import-agenda-dialog-title">Import Items from Another Agenda</h2>
       <p className="muted" style={{ marginTop: 0 }}>
         Move or copy individual items or whole sections from another agenda into this one.
       </p>
