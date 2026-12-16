@@ -298,7 +298,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
         {folderOptions.map(f => <option key={f} value={f} />)}
       </datalist>
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Backlog filter tabs" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
           Todos &amp; Backlog ({filteredItems.length})
         </button>

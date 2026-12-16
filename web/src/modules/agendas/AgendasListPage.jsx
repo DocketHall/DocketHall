@@ -512,7 +512,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />
 
-      <div className="tabs" role="tablist" onKeyDown={handleTabListKeyDown}>
+      <div className="tabs" role="tablist" aria-label="Agendas filter tabs" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'agendas'} tabIndex={tab === 'agendas' ? 0 : -1} type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
           Agendas ({agendas.length})
         </button>

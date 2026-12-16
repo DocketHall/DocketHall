@@ -350,7 +350,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0 }}>Interactive Parcel &amp; GIS Map</h2>
-                  <div className="tabs" style={{ margin: 0 }} role="tablist" onKeyDown={handleTabListKeyDown}>
+                  <div className="tabs" style={{ margin: 0 }} role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
                     <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
                       Interactive Map
                     </button>
