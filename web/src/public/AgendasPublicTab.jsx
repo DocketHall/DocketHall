@@ -206,6 +206,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <p className="muted" role="status">No finalized agendas are currently published.</p>
           ) : (
             <>
+            <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" style={{ overflowX: 'auto' }}>
             <table>
               <caption className="sr-only">Published meeting agendas and minutes</caption>
               <thead>
@@ -268,6 +269,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             ))}
           </tbody>
         </table>
+            </div>
         <Pagination
           page={pg.page}
           totalPages={pg.totalPages}

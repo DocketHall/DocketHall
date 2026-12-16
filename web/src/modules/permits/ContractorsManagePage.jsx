@@ -393,6 +393,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         {items.length === 0 ? (
           <p className="muted">No contractor or business licenses match your filter.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" style={{ overflowX: 'auto' }}>
           <table aria-label="Registered Contractors & Businesses">
             <thead>
               <tr>
@@ -531,6 +532,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
       )}

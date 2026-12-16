@@ -464,6 +464,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
         {!revisions.length ? (
           <p className="muted">No revisions recorded yet.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="City Code Revision History" style={{ overflowX: 'auto' }}>
           <table aria-label="City Code Revision History">
             <thead>
               <tr><th scope="col">Date</th><th scope="col">Ordinance</th><th scope="col">Effective</th><th scope="col">Summary</th><th scope="col">Edited By</th></tr>
@@ -490,6 +491,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </section>

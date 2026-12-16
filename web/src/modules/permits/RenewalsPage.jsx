@@ -144,6 +144,7 @@ export default function RenewalsPage() {
         ) : !(data.items || []).length ? (
           <p className="muted" style={{ margin: 0 }}>No licenses, inspections, or contractor registrations expiring within {days} days.</p>
         ) : (
+          <div role="region" tabIndex={0} aria-label="Upcoming & Expired Renewals" style={{ overflowX: 'auto' }}>
           <table aria-label="Upcoming & Expired Renewals">
             <thead>
               <tr>
@@ -185,6 +186,7 @@ export default function RenewalsPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </section>

@@ -961,6 +961,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           <p className="muted" style={{ margin: 0 }}>No public subscribers yet.</p>
         ) : (
           <>
+          <div role="region" tabIndex={0} aria-label="Public Alert Subscribers" style={{ overflowX: 'auto' }}>
           <table aria-label="Public Alert Subscribers">
             <thead>
               <tr><th scope="col">Email</th><th scope="col">Topic</th><th scope="col">Status</th><th scope="col">Subscribed</th><th scope="col">Action</th></tr>
@@ -997,6 +998,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={subPg.page}
             totalPages={subPg.totalPages}
