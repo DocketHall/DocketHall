@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatSize, todayIso } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
@@ -552,7 +553,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!confirm(`Delete "${it.title}" from backlog?`)) return;
+                          if (!(await confirmAction(`Delete "${it.title}" from backlog?`))) return;
                           await api(`/api/agendas/backlog/${it.id}`, { method: 'DELETE' });
                           await loadAll();
                         }}

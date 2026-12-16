@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown } from './a11y.js';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
@@ -170,7 +171,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   }
 
   async function handleDisconnect() {
-    if (!window.confirm('Remove the stored Google Cloud API key and disable this integration?')) return;
+    if (!(await confirmAction('Remove the stored Google Cloud API key and disable this integration?'))) return;
     setBusy(true);
     setStatusMsg({ text: '', isError: false });
     try {
@@ -570,7 +571,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 className="btn danger"
                 disabled={geminiBusy}
                 onClick={async () => {
-                  if (!window.confirm('Remove the stored AI API keys?')) return;
+                  if (!(await confirmAction('Remove the stored AI API keys?'))) return;
                   setGeminiBusy(true);
                   setGeminiMsg({ text: '', isError: false });
                   try {
@@ -902,7 +903,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 className="btn danger"
                 disabled={emailBusy}
                 onClick={async () => {
-                  if (!window.confirm('Remove stored SMTP password and disable email notifications?')) return;
+                  if (!(await confirmAction('Remove stored SMTP password and disable email notifications?'))) return;
                   setEmailBusy(true);
                   try {
                     const updated = await api('/api/integrations/email', { method: 'DELETE' });

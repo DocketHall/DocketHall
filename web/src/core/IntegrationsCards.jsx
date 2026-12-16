@@ -17,6 +17,7 @@
 
 
 import React, { useEffect, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { api } from './api.js';
 
 export function BulletinComposer({ topics, showToast }) {
@@ -30,7 +31,7 @@ export function BulletinComposer({ topics, showToast }) {
   const handleSend = async (e) => {
     e.preventDefault();
     if (!subject.trim() || !body.trim()) return;
-    if (!window.confirm('Send this email bulletin to all active subscribers in the selected group?')) return;
+    if (!(await confirmAction('Send this email bulletin to all active subscribers in the selected group?'))) return;
     setSending(true);
     setMsg({ text: '', isError: false });
     try {

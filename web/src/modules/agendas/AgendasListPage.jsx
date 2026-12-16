@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -82,7 +83,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                           type="button"
                           className="btn sm danger"
                           onClick={async () => {
-                            if (!confirm(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`)) return;
+                            if (!(await confirmAction(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                             const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
                             if (res?.moved_to_backlog > 0) {
                               showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
@@ -433,7 +434,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
     const fromCfg = categories.find(c => c.name === a.status);
     if (fromCfg?.warn_on_leave) {
       const destLabel = nextCat ? ` and moving it to "${nextCat}"` : '';
-      if (!confirm(`Warning: "${a.title}" is in "${a.status}". Removing it from "${a.status}"${destLabel} may affect published/distributed materials. Continue?`)) {
+      if (!(await confirmAction(`Warning: "${a.title}" is in "${a.status}". Removing it from "${a.status}"${destLabel} may affect published/distributed materials. Continue?`))) {
         return;
       }
     }

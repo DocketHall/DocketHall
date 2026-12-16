@@ -17,9 +17,9 @@
 
 import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { handleTabListKeyDown } from '../a11y.js';
-import { useConfirmDialog } from '../ConfirmDialog.jsx';
+import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
 import ModalDialog from '../ModalDialog.jsx';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
 import TermTip from '../TermTip.jsx';
@@ -202,6 +202,26 @@ describe('Accessibility helpers and widgets', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('confirmAction renders accessible modal via ConfirmDialogHost inside ToastProvider', async () => {
+    render(
+      <ToastProvider>
+        <div>App content</div>
+      </ToastProvider>,
+    );
+    let pending;
+    act(() => {
+      pending = confirmAction('Delete item "Test"?');
+    });
+    const dialog = await screen.findByRole('dialog', { name: /Confirm destructive action/i });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await expect(pending).resolves.toBe(false);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
   it('DEFAULT_THEME and all THEME_PRESETS pass WCAG 2.2 AA contrast checks', () => {
     expect(getThemeContrastWarnings(DEFAULT_THEME)).toEqual([]);
     for (const preset of THEME_PRESETS) {
@@ -252,6 +272,15 @@ describe('Accessibility helpers and widgets', () => {
     expect(hrefHash, 'No <a href="#"> placeholder links').toEqual([]);
     expect(unlabeledTablists, 'Every role="tablist" has an aria-label').toEqual([]);
     expect(tablistNoRoving, 'Every role="tab" group uses roving tabIndex').toEqual([]);
+
+    const nativeConfirms = [];
+    for (const fp of jsxFiles) {
+      const rel = path.relative(webRoot, fp);
+      if (rel === 'src/core/ConfirmDialog.jsx') continue;
+      const text = fs.readFileSync(fp, 'utf8');
+      if (/\b(?:window\.)?(?:confirm|prompt|alert)\s*\(/.test(text)) nativeConfirms.push(rel);
+    }
+    expect(nativeConfirms, 'No native confirm/prompt/alert calls outside ConfirmDialog fallback').toEqual([]);
 
     const css = fs.readFileSync(path.join(webRoot, 'app.css'), 'utf8');
     expect(css).toContain('prefers-reduced-motion');
