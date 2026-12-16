@@ -226,17 +226,18 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 <td>{a.item_count}</td>
                 <td>
                   <div className="actions">
-                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
-                    <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> (opens in new tab)</span></a>
-                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+                    <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+                    <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
                     <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
-                    <span className="sr-only"> (opens in new tab)</span></a>
+                    <span className="sr-only"> for {a.title} (opens in new tab)</span></a>
                     {a.media_url && (
                       <button
                         type="button"
                         className="btn sm"
                         aria-expanded={activeMedia?.id === a.id}
+                        aria-label={`${a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'} for ${a.title}`}
                         onClick={() => {
                           setMediaStartSec(0);
                           setActiveMedia(activeMedia?.id === a.id ? null : a);
@@ -248,6 +249,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`${selectedAgendaId === a.id ? 'Hide Items' : 'Items & Comments'} for ${a.title}`}
                       onClick={() => {
                         if (selectedAgendaId === a.id) {
                           setSelectedAgendaId(null);
