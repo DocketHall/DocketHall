@@ -211,4 +211,52 @@ describe('Accessibility helpers and widgets', () => {
       ).toEqual([]);
     }
   });
+
+  it('WCAG 2.2 AA static invariants hold across web/src and web/app.css', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const webRoot = path.resolve(process.cwd());
+    const srcRoot = path.join(webRoot, 'src');
+
+    const jsxFiles = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === '__tests__') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(jsx|tsx)$/.test(entry.name)) jsxFiles.push(full);
+      }
+    };
+    walk(srcRoot);
+
+    const emptyTh = [];
+    const unlabeledTablists = [];
+    const tablistNoRoving = [];
+    const hrefHash = [];
+
+    for (const fp of jsxFiles) {
+      const rel = path.relative(webRoot, fp);
+      const text = fs.readFileSync(fp, 'utf8');
+      if (/<th\b[^>]*>\s*<\/th>/.test(text)) emptyTh.push(rel);
+      if (/<a\b[^>]*href\s*=\s*["']#["']/.test(text)) hrefHash.push(rel);
+      if (text.includes('role="tablist"')) {
+        const hasLabel = /role="tablist"[^>]*aria-label|aria-label[^>]*role="tablist"/.test(text);
+        if (!hasLabel) unlabeledTablists.push(rel);
+      }
+      if (text.includes('role="tab"') && !text.includes('tabIndex=')) {
+        tablistNoRoving.push(rel);
+      }
+    }
+
+    expect(emptyTh, 'No empty <th> headers').toEqual([]);
+    expect(hrefHash, 'No <a href="#"> placeholder links').toEqual([]);
+    expect(unlabeledTablists, 'Every role="tablist" has an aria-label').toEqual([]);
+    expect(tablistNoRoving, 'Every role="tab" group uses roving tabIndex').toEqual([]);
+
+    const css = fs.readFileSync(path.join(webRoot, 'app.css'), 'utf8');
+    expect(css).toContain('prefers-reduced-motion');
+    expect(css).toContain('forced-colors: active');
+    expect(css).toContain('scroll-padding-top');
+    expect(css).not.toMatch(/outline\s*:\s*none\b/i);
+  });
 });

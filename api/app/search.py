@@ -668,6 +668,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
     html = (
         "<!doctype html><html lang=\"en\"><head>"
         "<meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         f"<title>{t_esc}</title>"
         f"<meta name=\"description\" content=\"{d_esc}\">"
         f"<link rel=\"canonical\" href=\"{u_esc}\">"
@@ -679,7 +680,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
         "<meta name=\"twitter:card\" content=\"summary_large_image\">"
         f"<meta name=\"twitter:title\" content=\"{t_esc}\">"
         f"<meta name=\"twitter:description\" content=\"{d_esc}\">"
-        f"</head><body><h1>{t_esc}</h1><p>{d_esc}</p><p><a href=\"{u_esc}\">Open in DocketHall</a></p></body></html>"
+        f"</head><body><main><h1>{t_esc}</h1><p>{d_esc}</p><p><a href=\"{u_esc}\">Open in DocketHall</a></p></main></body></html>"
     )
     return HTMLResponse(
         content=html,
