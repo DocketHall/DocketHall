@@ -121,13 +121,19 @@ export default function MyComplaintsPage({ onNavigate }) {
                     }}
                     style={{ display: 'flex', gap: 6 }}
                   >
-                    <input aria-label="Reply to city staff"
+                    <input
+                      aria-label={`Reply to city staff on ${c.complaint_number}`}
                       style={{ flex: 1 }}
                       placeholder="Reply to city staff..."
                       value={replyById[c.id] || ''}
                       onChange={(e) => setReplyById((prev) => ({ ...prev, [c.id]: e.target.value }))}
                     />
-                    <button type="submit" className="btn sm primary" disabled={sendingId === c.id}>
+                    <button
+                      type="submit"
+                      className="btn sm primary"
+                      aria-label={sendingId === c.id ? `Sending reply on ${c.complaint_number}` : `Send reply on ${c.complaint_number}`}
+                      disabled={sendingId === c.id}
+                    >
                       {sendingId === c.id ? 'Sending…' : 'Send'}
                     </button>
                   </form>

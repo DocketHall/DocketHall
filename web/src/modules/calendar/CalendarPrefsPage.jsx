@@ -194,6 +194,7 @@ export default function CalendarPrefsPage() {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={fac.is_active ? `Hide facility ${fac.name}` : `Enable facility ${fac.name}`}
                       onClick={async () => {
                         await api(`/api/calendar/facilities/${fac.id}`, {
                           method: 'PATCH',

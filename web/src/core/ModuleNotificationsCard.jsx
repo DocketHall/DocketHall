@@ -139,6 +139,8 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
             return (
               <div
                 key={ev.key}
+                role="group"
+                aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
                 style={{
                   border: '1px solid #e2e8f0',
                   borderRadius: 6,
@@ -150,7 +152,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
               >
                 <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
                   <div>
-                    <strong style={{ fontSize: '.95rem' }}>{ev.label}</strong>
+                    <strong id={`notif-ev-${moduleId}-${ev.key}`} style={{ fontSize: '.95rem' }}>{ev.label}</strong>
                     {ev.description && (
                       <div className="muted" style={{ fontSize: '.82rem', marginTop: 2 }}>
                         {ev.description}

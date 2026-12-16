@@ -56,7 +56,7 @@ describe('MyAccountPage workflows', () => {
     expect(await screen.findByText(/Action Required: Unpaid Fees \(3\)/i)).toBeInTheDocument();
 
     // Permit View button navigates to my-permits/42
-    fireEvent.click(screen.getByRole('button', { name: 'View Permit →' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View Permit PRM-2026-0042' }));
     expect(onNavigate).toHaveBeenCalledWith('my-permits/42');
 
     // Quick-links card navigates instead of rendering duplicate Permits/Complaints tables

@@ -276,6 +276,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm primary"
+                      aria-label={payingKey === item.key ? `Redirecting to pay ${item.label}` : `Pay Online for ${item.label}`}
                       disabled={payingKey === item.key}
                       onClick={() => handlePayOnline(item)}
                     >
@@ -284,6 +285,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                   ) : data?.external_payment_url ? (
                     <a
                       className="btn sm primary"
+                      aria-label={`Pay Online for ${item.label} (opens in new tab)`}
                       href={buildItemPaymentUrl(data.external_payment_url, {
                         reference_number: item.reference_number || (item.label.split(' ').slice(1).join(' ')),
                         fee_amount: item.fee_amount,
@@ -303,26 +305,29 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`View ${item.label}`}
                       onClick={() => onNavigate(`my-permits/${item.item_id}`)}
                     >
-                      View Permit →
+                      View Permit <span aria-hidden="true">→</span>
                     </button>
                   )}
                   {item.item_type === 'reservation' && (
                     <button
                       type="button"
                       className="btn sm"
+                      aria-label={`View ${item.label}`}
                       onClick={() => setTab('reservations')}
                     >
-                      View Reservation →
+                      View Reservation <span aria-hidden="true">→</span>
                     </button>
                   )}
                   {item.item_type === 'bill' && (
                     <a
                       className="btn sm"
+                      aria-label={`View / Pay ${item.label}`}
                       href={item.reference_number ? `/pay?ref=${encodeURIComponent(item.reference_number)}` : '/pay'}
                     >
-                      View / Pay →
+                      View / Pay <span aria-hidden="true">→</span>
                     </a>
                   )}
                 </div>
