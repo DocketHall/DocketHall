@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 
@@ -126,7 +127,7 @@ export default function WebhooksTab() {
   }
 
   async function deleteHook(hook) {
-    if (!confirm(`Delete webhook "${hook.name}"?`)) return;
+    if (!(await confirmAction(`Delete webhook "${hook.name}"?`))) return;
     try {
       await api(`/api/integrations/webhooks/${hook.id}`, { method: 'DELETE' });
       showToast('Webhook deleted', 'ok');

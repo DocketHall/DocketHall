@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
@@ -76,7 +77,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
   const runBulkTableAction = async (action) => {
     const ids = Array.from(selectedIds);
     if (!ids.length) return;
-    if (action === 'delete' && !window.confirm(`Delete ${ids.length} selected section(s) and their nested sub-sections?`)) {
+    if (action === 'delete' && !(await confirmAction(`Delete ${ids.length} selected section(s) and their nested sub-sections?`))) {
       return;
     }
     if (action === 'move_chapter' && !bulkMoveChapId) {
@@ -223,7 +224,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 type="button"
                 className="btn sm danger"
                 onClick={async () => {
-                  if (!confirm(`Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`)) return;
+                  if (!(await confirmAction(`Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`))) return;
                   await api(`/api/codification/sections/${s.id}`, { method: 'DELETE' });
                   await loadCode(search);
                 }}
@@ -470,7 +471,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                   className="btn sm danger"
                   onClick={async (e) => {
                     e.preventDefault();
-                    if (!window.confirm(`Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`)) return;
+                    if (!(await confirmAction(`Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`))) return;
                     await api(`/api/codification/chapters/${c.id}`, { method: 'DELETE' });
                     showToast('Chapter deleted', 'ok');
                     await loadCode(search);

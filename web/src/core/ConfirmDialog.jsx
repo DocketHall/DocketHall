@@ -15,8 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import ModalDialog from './ModalDialog.jsx';
+
+let _hostHandler = null;
 
 /**
  * Accessible replacement for native window.confirm() / window.prompt().
@@ -51,6 +53,7 @@ export function ConfirmDialog({
     <ModalDialog
       onClose={onCancel}
       ariaLabelledBy={titleId}
+      ariaDescribedBy={message ? descId : undefined}
       style={{
         position: 'fixed',
         inset: 0,
@@ -138,4 +141,45 @@ export function useConfirmDialog() {
   ) : null;
 
   return { askConfirm, confirmDialog: dialog };
+}
+
+/**
+ * Mounted once at app root (inside ToastProvider) so confirmAction() always renders
+ * an accessible modal dialog with focus trapping, Escape handling, and focus restoration.
+ */
+export function ConfirmDialogHost() {
+  const { askConfirm, confirmDialog } = useConfirmDialog();
+  useEffect(() => {
+    _hostHandler = askConfirm;
+    return () => {
+      if (_hostHandler === askConfirm) _hostHandler = null;
+    };
+  }, [askConfirm]);
+  return confirmDialog;
+}
+
+/**
+ * Promise-based accessible replacement for window.confirm().
+ * Falls back to window.confirm() only if called outside a mounted ConfirmDialogHost
+ * (e.g. isolated component unit tests).
+ */
+export function confirmAction(messageOrOptions) {
+  const opts = typeof messageOrOptions === 'string'
+    ? { message: messageOrOptions }
+    : (messageOrOptions || {});
+  const msg = String(opts.message || '');
+  const isDestructive = opts.danger ?? /\b(delete|remove|permanently|restore|replace|disable)\b/i.test(msg);
+  if (_hostHandler) {
+    return _hostHandler({
+      title: opts.title || (isDestructive ? 'Confirm destructive action' : 'Confirm action'),
+      message: msg,
+      confirmLabel: opts.confirmLabel || (isDestructive ? 'Delete / Confirm' : 'Confirm'),
+      cancelLabel: opts.cancelLabel || 'Cancel',
+      danger: isDestructive,
+    });
+  }
+  if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+    return Promise.resolve(Boolean(window.confirm(msg)));
+  }
+  return Promise.resolve(false);
 }

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { api, hasPermission } from './api.js';
 import { DocketHallLogo } from './PublicChrome.jsx';
 import { safeHttpUrl } from './safeUrl.js';
@@ -216,7 +217,7 @@ export default function HelpDocsPage({ me }) {
   };
 
   const handleDelete = async (doc) => {
-    if (!window.confirm(`Delete "${doc.title}"?`)) return;
+    if (!(await confirmAction(`Delete "${doc.title}"?`))) return;
     try {
       await api(`/api/docs/${doc.id}`, { method: 'DELETE' });
       showToast('Documentation deleted', 'ok');

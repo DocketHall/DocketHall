@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -487,7 +488,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!window.confirm(`Delete license "${c.license_number}"?`)) return;
+                          if (!(await confirmAction(`Delete license "${c.license_number}"?`))) return;
                           await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });
                           await load();
                         }}

@@ -16,6 +16,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ConfirmDialogHost } from './ConfirmDialog.jsx';
 
 const ToastContext = createContext(() => {});
 
@@ -125,6 +126,7 @@ export function ToastProvider({ children }) {
           <ToastItem key={t.id} toast={t} onDismiss={removeToast} />
         ))}
       </div>
+      <ConfirmDialogHost />
     </ToastContext.Provider>
   );
 }
