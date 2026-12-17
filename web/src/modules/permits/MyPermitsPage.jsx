@@ -171,7 +171,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                             className="btn sm primary"
                             aria-label={`Resume Draft permit ${p.permit_number}`}
                             onClick={() => {
-                              sessionStorage.setItem('civicdesk_permit_draft_id', String(p.id));
+                              sessionStorage.setItem('dockethall_permit_draft_id', String(p.id));
                               onNavigate('#permits-apply');
                             }}
                           >

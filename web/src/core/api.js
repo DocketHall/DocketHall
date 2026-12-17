@@ -31,8 +31,8 @@ const INSPECTOR_LOCAL_STORAGE_KEYS = [
 ];
 
 const SESSION_STORAGE_KEYS = [
-  'civicdesk_permit_draft_id',
-  'civicdesk_permit_prefill',
+  'dockethall_permit_draft_id',
+  'dockethall_permit_prefill',
 ];
 
 const SHELL_CACHE_NAME = 'dockethall-shell-v1';
@@ -193,7 +193,7 @@ async function _downloadZipResponse(res, fallbackFilename, errorPrefix) {
 
 export async function downloadBackupArchive(onAfter, showToast) {
   const res = await fetch('/api/backup/export', { credentials: 'same-origin' });
-  const downloaded = await _downloadZipResponse(res, 'civicdesk_backup.zip', 'Backup export failed');
+  const downloaded = await _downloadZipResponse(res, 'dockethall_backup.zip', 'Backup export failed');
   if (!downloaded) return;
   if (onAfter) await onAfter();
   if (showToast) showToast('Backup archive downloaded', 'ok');

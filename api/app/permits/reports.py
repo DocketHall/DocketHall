@@ -220,7 +220,7 @@ def export_operational_report_csv(user: dict = Depends(require_permission("permi
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": 'attachment; filename="civicdesk-operational-report.csv"',
+            "Content-Disposition": 'attachment; filename="dockethall-operational-report.csv"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

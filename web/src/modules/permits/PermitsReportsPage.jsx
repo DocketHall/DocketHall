@@ -187,7 +187,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           >
             Send Daily Digest Now
           </button>
-          <a className="btn sm primary" href="/api/permits/reports/summary.csv" download="civicdesk-operational-report.csv">
+          <a className="btn sm primary" href="/api/permits/reports/summary.csv" download="dockethall-operational-report.csv">
             Export Report CSV
           </a>
         </div>

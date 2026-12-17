@@ -70,13 +70,13 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           <div className="field" style={{ flex: 2, minWidth: '180px' }}>
             <label htmlFor="permitinspectionstab-inspection-type">Inspection Type</label>
             <input id="permitinspectionstab-inspection-type"
-              list="civicdesk-insp-types"
+              list="dockethall-insp-types"
               required
               placeholder="e.g. Footing, Framing, Electrical, Final Inspection"
               value={inspType}
               onChange={(e) => setInspType(e.target.value)}
             />
-            <datalist id="civicdesk-insp-types">
+            <datalist id="dockethall-insp-types">
               <option value="Footing Inspection" />
               <option value="Framing Inspection" />
               <option value="Electrical Rough / Final" />

@@ -666,7 +666,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
             <label htmlFor="gc-project-id">Google Cloud Project ID (optional)</label>
             <input
               id="gc-project-id"
-              placeholder="e.g. my-city-civicdesk"
+              placeholder="e.g. my-city-dockethall"
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
             />
