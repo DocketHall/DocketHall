@@ -167,7 +167,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   if (loading && !data) {
     return (
       <div className="card">
-        <h1>My Civic Account</h1>
+        <h1>My Account</h1>
         <p className="muted">Loading your activity…</p>
       </div>
     );
@@ -203,7 +203,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     <div>
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ marginBottom: '.25rem' }}>My Civic Account</h1>
+          <h1 style={{ marginBottom: '.25rem' }}>My Account</h1>
           <div className="muted" style={{ fontSize: '.9rem' }}>
             Signed in as <strong>{user.username}</strong> ({ROLE_LABELS[user.role] || user.role})
             {user.email ? <> &middot; <span>{user.email}</span></> : <> &middot; <em>No email on file</em></>}

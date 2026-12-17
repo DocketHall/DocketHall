@@ -293,7 +293,7 @@ const SECTION_GUIDES = {
     ],
   },
   'my-account': {
-    title: 'Getting Started with My Civic Account',
+    title: 'Getting Started with My Account',
     subtitle: 'Manage your profile, bills, subscriptions, and recent civic activity.',
     steps: [
       { bold: 'Review Open Items:', text: 'See your permits, complaints, reservations, and utility or citation balances in one place.' },
