@@ -25,7 +25,7 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 
 const PERMIT_ADMIN_TABS = ['catalog', 'portal', 'notifications'];
 
-const MN_326B_153_BRACKETS = [
+const STANDARD_TIERED_BRACKETS = [
   { max_valuation: 500, base_fee: 29.5, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: true },
   { max_valuation: 2000, base_fee: 23.5, excess_over: 500, rate_per_unit: 3.05, unit_size: 100, round_up_fraction: true },
   { max_valuation: 25000, base_fee: 69.25, excess_over: 2000, rate_per_unit: 14.0, unit_size: 1000, round_up_fraction: true },
@@ -1105,9 +1105,9 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => setSettings(s => ({ ...s, valuation_brackets: MN_326B_153_BRACKETS.map(b => ({ ...b })) }))}
+                onClick={() => setSettings(s => ({ ...s, valuation_brackets: STANDARD_TIERED_BRACKETS.map(b => ({ ...b })) }))}
               >
-                Load MN Stat 326B.153
+                Load Standard Tiered Preset
               </button>
               <button
                 type="button"
