@@ -18,7 +18,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { formatDate } from '../core/api.js';
-import ServiceIcon from '../core/ServiceIcon.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import { COMPLAINT_STATUSES, ORDINANCE_PRESETS, StatusBadge } from '../modules/complaints/constants.jsx';
 
@@ -148,15 +147,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
-          <ServiceIcon id="complaints" size={20} badge />
-          <div>
-            <h2 style={{ margin: 0 }}>Administrative &amp; Code Complaints</h2>
-            <p className="muted" style={{ margin: '4px 0 0' }}>
-              View the public Complaint Log Book or file a complaint at no cost without an account.
-            </p>
-          </div>
-        </div>
+        <p className="muted" style={{ margin: 0 }}>
+          View the public Complaint Log Book or file a complaint at no cost without an account.
+        </p>
         <div className="actions">
           <button type="button" aria-pressed={subView === 'log'} className={`btn sm${subView === 'log' ? ' primary' : ''}`} onClick={() => setSubView('log')}>
             Complaint Log Book

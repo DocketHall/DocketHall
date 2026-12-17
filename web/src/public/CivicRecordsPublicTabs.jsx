@@ -69,7 +69,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
         <div className="card">
           {s.general_instructions && (
             <>
-              <h2 style={{ marginTop: 0 }}>Permits &amp; Applications</h2>
+              <h3 style={{ marginTop: 0 }}>General Instructions</h3>
               <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: '0 0 1rem', lineHeight: 1.5 }}>{s.general_instructions}</pre>
             </>
           )}
@@ -206,13 +206,7 @@ export function RecordsPublicTab({ features = {} }) {
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
-          <ServiceIcon id="records" size={20} badge />
-          <div>
-            <h2 style={{ margin: 0 }}>Public Contracts, Resolutions &amp; Records</h2>
-            <p className="muted" style={{ margin: '4px 0 0' }}>Publicly published municipal contracts, resolutions, ordinances, and agreements.</p>
-          </div>
-        </div>
+        <p className="muted" style={{ margin: 0 }}>Publicly published municipal contracts, resolutions, ordinances, and agreements.</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'min(100%, 270px)' }} />
           <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 'auto' }}>
@@ -397,12 +391,9 @@ export function TransparencyPublicTab() {
     <div style={{ display: 'grid', gap: '1rem' }}>
       <div className="card" style={{ marginBottom: 0 }}>
         <div className="between" style={{ flexWrap: 'wrap', gap: '.65rem', marginBottom: '1rem' }}>
-          <div>
-            <h2 style={{ margin: 0 }}>Public Transparency &amp; Performance Dashboard</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0' }}>
-              Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
-            </p>
-          </div>
+          <p className="muted" style={{ margin: 0 }}>
+            Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
+          </p>
           <div className="actions">
             <a className="btn sm" href="/api/public/performance?download=1" download="dockethall-performance-metrics.json">
               Export Open Data (JSON)

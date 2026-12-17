@@ -17,7 +17,6 @@
 
 
 import React, { useCallback, useEffect, useState } from 'react';
-import ServiceIcon from '../core/ServiceIcon.jsx';
 import { safeHttpUrl } from '../core/safeUrl.js';
 
 export function DirectoryPublicTab({ features = {} }) {
@@ -72,10 +71,9 @@ export function DirectoryPublicTab({ features = {} }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <ServiceIcon id="directory" size={20} badge />
-            <span>Directory, Local Resources &amp; FAQs</span>
-          </h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Find City Council &amp; staff contacts, local businesses, community resources, and FAQs.
+          </p>
           <input
             aria-label="Search contacts, businesses, resources, or FAQs"
             placeholder="Search contacts, businesses, resources, or FAQs…"
@@ -330,10 +328,9 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <ServiceIcon id="notices" size={20} badge />
-            <span>News, Public Notices, Bids &amp; Jobs</span>
-          </h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Read city news flashes, public hearing notices, open RFPs/bids, and job postings.
+          </p>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: 'auto' }}>
               <option value="">All Categories</option>

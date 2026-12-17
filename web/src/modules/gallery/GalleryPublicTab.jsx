@@ -132,12 +132,9 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   return (
     <div id="tab-gallery">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <div>
-          <h2 style={{ margin: 0 }}>Photo Gallery</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
-            Explore municipal event albums, parks, facilities, and community highlights.
-          </p>
-        </div>
+        <p className="muted" style={{ margin: 0 }}>
+          Explore municipal event albums, parks, facilities, and community highlights.
+        </p>
         {me && (me.permissions || []).some((p) => p === '*' || p === 'gallery.manage') && (
           <a href="/app/gallery-manage" className="btn sm">Manage Photo Gallery <span aria-hidden="true">→</span></a>
         )}

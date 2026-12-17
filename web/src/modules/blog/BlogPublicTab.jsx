@@ -18,7 +18,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { formatDate } from '../../core/api.js';
-import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
@@ -351,10 +350,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
 
       <div className="card" style={{ marginBottom: 0 }}>
         <div className="between" style={{ gap: '.75rem', marginBottom: '.75rem' }}>
-          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <ServiceIcon id="blog" size={20} badge />
-            <span>Blog &amp; Community Updates</span>
-          </h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Read city articles, community stories, RSS feeds, and share moderated comments.
+          </p>
           <div className="actions">
             <input aria-label="Search blog posts"
               type="search"
@@ -541,7 +539,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 </span>
               </div>
 
-              <h1 style={{ margin: '0 0 .6rem', fontSize: '1.55rem' }}>{detail.post.title}</h1>
+              <h2 style={{ margin: '0 0 .6rem', fontSize: '1.45rem' }}>{detail.post.title}</h2>
 
               {detail.post.lead_in && (
                 <p style={{ fontSize: '1.03rem', color: '#475569', lineHeight: 1.5, margin: '0 0 .85rem' }}>

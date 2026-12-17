@@ -20,7 +20,6 @@ import React, { useEffect, useState } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import { formatDate } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
-import ServiceIcon from '../core/ServiceIcon.jsx';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 
 export default function PayBillsPublicTab({ billType = '' }) {
@@ -114,14 +113,6 @@ export default function PayBillsPublicTab({ billType = '' }) {
 
   return (
     <div className="card">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '.5rem' }}>
-        <ServiceIcon id={billType === 'utility' ? 'utilities' : (billType === 'citation' ? 'citations' : 'pay')} size={20} badge />
-        <h2 style={{ margin: 0 }}>
-          {billType === 'utility'
-            ? 'Pay Utility Bill'
-            : (billType === 'citation' ? 'Pay or Contest Municipal Citation' : 'Pay Utility Bill, Citation or Municipal Fee')}
-        </h2>
-      </div>
       <p className="muted" style={{ marginTop: 0 }}>
         Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by your exact Account # or Reference / Citation #.
       </p>

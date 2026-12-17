@@ -19,7 +19,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatTime12h } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
-import ServiceIcon from '../core/ServiceIcon.jsx';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 
 export default function CalendarPublicTab({ features = {} }) {
@@ -159,15 +158,9 @@ export default function CalendarPublicTab({ features = {} }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card">
         <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
-            <ServiceIcon id="calendar" size={20} badge />
-            <div>
-              <h2 style={{ margin: 0 }}>City Calendar &amp; Hall Rentals</h2>
-              <p className="muted" style={{ margin: '4px 0 0' }}>
-                Public meetings, community events, and facility availability.
-              </p>
-            </div>
-          </div>
+          <p className="muted" style={{ margin: 0 }}>
+            Public meetings, community events, and facility availability.
+          </p>
           <div className="actions">
             <button type="button" className="btn sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>&larr; Previous</button>
             <strong style={{ minWidth: 140, textAlign: 'center' }}>{monthLabel}</strong>

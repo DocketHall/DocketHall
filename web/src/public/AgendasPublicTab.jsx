@@ -20,7 +20,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatDate, formatTime12h } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { scrollBehavior } from '../core/a11y.js';
-import ServiceIcon from '../core/ServiceIcon.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
 import SpeakerSignupSection from './SpeakerSignupSection.jsx';
@@ -175,13 +174,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       {!selectedAgendaId && (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
-              <ServiceIcon id="agendas" size={20} badge />
-              <div>
-                <h2 ref={listHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Meeting Agendas &amp; Minutes</h2>
-                <p className="muted" style={{ margin: '4px 0 0' }}>Finalized meeting agendas, packets, and approved minutes.</p>
-              </div>
-            </div>
+            <p ref={listHeadingRef} tabIndex={-1} className="muted" style={{ margin: 0 }}>
+              Finalized meeting agendas, packets, and approved minutes.
+            </p>
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
               <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} style={{ width: 'auto' }}>
                 <option value="">All Boards</option>
