@@ -16,7 +16,7 @@
  */
 
 /**
- * Shared JSDoc payload types for CivicDesk API responses.
+ * Shared JSDoc payload types for DocketHall API responses.
  *
  * @typedef {Object} UserPayload
  * @property {number} id

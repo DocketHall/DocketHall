@@ -318,7 +318,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             className="btn sm"
             onClick={() => {
               try {
-                sessionStorage.setItem('civicdesk_permit_prefill', JSON.stringify({
+                sessionStorage.setItem('dockethall_permit_prefill', JSON.stringify({
                   project_name: permit.project_name || `${permit.property_address || permit.permit_number} Project`,
                   property_address: permit.property_address || '',
                   parcel_id: permit.parcel_id || '',
