@@ -442,7 +442,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                 <input id="bill-name" value={form.payer_name} onChange={e => setForm(f => ({ ...f, payer_name: e.target.value }))} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                <label htmlFor="bill-email">Payer Email (links to My Civic Account)</label>
+                <label htmlFor="bill-email">Payer Email (links to My Account)</label>
                 <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={e => setForm(f => ({ ...f, payer_email: e.target.value }))} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>

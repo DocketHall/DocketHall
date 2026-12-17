@@ -528,7 +528,7 @@ export default function CoreShell() {
       if (hash.split('?')[0] === 'my-account/contractor') {
         return { groupLabel: 'Licensing & Contractors', itemLabel: 'Contractor Registration', iconId: 'contractors' };
       }
-      return { groupLabel: 'Account', itemLabel: 'My Civic Account', iconId: 'users' };
+      return { groupLabel: 'Account', itemLabel: 'My Account', iconId: 'users' };
     }
     if (activeSection === 'help') {
       return { groupLabel: 'Support', itemLabel: 'Help & Docs', iconId: 'audit' };
@@ -806,7 +806,7 @@ export default function CoreShell() {
                   style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                 >
                   <ServiceIcon id="users" size={15} />
-                  <span>My Civic Account</span>
+                  <span>My Account</span>
                 </button>
               </div>
             )}
