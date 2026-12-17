@@ -68,6 +68,7 @@ from .helpers import (
     _hydrate_permits,
     _load_catalog,
     _load_settings,
+    _normalize_valuation_brackets,
     _notify_permit_staff,
     _resolve_applicant_email,
     _resolve_contractor_link,
@@ -978,29 +979,61 @@ def update_portal_settings(
         parsed_pay = urlsplit(pay_url)
         if parsed_pay.scheme.lower() not in ("http", "https") or not parsed_pay.netloc:
             raise HTTPException(status_code=400, detail="Payment URL must start with http:// or https://")
+    brackets_json: str | None = None
+    if body.valuation_brackets is not None:
+        if sum(1 for b in body.valuation_brackets if b.max_valuation is None) > 1:
+            raise HTTPException(status_code=400, detail="Only one valuation bracket may have an open-ended upper limit")
+        normalized_brackets = _normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets])
+        brackets_json = json.dumps(normalized_brackets)
     with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO permit_portal_settings "
-            "(id, general_instructions, required_documents_note, fee_schedule_url, "
-            " fee_schedule_label, payment_instructions, payment_url, updated_at) "
-            "VALUES (1, %s, %s, %s, %s, %s, %s, now()) "
-            "ON CONFLICT (id) DO UPDATE SET "
-            "general_instructions = EXCLUDED.general_instructions, "
-            "required_documents_note = EXCLUDED.required_documents_note, "
-            "fee_schedule_url = EXCLUDED.fee_schedule_url, "
-            "fee_schedule_label = EXCLUDED.fee_schedule_label, "
-            "payment_instructions = EXCLUDED.payment_instructions, "
-            "payment_url = EXCLUDED.payment_url, "
-            "updated_at = now()",
-            (
-                body.general_instructions.strip(),
-                body.required_documents_note.strip(),
-                fee_url,
-                body.fee_schedule_label.strip(),
-                body.payment_instructions.strip(),
-                pay_url,
-            ),
-        )
+        if brackets_json is not None:
+            conn.execute(
+                "INSERT INTO permit_portal_settings "
+                "(id, general_instructions, required_documents_note, fee_schedule_url, "
+                " fee_schedule_label, payment_instructions, payment_url, valuation_brackets, updated_at) "
+                "VALUES (1, %s, %s, %s, %s, %s, %s, %s::jsonb, now()) "
+                "ON CONFLICT (id) DO UPDATE SET "
+                "general_instructions = EXCLUDED.general_instructions, "
+                "required_documents_note = EXCLUDED.required_documents_note, "
+                "fee_schedule_url = EXCLUDED.fee_schedule_url, "
+                "fee_schedule_label = EXCLUDED.fee_schedule_label, "
+                "payment_instructions = EXCLUDED.payment_instructions, "
+                "payment_url = EXCLUDED.payment_url, "
+                "valuation_brackets = EXCLUDED.valuation_brackets, "
+                "updated_at = now()",
+                (
+                    body.general_instructions.strip(),
+                    body.required_documents_note.strip(),
+                    fee_url,
+                    body.fee_schedule_label.strip(),
+                    body.payment_instructions.strip(),
+                    pay_url,
+                    brackets_json,
+                ),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO permit_portal_settings "
+                "(id, general_instructions, required_documents_note, fee_schedule_url, "
+                " fee_schedule_label, payment_instructions, payment_url, updated_at) "
+                "VALUES (1, %s, %s, %s, %s, %s, %s, now()) "
+                "ON CONFLICT (id) DO UPDATE SET "
+                "general_instructions = EXCLUDED.general_instructions, "
+                "required_documents_note = EXCLUDED.required_documents_note, "
+                "fee_schedule_url = EXCLUDED.fee_schedule_url, "
+                "fee_schedule_label = EXCLUDED.fee_schedule_label, "
+                "payment_instructions = EXCLUDED.payment_instructions, "
+                "payment_url = EXCLUDED.payment_url, "
+                "updated_at = now()",
+                (
+                    body.general_instructions.strip(),
+                    body.required_documents_note.strip(),
+                    fee_url,
+                    body.fee_schedule_label.strip(),
+                    body.payment_instructions.strip(),
+                    pay_url,
+                ),
+            )
         record_audit(user["username"], "permits.portal_settings_updated", "permit_portal_settings", "1", "Updated permit portal settings", conn=conn)
         return _load_settings(conn)
 
