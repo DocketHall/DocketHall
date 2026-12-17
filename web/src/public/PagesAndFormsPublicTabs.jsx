@@ -20,7 +20,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import CustomFieldsRenderer from '../core/CustomFieldsRenderer.jsx';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
-import ServiceIcon from '../core/ServiceIcon.jsx';
 
 export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   const [data, setData] = useState({ pages: [], quick_links: [] });
@@ -85,10 +84,9 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
 
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <ServiceIcon id="pages" size={20} badge />
-            <span>City Information Pages</span>
-          </h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Browse city guides, resident information, and community resources.
+          </p>
           <input
             aria-label="Search city info pages"
             placeholder="Search city info…"
@@ -206,10 +204,9 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card">
-        <h2 style={{ margin: '0 0 .5rem', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <ServiceIcon id="forms" size={20} badge />
-          <span>City Forms &amp; Community Opinion Polls</span>
-        </h2>
+        <p className="muted" style={{ margin: '0 0 .75rem' }}>
+          Submit city applications, data requests, and vote in community polls.
+        </p>
         {loading ? (
           <p className="muted" role="status">Loading forms &amp; polls…</p>
         ) : forms.length === 0 ? (

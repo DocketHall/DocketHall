@@ -266,7 +266,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Administrative & Code Complaints/i })).toBeInTheDocument();
+      expect(screen.getByText(/View the public Complaint Log Book/i)).toBeInTheDocument();
     });
     await expectNoAxeViolations(container, 'ComplaintsPublicTab (Log Book)');
 

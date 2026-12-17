@@ -777,7 +777,10 @@ function PublicHomePage() {
               </a>
             </div>
             {activeTabHeading && (
-              <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{activeTabHeading}</h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
+                <ServiceIcon id={activeTab} size={22} badge />
+                <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{activeTabHeading}</h1>
+              </div>
             )}
             {activeTab === 'agendas' && (
               <AgendasPublicTab
