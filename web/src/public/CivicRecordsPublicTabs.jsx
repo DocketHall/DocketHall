@@ -114,39 +114,57 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
             </select>
           </div>
         </div>
-        <div role="region" tabIndex={0} aria-label="Public permit types and fees" style={{ overflowX: 'auto' }}>
-        <table>
-          <caption className="sr-only">Public permit types and fees</caption>
-          <thead>
-            <tr><th scope="col">Category</th><th scope="col">Permit / Use</th><th scope="col">Description</th><th scope="col">Fee</th><th scope="col"><span className="sr-only">Action</span></th></tr>
-          </thead>
-          <tbody>
-            {!filteredUses.length ? (
-              <tr><td colSpan={5} className="muted">No matching permit types found.</td></tr>
-            ) : filteredUses.map((u) => {
+        {!filteredUses.length ? (
+          <p className="muted" role="status">No matching permit types found.</p>
+        ) : (
+          <div className="card-grid-auto" role="region" aria-label="Public permit types and fees">
+            {filteredUses.map((u) => {
               const t = typesById[u.permit_type_id];
               return (
-                <tr key={u.id}>
-                  <td><strong>{t?.name || '—'}</strong></td>
-                  <td>{u.name}</td>
-                  <td className="muted">{u.description || '—'}</td>
-                  <td>{u.fee_amount || 'TBD'}</td>
-                  <td style={{ textAlign: 'right' }}>
+                <article
+                  key={u.id}
+                  style={{
+                    border: '1px solid var(--cd-border, #e2e8f0)',
+                    borderRadius: 12,
+                    padding: '1rem 1.1rem',
+                    background: '#fff',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '.75rem',
+                  }}
+                >
+                  <div>
+                    {t?.name && (
+                      <span className="badge info" style={{ marginBottom: '.4rem', display: 'inline-block' }}>
+                        {t.name}
+                      </span>
+                    )}
+                    <h3 style={{ margin: '0 0 .3rem', fontSize: '1.02rem' }}>{u.name}</h3>
+                    {u.description && (
+                      <p className="muted" style={{ margin: '0 0 .5rem', fontSize: '.88rem', lineHeight: 1.45 }}>
+                        {u.description}
+                      </p>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
+                    <span style={{ fontSize: '.86rem', fontWeight: 600, color: '#1e293b' }}>
+                      {u.fee_amount || 'Fee assessed on review'}
+                    </span>
                     <button
                       type="button"
-                      className="btn sm primary"
+                      className="btn sm pill primary"
                       aria-label={`Apply Online for ${t?.name ? `${t.name} — ` : ''}${u.name}`}
                       onClick={() => handleApply(u.permit_type_id, u.id)}
                     >
                       Apply Online
                     </button>
-                  </td>
-                </tr>
+                  </div>
+                </article>
               );
             })}
-          </tbody>
-        </table>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

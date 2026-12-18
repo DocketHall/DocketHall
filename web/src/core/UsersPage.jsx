@@ -423,7 +423,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                           type="button"
                           className="btn sm"
                           style={{ whiteSpace: 'nowrap' }}
-                          aria-label={`Edit module grants for ${u.username}`}
+                          aria-label={`Edit Grants for ${u.username}`}
                           onClick={() => openGrantsModal(u)}
                         >
                           Edit Grants

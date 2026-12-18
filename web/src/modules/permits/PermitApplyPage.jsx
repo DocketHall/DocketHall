@@ -269,6 +269,12 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         </div>
       )}
 
+      <ol className="step-pills" aria-label="Application progress">
+        <li className={`step-pill ${typeId && useId ? 'done' : 'active'}`}>1. Permit Type</li>
+        <li className={`step-pill ${(propertyAddress.trim() || isAnnualLicense) && projectDesc.trim() ? 'done' : (typeId && useId ? 'active' : '')}`}>2. Property &amp; Details</li>
+        <li className={`step-pill ${acceptedTerms ? 'done' : ((propertyAddress.trim() || isAnnualLicense) && projectDesc.trim() ? 'active' : '')}`}>3. Documents &amp; Submit</li>
+      </ol>
+
       <div className="permit-apply-layout">
       <div className="card" style={{ overflow: 'visible', marginBottom: 0 }}>
         <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
