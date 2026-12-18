@@ -134,17 +134,25 @@ export function PublicFooter({ branding }) {
         <div style={{ whiteSpace: 'pre-wrap' }}>
           {footerText || (branding?.city_title ? `${branding.city_title} Public Portal` : 'DocketHall Public Portal')}
         </div>
-        {hasSite && (
+        <nav aria-label="Footer links" style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <a
-            href={websiteUrl}
-            target="_blank"
-            rel="noreferrer"
+            href="/pages/accessibility-statement"
             style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
           >
-            {websiteLabel} <span aria-hidden="true">&rarr;</span>
-            <span className="sr-only"> (opens in new tab)</span>
+            Accessibility Statement
           </a>
-        )}
+          {hasSite && (
+            <a
+              href={websiteUrl}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
+            >
+              {websiteLabel} <span aria-hidden="true">&rarr;</span>
+              <span className="sr-only"> (opens in new tab)</span>
+            </a>
+          )}
+        </nav>
       </div>
       <div
         style={{

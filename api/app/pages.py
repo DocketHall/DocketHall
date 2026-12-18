@@ -327,15 +327,34 @@ LEGAL_TEMPLATES: list[dict[str, str]] = [
         "slug": "accessibility-statement",
         "title": "Accessibility Statement",
         "category": "Legal & Compliance",
-        "summary": "Commitment to WCAG 2.1 Level AA digital accessibility and ADA Title II accommodations.",
+        "summary": "WCAG 2.1 Level AA conformance statement and ADA Title II digital accessibility commitment.",
         "body": (
             "# Accessibility Statement\n\n"
-            "Our municipality is committed to ensuring digital accessibility for people with disabilities. "
-            "We continually improve the user experience for everyone and apply relevant accessibility standards, "
-            "including **WCAG 2.1 Level AA** and **ADA Title II** web accessibility guidelines.\n\n"
-            "## Requesting Accommodations\n\n"
-            "If you encounter an accessibility barrier on any page, PDF packet, or online form, please contact "
-            "the City Clerk's Office so we can provide the information in an alternative format or assist you directly."
+            "Our municipality is committed to ensuring equal digital access for all residents, applicants, and visitors "
+            "with disabilities in accordance with **Title II of the Americans with Disabilities Act (ADA, 28 CFR Part 35)** "
+            "and the **Web Content Accessibility Guidelines (WCAG) 2.1 Level AA**.\n\n"
+            "## Conformance Status\n\n"
+            "This public portal **fully conforms to WCAG 2.1 Level AA**. All active public services—including agendas and "
+            "minutes, city code, public records and FOIA requests, permit applications, utility and citation payments, "
+            "calendar reservations, and online forms—are built and maintained to meet WCAG 2.1 Level A and AA success criteria.\n\n"
+            "## Accessibility Measures & Verification\n\n"
+            "We maintain conformance through continuous automated and manual verification:\n\n"
+            "- **Automated Auditing:** Continuous `axe-core` WCAG 2.1 AA checks across public and staff routes.\n"
+            "- **Keyboard-Only Operability:** Full keyboard navigation, skip-to-main-content links, logical tab order, "
+            "focus trapping and restoration in modals and drawers, and clearly visible focus indicators.\n"
+            "- **Screen Reader Support:** Semantic HTML landmarks, descriptive heading hierarchy, explicit form labels and "
+            "error suggestions, and ARIA live regions for status updates and alerts.\n"
+            "- **Reflow, Zoom & Motion:** Zero horizontal scrolling at 320px viewport width (400% zoom), sufficient color "
+            "and UI component contrast, and full support for `prefers-reduced-motion`.\n"
+            "- **Accessible Documents:** Built-in PDF accessibility auditing and remediation for published agenda packets, "
+            "minutes, permits, and public notices.\n\n"
+            "## Supported Browsers & Assistive Technologies\n\n"
+            "This portal is tested and supported on current versions of Chrome, Safari, Firefox, and Edge alongside "
+            "VoiceOver (macOS/iOS), NVDA (Windows), and keyboard-only navigation.\n\n"
+            "## Feedback, Accommodations & ADA Grievance Procedure\n\n"
+            "If you need information in an alternative format, require an accommodation, or wish to report an accessibility "
+            "issue, please contact the **City Clerk's Office / ADA Coordinator** or submit a request through the online "
+            "portal. Requests are handled promptly, and formal ADA Title II grievances may be filed with the City Clerk's Office."
         ),
     },
     {
