@@ -1056,9 +1056,9 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   border: 1px solid #cbd5e1;
 }
 .step-pill.active {
-  background: var(--cd-tint, #eff6ff);
-  color: var(--cd-primary, #1d4ed8);
-  border-color: var(--cd-primary, #1d4ed8);
+  background: #eff6ff;
+  color: #1e40af;
+  border-color: #3b82f6;
 }
 .step-pill.done {
   background: #ecfdf5;
