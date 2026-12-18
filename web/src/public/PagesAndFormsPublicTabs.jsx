@@ -16,7 +16,7 @@
  */
 
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import CustomFieldsRenderer from '../core/CustomFieldsRenderer.jsx';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
@@ -26,6 +26,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState(null);
+  const lastScrolledInitialRef = useRef('');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -41,10 +42,24 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   useEffect(() => {
     if (!initialItemId) {
       setOpenId(null);
+      lastScrolledInitialRef.current = '';
       return;
     }
     const match = data.pages.find((p) => p.slug === initialItemId || String(p.id) === String(initialItemId));
-    if (match) setOpenId(match.id);
+    if (match) {
+      setOpenId(match.id);
+      if (lastScrolledInitialRef.current !== String(initialItemId)) {
+        lastScrolledInitialRef.current = String(initialItemId);
+        requestAnimationFrame(() => {
+          const el = document.getElementById(`pub-page-card-${match.id}`);
+          if (el) {
+            const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+            el.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+            el.focus?.({ preventScroll: true });
+          }
+        });
+      }
+    }
   }, [initialItemId, data.pages]);
 
   return (
@@ -105,7 +120,12 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             {data.pages.map((p) => {
               const isOpen = openId === p.id;
               return (
-                <div key={p.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem 1rem', background: '#fff' }}>
+                <div
+                  key={p.id}
+                  id={`pub-page-card-${p.id}`}
+                  tabIndex={isOpen ? -1 : undefined}
+                  style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem 1rem', background: '#fff', scrollMarginTop: '1rem' }}
+                >
                   <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
                     <div>
                       <span className="badge draft" style={{ marginRight: '.45rem' }}>{p.category}</span>

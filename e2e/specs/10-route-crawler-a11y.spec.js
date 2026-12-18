@@ -22,6 +22,7 @@ const PUBLIC_ROUTES = [
   '/citations',
   '/transparency',
   '/assistant',
+  '/pages/accessibility-statement',
   '/app',
 ];
 
@@ -33,6 +34,8 @@ const CORE_ADMIN_ROUTES = [
   '/app/preferences-general',
   '/app/sla-rules',
   '/app/preferences-backup',
+  '/app/pdf-accessibility',
+  '/app/action-items',
   '/app/help',
   '/app/my-account',
   '/app/billing',
@@ -54,7 +57,7 @@ const MODULE_ROUTE_MAP = {
   complaints: ['/app/complaints-manage', '/app/complaints-file', '/app/my-complaints', '/app/complaints-log', '/app/preferences-complaints'],
   records: ['/app/records-repo'],
   calendar: ['/app/calendar-manage', '/app/preferences-calendar'],
-  communications: ['/app/blog-manage', '/app/notices-manage', '/app/directory-manage'],
+  communications: ['/app/blog-manage', '/app/blog-admin', '/app/notices-manage', '/app/directory-manage'],
   notices: ['/app/notices-manage'],
   directory: ['/app/directory-manage'],
   pages: ['/app/pages-manage'],
@@ -116,18 +119,43 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of ['/', '/portal', '/code', '/blog', '/calendar']) {
+    for (const route of ['/', '/portal', '/code', '/blog', '/calendar', '/agendas', '/permits', '/complaints', '/pay', '/pages/accessibility-statement']) {
       errors.reset();
       await page.goto(route, { waitUntil: 'networkidle' });
       await assertA11yClean(page, `mobile:${route}`);
       errors.assertClean(`mobile:${route}`);
     }
     await loginAsAdmin(page);
-    for (const route of ['/app/agendas', '/app/permits-apply', '/app/forms-manage/6']) {
+    for (const route of ['/app/agendas', '/app/permits-apply', '/app/forms-manage/6', '/app/my-account', '/app/preferences-general', '/app/preferences-permits']) {
       errors.reset();
       await page.goto(route, { waitUntil: 'networkidle' });
       await assertA11yClean(page, `mobile:${route}`);
       errors.assertClean(`mobile:${route}`);
+    }
+  });
+
+  test('secondary workspace tabs pass WCAG 2.1/2.2 AA', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = attachErrorListeners(page);
+    await loginAsAdmin(page);
+    for (const route of [
+      '/app/preferences-general',
+      '/app/preferences-permits',
+      '/app/integrations',
+      '/app/preferences-backup',
+      '/app/pdf-accessibility',
+      '/app/my-account',
+    ]) {
+      errors.reset();
+      await page.goto(route, { waitUntil: 'networkidle' });
+      const tabs = page.locator('[role="tablist"] [role="tab"]');
+      const count = await tabs.count();
+      for (let i = 0; i < count; i += 1) {
+        await tabs.nth(i).click();
+        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+        await assertA11yClean(page, `${route}#tab-${i}`);
+      }
+      errors.assertClean(`tabs:${route}`);
     }
   });
 
@@ -165,7 +193,17 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
     });
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const route of ['/', '/portal', '/calendar', '/pay']) {
+    for (const route of ['/', '/portal', '/code', '/agendas', '/calendar', '/complaints', '/pay', '/pages/accessibility-statement']) {
+      errors.reset();
+      await page.goto(route, { waitUntil: 'networkidle' });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `No horizontal overflow at 320px on ${route}`).toBeLessThanOrEqual(2);
+      errors.assertClean(`reflow-320:${route}`);
+    }
+    await loginAsAdmin(page);
+    for (const route of ['/app/permits-apply', '/app/my-account', '/app/preferences-permits']) {
       errors.reset();
       await page.goto(route, { waitUntil: 'networkidle' });
       const overflow = await page.evaluate(

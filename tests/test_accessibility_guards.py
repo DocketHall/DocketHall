@@ -45,37 +45,80 @@ class AccessibilityGuardTests(unittest.TestCase):
         self.assertIn('role="alert"', src)
         self.assertIn('aria-haspopup="dialog"', src)
 
-    def test_public_form_controls_have_accessible_labels(self):
-        """Every <input>, <select>, and <textarea> in web/src/public/ must be labeled."""
-        public_dir = SRC_DIR / "public"
+    @staticmethod
+    def _extract_tag_attrs(src: str, start_idx: int) -> str:
+        """Read JSX tag attributes from `<tag` start_idx until the closing `>` outside `{...}` and quotes."""
+        depth = 0
+        quote = None
+        i = start_idx
+        n = len(src)
+        while i < n:
+            ch = src[i]
+            if quote:
+                if ch == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if ch == quote:
+                    quote = None
+            elif ch in ('"', "'", "`"):
+                quote = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth = max(0, depth - 1)
+            elif ch == ">" and depth == 0:
+                return src[start_idx:i]
+            i += 1
+        return src[start_idx : min(n, start_idx + 600)]
+
+    def _find_unlabeled_form_controls(self, root_dir: Path, *, allow_prop_wrappers: tuple[str, ...] = ()) -> list[str]:
         unlabeled = []
-        for path in sorted(public_dir.rglob("*.jsx")):
+        for path in sorted(root_dir.rglob("*.jsx")):
             if ".test." in path.name or "__tests__" in path.parts:
+                continue
+            if path.name in allow_prop_wrappers:
                 continue
             src = path.read_text(encoding="utf-8")
             lines = src.splitlines()
-            html_fors = set(re.findall(r'htmlFor\s*=\s*["\']([^"\']+)["\']', src))
-            for idx, line in enumerate(lines, 1):
-                for m in re.finditer(r"<(input|select|textarea)\b((?:[^>=]|=(?!>))*)(?:/>|>)?", line):
-                    tag, attrs = m.group(1), m.group(2)
-                    if not m.group(0).endswith(">"):
-                        chunk = "\n".join(lines[idx - 1 : min(idx + 15, len(lines))])
-                        mm = re.search(rf"<{tag}\b([\s\S]*?)(?:/>|(?<!=)>)", chunk)
-                        attrs = mm.group(1) if mm else attrs
-                    if re.search(r'type\s*=\s*["\'](hidden|submit|button|reset)["\']', attrs):
-                        continue
-                    if re.search(r"aria-label|aria-labelledby", attrs):
-                        continue
-                    id_m = re.search(r'\bid\s*=\s*["\']([^"\']+)["\']', attrs)
-                    if id_m and id_m.group(1) in html_fors:
-                        continue
-                    window_before = "\n".join(lines[max(0, idx - 8) : idx])
-                    if window_before.rfind("<label") > window_before.rfind("</label>"):
-                        continue
-                    if "<label" in line[: m.start()] and "</label>" not in line[line[: m.start()].rfind("<label") : m.start()]:
-                        continue
-                    unlabeled.append(f"{path.relative_to(REPO_ROOT)}:{idx}: {line.strip()[:80]}")
+            html_fors = {
+                a or b
+                for a, b in re.findall(r'htmlFor\s*=\s*(?:["\']([^"\']+)["\']|\{([^}]+)\})', src)
+            }
+            for m in re.finditer(r"<(input|select|textarea)\b", src):
+                attrs = self._extract_tag_attrs(src, m.end())
+                if re.search(r'type\s*=\s*["\'](hidden|submit|button|reset)["\']', attrs):
+                    continue
+                if re.search(r'(?:^|\s)hidden(?:\s|=|$)', attrs) or 'aria-hidden="true"' in attrs:
+                    continue
+                if re.search(r"aria-label|aria-labelledby", attrs):
+                    continue
+                id_m = re.search(r'\bid\s*=\s*(?:["\']([^"\']+)["\']|\{([^}]+)\})', attrs)
+                if id_m and (id_m.group(1) or id_m.group(2)) in html_fors:
+                    continue
+                line_no = src[: m.start()].count("\n") + 1
+                window_before = "\n".join(lines[max(0, line_no - 8) : line_no])
+                if window_before.rfind("<label") > window_before.rfind("</label>"):
+                    continue
+                line = lines[line_no - 1]
+                col = m.start() - src.rfind("\n", 0, m.start()) - 1
+                if "<label" in line[:col] and "</label>" not in line[line[:col].rfind("<label") : col]:
+                    continue
+                unlabeled.append(f"{path.relative_to(REPO_ROOT)}:{line_no}: {line.strip()[:80]}")
+        return unlabeled
+
+    def test_public_form_controls_have_accessible_labels(self):
+        """Every <input>, <select>, and <textarea> in web/src/public/ must be labeled."""
+        unlabeled = self._find_unlabeled_form_controls(SRC_DIR / "public")
         self.assertEqual(unlabeled, [], "Unlabeled public form controls found:\n" + "\n".join(unlabeled))
+
+    def test_core_and_module_form_controls_have_accessible_labels(self):
+        """Every <input>, <select>, and <textarea> in web/src/core/ and web/src/modules/ must be labeled."""
+        wrappers = ("InlineEditable.jsx", "ParcelAutocompleteInput.jsx")
+        unlabeled = (
+            self._find_unlabeled_form_controls(SRC_DIR / "core", allow_prop_wrappers=wrappers)
+            + self._find_unlabeled_form_controls(SRC_DIR / "modules", allow_prop_wrappers=wrappers)
+        )
+        self.assertEqual(unlabeled, [], "Unlabeled core/module form controls found:\n" + "\n".join(unlabeled))
 
     def test_custom_dialogs_have_label_and_escape_handling(self):
         """Every custom role='dialog' in web/src/ must have an accessible name and Escape handling."""
