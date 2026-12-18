@@ -82,6 +82,9 @@ details > summary {
 .skip-link:focus-visible {
   transform: translateY(0);
 }
+html {
+  max-width: 100%; overflow-x: clip;
+}
 body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column; max-width: 100%; overflow-x: hidden;
   font-family: system-ui, -apple-system, sans-serif; background: var(--cd-bg); color: #1f2933;
@@ -817,8 +820,10 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 }
 .hero-search {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .4rem;
+  max-width: 100%;
   background: #ffffff;
   border-radius: 8px;
   padding: 6px;
@@ -948,6 +953,7 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 }
 .sr-only {
   position: absolute;
+  left: 0;
   width: 1px;
   height: 1px;
   padding: 0;

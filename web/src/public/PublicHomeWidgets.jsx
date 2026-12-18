@@ -50,7 +50,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   return (
     <div className={heroMode ? '' : 'card'} style={{ marginBottom: 0 }}>
       <form onSubmit={runSearch} className={heroMode ? 'hero-search' : 'row'} style={heroMode ? undefined : { alignItems: 'center', gap: '.5rem' }}>
-        <div style={{ position: 'relative', flex: 1, minWidth: 240, display: 'flex', alignItems: 'center' }}>
+        <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 'min(200px, 100%)', maxWidth: '100%', display: 'flex', alignItems: 'center' }}>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
