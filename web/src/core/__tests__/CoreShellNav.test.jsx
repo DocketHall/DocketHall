@@ -102,14 +102,32 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
     const sidebar = within(container.querySelector('nav'));
 
     // Administration split into two groups
-    expect(sidebar.getByRole('button', { name: /Site & Access/i })).toBeInTheDocument();
-    expect(sidebar.getByRole('button', { name: /Compliance & System/i })).toBeInTheDocument();
+    const siteAccessBtn = sidebar.getByRole('button', { name: /Site & Access/i });
+    const complianceBtn = sidebar.getByRole('button', { name: /Compliance & System/i });
+    expect(siteAccessBtn).toBeInTheDocument();
+    expect(complianceBtn).toBeInTheDocument();
 
     // Simple mode hides Permit Preferences in the sidebar; Full mode reveals it
     fireEvent.click(sidebar.getByRole('button', { name: 'Simple' }));
     expect(sidebar.queryByRole('button', { name: 'Permit Preferences' })).toBeNull();
     fireEvent.click(sidebar.getByRole('button', { name: 'Full' }));
     expect(sidebar.getByRole('button', { name: 'Permit Preferences' })).toBeInTheDocument();
+
+    // Toggling one sidebar group preserves the open/closed state of other groups
+    const permitsBtn = sidebar.getByRole('button', { name: /Permits/i });
+    expect(permitsBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(siteAccessBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(siteAccessBtn);
+    expect(siteAccessBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(permitsBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(complianceBtn);
+    expect(complianceBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(siteAccessBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(permitsBtn);
+    expect(permitsBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(siteAccessBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(permitsBtn);
+    expect(permitsBtn).toHaveAttribute('aria-expanded', 'true');
 
     // Toggling to Resident / Member while on permits-review switches right pane to my-permits
     fireEvent.click(sidebar.getByRole('tab', { name: 'Resident / Member' }));

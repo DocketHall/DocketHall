@@ -149,10 +149,13 @@ export default function CoreShell() {
     : (hasStaffView ? 'staff' : 'member');
   const moduleMenus = effectiveNavView === 'staff' ? staffModuleMenus : memberModuleMenus;
 
-  const collapsibleGroupIds = useMemo(
-    () => moduleMenus.filter(m => m.items.length > 1).map(m => m.id),
-    [moduleMenus],
-  );
+  const collapsibleGroupIds = useMemo(() => {
+    const ids = moduleMenus.filter(m => m.items.length > 1).map(m => m.id);
+    if (effectiveNavView === 'staff' && (isAdmin || canManageSettings)) {
+      ids.push('admin-site-access', 'admin-compliance-system');
+    }
+    return ids;
+  }, [moduleMenus, effectiveNavView, isAdmin, canManageSettings]);
 
   const allGroupsOpen = collapsibleGroupIds.length > 0 && collapsibleGroupIds.every(id => !!openSubmenus[id]);
 
@@ -324,23 +327,28 @@ export default function CoreShell() {
   // Auto-open submenu when active route belongs to it
   useEffect(() => {
     const routePath = hash.split('?')[0];
-    if (routePath.startsWith('agendas') || routePath === 'backlog' || routePath === 'preferences-agenda' || routePath === 'preferences') {
-      setOpenSubmenus(prev => (prev['agenda-management'] ? prev : { ...prev, 'agenda-management': true }));
-    }
-    if (routePath.startsWith('permits-review') || routePath === 'preferences-permits' || routePath === 'permits-catalog-admin') {
-      setOpenSubmenus(prev => (prev['permits-staff'] ? prev : { ...prev, 'permits-staff': true }));
-    }
-    if (routePath.startsWith('complaints-manage') || routePath === 'preferences-complaints') {
-      setOpenSubmenus(prev => (prev['complaints-staff'] ? prev : { ...prev, 'complaints-staff': true }));
-    }
     const baseSec = routePath.split('/')[0];
-    if (baseSec === 'calendar-manage' || routePath === 'preferences-calendar') {
-      setOpenSubmenus(prev => (prev['calendar-staff'] ? prev : { ...prev, 'calendar-staff': true }));
+    const toOpen = [];
+    for (const mod of moduleMenus) {
+      if (mod.items.length > 1 && mod.items.some(it => it.section === routePath || it.section === baseSec)) {
+        toOpen.push(mod.id);
+      }
     }
-    if (['users', 'modules', 'preferences-general', 'integrations', 'audit', 'preferences-backup', 'sla-rules', 'pdf-accessibility'].includes(baseSec)) {
-      setOpenSubmenus(prev => (prev['admin-section'] ? prev : { ...prev, 'admin-section': true }));
+    if (['preferences-general', 'users', 'modules', 'integrations'].includes(baseSec)) {
+      toOpen.push('admin-site-access');
     }
-  }, [hash]);
+    if (['pdf-accessibility', 'sla-rules', 'audit', 'preferences-backup'].includes(baseSec)) {
+      toOpen.push('admin-compliance-system');
+    }
+    if (toOpen.length > 0) {
+      setOpenSubmenus(prev => {
+        if (toOpen.every(id => prev[id] === true)) return prev;
+        const next = { ...prev };
+        for (const id of toOpen) next[id] = true;
+        return next;
+      });
+    }
+  }, [hash, moduleMenus]);
 
   // Resolve active route
   const resolved = useMemo(() => {
@@ -893,7 +901,7 @@ export default function CoreShell() {
                     type="button"
                     className="nav-parent"
                     aria-expanded={isOpen}
-                    onClick={() => setOpenSubmenus(prev => (!isOpen ? { [mod.id]: true } : { ...prev, [mod.id]: false }))}
+                    onClick={() => setOpenSubmenus(prev => ({ ...prev, [mod.id]: !isOpen }))}
                     title={mod.name}
                   >
                     <span className="nav-parent-label">
@@ -976,7 +984,7 @@ export default function CoreShell() {
                       type="button"
                       className="nav-parent"
                       aria-expanded={grpOpen}
-                      onClick={() => setOpenSubmenus(prev => (!grpOpen ? { [grp.id]: true } : { ...prev, [grp.id]: false }))}
+                      onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
                       style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569' }}
                     >
                       <span>{grp.label}</span>
