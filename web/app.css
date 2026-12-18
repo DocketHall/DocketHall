@@ -82,6 +82,9 @@ details > summary {
 .skip-link:focus-visible {
   transform: translateY(0);
 }
+html {
+  max-width: 100%; overflow-x: clip;
+}
 body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column; max-width: 100%; overflow-x: hidden;
   font-family: system-ui, -apple-system, sans-serif; background: var(--cd-bg); color: #1f2933;
@@ -375,6 +378,8 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   .nav-submenu button { width: 100%; }
   .nav-submenu button > span { white-space: normal; overflow-wrap: anywhere; }
   main { padding: .85rem .85rem 5rem; max-width: 100%; min-width: 0; width: 100%; }
+  main > section { min-width: 0; max-width: 100%; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; min-width: 0; }
   .card { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; padding: .9rem; }
   table { min-width: 0; width: 100%; overflow-wrap: normal; word-break: normal; }
   td { min-width: 0; overflow-wrap: break-word; word-break: normal; }
@@ -935,6 +940,7 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 }
 .sr-only {
   position: absolute;
+  left: 0;
   width: 1px;
   height: 1px;
   padding: 0;

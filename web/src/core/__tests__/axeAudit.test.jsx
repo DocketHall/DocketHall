@@ -12,6 +12,9 @@ import ModalDialog from '../ModalDialog.jsx';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
 import { ToastProvider } from '../toast.jsx';
 import UsersPage from '../UsersPage.jsx';
+import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
+import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
+import RichTextEditor from '../RichTextEditor.jsx';
 import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';
 import ComplaintsPublicTab from '../../public/ComplaintsPublicTab.jsx';
 import CalendarPublicTab from '../../public/CalendarPublicTab.jsx';
@@ -420,5 +423,61 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Add User/i }));
     await expectNoAxeViolations(container, 'UsersPage (Add User)');
+  });
+
+  it('Staff PdfAccessibilityPage passes axe-core in Audit and Upload tabs', async () => {
+    stubPublicFetch({
+      '/api/pdf-accessibility/audit': { items: [], summary: { total: 0, passed: 0, failed: 0 } },
+    });
+    const { container } = render(
+      <ToastProvider>
+        <main>
+          <PdfAccessibilityPage />
+        </main>
+      </ToastProvider>,
+    );
+    await screen.findByText(/Stored PDF Accessibility Audit/i);
+    await expectNoAxeViolations(container, 'PdfAccessibilityPage (Audit)');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Upload/i }));
+    await expectNoAxeViolations(container, 'PdfAccessibilityPage (Upload)');
+  });
+
+  it('Staff GeneralPrefsPage passes axe-core across Identity, Homepage, and Theme tabs', async () => {
+    stubPublicFetch({
+      '/api/preferences/general': {
+        branding: { city_title: 'Test City', footer_text: 'City Hall' },
+        homepage: {},
+        theme: { preset: 'civic' },
+      },
+      '/api/system/update-status': { current_version: '1.0.0', update_available: false },
+    });
+    const { container } = render(
+      <ToastProvider>
+        <main>
+          <GeneralPrefsPage />
+        </main>
+      </ToastProvider>,
+    );
+    await screen.findByText(/City Branding/i);
+    await expectNoAxeViolations(container, 'GeneralPrefsPage (Identity)');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Homepage/i }));
+    await expectNoAxeViolations(container, 'GeneralPrefsPage (Homepage)');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Theme/i }));
+    await expectNoAxeViolations(container, 'GeneralPrefsPage (Theme)');
+  });
+
+  it('RichTextEditor passes axe-core with labeled toolbar and editor area', async () => {
+    const { container } = render(
+      <ToastProvider>
+        <main>
+          <h1>Editor Test</h1>
+          <RichTextEditor label="Agenda Item Body" value="<p>Initial text</p>" onChange={() => {}} />
+        </main>
+      </ToastProvider>,
+    );
+    await expectNoAxeViolations(container, 'RichTextEditor');
   });
 });
