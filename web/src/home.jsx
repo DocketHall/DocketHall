@@ -584,8 +584,8 @@ function PublicHomePage() {
         ) : activeTab === 'overview' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {!branding.has_hero_image && (
-              <div className="card">
-                <div className="between" style={{ gap: '.5rem', marginBottom: '.35rem' }}>
+              <div className="store-hero">
+                <div className="between" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
                   <h1 style={{ margin: 0 }}>
                     {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
                   </h1>
@@ -610,12 +610,37 @@ function PublicHomePage() {
                   )}
                 </div>
                 {branding.home_intro_body ? (
-                  <RichTextContent text={branding.home_intro_body} />
+                  <div style={{ maxWidth: '65ch', marginBottom: '1.1rem' }}>
+                    <RichTextContent text={branding.home_intro_body} />
+                  </div>
                 ) : (
-                  <p className="muted" style={{ margin: 0 }}>
-                    Read community updates, browse city information, view meeting agendas and City Code, and access online resident services — no account required for public information.
+                  <p className="muted" style={{ margin: '0 0 1.1rem', maxWidth: '65ch', fontSize: '1.02rem' }}>
+                    Find city services, meeting agendas, City Code, permits, and online payments in one place — no account required for public information.
                   </p>
                 )}
+                <div style={{ maxWidth: 640, marginBottom: '1rem' }}>
+                  <GlobalSearchBar onSelectTab={selectTab} />
+                </div>
+                <div className="actions" role="group" aria-label="Popular resident actions">
+                  {[
+                    { id: 'permits', label: 'Apply for a Permit', primary: true },
+                    { id: 'pay', label: 'Pay a Bill' },
+                    { id: 'complaints', label: 'Report an Issue' },
+                    { id: 'agendas', label: 'View Agendas' },
+                    { id: 'codification', label: 'City Code' },
+                  ]
+                    .filter((item) => visibleTabs.some((t) => t.id === item.id))
+                    .map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`btn pill${item.primary ? ' primary' : ''}`}
+                        onClick={() => selectTab(item.id)}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                </div>
               </div>
             )}
 

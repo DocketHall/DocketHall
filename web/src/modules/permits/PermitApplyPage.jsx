@@ -269,7 +269,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         </div>
       )}
 
-      <div className="card" style={{ overflow: 'visible' }}>
+      <div className="permit-apply-layout">
+      <div className="card" style={{ overflow: 'visible', marginBottom: 0 }}>
         <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
           <h2 style={{ margin: '0 0 .35rem', fontSize: '1.05rem' }}>What Are You Trying to Do?</h2>
           <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.86rem' }}>
@@ -782,6 +783,47 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           </div>
           {err && <div className="error-msg" role="alert">{err}</div>}
         </form>
+      </div>
+
+      <aside className="card permit-summary-card" aria-label="Application Summary" style={{ background: '#f8fafc', marginBottom: 0 }}>
+        <h2 style={{ margin: '0 0 .75rem', fontSize: '1.02rem' }}>Application Summary</h2>
+        <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
+          <div>
+            <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Permit Category</dt>
+            <dd style={{ margin: '.15rem 0 0', fontWeight: 600 }}>{selectedType?.name || 'Select a permit type'}</dd>
+          </div>
+          <div>
+            <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Application / Use</dt>
+            <dd style={{ margin: '.15rem 0 0', fontWeight: 600 }}>{selectedUse?.name || 'Select a use'}</dd>
+          </div>
+          <div>
+            <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Fee Schedule</dt>
+            <dd style={{ margin: '.15rem 0 0', fontWeight: 600, color: 'var(--cd-primary)' }}>
+              {selectedUse?.fee_amount
+                || (selectedType?.base_fee_cents
+                  ? `$${(Number(selectedType.base_fee_cents) / 100).toFixed(2)}${selectedType.state_surcharge_cents ? ` + $${(Number(selectedType.state_surcharge_cents) / 100).toFixed(2)} surcharge` : ''}`
+                  : 'Assessed upon review')}
+            </dd>
+          </div>
+          <div>
+            <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Attachments</dt>
+            <dd style={{ margin: '.2rem 0 0' }}>
+              {selectedUse && (selectedUse.requires_plans || selectedUse.requires_coi || selectedUse.requires_survey) ? (
+                <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'grid', gap: '.2rem' }}>
+                  {selectedUse.requires_plans && <li>Design Plans</li>}
+                  {selectedUse.requires_coi && <li>Certificate of Insurance</li>}
+                  {selectedUse.requires_survey && <li>Land Survey / Photos</li>}
+                </ul>
+              ) : (
+                <span className="muted">Optional supporting documents</span>
+              )}
+              <div className="muted" style={{ fontSize: '.82rem', marginTop: '.35rem' }}>
+                {queuedDocs.length} {queuedDocs.length === 1 ? 'file' : 'files'} attached
+              </div>
+            </dd>
+          </div>
+        </dl>
+      </aside>
       </div>
     </section>
   );
