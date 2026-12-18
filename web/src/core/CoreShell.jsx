@@ -1091,16 +1091,6 @@ export default function CoreShell() {
             </div>
           )}
 
-          {activeNavMeta && (
-            <div
-              className="page-breadcrumb"
-              style={{ fontSize: '.76rem', fontWeight: 600, color: '#475569', textTransform: 'uppercase', letterSpacing: '.05em' }}
-            >
-              <ServiceIcon id={activeNavMeta.iconId} size={13} />
-              <span>{activeNavMeta.groupLabel}</span>
-            </div>
-          )}
-
           {ActiveComponent && activeSection !== 'agendas' && (
             <GettingStartedCard section={activeSection} onNavigate={navigate} />
           )}
