@@ -607,13 +607,13 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         </div>
       )}
 
-      {(permit.requires_as_built || (permit.as_built_status && permit.as_built_status !== 'not_required')) && (
+      {permit.as_built_status && permit.as_built_status !== 'not_required' && (
         <div
           className="card"
           style={{
             marginBottom: '.75rem',
-            borderColor: permit.as_built_status === 'approved' ? '#86efac' : '#f59e0b',
-            background: permit.as_built_status === 'approved' ? '#f0fdf4' : '#fffbeb',
+            borderColor: permit.as_built_status === 'approved' ? '#86efac' : '#cbd5e1',
+            background: permit.as_built_status === 'approved' ? '#f0fdf4' : '#f8fafc',
           }}
         >
           <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
@@ -1536,6 +1536,16 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             <div>
               <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Inspections</dt>
               <dd style={{ margin: '.15rem 0 0' }}>{inspections.length} recorded</dd>
+            </div>
+          )}
+          {permit.requires_as_built && (
+            <div>
+              <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>As-Built Drawing</dt>
+              <dd style={{ margin: '.15rem 0 0' }}>
+                {permit.as_built_status && permit.as_built_status !== 'not_required'
+                  ? permit.as_built_status.replace('_', ' ')
+                  : 'Required at final'}
+              </dd>
             </div>
           )}
         </dl>
