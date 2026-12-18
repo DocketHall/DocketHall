@@ -17,6 +17,7 @@
 """Permits database schema, constants, and seed bootstrap."""
 from datetime import date, timedelta
 import os
+from typing import Any
 
 from ..db import pool
 
@@ -46,6 +47,7 @@ CREATE TABLE IF NOT EXISTS permit_portal_settings (
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE permit_portal_settings ADD COLUMN IF NOT EXISTS ledger_config JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE permit_portal_settings ADD COLUMN IF NOT EXISTS valuation_brackets JSONB NOT NULL DEFAULT '[]'::jsonb;
 CREATE TABLE IF NOT EXISTS permit_types (
     id              BIGSERIAL PRIMARY KEY,
     name            TEXT NOT NULL UNIQUE,
@@ -369,6 +371,13 @@ CREATE TABLE IF NOT EXISTS recurring_compliance_programs (
 CREATE INDEX IF NOT EXISTS recurring_comp_next_idx ON recurring_compliance_programs(status, next_inspection_date);
 """
 
+DEFAULT_VALUATION_BRACKETS: list[dict[str, Any]] = [
+    {"max_valuation": 2000.0, "base_fee": 75.0, "excess_over": 0.0, "rate_per_unit": 0.0, "unit_size": 1000.0, "round_up_fraction": False},
+    {"max_valuation": 25000.0, "base_fee": 75.0, "excess_over": 2000.0, "rate_per_unit": 12.0, "unit_size": 1000.0, "round_up_fraction": False},
+    {"max_valuation": 100000.0, "base_fee": 351.0, "excess_over": 25000.0, "rate_per_unit": 9.0, "unit_size": 1000.0, "round_up_fraction": False},
+    {"max_valuation": None, "base_fee": 1026.0, "excess_over": 100000.0, "rate_per_unit": 6.0, "unit_size": 1000.0, "round_up_fraction": False},
+]
+
 _DEFAULT_PORTAL_SETTINGS = {
     "general_instructions": (
         "Each permit requires the applicant to complete all required information fields and upload "
@@ -389,6 +398,7 @@ _DEFAULT_PORTAL_SETTINGS = {
         "your application is reviewed and fees are assessed."
     ),
     "payment_url": "",
+    "valuation_brackets": list(DEFAULT_VALUATION_BRACKETS),
 }
 
 _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [

@@ -45,7 +45,9 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _build_payment_context,
     _check_permit_access,
+    _compute_valuation_fee,
     _get_permit_or_404,
+    _load_settings,
     _maybe_auto_issue_permit,
     _notify_permit_staff,
     _resolve_applicant_email,
@@ -377,14 +379,9 @@ def calculate_permit_fees(
         raise HTTPException(status_code=400, detail="Enter construction valuation or square footage")
 
     if val > 0:
-        if val <= 2000:
-            base_fee = 75.0
-        elif val <= 25000:
-            base_fee = 75.0 + ((val - 2000.0) / 1000.0) * 12.0
-        elif val <= 100000:
-            base_fee = 351.0 + ((val - 25000.0) / 1000.0) * 9.0
-        else:
-            base_fee = 1026.0 + ((val - 100000.0) / 1000.0) * 6.0
+        with pool.connection() as conn:
+            brackets = _load_settings(conn)["valuation_brackets"]
+        base_fee = _compute_valuation_fee(val, brackets)
         basis_label = f"Valuation ${val:,.0f}"
     else:
         base_fee = round(sqft * max(0.01, body.rate_per_sqft), 2)

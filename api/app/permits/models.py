@@ -60,6 +60,15 @@ def validate_jsonb_payload(
     return val
 
 
+class ValuationBracketIn(BaseModel):
+    max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
+    base_fee: float = Field(default=0.0, ge=0.0, le=1_000_000.0, allow_inf_nan=False)
+    excess_over: float = Field(default=0.0, ge=0.0, le=1_000_000_000.0, allow_inf_nan=False)
+    rate_per_unit: float = Field(default=0.0, ge=0.0, le=100_000.0, allow_inf_nan=False)
+    unit_size: float = Field(default=1000.0, gt=0.0, le=1_000_000.0, allow_inf_nan=False)
+    round_up_fraction: bool = False
+
+
 class PortalSettingsIn(BaseModel):
     general_instructions: str = Field(default="", max_length=20000)
     required_documents_note: str = Field(default="", max_length=1000)
@@ -67,6 +76,7 @@ class PortalSettingsIn(BaseModel):
     fee_schedule_label: str = Field(default="", max_length=500)
     payment_instructions: str = Field(default="", max_length=20000)
     payment_url: str = Field(default="", max_length=2000)
+    valuation_brackets: list[ValuationBracketIn] | None = Field(default=None, max_length=50)
 
 
 _REQUIRED_FIELD_LABELS = {

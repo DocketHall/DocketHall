@@ -23,9 +23,9 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         [
             "id", "general_instructions", "required_documents_note",
             "fee_schedule_url", "fee_schedule_label",
-            "payment_instructions", "payment_url", "ledger_config", "updated_at",
+            "payment_instructions", "payment_url", "ledger_config", "valuation_brackets", "updated_at",
         ],
-        {"ledger_config"},
+        {"ledger_config", "valuation_brackets"},
         False,
     ),
     (
