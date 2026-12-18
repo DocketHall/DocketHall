@@ -249,17 +249,28 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                 <p className="muted" style={{ marginTop: 0 }}>
                   Site-wide city branding, logo, and public portal footer links.
                 </p>
-                <div className="field" style={{ marginBottom: '.9rem' }}>
-                  <label htmlFor="pref-city-title">City Title (appears before DocketHall at the top of each page)</label>
-                  <input
-                    id="pref-city-title"
-                    placeholder="e.g. City of Northfield"
-                    value={cityTitle}
-                    onChange={(e) => setCityTitle(e.target.value)}
-                  />
+                <div className="settings-section-row">
+                  <div className="settings-section-meta">
+                    <h3>City Title</h3>
+                    <p>Appears before DocketHall in page headers and browser titles.</p>
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="pref-city-title">City Title (appears before DocketHall at the top of each page)</label>
+                    <input
+                      id="pref-city-title"
+                      placeholder="e.g. City of Northfield"
+                      value={cityTitle}
+                      onChange={(e) => setCityTitle(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="field" style={{ marginBottom: '1.1rem' }}>
-                  <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
+                <div className="settings-section-row">
+                  <div className="settings-section-meta">
+                    <h3>City Logo</h3>
+                    <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
                     {hasLogo && !logoLoadErr && (
                       <img
@@ -307,6 +318,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                   >
                     Drag &amp; drop a city logo image (PNG, JPG, GIF, WEBP) here
                   </div>
+                </div>
                 </div>
                 <div className="field" style={{ marginBottom: '1.1rem' }}>
                   <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>

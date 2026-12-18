@@ -893,7 +893,7 @@ export default function CoreShell() {
                     type="button"
                     className="nav-parent"
                     aria-expanded={isOpen}
-                    onClick={() => setOpenSubmenus(prev => ({ ...prev, [mod.id]: !isOpen }))}
+                    onClick={() => setOpenSubmenus(prev => (!isOpen ? { [mod.id]: true } : { ...prev, [mod.id]: false }))}
                     title={mod.name}
                   >
                     <span className="nav-parent-label">
@@ -976,7 +976,7 @@ export default function CoreShell() {
                       type="button"
                       className="nav-parent"
                       aria-expanded={grpOpen}
-                      onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
+                      onClick={() => setOpenSubmenus(prev => (!grpOpen ? { [grp.id]: true } : { ...prev, [grp.id]: false }))}
                       style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569' }}
                     >
                       <span>{grp.label}</span>

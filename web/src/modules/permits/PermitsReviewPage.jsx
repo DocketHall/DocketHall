@@ -330,6 +330,26 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           </div>
           <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
         </div>
+        <div className="actions" role="group" aria-label="Quick status filters" style={{ marginTop: '.7rem' }}>
+          {[
+            ['all', `All (${permits.length})`],
+            ...(me?.username ? [['waiting_on_me', 'Waiting on Me']] : []),
+            ['submitted', 'Submitted'],
+            ['under_review', 'Under Review'],
+            ['needs_info', 'Needs Info'],
+            ['approved', 'Approved'],
+          ].map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              className={`btn sm pill${statusFilter === k ? ' primary' : ''}`}
+              aria-pressed={statusFilter === k}
+              onClick={() => setStatusFilter(k)}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
         <div className="muted" style={{ fontSize: '.85rem', marginTop: '.6rem' }}>
           Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
         </div>

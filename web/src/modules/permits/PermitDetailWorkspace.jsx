@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import ActionMenu from '../../core/ActionMenu.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -313,41 +314,43 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               {sendReviewOpen ? 'Close' : 'Request Review'}
             </button>
           )}
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => {
-              try {
-                sessionStorage.setItem('civicdesk_permit_prefill', JSON.stringify({
-                  project_name: permit.project_name || `${permit.property_address || permit.permit_number} Project`,
-                  property_address: permit.property_address || '',
-                  parcel_id: permit.parcel_id || '',
-                  owner_name: permit.owner_name || '',
-                  applicant_name: permit.applicant_name || '',
-                  applicant_email: permit.applicant_email || '',
-                  applicant_phone: permit.applicant_phone || '',
-                  prerequisite_permit_id: permit.id,
-                }));
-              } catch {}
-              window.history.pushState(null, '', '/app/permits-apply');
-              window.dispatchEvent(new PopStateEvent('popstate'));
-            }}
-          >
-            + Create Follow-Up Permit
-          </button>
           <a className="btn sm primary" href={`/api/permits/${permit.id}/pdf`} target="_blank" rel="noreferrer">Permit PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">Receipt PDF<span className="sr-only"> (opens in new tab)</span></a>
-          {(permit.status === 'issued' || permit.status === 'closed') && (
-            <a
-              className="btn sm"
-              href={`/api/permits/${permit.id}/certificate-of-occupancy`}
-              target="_blank"
-              rel="noreferrer"
-              title="Download Certificate of Occupancy / Completion (requires all active inspections passed)"
-            >
-              Certificate of Occupancy PDF
-            <span className="sr-only"> (opens in new tab)</span></a>
-          )}
+          <ActionMenu
+            label="More permit actions"
+            items={[
+              {
+                key: 'followup',
+                label: '+ Create Follow-Up Permit',
+                onClick: () => {
+                  try {
+                    sessionStorage.setItem('civicdesk_permit_prefill', JSON.stringify({
+                      project_name: permit.project_name || `${permit.property_address || permit.permit_number} Project`,
+                      property_address: permit.property_address || '',
+                      parcel_id: permit.parcel_id || '',
+                      owner_name: permit.owner_name || '',
+                      applicant_name: permit.applicant_name || '',
+                      applicant_email: permit.applicant_email || '',
+                      applicant_phone: permit.applicant_phone || '',
+                      prerequisite_permit_id: permit.id,
+                    }));
+                  } catch {}
+                  window.history.pushState(null, '', '/app/permits-apply');
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                },
+              },
+              {
+                key: 'receipt',
+                label: 'Open Receipt PDF',
+                onClick: () => window.open(`/api/permits/${permit.id}/receipt`, '_blank', 'noopener,noreferrer'),
+              },
+              {
+                key: 'co',
+                label: 'Certificate of Occupancy PDF',
+                hidden: !(permit.status === 'issued' || permit.status === 'closed'),
+                onClick: () => window.open(`/api/permits/${permit.id}/certificate-of-occupancy`, '_blank', 'noopener,noreferrer'),
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -741,6 +744,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         ))}
       </div>
 
+      <div className="permit-apply-layout">
+      <div style={{ minWidth: 0 }}>
       {tab === 'overview' && (
         <div className="card">
           <div className="row" style={{ marginBottom: '.85rem', alignItems: 'flex-start' }}>
@@ -1498,6 +1503,44 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
       {inspectionsEnabled && tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
       {tab === 'documents' && <PermitDocumentsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
+      </div>
+
+      <aside className="card permit-summary-card" aria-label="Permit Summary" style={{ background: '#f8fafc', marginBottom: 0 }}>
+        <h2 style={{ margin: '0 0 .75rem', fontSize: '1.02rem' }}>Permit Summary</h2>
+        <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
+          <div>
+            <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Status</dt>
+            <dd style={{ margin: '.15rem 0 0' }}>{permitStatusBadge(permit.status)}</dd>
+          </div>
+          <div>
+            <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Applicant</dt>
+            <dd style={{ margin: '.15rem 0 0', fontWeight: 600 }}>{permit.applicant_name || '—'}</dd>
+          </div>
+          <div>
+            <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Permit #</dt>
+            <dd style={{ margin: '.15rem 0 0', fontWeight: 600 }}>{permit.permit_number || `#${permit.id}`}</dd>
+          </div>
+          {permit.parcel_id && (
+            <div>
+              <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Parcel</dt>
+              <dd style={{ margin: '.15rem 0 0' }}>{permit.parcel_id}</dd>
+            </div>
+          )}
+          <div>
+            <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Fee Balance</dt>
+            <dd style={{ margin: '.15rem 0 0', fontWeight: 700, color: Number(permit.fee_summary?.balance_due_cents || 0) > 0 ? '#b91c1c' : '#065f46' }}>
+              ${(Number(permit.fee_summary?.balance_due_cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </dd>
+          </div>
+          {inspectionsEnabled && (
+            <div>
+              <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Inspections</dt>
+              <dd style={{ margin: '.15rem 0 0' }}>{inspections.length} recorded</dd>
+            </div>
+          )}
+        </dl>
+      </aside>
+      </div>
     </div>
   );
 }
