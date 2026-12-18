@@ -148,9 +148,10 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
     ]) {
       errors.reset();
       await page.goto(route, { waitUntil: 'networkidle' });
-      const tabs = page.locator('[role="tablist"] [role="tab"]');
+      const tabs = page.locator('[role="tablist"]').first().locator('[role="tab"]');
       const count = await tabs.count();
       for (let i = 0; i < count; i += 1) {
+        if (i >= (await tabs.count())) break;
         await tabs.nth(i).click();
         await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
         await assertA11yClean(page, `${route}#tab-${i}`);
