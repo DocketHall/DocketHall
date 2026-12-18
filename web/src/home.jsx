@@ -217,6 +217,32 @@ function parsePublicLocation(pathname, rawHash) {
   };
 }
 
+const SERVICE_CATEGORY_MAP = {
+  permits: 'services',
+  calendar: 'services',
+  forms: 'services',
+  agendas: 'meetings',
+  codification: 'meetings',
+  notices: 'meetings',
+  pay: 'pay_report',
+  complaints: 'pay_report',
+  assistant: 'pay_report',
+  directory: 'city_info',
+  records: 'city_info',
+  transparency: 'city_info',
+  blog: 'city_info',
+  gallery: 'city_info',
+  pages: 'city_info',
+};
+
+const SERVICE_CATEGORIES = [
+  { id: 'all', label: 'All Services' },
+  { id: 'services', label: 'Permits & Reservations' },
+  { id: 'meetings', label: 'Meetings & Code' },
+  { id: 'pay_report', label: 'Pay & Report' },
+  { id: 'city_info', label: 'City Info' },
+];
+
 function PublicHomePage() {
   const params = useMemo(() => new URLSearchParams(location.search), []);
   const lang = 'en';
@@ -224,6 +250,7 @@ function PublicHomePage() {
   const [branding, setBranding] = useState(() => loadCachedBranding());
   const [enabledModules, setEnabledModules] = useState(null);
   const [publicFeatures, setPublicFeatures] = useState({});
+  const [serviceCategory, setServiceCategory] = useState('all');
   const [showAllServices, setShowAllServices] = useState(() => {
     try {
       return localStorage.getItem('dockethall.showAllServices') === 'true';
@@ -576,7 +603,15 @@ function PublicHomePage() {
           </div>
         )}
         {enabledModules === null ? (
-          <div className="muted">Loading public services…</div>
+          <div role="status" style={{ display: 'grid', gap: '1rem' }}>
+            <span className="sr-only">Loading public services…</span>
+            <div className="skeleton" style={{ height: 180 }} />
+            <div className="card-grid-auto">
+              <div className="skeleton" style={{ height: 140 }} />
+              <div className="skeleton" style={{ height: 140 }} />
+              <div className="skeleton" style={{ height: 140 }} />
+            </div>
+          </div>
         ) : visibleTabs.length === 0 ? (
           <div className="card">
             <p className="muted" style={{ margin: 0 }}>No public modules are currently enabled. Please sign in to access administration.</p>
@@ -584,8 +619,8 @@ function PublicHomePage() {
         ) : activeTab === 'overview' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {!branding.has_hero_image && (
-              <div className="card">
-                <div className="between" style={{ gap: '.5rem', marginBottom: '.35rem' }}>
+              <div className="store-hero">
+                <div className="between" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
                   <h1 style={{ margin: 0 }}>
                     {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
                   </h1>
@@ -610,12 +645,37 @@ function PublicHomePage() {
                   )}
                 </div>
                 {branding.home_intro_body ? (
-                  <RichTextContent text={branding.home_intro_body} />
+                  <div style={{ maxWidth: '65ch', marginBottom: '1.1rem' }}>
+                    <RichTextContent text={branding.home_intro_body} />
+                  </div>
                 ) : (
-                  <p className="muted" style={{ margin: 0 }}>
-                    Read community updates, browse city information, view meeting agendas and City Code, and access online resident services — no account required for public information.
+                  <p className="muted" style={{ margin: '0 0 1.1rem', maxWidth: '65ch', fontSize: '1.02rem' }}>
+                    Find city services, meeting agendas, City Code, permits, and online payments in one place — no account required for public information.
                   </p>
                 )}
+                <div style={{ maxWidth: 640, marginBottom: '1rem' }}>
+                  <GlobalSearchBar onSelectTab={selectTab} />
+                </div>
+                <div className="actions" role="group" aria-label="Popular resident actions">
+                  {[
+                    { id: 'permits', label: 'Apply for a Permit', primary: true },
+                    { id: 'pay', label: 'Pay a Bill' },
+                    { id: 'complaints', label: 'Report an Issue' },
+                    { id: 'agendas', label: 'View Agendas' },
+                    { id: 'codification', label: 'City Code' },
+                  ]
+                    .filter((item) => visibleTabs.some((t) => t.id === item.id))
+                    .map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`btn pill${item.primary ? ' primary' : ''}`}
+                        onClick={() => selectTab(item.id)}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                </div>
               </div>
             )}
 
@@ -678,7 +738,24 @@ function PublicHomePage() {
               />
             )}
 
-            <h2 className="sr-only">City Services</h2>
+            <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>City Services</h2>
+              {showAllServices && (
+                <div className="actions" role="group" aria-label="Filter city services by category">
+                  {SERVICE_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={`btn sm pill${serviceCategory === cat.id ? ' primary' : ''}`}
+                      aria-pressed={serviceCategory === cat.id}
+                      onClick={() => setServiceCategory(cat.id)}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div
               style={{
                 display: 'grid',
@@ -686,7 +763,10 @@ function PublicHomePage() {
                 gap: '1rem',
               }}
             >
-              {overviewTabs.map((t) => (
+              {(showAllServices && serviceCategory !== 'all'
+                ? overviewTabs.filter((t) => SERVICE_CATEGORY_MAP[t.id] === serviceCategory)
+                : overviewTabs
+              ).map((t) => (
                 <div
                   key={t.id}
                   className="card service-tile"
@@ -762,7 +842,13 @@ function PublicHomePage() {
             <NotifyMeCard t={t} />
           </div>
         ) : (
-          <Suspense fallback={<div className="card"><p className="muted">Loading…</p></div>}>
+          <Suspense fallback={
+            <div className="card" role="status">
+              <span className="sr-only">Loading…</span>
+              <div className="skeleton" style={{ height: 28, width: '40%', marginBottom: '.75rem' }} />
+              <div className="skeleton" style={{ height: 120 }} />
+            </div>
+          }>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
               <a

@@ -197,7 +197,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
         >
           <h3 style={{ margin: 0 }}>Report a Public Works / 311 Issue</h3>
           {woErr && <div id="pub-311-err" className="error-msg" role="alert">{woErr}</div>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
             <div className="field" style={{ margin: 0 }}>
               <label htmlFor="pub-311-category">Category</label>
               <select id="pub-311-category" value={woForm.category} onChange={(e) => setWoForm((f) => ({ ...f, category: e.target.value }))}>
@@ -259,7 +259,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             </div>
           )}
           <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div className="field" style={{ margin: 0, minWidth: 240 }}>
+            <div className="field" style={{ margin: 0, flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
               <label htmlFor="pub-311-track">Track 311 Work Order #</label>
               <input id="pub-311-track" placeholder="e.g. WO-2026-0001" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
             </div>
@@ -305,7 +305,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <span>Complaint involves the use of real property (confidential complainant protection)</span>
             </label>
             {!isAnonymous && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Your Name (Private)</div>
                   <input className="input" autoComplete="name" value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
@@ -412,57 +412,71 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           </form>
           {trackErr && <div id="pub-track-err" className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: '1rem' }}>
-            <input aria-label="Search complaints" style={{ flex: '1 1 240px' }} placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select aria-label="Filter complaints by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <input aria-label="Search complaints" style={{ flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }} placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select aria-label="Filter complaints by status" style={{ maxWidth: '100%' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All Statuses</option>
               {COMPLAINT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </div>
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-            <div role="region" aria-label="Public complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Public complaint log" style={{ minWidth: 0 }}>
               {loading ? (
                 <p className="muted" role="status">Loading complaint log…</p>
               ) : !items.length ? (
                 <p className="muted" role="status">No complaints in the public log match your filters.</p>
               ) : (
                 <>
-                <table>
-                  <caption className="sr-only">Public complaint log</caption>
-                  <thead>
-                    <tr><th scope="col">Complaint #</th><th scope="col">Received</th><th scope="col">Property / Subject</th><th scope="col">Ordinance</th><th scope="col">Status</th><th scope="col">Resolution</th></tr>
-                  </thead>
-                  <tbody>
-                    {pg.pageItems.map((c) => (
-                      <tr
+                <div className="card-grid-auto">
+                  {pg.pageItems.map((c) => {
+                    const isSel = selected?.id === c.id;
+                    return (
+                      <article
                         key={c.id}
-                        onClick={() => {
-                          setSelected(c);
-                          onItemChange?.(c.complaint_number || String(c.id));
+                        style={{
+                          border: isSel ? '2px solid var(--cd-primary, #1e40af)' : '1px solid var(--cd-border, #e2e8f0)',
+                          borderRadius: 12,
+                          padding: '.95rem 1.05rem',
+                          background: isSel ? '#eff6ff' : '#fff',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: '.5rem',
+                          minWidth: 0,
                         }}
-                        style={{ cursor: 'pointer', background: selected?.id === c.id ? '#eff6ff' : 'transparent' }}
                       >
-                        <td style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
-                          <button
-                            type="button"
-                            className="link-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelected(c);
-                              onItemChange?.(c.complaint_number || String(c.id));
-                            }}
-                          >
-                            {c.complaint_number}
-                          </button>
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{formatDate(c.created_at)}</td>
-                        <td>{c.subject_property_address || c.subject_person_name || '—'}</td>
-                        <td>{c.ordinance_section || '—'}</td>
-                        <td><StatusBadge status={c.status} /></td>
-                        <td>{c.final_resolution ? `${c.final_resolution.slice(0, 70)}${c.final_resolution.length > 70 ? '…' : ''}` : <span className="muted">Pending</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem', marginBottom: '.35rem' }}>
+                            <button
+                              type="button"
+                              className="link-btn"
+                              style={{ fontWeight: 700, fontSize: '.95rem', padding: 0 }}
+                              aria-pressed={isSel}
+                              onClick={() => {
+                                setSelected(c);
+                                onItemChange?.(c.complaint_number || String(c.id));
+                              }}
+                            >
+                              {c.complaint_number}
+                            </button>
+                            <StatusBadge status={c.status} />
+                          </div>
+                          <div style={{ fontWeight: 600, fontSize: '.94rem', marginBottom: '.25rem', overflowWrap: 'anywhere' }}>
+                            {c.subject_property_address || c.subject_person_name || '—'}
+                          </div>
+                          <div className="muted" style={{ fontSize: '.82rem', display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
+                            <span>Received {formatDate(c.created_at)}</span>
+                            {c.ordinance_section && <span>· {c.ordinance_section}</span>}
+                          </div>
+                        </div>
+                        <div style={{ fontSize: '.85rem', paddingTop: '.45rem', borderTop: '1px solid #f1f5f9', overflowWrap: 'anywhere' }}>
+                          {c.final_resolution
+                            ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
+                            : <span className="muted">Pending resolution</span>}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
                 <Pagination
                   page={pg.page}
                   totalPages={pg.totalPages}

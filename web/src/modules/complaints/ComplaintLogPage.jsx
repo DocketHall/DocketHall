@@ -72,7 +72,7 @@ export default function ComplaintLogPage({ initialId = null }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Complaint Log Book</h1>
+        <h1 style={{ margin: 0 }}>Complaint Log Book</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
           Official log of written, anonymous, and investigated oral complaints and their final resolutions.
           Complainant names and confidential data are excluded per applicable public-records law.

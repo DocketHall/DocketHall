@@ -450,26 +450,10 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               value={geminiModel}
               onChange={(e) => setGeminiModel(e.target.value)}
             >
-              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-spark-1.2-contributor', 'muse-spark-1.3-contributor', 'muse-ember-1.1']).map((m) => (
+              {(geminiCfg?.available_models || ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-pro', 'muse-ember-1.1']).map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
-            {geminiModel.includes('contributor') && (
-              <div
-                role="note"
-                style={{
-                  marginTop: '.45rem',
-                  padding: '.55rem .7rem',
-                  background: '#fffbeb',
-                  border: '1px solid #fcd34d',
-                  borderRadius: '6px',
-                  fontSize: '.8rem',
-                  color: '#78350f',
-                }}
-              >
-                <strong>Contributor / Preview AI Tier Notice:</strong> <code>{geminiModel}</code> uses Meta&apos;s contributor-tier API access, which may have tighter rate limits, no production SLA, and different data-retention or logging terms than paid enterprise tiers. Review Meta&apos;s API terms before sending non-public resident, complaint, or permit attachment data.
-              </div>
-            )}
           </div>
 
           <div className="field">

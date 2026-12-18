@@ -251,7 +251,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             <div style={{ fontSize: '.86rem', fontWeight: 600, color: '#334e68', marginBottom: '.45rem' }}>
               Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
               {groupedPerms.map(grp => (
                 <div key={grp.id} style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.6rem .75rem', background: '#f8fafc' }}>
                   <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', marginBottom: '.4rem' }}>
@@ -283,16 +283,17 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem', marginBottom: '.85rem' }}>
           <h2 style={{ margin: 0 }}>Users ({filteredUsers.length} of {users.length})</h2>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, flex: '1 1 260px' }}>
             <input
               placeholder="Search username or email…"
               aria-label="Search users"
-              style={{ minWidth: '210px' }}
+              style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%' }}
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
             />
             <select
               aria-label="Filter by user type"
+              style={{ maxWidth: '100%' }}
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
             >
@@ -308,7 +309,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
           </div>
         </div>
         <div role="region" aria-label="Users directory" tabIndex={0} style={{ overflowX: 'auto', maxWidth: '100%' }}>
-        <table aria-label="Users directory">
+        <table className="responsive-cards" aria-label="Users directory">
           <thead>
             <tr>
               <th scope="col">Username</th>
@@ -329,8 +330,8 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               const explicit = Array.isArray(u.permissions) ? u.permissions : [];
               return (
                 <tr key={u.id}>
-                  <td>{u.username}</td>
-                  <td>
+                  <td data-label="Username">{u.username}</td>
+                  <td data-label="Department / Title">
                     <InlineEditable
                       value={u.title || ''}
                       placeholder="Add department / title…"
@@ -344,7 +345,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                       }}
                     />
                   </td>
-                  <td>
+                  <td data-label="Email">
                     <InlineEditable
                       value={u.email || ''}
                       placeholder="Add email…"
@@ -358,7 +359,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                       }}
                     />
                   </td>
-                  <td>
+                  <td data-label="User Type">
                     {u.role === 'admin' ? (
                       ROLE_LABELS.admin
                     ) : (
@@ -386,7 +387,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                       </select>
                     )}
                   </td>
-                  <td>
+                  <td data-label="Module Grants">
                     {u.role === 'admin' ? (
                       <span className="muted" style={{ whiteSpace: 'nowrap' }}>All permissions (*)</span>
                     ) : (
@@ -423,7 +424,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                           type="button"
                           className="btn sm"
                           style={{ whiteSpace: 'nowrap' }}
-                          aria-label={`Edit module grants for ${u.username}`}
+                          aria-label={`Edit Grants for ${u.username}`}
                           onClick={() => openGrantsModal(u)}
                         >
                           Edit Grants
@@ -431,13 +432,13 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                       </div>
                     )}
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <span className={`badge ${u.is_active ? 'active' : 'disabled'}`}>
                       {u.is_active ? 'Active' : 'Disabled'}
                     </span>
                   </td>
-                  <td>{formatDate(u.last_login_at)}</td>
-                  <td>
+                  <td data-label="Last Login">{formatDate(u.last_login_at)}</td>
+                  <td data-label="Actions">
                     <div className="actions">
                       {!isSelf && (
                         <button

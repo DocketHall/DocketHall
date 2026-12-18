@@ -41,6 +41,7 @@ _MAX_SSE_LINE_BYTES = 256 * 1024
 _MAX_SSE_TOTAL_BYTES = 8 * 1024 * 1024
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_MUSE_MODEL = "muse-ember-1.1"
 DEMO_GEMINI_MODEL = "gemini-3.5-flash-lite"
 META_AI_API_URL = os.environ.get("META_AI_API_URL") or "https://api.meta.ai/v1/chat/completions"
 DEFAULT_DAILY_SPEND_LIMIT_USD = 1.00
@@ -50,8 +51,6 @@ _ALLOWED_MODELS = (
     "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
     "gemini-3.8-pro",
-    "muse-spark-1.2-contributor",
-    "muse-spark-1.3-contributor",
     "muse-ember-1.1",
 )
 # Conservative USD per 1M tokens: (input, output)
@@ -60,8 +59,6 @@ _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
     "gemini-3.1-flash-lite": (0.10, 0.40),
     "gemini-3.8-flash": (0.30, 2.50),
     "gemini-3.8-pro": (1.25, 10.00),
-    "muse-spark-1.2-contributor": (0.10, 0.20),
-    "muse-spark-1.3-contributor": (0.10, 0.20),
     "muse-ember-1.1": (0.10, 0.20),
 }
 
@@ -132,7 +129,12 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
         limit = DEMO_DAILY_SPEND_LIMIT_USD
     else:
         raw_model = (cfg.get("model") or os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
-        model = raw_model if raw_model in _ALLOWED_MODELS else DEFAULT_GEMINI_MODEL
+        if raw_model in _ALLOWED_MODELS:
+            model = raw_model
+        elif _is_muse_model(raw_model):
+            model = DEFAULT_MUSE_MODEL
+        else:
+            model = DEFAULT_GEMINI_MODEL
 
     return gemini_key, gemini_source, meta_key, meta_source, model, limit
 
@@ -635,6 +637,7 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):
 __all__ = [
     "DEFAULT_DAILY_SPEND_LIMIT_USD",
     "DEFAULT_GEMINI_MODEL",
+    "DEFAULT_MUSE_MODEL",
     "DEMO_DAILY_SPEND_LIMIT_USD",
     "DEMO_GEMINI_MODEL",
     "META_AI_API_URL",
