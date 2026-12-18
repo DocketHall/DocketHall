@@ -96,7 +96,7 @@ header {
 button.btn.mobile-menu-toggle, .mobile-menu-toggle { display: none; }
 .shell { display: flex; flex: 1; min-height: 0; }
 nav {
-  width: 252px; flex-shrink: 0; background: var(--cd-surface); border-right: 1px solid var(--cd-border); padding: .85rem .7rem;
+  width: 252px; flex-shrink: 0; background: #f8fafc; border-right: 1px solid var(--cd-border); padding: .85rem .7rem;
 }
 nav h2, .nav-section-label {
   margin: .7rem .5rem .3rem; font-size: .7rem; font-weight: 700; text-transform: uppercase;
@@ -108,7 +108,7 @@ nav button {
   background: transparent; color: #334e68; font-size: .88rem; cursor: pointer;
   display: flex; align-items: center; gap: .45rem; line-height: 1.25;
 }
-nav button:hover { background: #f8fafc; }
+nav button:hover { background: #eef2f6; }
 nav button.active { background: var(--cd-tint); color: #1e293b; font-weight: 600; }
 .nav-parent { display: flex; align-items: center; justify-content: space-between; font-weight: 600; color: #1e293b; }
 .nav-parent-label { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; }

@@ -94,7 +94,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1040 }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>File an Administrative Complaint</h1>
+        <h1 style={{ margin: 0 }}>File an Administrative Complaint</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
           There is <strong>no cost or fee</strong> to file a complaint. Pursuant to applicable
           public-records law, your name and contact details are kept{' '}
