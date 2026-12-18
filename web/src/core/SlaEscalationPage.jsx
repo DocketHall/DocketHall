@@ -256,7 +256,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           <p className="muted" style={{ margin: 0 }}>All open items are currently within SLA thresholds.</p>
         ) : (
           <div role="region" tabIndex={0} aria-label="Active Overdue & Approaching Items" style={{ overflowX: 'auto' }}>
-          <table aria-label="Active Overdue & Approaching Items">
+          <table className="responsive-cards" aria-label="Active Overdue & Approaching Items">
             <thead>
               <tr>
                 <th scope="col">Reference</th>
@@ -271,22 +271,22 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
             <tbody>
               {filteredAlerts.map((a) => (
                 <tr key={`${a.rule_key}-${a.record_id}`}>
-                  <td><strong>{a.reference}</strong></td>
-                  <td>{a.module_id}</td>
-                  <td>
+                  <td data-label="Reference"><strong>{a.reference}</strong></td>
+                  <td data-label="Module">{a.module_id}</td>
+                  <td data-label="Subject / Property">
                     <div>{a.title}</div>
                     <div className="muted" style={{ fontSize: '.8rem' }}>{a.detail}</div>
                   </td>
-                  <td><span className="badge">{a.status}</span></td>
-                  <td>{a.due_date}</td>
-                  <td>
+                  <td data-label="Status"><span className="badge">{a.status}</span></td>
+                  <td data-label="Due Date">{a.due_date}</td>
+                  <td data-label="SLA State">
                     {a.severity === 'overdue' ? (
                       <span className="badge disabled">Overdue ({Math.abs(a.days_remaining)}d)</span>
                     ) : (
                       <span className="badge draft">Due in {a.days_remaining}d</span>
                     )}
                   </td>
-                  <td>
+                  <td data-label="Actions">
                     <button type="button" className="btn sm" aria-label={`Open ${a.title || a.label || a.reference || 'overdue item'}`} onClick={() => onNavigate?.(a.link_hash)}>
                       Open
                     </button>

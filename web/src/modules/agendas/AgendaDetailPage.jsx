@@ -553,7 +553,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
             <option value="audio">Audio</option>
           </select>
         </div>
-        <div className="field" style={{ flex: 2, minWidth: 315 }}>
+        <div className="field" style={{ flex: 2, minWidth: 'min(315px, 100%)' }}>
           <label htmlFor="detail-media-url">Meeting Media URL (optional)</label>
           <input
             id="detail-media-url"

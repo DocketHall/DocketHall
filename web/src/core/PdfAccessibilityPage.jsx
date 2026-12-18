@@ -264,7 +264,7 @@ export default function PdfAccessibilityPage() {
             <p className="muted" style={{ margin: 0 }}>No stored PDFs match the current filter.</p>
           ) : (
             <div role="region" aria-label="PDF accessibility audit results" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <table aria-label="PDF accessibility audit results" className="table" style={{ width: '100%' }}>
+              <table aria-label="PDF accessibility audit results" className="table responsive-cards" style={{ width: '100%' }}>
                 <thead>
                   <tr>
                     <th scope="col">Document</th>
@@ -281,16 +281,16 @@ export default function PdfAccessibilityPage() {
                     const issues = (it.checks || []).filter((c) => c.status !== 'pass');
                     return (
                       <tr key={rowKey}>
-                        <td style={{ maxWidth: '240px' }}>
+                        <td data-label="Document" style={{ maxWidth: '240px' }}>
                           <div style={{ fontWeight: 600 }}>{it.title}</div>
                           <div className="muted" style={{ fontSize: '.76rem', fontFamily: 'monospace', wordBreak: 'break-all' }}>
                             {it.filename}
                           </div>
                         </td>
-                        <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.module}</td>
-                        <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.page_count}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{summaryBadge(it.summary, it.score)}</td>
-                        <td style={{ fontSize: '.8rem', maxWidth: '260px' }}>
+                        <td data-label="Module" style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.module}</td>
+                        <td data-label="Pages" style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.page_count}</td>
+                        <td data-label="Compliance" style={{ whiteSpace: 'nowrap' }}>{summaryBadge(it.summary, it.score)}</td>
+                        <td data-label="Findings" style={{ fontSize: '.8rem', maxWidth: '260px' }}>
                           {issues.length === 0 ? (
                             <span className="muted">All checks passed</span>
                           ) : (
@@ -301,7 +301,7 @@ export default function PdfAccessibilityPage() {
                             ))
                           )}
                         </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
+                        <td data-label="Actions" style={{ whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
                             <button
                               type="button"
