@@ -48,7 +48,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-BACKUP_FORMAT = "civicdesk-backup-v1"
+BACKUP_FORMAT = "dockethall-backup-v1"
+_ACCEPTED_BACKUP_FORMATS = {BACKUP_FORMAT, "civicdesk-backup-v1"}
 _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _SECRET_CONFIG_KEY_RE = re.compile(r"(secret|password|passwd|token|api_key|apikey|private_key|access_key)", re.IGNORECASE)
 
@@ -623,7 +624,7 @@ def export_archive(
     return FileResponse(
         tmp_path,
         media_type="application/zip",
-        filename=f"civicdesk_backup_{stamp}.zip",
+        filename=f"dockethall_backup_{stamp}.zip",
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
         background=BackgroundTask(os.unlink, tmp_path),
     )
@@ -728,7 +729,7 @@ async def import_archive(
             manifest_bytes = _read_zip_member_bounded(zf, "manifest.json", MAX_IMPORT_MANIFEST_BYTES)
             actual_decompressed = len(manifest_bytes)
             manifest = json.loads(manifest_bytes.decode("utf-8"))
-            if not isinstance(manifest, dict) or manifest.get("format") != BACKUP_FORMAT:
+            if not isinstance(manifest, dict) or manifest.get("format") not in _ACCEPTED_BACKUP_FORMATS:
                 raise HTTPException(status_code=400, detail="Unsupported backup archive format")
 
             # Verify binary checksums before modifying state (streaming to avoid memory spikes)

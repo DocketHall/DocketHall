@@ -481,7 +481,7 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
         "VERSION:2.0",
         "PRODID:-//DocketHall//City Calendar//EN",
         "BEGIN:VEVENT",
-        f"UID:{kind}-{item_id}@civicdesk",
+        f"UID:{kind}-{item_id}@dockethall",
         f"DTSTAMP:{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
         dtstart,
         dtend,

@@ -25,6 +25,17 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 
 const PERMIT_ADMIN_TABS = ['catalog', 'portal', 'notifications'];
 
+const STANDARD_TIERED_BRACKETS = [
+  { max_valuation: 500, base_fee: 29.5, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: true },
+  { max_valuation: 2000, base_fee: 23.5, excess_over: 500, rate_per_unit: 3.05, unit_size: 100, round_up_fraction: true },
+  { max_valuation: 25000, base_fee: 69.25, excess_over: 2000, rate_per_unit: 14.0, unit_size: 1000, round_up_fraction: true },
+  { max_valuation: 50000, base_fee: 391.25, excess_over: 25000, rate_per_unit: 10.1, unit_size: 1000, round_up_fraction: true },
+  { max_valuation: 100000, base_fee: 643.75, excess_over: 50000, rate_per_unit: 7.0, unit_size: 1000, round_up_fraction: true },
+  { max_valuation: 500000, base_fee: 993.75, excess_over: 100000, rate_per_unit: 5.6, unit_size: 1000, round_up_fraction: true },
+  { max_valuation: 1000000, base_fee: 3233.75, excess_over: 500000, rate_per_unit: 4.75, unit_size: 1000, round_up_fraction: true },
+  { max_valuation: null, base_fee: 5608.75, excess_over: 1000000, rate_per_unit: 3.15, unit_size: 1000, round_up_fraction: true },
+];
+
 const PERMIT_FIELD_OPTIONS = [
   ['applicant_email', 'Email'],
   ['applicant_phone', 'Phone'],
@@ -890,6 +901,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
     fee_schedule_label: '',
     payment_instructions: '',
     payment_url: '',
+    valuation_brackets: [],
   });
   const [types, setTypes] = useState([]);
   const [uses, setUses] = useState([]);
@@ -913,18 +925,30 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
     loadCatalog().catch(e => showToast(e.message, 'error'));
   }, [loadCatalog, showToast]);
 
-  const handleSaveSettings = async (e) => {
-    e.preventDefault();
+  const saveSettings = async (successText) => {
     setMsg({ text: '', isError: false });
     try {
-      await api('/api/permits/admin/settings', {
+      const updated = await api('/api/permits/admin/settings', {
         method: 'PUT',
         body: JSON.stringify(settings),
       });
-      setMsg({ text: 'Portal settings saved.', isError: false });
+      if (updated) setSettings(updated);
+      setMsg({ text: successText, isError: false });
+      showToast(successText, 'ok');
     } catch (err) {
       setMsg({ text: err.message, isError: true });
+      showToast(err.message, 'error');
     }
+  };
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    await saveSettings('Portal settings saved.');
+  };
+
+  const handleSaveBrackets = async (e) => {
+    e.preventDefault();
+    await saveSettings('Valuation fee brackets saved.');
   };
 
   const [tab, setTab] = useUrlTab('preferences-permits', PERMIT_ADMIN_TABS, 'catalog', initialTab);
@@ -992,6 +1016,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
       )}
 
       {tab === 'catalog' && (
+      <>
       <div className="card">
         <div className="between" style={{ marginBottom: '.35rem' }}>
           <h2 style={{ margin: 0 }}>Permit Categories &amp; Items</h2>
@@ -1068,6 +1093,145 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
           />
         ))}
       </div>
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <form onSubmit={handleSaveBrackets}>
+          <div className="between" style={{ marginBottom: '.45rem', flexWrap: 'wrap', gap: '.5rem' }}>
+            <div>
+              <h2 style={{ margin: 0 }}>Building Permit Valuation Fee Brackets</h2>
+              <small className="muted">Used by the Fee Calculator on Permit Detail pages. Leave Max Valuation blank for the top open-ended tier.</small>
+            </div>
+            <div className="actions">
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => setSettings(s => ({ ...s, valuation_brackets: STANDARD_TIERED_BRACKETS.map(b => ({ ...b })) }))}
+              >
+                Load Standard Tiered Preset
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => setSettings(s => ({
+                  ...s,
+                  valuation_brackets: [
+                    ...(Array.isArray(s.valuation_brackets) ? s.valuation_brackets : []),
+                    { max_valuation: null, base_fee: 0, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: true },
+                  ],
+                }))}
+              >
+                + Add Bracket
+              </button>
+            </div>
+          </div>
+          <div className="table-scroll" role="region" aria-label="Valuation fee brackets" tabIndex={0} style={{ marginBottom: '.85rem' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Max Valuation ($)</th>
+                  <th scope="col">Base Fee ($)</th>
+                  <th scope="col">Excess Over ($)</th>
+                  <th scope="col">Rate / Unit ($)</th>
+                  <th scope="col">Unit Size ($)</th>
+                  <th scope="col">Round Up</th>
+                  <th scope="col"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {(Array.isArray(settings.valuation_brackets) ? settings.valuation_brackets : []).map((b, idx) => {
+                  const updateRow = (patch) => setSettings(s => ({
+                    ...s,
+                    valuation_brackets: (s.valuation_brackets || []).map((row, i) => (i === idx ? { ...row, ...patch } : row)),
+                  }));
+                  return (
+                    <tr key={idx}>
+                      <td>
+                        <input
+                          type="number"
+                          min="1"
+                          step="any"
+                          aria-label={`Bracket ${idx + 1} max valuation`}
+                          placeholder="And up"
+                          value={b.max_valuation ?? ''}
+                          onChange={(e) => updateRow({ max_valuation: e.target.value === '' ? null : Number(e.target.value) })}
+                          style={{ minWidth: 105 }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          aria-label={`Bracket ${idx + 1} base fee`}
+                          value={b.base_fee ?? 0}
+                          onChange={(e) => updateRow({ base_fee: Number(e.target.value) || 0 })}
+                          style={{ minWidth: 95 }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          aria-label={`Bracket ${idx + 1} excess over`}
+                          value={b.excess_over ?? 0}
+                          onChange={(e) => updateRow({ excess_over: Number(e.target.value) || 0 })}
+                          style={{ minWidth: 105 }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          aria-label={`Bracket ${idx + 1} rate per unit`}
+                          value={b.rate_per_unit ?? 0}
+                          onChange={(e) => updateRow({ rate_per_unit: Number(e.target.value) || 0 })}
+                          style={{ minWidth: 85 }}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="1"
+                          step="any"
+                          aria-label={`Bracket ${idx + 1} unit size`}
+                          value={b.unit_size ?? 1000}
+                          onChange={(e) => updateRow({ unit_size: Math.max(1, Number(e.target.value) || 1000) })}
+                          style={{ minWidth: 85 }}
+                        />
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Bracket ${idx + 1} round up fraction`}
+                          checked={Boolean(b.round_up_fraction)}
+                          onChange={(e) => updateRow({ round_up_fraction: e.target.checked })}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn sm danger"
+                          aria-label={`Remove bracket ${idx + 1}`}
+                          onClick={() => setSettings(s => ({
+                            ...s,
+                            valuation_brackets: (s.valuation_brackets || []).filter((_, i) => i !== idx),
+                          }))}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <button type="submit" className="btn primary">Save Valuation Brackets</button>
+        </form>
+      </div>
+      </>
       )}
 
       {tab === 'notifications' && (

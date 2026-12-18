@@ -17,6 +17,7 @@
 """Shared helpers for the permits package."""
 from datetime import date, timedelta
 import logging
+import math
 import os
 import re
 from typing import Any
@@ -31,6 +32,7 @@ from ..payments.schema import _load_stripe_row, _parse_cents
 from .models import *  # noqa: F401,F403
 from .schema import (
     DEFAULT_LICENSE_WORKFLOW_TEMPLATE,
+    DEFAULT_VALUATION_BRACKETS,
     DEFAULT_WORKFLOW_TEMPLATE,
     _DEFAULT_PORTAL_SETTINGS,
 )
@@ -39,15 +41,59 @@ MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
+def _normalize_valuation_brackets(raw: Any) -> list[dict]:
+    """Normalize and sort configurable valuation fee brackets, falling back to defaults when empty."""
+    if not isinstance(raw, list) or len(raw) == 0:
+        return [dict(b) for b in DEFAULT_VALUATION_BRACKETS]
+    cleaned: list[dict] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        max_val = item.get("max_valuation")
+        max_val_num = float(max_val) if max_val not in (None, "") else None
+        unit_size = max(1.0, float(item.get("unit_size") or 1000.0))
+        cleaned.append({
+            "max_valuation": max_val_num,
+            "base_fee": round(max(0.0, float(item.get("base_fee") or 0.0)), 2),
+            "excess_over": max(0.0, float(item.get("excess_over") or 0.0)),
+            "rate_per_unit": round(max(0.0, float(item.get("rate_per_unit") or 0.0)), 4),
+            "unit_size": unit_size,
+            "round_up_fraction": bool(item.get("round_up_fraction", False)),
+        })
+    if not cleaned:
+        return [dict(b) for b in DEFAULT_VALUATION_BRACKETS]
+    cleaned.sort(key=lambda b: (b["max_valuation"] is None, b["max_valuation"] or 0.0))
+    return cleaned
+
+
+def _compute_valuation_fee(val: float, brackets: list[dict]) -> float:
+    """Compute base building permit fee from valuation using configured brackets."""
+    normalized = _normalize_valuation_brackets(brackets)
+    chosen = normalized[-1]
+    for b in normalized:
+        if b["max_valuation"] is None or val <= b["max_valuation"]:
+            chosen = b
+            break
+    excess = max(0.0, val - chosen["excess_over"])
+    units = (
+        math.ceil(excess / chosen["unit_size"])
+        if chosen.get("round_up_fraction")
+        else (excess / chosen["unit_size"])
+    )
+    return round(chosen["base_fee"] + units * chosen["rate_per_unit"], 2)
+
+
 # ------------------------------------------------------------------ helpers
 def _load_settings(conn) -> dict:
     row = conn.execute(
         "SELECT general_instructions, required_documents_note, fee_schedule_url, "
-        "       fee_schedule_label, payment_instructions, payment_url "
+        "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets "
         "FROM permit_portal_settings WHERE id = 1"
     ).fetchone()
     if not row:
-        return dict(_DEFAULT_PORTAL_SETTINGS)
+        out = dict(_DEFAULT_PORTAL_SETTINGS)
+        out["valuation_brackets"] = _normalize_valuation_brackets(out.get("valuation_brackets"))
+        return out
     return {
         "general_instructions": row[0],
         "required_documents_note": row[1],
@@ -55,6 +101,7 @@ def _load_settings(conn) -> dict:
         "fee_schedule_label": row[3],
         "payment_instructions": row[4],
         "payment_url": row[5],
+        "valuation_brackets": _normalize_valuation_brackets(row[6]),
     }
 
 

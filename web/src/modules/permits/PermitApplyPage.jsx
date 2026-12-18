@@ -84,9 +84,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
       .catch(() => {});
     try {
-      const draftRaw = sessionStorage.getItem('civicdesk_permit_draft_id');
+      const draftRaw = sessionStorage.getItem('dockethall_permit_draft_id');
       if (draftRaw) {
-        sessionStorage.removeItem('civicdesk_permit_draft_id');
+        sessionStorage.removeItem('dockethall_permit_draft_id');
         api(`/api/permits/${Number(draftRaw)}`)
           .then((d) => {
             if (d && d.status === 'draft') {
@@ -120,9 +120,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           })
           .catch((e) => showToast(e.message, 'error'));
       }
-      const raw = sessionStorage.getItem('civicdesk_permit_prefill');
+      const raw = sessionStorage.getItem('dockethall_permit_prefill');
       if (raw) {
-        sessionStorage.removeItem('civicdesk_permit_prefill');
+        sessionStorage.removeItem('dockethall_permit_prefill');
         const pf = JSON.parse(raw);
         if (pf.project_name) setProjectName(pf.project_name);
         if (pf.property_address) setPropertyAddress(pf.property_address);
