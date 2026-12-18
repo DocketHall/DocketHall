@@ -225,15 +225,15 @@ export function RecordsPublicTab({ features = {} }) {
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
         <p className="muted" style={{ margin: 0 }}>Publicly published municipal contracts, resolutions, ordinances, and agreements.</p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'min(100%, 270px)' }} />
-          <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 'auto' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, flex: '1 1 280px' }}>
+          <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%' }} />
+          <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 'auto', maxWidth: '100%' }}>
             <option value="">All Categories</option>
             {['Contract', 'Resolution', 'Ordinance', 'Agreement', 'Easement', 'Policy', 'Other'].map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <select aria-label="Filter by Year" value={year} onChange={(e) => setYear(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Filter by Year" value={year} onChange={(e) => setYear(e.target.value)} style={{ width: 'auto', maxWidth: '100%' }}>
             <option value="">All Years</option>
             {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
@@ -272,10 +272,10 @@ export function RecordsPublicTab({ features = {} }) {
               }
             }}
           >
-            <input required autoComplete="name" aria-label="Requester name" placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: 1, minWidth: 150 }} />
-            <input type="email" autoComplete="email" aria-label="Requester email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: 1, minWidth: 160 }} />
-            <input required aria-label="Records request subject" placeholder="Records Subject *" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
-            <input aria-label="Records request details or date range" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: 2, minWidth: 200 }} />
+            <input required autoComplete="name" aria-label="Requester name" placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: '1 1 150px', minWidth: 0, maxWidth: '100%' }} />
+            <input type="email" autoComplete="email" aria-label="Requester email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: '1 1 160px', minWidth: 0, maxWidth: '100%' }} />
+            <input required aria-label="Records request subject" placeholder="Records Subject *" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} style={{ flex: '2 1 200px', minWidth: 0, maxWidth: '100%' }} />
+            <input aria-label="Records request details or date range" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: '2 1 200px', minWidth: 0, maxWidth: '100%' }} />
             <button type="submit" className="btn sm primary">Submit Request</button>
           </form>
           {foiaErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{foiaErr}</div>}
@@ -319,49 +319,64 @@ export function RecordsPublicTab({ features = {} }) {
         <p className="muted" role="status">No public repository documents match your search.</p>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="Public contracts, resolutions, and records" style={{ overflowX: 'auto' }}>
-        <table>
-          <caption className="sr-only">Public contracts, resolutions, and records</caption>
-          <thead>
-            <tr><th scope="col">Doc #</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Counterparty</th><th scope="col">Effective</th><th scope="col">Files</th></tr>
-          </thead>
-          <tbody>
-            {pg.pageItems.map((r) => (
-              <tr key={r.id}>
-                <td style={{ whiteSpace: 'nowrap' }}>{r.doc_number || '—'}</td>
-                <td>
-                  <strong>{r.title}</strong>
-                  {r.notes && <div className="muted" style={{ fontSize: 12 }}>{r.notes}</div>}
-                </td>
-                <td>{r.category}</td>
-                <td>{r.counterparty || '—'}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{r.effective_date || '—'}</td>
-                <td>
-                  {(r.files || []).length === 0 ? '—' : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {r.files.map((f) => (
-                        <a
-                          key={f.id}
-                          href={`/api/records/public/files/${f.id}/download`}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{
-                            display: 'inline-block',
-                            padding: '2px 0',
-                            overflowWrap: 'anywhere',
-                            wordBreak: 'break-word',
-                          }}
-                        >
-                          {f.filename} ({formatSize(f.size_bytes)})
-                        <span className="sr-only"> (opens in new tab)</span></a>
-                      ))}
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="card-grid-auto" role="region" aria-label="Public contracts, resolutions, and records">
+          {pg.pageItems.map((r) => (
+            <article
+              key={r.id}
+              style={{
+                border: '1px solid var(--cd-border, #e2e8f0)',
+                borderRadius: 12,
+                padding: '1rem 1.1rem',
+                background: '#fff',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '.65rem',
+                minWidth: 0,
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.35rem', alignItems: 'center', marginBottom: '.4rem' }}>
+                  <span className="badge info">{r.category}</span>
+                  {r.doc_number && <span className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>{r.doc_number}</span>}
+                  {r.effective_date && <span className="muted" style={{ fontSize: '.8rem' }}>· {r.effective_date}</span>}
+                </div>
+                <h3 style={{ margin: '0 0 .3rem', fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{r.title}</h3>
+                {r.counterparty && (
+                  <p className="muted" style={{ margin: '0 0 .3rem', fontSize: '.85rem' }}>
+                    <strong>Counterparty:</strong> {r.counterparty}
+                  </p>
+                )}
+                {r.notes && (
+                  <p className="muted" style={{ margin: 0, fontSize: '.84rem', lineHeight: 1.45 }}>
+                    {r.notes}
+                  </p>
+                )}
+              </div>
+              {(r.files || []).length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
+                  {r.files.map((f) => (
+                    <a
+                      key={f.id}
+                      href={`/api/records/public/files/${f.id}/download`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: 'inline-block',
+                        padding: '2px 0',
+                        fontSize: '.88rem',
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {f.filename} ({formatSize(f.size_bytes)})
+                      <span className="sr-only"> (opens in new tab)</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
         </div>
         <Pagination
           page={pg.page}
