@@ -483,6 +483,8 @@ def generate_public_minutes_pdf(
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        if (agenda.get("minutes_status") or "draft") != "approved":
+            raise HTTPException(status_code=403, detail="Minutes are not yet approved for public viewing")
         prefs = _load_preferences(conn)
     return _build_minutes_response(agenda, prefs, agenda_id, download, public_cache=True)
 

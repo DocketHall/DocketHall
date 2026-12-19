@@ -219,6 +219,9 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     assert staff_pdf.status_code == 200
     assert staff_pdf.content == sample_pdf
 
+    # Approve minutes before verifying public access to uploaded minutes.pdf
+    appr = admin_client.patch(f"/api/agendas/{aid}", json={"minutes_status": "approved"})
+    assert appr.status_code == 200
     pub_pdf = anon_client.get(f"/api/agendas/public/{aid}/minutes.pdf")
     assert pub_pdf.status_code == 200
     assert pub_pdf.content == sample_pdf
@@ -319,7 +322,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert not any(a["id"] == aid for a in pub_ai_draft["agendas"])
 
     # Finalize agenda -> both public search and public AI CAN see it
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
     assert fin.status_code == 200, fin.text
 
     pub_search = anon_client.get(f"/api/public/search?q={token}")
@@ -389,7 +392,7 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
     assert it.status_code == 201, it.text
     item_id = it.json()["items"][-1]["id"]
 
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
     assert fin.status_code == 200, fin.text
 
     # Pre-generate & cache summary, full packet, and minutes PDFs

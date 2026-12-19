@@ -323,6 +323,7 @@ class WebhookPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=160)
     target_url: str | None = Field(None, min_length=8, max_length=500)
     secret: str | None = Field(None, max_length=200)
+    clear_secret: bool = False
     events: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=20)
     enabled: bool | None = None
 
@@ -398,24 +399,27 @@ def update_webhook(
     url = _validate_target_url(body.target_url) if body.target_url is not None else None
     events_json = Jsonb(_validate_webhook_events(body.events, default_wildcard=False)) if body.events is not None else None
     with pool.connection() as conn:
+        secret_sql = "secret = '', " if body.clear_secret else "secret = COALESCE(NULLIF(%s, ''), secret), "
+        params: list = [
+            body.name.strip() if body.name is not None else None,
+            url,
+        ]
+        if not body.clear_secret:
+            params.append(
+                encrypt_secret(body.secret.strip()) if (body.secret is not None and body.secret.strip()) else ("" if body.secret is not None else None)
+            )
+        params.extend([events_json, body.enabled, webhook_id])
         row = conn.execute(
             "UPDATE outbound_webhooks SET "
             "name = COALESCE(%s, name), "
             "target_url = COALESCE(%s, target_url), "
-            "secret = COALESCE(NULLIF(%s, ''), secret), "
+            f"{secret_sql}"
             "events = COALESCE(%s, events), "
             "enabled = COALESCE(%s, enabled), "
             "updated_at = now() "
             "WHERE id = %s "
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
-            (
-                body.name.strip() if body.name is not None else None,
-                url,
-                encrypt_secret(body.secret.strip()) if (body.secret is not None and body.secret.strip()) else ("" if body.secret is not None else None),
-                events_json,
-                body.enabled,
-                webhook_id,
-            ),
+            tuple(params),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Webhook not found")
