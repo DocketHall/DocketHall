@@ -47,15 +47,25 @@ export S3_REPLICAS="${S3_REPLICAS:-1}"
 export CIVICDESK_TAG="${CIVICDESK_TAG:-latest}"
 export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-}"
 CIVICDESK_PULL_ONLY="${CIVICDESK_PULL_ONLY:-false}"
+normalize_sha_tag() {
+  local raw="$1"
+  if [[ "$raw" =~ ^[0-9a-fA-F]{40}$ ]]; then
+    echo "sha-${raw}"
+  else
+    echo "$raw"
+  fi
+}
 if [ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ] && [ "$CIVICDESK_TAG" = "latest" ]; then
-  export CIVICDESK_TAG="$CIVICDESK_UPGRADE_COMMIT"
+  export CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT")"
 elif [ "$CIVICDESK_PULL_ONLY" = "true" ] && [ "$CIVICDESK_TAG" = "latest" ] && [ "${CIVICDESK_ALLOW_MUTABLE_LATEST:-false}" != "true" ]; then
   HEAD_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
   if [ -z "$HEAD_COMMIT" ]; then
     echo "ERROR: CIVICDESK_PULL_ONLY=true with CIVICDESK_TAG=latest requires a Git commit SHA or CIVICDESK_ALLOW_MUTABLE_LATEST=true." >&2
     exit 1
   fi
-  export CIVICDESK_TAG="$HEAD_COMMIT"
+  export CIVICDESK_TAG="$(normalize_sha_tag "$HEAD_COMMIT")"
+elif [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
+  export CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_TAG")"
 fi
 
 # 1. Swarm mode

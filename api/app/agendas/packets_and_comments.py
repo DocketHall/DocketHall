@@ -695,7 +695,7 @@ def submit_public_comment(
             raise HTTPException(status_code=404, detail="Published agenda not found")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         total_cnt = conn.execute(
-            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s",
+            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND status != 'hidden'",
             (agenda_id,),
         ).fetchone()[0]
         if int(total_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:

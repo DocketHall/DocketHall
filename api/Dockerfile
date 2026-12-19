@@ -15,11 +15,9 @@
 
 FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS base
 
-ARG CIVICDESK_COMMIT=unknown
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    XDG_CACHE_HOME=/tmp \
-    CIVICDESK_COMMIT=${CIVICDESK_COMMIT}
+    XDG_CACHE_HOME=/tmp
 
 WORKDIR /srv
 
@@ -34,6 +32,9 @@ RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 update \
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+ARG CIVICDESK_COMMIT=unknown
+ENV CIVICDESK_COMMIT=${CIVICDESK_COMMIT}
 
 FROM base AS dev
 COPY requirements-dev.txt .

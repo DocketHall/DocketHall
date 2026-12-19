@@ -97,7 +97,7 @@ def _validate_and_resolve_public_url(
     url = str(raw_url or "").strip()
     if not url:
         raise ValueError("URL cannot be empty")
-    if not re.match(r"^https?://", url, re.IGNORECASE):
+    if "://" not in url:
         url = f"https://{url}"
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme.lower() not in ("http", "https"):
@@ -135,7 +135,9 @@ def _validate_and_resolve_public_url(
 
     clean_path = parsed.path or "/"
     norm_query = "" if strip_query else parsed.query
-    norm = urllib.parse.urlunparse((parsed.scheme.lower(), parsed.netloc, clean_path, "", norm_query, ""))
+    norm_host = f"[{host}]" if ":" in host else host
+    norm_netloc = f"{norm_host}:{parsed.port}" if parsed.port is not None else norm_host
+    norm = urllib.parse.urlunparse((parsed.scheme.lower(), norm_netloc, clean_path, "", norm_query, ""))
     return norm, pinned_ip
 
 

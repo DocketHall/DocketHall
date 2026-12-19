@@ -159,7 +159,7 @@ _COLS = (
 )
 
 
-def _hydrate_records(conn, rows: list[tuple]) -> list[dict]:
+def _hydrate_records(conn, rows: list[tuple], *, include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
     ids = [r[0] for r in rows]
@@ -177,7 +177,7 @@ def _hydrate_records(conn, rows: list[tuple]) -> list[dict]:
             "filename": f[3],
             "content_type": f[4],
             "size_bytes": f[5],
-            "uploaded_by": f[6],
+            "uploaded_by": f[6] if include_internal else "",
             "created_at": f[7].isoformat() if f[7] else None,
         })
 
@@ -207,10 +207,10 @@ def _hydrate_records(conn, rows: list[tuple]) -> list[dict]:
             "renewal_notice_days": notice_days,
             "status": r[8],
             "tags": r[9],
-            "notes": r[10],
+            "notes": r[10] if include_internal else "",
             "is_public": bool(r[11]),
             "auto_unpublish_on_expire": bool(r[15]),
-            "created_by": r[12],
+            "created_by": r[12] if include_internal else "",
             "created_at": r[13].isoformat() if r[13] else None,
             "updated_at": r[14].isoformat() if r[14] else None,
             "expiry_flag": expiry_flag,
@@ -281,10 +281,10 @@ def list_public_records(
         clauses.append(
             sql.SQL(
                 "(doc_number ILIKE %s OR title ILIKE %s OR counterparty ILIKE %s "
-                "OR tags ILIKE %s OR notes ILIKE %s)"
+                "OR tags ILIKE %s)"
             )
         )
-        params.extend([like, like, like, like, like])
+        params.extend([like, like, like, like])
     today_iso = date.today().isoformat()
     clauses.append(
         sql.SQL("(NOT auto_unpublish_on_expire OR expiration_date = '' OR expiration_date >= %s)")
@@ -299,7 +299,7 @@ def list_public_records(
             ).format(sql.SQL(_COLS), where_sql),
             params,
         ).fetchall()
-        items = _hydrate_records(conn, rows)
+        items = _hydrate_records(conn, rows, include_internal=False)
     today = date.today()
     return [x for x in items if _is_publicly_visible(x, today)]
 
@@ -668,10 +668,10 @@ def list_records(
         clauses.append(
             sql.SQL(
                 "(doc_number ILIKE %s OR title ILIKE %s OR counterparty ILIKE %s "
-                "OR tags ILIKE %s OR notes ILIKE %s)"
+                "OR tags ILIKE %s)"
             )
         )
-        params.extend([like, like, like, like, like])
+        params.extend([like, like, like, like])
     where_sql = sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
         expiring_count = int(
@@ -684,7 +684,7 @@ def list_records(
             ),
             (*params, limit, offset),
         ).fetchall()
-        items = _hydrate_records(conn, rows)
+        items = _hydrate_records(conn, rows, include_internal=False)
     return {"items": items, "expiring_count": expiring_count}
 
 

@@ -240,7 +240,7 @@ write_env_file /etc/civicdesk/upgrade.env \
   TENANT_BASE_DOMAIN "${TENANT_BASE_DOMAIN:-}" \
   CIVICDESK_PULL_ONLY "${CIVICDESK_PULL_ONLY:-true}" \
   CIVICDESK_REGISTRY "${CIVICDESK_REGISTRY:-ghcr.io/dockethall/}" \
-  CIVICDESK_TAG "${CIVICDESK_TAG:-$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null || echo latest)}" \
+  CIVICDESK_TAG "${CIVICDESK_TAG:-$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null | sed -E 's/^([0-9a-fA-F]{40})$/sha-\1/' || echo latest)}" \
   CIVICDESK_UPGRADE_SOURCE "${UPGRADE_DIR}" \
   CIVICDESK_VERIFY_GIT_SIG "${CIVICDESK_VERIFY_GIT_SIG:-true}" \
   COOKIE_SECURE "${COOKIE_SECURE:-false}" \

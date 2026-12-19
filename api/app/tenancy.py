@@ -367,22 +367,33 @@ def create_tenant(body: TenantCreateIn):
                 detail=f"Tenant '{slug}' or domain '{domain}' already exists",
             )
 
-    if _bootstrap_schema_cb is not None:
-        _bootstrap_schema_cb(slug, schema)
-    if display_name:
-        with tenant_context(slug, schema):
-            with raw_connection() as conn:
-                conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
-                try:
-                    conn.execute(
-                        "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
-                        "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
-                        "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
-                        "ELSE agenda_preferences.city_title END",
-                        (display_name,),
-                    )
-                finally:
-                    conn.execute("SET search_path TO public")
+    try:
+        if _bootstrap_schema_cb is not None:
+            _bootstrap_schema_cb(slug, schema)
+        if display_name:
+            with tenant_context(slug, schema):
+                with raw_connection() as conn:
+                    conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
+                    try:
+                        conn.execute(
+                            "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
+                            "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
+                            "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
+                            "ELSE agenda_preferences.city_title END",
+                            (display_name,),
+                        )
+                    except Exception:
+                        conn.rollback()
+                        raise
+                    finally:
+                        conn.execute("SET search_path TO public")
+    except Exception:
+        with raw_connection() as conn:
+            conn.execute(
+                "DELETE FROM public.platform_tenants WHERE slug = %s AND status = 'provisioning'",
+                (slug,),
+            )
+        raise
 
     with raw_connection() as conn:
         conn.execute(

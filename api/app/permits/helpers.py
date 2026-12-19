@@ -485,8 +485,8 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "status": r[21],
             "fee_amount": r[22],
             "payment_status": r[23],
-            "review_notes": r[24],
-            "reviewed_by": r[25],
+            "review_notes": r[24] if include_internal else "",
+            "reviewed_by": r[25] if include_internal else "",
             "assigned_to": r[26],
             "created_at": r[27].isoformat() if r[27] else None,
             "updated_at": r[28].isoformat() if r[28] else None,
@@ -512,7 +512,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "workflow_steps": wf_by_permit.get(r[0], []),
             "inspections": insp_by_permit.get(r[0], []),
             "messages": msgs_by_permit.get(r[0], []),
-            "activity_log": logs_by_permit.get(r[0], []),
+            "activity_log": logs_by_permit.get(r[0], []) if include_internal else [],
             "fee_entries": f_entries,
             "fee_summary": fee_summary,
             "watchers": watchers_by_permit.get(r[0], []) if include_internal else [],
@@ -1001,6 +1001,10 @@ def _sync_permit_fee_totals(conn, permit_id: int) -> None:
         (permit_id,),
     ).fetchall()
     if not rows:
+        conn.execute(
+            "UPDATE permits SET fee_amount = '$0.00', payment_status = 'unpaid', updated_at = now() WHERE id = %s",
+            (permit_id,),
+        )
         return
     fees = sum(r[1] for r in rows if r[0] == "fee")
     waivers = sum(r[1] for r in rows if r[0] == "waiver") + sum(

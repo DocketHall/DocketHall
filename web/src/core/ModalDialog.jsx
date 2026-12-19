@@ -25,6 +25,7 @@ import { attachDialogA11y } from './a11y.js';
 export default function ModalDialog({
   onClose,
   ariaLabelledBy,
+  ariaDescribedBy,
   ariaLabel,
   className,
   style,
@@ -44,6 +45,7 @@ export default function ModalDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       aria-label={ariaLabel}
       className={className}
       style={style}

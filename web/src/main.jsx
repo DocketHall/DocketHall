@@ -20,6 +20,7 @@ import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ToastProvider } from './core/toast.jsx';
 import CoreShell from './core/CoreShell.jsx';
+import ErrorBoundary from './core/ErrorBoundary.jsx';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -29,8 +30,10 @@ if ('serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <ToastProvider>
-      <CoreShell />
-    </ToastProvider>
+    <ErrorBoundary>
+      <ToastProvider>
+        <CoreShell />
+      </ToastProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 );

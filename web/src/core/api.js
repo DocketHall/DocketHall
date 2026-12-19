@@ -72,17 +72,19 @@ export function clearClientSessionCaches() {
  * @returns {Promise<T>}
  */
 export async function api(path, opts = {}) {
-  const isForm = opts.body instanceof FormData;
+  const { headers: optHeaders, ...restOpts } = opts;
+  const isForm = restOpts.body instanceof FormData;
   const headers = isForm
-    ? { 'X-Requested-With': 'fetch', ...(opts.headers || {}) }
-    : { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(opts.headers || {}) };
-  const body = (!isForm && opts.body !== undefined && opts.body !== null && typeof opts.body === 'object' && !(opts.body instanceof Blob))
-    ? JSON.stringify(opts.body)
-    : opts.body;
-  const r = await fetch(path, { credentials: 'same-origin', headers, ...opts, body });
+    ? { 'X-Requested-With': 'fetch', ...(optHeaders || {}) }
+    : { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(optHeaders || {}) };
+  const body = (!isForm && restOpts.body !== undefined && restOpts.body !== null && typeof restOpts.body === 'object' && !(restOpts.body instanceof Blob))
+    ? JSON.stringify(restOpts.body)
+    : restOpts.body;
+  const r = await fetch(path, { credentials: 'same-origin', ...restOpts, headers, body });
   if (r.status === 401) {
     clearClientSessionCaches();
-    location.replace(`/?next=${encodeURIComponent('/app' + location.hash)}`);
+    const dest = `${location.pathname || '/app'}${location.search || ''}${location.hash || ''}`;
+    location.replace(`/?next=${encodeURIComponent(dest)}`);
     throw new Error('Session expired');
   }
   const data = await r.json().catch(() => ({}));

@@ -630,7 +630,10 @@ def _is_allowed_host(netloc: str) -> bool:
     raw = os.environ.get("ALLOWED_HOSTS", "").strip()
     if not raw:
         return False
-    host = (netloc or "").split(":")[0].strip().lower()
+    clean_netloc = (netloc or "").strip()
+    if not clean_netloc or "@" in clean_netloc or "/" in clean_netloc or "\\" in clean_netloc:
+        return False
+    host = clean_netloc.split(":", 1)[0].strip().lower()
     if not host:
         return False
     for pat in (p.strip().lower() for p in raw.split(",") if p.strip()):
@@ -657,12 +660,15 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
         # Only trust localhost when APP_BASE_URL is unset so Origin/Host cannot poison reset/SSO links.
         # Allow FastAPI TestClient's synthetic "testserver" host strictly under CIVICDESK_TEST_PG=1.
         if request is not None:
-            host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+            raw_host = (request.headers.get("host") or "").strip()
+            if "@" in raw_host or "/" in raw_host or "\\" in raw_host:
+                return ""
+            host = raw_host.split(":", 1)[0].strip().lower()
             allowed_local = ("localhost", "127.0.0.1")
             if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
                 allowed_local = ("localhost", "127.0.0.1", "testserver")
             if host in allowed_local:
-                return f"http://{request.headers.get('host')}"
+                return f"http://{raw_host}"
         return ""
     if request is not None:
         origin = (request.headers.get("origin") or "").strip().rstrip("/")
