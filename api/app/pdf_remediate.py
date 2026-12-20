@@ -502,8 +502,11 @@ def audit_stored_pdfs(
         try:
             triage_map: dict[tuple[str, int], tuple[str, str]] = {}
             companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
+            finalized_keys: set[tuple[str, int]] = set()
             open_requests = 0
             with pool.connection() as conn:
+                from .agendas.helpers import _is_council_finalized
+
                 all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
                 for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
                     triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
@@ -513,7 +516,21 @@ def audit_stored_pdfs(
                     "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
                 ).fetchone()
                 open_requests = int(req_row[0]) if req_row else 0
-            targets = all_targets[offset : offset + limit]
+                targets = all_targets[offset : offset + limit]
+                for t in targets:
+                    st = str(t["source_type"])
+                    sid = int(t["source_id"])
+                    if st in ("agenda_packet", "agenda_minutes"):
+                        if _is_council_finalized(conn, sid):
+                            finalized_keys.add((st, sid))
+                    elif st == "agenda_document":
+                        ag_row = conn.execute(
+                            "SELECT i.agenda_id FROM agenda_documents d "
+                            "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
+                            (sid,),
+                        ).fetchone()
+                        if ag_row and ag_row[0] is not None and _is_council_finalized(conn, int(ag_row[0])):
+                            finalized_keys.add((st, sid))
 
             client = _storage()
             bucket = _bucket()
@@ -567,6 +584,7 @@ def audit_stored_pdfs(
                     "companion_status": comp_status or None,
                     "companion_reviewed_by": comp_by,
                     "companion_reviewed_at": comp_at,
+                    "is_finalized": key in finalized_keys,
                     "priority_score": priority_score,
                 })
         finally:
@@ -656,7 +674,11 @@ def remediate_stored_pdf(
     with pool.connection() as conn:
         target = _resolve_single_target(conn, body.source_type, body.source_id)
         if target.get("agenda_id") is not None:
-            _require_agenda_not_finalized(conn, int(target["agenda_id"]))
+            _require_agenda_not_finalized(
+                conn,
+                int(target["agenda_id"]),
+                conflict_detail="This agenda is finalized, so its stored PDF cannot be modified in place. Use Accessible HTML to publish a compliant companion instead.",
+            )
 
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
