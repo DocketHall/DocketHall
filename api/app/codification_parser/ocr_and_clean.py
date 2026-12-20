@@ -109,8 +109,11 @@ def _smart_title(text: str) -> str:
 
 
 def _normalize_raw_text(raw: str) -> str:
+    from ..pdf_ua import normalize_pdf_text
+
     txt = (raw or "").replace("\r\n", "\n").replace("\r", "\n")
     txt = txt.replace("\xa0", " ").replace("\ufb01", "fi").replace("\ufb02", "fl").replace("\t", " ")
+    txt = normalize_pdf_text(txt)
     # Collapse OCR/kerning single-letter spaces in all-caps headings like "C OMPLIANCE" -> "COMPLIANCE"
     txt = re.sub(r"\b([A-Z])\s+([A-Z]{3,})\b", r"\1\2", txt)
     return txt
