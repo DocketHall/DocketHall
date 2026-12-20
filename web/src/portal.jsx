@@ -175,7 +175,11 @@ function PublicPermitsPortal() {
                     {[r.requires_coi && 'COI', r.requires_plans && 'Plans', r.requires_survey && 'Survey'].filter(Boolean).join(', ') || 'Application form'}
                   </td>
                   <td>
-                    <a className="btn sm primary" href={applyHref(r.permit_type_id, r.id)}>
+                    <a
+                      className="btn sm primary"
+                      href={applyHref(r.permit_type_id, r.id)}
+                      aria-label={`Apply Online for ${r.typeName} — ${r.name}`}
+                    >
                       Apply Online
                     </a>
                   </td>

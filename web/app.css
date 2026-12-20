@@ -811,13 +811,13 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 }
 .hero-subtitle {
   font-size: 1.05rem;
-  color: #e2e8f0;
+  color: #ffffff;
   margin: 0 0 1.5rem;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 .hero-subtitle p {
   margin: 0;
-  color: #e2e8f0;
+  color: #ffffff;
 }
 .hero-search {
   display: flex;
