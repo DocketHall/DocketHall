@@ -43,20 +43,20 @@ describe('StructuredCodeBody table rendering', () => {
     ].join('\n');
     const blocks = parseStructuredCodeBody(oakridge).filter((b) => b.type === 'clause');
     expect(blocks.map((b) => [b.marker, b.level])).toEqual([
-      ['1.', 1],
-      ['2.', 1],
-      ['a.', 2],
-      ['i.', 3],
-      ['3.', 1],
+      ['1.', 0],
+      ['2.', 0],
+      ['a.', 1],
+      ['i.', 2],
+      ['3.', 0],
     ]);
 
     const paren = ['(a) General.', '', '(1) Sub-item.', '', '(i) Detail.', '', '(b) Next.'].join('\n');
     const pBlocks = parseStructuredCodeBody(paren).filter((b) => b.type === 'clause');
     expect(pBlocks.map((b) => [b.marker, b.level])).toEqual([
-      ['(a)', 1],
-      ['(1)', 2],
-      ['(i)', 3],
-      ['(b)', 1],
+      ['(a)', 0],
+      ['(1)', 1],
+      ['(i)', 2],
+      ['(b)', 0],
     ]);
   });
 

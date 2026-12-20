@@ -251,15 +251,15 @@ export function parseStructuredCodeBody(body) {
 
       let level;
       if (fam === 'bullet') {
-        level = Math.min(3, levelStack.length + 1);
+        level = Math.min(3, Math.max(1, levelStack.length));
       } else {
         const idx = levelStack.indexOf(fam);
         if (idx !== -1) {
           levelStack = levelStack.slice(0, idx + 1);
-          level = Math.min(3, idx + 1);
+          level = Math.min(3, idx);
         } else {
           levelStack.push(fam);
-          level = Math.min(3, levelStack.length);
+          level = Math.min(3, levelStack.length - 1);
         }
       }
       out.push({ type: 'clause', level, marker: cm.marker, text: cm.text });
