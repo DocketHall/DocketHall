@@ -179,6 +179,11 @@ def remediate_pdf_bytes(
     writer.write(out_buf)
     remediated_bytes = out_buf.getvalue()
     after = check_pdf_compliance(remediated_bytes, filename=clean_title)
+    if not after.get("is_tagged"):
+        actions.insert(
+            0,
+            "Metadata and OCR only — document is not tagged (/MarkInfo /StructTreeRoot absent). Screen readers still lack headings, lists, and table structure.",
+        )
     return remediated_bytes, before, after, actions
 
 
@@ -427,8 +432,11 @@ async def remediate_uploaded_pdf(
                 language=language,
                 run_ocr=run_ocr,
             )
+            is_tagged = bool(after.get("is_tagged"))
             return {
                 "filename": f"{base_name}_accessible.pdf",
+                "is_tagged": is_tagged,
+                "remediation_scope": "full" if is_tagged else "metadata_ocr_only",
                 "before": before,
                 "after": after,
                 "actions_taken": actions,
@@ -662,22 +670,27 @@ def remediate_stored_pdf(
                     (old_key,),
                 ).fetchone()
                 should_delete_old = remaining_ref is None
+            is_tagged = bool(after.get("is_tagged"))
+            scope_note = "tagged" if is_tagged else "metadata/OCR only, untagged"
             record_audit(
                 user["username"],
                 "pdf.remediate",
                 body.source_type,
                 str(body.source_id),
-                f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%)",
+                f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%, {scope_note})",
                 conn=conn,
             )
 
     if should_delete_old:
         _remove_storage_objects([old_key])
 
+    is_tagged = bool(after.get("is_tagged"))
     return {
         "source_type": body.source_type,
         "source_id": body.source_id,
         "object_key": new_key,
+        "is_tagged": is_tagged,
+        "remediation_scope": "full" if is_tagged else "metadata_ocr_only",
         "before": before,
         "after": after,
         "actions_taken": actions,
