@@ -22,7 +22,8 @@ import logging
 import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -830,9 +831,53 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
     return False
 
 
+def _render_companion_html_page(payload: dict[str, Any]) -> str:
+    lang = html.escape(str(payload.get("language") or "en-US"), quote=True)
+    title = html.escape(str(payload.get("title") or "Accessible HTML Companion"))
+    safe_body = sanitize_accessible_html(str(payload.get("html_content") or ""))
+    pages = int(payload.get("source_page_count") or 0)
+    meta_parts = []
+    if pages:
+        meta_parts.append(f"{pages} page(s)")
+    if payload.get("used_ocr"):
+        meta_parts.append("OCR text extracted")
+    if payload.get("reviewed_at"):
+        meta_parts.append(f"Reviewed {html.escape(str(payload['reviewed_at'])[:10])}")
+    meta_line = " &middot; ".join(meta_parts) or "Accessible HTML companion"
+    archived_banner = ""
+    if payload.get("is_archived_exempt"):
+        label = html.escape(str(payload.get("archived_label") or "Archived reference document"))
+        archived_banner = f'<p class="banner" role="note"><strong>{label}</strong></p>'
+    return (
+        f'<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>{title}</title>'
+        '<style>'
+        'body{font-family:system-ui,-apple-system,sans-serif;line-height:1.6;color:#0f172a;background:#f8fafc;margin:0;padding:1.5rem 1rem;}'
+        'main{max-width:78ch;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:1.5rem 2rem;}'
+        '.skip{position:absolute;left:-9999px;}.skip:focus{position:static;display:inline-block;margin-bottom:.75rem;}'
+        '.meta{color:#475569;font-size:.9rem;margin:-.35rem 0 1.25rem;border-bottom:1px solid #e2e8f0;padding-bottom:.75rem;}'
+        '.banner{background:#fffbeb;border-left:4px solid #d97706;padding:.6rem .85rem;border-radius:6px;margin:0 0 1rem;}'
+        'table{border-collapse:collapse;width:100%;margin:1rem 0;}th,td{border:1px solid #cbd5e1;padding:.45rem .6rem;text-align:left;vertical-align:top;}'
+        'th{background:#f1f5f9;}'
+        'h1{margin-top:0;font-size:1.6rem;}h2{margin-top:1.5rem;}h3{margin-top:1.25rem;}'
+        '</style></head><body>'
+        '<a class="skip" href="#companion-content">Skip to main content</a>'
+        f'<main id="companion-content"><h1>{title}</h1>'
+        f'<p class="meta">Accessible HTML Companion &middot; {meta_line}</p>'
+        f'{archived_banner}'
+        f'<article>{safe_body}</article></main></body></html>'
+    )
+
+
 @router.get("/public/companions/{source_type}/{source_id}")
-def get_public_companion(source_type: str, source_id: int):
-    """Return an approved accessible HTML companion for public viewing (checks parent visibility)."""
+def get_public_companion(
+    source_type: str,
+    source_id: int,
+    request: Request,
+    output_format: str = Query("", alias="format", max_length=16),
+):
+    """Return an approved accessible HTML companion (HTML for browsers, JSON for API clients)."""
     st = _validate_source_type(source_type)
     with pool.connection() as conn:
         if not _is_parent_publicly_visible(conn, st, source_id):
@@ -850,7 +895,7 @@ def get_public_companion(source_type: str, source_id: int):
     if not row:
         raise HTTPException(status_code=404, detail="Approved accessible HTML companion not found")
     is_archived_exempt = bool(triage_row and triage_row[0] == "archived_exempt")
-    return {
+    payload = {
         "source_type": st,
         "source_id": source_id,
         "title": row[0],
@@ -863,3 +908,14 @@ def get_public_companion(source_type: str, source_id: int):
         "is_archived_exempt": is_archived_exempt,
         "archived_label": "Archived reference document" if is_archived_exempt else "",
     }
+    accept = (request.headers.get("accept") or "").lower()
+    want_html = output_format.lower() == "html" or (output_format.lower() != "json" and "text/html" in accept)
+    if want_html:
+        return HTMLResponse(
+            content=_render_companion_html_page(payload),
+            headers={
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    return payload
