@@ -32,6 +32,7 @@ export default function PdfComplianceButton({
   title = 'PDF Document',
   label = 'Check PDF',
   className = 'btn sm',
+  style,
 }) {
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
@@ -63,6 +64,7 @@ export default function PdfComplianceButton({
       <button
         type="button"
         className={className}
+        style={style}
         disabled={busy}
         onClick={runCheck}
         aria-label={`Check WCAG 2.1 AA compliance for ${title}`}
