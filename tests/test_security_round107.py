@@ -33,7 +33,8 @@ class Round107ScriptsHardeningTests(unittest.TestCase):
         install = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
 
         self.assertIn('CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT"', upgrade)
-        self.assertIn('CIVICDESK_TAG="$CIVICDESK_UPGRADE_COMMIT"', deploy)
+        self.assertIn('normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT"', deploy)
+        self.assertIn('echo "sha-${raw}"', deploy)
         self.assertIn("CIVICDESK_VERIFY_IMAGE_SIG", deploy)
         self.assertIn("cosign verify", deploy)
         self.assertNotIn('CIVICDESK_TAG "${CIVICDESK_TAG:-latest}"', install)

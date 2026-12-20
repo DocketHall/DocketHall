@@ -483,6 +483,8 @@ def generate_public_minutes_pdf(
             raise HTTPException(status_code=404, detail="Agenda not found")
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
+        if (agenda.get("minutes_status") or "draft") != "approved":
+            raise HTTPException(status_code=403, detail="Minutes are not yet approved for public viewing")
         prefs = _load_preferences(conn)
     return _build_minutes_response(agenda, prefs, agenda_id, download, public_cache=True)
 
@@ -695,7 +697,7 @@ def submit_public_comment(
             raise HTTPException(status_code=404, detail="Published agenda not found")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         total_cnt = conn.execute(
-            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s",
+            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND status != 'hidden'",
             (agenda_id,),
         ).fetchone()[0]
         if int(total_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:

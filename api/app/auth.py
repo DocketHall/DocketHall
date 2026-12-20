@@ -324,8 +324,6 @@ def bootstrap() -> None:
                     "Default 'admin' password seeded; set ADMIN_INITIAL_PASSWORD or change it immediately."
                 )
         else:
-            if existing_admin[0] != "admin":
-                conn.execute("UPDATE users SET role = 'admin' WHERE username = 'admin'")
             is_def = verify_password("admin", existing_admin[1])
             conn.execute(
                 "UPDATE users SET is_default_password = %s WHERE username = 'admin'",

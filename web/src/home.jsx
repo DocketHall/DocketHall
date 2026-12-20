@@ -519,8 +519,16 @@ function PublicHomePage() {
               type="button"
               className="btn sm"
               onClick={async () => {
+                const r = await fetch('/api/logout', {
+                  method: 'POST',
+                  credentials: 'same-origin',
+                  headers: { 'X-Requested-With': 'fetch' },
+                }).catch(() => null);
                 clearClientSessionCaches();
-                await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+                if (r && !r.ok) {
+                  console.warn('Logout request failed with status', r.status);
+                  return;
+                }
                 setMe(null);
               }}
             >

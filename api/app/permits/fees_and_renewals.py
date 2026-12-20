@@ -771,7 +771,7 @@ def run_recurring_renewals(
                 it["payment_status"] = "unpaid"
                 it["bill_amount"] = amt
 
-            if send_emails and it["email"]:
+            if send_emails and bills_ok and it["email"]:
                 pending_emails.append((
                     it["email"],
                     f"[DocketHall] Renewal Notice & Payment Link — {it['reference']}",
