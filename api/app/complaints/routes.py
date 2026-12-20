@@ -352,11 +352,8 @@ def get_nov_pdf(
     complaint_id: int,
     _: dict = Depends(require_permission("complaints.manage")),
 ):
-    from xml.sax.saxutils import escape as _xml_escape
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import letter
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    import re as _re
+    from ..pdf_ua import esc, kv_table_html, render_pdf_ua
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -368,53 +365,38 @@ def get_nov_pdf(
         code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
 
     c = _serialize_public(row, linked_code_section=code_sec)
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
-    styles = getSampleStyleSheet()
-    title_txt = "ADMINISTRATIVE CITATION &amp; NOTICE OF VIOLATION" if c["citation_amount"] else "NOTICE OF MUNICIPAL CODE VIOLATION"
-    story = [
-        Paragraph(f"<b>{title_txt}</b>", styles["Title"]),
-        Paragraph(f"Case Number: <b>{_xml_escape(str(c['complaint_number']))}</b> · Date Issued: {date.today().isoformat()}", styles["Normal"]),
-        Spacer(1, 12),
-    ]
+    title_txt = "Administrative Citation & Notice of Violation" if c["citation_amount"] else "Notice of Municipal Code Violation"
     rows = [
-        ["Property / Location", c["subject_property_address"] or "—"],
-        ["Subject / Owner", c["subject_person_name"] or "—"],
-        ["Ordinance Cited", c["ordinance_section"] or "—"],
-        ["Enforcement Stage", c["enforcement_stage"].replace("_", " ").title()],
-        ["Compliance Deadline", c["nov_compliance_deadline"] or "—"],
-        ["Next Reinspection", c["reinspection_date"] or "—"],
-        ["Administrative Citation", c["citation_amount"] or "None assessed"],
-        ["Issuing Official", c["nov_issuing_official"] or "City Code Enforcement"],
+        ("Property / Location", c["subject_property_address"] or "—"),
+        ("Subject / Owner", c["subject_person_name"] or "—"),
+        ("Ordinance Cited", c["ordinance_section"] or "—"),
+        ("Enforcement Stage", c["enforcement_stage"].replace("_", " ").title()),
+        ("Compliance Deadline", c["nov_compliance_deadline"] or "—"),
+        ("Next Reinspection", c["reinspection_date"] or "—"),
+        ("Administrative Citation", c["citation_amount"] or "None assessed"),
+        ("Issuing Official", c["nov_issuing_official"] or "City Code Enforcement"),
     ]
-    tbl = Table(rows, colWidths=[150, 350])
-    tbl.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#fef2f2")),
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.extend([tbl, Spacer(1, 12)])
+    code_html = ""
     if code_sec:
-        story.extend([
-            Paragraph(f"<b>Cited City Code — § {_xml_escape(code_sec['section_number'])} {_xml_escape(code_sec['title'])}</b>", styles["Heading3"]),
-            Paragraph(_xml_escape(code_sec["summary"] or "See official Municipal Code for full section text."), styles["Normal"]),
-            Spacer(1, 10),
-        ])
-    story.extend([
-        Paragraph("<b>Observed Violation / Conduct</b>", styles["Heading3"]),
-        Paragraph(_xml_escape(c["conduct_description"] or "—"), styles["Normal"]),
-        Spacer(1, 10),
-        Paragraph("<b>Required Corrective Action</b>", styles["Heading3"]),
-        Paragraph(_xml_escape(c["nov_required_action"] or "Bring property into full compliance with the cited municipal code section prior to the reinspection date."), styles["Normal"]),
-        Spacer(1, 18),
-        Paragraph("You have the right to request a public hearing before the City Council within 10 days of this Notice.", styles["Normal"]),
-    ])
-    doc.build(story)
-    import re as _re
+        code_html = (
+            f"<h2>Cited City Code — § {esc(code_sec['section_number'])} {esc(code_sec['title'])}</h2>"
+            f"<p>{esc(code_sec['summary'] or 'See official Municipal Code for full section text.')}</p>"
+        )
+    body = (
+        f"<h1>{esc(title_txt)}</h1>"
+        f'<p class="meta">Case Number: <strong>{esc(c["complaint_number"])}</strong> · Date Issued: {date.today().isoformat()}</p>'
+        f"{kv_table_html(rows, caption='Case Summary')}"
+        f"{code_html}"
+        "<h2>Observed Violation / Conduct</h2>"
+        f"<p>{esc(c['conduct_description'] or '—')}</p>"
+        "<h2>Required Corrective Action</h2>"
+        f"<p>{esc(c['nov_required_action'] or 'Bring property into full compliance with the cited municipal code section prior to the reinspection date.')}</p>"
+        '<p class="meta" style="margin-top:16pt;">You have the right to request a public hearing before the City Council within 10 days of this Notice.</p>'
+    )
+    pdf_bytes = render_pdf_ua(f"{title_txt} — {c['complaint_number']}", body, extra_css=".kv-table th { background: #fef2f2; }")
     safe_cnum = _re.sub(r"[^A-Za-z0-9._-]+", "_", str(c["complaint_number"] or "")).strip("._") or f"complaint-{complaint_id}"
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe_cnum}-nov.pdf"',

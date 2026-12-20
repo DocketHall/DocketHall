@@ -26,10 +26,6 @@ from xml.sax.saxutils import escape as _xml_escape
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
@@ -278,76 +274,53 @@ def get_permit_receipt_pdf(
         permit = _get_permit_or_404(conn, permit_id)
     _check_permit_access(permit, user)
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
-    styles = getSampleStyleSheet()
-    story = [
-        Paragraph("<b>FEE &amp; ESCROW PAYMENT RECEIPT</b>", styles["Title"]),
-        Paragraph(f"Permit Number: <b>{_xml_escape(str(permit['permit_number'] or ''))}</b>", styles["Normal"]),
-        Paragraph(f"Receipt Generated: {date.today().isoformat()}", styles["Normal"]),
-        Spacer(1, 10),
-    ]
-    meta_rows = [
-        ["Applicant", permit["applicant_name"] or "—"],
-        ["Property Address", permit["property_address"] or "—"],
-        ["Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"],
-        ["Overall Payment Status", str(permit["payment_status"] or "unpaid").title()],
-    ]
-    mtbl = Table(meta_rows, colWidths=[145, 355])
-    mtbl.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eef2f6")),
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("PADDING", (0, 0), (-1, -1), 5),
-    ]))
-    story.extend([mtbl, Spacer(1, 14)])
+    from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
+    meta_rows = [
+        ("Applicant", permit["applicant_name"] or "—"),
+        ("Property Address", permit["property_address"] or "—"),
+        ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
+        ("Overall Payment Status", str(permit["payment_status"] or "unpaid").title()),
+    ]
     entries = permit.get("fee_entries") or []
     summary = permit.get("fee_summary") or {}
+    ledger_html = ""
     if entries:
-        story.append(Paragraph("<b>Itemized Fee &amp; Escrow Ledger</b>", styles["Heading2"]))
-        t_rows = [["Date", "Type", "Description", "Method / Ref", "Amount"]]
-        for e in entries:
-            t_rows.append([
+        t_rows = [
+            [
                 (e.get("created_at") or "")[:10] or "—",
                 e["entry_type"].replace("_", " ").title(),
                 e["description"],
                 " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "—",
                 f"${e['amount_cents'] / 100:,.2f}",
-            ])
-        etbl = Table(t_rows, colWidths=[72, 92, 168, 98, 70])
-        etbl.setStyle(TableStyle([
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("ALIGN", (4, 1), (4, -1), "RIGHT"),
-            ("PADDING", (0, 0), (-1, -1), 5),
-        ]))
-        story.extend([etbl, Spacer(1, 14)])
-
+            ]
+            for e in entries
+        ]
+        ledger_html = (
+            "<h2>Itemized Fee &amp; Escrow Ledger</h2>"
+            + data_table_html(["Date", "Type", "Description", "Method / Ref", "Amount"], t_rows)
+        )
     sum_rows = [
-        ["Total Fees Assessed", f"${summary.get('fees_assessed_cents', 0) / 100:,.2f}"],
-        ["Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"],
-        ["Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"],
-        ["Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"],
-        ["Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"],
-        ["Escrow Refunded / Released", f"${summary.get('escrow_refunded_cents', 0) / 100:,.2f}"],
-        ["Current Escrow Held", f"${summary.get('escrow_held_cents', 0) / 100:,.2f}"],
+        ("Total Fees Assessed", f"${summary.get('fees_assessed_cents', 0) / 100:,.2f}"),
+        ("Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"),
+        ("Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"),
+        ("Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"),
+        ("Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"),
+        ("Escrow Refunded / Released", f"${summary.get('escrow_refunded_cents', 0) / 100:,.2f}"),
+        ("Current Escrow Held", f"${summary.get('escrow_held_cents', 0) / 100:,.2f}"),
     ]
-    stbl = Table(sum_rows, colWidths=[220, 120])
-    stbl.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f8fafc")),
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("ALIGN", (1, 0), (1, -1), "RIGHT"),
-        ("PADDING", (0, 0), (-1, -1), 5),
-    ]))
-    story.append(stbl)
-    doc.build(story)
+    body = (
+        "<h1>Fee &amp; Escrow Payment Receipt</h1>"
+        f'<p class="meta">Permit Number: <strong>{esc(permit["permit_number"] or "")}</strong> · Receipt Generated: {date.today().isoformat()}</p>'
+        f"{kv_table_html(meta_rows, caption='Permit Details')}"
+        f"{ledger_html}"
+        "<h2>Summary</h2>"
+        f"{kv_table_html(sum_rows)}"
+    )
+    pdf_bytes = render_pdf_ua(f"Fee Receipt — {permit['permit_number'] or permit_id}", body)
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe_pnum}-receipt.pdf"',
@@ -437,7 +410,7 @@ def get_neighbor_notices_pdf(
     _: dict = Depends(require_permission("permits.manage")),
 ):
     """Generate printable abutting neighbor Public Hearing Notice letters & mailing roster PDF."""
-    from reportlab.platypus import PageBreak
+    from ..pdf_ua import data_table_html, esc, render_pdf_ua
 
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
@@ -447,61 +420,40 @@ def get_neighbor_notices_pdf(
         raise HTTPException(status_code=400, detail="Add at least one abutting neighbor in Planning & Zoning before generating notice letters.")
 
     hearing_dt = pd.get("public_hearing_date") or pd.get("planning_commission_date") or pd.get("council_hearing_date") or "TBD"
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
-    styles = getSampleStyleSheet()
-    story = []
+    sections = []
     for idx, ow in enumerate(owners):
-        if idx > 0:
-            story.append(PageBreak())
-        story.extend([
-            Paragraph("<b>NOTICE OF PUBLIC HEARING — ZONING &amp; LAND USE</b>", styles["Title"]),
-            Paragraph(f"Date: {date.today().isoformat()}", styles["Normal"]),
-            Spacer(1, 10),
-            Paragraph(f"<b>To:</b> {_xml_escape(ow.get('name') or 'Property Owner')}", styles["Normal"]),
-            Paragraph(f"{_xml_escape(ow.get('address') or '')}" + (f" (Parcel: {_xml_escape(ow['parcel_id'])})" if ow.get("parcel_id") else ""), styles["Normal"]),
-            Spacer(1, 14),
-            Paragraph(
-                f"Dear {_xml_escape(ow.get('name') or 'Neighbor')},<br/><br/>"
-                f"Please take notice that an application (<b>{_xml_escape(permit['permit_number'])}</b> — "
-                f"{_xml_escape(permit['permit_type_name'])}: {_xml_escape(permit['permit_use_name'])}) "
-                f"has been filed for the property located at <b>{_xml_escape(permit['property_address'] or '—')}</b> "
-                f"(Zoning District: {_xml_escape(pd.get('zoning_district') or '—')}).",
-                styles["Normal"],
-            ),
-            Spacer(1, 10),
-            Paragraph(
-                f"<b>Public Hearing Date:</b> {_xml_escape(hearing_dt)}<br/>"
-                f"<b>Applicant:</b> {_xml_escape(permit['applicant_name'] or '—')}",
-                styles["Normal"],
-            ),
-            Spacer(1, 12),
-            Paragraph(
-                "All interested residents and abutting property owners are invited to attend and be heard, "
-                "or submit written comments to City Hall prior to the hearing date.",
-                styles["Normal"],
-            ),
-            Spacer(1, 20),
-            Paragraph("Sincerely,<br/><b>Planning &amp; Zoning Administration</b>", styles["Normal"]),
-        ])
+        pb = ' class="page-break"' if idx > 0 else ""
+        parcel_txt = f" (Parcel: {esc(ow['parcel_id'])})" if ow.get("parcel_id") else ""
+        sections.append(
+            f"<section{pb}>"
+            "<h1>Notice of Public Hearing — Zoning &amp; Land Use</h1>"
+            f'<p class="meta">Date: {date.today().isoformat()}</p>'
+            f"<p><strong>To:</strong> {esc(ow.get('name') or 'Property Owner')}<br/>"
+            f"{esc(ow.get('address') or '')}{parcel_txt}</p>"
+            f"<p>Dear {esc(ow.get('name') or 'Neighbor')},</p>"
+            f"<p>Please take notice that an application (<strong>{esc(permit['permit_number'])}</strong> — "
+            f"{esc(permit['permit_type_name'])}: {esc(permit['permit_use_name'])}) has been filed for the property located at "
+            f"<strong>{esc(permit['property_address'] or '—')}</strong> "
+            f"(Zoning District: {esc(pd.get('zoning_district') or '—')}).</p>"
+            f"<p><strong>Public Hearing Date:</strong> {esc(hearing_dt)}<br/>"
+            f"<strong>Applicant:</strong> {esc(permit['applicant_name'] or '—')}</p>"
+            "<p>All interested residents and abutting property owners are invited to attend and be heard, "
+            "or submit written comments to City Hall prior to the hearing date.</p>"
+            "<p>Sincerely,<br/><strong>Planning &amp; Zoning Administration</strong></p>"
+            "</section>"
+        )
 
-    story.extend([PageBreak(), Paragraph("<b>ABUTTING PROPERTY OWNERS MAILING ROSTER</b>", styles["Heading2"]), Spacer(1, 8)])
-    r_rows = [["Owner Name", "Mailing / Property Address", "Parcel ID"]]
-    for ow in owners:
-        r_rows.append([ow.get("name") or "—", ow.get("address") or "—", ow.get("parcel_id") or "—"])
-    rtbl = Table(r_rows, colWidths=[165, 225, 110])
-    rtbl.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("PADDING", (0, 0), (-1, -1), 5),
-    ]))
-    story.append(rtbl)
-    doc.build(story)
+    r_rows = [[ow.get("name") or "—", ow.get("address") or "—", ow.get("parcel_id") or "—"] for ow in owners]
+    roster = (
+        '<section class="page-break">'
+        "<h2>Abutting Property Owners Mailing Roster</h2>"
+        + data_table_html(["Owner Name", "Mailing / Property Address", "Parcel ID"], r_rows)
+        + "</section>"
+    )
+    pdf_bytes = render_pdf_ua(f"Public Hearing Notices — {permit['permit_number'] or permit_id}", "".join(sections) + roster)
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe_pnum}-neighbor-notices.pdf"',

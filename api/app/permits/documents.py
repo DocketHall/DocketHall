@@ -27,10 +27,6 @@ from xml.sax.saxutils import escape as _xml_escape
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
@@ -64,7 +60,7 @@ _COMP_COLS = (
 )
 
 
-from .compliance import _qr_verification_block
+from .compliance import _qr_verification_html
 
 @router.get("/{permit_id}")
 def get_permit(
@@ -615,40 +611,30 @@ def get_permit_pdf(
         permit = _get_permit_or_404(conn, permit_id)
     _check_permit_access(permit, user)
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
-    styles = getSampleStyleSheet()
-    story = [
-        Paragraph(f"<b>PERMIT {_xml_escape(str(permit['permit_number'] or ''))}</b>", styles["Title"]),
-        Paragraph(f"Status: <b>{_xml_escape(str(permit['status'] or '').replace('_', ' ').title())}</b>", styles["Normal"]),
-        Spacer(1, 12),
-    ]
+    from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
+
     rows = [
-        ["Permit Type", permit["permit_type_name"]],
-        ["Permit Use", permit["permit_use_name"]],
-        ["Project Name", permit.get("project_name") or "—"],
-        ["Applicant", permit["applicant_name"]],
-        ["Email / Phone", f"{permit['applicant_email'] or '—'} / {permit['applicant_phone'] or '—'}"],
-        ["Property Address", permit["property_address"]],
-        ["Building / Suite", f"{permit['building_name'] or '—'} / {permit['suite_name'] or '—'}"],
-        ["Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"],
-        ["Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"],
-        ["Estimated Value", permit["estimated_value"] or "—"],
-        ["Fee / Payment", f"{permit['fee_amount'] or 'TBD'} ({permit['payment_status']})"],
-        ["Submitted", permit["created_at"] or "—"],
-        ["Issued / Closed", f"{permit['issued_at'] or '—'} / {permit['closed_at'] or '—'}"],
+        ("Permit Type", permit["permit_type_name"]),
+        ("Permit Use", permit["permit_use_name"]),
+        ("Project Name", permit.get("project_name") or "—"),
+        ("Applicant", permit["applicant_name"]),
+        ("Email / Phone", f"{permit['applicant_email'] or '—'} / {permit['applicant_phone'] or '—'}"),
+        ("Property Address", permit["property_address"]),
+        ("Building / Suite", f"{permit['building_name'] or '—'} / {permit['suite_name'] or '—'}"),
+        ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
+        ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
+        ("Estimated Value", permit["estimated_value"] or "—"),
+        ("Fee / Payment", f"{permit['fee_amount'] or 'TBD'} ({permit['payment_status']})"),
+        ("Submitted", permit["created_at"] or "—"),
+        ("Issued / Closed", f"{permit['issued_at'] or '—'} / {permit['closed_at'] or '—'}"),
     ]
-    tbl = Table(rows, colWidths=[140, 360])
-    tbl.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f5f9")),
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(tbl)
+    parts = [
+        f"<h1>Permit {esc(permit['permit_number'] or '')}</h1>",
+        f'<p class="meta">Status: <strong>{esc(str(permit["status"] or "").replace("_", " ").title())}</strong></p>',
+        kv_table_html(rows, caption="Permit Summary"),
+    ]
     if permit["project_description"]:
-        story.extend([Spacer(1, 12), Paragraph("<b>Project Description</b>", styles["Heading3"]), Paragraph(_xml_escape(str(permit["project_description"])), styles["Normal"])])
+        parts.append(f"<h2>Project Description</h2><p>{esc(permit['project_description'])}</p>")
     custom_data = permit.get("custom_data") or {}
     if custom_data:
         with pool.connection() as conn:
@@ -660,7 +646,7 @@ def get_permit_pdf(
             if k not in ordered_keys:
                 ordered_keys.append(k)
         if ordered_keys:
-            story.extend([Spacer(1, 12), Paragraph("<b>Supplemental Application Details</b>", styles["Heading3"])])
+            parts.append("<h2>Supplemental Application Details</h2>")
             for k in ordered_keys:
                 fdef = cf_by_key.get(k, {})
                 lbl = fdef.get("label") or k.replace("_", " ").title()
@@ -669,14 +655,12 @@ def get_permit_pdf(
                 if ftype == "yes_no_explain" and isinstance(val, dict):
                     ans = str(val.get("answer") or "—").upper()
                     exp = str(val.get("explanation") or "").strip()
-                    story.append(Paragraph(f"<b>{_xml_escape(lbl)}:</b> {_xml_escape(ans)}", styles["Normal"]))
+                    parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc(ans)}</p>")
                     if exp:
-                        story.append(Paragraph(_xml_escape(exp), styles["Normal"]))
-                    story.append(Spacer(1, 4))
+                        parts.append(f"<p>{esc(exp)}</p>")
                 elif ftype == "impervious_table" and isinstance(val, dict):
-                    story.append(Paragraph(f"<b>{_xml_escape(lbl)}</b>", styles["Normal"]))
                     row_names = fdef.get("rows") or list(val.keys())
-                    t_rows = [["Surface", "Existing (sq ft)", "Proposed (sq ft)", "Change (sq ft)"]]
+                    t_rows = []
                     for rname in row_names:
                         rv = val.get(rname) if isinstance(val.get(rname), dict) else {}
                         t_rows.append([
@@ -685,51 +669,39 @@ def get_permit_pdf(
                             str(rv.get("proposed") or "—"),
                             str(rv.get("change") or "—"),
                         ])
-                    ct = Table(t_rows, colWidths=[200, 100, 100, 100])
-                    ct.setStyle(TableStyle([
-                        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
-                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                        ("PADDING", (0, 0), (-1, -1), 4),
-                    ]))
-                    story.append(ct)
-                    story.append(Spacer(1, 6))
+                    parts.append(f"<h3>{esc(lbl)}</h3>" + data_table_html(["Surface", "Existing (sq ft)", "Proposed (sq ft)", "Change (sq ft)"], t_rows))
                 else:
-                    story.append(Paragraph(f"<b>{_xml_escape(lbl)}:</b> {_xml_escape(str(val or '—'))}", styles["Normal"]))
-                    story.append(Spacer(1, 4))
+                    parts.append(f"<p><strong>{esc(lbl)}:</strong> {esc(str(val or '—'))}</p>")
     if permit.get("linked_permits"):
-        story.extend([Spacer(1, 12), Paragraph("<b>Linked / Project Permits</b>", styles["Heading3"])])
-        for lp in permit["linked_permits"]:
-            rel_lbl = "Prerequisite" if lp["direction"] == "prerequisite" else ("Enables" if lp["direction"] == "enables" else "Related")
-            story.append(Paragraph(
-                f"• [{rel_lbl}] {_xml_escape(str(lp['permit_number']))} — {_xml_escape(str(lp['permit_type_name']))} ({_xml_escape(str(lp['status']))})",
-                styles["Normal"],
-            ))
+        li = "".join(
+            f"<li>[{'Prerequisite' if lp['direction'] == 'prerequisite' else ('Enables' if lp['direction'] == 'enables' else 'Related')}] "
+            f"{esc(lp['permit_number'])} — {esc(lp['permit_type_name'])} ({esc(lp['status'])})</li>"
+            for lp in permit["linked_permits"]
+        )
+        parts.append(f"<h2>Linked / Project Permits</h2><ul>{li}</ul>")
     if permit["review_notes"]:
-        story.extend([Spacer(1, 12), Paragraph("<b>Staff Review Notes</b>", styles["Heading3"]), Paragraph(_xml_escape(str(permit["review_notes"])), styles["Normal"])])
+        parts.append(f"<h2>Staff Review Notes</h2><p>{esc(permit['review_notes'])}</p>")
     if permit.get("workflow_steps"):
-        story.extend([Spacer(1, 12), Paragraph("<b>Workflow Reviews</b>", styles["Heading3"])])
-        for w in permit["workflow_steps"]:
-            notes_part = f" — {_xml_escape(str(w['notes']))}" if w["notes"] else ""
-            story.append(Paragraph(
-                f"• {_xml_escape(str(w['step_name'] or ''))} ({_xml_escape(str(w['department'] or 'General'))}): {_xml_escape(str(w['status'] or ''))}{notes_part}",
-                styles["Normal"],
-            ))
+        li = "".join(
+            f"<li>{esc(w['step_name'] or '')} ({esc(w['department'] or 'General')}): {esc(w['status'] or '')}"
+            f"{' — ' + esc(w['notes']) if w['notes'] else ''}</li>"
+            for w in permit["workflow_steps"]
+        )
+        parts.append(f"<h2>Workflow Reviews</h2><ul>{li}</ul>")
     if permit.get("inspections"):
-        story.extend([Spacer(1, 12), Paragraph("<b>Inspections</b>", styles["Heading3"])])
-        for ins in permit["inspections"]:
-            notes_part = f" — {_xml_escape(str(ins['notes']))}" if ins["notes"] else ""
-            story.append(Paragraph(
-                f"• {_xml_escape(str(ins['inspection_type'] or ''))} ({_xml_escape(str(ins['scheduled_date'] or 'unscheduled'))}): {_xml_escape(str(ins['result'] or ''))}{notes_part}",
-                styles["Normal"],
-            ))
+        li = "".join(
+            f"<li>{esc(ins['inspection_type'] or '')} ({esc(ins['scheduled_date'] or 'unscheduled')}): {esc(ins['result'] or '')}"
+            f"{' — ' + esc(ins['notes']) if ins['notes'] else ''}</li>"
+            for ins in permit["inspections"]
+        )
+        parts.append(f"<h2>Inspections</h2><ul>{li}</ul>")
     base_url = resolve_tenant_base_url()
     verify_url = f"{base_url}/app/my-permits/{permit['id']}" if base_url else f"/app/my-permits/{permit['id']}"
-    story.extend(_qr_verification_block(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", verify_url, styles))
-    doc.build(story)
+    parts.append(_qr_verification_html(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", verify_url))
+    pdf_bytes = render_pdf_ua(f"Permit {permit['permit_number'] or permit_id}", "".join(parts))
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe_pnum}.pdf"',
@@ -771,66 +743,45 @@ def get_certificate_of_occupancy(
             detail="All active inspections must pass before issuing Certificate of Occupancy / Completion.",
         )
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
-    styles = getSampleStyleSheet()
-    story = [
-        Paragraph("<b>CERTIFICATE OF OCCUPANCY &amp; COMPLETION</b>", styles["Title"]),
-        Paragraph(f"Permit Number: <b>{_xml_escape(str(permit['permit_number'] or ''))}</b>", styles["Normal"]),
-        Spacer(1, 10),
-        Paragraph(
-            "This certifies that the work described under the permit below has been inspected and found to be in "
-            "substantial compliance with applicable municipal ordinances and building codes.",
-            styles["Normal"],
-        ),
-        Spacer(1, 12),
-    ]
-    rows = [
-        ["Property Address", permit["property_address"] or "—"],
-        ["Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"],
-        ["Applicant", permit["applicant_name"] or "—"],
-        ["Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"],
-        ["Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"],
-        ["Permit Issued", (permit["issued_at"] or "")[:10] or "—"],
-        ["Certificate Date", date.today().isoformat()],
-    ]
-    tbl = Table(rows, colWidths=[145, 355])
-    tbl.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eef2f6")),
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.extend([tbl, Spacer(1, 14)])
+    from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
+    rows = [
+        ("Property Address", permit["property_address"] or "—"),
+        ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
+        ("Applicant", permit["applicant_name"] or "—"),
+        ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
+        ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
+        ("Permit Issued", (permit["issued_at"] or "")[:10] or "—"),
+        ("Certificate Date", date.today().isoformat()),
+    ]
     passed = [i for i in insps if i["result"] == "passed"]
+    insp_html = ""
     if passed:
-        story.append(Paragraph("<b>Completed &amp; Passed Inspections</b>", styles["Heading2"]))
-        insp_tbl_rows = [["Inspection Type", "Date", "Inspector", "Notes"]]
-        for i in passed:
-            insp_tbl_rows.append([
+        insp_rows = [
+            [
                 i["inspection_type"],
                 (i["completed_at"] or i["scheduled_date"] or "—")[:10],
                 i["inspector"] or "—",
                 i["notes"] or "Passed",
-            ])
-        itbl = Table(insp_tbl_rows, colWidths=[150, 85, 110, 155])
-        itbl.setStyle(TableStyle([
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("PADDING", (0, 0), (-1, -1), 5),
-        ]))
-        story.extend([itbl, Spacer(1, 18)])
-
-    story.append(Paragraph("Authorized Municipal Official: _______________________________   Date: _______________", styles["Normal"]))
-    doc.build(story)
+            ]
+            for i in passed
+        ]
+        insp_html = "<h2>Completed &amp; Passed Inspections</h2>" + data_table_html(
+            ["Inspection Type", "Date", "Inspector", "Notes"], insp_rows
+        )
+    body = (
+        "<h1>Certificate of Occupancy &amp; Completion</h1>"
+        f'<p class="meta">Permit Number: <strong>{esc(permit["permit_number"] or "")}</strong></p>'
+        "<p>This certifies that the work described under the permit below has been inspected and found to be in "
+        "substantial compliance with applicable municipal ordinances and building codes.</p>"
+        f"{kv_table_html(rows, caption='Certificate Details')}"
+        f"{insp_html}"
+        '<p style="margin-top:20pt;">Authorized Municipal Official: _______________________________ &nbsp;&nbsp; Date: _______________</p>'
+    )
+    pdf_bytes = render_pdf_ua(f"Certificate of Occupancy — {permit['permit_number'] or permit_id}", body)
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{safe_pnum}-certificate.pdf"',
