@@ -615,7 +615,7 @@ export default function PdfAccessibilityPage() {
                           <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
                             <button
                               type="button"
-                              className={`btn sm${it.is_tagged === false ? ' primary' : ''}`}
+                              className={`btn sm${it.is_tagged === false || it.is_finalized ? ' primary' : ''}`}
                               aria-label={`View accessible HTML for ${it.title}`}
                               onClick={() => openStoredHtml(it)}
                             >
@@ -625,10 +625,11 @@ export default function PdfAccessibilityPage() {
                               type="button"
                               className="btn sm"
                               aria-label={`Fix metadata and OCR for ${it.title}`}
-                              disabled={remediatingKey === rowKey}
+                              title={it.is_finalized ? 'Finalized agenda PDF is immutable — use Accessible HTML to publish a companion.' : undefined}
+                              disabled={remediatingKey === rowKey || Boolean(it.is_finalized)}
                               onClick={() => remediateStored(it)}
                             >
-                              {remediatingKey === rowKey ? 'Updating…' : 'Fix Metadata / OCR'}
+                              {remediatingKey === rowKey ? 'Updating…' : (it.is_finalized ? 'Finalized (Immutable)' : 'Fix Metadata / OCR')}
                             </button>
                           </div>
                         </td>

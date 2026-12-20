@@ -74,7 +74,12 @@ def _is_council_finalized(conn, agenda_id: int) -> bool:
     return row is not None
 
 
-def _require_agenda_not_finalized(conn, agenda_id: int, not_found_detail: str = "Agenda not found") -> None:
+def _require_agenda_not_finalized(
+    conn,
+    agenda_id: int,
+    not_found_detail: str = "Agenda not found",
+    conflict_detail: str = "Finalized agendas cannot have new items added",
+) -> None:
     """Raise 404 if agenda does not exist, or 400 if it is finalized. Locks the agenda row."""
     ag = conn.execute(
         "SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE",
@@ -90,7 +95,7 @@ def _require_agenda_not_finalized(conn, agenda_id: int, not_found_detail: str = 
     }
     ag_status = str(ag[0] or "")
     if ag[1] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
-        raise HTTPException(status_code=400, detail="Finalized agendas cannot have new items added")
+        raise HTTPException(status_code=400, detail=conflict_detail)
 
 
 def _touch_agenda(conn, agenda_id: int, *, mark_amended: bool = True) -> None:
