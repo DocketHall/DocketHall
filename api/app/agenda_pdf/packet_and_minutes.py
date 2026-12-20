@@ -25,10 +25,10 @@ from typing import Callable
 from PIL import Image as PILImage
 from pypdf import PdfReader, PdfWriter
 from pypdf.annotations import Link
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Flowable, Image, Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import Flowable, Image, Paragraph, Spacer, Table
 from reportlab.lib import colors
 
 logger = logging.getLogger(__name__)
@@ -84,9 +84,9 @@ class _TocLinkFlowable(Flowable):
 
 def _rev_badge_markup(revision_status: str | None) -> str:
     if revision_status == "revised":
-        return ' <font color="#b45309"><b>[REVISED]</b></font>'
+        return ' <span class="badge-rev">[REVISED]</span>'
     if revision_status == "addendum":
-        return ' <font color="#1d4ed8"><b>[ADDENDUM]</b></font>'
+        return ' <span class="badge-add">[ADDENDUM]</span>'
     return ""
 
 
@@ -148,23 +148,12 @@ def _render_toc(
     logo_bytes: bytes | None = None,
     link_records: list | None = None,
 ) -> bytes:
-    styles = getSampleStyleSheet()
-    h2 = ParagraphStyle("TocH2", parent=styles["Heading2"], fontSize=14, leading=18, spaceBefore=10, spaceAfter=10)
-    sec_p = ParagraphStyle("TocSec", parent=styles["Normal"], fontSize=10, leading=13, fontName="Helvetica-Bold", textColor=colors.HexColor("#1e3a8a"), spaceBefore=10, spaceAfter=3)
-    item_p = ParagraphStyle("TocItem", parent=styles["Normal"], fontSize=10.5, leading=13.5, fontName="Helvetica-Bold")
-    doc_p = ParagraphStyle("TocDoc", parent=styles["Normal"], fontSize=9.5, leading=12.5, leftIndent=16, textColor=colors.HexColor("#334155"))
-    pg_p = ParagraphStyle("TocPg", parent=styles["Normal"], fontSize=10, alignment=2)
-    disc_h = ParagraphStyle("TocDiscH", parent=styles["Heading3"], fontSize=11, leading=14, textColor=colors.HexColor("#334155"), spaceBefore=18, spaceAfter=4)
-    disc_p = ParagraphStyle("TocDiscP", parent=styles["Normal"], fontSize=9.5, leading=13, textColor=colors.HexColor("#475569"))
-
-    flow = []
-    _append_agenda_header(flow, agenda, prefs, logo_bytes, styles)
-    flow.append(Paragraph("Table of Contents", h2))
+    """Render the agenda packet Table of Contents as Tagged PDF/UA-1 via WeasyPrint."""
+    parts = [_agenda_header_html(agenda, prefs, logo_bytes), "<h2>Table of Contents</h2>"]
 
     if not toc_entries:
-        flow.append(Paragraph("No agenda items.", styles["Normal"]))
+        parts.append("<p>No agenda items.</p>")
     else:
-        # Group each item with its child doc entries, then group by section
         item_blocks: list[dict] = []
         for entry in toc_entries:
             if entry["kind"] == "item":
@@ -174,50 +163,36 @@ def _render_toc(
             else:
                 item_blocks.append({"section": "", "entries": [entry]})
 
+        parts.append('<table style="width:100%;border-collapse:collapse;font-size:9.5pt;">')
+        parts.append('<thead><tr><th scope="col" style="text-align:left;border-bottom:1pt solid #cbd5e1;padding:4pt 2pt;">Item</th>'
+                     '<th scope="col" style="text-align:right;width:0.85in;border-bottom:1pt solid #cbd5e1;padding:4pt 2pt;">Page</th></tr></thead><tbody>')
         for sec, blocks in _group_by_section(item_blocks):
             if sec:
-                flow.append(Paragraph(_esc(sec.upper()), sec_p))
+                parts.append(
+                    f'<tr><th scope="colgroup" colspan="2" style="text-align:left;color:#1e3a8a;padding:8pt 2pt 2pt;'
+                    f'font-size:9.5pt;border-bottom:0.5pt solid #cbd5e1;">{_esc(sec.upper())}</th></tr>'
+                )
             for blk in blocks:
                 for entry in blk["entries"]:
-                    style = item_p if entry["kind"] == "item" else doc_p
                     badge = _rev_badge_markup(entry.get("revision_status")) if entry["kind"] == "item" else ""
                     pg_label = f"p. {entry['page']}" if entry.get("page") else "—"
-                    row_tbl = Table(
-                        [[Paragraph(_esc(entry["label"]) + badge, style), Paragraph(pg_label, pg_p)]],
-                        colWidths=[6.15 * inch, 0.85 * inch],
+                    is_item = entry["kind"] == "item"
+                    cell_style = (
+                        "padding:4pt 2pt;border-bottom:0.5pt solid #e2e8f0;font-weight:bold;color:#0f172a;"
+                        if is_item
+                        else "padding:3pt 2pt 3pt 14pt;border-bottom:0.5pt solid #e2e8f0;color:#334155;font-size:9pt;"
                     )
-                    row_tbl.setStyle(TableStyle([
-                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                        ("LEFTPADDING", (0, 0), (-1, -1), 2),
-                        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-                        ("TOPPADDING", (0, 0), (-1, -1), 4),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                        ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#e2e8f0")),
-                    ]))
-                    if link_records is not None and (entry.get("page") or 0) >= 1:
-                        flow.append(_TocLinkFlowable(row_tbl, entry["page"] - 1, link_records))
-                    else:
-                        flow.append(row_tbl)
+                    parts.append(
+                        f'<tr><td style="{cell_style}">{_esc(entry["label"])}{badge}</td>'
+                        f'<td style="text-align:right;padding:4pt 2pt;border-bottom:0.5pt solid #e2e8f0;color:#334155;">{_esc(pg_label)}</td></tr>'
+                    )
+        parts.append("</tbody></table>")
 
     if prefs.get("footer_disclosures"):
-        flow.append(Paragraph("Additional Notes &amp; Disclosures", disc_h))
-        flow.append(Paragraph(_esc_multiline(prefs["footer_disclosures"]), disc_p))
+        parts.append('<h3 style="margin-top:16pt;color:#334155;">Additional Notes &amp; Disclosures</h3>')
+        parts.append(f'<p style="font-size:9pt;color:#334155;">{_esc_multiline(prefs["footer_disclosures"])}</p>')
 
-    from reportlab.lib.pagesizes import letter
-    from reportlab.platypus import SimpleDocTemplate
-
-    toc_buf = io.BytesIO()
-    toc_doc = SimpleDocTemplate(
-        toc_buf,
-        pagesize=letter,
-        title="Table of Contents",
-        leftMargin=0.75 * inch,
-        rightMargin=0.75 * inch,
-        topMargin=0.75 * inch,
-        bottomMargin=0.75 * inch,
-    )
-    toc_doc.build(flow)
-    return toc_buf.getvalue()
+    return _html_to_pdf_bytes("\n".join(parts), title=f"{agenda.get('title') or 'Agenda'} — Table of Contents", include_page_numbers=False)
 
 
 def _render_agenda_summary(
