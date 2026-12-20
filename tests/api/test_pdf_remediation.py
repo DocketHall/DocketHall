@@ -70,9 +70,16 @@ def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_cl
     nid = notice.json()["id"]
 
     bare = _make_bare_pdf(["Public hearing notice regarding municipal water rates and schedule."])
+    blocked = admin_client.post(
+        f"/api/notices/{nid}/attachment",
+        files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
+    )
+    assert blocked.status_code == 422, blocked.text
+
     att = admin_client.post(
         f"/api/notices/{nid}/attachment",
         files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
+        data={"override_reason": "Uploading bare PDF for remediation test"},
     )
     assert att.status_code == 200, att.text
 

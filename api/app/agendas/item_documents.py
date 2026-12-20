@@ -65,6 +65,7 @@ async def upload_document(
     item_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
+    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading agenda documents")
@@ -83,6 +84,17 @@ async def upload_document(
                 (item_id, agenda_id),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
+            if content_type == "application/pdf":
+                from ..pdf_companions import enforce_pdf_upload_policy
+                enforce_pdf_upload_policy(
+                    conn,
+                    user,
+                    "agenda_document",
+                    0,
+                    data,
+                    filename=safe_name,
+                    override_reason=override_reason,
+                )
 
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(

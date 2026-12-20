@@ -22,7 +22,7 @@ import time
 from typing import Literal
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
@@ -445,6 +445,7 @@ _MAX_NOTICE_BYTES = 25 * 1024 * 1024
 async def upload_notice_attachment(
     notice_id: int,
     file: UploadFile = File(...),
+    override_reason: str = Form("", max_length=500),
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Uploading notice attachments")
@@ -463,6 +464,18 @@ async def upload_notice_attachment(
         orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
         ctype = validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)
         ext = os.path.splitext(orig)[1].lower()
+        if ext == ".pdf":
+            with pool.connection() as conn:
+                from .pdf_companions import enforce_pdf_upload_policy
+                enforce_pdf_upload_policy(
+                    conn,
+                    user,
+                    "notice",
+                    notice_id,
+                    raw,
+                    filename=orig,
+                    override_reason=override_reason,
+                )
         if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
             try:
                 cleaned = strip_image_metadata(raw, ext, strict=True)

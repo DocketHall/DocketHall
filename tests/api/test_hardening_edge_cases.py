@@ -84,10 +84,17 @@ def test_backup_export_includes_uploaded_minutes_pdf(admin_client):
     assert ag.status_code == 201
     aid = ag.json()["id"]
 
-    sample_pdf = b"%PDF-1.4\n%backup-minutes-test\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    from pypdf import PdfWriter
+
+    _buf = io.BytesIO()
+    _w = PdfWriter()
+    _w.add_blank_page(width=612, height=792)
+    _w.write(_buf)
+    sample_pdf = _buf.getvalue()
     up = admin_client.post(
         f"/api/agendas/{aid}/minutes-pdf",
         files={"file": ("backup_minutes.pdf", sample_pdf, "application/pdf")},
+        data={"override_reason": "Backup export test fixture"},
     )
     assert up.status_code == 200
 

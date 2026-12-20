@@ -145,7 +145,7 @@ export default function PdfAccessibilityPage() {
   const loadSettings = useCallback(async () => {
     try {
       const res = await api('/api/pdf/settings');
-      setPolicy(res.publish_policy || 'advisory');
+      setPolicy(res.publish_policy || 'strict');
       setSlaDays(Number(res.remediation_sla_days || 5));
     } catch {
       // ignore if endpoint unavailable in mock

@@ -235,6 +235,7 @@ class TestRound45OrphanedStorageCleanup(unittest.TestCase):
             patch.object(records, "_storage", return_value=fake_storage),
             patch.object(records, "_bucket", return_value="bucket"),
             patch.object(records.pool, "connection", side_effect=_fake_pool),
+            patch(f"{records.__package__}.pdf_companions.enforce_pdf_upload_policy"),
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(records.upload_record_file(1, fake_file, title="", user={"username": "staff"}))

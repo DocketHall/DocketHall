@@ -71,9 +71,31 @@ class TestPdfTriageAndGovernance(unittest.TestCase):
 
     def test_publish_policy_strict_allows_admin(self):
         conn = MagicMock()
-        conn.execute.return_value = _FakeResult(("strict", 5, "admin", None))
+        conn.execute.side_effect = [
+            _FakeResult(("strict", 5, "admin", None)),
+            _FakeResult(None),  # no companion
+            _FakeResult(None),  # no triage exempt
+        ]
         res = check_pdf_publish_policy(conn, {"role": "admin"}, "record", 1, is_tagged=False)
-        self.assertTrue(res["allowed"])
+        self.assertFalse(res["allowed"])
+        self.assertEqual(res["policy"], "strict")
+
+        conn2 = MagicMock()
+        conn2.execute.side_effect = [
+            _FakeResult(("strict", 5, "admin", None)),
+            _FakeResult(None),
+            _FakeResult(None),
+        ]
+        res_override = check_pdf_publish_policy(
+            conn2,
+            {"role": "admin"},
+            "record",
+            1,
+            is_tagged=False,
+            override_reason="Urgent council deadline; companion in progress",
+        )
+        self.assertTrue(res_override["allowed"])
+        self.assertEqual(res_override["reason"], "admin_override")
 
     def test_publish_policy_strict_allows_approved_companion(self):
         conn = MagicMock()

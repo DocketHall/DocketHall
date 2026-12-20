@@ -49,7 +49,14 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
     slug_b = f"cityb_{suffix}"
     schema_a = f"tenant_{slug_a}"
     schema_b = f"tenant_{slug_b}"
-    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    import io
+    from pypdf import PdfWriter
+
+    _pdf_buf = io.BytesIO()
+    _pdf_w = PdfWriter()
+    _pdf_w.add_blank_page(width=612, height=792)
+    _pdf_w.write(_pdf_buf)
+    sample_pdf = _pdf_buf.getvalue()
 
     # Ensure public.platform_tenants exists before provisioning
     with raw_connection() as conn:
@@ -102,6 +109,7 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         file_b = client_b.post(
             f"/api/records/{rec_b_id}/files",
             files={"file": ("city_b_contract.pdf", sample_pdf, "application/pdf")},
+            data={"override_reason": "Multi-tenant isolation test fixture"},
         )
         assert file_b.status_code == 201, file_b.text
         file_b_id = file_b.json()["files"][0]["id"]
