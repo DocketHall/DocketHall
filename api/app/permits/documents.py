@@ -22,7 +22,6 @@ import logging
 import os
 import re
 import uuid
-from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool

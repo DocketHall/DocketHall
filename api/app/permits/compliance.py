@@ -16,11 +16,9 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Recurring compliance programs, operational/DOLI reports, digests, and reminders."""
 from datetime import date, timedelta
-import io
 import logging
 import os
 import re
-from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
