@@ -27,6 +27,7 @@ if API_DIR not in sys.path:
 
 from app.pdf_companions import (
     _clean_companion_body_html,
+    _render_companion_html_page,
     check_pdf_publish_policy,
     mark_companion_stale_if_changed,
 )
@@ -110,6 +111,51 @@ class TestPdfTriageAndGovernance(unittest.TestCase):
         self.assertIn("<li>Call to Order", cleaned)
         self.assertIn("<li>Minutes</li>", cleaned)
         self.assertNotIn("Email<br />:", cleaned)
+
+    def test_wrapped_list_continuation_stays_inside_single_list(self):
+        raw = (
+            "<section><h2>Page 1</h2>"
+            "<p>Items:<br />"
+            "▪<br />New Business<br />"
+            "o<br />2024 dock application review (Ash, Birch, Elm,<br />Dellwood)<br />"
+            "o<br />Boat Slip Assignments<br />"
+            "▪<br />Adjourn<br />"
+            "Board of Directors:<br />Jane Doe - President</p></section>"
+        )
+        cleaned = _clean_companion_body_html(raw, "Packet")
+        self.assertIn("<li>2024 dock application review (Ash, Birch, Elm, Dellwood)</li>", cleaned)
+        self.assertNotIn("<p>Dellwood)</p>", cleaned)
+        self.assertEqual(cleaned.count("<ul>"), 2)  # 1 outer + 1 nested
+        self.assertNotIn("<li>\n<ul>", cleaned)
+        self.assertIn("<p>Board of Directors:<br />Jane Doe - President</p>", cleaned)
+
+    def test_orphan_sub_bullet_does_not_create_empty_outer_li(self):
+        raw = "<p>o<br />First item<br />o<br />Second item</p>"
+        cleaned = _clean_companion_body_html(raw, "Doc")
+        self.assertEqual(cleaned.count("<ul>"), 1)
+        self.assertIn("<li>First item</li>", cleaned)
+        self.assertIn("<li>Second item</li>", cleaned)
+        self.assertNotIn("<li>\n<ul>", cleaned)
+
+    def test_render_companion_html_page_wcag_basics_and_sanitization(self):
+        page = _render_companion_html_page({
+            "language": "en-US",
+            "title": "Test Packet",
+            "html_content": '<article><h1>Test Packet</h1><section><h2>Page 1</h2><p>Hello<script>alert(1)</script></p></section></article>',
+            "source_page_count": 1,
+            "used_ocr": True,
+            "reviewed_at": "2026-12-20T00:00:00Z",
+            "is_archived_exempt": True,
+            "archived_label": "Archived reference document",
+        })
+        self.assertIn('<html lang="en-US">', page)
+        self.assertIn('<title>Test Packet</title>', page)
+        self.assertIn('href="#companion-content"', page)
+        self.assertIn('<main id="companion-content">', page)
+        self.assertEqual(page.count("<h1>"), 1)
+        self.assertEqual(page.count("<article"), 1)
+        self.assertIn("Archived reference document", page)
+        self.assertNotIn("<script", page)
 
 
 if __name__ == "__main__":
