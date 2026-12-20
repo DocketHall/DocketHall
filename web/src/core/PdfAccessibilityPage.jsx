@@ -196,6 +196,20 @@ export default function PdfAccessibilityPage() {
         </button>
       </div>
 
+      <details className="card" style={{ marginBottom: '.85rem', padding: '.6rem .85rem' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem' }}>
+          Upstream Clerk Export Checklist (Creating Accessible PDFs at the Source)
+        </summary>
+        <ul style={{ margin: '.45rem 0 0 1.25rem', fontSize: '.84rem', lineHeight: 1.55 }}>
+          <li>Use built-in Heading styles (Heading 1 → Heading 2 → Heading 3) in Word, Google Docs, or InDesign.</li>
+          <li>Add descriptive alt text to logos, seals, maps, charts, and photos.</li>
+          <li>Use real tables with header rows (never layout tables or screenshots of tables).</li>
+          <li>Set Document Title and Language (e.g., <code>en-US</code>) before exporting.</li>
+          <li>Enable <strong>“Tagged PDF” / “Document structure tags for accessibility”</strong> on export — retrofitting untagged PDFs later is unreliable and requires human review.</li>
+          <li>For third-party PDFs you cannot re-export, publish a reviewed <strong>Accessible HTML</strong> companion alongside the original PDF.</li>
+        </ul>
+      </details>
+
       {tab === 'audit' && (
         <div className="card">
           <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>

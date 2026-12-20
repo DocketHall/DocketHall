@@ -120,6 +120,17 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         False,
     ),
     (
+        "accessible_html_companions",
+        [
+            "id", "source_type", "source_id", "source_object_key", "source_sha256",
+            "source_page_count", "title", "language", "html_content", "plain_text",
+            "generation_method", "used_ocr", "ai_model", "review_notes", "status",
+            "reviewed_by", "reviewed_at", "published_at", "created_by", "created_at", "updated_at",
+        ],
+        {"review_notes"},
+        True,
+    ),
+    (
         "core_audit_log",
         ["id", "actor_username", "action", "target_type", "target_id", "summary", "created_at"],
         set(),

@@ -301,5 +301,31 @@ async def check_uploaded_pdf(
 
 
 from .pdf_remediate import router as _remediate_router  # noqa: E402
+from .pdf_verapdf import validate_pdf_with_verapdf  # noqa: E402
+
+
+@router.post("/verapdf")
+async def validate_uploaded_pdf_verapdf(
+    file: UploadFile = File(...),
+    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+):
+    """Run deep PDF/UA-1 structural validation via veraPDF when installed."""
+    # audit-exempt: stateless uploaded-PDF veraPDF validation
+    data = await file.read(_MAX_CHECK_BYTES + 1)
+    if len(data) > _MAX_CHECK_BYTES:
+        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF checks for this organization. Please retry shortly.")
+    try:
+        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Too many concurrent PDF checks. Please retry shortly.")
+        try:
+            return await run_in_threadpool(validate_pdf_with_verapdf, data)
+        finally:
+            _PDF_CHECK_SEMAPHORE.release()
+    finally:
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
+
 
 router.include_router(_remediate_router)
