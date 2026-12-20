@@ -176,6 +176,7 @@ export function CodePublicTab({ branding = {}, initialSection = '' }) {
 
 export function RecordsPublicTab({ features = {} }) {
   const [items, setItems] = useState([]);
+  const [companionIds, setCompanionIds] = useState(() => new Set());
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [year, setYear] = useState('');
@@ -186,6 +187,13 @@ export function RecordsPublicTab({ features = {} }) {
   const [foiaErr, setFoiaErr] = useState('');
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
   const [foiaLookupRes, setFoiaLookupRes] = useState(null);
+
+  useEffect(() => {
+    fetch('/api/pdf/public/companions?source_type=record')
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id)))))
+      .catch(() => setCompanionIds(new Set()));
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -356,22 +364,34 @@ export function RecordsPublicTab({ features = {} }) {
               {(r.files || []).length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
                   {r.files.map((f) => (
-                    <a
-                      key={f.id}
-                      href={`/api/records/public/files/${f.id}/download`}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        display: 'inline-block',
-                        padding: '2px 0',
-                        fontSize: '.88rem',
-                        overflowWrap: 'anywhere',
-                        wordBreak: 'break-word',
-                      }}
-                    >
-                      {f.filename} ({formatSize(f.size_bytes)})
-                      <span className="sr-only"> (opens in new tab)</span>
-                    </a>
+                    <div key={f.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
+                      <a
+                        href={`/api/records/public/files/${f.id}/download`}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          display: 'inline-block',
+                          padding: '2px 0',
+                          fontSize: '.88rem',
+                          overflowWrap: 'anywhere',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {f.filename} ({formatSize(f.size_bytes)})
+                        <span className="sr-only"> (opens in new tab)</span>
+                      </a>
+                      {companionIds.has(f.id) && (
+                        <a
+                          className="btn sm"
+                          href={`/api/pdf/public/companions/record/${f.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Accessible HTML
+                          <span className="sr-only"> for {f.filename} (opens in new tab)</span>
+                        </a>
+                      )}
+                    </div>
                   ))}
                 </div>
               )}

@@ -22,7 +22,7 @@ import logging
 import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
@@ -1021,6 +1021,54 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
         f'{archived_banner}'
         f'<article>{safe_body}</article></main></body></html>'
     )
+
+
+@router.get("/public/companions")
+def list_public_companions(
+    response: Response,
+    source_type: str = Query("", max_length=200),
+):
+    """Return approved, publicly visible Accessible HTML Companions so public pages can link to them without N+1 calls."""
+    requested_types: list[str] = []
+    if source_type.strip():
+        for raw in source_type.split(","):
+            st = raw.strip().lower()
+            if not st:
+                continue
+            if st not in _VALID_SOURCE_TYPES:
+                raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+            if st not in requested_types:
+                requested_types.append(st)
+
+    with pool.connection() as conn:
+        if requested_types:
+            rows = conn.execute(
+                "SELECT source_type, source_id, title "
+                "FROM accessible_html_companions "
+                "WHERE status = 'approved' AND source_type = ANY(%s) "
+                "ORDER BY source_type, source_id",
+                (requested_types,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT source_type, source_id, title "
+                "FROM accessible_html_companions "
+                "WHERE status = 'approved' "
+                "ORDER BY source_type, source_id"
+            ).fetchall()
+        visible_items: list[dict[str, Any]] = []
+        for st, sid, title in rows:
+            if _is_parent_publicly_visible(conn, st, int(sid)):
+                visible_items.append({
+                    "source_type": st,
+                    "source_id": int(sid),
+                    "title": title or "",
+                    "url": f"/api/pdf/public/companions/{st}/{int(sid)}",
+                })
+
+    response.headers["Cache-Control"] = "public, max-age=30"
+    response.headers["Vary"] = "Host"
+    return {"items": visible_items}
 
 
 @router.get("/public/companions/{source_type}/{source_id}")

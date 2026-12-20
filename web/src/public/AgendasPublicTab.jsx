@@ -51,6 +51,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const [activeMedia, setActiveMedia] = useState(null);
   const [mediaStartSec, setMediaStartSec] = useState(0);
   const [agendas, setAgendas] = useState([]);
+  const [companionKeys, setCompanionKeys] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [bodyFilter, setBodyFilter] = useState('');
@@ -139,6 +140,10 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       .then((d) => setAgendas(d.items || []))
       .catch(() => setAgendas([]))
       .finally(() => setLoading(false));
+    fetch('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setCompanionKeys(new Set((d.items || []).map((c) => `${c.source_type}:${c.source_id}`))))
+      .catch(() => setCompanionKeys(new Set()));
   }, []);
 
   const bodyOptions = useMemo(() => {
@@ -224,10 +229,16 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                   <div className="actions">
                     <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
                     <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+                    {companionKeys.has(`agenda_packet:${a.id}`) && (
+                      <a className="btn sm" href={`/api/pdf/public/companions/agenda_packet/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
+                    )}
                     <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
                     <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
                     <span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+                    {companionKeys.has(`agenda_minutes:${a.id}`) && (
+                      <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML (Minutes)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+                    )}
                     {a.media_url && (
                       <button
                         type="button"
