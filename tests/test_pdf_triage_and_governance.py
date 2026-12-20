@@ -26,6 +26,7 @@ if API_DIR not in sys.path:
     sys.path.insert(0, API_DIR)
 
 from app.pdf_companions import (
+    _clean_companion_body_html,
     check_pdf_publish_policy,
     mark_companion_stale_if_changed,
 )
@@ -93,6 +94,22 @@ class TestPdfTriageAndGovernance(unittest.TestCase):
         res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 9, is_tagged=False)
         self.assertTrue(res["allowed"])
         self.assertEqual(res["reason"], "archived_exempt")
+
+    def test_clean_companion_body_html_dedupes_h1_and_builds_lists(self):
+        raw = (
+            '<article class="accessible-pdf-doc">'
+            '<h1>Fall Meeting — Packet</h1>'
+            '<section><h2>Page 1</h2>'
+            '<p>Agenda:<br />▪<br />Call to Order<br />▪<br />Old Business<br />o<br />Minutes<br />Email<br />:<br />Done</p>'
+            '</section></article>'
+        )
+        cleaned = _clean_companion_body_html(raw, "Fall Meeting — Packet")
+        self.assertNotIn("<h1>", cleaned)
+        self.assertNotIn("<article", cleaned)
+        self.assertIn("<ul>", cleaned)
+        self.assertIn("<li>Call to Order", cleaned)
+        self.assertIn("<li>Minutes</li>", cleaned)
+        self.assertNotIn("Email<br />:", cleaned)
 
 
 if __name__ == "__main__":
