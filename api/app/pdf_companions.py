@@ -843,11 +843,23 @@ def _norm_text(raw: str) -> str:
     return " ".join(html.unescape(_TAG_STRIP_RE.sub(" ", raw or "")).split()).lower()
 
 
+def _is_continuation_line(prev_plain: str, cur_plain: str) -> bool:
+    if not prev_plain or not cur_plain:
+        return False
+    if cur_plain in _BULLET_MARKERS or cur_plain in _SUB_BULLET_MARKERS:
+        return False
+    if prev_plain.endswith((",", "-", "–", "—")):
+        return True
+    if prev_plain.count("(") > prev_plain.count(")"):
+        return True
+    return False
+
+
 def _format_br_paragraph(inner_html: str) -> str:
     if not _BR_SPLIT_RE.search(inner_html):
         return f"<p>{inner_html}</p>"
     raw_lines = [ln.strip() for ln in _BR_SPLIT_RE.split(inner_html)]
-    # Collapse dangling punctuation lines (e.g., "Email" / ":")
+    # Step 1: collapse dangling punctuation lines (e.g., "Email" / ":")
     lines: list[str] = []
     for ln in raw_lines:
         if not ln:
@@ -856,6 +868,21 @@ def _format_br_paragraph(inner_html: str) -> str:
             lines[-1] = f"{lines[-1]}{ln}"
         else:
             lines.append(ln)
+
+    # Step 2: merge wrapped continuation lines (unclosed parens, trailing commas)
+    merged: list[str] = []
+    for ln in lines:
+        plain = html.unescape(_TAG_STRIP_RE.sub("", ln)).strip()
+        if merged:
+            prev_plain = html.unescape(_TAG_STRIP_RE.sub("", merged[-1])).strip()
+            if (
+                prev_plain not in _BULLET_MARKERS
+                and prev_plain not in _SUB_BULLET_MARKERS
+                and _is_continuation_line(prev_plain, plain)
+            ):
+                merged[-1] = f"{merged[-1]} {ln}"
+                continue
+        merged.append(ln)
 
     out: list[str] = []
     para_buf: list[str] = []
@@ -889,39 +916,47 @@ def _format_br_paragraph(inner_html: str) -> str:
             in_ul = False
 
     i = 0
-    while i < len(lines):
-        plain = html.unescape(_TAG_STRIP_RE.sub("", lines[i])).strip()
-        if plain in _BULLET_MARKERS and i + 1 < len(lines):
+    while i < len(merged):
+        plain = html.unescape(_TAG_STRIP_RE.sub("", merged[i])).strip()
+        if plain in _BULLET_MARKERS and i + 1 < len(merged):
             flush_para()
             close_li()
             if not in_ul:
                 out.append("<ul>")
                 in_ul = True
-            out.append(f"<li>{lines[i + 1]}")
+            out.append(f"<li>{merged[i + 1]}")
             li_open = True
             i += 2
             continue
-        if plain in _SUB_BULLET_MARKERS and i + 1 < len(lines):
+        if plain in _SUB_BULLET_MARKERS and i + 1 < len(merged):
             flush_para()
             if not in_ul:
                 out.append("<ul>")
                 in_ul = True
-                out.append("<li>")
-                li_open = True
+                out.append(f"<li>{merged[i + 1]}</li>")
+                i += 2
+                continue
+            if not li_open:
+                out.append(f"<li>{merged[i + 1]}</li>")
+                i += 2
+                continue
             if not in_sub_ul:
                 out.append("<ul>")
                 in_sub_ul = True
-            out.append(f"<li>{lines[i + 1]}</li>")
+            out.append(f"<li>{merged[i + 1]}</li>")
             i += 2
             continue
         if in_ul and plain.endswith(":"):
             close_ul()
-            para_buf.append(lines[i])
+            para_buf.append(merged[i])
             i += 1
             continue
         if in_ul:
             close_ul()
-        para_buf.append(lines[i])
+        # Separate heading-like label lines (ending in ":") cleanly into their own paragraph
+        if plain.endswith(":") and para_buf:
+            flush_para()
+        para_buf.append(merged[i])
         i += 1
 
     close_ul()
