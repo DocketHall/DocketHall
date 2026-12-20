@@ -75,7 +75,7 @@ jobs:
         run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm test && npm run build
 
   playwright-e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [backend-and-static-tests, frontend-tests-and-build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
