@@ -2044,32 +2044,17 @@ def export_tax_certification_pdf(
     _: dict = Depends(_require_utilities_staff),
 ):
     from datetime import date
-    from xml.sax.saxutils import escape as _xml_escape
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import letter
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from .pdf_ua import data_table_html, esc, render_pdf_ua
 
     yr = year or date.today().year
     with pool.connection() as conn:
         settings, items = _load_tax_certification_rows(conn, yr)
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=36, rightMargin=36, topMargin=40, bottomMargin=40)
-    styles = getSampleStyleSheet()
-    util_name = _xml_escape(str(settings.get("utility_name") or "City Municipal Utility"))
-    county = _xml_escape(str(settings.get("tax_cert_county_name") or "County Auditor / Treasurer"))
+    util_name = str(settings.get("utility_name") or "City Municipal Utility")
+    county = str(settings.get("tax_cert_county_name") or "County Auditor / Treasurer")
     total_sum = sum(it["total_certified"] for it in items)
-
-    story = [
-        Paragraph(f"<b>{util_name}</b>", styles["Title"]),
-        Paragraph(f"Year-End Delinquent Utility Assessment Roll — Certified to Property Taxes ({yr})", styles["Heading2"]),
-        Paragraph(f"Submitted to: {county} &nbsp;&middot;&nbsp; Accounts Certified: {len(items)} &nbsp;&middot;&nbsp; Total Assessment: ${total_sum:,.2f}", styles["Normal"]),
-        Spacer(1, 12),
-    ]
-    rows = [["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]]
-    for it in items:
-        rows.append([
+    rows = [
+        [
             it["parcel_id"] or "—",
             it["service_address"] or "—",
             it["account_number"],
@@ -2077,29 +2062,25 @@ def export_tax_certification_pdf(
             f"${it['utility_balance']:,.2f}",
             f"${it['admin_fee']:,.2f}",
             f"${it['total_certified']:,.2f}",
-        ])
-    if not items:
-        rows.append(["—", "No delinquent accounts meeting certification threshold", "—", "—", "$0.00", "$0.00", "$0.00"])
-    tbl = Table(rows, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 8),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
-        ("ALIGN", (4, 1), (-1, -1), "RIGHT"),
-    ]))
-    story.extend([
-        tbl,
-        Spacer(1, 22),
-        Paragraph("I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.", styles["Normal"]),
-        Spacer(1, 24),
-        Paragraph("___________________________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ___________________", styles["Normal"]),
-        Paragraph("City Clerk / Utility Billing Officer", styles["Normal"]),
-    ])
-    doc.build(story)
+        ]
+        for it in items
+    ]
+    if not rows:
+        rows = [["—", "No delinquent accounts meeting certification threshold", "—", "—", "$0.00", "$0.00", "$0.00"]]
+
+    headers = ["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]
+    body = (
+        f"<h1>{esc(util_name)}</h1>"
+        f"<h2>Year-End Delinquent Utility Assessment Roll — Certified to Property Taxes ({yr})</h2>"
+        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts Certified: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
+        f"{data_table_html(headers, rows)}"
+        '<p style="margin-top:18pt;">I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.</p>'
+        '<p style="margin-top:24pt;">___________________________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ___________________</p>'
+        "<p>City Clerk / Utility Billing Officer</p>"
+    )
+    pdf_bytes = render_pdf_ua(f"Delinquent Utility Assessment Roll ({yr})", body, margin="0.5in")
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="delinquent_utility_tax_roll_{yr}.pdf"',

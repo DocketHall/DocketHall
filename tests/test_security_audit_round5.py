@@ -66,12 +66,13 @@ class SecurityAuditRound5Tests(unittest.TestCase):
         self.assertIn('tname == "outbound_webhooks"', backup_src)
         self.assertIn('tenant_object_key(f"codification/images/{sid}/")', backup_src)
 
-        # 6. Utility tax certification PDF escapes XML markup in Paragraph()
+        # 6. Utility tax certification PDF escapes HTML/XML markup in PDF/UA template
         util_src = (API_APP / "utilities.py").read_text(encoding="utf-8")
         tax_pdf_block = util_src.split("def export_tax_certification_pdf", 1)[1].split("def mark_tax_certification_applied", 1)[0]
-        self.assertIn("from xml.sax.saxutils import escape as _xml_escape", tax_pdf_block)
-        self.assertIn("_xml_escape(str(settings.get(\"utility_name\")", tax_pdf_block)
-        self.assertIn("_xml_escape(str(settings.get(\"tax_cert_county_name\")", tax_pdf_block)
+        self.assertIn("from .pdf_ua import data_table_html, esc, render_pdf_ua", tax_pdf_block)
+        self.assertIn("esc(util_name)", tax_pdf_block)
+        self.assertIn("esc(county)", tax_pdf_block)
+        self.assertIn("data_table_html(headers, rows)", tax_pdf_block)
 
         # 7. META_API_KEY supports *_FILE secret loading
         providers_src = (API_APP / "ai_assistant" / "providers.py").read_text(encoding="utf-8")

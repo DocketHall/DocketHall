@@ -688,46 +688,15 @@ def export_assessor_report_csv(
 
 
 def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], col_widths: list[int]) -> bytes:
-    from xml.sax.saxutils import escape as _xml_escape
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import landscape, letter
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from ..pdf_ua import data_table_html, esc, render_pdf_ua
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(letter), leftMargin=28, rightMargin=28, topMargin=32, bottomMargin=28)
-    styles = getSampleStyleSheet()
-    cell_style = styles["Normal"].clone("TblCell")
-    cell_style.fontSize = 7.5
-    cell_style.leading = 9.5
-    hdr_style = styles["Normal"].clone("TblHdr")
-    hdr_style.fontSize = 8
-    hdr_style.leading = 10
-    hdr_style.textColor = colors.white
-
-    story = [
-        Paragraph(f"<b>{_xml_escape(title)}</b>", styles["Title"]),
-        Paragraph(_xml_escape(subtitle), styles["Normal"]),
-        Spacer(1, 10),
-    ]
-    tbl_data = [[Paragraph(f"<b>{_xml_escape(h)}</b>", hdr_style) for h in headers]]
-    for row in data_rows:
-        tbl_data.append([Paragraph(_xml_escape(str(v or "")), cell_style) for v in row])
-    if len(tbl_data) == 1:
-        tbl_data.append([Paragraph("No matching permits.", cell_style)] + [""] * (len(headers) - 1))
-
-    tbl = Table(tbl_data, colWidths=col_widths, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-    ]))
-    story.append(tbl)
-    doc.build(story)
-    return buf.getvalue()
+    rows = data_rows if data_rows else [["No matching permits."] + [""] * (len(headers) - 1)]
+    body = (
+        f"<h1>{esc(title)}</h1>"
+        f'<p class="subtitle">{esc(subtitle)}</p>'
+        f"{data_table_html(headers, rows)}"
+    )
+    return render_pdf_ua(title, body, landscape=True, margin="0.4in")
 
 
 @router.get("/reports/assessor.pdf")

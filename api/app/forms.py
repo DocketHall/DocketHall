@@ -31,10 +31,6 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
 from .blog_utils import validate_optional_email
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
@@ -851,29 +847,15 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
     fields = list(row[8]) if isinstance(row[8], list) else []
     label_map = {f["key"]: f.get("label") or f["key"] for f in fields if isinstance(f, dict) and f.get("key")}
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, title=f"Submission #{sub_id}")
-    styles = getSampleStyleSheet()
-    story = [
-        Paragraph(f"<b>{_xml_escape(str(row[6]))}</b>", styles["Title"]),
-        Paragraph(f"Submission #{sub_id} · Status: <b>{_xml_escape(str(row[4]))}</b>", styles["Normal"]),
-        Spacer(1, 10),
-    ]
+    from .pdf_ua import esc, kv_table_html, render_pdf_ua
+
     meta_rows = [
-        ["Submitter", row[1] or "Anonymous"],
-        ["Email", row[2] or "—"],
-        ["Submitted At", row[5].isoformat() if row[5] else "—"],
+        ("Submitter", row[1] or "Anonymous"),
+        ("Email", row[2] or "—"),
+        ("Submitted At", row[5].isoformat() if row[5] else "—"),
     ]
-    t = Table(meta_rows, colWidths=[130, 370])
-    t.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f5f9")),
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(t)
-    story.extend([Spacer(1, 14), Paragraph("<b>Submitted Responses</b>", styles["Heading3"])])
     ordered_keys = [k for k in label_map if k in resp] + [k for k in resp if k not in label_map]
+    response_rows = []
     for k in ordered_keys:
         lbl = label_map.get(k, k.replace("_", " ").title())
         val = resp.get(k)
@@ -884,9 +866,15 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
                 txt = json.dumps(val)
         else:
             txt = str(val or "—")
-        story.append(Paragraph(f"<b>{_xml_escape(str(lbl))}:</b> {_xml_escape(txt)}", styles["Normal"]))
-        story.append(Spacer(1, 6))
-    doc.build(story)
+        response_rows.append((str(lbl), txt))
+    body = (
+        f"<h1>{esc(row[6])}</h1>"
+        f'<p class="meta">Submission #{sub_id} · Status: <strong>{esc(row[4])}</strong></p>'
+        f"{kv_table_html(meta_rows, caption='Submission Details')}"
+        "<h2>Submitted Responses</h2>"
+        f"{kv_table_html(response_rows) if response_rows else '<p>No responses recorded.</p>'}"
+    )
+    pdf_bytes = render_pdf_ua(f"{row[6]} — Submission #{sub_id}", body)
     record_audit(
         user["username"],
         "form.submission_pdf",
@@ -895,7 +883,7 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
         f"Exported submission #{sub_id} PDF for '{row[6]}'",
     )
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="submission-{sub_id}.pdf"',

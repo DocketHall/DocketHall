@@ -563,47 +563,32 @@ def get_section_pdf(section_id: int, request: Request):
         if target_host and target_host in allowed_hosts:
             return RedirectResponse(url=src_url, status_code=302)
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
-    styles = getSampleStyleSheet()
-    story = [
-        Paragraph(f"<b>{_xml_escape(str(row[7] or ''))} {_xml_escape(str(row[8] or ''))}</b>", styles["Normal"]),
-        Paragraph(f"<b>Section {_xml_escape(str(row[0] or ''))} — {_xml_escape(str(row[1] or ''))}</b>", styles["Title"]),
+    from ..pdf_ua import esc, render_pdf_ua
+
+    parts = [
+        f'<p class="meta">{esc(row[7] or "")} {esc(row[8] or "")}</p>',
+        f"<h1>Section {esc(row[0] or '')} — {esc(row[1] or '')}</h1>",
     ]
     if row[3] or row[4]:
-        story.append(
-            Paragraph(
-                f"Ordinance: {_xml_escape(str(row[3] or '—'))} | Effective: {_xml_escape(str(row[4] or '—'))}",
-                styles["Normal"],
-            )
-        )
-    story.append(Spacer(1, 12))
+        parts.append(f'<p class="meta">Ordinance: {esc(row[3] or "—")} | Effective: {esc(row[4] or "—")}</p>')
     if (row[2] or "").strip():
         for para in row[2].splitlines():
             if para.strip():
-                story.append(Paragraph(_xml_escape(para.strip()), styles["Normal"]))
-                story.append(Spacer(1, 6))
+                parts.append(f"<p>{esc(para.strip())}</p>")
     elif not child_rows:
-        story.append(Paragraph("Full text available in the official City Code PDF.", styles["Normal"]))
+        parts.append("<p>Full text available in the official City Code PDF.</p>")
 
     for c_num, c_title, c_body, c_ord, c_eff, _ in child_rows:
-        story.append(Spacer(1, 8))
-        story.append(Paragraph(f"<b>Sec. {_xml_escape(str(c_num))} — {_xml_escape(str(c_title))}</b>", styles["Heading2"]))
+        parts.append(f"<h2>Sec. {esc(c_num)} — {esc(c_title)}</h2>")
         if c_ord or c_eff:
-            story.append(
-                Paragraph(
-                    f"<i>Ordinance: {_xml_escape(c_ord or '—')} | Effective: {_xml_escape(c_eff or '—')}</i>",
-                    styles["Normal"],
-                )
-            )
+            parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
         for para in (c_body or "").splitlines():
             if para.strip():
-                story.append(Paragraph(_xml_escape(para.strip()), styles["Normal"]))
-                story.append(Spacer(1, 4))
+                parts.append(f"<p>{esc(para.strip())}</p>")
 
-    doc.build(story)
+    pdf_bytes = render_pdf_ua(f"Section {row[0] or ''} — {row[1] or ''}", "".join(parts))
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="Section-{safe_sec}.pdf"',

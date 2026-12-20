@@ -25,10 +25,6 @@ from xml.sax.saxutils import escape as _xml_escape
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
@@ -272,34 +268,43 @@ def record_compliance_inspection(
     return _row_to_comp_program(row)
 
 
-def _qr_verification_block(label: str, verify_url: str, styles) -> list:
-    from reportlab.graphics.barcode import qr as _rl_qr
-    from reportlab.graphics.shapes import Drawing
-    w = _rl_qr.QrCodeWidget(verify_url)
-    b = w.getBounds()
-    bw = max(1.0, b[2] - b[0])
-    bh = max(1.0, b[3] - b[1])
-    d = Drawing(64, 64, transform=[64.0 / bw, 0, 0, 64.0 / bh, 0, 0])
-    d.add(w)
-    tbl = Table(
-        [[
-            Paragraph(
-                f"<b>Official Verification</b><br/>{_xml_escape(label)}<br/>"
-                f"Authorized Official: ___________________________<br/>"
-                f"Verify: {_xml_escape(verify_url)}",
-                styles["Normal"],
-            ),
-            d,
-        ]],
-        colWidths=[420, 80],
+def _qr_verification_html(label: str, verify_url: str) -> str:
+    from ..pdf_ua import esc
+
+    qr_svg = ""
+    try:
+        from reportlab.graphics import renderSVG
+        from reportlab.graphics.barcode import qr as _rl_qr
+        from reportlab.graphics.shapes import Drawing
+
+        w = _rl_qr.QrCodeWidget(verify_url)
+        b = w.getBounds()
+        bw = max(1.0, b[2] - b[0])
+        bh = max(1.0, b[3] - b[1])
+        d = Drawing(64, 64, transform=[64.0 / bw, 0, 0, 64.0 / bh, 0, 0])
+        d.add(w)
+        qr_svg = renderSVG.drawToString(d)
+        if isinstance(qr_svg, bytes):
+            qr_svg = qr_svg.decode("utf-8", errors="ignore")
+    except Exception:
+        qr_svg = ""
+
+    qr_cell = (
+        f'<td style="width:76pt;text-align:center;vertical-align:middle;" aria-label="Verification QR code">{qr_svg}</td>'
+        if qr_svg
+        else ""
     )
-    tbl.setStyle(TableStyle([
-        ("BOX", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f8fafc")),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("PADDING", (0, 0), (-1, -1), 8),
-    ]))
-    return [Spacer(1, 16), tbl]
+    return (
+        '<table style="margin-top:16pt;background:#f8fafc;"><tbody><tr>'
+        '<td style="vertical-align:middle;">'
+        "<strong>Official Verification</strong><br/>"
+        f"{esc(label)}<br/>"
+        "Authorized Official: ___________________________<br/>"
+        f"Verify: {esc(verify_url)}"
+        "</td>"
+        f"{qr_cell}"
+        "</tr></tbody></table>"
+    )
 
 
 @router.get("/compliance-programs/{prog_id}/certificate")
@@ -307,6 +312,9 @@ def get_compliance_certificate_pdf(
     prog_id: int,
     _: dict = Depends(require_permission("permits.manage")),
 ):
+    from ..pdf_ua import esc, kv_table_html, render_pdf_ua
+    from ..tenancy import resolve_tenant_base_url
+
     with pool.connection() as conn:
         row = conn.execute(
             sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
@@ -315,42 +323,30 @@ def get_compliance_certificate_pdf(
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
     p = _row_to_comp_program(row)
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54)
-    styles = getSampleStyleSheet()
     cert_num = p["certificate_number"] or f"PROG-{p['id']}"
-    story = [
-        Paragraph(f"<b>CERTIFICATE OF COMPLIANCE — {_xml_escape(p['program_type'].upper())}</b>", styles["Title"]),
-        Paragraph(f"Certificate Number: <b>{_xml_escape(cert_num)}</b>", styles["Normal"]),
-        Spacer(1, 12),
-    ]
     tbl_rows = [
-        ["Program Type", p["program_type"]],
-        ["Property Address", p["property_address"]],
-        ["Parcel ID / Units", f"{p['parcel_id'] or '—'} / {p['unit_count']} unit(s)"],
-        ["Property Owner", p["owner_name"] or "—"],
-        ["Local Agent", f"{p['local_agent_name'] or '—'} ({p['local_agent_phone'] or '—'})"],
-        ["Last Inspection", f"{p['last_inspected_date'] or '—'} ({p['last_result'].title()})"],
-        ["Inspector", p["inspector"] or "—"],
-        ["Next Inspection Due", p["next_inspection_date"] or "—"],
-        ["Status", p["status"].replace("_", " ").title()],
+        ("Program Type", p["program_type"]),
+        ("Property Address", p["property_address"]),
+        ("Parcel ID / Units", f"{p['parcel_id'] or '—'} / {p['unit_count']} unit(s)"),
+        ("Property Owner", p["owner_name"] or "—"),
+        ("Local Agent", f"{p['local_agent_name'] or '—'} ({p['local_agent_phone'] or '—'})"),
+        ("Last Inspection", f"{p['last_inspected_date'] or '—'} ({p['last_result'].title()})"),
+        ("Inspector", p["inspector"] or "—"),
+        ("Next Inspection Due", p["next_inspection_date"] or "—"),
+        ("Status", p["status"].replace("_", " ").title()),
     ]
-    tbl = Table(tbl_rows, colWidths=[150, 350])
-    tbl.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eef2f6")),
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(tbl)
-    from ..tenancy import resolve_tenant_base_url
-
     base_url = resolve_tenant_base_url()
     verify_url = f"{base_url}/app/compliance-programs" if base_url else "/app/compliance-programs"
-    story.extend(_qr_verification_block(f"Compliance Certificate {cert_num} — {p['property_address']}", verify_url, styles))
-    doc.build(story)
+    verify_label = f"Compliance Certificate {cert_num} — {p['property_address']}"
+    body = (
+        f"<h1>Certificate of Compliance — {esc(p['program_type'].upper())}</h1>"
+        f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
+        f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
+        f"{_qr_verification_html(verify_label, verify_url)}"
+    )
+    pdf_bytes = render_pdf_ua(f"Compliance Certificate {cert_num}", body)
     return Response(
-        content=buf.getvalue(),
+        content=pdf_bytes,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="compliance-{prog_id}.pdf"',
