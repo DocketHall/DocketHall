@@ -17,7 +17,28 @@
 from __future__ import annotations
 
 import html
+import re
+import unicodedata
 from typing import Iterable, Sequence
+
+# Unicode Mathematical Alphanumeric Symbols (U+1D400..U+1D7FF) and letterlike
+# italic/script characters (e.g. U+210E Planck constant 'ℎ' -> 'h') are not
+# present in Liberation Sans and cause veraPDF ISO 14289-1:2014 7.21.8 (.notdef)
+# failures plus poor screen-reader pronunciation.
+_MATH_STYLE_RE = re.compile(r"[\u2100-\u214f\U0001d400-\U0001d7ff]")
+
+
+def normalize_pdf_text(text: str) -> str:
+    """Normalize mathematical-styled Unicode letters/digits to plain glyphs."""
+    if not text or not _MATH_STYLE_RE.search(text):
+        return text
+
+    def _repl(match: re.Match[str]) -> str:
+        ch = match.group(0)
+        norm = unicodedata.normalize("NFKC", ch)
+        return norm if norm.isascii() and norm.isalnum() else ch
+
+    return _MATH_STYLE_RE.sub(_repl, text)
 
 
 def esc(val: object) -> str:
@@ -141,4 +162,4 @@ def render_pdf_ua(
 </html>"""
     from weasyprint import HTML
 
-    return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
+    return HTML(string=normalize_pdf_text(full_html), url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
