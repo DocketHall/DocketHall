@@ -149,7 +149,7 @@ def _render_utility_batch_pdf(bills: list[dict]) -> bytes:
 def _render_bill_pdf(bill: dict) -> bytes:
     if bill.get("statement_meta"):
         return _render_utility_statement_pdf(bill)
-    from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
+    from ..pdf_ua import data_table_html, kv_table_html, render_pdf_ua
 
     details = [
         ("Reference #", bill["reference_number"]),

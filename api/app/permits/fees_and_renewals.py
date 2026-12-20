@@ -16,12 +16,10 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Itemized fee ledger, escrow, receipts, neighbor notices, and recurring renewals."""
 from datetime import date, timedelta
-import io
 import json
 import logging
 import os
 import re
-from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response

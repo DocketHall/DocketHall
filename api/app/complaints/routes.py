@@ -17,7 +17,6 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
-import io
 import logging
 from datetime import date
 

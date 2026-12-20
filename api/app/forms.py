@@ -22,7 +22,6 @@ import threading
 import time
 from typing import Any, Literal
 
-from xml.sax.saxutils import escape as _xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
