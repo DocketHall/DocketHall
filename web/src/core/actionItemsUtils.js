@@ -25,6 +25,7 @@ export const CATEGORY_LABELS = {
   blog: 'Blog',
   notices: 'Notices',
   citations: 'Citations',
+  accessibility: 'Accessibility',
 };
 
 export function formatRelativeTime(iso) {

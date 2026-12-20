@@ -42,7 +42,15 @@ _VALID_SOURCE_TYPES = (
     "record",
 )
 _VALID_METHODS = ("ocr_deterministic", "ai_draft", "manual")
+_VALID_TRIAGE_STATUSES = ("active", "archive_candidate", "archived_exempt")
+_VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
+_VALID_POLICIES = ("advisory", "strict")
 _MAX_HTML_BYTES = 2 * 1024 * 1024  # 2 MiB per companion
+_REQUIRED_CHECKLIST_KEYS = (
+    "numbers_dates_checked",
+    "headings_tables_order_checked",
+    "alt_text_checked",
+)
 
 COMPANIONS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS accessible_html_companions (
@@ -76,6 +84,48 @@ CREATE INDEX IF NOT EXISTS idx_a11y_companions_status
 CREATE INDEX IF NOT EXISTS idx_a11y_companions_source_sha
     ON accessible_html_companions (source_sha256)
     WHERE source_sha256 <> '';
+
+CREATE TABLE IF NOT EXISTS pdf_triage_status (
+    source_type         TEXT NOT NULL CHECK (source_type IN ('agenda_document', 'agenda_packet', 'agenda_minutes', 'notice', 'codification', 'record')),
+    source_id           BIGINT NOT NULL,
+    triage_status       TEXT NOT NULL DEFAULT 'active' CHECK (triage_status IN ('active', 'archive_candidate', 'archived_exempt')),
+    exempt_reason       TEXT NOT NULL DEFAULT '',
+    source_sha256       TEXT NOT NULL DEFAULT '',
+    updated_by          TEXT NOT NULL DEFAULT '',
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (source_type, source_id)
+);
+CREATE INDEX IF NOT EXISTS idx_pdf_triage_status
+    ON pdf_triage_status (triage_status, source_type);
+
+CREATE TABLE IF NOT EXISTS pdf_remediation_requests (
+    id                  BIGSERIAL PRIMARY KEY,
+    source_type         TEXT NOT NULL DEFAULT '',
+    source_id           BIGINT,
+    document_title      TEXT NOT NULL,
+    document_url        TEXT NOT NULL DEFAULT '',
+    requester_name      TEXT NOT NULL DEFAULT '',
+    requester_email     TEXT NOT NULL DEFAULT '',
+    notes               TEXT NOT NULL DEFAULT '',
+    status              TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'fulfilled', 'declined')),
+    sla_target_days     INTEGER NOT NULL DEFAULT 5,
+    due_at              TIMESTAMPTZ,
+    resolution_note     TEXT NOT NULL DEFAULT '',
+    resolved_by         TEXT NOT NULL DEFAULT '',
+    resolved_at         TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pdf_remediation_requests_status
+    ON pdf_remediation_requests (status, due_at);
+
+CREATE TABLE IF NOT EXISTS pdf_accessibility_settings (
+    id                  INTEGER PRIMARY KEY CHECK (id = 1),
+    publish_policy      TEXT NOT NULL DEFAULT 'advisory' CHECK (publish_policy IN ('advisory', 'strict')),
+    remediation_sla_days INTEGER NOT NULL DEFAULT 5,
+    updated_by          TEXT NOT NULL DEFAULT '',
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 
@@ -83,6 +133,10 @@ def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(424310)")
         conn.execute(COMPANIONS_SCHEMA)
+        conn.execute(
+            "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) "
+            "VALUES (1, 'advisory', 5) ON CONFLICT (id) DO NOTHING"
+        )
 
 
 _ALLOWED_A11Y_TAGS = frozenset({
@@ -178,7 +232,7 @@ def html_to_plain_text(safe_html: str) -> str:
 
 
 def mark_companion_stale_if_changed(conn, source_type: str, source_id: int, new_sha256: str) -> bool:
-    """Mark an approved/draft companion stale when its source PDF content changes."""
+    """Mark an approved/draft companion stale and auto-revoke archived_exempt when source PDF changes."""
     if not new_sha256 or source_type not in _VALID_SOURCE_TYPES:
         return False
     cur = conn.execute(
@@ -190,7 +244,68 @@ def mark_companion_stale_if_changed(conn, source_type: str, source_id: int, new_
         "RETURNING id",
         (source_type, source_id, new_sha256),
     ).fetchone()
+    # ADA Title II archived web content must remain unmodified: revoke archived_exempt if file changed.
+    conn.execute(
+        "UPDATE pdf_triage_status "
+        "SET triage_status = 'active', "
+        "    exempt_reason = '', "
+        "    source_sha256 = %s, "
+        "    updated_by = 'system:file-changed', "
+        "    updated_at = now() "
+        "WHERE source_type = %s AND source_id = %s "
+        "AND triage_status = 'archived_exempt' "
+        "AND (source_sha256 = '' OR source_sha256 <> %s)",
+        (new_sha256, source_type, source_id, new_sha256),
+    )
     return cur is not None
+
+
+def _get_pdf_settings_row(conn) -> dict[str, Any]:
+    row = conn.execute(
+        "SELECT publish_policy, remediation_sla_days, updated_by, updated_at "
+        "FROM pdf_accessibility_settings WHERE id = 1"
+    ).fetchone()
+    if not row:
+        return {"publish_policy": "advisory", "remediation_sla_days": 5, "updated_by": "", "updated_at": None}
+    return {
+        "publish_policy": row[0] if row[0] in _VALID_POLICIES else "advisory",
+        "remediation_sla_days": int(row[1] or 5),
+        "updated_by": row[2] or "",
+        "updated_at": row[3].isoformat() if row[3] else None,
+    }
+
+
+def check_pdf_publish_policy(
+    conn,
+    user: dict,
+    source_type: str,
+    source_id: int,
+    *,
+    is_tagged: bool,
+) -> dict[str, Any]:
+    """Evaluate strict/advisory tenant publishing policy for an untagged public PDF."""
+    settings = _get_pdf_settings_row(conn)
+    policy = settings["publish_policy"]
+    if is_tagged or policy != "strict" or user.get("role") == "admin":
+        return {"allowed": True, "policy": policy, "reason": ""}
+    if source_type in _VALID_SOURCE_TYPES:
+        comp = conn.execute(
+            "SELECT status FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
+            (source_type, source_id),
+        ).fetchone()
+        if comp and comp[0] == "approved":
+            return {"allowed": True, "policy": policy, "reason": "companion_approved"}
+        triage = conn.execute(
+            "SELECT triage_status, exempt_reason FROM pdf_triage_status WHERE source_type = %s AND source_id = %s",
+            (source_type, source_id),
+        ).fetchone()
+        if triage and triage[0] == "archived_exempt" and (triage[1] or "").strip():
+            return {"allowed": True, "policy": policy, "reason": "archived_exempt"}
+    return {
+        "allowed": False,
+        "policy": policy,
+        "reason": "Strict PDF accessibility policy requires a tagged PDF, an approved Accessible HTML companion, or an archived_exempt justification before non-admins can publish.",
+    }
 
 
 def _validate_source_type(source_type: str) -> str:
@@ -314,26 +429,321 @@ def upsert_companion_draft(
     return _row_to_companion(row)
 
 
+class CompanionApproveIn(BaseModel):
+    numbers_dates_checked: bool = False
+    headings_tables_order_checked: bool = False
+    alt_text_checked: bool = False
+    visual_keyboard_checked: bool = False
+    review_note: str = Field("", max_length=500)
+
+
 @router.post("/companions/{source_type}/{source_id}/approve")
 def approve_companion(
     source_type: str,
     source_id: int,
+    body: CompanionApproveIn | None = None,
     user: dict = Depends(require_permission("agendas.manage", "settings.manage")),
 ):
     require_not_demo_mode("Approving accessible HTML companions")
     st = _validate_source_type(source_type)
+    checklist_notes: list[str] = []
+    if body is not None:
+        missing = [
+            k for k in _REQUIRED_CHECKLIST_KEYS
+            if not bool(getattr(body, k, False))
+        ]
+        if missing:
+            raise HTTPException(
+                status_code=400,
+                detail="Please complete the required human QA checklist before approving: " + ", ".join(missing),
+            )
+        checklist_notes.append("Checklist verified: numbers/dates, headings/tables order, alt text")
+        if body.visual_keyboard_checked:
+            checklist_notes.append("Spot-checked visually / with keyboard navigation")
+        if body.review_note.strip():
+            checklist_notes.append(f"Reviewer note: {body.review_note.strip()}")
+
     with pool.connection() as conn:
+        existing = conn.execute(
+            "SELECT review_notes FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
+            (st, source_id),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Accessible HTML companion not found")
+        merged_notes = list(existing[0]) if isinstance(existing[0], list) else []
+        merged_notes.extend(checklist_notes)
+        merged_notes = merged_notes[-50:]
         row = conn.execute(
             "UPDATE accessible_html_companions "
-            "SET status = 'approved', reviewed_by = %s, reviewed_at = now(), published_at = COALESCE(published_at, now()), updated_at = now() "
+            "SET status = 'approved', review_notes = %s, reviewed_by = %s, reviewed_at = now(), "
+            "    published_at = COALESCE(published_at, now()), updated_at = now() "
             "WHERE source_type = %s AND source_id = %s "
             f"RETURNING {_COMPANION_COLS}",
-            (user["username"], st, source_id),
+            (Jsonb(merged_notes), user["username"], st, source_id),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Accessible HTML companion not found")
     record_audit(user["username"], "pdf.companion_approve", st, str(source_id), f"Approved accessible HTML companion for {st} #{source_id}")
     return _row_to_companion(row)
+
+
+class TriageUpdateIn(BaseModel):
+    triage_status: str = Field(..., max_length=32)
+    exempt_reason: str = Field("", max_length=500)
+    source_sha256: str = Field("", max_length=128)
+
+
+@router.get("/triage")
+def list_pdf_triage(
+    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, updated_at "
+            "FROM pdf_triage_status ORDER BY updated_at DESC"
+        ).fetchall()
+    return {
+        "items": [
+            {
+                "source_type": r[0],
+                "source_id": r[1],
+                "triage_status": r[2],
+                "exempt_reason": r[3],
+                "source_sha256": r[4],
+                "updated_by": r[5],
+                "updated_at": r[6].isoformat() if r[6] else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.put("/triage/{source_type}/{source_id}")
+def upsert_pdf_triage(
+    source_type: str,
+    source_id: int,
+    body: TriageUpdateIn,
+    user: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+):
+    require_not_demo_mode("Updating PDF triage status")
+    st = _validate_source_type(source_type)
+    triage_status = (body.triage_status or "").strip().lower()
+    if triage_status not in _VALID_TRIAGE_STATUSES:
+        raise HTTPException(status_code=400, detail="Unsupported triage status")
+    reason = (body.exempt_reason or "").strip()
+    if triage_status == "archived_exempt" and len(reason) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="A brief reason (at least 8 characters) is required to mark a PDF as archived_exempt.",
+        )
+    if triage_status != "archived_exempt":
+        reason = ""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (source_type, source_id) DO UPDATE SET "
+            "  triage_status = EXCLUDED.triage_status, "
+            "  exempt_reason = EXCLUDED.exempt_reason, "
+            "  source_sha256 = CASE WHEN EXCLUDED.source_sha256 <> '' THEN EXCLUDED.source_sha256 ELSE pdf_triage_status.source_sha256 END, "
+            "  updated_by = EXCLUDED.updated_by, "
+            "  updated_at = now() "
+            "RETURNING source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, updated_at",
+            (st, source_id, triage_status, reason, body.source_sha256.strip(), user["username"]),
+        ).fetchone()
+    record_audit(
+        user["username"],
+        "pdf.triage_update",
+        st,
+        str(source_id),
+        f"Set PDF triage status for {st} #{source_id} to {triage_status}" + (f" ({reason[:120]})" if reason else ""),
+    )
+    return {
+        "source_type": row[0],
+        "source_id": row[1],
+        "triage_status": row[2],
+        "exempt_reason": row[3],
+        "source_sha256": row[4],
+        "updated_by": row[5],
+        "updated_at": row[6].isoformat() if row[6] else None,
+    }
+
+
+class RemediationRequestCreateIn(BaseModel):
+    source_type: str = Field("", max_length=64)
+    source_id: int | None = None
+    document_title: str = Field(..., min_length=1, max_length=240)
+    document_url: str = Field("", max_length=500)
+    requester_name: str = Field("", max_length=160)
+    requester_email: str = Field("", max_length=240)
+    notes: str = Field("", max_length=1500)
+
+
+class RemediationRequestUpdateIn(BaseModel):
+    status: str = Field(..., max_length=32)
+    resolution_note: str = Field("", max_length=1000)
+
+
+def _row_to_req(r: tuple) -> dict[str, Any]:
+    return {
+        "id": r[0],
+        "source_type": r[1],
+        "source_id": r[2],
+        "document_title": r[3],
+        "document_url": r[4],
+        "requester_name": r[5],
+        "requester_email": r[6],
+        "notes": r[7],
+        "status": r[8],
+        "sla_target_days": int(r[9] or 5),
+        "due_at": r[10].isoformat() if r[10] else None,
+        "resolution_note": r[11],
+        "resolved_by": r[12],
+        "resolved_at": r[13].isoformat() if r[13] else None,
+        "created_at": r[14].isoformat() if r[14] else None,
+        "updated_at": r[15].isoformat() if r[15] else None,
+    }
+
+
+_REQ_COLS = (
+    "id, source_type, source_id, document_title, document_url, requester_name, requester_email, "
+    "notes, status, sla_target_days, due_at, resolution_note, resolved_by, resolved_at, created_at, updated_at"
+)
+
+
+@router.post("/public/remediation-requests")
+def create_public_remediation_request(body: RemediationRequestCreateIn):
+    """Public intake for requesting an accessible version of a PDF document."""
+    require_not_demo_mode("Submitting accessibility remediation requests")
+    st = (body.source_type or "").strip().lower()
+    if st and st not in _VALID_SOURCE_TYPES:
+        st = ""
+    doc_url = (body.document_url or "").strip()
+    if doc_url and not (doc_url.startswith("/") or doc_url.startswith("http://") or doc_url.startswith("https://")):
+        doc_url = ""
+    with pool.connection() as conn:
+        settings = _get_pdf_settings_row(conn)
+        sla_days = max(1, min(30, int(settings["remediation_sla_days"] or 5)))
+        row = conn.execute(
+            "INSERT INTO pdf_remediation_requests "
+            "(source_type, source_id, document_title, document_url, requester_name, requester_email, notes, "
+            " status, sla_target_days, due_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, 'open', %s, now() + (%s * interval '1 day')) "
+            f"RETURNING {_REQ_COLS}",
+            (
+                st,
+                body.source_id,
+                body.document_title.strip(),
+                doc_url,
+                body.requester_name.strip(),
+                body.requester_email.strip(),
+                body.notes.strip(),
+                sla_days,
+                sla_days,
+            ),
+        ).fetchone()
+    return {
+        **_row_to_req(row),
+        "message": f"Accessibility request received. Target turnaround is {sla_days} business day(s).",
+    }
+
+
+@router.get("/remediation-requests")
+def list_remediation_requests(
+    status: str = "all",
+    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+):
+    st = (status or "all").strip().lower()
+    with pool.connection() as conn:
+        if st in _VALID_REQUEST_STATUSES:
+            rows = conn.execute(
+                f"SELECT {_REQ_COLS} FROM pdf_remediation_requests WHERE status = %s "
+                "ORDER BY due_at ASC NULLS LAST, created_at DESC",
+                (st,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                f"SELECT {_REQ_COLS} FROM pdf_remediation_requests "
+                "ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, "
+                "due_at ASC NULLS LAST, created_at DESC"
+            ).fetchall()
+    return {"items": [_row_to_req(r) for r in rows]}
+
+
+@router.patch("/remediation-requests/{request_id}")
+def update_remediation_request(
+    request_id: int,
+    body: RemediationRequestUpdateIn,
+    user: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+):
+    require_not_demo_mode("Updating accessibility remediation requests")
+    new_status = (body.status or "").strip().lower()
+    if new_status not in _VALID_REQUEST_STATUSES:
+        raise HTTPException(status_code=400, detail="Unsupported request status")
+    is_done = new_status in ("fulfilled", "declined")
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE pdf_remediation_requests "
+            "SET status = %s, resolution_note = %s, "
+            "    resolved_by = CASE WHEN %s THEN %s ELSE resolved_by END, "
+            "    resolved_at = CASE WHEN %s THEN now() ELSE resolved_at END, "
+            "    updated_at = now() "
+            f"WHERE id = %s RETURNING {_REQ_COLS}",
+            (new_status, body.resolution_note.strip(), is_done, user["username"], is_done, request_id),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Remediation request not found")
+    record_audit(
+        user["username"],
+        "pdf.remediation_request_update",
+        "pdf_remediation_request",
+        str(request_id),
+        f"Updated PDF accessibility request #{request_id} to {new_status}",
+    )
+    return _row_to_req(row)
+
+
+class PdfAccessibilitySettingsIn(BaseModel):
+    publish_policy: str = Field("advisory", max_length=32)
+    remediation_sla_days: int = Field(5, ge=1, le=30)
+
+
+@router.get("/settings")
+def get_pdf_accessibility_settings(
+    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+):
+    with pool.connection() as conn:
+        return _get_pdf_settings_row(conn)
+
+
+@router.put("/settings")
+def update_pdf_accessibility_settings(
+    body: PdfAccessibilitySettingsIn,
+    user: dict = Depends(require_permission("settings.manage")),
+):
+    require_not_demo_mode("Updating PDF accessibility settings")
+    policy = (body.publish_policy or "advisory").strip().lower()
+    if policy not in _VALID_POLICIES:
+        raise HTTPException(status_code=400, detail="publish_policy must be 'advisory' or 'strict'")
+    sla_days = max(1, min(30, int(body.remediation_sla_days)))
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days, updated_by, updated_at) "
+            "VALUES (1, %s, %s, %s, now()) "
+            "ON CONFLICT (id) DO UPDATE SET "
+            "  publish_policy = EXCLUDED.publish_policy, "
+            "  remediation_sla_days = EXCLUDED.remediation_sla_days, "
+            "  updated_by = EXCLUDED.updated_by, "
+            "  updated_at = now()",
+            (policy, sla_days, user["username"]),
+        )
+        out = _get_pdf_settings_row(conn)
+    record_audit(
+        user["username"],
+        "pdf.settings_update",
+        "settings",
+        "pdf_accessibility",
+        f"Set PDF publish policy to {policy}, SLA {sla_days} day(s)",
+    )
+    return out
 
 
 @router.delete("/companions/{source_type}/{source_id}")
@@ -433,8 +843,13 @@ def get_public_companion(source_type: str, source_id: int):
             "WHERE source_type = %s AND source_id = %s AND status = 'approved'",
             (st, source_id),
         ).fetchone()
+        triage_row = conn.execute(
+            "SELECT triage_status, exempt_reason FROM pdf_triage_status WHERE source_type = %s AND source_id = %s",
+            (st, source_id),
+        ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Approved accessible HTML companion not found")
+    is_archived_exempt = bool(triage_row and triage_row[0] == "archived_exempt")
     return {
         "source_type": st,
         "source_id": source_id,
@@ -445,4 +860,6 @@ def get_public_companion(source_type: str, source_id: int):
         "used_ocr": bool(row[4]),
         "reviewed_at": row[5].isoformat() if row[5] else None,
         "published_at": row[6].isoformat() if row[6] else None,
+        "is_archived_exempt": is_archived_exempt,
+        "archived_label": "Archived reference document" if is_archived_exempt else "",
     }

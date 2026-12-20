@@ -131,6 +131,31 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         True,
     ),
     (
+        "pdf_triage_status",
+        [
+            "source_type", "source_id", "triage_status", "exempt_reason",
+            "source_sha256", "updated_by", "updated_at",
+        ],
+        set(),
+        False,
+    ),
+    (
+        "pdf_remediation_requests",
+        [
+            "id", "source_type", "source_id", "document_title", "document_url",
+            "requester_name", "requester_email", "notes", "status", "sla_target_days",
+            "due_at", "resolution_note", "resolved_by", "resolved_at", "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
+    (
+        "pdf_accessibility_settings",
+        ["id", "publish_policy", "remediation_sla_days", "updated_by", "updated_at"],
+        set(),
+        False,
+    ),
+    (
         "core_audit_log",
         ["id", "actor_username", "action", "target_type", "target_id", "summary", "created_at"],
         set(),

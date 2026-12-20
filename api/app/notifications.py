@@ -16,6 +16,7 @@
 """Role-aware pending action items & notification resolution endpoints."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import re
 from typing import Annotated
 
@@ -624,6 +625,54 @@ def list_pending_notifications(request: Request):
                         "created_at": updated_at.isoformat() if updated_at else "",
                     })
 
+            if auth.has_permission(user, "settings.manage") or auth.has_permission(user, "agendas.manage"):
+                if _table_exists(cur, "accessible_html_companions"):
+                    cur.execute(
+                        """
+                        SELECT source_type, source_id, title, updated_at
+                        FROM accessible_html_companions
+                        WHERE status = 'stale'
+                        ORDER BY updated_at DESC
+                        LIMIT 25
+                        """
+                    )
+                    for st, sid, title, updated_at in cur.fetchall():
+                        items.append({
+                            "key": f"pdf-stale-{st}-{sid}",
+                            "category": "accessibility",
+                            "badge": "Stale companion",
+                            "severity": "urgent",
+                            "title": _snippet(title, 64) or f"{st} #{sid}",
+                            "detail": "Source PDF was updated — re-review and re-approve its Accessible HTML companion.",
+                            "route": "#pdf-accessibility",
+                            "created_at": updated_at.isoformat() if updated_at else "",
+                        })
+
+                if _table_exists(cur, "pdf_remediation_requests"):
+                    cur.execute(
+                        """
+                        SELECT id, document_title, requester_name, due_at, status, created_at
+                        FROM pdf_remediation_requests
+                        WHERE status IN ('open', 'in_progress')
+                        ORDER BY due_at ASC NULLS LAST, created_at DESC
+                        LIMIT 25
+                        """
+                    )
+                    for req_id, doc_title, req_name, due_at, req_status, created_at in cur.fetchall():
+                        is_overdue = bool(due_at and due_at < datetime.now(timezone.utc))
+                        who = f" from {req_name}" if (req_name or "").strip() else ""
+                        due_txt = f" (due {due_at.date().isoformat()})" if due_at else ""
+                        items.append({
+                            "key": f"pdf-req-{req_id}",
+                            "category": "accessibility",
+                            "badge": "Overdue a11y request" if is_overdue else "Accessibility request",
+                            "severity": "urgent" if is_overdue else "normal",
+                            "title": _snippet(doc_title, 64) or f"Request #{req_id}",
+                            "detail": f"Requested{who}{due_txt} · status: {req_status}",
+                            "route": "#pdf-accessibility?tab=requests",
+                            "created_at": created_at.isoformat() if created_at else "",
+                        })
+
     visible = [it for it in items if it["key"] not in resolved_keys]
     visible.sort(key=lambda x: (0 if x["severity"] == "urgent" else 1, x["created_at"]), reverse=False)
     # Sort urgent first, then newest first within each severity
@@ -654,6 +703,8 @@ _VALID_NOTIFICATION_KEY_PREFIXES = (
     "blog-comment-",
     "notice-resp-",
     "citation-contested-",
+    "pdf-stale-",
+    "pdf-req-",
 )
 _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 
