@@ -355,11 +355,78 @@ def delete_companion(
     return {"deleted": True, "source_type": st, "source_id": source_id}
 
 
+def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
+    """Fail-closed check ensuring the source PDF record is currently publicly visible."""
+    from datetime import date
+
+    from .agendas.helpers import _is_council_finalized
+    from .registry import is_module_enabled
+
+    if source_type in ("agenda_document", "agenda_packet", "agenda_minutes"):
+        if not is_module_enabled("agendas"):
+            return False
+        if source_type == "agenda_document":
+            row = conn.execute(
+                "SELECT i.agenda_id FROM agenda_documents d "
+                "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
+                (source_id,),
+            ).fetchone()
+            return bool(row and _is_council_finalized(conn, int(row[0])))
+        if source_type == "agenda_packet":
+            return _is_council_finalized(conn, source_id)
+        if not _is_council_finalized(conn, source_id):
+            return False
+        m_row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (source_id,)).fetchone()
+        return bool(m_row and (m_row[0] or "draft") == "approved")
+
+    if source_type == "notice":
+        if not is_module_enabled("communications"):
+            return False
+        row = conn.execute(
+            "SELECT 1 FROM city_notices WHERE id = %s AND is_published = TRUE "
+            "AND (scheduled_publish_at IS NULL OR scheduled_publish_at <= now())",
+            (source_id,),
+        ).fetchone()
+        return row is not None
+
+    if source_type == "codification":
+        if not is_module_enabled("codification"):
+            return False
+        row = conn.execute(
+            "SELECT 1 FROM code_sections WHERE id = %s AND is_published = TRUE",
+            (source_id,),
+        ).fetchone()
+        return row is not None
+
+    if source_type == "record":
+        if not is_module_enabled("records"):
+            return False
+        row = conn.execute(
+            "SELECT d.is_public, d.auto_unpublish_on_expire, d.expiration_date "
+            "FROM repository_files f JOIN repository_documents d ON d.id = f.document_id "
+            "WHERE f.id = %s",
+            (source_id,),
+        ).fetchone()
+        if not row or not row[0]:
+            return False
+        if row[1] and row[2]:
+            try:
+                if date.fromisoformat(str(row[2]).strip()) < date.today():
+                    return False
+            except ValueError:
+                return False
+        return True
+
+    return False
+
+
 @router.get("/public/companions/{source_type}/{source_id}")
 def get_public_companion(source_type: str, source_id: int):
-    """Return an approved accessible HTML companion for public viewing."""
+    """Return an approved accessible HTML companion for public viewing (checks parent visibility)."""
     st = _validate_source_type(source_type)
     with pool.connection() as conn:
+        if not _is_parent_publicly_visible(conn, st, source_id):
+            raise HTTPException(status_code=404, detail="Approved accessible HTML companion not found")
         row = conn.execute(
             "SELECT title, language, html_content, source_page_count, used_ocr, reviewed_at, published_at "
             "FROM accessible_html_companions "

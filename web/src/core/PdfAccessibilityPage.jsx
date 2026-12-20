@@ -43,6 +43,9 @@ export default function PdfAccessibilityPage() {
 
   // Accessible HTML preview modal
   const [htmlPreview, setHtmlPreview] = useState(null);
+  const [previewTarget, setPreviewTarget] = useState(null);
+  const [companion, setCompanion] = useState(null);
+  const [companionBusy, setCompanionBusy] = useState(false);
   const htmlDlgRef = useRef(null);
 
   // Ad-hoc upload remediation state
@@ -109,9 +112,58 @@ export default function PdfAccessibilityPage() {
   async function openStoredHtml(item) {
     try {
       const res = await api(`/api/pdf/audit/${item.source_type}/${item.source_id}/html`);
+      setPreviewTarget(item);
+      setCompanion(null);
       setHtmlPreview(res);
+      try {
+        const existing = await api(`/api/pdf/companions/${item.source_type}/${item.source_id}`);
+        setCompanion(existing);
+      } catch {
+        setCompanion(null);
+      }
     } catch (err) {
       showToast(err.message || 'Failed to generate accessible HTML', 'error');
+    }
+  }
+
+  async function saveCompanionDraft() {
+    if (!previewTarget || !htmlPreview?.html) return;
+    setCompanionBusy(true);
+    try {
+      const saved = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: htmlPreview.title || previewTarget.title || '',
+          language: 'en-US',
+          html_content: htmlPreview.html,
+          source_object_key: previewTarget.object_key || '',
+          source_page_count: htmlPreview.page_count || 0,
+          generation_method: 'ocr_deterministic',
+          used_ocr: Boolean(htmlPreview.used_ocr),
+        }),
+      });
+      setCompanion(saved);
+      showToast('Saved accessible HTML companion as draft', 'ok');
+    } catch (err) {
+      showToast(err.message || 'Failed to save companion draft', 'error');
+    } finally {
+      setCompanionBusy(false);
+    }
+  }
+
+  async function approveCompanion() {
+    if (!previewTarget || !companion) return;
+    setCompanionBusy(true);
+    try {
+      const approved = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}/approve`, {
+        method: 'POST',
+      });
+      setCompanion(approved);
+      showToast('Approved and published accessible HTML companion', 'ok');
+    } catch (err) {
+      showToast(err.message || 'Failed to approve companion', 'error');
+    } finally {
+      setCompanionBusy(false);
     }
   }
 
@@ -156,6 +208,8 @@ export default function PdfAccessibilityPage() {
       fd.append('file', f);
       fd.append('title', uploadTitle.trim());
       const res = await api('/api/pdf/accessible-html', { method: 'POST', body: fd });
+      setPreviewTarget(null);
+      setCompanion(null);
       setHtmlPreview(res);
     } catch (err) {
       showToast(err.message || 'Accessible HTML conversion failed', 'error');
@@ -461,14 +515,42 @@ export default function PdfAccessibilityPage() {
       >
         {htmlPreview && (
           <div>
-            <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem' }}>
+            <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem', flexWrap: 'wrap' }}>
               <div>
                 <h2 id="pdf-html-preview-title" style={{ margin: 0 }}>{htmlPreview.title}</h2>
-                <div className="muted" style={{ fontSize: '.8rem' }}>
-                  {htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · OCR text extracted' : ''}
+                <div className="muted" style={{ fontSize: '.8rem', display: 'flex', gap: '.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · OCR text extracted' : ''}</span>
+                  {companion && (
+                    <span className={`badge ${companion.status === 'approved' ? 'active' : 'draft'}`}>
+                      Companion: {companion.status}
+                    </span>
+                  )}
+                  {previewTarget && companion?.status === 'approved' && (
+                    <a
+                      href={`/api/pdf/public/companions/${previewTarget.source_type}/${previewTarget.source_id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Public link (opens in new tab)
+                    </a>
+                  )}
                 </div>
               </div>
-              <button type="button" className="btn sm" onClick={() => setHtmlPreview(null)}>Close</button>
+              <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+                {previewTarget && (
+                  <>
+                    <button type="button" className="btn sm" disabled={companionBusy} onClick={saveCompanionDraft}>
+                      {companion ? 'Update Draft' : 'Save Companion Draft'}
+                    </button>
+                    {companion && companion.status !== 'approved' && (
+                      <button type="button" className="btn sm primary" disabled={companionBusy} onClick={approveCompanion}>
+                        Approve &amp; Publish
+                      </button>
+                    )}
+                  </>
+                )}
+                <button type="button" className="btn sm" onClick={() => setHtmlPreview(null)}>Close</button>
+              </div>
             </div>
             <div
               style={{
