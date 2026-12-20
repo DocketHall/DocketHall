@@ -63,10 +63,10 @@ def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
             (
                 "<h1>Building Permit Certificate</h1>"
                 + kv_table_html([("Permit #", "BP-2026-0042"), ("Address", "100 Main St"), ("Status", "Issued")])
-                + "<figure role=\"img\" aria-label=\"Verification code placeholder for permit BP-2026-0042\">"
-                + "<svg width=\"80\" height=\"80\" viewBox=\"0 0 80 80\" xmlns=\"http://www.w3.org/2000/svg\">"
-                + "<rect x=\"4\" y=\"4\" width=\"72\" height=\"72\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"4\"/>"
-                + "</svg></figure>"
+                + "<figure><img alt=\"Verification code placeholder for permit BP-2026-0042\" "
+                + "width=\"80\" height=\"80\" "
+                + "src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect x='4' y='4' width='72' height='72' fill='none' stroke='%230f172a' stroke-width='4'/%3E%3C/svg%3E\" />"
+                + "<figcaption>Verification QR code for permit BP-2026-0042.</figcaption></figure>"
             ),
         ),
         (
