@@ -324,7 +324,7 @@ export default function PdfAccessibilityPage() {
   }
 
   async function handleUploadRemediate(e) {
-    e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     const f = fileRef.current?.files?.[0];
     if (!f) {
       showToast('Select a PDF file first', 'error');
@@ -352,7 +352,8 @@ export default function PdfAccessibilityPage() {
     }
   }
 
-  async function handleUploadHtml() {
+  async function handleUploadHtml(e) {
+    if (e?.preventDefault) e.preventDefault();
     const f = fileRef.current?.files?.[0];
     if (!f) {
       showToast('Select a PDF file first', 'error');
@@ -649,7 +650,7 @@ export default function PdfAccessibilityPage() {
           <p className="muted" style={{ fontSize: '.88rem' }}>
             Upload any PDF to check it immediately, convert it to Accessible HTML, or update metadata, bookmarks, and optional OCR text layers.
           </p>
-          <form onSubmit={handleUploadRemediate} style={{ display: 'grid', gap: '.75rem', maxWidth: '620px' }}>
+          <form onSubmit={handleUploadHtml} style={{ display: 'grid', gap: '.75rem', maxWidth: '620px' }}>
             <div>
               <label htmlFor="pdf-a11y-file" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>PDF File</label>
               <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} />
@@ -713,10 +714,10 @@ export default function PdfAccessibilityPage() {
               Run OCR on scanned pages lacking selectable text
             </label>
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-              <button type="button" className="btn sm primary" disabled={uploadBusy} onClick={handleUploadHtml}>
+              <button type="submit" className="btn sm primary" disabled={uploadBusy}>
                 Convert to Accessible HTML
               </button>
-              <button type="submit" className="btn sm" disabled={uploadBusy}>
+              <button type="button" className="btn sm" disabled={uploadBusy} onClick={handleUploadRemediate}>
                 {uploadBusy ? 'Processing…' : 'Fix Metadata / OCR Only'}
               </button>
             </div>
@@ -959,6 +960,21 @@ export default function PdfAccessibilityPage() {
                 )}
                 <button type="button" className="btn sm" onClick={() => setHtmlPreview(null)}>Close</button>
               </div>
+            </div>
+
+            <div
+              role="note"
+              style={{
+                marginBottom: '.65rem',
+                padding: '.45rem .65rem',
+                borderRadius: '6px',
+                background: '#f8fafc',
+                border: '1px solid var(--border, #e2e8f0)',
+                fontSize: '.8rem',
+                color: '#334155',
+              }}
+            >
+              <strong>Automated extraction note:</strong> This converter outputs plain page-by-page paragraphs (<code>&lt;h2&gt;Page N&lt;/h2&gt;</code> and <code>&lt;p&gt;</code>) and does not infer headings, lists, or table headers. Verify reading order and add or correct semantic structure for complex documents before publishing.
             </div>
 
             {riskTokens.length > 0 && (

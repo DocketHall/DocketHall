@@ -22,13 +22,9 @@ import os
 import re
 from typing import Callable
 
-from PIL import Image as PILImage
 from pypdf import PdfReader, PdfWriter
 from pypdf.annotations import Link
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import inch
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Flowable, Image, Paragraph, Spacer, Table
 from reportlab.lib import colors
 
 logger = logging.getLogger(__name__)
@@ -43,7 +39,6 @@ from .doc_renderers import (
     _esc,
     _esc_multiline,
     _extract_docx_paragraphs,
-    _format_time,
     _html_to_pdf_bytes,
     _image_bytes_to_png_b64,
     _render_csv_pdf,
@@ -59,79 +54,12 @@ from .doc_renderers import (
     apply_pdf_accessibility_metadata,
 )
 
-class _TocLinkFlowable(Flowable):
-    """Wrap a single-row TOC Table and record its exact PDF page + rect for pypdf links."""
-
-    def __init__(self, tbl: Table, target_page_0idx: int, records: list):
-        super().__init__()
-        self.tbl = tbl
-        self.target_page_0idx = target_page_0idx
-        self.records = records
-
-    def wrap(self, availWidth, availHeight):
-        self.width, self.height = self.tbl.wrap(availWidth, availHeight)
-        return self.width, self.height
-
-    def draw(self):
-        self.tbl.drawOn(self.canv, 0, 0)
-        m = getattr(self.canv, "_currentMatrix", (1, 0, 0, 1, 0, 0))
-        tx, ty = float(m[4]), float(m[5])
-        page_0idx = int(getattr(self.canv, "_pageNumber", 1)) - 1
-        self.records.append((
-            page_0idx,
-            (tx, ty, tx + float(self.width), ty + float(self.height)),
-            self.target_page_0idx,
-        ))
-
-
 def _rev_badge_markup(revision_status: str | None) -> str:
     if revision_status == "revised":
         return ' <span class="badge-rev">[REVISED]</span>'
     if revision_status == "addendum":
         return ' <span class="badge-add">[ADDENDUM]</span>'
     return ""
-
-
-def _append_agenda_header(flow: list, agenda: dict, prefs: dict, logo_bytes: bytes | None, styles) -> None:
-    city_s = ParagraphStyle("TocCity", parent=styles["Normal"], fontSize=12, fontName="Helvetica-Bold", textColor=colors.HexColor("#1e293b"), spaceAfter=4)
-    h1 = ParagraphStyle("TocH1", parent=styles["Heading1"], fontSize=20, leading=24, spaceAfter=6)
-    meta = ParagraphStyle("TocMeta", parent=styles["Normal"], fontSize=10.5, leading=14, textColor=colors.HexColor("#475569"), spaceAfter=4)
-    notes_s = ParagraphStyle("TocNotes", parent=styles["Normal"], fontSize=10, leading=13.5, textColor=colors.HexColor("#334155"), spaceBefore=6, spaceAfter=12)
-
-    if logo_bytes:
-        try:
-            with PILImage.open(io.BytesIO(logo_bytes)) as im:
-                w_px, h_px = im.size
-            max_w, max_h = 2.2 * inch, 1.1 * inch
-            scale = min(max_w / max(1, w_px), max_h / max(1, h_px))
-            logo_img = Image(io.BytesIO(logo_bytes), width=w_px * scale, height=h_px * scale)
-            logo_img.hAlign = "LEFT"
-            flow.append(logo_img)
-            flow.append(Spacer(1, 8))
-        except Exception:
-            pass
-    header_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
-    if header_parts:
-        flow.append(Paragraph(_esc(" — ".join(header_parts)), city_s))
-    flow.append(Paragraph(_esc(agenda["title"]), h1))
-
-    meta_parts = []
-    if agenda.get("meeting_date"):
-        meta_parts.append(f"<b>Date:</b> {_esc(agenda['meeting_date'])}")
-    mtime = _format_time(agenda.get("meeting_time") or prefs.get("meeting_time"))
-    if mtime:
-        meta_parts.append(f"<b>Time:</b> {_esc(mtime)}")
-    if prefs.get("meeting_location"):
-        meta_parts.append(f"<b>Location:</b> {_esc(prefs['meeting_location'])}")
-    if agenda.get("finalized_at"):
-        meta_parts.append(f"<b>Finalized:</b> {_esc(agenda['finalized_at'][:10])}")
-    if meta_parts:
-        flow.append(Paragraph(" &nbsp;|&nbsp; ".join(meta_parts), meta))
-    else:
-        flow.append(Paragraph("Agenda Packet", meta))
-
-    if prefs.get("other_notes"):
-        flow.append(Paragraph(_esc_multiline(prefs["other_notes"]), notes_s))
 
 
 def _group_by_section(records: list[dict], *, key: str = "section") -> list[tuple[str, list[dict]]]:
@@ -254,24 +182,6 @@ def _stamp_page_number(page, page_num: int, total_pages: int) -> None:
     c.setFont("Helvetica", 9)
     c.setFillColor(colors.HexColor("#475569"))
     c.drawRightString(w - 36, 20, f"Page {page_num} of {total_pages}")
-    c.save()
-    overlay = PdfReader(io.BytesIO(buf.getvalue())).pages[0]
-    page.merge_page(overlay)
-
-
-def _stamp_draft_watermark(page) -> None:
-    """Overlay a diagonal semi-transparent red 'DRAFT' watermark onto a PDF page."""
-    w = float(page.mediabox.width)
-    h = float(page.mediabox.height)
-    buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=(w, h))
-    c.saveState()
-    c.translate(w / 2.0, h / 2.0)
-    c.rotate(42)
-    c.setFont("Helvetica-Bold", 78)
-    c.setFillColorRGB(0.86, 0.15, 0.15, alpha=0.18)
-    c.drawCentredString(0, -24, "DRAFT")
-    c.restoreState()
     c.save()
     overlay = PdfReader(io.BytesIO(buf.getvalue())).pages[0]
     page.merge_page(overlay)
