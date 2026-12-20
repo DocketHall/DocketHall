@@ -670,6 +670,9 @@ def remediate_stored_pdf(
                     (old_key,),
                 ).fetchone()
                 should_delete_old = remaining_ref is None
+            from .pdf_companions import mark_companion_stale_if_changed
+
+            mark_companion_stale_if_changed(conn, body.source_type, body.source_id, new_digest)
             is_tagged = bool(after.get("is_tagged"))
             scope_note = "tagged" if is_tagged else "metadata/OCR only, untagged"
             record_audit(

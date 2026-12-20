@@ -65,7 +65,7 @@ class TestSecurityImageBounds(unittest.TestCase):
             self.assertLess(fn.index("(w * h) > MAX_IMAGE_PIXELS"), fn.index("im.verify()"))
 
     def test_codification_pdf_image_flowable_enforces_pixel_bounds(self):
-        fn = _func_source(CODIF_ROUTES_PY, "_build_pdf_image_flowable")
+        fn = _func_source(CODIF_ROUTES_PY, "_build_pdf_image_html")
         self.assertIn("PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS", fn)
         self.assertIn("w > MAX_IMAGE_DIMENSION", fn)
         self.assertIn("(w * h) > MAX_IMAGE_PIXELS", fn)

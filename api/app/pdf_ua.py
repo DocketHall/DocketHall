@@ -77,7 +77,7 @@ def render_pdf_ua(
     """Render semantic HTML into a tagged PDF/UA-1 document with WeasyPrint."""
     size_rule = "letter landscape" if landscape else "letter portrait"
     page_counter = (
-        '@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #64748b; }'
+        '@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #334155; }'
         if show_page_numbers
         else ""
     )
@@ -106,9 +106,9 @@ def render_pdf_ua(
     p {{ margin: 0 0 5pt; }}
     ul, ol {{ margin: 3pt 0 7pt 16pt; padding: 0; }}
     li {{ margin-bottom: 2pt; }}
-    .meta {{ font-size: 8.5pt; color: #475569; margin-bottom: 8pt; }}
-    .subtitle {{ font-size: 9.5pt; color: #334155; margin-bottom: 8pt; }}
-    .small {{ font-size: 8pt; color: #475569; }}
+    .meta {{ font-size: 8.5pt; color: #334155; margin-bottom: 8pt; }}
+    .subtitle {{ font-size: 9.5pt; color: #1e293b; margin-bottom: 8pt; }}
+    .small {{ font-size: 8pt; color: #334155; }}
     .section {{ margin-top: 10pt; }}
     .page-break {{ page-break-before: always; break-before: page; }}
     table {{ border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; }}

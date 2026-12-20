@@ -288,7 +288,9 @@ def _qr_verification_html(label: str, verify_url: str) -> str:
         qr_svg = ""
 
     qr_cell = (
-        f'<td style="width:76pt;text-align:center;vertical-align:middle;" aria-label="Verification QR code">{qr_svg}</td>'
+        f'<td style="width:76pt;text-align:center;vertical-align:middle;">'
+        f'<figure role="img" aria-label="QR code to verify {esc(label)}" style="margin:0;">{qr_svg}</figure>'
+        f"</td>"
         if qr_svg
         else ""
     )

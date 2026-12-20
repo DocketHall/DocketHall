@@ -476,6 +476,7 @@ def build_agenda_packet_pdf(
             body_writer.add_page(page)
         return True
 
+    merged_untagged_docs: list[str] = []
     for item in agenda.get("items", []):
         if packet_truncated:
             break
@@ -512,6 +513,12 @@ def build_agenda_packet_pdf(
                     r = PdfReader(io.BytesIO(raw))
                     if len(r.pages) == 0:
                         raise ValueError("PDF has 0 pages")
+                    raw_root = r.trailer.get("/Root")
+                    root_obj = raw_root.get_object() if hasattr(raw_root, "get_object") else (raw_root or {})
+                    mi = root_obj.get("/MarkInfo") if isinstance(root_obj, dict) else None
+                    mi_obj = mi.get_object() if hasattr(mi, "get_object") else (mi or {})
+                    if not (isinstance(mi_obj, dict) and mi_obj.get("/Marked") and "/StructTreeRoot" in root_obj):
+                        merged_untagged_docs.append(str(doc.get("filename") or doc.get("title") or "attachment.pdf"))
                     _append_pages(r.pages)
                 elif doc["doc_type"] == "TEXT":
                     sub_pdf = _render_text_pdf(item, doc, raw)
@@ -544,6 +551,13 @@ def build_agenda_packet_pdf(
                 )))
                 _append_pages(err_r.pages)
 
+    if merged_untagged_docs:
+        logger.info(
+            "Agenda packet %s merges %d untagged PDF attachment(s); combined packet is not fully PDF/UA tagged: %s",
+            agenda.get("id"),
+            len(merged_untagged_docs),
+            ", ".join(merged_untagged_docs[:5]),
+        )
     if packet_truncated:
         trunc_r = PdfReader(io.BytesIO(_render_note_pdf(
             "Packet Truncated",
