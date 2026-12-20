@@ -543,9 +543,10 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 .code-lib-subsection:hover .code-lib-anchor-btn, .code-lib-anchor-btn:focus-visible { opacity: 1; color: var(--cd-primary); }
 
 .code-lib-clause { display: flex; align-items: flex-start; gap: .55rem; margin: .45rem 0; }
-.code-lib-clause-l1 { padding-left: 1.25rem; }
-.code-lib-clause-l2 { padding-left: 2.5rem; }
-.code-lib-clause-l3 { padding-left: 3.75rem; }
+.code-lib-clause-l0 { padding-left: 0; }
+.code-lib-clause-l1 { padding-left: 1.5rem; }
+.code-lib-clause-l2 { padding-left: 3rem; }
+.code-lib-clause-l3 { padding-left: 4.5rem; }
 .code-lib-clause-marker { font-weight: 600; color: #334e68; min-width: 1.8rem; flex-shrink: 0; }
 .code-lib-clause-body { flex: 1; min-width: 0; }
 
