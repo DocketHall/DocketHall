@@ -48,7 +48,6 @@ from .doc_renderers import (
     _image_bytes_to_png_b64,
     _render_csv_pdf,
     _render_docx_pdf,
-    _render_flowables,
     _render_image_pdf,
     _render_item_cover,
     _render_note_pdf,
@@ -204,7 +203,21 @@ def _render_toc(
         flow.append(Paragraph("Additional Notes &amp; Disclosures", disc_h))
         flow.append(Paragraph(_esc_multiline(prefs["footer_disclosures"]), disc_p))
 
-    return _render_flowables(flow)
+    from reportlab.lib.pagesizes import letter
+    from reportlab.platypus import SimpleDocTemplate
+
+    toc_buf = io.BytesIO()
+    toc_doc = SimpleDocTemplate(
+        toc_buf,
+        pagesize=letter,
+        title="Table of Contents",
+        leftMargin=0.75 * inch,
+        rightMargin=0.75 * inch,
+        topMargin=0.75 * inch,
+        bottomMargin=0.75 * inch,
+    )
+    toc_doc.build(flow)
+    return toc_buf.getvalue()
 
 
 def _render_agenda_summary(
