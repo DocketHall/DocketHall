@@ -478,10 +478,14 @@ async def convert_uploaded_pdf_to_html(
 _MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit request
 
 
+_RESIDENT_FACING_TYPES = frozenset({"notice", "agenda_packet", "codification", "record"})
+
+
 @router.get("/audit")
 def audit_stored_pdfs(
     module: str = Query("all", max_length=64),
     status: str = Query("all", pattern="^(all|non_compliant|needs_attention|compliant)$"),
+    triage: str = Query("all", pattern="^(all|active|archive_candidate|archived_exempt|companion_approved|stale_companion)$"),
     limit: int = Query(50, ge=1, le=50),
     offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("settings.manage")),
@@ -496,8 +500,19 @@ def audit_stored_pdfs(
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
+            triage_map: dict[tuple[str, int], tuple[str, str]] = {}
+            companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
+            open_requests = 0
             with pool.connection() as conn:
                 all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
+                for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
+                    triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
+                for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
+                    companion_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""), r[4].isoformat() if r[4] else None)
+                req_row = conn.execute(
+                    "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
+                ).fetchone()
+                open_requests = int(req_row[0]) if req_row else 0
             targets = all_targets[offset : offset + limit]
 
             client = _storage()
@@ -532,7 +547,28 @@ def audit_stored_pdfs(
                         "score": 0,
                         "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
                     }
-                items.append({**t, **rep})
+                key = (str(t["source_type"]), int(t["source_id"]))
+                tr_status, tr_reason = triage_map.get(key, ("active", ""))
+                comp_status, comp_by, comp_at = companion_map.get(key, ("", "", None))
+                is_resident_facing = str(t["source_type"]) in _RESIDENT_FACING_TYPES
+                score_val = int(rep.get("score") or 0)
+                priority_score = (
+                    (0 if tr_status == "archived_exempt" else 40)
+                    + (20 if is_resident_facing else 0)
+                    + (25 if comp_status == "stale" else (15 if comp_status != "approved" and rep.get("summary") != "Compliant" else 0))
+                    + max(0, 100 - score_val)
+                )
+                items.append({
+                    **t,
+                    **rep,
+                    "triage_status": tr_status,
+                    "exempt_reason": tr_reason,
+                    "archived_label": "Archived reference document" if tr_status == "archived_exempt" else "",
+                    "companion_status": comp_status or None,
+                    "companion_reviewed_by": comp_by,
+                    "companion_reviewed_at": comp_at,
+                    "priority_score": priority_score,
+                })
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:
@@ -542,6 +578,15 @@ def audit_stored_pdfs(
     compliant_cnt = sum(1 for it in items if it["summary"] == "Compliant")
     warn_cnt = sum(1 for it in items if it["summary"] == "Needs Attention")
     fail_cnt = sum(1 for it in items if it["summary"] == "Non-Compliant")
+    active_needing_attention = sum(
+        1 for it in items
+        if it["triage_status"] == "active"
+        and it["summary"] != "Compliant"
+        and it["companion_status"] != "approved"
+    )
+    companions_approved = sum(1 for it in items if it["companion_status"] == "approved")
+    companions_stale = sum(1 for it in items if it["companion_status"] == "stale")
+    archived_exempt = sum(1 for it in items if it["triage_status"] == "archived_exempt")
     avg_score = int(round(sum(it["score"] for it in items) / total)) if total else 100
 
     if status == "compliant":
@@ -551,7 +596,18 @@ def audit_stored_pdfs(
     elif status == "non_compliant":
         items = [it for it in items if it["summary"] == "Non-Compliant"]
 
-    items.sort(key=lambda it: (it["score"], it["title"]))
+    if triage == "active":
+        items = [it for it in items if it["triage_status"] == "active"]
+    elif triage == "archive_candidate":
+        items = [it for it in items if it["triage_status"] == "archive_candidate"]
+    elif triage == "archived_exempt":
+        items = [it for it in items if it["triage_status"] == "archived_exempt"]
+    elif triage == "companion_approved":
+        items = [it for it in items if it["companion_status"] == "approved"]
+    elif triage == "stale_companion":
+        items = [it for it in items if it["companion_status"] == "stale"]
+
+    items.sort(key=lambda it: (-int(it.get("priority_score") or 0), it["score"], it["title"]))
     return {
         "summary": {
             "total": total,
@@ -560,6 +616,11 @@ def audit_stored_pdfs(
             "non_compliant": fail_cnt,
             "average_score": avg_score,
             "truncated": truncated,
+            "active_needing_attention": active_needing_attention,
+            "companions_approved": companions_approved,
+            "companions_stale": companions_stale,
+            "archived_exempt": archived_exempt,
+            "open_requests": open_requests,
         },
         "items": items,
     }

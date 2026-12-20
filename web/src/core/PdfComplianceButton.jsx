@@ -17,6 +17,8 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { api } from './api.js';
+import PdfExportChecklist from './PdfExportChecklist.jsx';
+import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
 import { useToast } from './toast.jsx';
 
 function statusBadge(status) {
@@ -110,7 +112,11 @@ export default function PdfComplianceButton({
                 );
               })}
             </div>
-            <div className="dialog-actions">
+            <div style={{ marginTop: '.75rem' }}>
+              <PdfExportChecklist />
+            </div>
+            <div className="dialog-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={url} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close
               </button>

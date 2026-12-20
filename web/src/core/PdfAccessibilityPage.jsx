@@ -15,17 +15,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
+import PdfExportChecklist from './PdfExportChecklist.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 
-const TABS = ['audit', 'upload'];
+const TABS = ['audit', 'upload', 'requests', 'settings'];
+const TOKEN_RE = /(\$\d[\d,]*(?:\.\d{2})?|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b)/gi;
 
 function summaryBadge(summary, score) {
   const cls = summary === 'Compliant' ? 'active' : (summary === 'Needs Attention' ? 'draft' : 'disabled');
   return <span className={`badge ${cls}`}>{summary} ({score}%)</span>;
+}
+
+function triageBadge(status) {
+  if (status === 'archived_exempt') return <span className="badge draft">Archived ref</span>;
+  if (status === 'archive_candidate') return <span className="badge draft">Archive cand.</span>;
+  return <span className="badge active">Active</span>;
+}
+
+function extractRiskTokens(text) {
+  const matches = String(text || '').match(TOKEN_RE) || [];
+  return Array.from(new Set(matches.map((m) => m.trim()))).slice(0, 18);
 }
 
 export default function PdfAccessibilityPage() {
@@ -35,17 +48,33 @@ export default function PdfAccessibilityPage() {
   // Site-wide audit state
   const [moduleFilter, setModuleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [triageFilter, setTriageFilter] = useState('all');
   const [loadingAudit, setLoadingAudit] = useState(true);
   const [auditErr, setAuditErr] = useState('');
   const [auditSummary, setAuditSummary] = useState(null);
   const [auditItems, setAuditItems] = useState([]);
   const [remediatingKey, setRemediatingKey] = useState('');
+  const [triageBusyKey, setTriageBusyKey] = useState('');
+
+  // Exempt justification dialog
+  const [exemptModal, setExemptModal] = useState(null);
+  const [exemptReason, setExemptReason] = useState('');
+  const exemptDlgRef = useRef(null);
 
   // Accessible HTML preview modal
   const [htmlPreview, setHtmlPreview] = useState(null);
   const [previewTarget, setPreviewTarget] = useState(null);
   const [companion, setCompanion] = useState(null);
   const [companionBusy, setCompanionBusy] = useState(false);
+  const [splitView, setSplitView] = useState(false);
+  const [uploadBlobUrl, setUploadBlobUrl] = useState('');
+  const [checklist, setChecklist] = useState({
+    numbers_dates_checked: false,
+    headings_tables_order_checked: false,
+    alt_text_checked: false,
+    visual_keyboard_checked: false,
+    review_note: '',
+  });
   const htmlDlgRef = useRef(null);
 
   // Ad-hoc upload remediation state
@@ -54,7 +83,19 @@ export default function PdfAccessibilityPage() {
   const [uploadLang, setUploadLang] = useState('en-US');
   const [uploadOcr, setUploadOcr] = useState(true);
   const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadCheck, setUploadCheck] = useState(null);
+  const [uploadChecking, setUploadChecking] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
+
+  // Remediation requests state
+  const [requests, setRequests] = useState([]);
+  const [loadingReqs, setLoadingReqs] = useState(false);
+  const [reqNoteById, setReqNoteById] = useState({});
+
+  // Policy settings state
+  const [policy, setPolicy] = useState('advisory');
+  const [slaDays, setSlaDays] = useState(5);
+  const [settingsBusy, setSettingsBusy] = useState(false);
 
   useEffect(() => {
     const dlg = htmlDlgRef.current;
@@ -63,11 +104,22 @@ export default function PdfAccessibilityPage() {
     if (!htmlPreview && dlg.open) dlg.close();
   }, [htmlPreview]);
 
+  useEffect(() => {
+    const dlg = exemptDlgRef.current;
+    if (!dlg) return;
+    if (exemptModal && !dlg.open) dlg.showModal();
+    if (!exemptModal && dlg.open) dlg.close();
+  }, [exemptModal]);
+
+  useEffect(() => () => {
+    if (uploadBlobUrl) URL.revokeObjectURL(uploadBlobUrl);
+  }, [uploadBlobUrl]);
+
   const loadAudit = useCallback(async () => {
     setLoadingAudit(true);
     setAuditErr('');
     try {
-      const qs = new URLSearchParams({ module: moduleFilter, status: statusFilter });
+      const qs = new URLSearchParams({ module: moduleFilter, status: statusFilter, triage: triageFilter });
       const res = await api(`/api/pdf/audit?${qs.toString()}`);
       setAuditSummary(res.summary || null);
       setAuditItems(res.items || []);
@@ -76,11 +128,81 @@ export default function PdfAccessibilityPage() {
     } finally {
       setLoadingAudit(false);
     }
-  }, [moduleFilter, statusFilter]);
+  }, [moduleFilter, statusFilter, triageFilter]);
+
+  const loadRequests = useCallback(async () => {
+    setLoadingReqs(true);
+    try {
+      const res = await api('/api/pdf/remediation-requests');
+      setRequests(res.items || []);
+    } catch (err) {
+      showToast(err.message || 'Failed to load accessibility requests', 'error');
+    } finally {
+      setLoadingReqs(false);
+    }
+  }, [showToast]);
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const res = await api('/api/pdf/settings');
+      setPolicy(res.publish_policy || 'advisory');
+      setSlaDays(Number(res.remediation_sla_days || 5));
+    } catch {
+      // ignore if endpoint unavailable in mock
+    }
+  }, []);
 
   useEffect(() => {
     loadAudit();
   }, [loadAudit]);
+
+  useEffect(() => {
+    if (tab === 'requests') loadRequests();
+    if (tab === 'settings') loadSettings();
+  }, [tab, loadRequests, loadSettings]);
+
+  const riskTokens = useMemo(() => {
+    if (!htmlPreview) return [];
+    const plain = (htmlPreview.pages || []).map((p) => (p.paragraphs || []).join(' ')).join(' ');
+    return extractRiskTokens(plain);
+  }, [htmlPreview]);
+
+  const checklistReady = (
+    checklist.numbers_dates_checked
+    && checklist.headings_tables_order_checked
+    && checklist.alt_text_checked
+  );
+
+  async function updateTriage(item, nextStatus, reason = '') {
+    const rowKey = `${item.source_type}:${item.source_id}`;
+    setTriageBusyKey(rowKey);
+    try {
+      await api(`/api/pdf/triage/${item.source_type}/${item.source_id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          triage_status: nextStatus,
+          exempt_reason: reason,
+        }),
+      });
+      showToast(`Updated triage status for "${item.title}" to ${nextStatus}`, 'ok');
+      setExemptModal(null);
+      setExemptReason('');
+      await loadAudit();
+    } catch (err) {
+      showToast(err.message || 'Failed to update triage status', 'error');
+    } finally {
+      setTriageBusyKey('');
+    }
+  }
+
+  function handleTriageSelect(item, nextStatus) {
+    if (nextStatus === 'archived_exempt') {
+      setExemptReason(item.exempt_reason || '');
+      setExemptModal(item);
+      return;
+    }
+    updateTriage(item, nextStatus, '');
+  }
 
   async function remediateStored(item) {
     const rowKey = `${item.source_type}:${item.source_id}`;
@@ -114,6 +236,14 @@ export default function PdfAccessibilityPage() {
       const res = await api(`/api/pdf/audit/${item.source_type}/${item.source_id}/html`);
       setPreviewTarget(item);
       setCompanion(null);
+      setSplitView(false);
+      setChecklist({
+        numbers_dates_checked: false,
+        headings_tables_order_checked: false,
+        alt_text_checked: false,
+        visual_keyboard_checked: false,
+        review_note: '',
+      });
       setHtmlPreview(res);
       try {
         const existing = await api(`/api/pdf/companions/${item.source_type}/${item.source_id}`);
@@ -144,6 +274,7 @@ export default function PdfAccessibilityPage() {
       });
       setCompanion(saved);
       showToast('Saved accessible HTML companion as draft', 'ok');
+      await loadAudit();
     } catch (err) {
       showToast(err.message || 'Failed to save companion draft', 'error');
     } finally {
@@ -152,18 +283,43 @@ export default function PdfAccessibilityPage() {
   }
 
   async function approveCompanion() {
-    if (!previewTarget || !companion) return;
+    if (!previewTarget || !companion || !checklistReady) return;
     setCompanionBusy(true);
     try {
       const approved = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}/approve`, {
         method: 'POST',
+        body: JSON.stringify(checklist),
       });
       setCompanion(approved);
       showToast('Approved and published accessible HTML companion', 'ok');
+      await loadAudit();
     } catch (err) {
       showToast(err.message || 'Failed to approve companion', 'error');
     } finally {
       setCompanionBusy(false);
+    }
+  }
+
+  async function handleFileSelected(e) {
+    const f = e.target.files?.[0];
+    if (uploadBlobUrl) URL.revokeObjectURL(uploadBlobUrl);
+    setUploadCheck(null);
+    setUploadResult(null);
+    if (!f) {
+      setUploadBlobUrl('');
+      return;
+    }
+    setUploadBlobUrl(URL.createObjectURL(f));
+    setUploadChecking(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', f);
+      const check = await api('/api/pdf/check', { method: 'POST', body: fd });
+      setUploadCheck(check);
+    } catch {
+      setUploadCheck(null);
+    } finally {
+      setUploadChecking(false);
     }
   }
 
@@ -210,11 +366,48 @@ export default function PdfAccessibilityPage() {
       const res = await api('/api/pdf/accessible-html', { method: 'POST', body: fd });
       setPreviewTarget(null);
       setCompanion(null);
+      setSplitView(Boolean(uploadBlobUrl));
       setHtmlPreview(res);
     } catch (err) {
       showToast(err.message || 'Accessible HTML conversion failed', 'error');
     } finally {
       setUploadBusy(false);
+    }
+  }
+
+  async function updateRequestStatus(reqItem, nextStatus) {
+    try {
+      await api(`/api/pdf/remediation-requests/${reqItem.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: nextStatus,
+          resolution_note: reqNoteById[reqItem.id] || '',
+        }),
+      });
+      showToast(`Updated request #${reqItem.id} to ${nextStatus}`, 'ok');
+      await loadRequests();
+      await loadAudit();
+    } catch (err) {
+      showToast(err.message || 'Failed to update request', 'error');
+    }
+  }
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    setSettingsBusy(true);
+    try {
+      await api('/api/pdf/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          publish_policy: policy,
+          remediation_sla_days: Number(slaDays || 5),
+        }),
+      });
+      showToast('Saved PDF accessibility policy settings', 'ok');
+    } catch (err) {
+      showToast(err.message || 'Failed to save settings', 'error');
+    } finally {
+      setSettingsBusy(false);
     }
   }
 
@@ -238,7 +431,7 @@ export default function PdfAccessibilityPage() {
     <section id="section-pdf-accessibility">
       <h1>ADA &amp; PDF Accessibility</h1>
       <p className="muted" style={{ marginTop: '-.25rem', marginBottom: '.9rem' }}>
-        Audit stored PDFs for WCAG 2.1 AA / PDF/UA compliance, remediate metadata, bookmarks, and scanned OCR text layers, or generate accessible HTML companions.
+        Audit stored PDFs for WCAG 2.1 AA / PDF/UA compliance, triage active vs. archived reference documents, review Accessible HTML companions with human QA sign-off, and track remediation requests.
       </p>
 
       <div className="tabs" role="tablist" aria-label="PDF accessibility sections" onKeyDown={handleTabListKeyDown}>
@@ -248,21 +441,15 @@ export default function PdfAccessibilityPage() {
         <button role="tab" aria-selected={tab === 'upload'} tabIndex={tab === 'upload' ? 0 : -1} type="button" className={`btn sm${tab === 'upload' ? ' active' : ''}`} onClick={() => setTab('upload')}>
           Check &amp; Remediate Uploaded PDF
         </button>
+        <button role="tab" aria-selected={tab === 'requests'} tabIndex={tab === 'requests' ? 0 : -1} type="button" className={`btn sm${tab === 'requests' ? ' active' : ''}`} onClick={() => setTab('requests')}>
+          Accessibility Requests{auditSummary?.open_requests ? ` (${auditSummary.open_requests})` : ''}
+        </button>
+        <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1} type="button" className={`btn sm${tab === 'settings' ? ' active' : ''}`} onClick={() => setTab('settings')}>
+          Policy &amp; SLA
+        </button>
       </div>
 
-      <details className="card" style={{ marginBottom: '.85rem', padding: '.6rem .85rem' }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem' }}>
-          Upstream Clerk Export Checklist (Creating Accessible PDFs at the Source)
-        </summary>
-        <ul style={{ margin: '.45rem 0 0 1.25rem', fontSize: '.84rem', lineHeight: 1.55 }}>
-          <li>Use built-in Heading styles (Heading 1 → Heading 2 → Heading 3) in Word, Google Docs, or InDesign.</li>
-          <li>Add descriptive alt text to logos, seals, maps, charts, and photos.</li>
-          <li>Use real tables with header rows (never layout tables or screenshots of tables).</li>
-          <li>Set Document Title and Language (e.g., <code>en-US</code>) before exporting.</li>
-          <li>Enable <strong>“Tagged PDF” / “Document structure tags for accessibility”</strong> on export — retrofitting untagged PDFs later is unreliable and requires human review.</li>
-          <li>For third-party PDFs you cannot re-export, publish a reviewed <strong>Accessible HTML</strong> companion alongside the original PDF.</li>
-        </ul>
-      </details>
+      <PdfExportChecklist />
 
       {tab === 'audit' && (
         <div className="card">
@@ -270,7 +457,7 @@ export default function PdfAccessibilityPage() {
             <div>
               <h2 style={{ margin: 0 }}>Stored PDF Accessibility Audit</h2>
               <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
-                Scans uploaded PDFs across Agendas, City Notices, City Code, and Records Repository.
+                Sorted by risk priority (active, resident-facing, missing/stale companion, compliance score).
               </p>
             </div>
             <button type="button" className="btn sm" onClick={loadAudit} disabled={loadingAudit}>
@@ -279,37 +466,55 @@ export default function PdfAccessibilityPage() {
           </div>
 
           {auditSummary && (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                gap: '.65rem',
-                marginBottom: '.85rem',
-              }}
-            >
-              <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>PDFs Scanned</div>
-                <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{auditSummary.total}</div>
+            <>
+              <div
+                style={{
+                  padding: '.5rem .75rem',
+                  marginBottom: '.75rem',
+                  borderRadius: '6px',
+                  background: '#f8fafc',
+                  border: '1px solid var(--border, #e2e8f0)',
+                  fontSize: '.85rem',
+                }}
+              >
+                <strong>{auditSummary.active_needing_attention ?? 0}</strong> active PDFs need attention &middot;{' '}
+                <strong>{auditSummary.companions_approved ?? 0}</strong> companions approved &middot;{' '}
+                <strong>{auditSummary.companions_stale ?? 0}</strong> stale &middot;{' '}
+                <strong>{auditSummary.archived_exempt ?? 0}</strong> marked archived reference &middot;{' '}
+                <strong>{auditSummary.open_requests ?? 0}</strong> open requests
               </div>
-              <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Average Score</div>
-                <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{auditSummary.average_score}%</div>
-              </div>
-              <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Compliant</div>
-                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#166534' }}>{auditSummary.compliant}</div>
-              </div>
-              <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Needs Attention</div>
-                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#b45309' }}>{auditSummary.needs_attention}</div>
-              </div>
-              <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
-                <div className="muted" style={{ fontSize: '.78rem' }}>Non-Compliant</div>
-                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: auditSummary.non_compliant ? '#991b1b' : 'inherit' }}>
-                  {auditSummary.non_compliant}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                  gap: '.65rem',
+                  marginBottom: '.85rem',
+                }}
+              >
+                <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+                  <div className="muted" style={{ fontSize: '.78rem' }}>PDFs Scanned</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{auditSummary.total}</div>
+                </div>
+                <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+                  <div className="muted" style={{ fontSize: '.78rem' }}>Average Score</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{auditSummary.average_score}%</div>
+                </div>
+                <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+                  <div className="muted" style={{ fontSize: '.78rem' }}>Compliant</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#166534' }}>{auditSummary.compliant}</div>
+                </div>
+                <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+                  <div className="muted" style={{ fontSize: '.78rem' }}>Needs Attention</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#b45309' }}>{auditSummary.needs_attention}</div>
+                </div>
+                <div style={{ padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+                  <div className="muted" style={{ fontSize: '.78rem' }}>Non-Compliant</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.1rem', color: auditSummary.non_compliant ? '#991b1b' : 'inherit' }}>
+                    {auditSummary.non_compliant}
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
 
           <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
@@ -326,6 +531,14 @@ export default function PdfAccessibilityPage() {
               <option value="needs_attention">Needs Attention only</option>
               <option value="compliant">Compliant only</option>
             </select>
+            <select value={triageFilter} onChange={(e) => setTriageFilter(e.target.value)} aria-label="Filter by triage status" style={{ width: 'auto' }}>
+              <option value="all">All triage buckets</option>
+              <option value="active">Active only</option>
+              <option value="archive_candidate">Archive candidates</option>
+              <option value="archived_exempt">Archived reference (exempt)</option>
+              <option value="companion_approved">Companion approved</option>
+              <option value="stale_companion">Stale companions</option>
+            </select>
           </div>
 
           {auditErr && <div role="alert" style={{ color: '#991b1b', marginBottom: '.75rem' }}>{auditErr}</div>}
@@ -339,7 +552,7 @@ export default function PdfAccessibilityPage() {
                   <tr>
                     <th scope="col">Document</th>
                     <th scope="col">Module</th>
-                    <th scope="col">Pages</th>
+                    <th scope="col">Triage</th>
                     <th scope="col">Compliance</th>
                     <th scope="col">Findings</th>
                     <th scope="col">Actions</th>
@@ -356,11 +569,38 @@ export default function PdfAccessibilityPage() {
                           <div className="muted" style={{ fontSize: '.76rem', fontFamily: 'monospace', wordBreak: 'break-all' }}>
                             {it.filename}
                           </div>
+                          {it.companion_status && (
+                            <div style={{ marginTop: '.2rem' }}>
+                              <span className={`badge ${it.companion_status === 'approved' ? 'active' : (it.companion_status === 'stale' ? 'disabled' : 'draft')}`}>
+                                Companion: {it.companion_status}
+                              </span>
+                            </div>
+                          )}
                         </td>
                         <td data-label="Module" style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.module}</td>
-                        <td data-label="Pages" style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.page_count}</td>
+                        <td data-label="Triage" style={{ whiteSpace: 'nowrap', fontSize: '.82rem' }}>
+                          <div style={{ display: 'grid', gap: '.25rem' }}>
+                            {triageBadge(it.triage_status || 'active')}
+                            <select
+                              aria-label={`Triage status for ${it.title}`}
+                              value={it.triage_status || 'active'}
+                              disabled={triageBusyKey === rowKey}
+                              onChange={(e) => handleTriageSelect(it, e.target.value)}
+                              style={{ fontSize: '.76rem', padding: '.15rem .25rem', width: 'auto' }}
+                            >
+                              <option value="active">Active</option>
+                              <option value="archive_candidate">Archive cand.</option>
+                              <option value="archived_exempt">Archived exempt</option>
+                            </select>
+                            {it.exempt_reason && (
+                              <span className="muted" style={{ fontSize: '.72rem', maxWidth: 140, whiteSpace: 'normal' }}>
+                                {it.exempt_reason}
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td data-label="Compliance" style={{ whiteSpace: 'nowrap' }}>{summaryBadge(it.summary, it.score)}</td>
-                        <td data-label="Findings" style={{ fontSize: '.8rem', maxWidth: '260px' }}>
+                        <td data-label="Findings" style={{ fontSize: '.8rem', maxWidth: '240px' }}>
                           {issues.length === 0 ? (
                             <span className="muted">All checks passed</span>
                           ) : (
@@ -406,13 +646,46 @@ export default function PdfAccessibilityPage() {
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Check &amp; Remediate Uploaded PDF</h2>
           <p className="muted" style={{ fontSize: '.88rem' }}>
-            Upload any PDF to set its document title, primary language, DisplayDocTitle preference, page bookmarks, and optional OCR text layer for scanned pages.
+            Upload any PDF to check it immediately, convert it to Accessible HTML, or update metadata, bookmarks, and optional OCR text layers.
           </p>
-          <form onSubmit={handleUploadRemediate} style={{ display: 'grid', gap: '.75rem', maxWidth: '580px' }}>
+          <form onSubmit={handleUploadRemediate} style={{ display: 'grid', gap: '.75rem', maxWidth: '620px' }}>
             <div>
               <label htmlFor="pdf-a11y-file" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>PDF File</label>
-              <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required />
+              <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} />
             </div>
+
+            {uploadChecking && <div className="muted" style={{ fontSize: '.84rem' }}>Checking PDF accessibility…</div>}
+            {uploadCheck && !uploadCheck.compliant && (
+              <div
+                role="status"
+                style={{
+                  padding: '.65rem .8rem',
+                  borderRadius: '6px',
+                  background: '#fffbeb',
+                  borderLeft: '4px solid #d97706',
+                  fontSize: '.85rem',
+                }}
+              >
+                <strong>Upload-time check: {uploadCheck.summary} ({uploadCheck.score}%).</strong>{' '}
+                {uploadCheck.is_tagged === false && 'This PDF is untagged. '}
+                Consider replacing it with a tagged export from the source file, or click <strong>Convert to Accessible HTML</strong> below.
+              </div>
+            )}
+            {uploadCheck && uploadCheck.compliant && (
+              <div
+                role="status"
+                style={{
+                  padding: '.55rem .8rem',
+                  borderRadius: '6px',
+                  background: '#f0fdf4',
+                  borderLeft: '4px solid #16a34a',
+                  fontSize: '.85rem',
+                }}
+              >
+                <strong>Upload-time check passed ({uploadCheck.score}%).</strong>
+              </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '.65rem' }}>
               <div>
                 <label htmlFor="pdf-a11y-title" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Document Title (optional)</label>
@@ -507,11 +780,147 @@ export default function PdfAccessibilityPage() {
         </div>
       )}
 
+      {tab === 'requests' && (
+        <div className="card">
+          <div className="between" style={{ marginBottom: '.75rem', gap: '.5rem', flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ margin: 0 }}>Accessibility Remediation Requests</h2>
+              <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
+                Resident requests for accessible versions of PDFs, tracked against your SLA target.
+              </p>
+            </div>
+            <button type="button" className="btn sm" onClick={loadRequests} disabled={loadingReqs}>
+              {loadingReqs ? 'Loading…' : 'Refresh'}
+            </button>
+          </div>
+          {requests.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>No accessibility remediation requests yet.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: '.65rem' }}>
+              {requests.map((r) => (
+                <div key={r.id} style={{ padding: '.7rem .85rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+                  <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+                    <strong>{r.document_title}</strong>
+                    <span className={`badge ${r.status === 'fulfilled' ? 'active' : (r.status === 'open' ? 'disabled' : 'draft')}`}>
+                      {r.status}
+                    </span>
+                  </div>
+                  <div className="muted" style={{ fontSize: '.82rem', margin: '.2rem 0 .45rem' }}>
+                    {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''} · SLA: {r.sla_target_days}d
+                    {r.due_at ? ` · Due ${r.due_at.slice(0, 10)}` : ''}
+                  </div>
+                  {r.notes && <p style={{ margin: '0 0 .45rem', fontSize: '.86rem' }}>{r.notes}</p>}
+                  <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      aria-label={`Resolution note for request ${r.id}`}
+                      placeholder="Resolution note (optional)"
+                      value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
+                      onChange={(e) => setReqNoteById((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                      style={{ flex: '1 1 200px', fontSize: '.82rem' }}
+                    />
+                    {r.status !== 'in_progress' && r.status !== 'fulfilled' && (
+                      <button type="button" className="btn sm" onClick={() => updateRequestStatus(r, 'in_progress')}>
+                        Start
+                      </button>
+                    )}
+                    {r.status !== 'fulfilled' && (
+                      <button type="button" className="btn sm primary" onClick={() => updateRequestStatus(r, 'fulfilled')}>
+                        Mark Fulfilled
+                      </button>
+                    )}
+                    {r.status !== 'declined' && r.status !== 'fulfilled' && (
+                      <button type="button" className="btn sm" onClick={() => updateRequestStatus(r, 'declined')}>
+                        Decline
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>PDF Accessibility Policy &amp; Turnaround SLA</h2>
+          <form onSubmit={saveSettings} style={{ display: 'grid', gap: '.85rem', maxWidth: 520 }}>
+            <div>
+              <label htmlFor="pdf-publish-policy" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>
+                Publishing guardrail for untagged PDFs
+              </label>
+              <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)}>
+                <option value="advisory">Advisory mode (default) — warn on untagged PDFs, allow publish</option>
+                <option value="strict">Strict mode — require tagged PDF, approved companion, or archived_exempt reason for non-admins</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="pdf-sla-days" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>
+                Remediation request turnaround SLA (business days)
+              </label>
+              <input
+                id="pdf-sla-days"
+                type="number"
+                min={1}
+                max={30}
+                value={slaDays}
+                onChange={(e) => setSlaDays(Number(e.target.value || 5))}
+                style={{ width: 120 }}
+              />
+            </div>
+            <div>
+              <button type="submit" className="btn sm primary" disabled={settingsBusy}>
+                {settingsBusy ? 'Saving…' : 'Save Policy Settings'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <dialog
+        ref={exemptDlgRef}
+        aria-labelledby="pdf-exempt-title"
+        onCancel={(e) => { e.preventDefault(); setExemptModal(null); }}
+        style={{ maxWidth: 460, width: '92vw' }}
+      >
+        {exemptModal && (
+          <div>
+            <h2 id="pdf-exempt-title" style={{ marginTop: 0 }}>Mark as Archived Reference (Exempt)</h2>
+            <p className="muted" style={{ fontSize: '.86rem' }}>
+              ADA Title II’s archived web content exception only applies to historical, unmodified reference documents. If this PDF is later replaced or edited, the exempt flag is automatically revoked.
+            </p>
+            <label htmlFor="pdf-exempt-reason" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>
+              Justification / attorney note (required, min 8 chars)
+            </label>
+            <textarea
+              id="pdf-exempt-reason"
+              rows={3}
+              value={exemptReason}
+              onChange={(e) => setExemptReason(e.target.value)}
+              placeholder="e.g., Pre-compliance historical report kept unmodified for archival reference."
+              style={{ width: '100%' }}
+            />
+            <div className="dialog-actions">
+              <button type="button" className="btn" onClick={() => setExemptModal(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={exemptReason.trim().length < 8}
+                onClick={() => updateTriage(exemptModal, 'archived_exempt', exemptReason.trim())}
+              >
+                Save Exempt Status
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
+
       <dialog
         ref={htmlDlgRef}
         aria-labelledby="pdf-html-preview-title"
         onCancel={(e) => { e.preventDefault(); setHtmlPreview(null); }}
-        style={{ maxWidth: 760, width: '92vw' }}
+        style={{ maxWidth: splitView ? 1120 : 780, width: '94vw' }}
       >
         {htmlPreview && (
           <div>
@@ -521,7 +930,7 @@ export default function PdfAccessibilityPage() {
                 <div className="muted" style={{ fontSize: '.8rem', display: 'flex', gap: '.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · OCR text extracted' : ''}</span>
                   {companion && (
-                    <span className={`badge ${companion.status === 'approved' ? 'active' : 'draft'}`}>
+                    <span className={`badge ${companion.status === 'approved' ? 'active' : (companion.status === 'stale' ? 'disabled' : 'draft')}`}>
                       Companion: {companion.status}
                     </span>
                   )}
@@ -537,47 +946,103 @@ export default function PdfAccessibilityPage() {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+                {uploadBlobUrl && !previewTarget && (
+                  <button type="button" className="btn sm" onClick={() => setSplitView((v) => !v)}>
+                    {splitView ? 'Single View' : 'Side-by-Side PDF'}
+                  </button>
+                )}
                 {previewTarget && (
-                  <>
-                    <button type="button" className="btn sm" disabled={companionBusy} onClick={saveCompanionDraft}>
-                      {companion ? 'Update Draft' : 'Save Companion Draft'}
-                    </button>
-                    {companion && companion.status !== 'approved' && (
-                      <button type="button" className="btn sm primary" disabled={companionBusy} onClick={approveCompanion}>
-                        Approve &amp; Publish
-                      </button>
-                    )}
-                  </>
+                  <button type="button" className="btn sm" disabled={companionBusy} onClick={saveCompanionDraft}>
+                    {companion ? 'Update Draft' : 'Save Companion Draft'}
+                  </button>
                 )}
                 <button type="button" className="btn sm" onClick={() => setHtmlPreview(null)}>Close</button>
               </div>
             </div>
-            <div
-              style={{
-                maxHeight: '65vh',
-                overflowY: 'auto',
-                padding: '.85rem',
-                border: '1px solid var(--border, #e2e8f0)',
-                borderRadius: '8px',
-                background: '#fff',
-                lineHeight: 1.55,
-              }}
-            >
-              <article className="accessible-pdf-doc">
-                {(htmlPreview.pages || []).map((pg) => (
-                  <section key={pg.page} aria-label={`Page ${pg.page}`}>
-                    <h3>Page {pg.page}</h3>
-                    {pg.paragraphs && pg.paragraphs.length > 0 ? (
-                      pg.paragraphs.map((para, idx) => (
-                        <p key={idx} style={{ whiteSpace: 'pre-line' }}>{para}</p>
-                      ))
-                    ) : (
-                      <p><em>No extractable text on this page.</em></p>
-                    )}
-                  </section>
+
+            {riskTokens.length > 0 && (
+              <div style={{ marginBottom: '.65rem', padding: '.45rem .65rem', borderRadius: '6px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '.8rem' }}>
+                <strong>Verify risky values (amounts/dates):</strong>{' '}
+                {riskTokens.map((tok, i) => (
+                  <code key={i} style={{ marginRight: '.35rem', background: '#fef3c7', padding: '.05rem .25rem', borderRadius: '4px' }}>{tok}</code>
                 ))}
-              </article>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: splitView && uploadBlobUrl ? '1fr 1fr' : '1fr', gap: '.75rem' }}>
+              {splitView && uploadBlobUrl && (
+                <iframe
+                  title="Original source PDF"
+                  src={uploadBlobUrl}
+                  style={{ width: '100%', height: '55vh', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}
+                />
+              )}
+              <div
+                style={{
+                  maxHeight: '55vh',
+                  overflowY: 'auto',
+                  padding: '.85rem',
+                  border: '1px solid var(--border, #e2e8f0)',
+                  borderRadius: '8px',
+                  background: '#fff',
+                  lineHeight: 1.55,
+                }}
+              >
+                <article className="accessible-pdf-doc">
+                  {(htmlPreview.pages || []).map((pg) => (
+                    <section key={pg.page} aria-label={`Page ${pg.page}`}>
+                      <h3>Page {pg.page}</h3>
+                      {pg.paragraphs && pg.paragraphs.length > 0 ? (
+                        pg.paragraphs.map((para, idx) => (
+                          <p key={idx} style={{ whiteSpace: 'pre-line' }}>{para}</p>
+                        ))
+                      ) : (
+                        <p><em>No extractable text on this page.</em></p>
+                      )}
+                    </section>
+                  ))}
+                </article>
+              </div>
             </div>
+
+            {previewTarget && companion && companion.status !== 'approved' && (
+              <div style={{ marginTop: '.75rem', padding: '.7rem .85rem', borderRadius: '8px', border: '1px solid var(--border, #e2e8f0)', background: '#f8fafc' }}>
+                <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.4rem' }}>
+                  Human QA Sign-Off Checklist (required before publishing)
+                </strong>
+                <div style={{ display: 'grid', gap: '.3rem', fontSize: '.84rem', marginBottom: '.55rem' }}>
+                  <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
+                    <input type="checkbox" checked={checklist.numbers_dates_checked} onChange={(e) => setChecklist((c) => ({ ...c, numbers_dates_checked: e.target.checked }))} />
+                    Numbers, dates, and dollar amounts verified against the source PDF
+                  </label>
+                  <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
+                    <input type="checkbox" checked={checklist.headings_tables_order_checked} onChange={(e) => setChecklist((c) => ({ ...c, headings_tables_order_checked: e.target.checked }))} />
+                    Headings, lists, and table headers read in the right order
+                  </label>
+                  <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
+                    <input type="checkbox" checked={checklist.alt_text_checked} onChange={(e) => setChecklist((c) => ({ ...c, alt_text_checked: e.target.checked }))} />
+                    Meaningful images/charts have alt text (or are marked decorative)
+                  </label>
+                  <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
+                    <input type="checkbox" checked={checklist.visual_keyboard_checked} onChange={(e) => setChecklist((c) => ({ ...c, visual_keyboard_checked: e.target.checked }))} />
+                    Spot-checked visually / with keyboard (optional screen-reader check)
+                  </label>
+                </div>
+                <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    aria-label="Optional reviewer note"
+                    placeholder="Optional reviewer note"
+                    value={checklist.review_note}
+                    onChange={(e) => setChecklist((c) => ({ ...c, review_note: e.target.value }))}
+                    style={{ flex: '1 1 220px', fontSize: '.84rem' }}
+                  />
+                  <button type="button" className="btn sm primary" disabled={companionBusy || !checklistReady} onClick={approveCompanion}>
+                    Approve &amp; Publish
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </dialog>
