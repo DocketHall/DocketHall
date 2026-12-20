@@ -51,8 +51,10 @@ from .doc_renderers import (
     _render_image_pdf,
     _render_item_cover,
     _render_note_pdf,
+    _render_pptx_body_html,
     _render_pptx_pdf,
     _render_text_pdf,
+    _render_xlsx_body_html,
     _render_xlsx_pdf,
     apply_pdf_accessibility_metadata,
 )
@@ -381,6 +383,12 @@ def _render_full_html_packet(
                             cells = "".join(f'<{tag} style="border: 1px solid #cbd5e1; padding: 3pt 4pt; text-align: left;">{_esc(str(c)[:_MAX_CSV_CELL_CHARS])}</{tag}>' for c in row[:10])
                             parts.append(f"<tr>{cells}</tr>")
                         parts.append("</table>")
+                elif dtype == "XLSX":
+                    parts.append(f'<p class="meta">Spreadsheet: {_esc(doc["filename"])}</p>')
+                    parts.append(_render_xlsx_body_html(raw, heading_tag="h4"))
+                elif dtype == "PPTX":
+                    parts.append(f'<p class="meta">Presentation: {_esc(doc["filename"])}</p>')
+                    parts.append(_render_pptx_body_html(raw, heading_tag="h4"))
                 else:
                     paras = _extract_docx_paragraphs(raw) if dtype == "DOCX" else []
                     if paras:
@@ -423,7 +431,7 @@ def build_agenda_packet_pdf(
         )
 
     has_external_pdf = any(
-        d.get("doc_type") in ("PDF", "XLSX", "PPTX")
+        d.get("doc_type") == "PDF"
         for item in agenda.get("items", [])
         for d in item.get("documents", [])
     )

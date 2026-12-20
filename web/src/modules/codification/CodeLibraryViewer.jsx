@@ -129,10 +129,11 @@ function TocNode({
   );
 }
 
-function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, depth = 0) {
+function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, depth = 0) {
   const token = `${sec.section_number}:`;
   const children = sec.children || [];
   const hasChildren = children.length > 0;
+  const hasCompanion = companionIds?.has(sec.id);
   return (
     <article key={sec.id} className={`code-lib-section-article${depth > 0 ? ' code-lib-section-nested' : ''}`}>
       {sec.article && depth === 0 && <div className="code-lib-section-kicker">{sec.article}</div>}
@@ -156,6 +157,11 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
           <a className="btn sm" href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
             PDF
           <span className="sr-only"> (opens in new tab)</span></a>
+          {hasCompanion && (
+            <a className="btn sm" href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">
+              Accessible HTML
+            <span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a>
+          )}
         </div>
       </div>
       {(sec.ordinance_ref || sec.effective_date) && (
@@ -182,14 +188,17 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
           Full ordinance text is available in the{' '}
           <a href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
             Official Section PDF
-          <span className="sr-only"> (opens in new tab)</span></a>.
+          <span className="sr-only"> (opens in new tab)</span></a>
+          {hasCompanion && (
+            <>{' '}or the{' '}<a href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">Accessible HTML Companion<span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a></>
+          )}.
         </p>
       ) : null}
 
       {hasChildren && (
         <div className="code-lib-nested-children">
           {children.map((chNode) =>
-            renderContinuousSection(chNode, chapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, depth + 1),
+            renderContinuousSection(chNode, chapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, depth + 1),
           )}
         </div>
       )}
@@ -213,6 +222,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const [expandedChapters, setExpandedChapters] = useState({});
   const [expandedSections, setExpandedSections] = useState({});
   const [copiedKey, setCopiedKey] = useState('');
+  const [companionIds, setCompanionIds] = useState(() => new Set());
 
   const cityTitle = (branding?.city_title || '').trim();
 
@@ -270,6 +280,14 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
         setTimeout(() => el.classList.remove('code-lib-flash'), 1800);
       }
     }, 60);
+  }, []);
+
+  useEffect(() => {
+    const qs = new URLSearchParams({ source_type: 'codification' }).toString();
+    fetch(`/api/pdf/public/companions?${qs}`)
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id)))))
+      .catch(() => setCompanionIds(new Set()));
   }, []);
 
   // Load initial full tree & handle standalone deep-link (?ch=..., ?sec=..., #sub-...)
@@ -827,7 +845,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
 
               <div style={{ display: 'grid', gap: '1.75rem', marginTop: '1.25rem' }}>
                 {(activeChapter.sections || []).map((sec) =>
-                  renderContinuousSection(sec, activeChapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, 0),
+                  renderContinuousSection(sec, activeChapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, 0),
                 )}
               </div>
             </div>
@@ -867,6 +885,16 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   >
                     Section PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
+                  {companionIds.has(activeSection.id) && (
+                    <a
+                      className="btn sm"
+                      href={`/api/pdf/public/companions/codification/${activeSection.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Accessible HTML
+                    <span className="sr-only"> for Section {activeSection.section_number} (opens in new tab)</span></a>
+                  )}
                   {activeSection.parent_pdf_section_id && (
                     <a
                       className="btn sm"
@@ -875,6 +903,16 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                       rel="noreferrer"
                     >
                       Source PDF
+                    <span className="sr-only"> (opens in new tab)</span></a>
+                  )}
+                  {activeSection.parent_pdf_section_id && companionIds.has(activeSection.parent_pdf_section_id) && (
+                    <a
+                      className="btn sm"
+                      href={`/api/pdf/public/companions/codification/${activeSection.parent_pdf_section_id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Source Accessible HTML
                     <span className="sr-only"> (opens in new tab)</span></a>
                   )}
                 </div>
@@ -967,6 +1005,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                           copiedKey,
                           copySectionLink,
                           openSection,
+                          companionIds,
                           1,
                         ),
                       )}
@@ -978,14 +1017,26 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   <p style={{ marginTop: 0 }}>
                     Full codified text has not been extracted into HTML yet for Section {activeSection.section_number}.
                   </p>
-                  <a
-                    className="btn sm primary"
-                    href={`/api/codification/sections/${activeSection.id}/pdf`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open Official Section PDF
-                  <span className="sr-only"> (opens in new tab)</span></a>
+                  <div className="actions">
+                    <a
+                      className="btn sm primary"
+                      href={`/api/codification/sections/${activeSection.id}/pdf`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open Official Section PDF
+                    <span className="sr-only"> (opens in new tab)</span></a>
+                    {companionIds.has(activeSection.id) && (
+                      <a
+                        className="btn sm"
+                        href={`/api/pdf/public/companions/codification/${activeSection.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open Accessible HTML Companion
+                      <span className="sr-only"> for Section {activeSection.section_number} (opens in new tab)</span></a>
+                    )}
+                  </div>
                 </div>
               ) : null}
 

@@ -93,6 +93,57 @@ class AccessibleCompanionsHelperTests(unittest.TestCase):
         self.assertIn("<p>Approved.</p>", clean)
         self.assertEqual(html_to_plain_text(clean), "Minutes Approved.")
 
+    def test_list_public_companions_filters_visibility_and_rejects_bad_type(self) -> None:
+        from fastapi import HTTPException, Response
+        from app.pdf_companions import list_public_companions
+
+        class _FakeCursor:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params=None):
+                return _FakeCursor([
+                    ("agenda_packet", 10, "Visible Packet"),
+                    ("agenda_packet", 11, "Hidden Draft Packet"),
+                ])
+
+        class _FakePool:
+            def connection(self):
+                return _FakeConn()
+
+        resp = Response()
+        with patch("app.pdf_companions.pool", _FakePool()), patch(
+            "app.pdf_companions._is_parent_publicly_visible",
+            side_effect=lambda _conn, _st, sid: sid == 10,
+        ):
+            out = list_public_companions(resp, source_type="agenda_packet")
+        self.assertEqual(
+            out,
+            {
+                "items": [{
+                    "source_type": "agenda_packet",
+                    "source_id": 10,
+                    "title": "Visible Packet",
+                    "url": "/api/pdf/public/companions/agenda_packet/10",
+                }],
+            },
+        )
+        self.assertEqual(resp.headers.get("Cache-Control"), "public, max-age=30")
+
+        with self.assertRaises(HTTPException) as ctx:
+            list_public_companions(Response(), source_type="invalid_type")
+        self.assertEqual(ctx.exception.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

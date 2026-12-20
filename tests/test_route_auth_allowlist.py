@@ -136,6 +136,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/permits/public/lookup"),
     ("GET", "/api/records/public"),
     ("GET", "/api/records/public/files/{file_id}/download"),
+    ("GET", "/api/pdf/public/companions"),
     ("GET", "/api/pdf/public/companions/{source_type}/{source_id}"),
     ("POST", "/api/pdf/public/remediation-requests"),
     ("POST", "/api/records/requests/public"),

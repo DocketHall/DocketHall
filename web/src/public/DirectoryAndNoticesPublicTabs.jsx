@@ -291,6 +291,7 @@ export function DirectoryPublicTab({ features = {} }) {
 
 export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChange }) {
   const [items, setItems] = useState([]);
+  const [companionIds, setCompanionIds] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
@@ -312,6 +313,13 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
   }, [cat, q]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    fetch('/api/pdf/public/companions?source_type=notice')
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id)))))
+      .catch(() => setCompanionIds(new Set()));
+  }, []);
 
   useEffect(() => {
     setExpandedId(initialItemId ? (Number(initialItemId) || null) : null);
@@ -380,7 +388,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                   </div>
                   <h3 style={{ margin: '0 0 .3rem', fontSize: '1.05rem' }}>{n.title}</h3>
                   {n.summary && <p style={{ margin: '0 0 .45rem', color: '#334e68', fontSize: '.92rem' }}>{n.summary}</p>}
-                  {(n.body || n.contact_info || n.attachment_url) && (
+                  {(n.body || n.contact_info || n.attachment_url || companionIds.has(n.id)) && (
                     <div>
                       <button
                         type="button"
@@ -404,6 +412,17 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                           style={{ marginLeft: '.4rem' }}
                         >
                           View Attachment / PDF
+                        <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
+                      )}
+                      {companionIds.has(n.id) && (
+                        <a
+                          href={`/api/pdf/public/companions/notice/${n.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn sm"
+                          style={{ marginLeft: '.4rem' }}
+                        >
+                          Accessible HTML
                         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
                       )}
                       {(n.category === 'job' || n.category === 'bid') && (

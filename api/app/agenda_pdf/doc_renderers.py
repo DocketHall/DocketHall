@@ -341,11 +341,9 @@ def _render_table_html(rows: list[list[str]], empty_msg: str, *, truncated: bool
     return tbl
 
 
-def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">Spreadsheet: {_esc(doc["filename"])}</p>',
-    ]
+def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
+    tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
+    parts: list[str] = []
     try:
         _validate_zip_archive_budget(data)
         wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
@@ -353,7 +351,7 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
             sheet_names = list(wb.sheetnames)
             sheets_truncated = len(sheet_names) > _MAX_SPREADSHEET_SHEETS
             for sheet_name in sheet_names[:_MAX_SPREADSHEET_SHEETS]:
-                parts.append(f"<h2>{_esc(sheet_name)}</h2>")
+                parts.append(f"<{tag}>{_esc(sheet_name)}</{tag}>")
                 ws = wb[sheet_name]
                 rows = []
                 rows_truncated = False
@@ -371,6 +369,15 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     except Exception:
         logger.warning("Unable to read XLSX attachment for agenda PDF", exc_info=True)
         parts.append("<p>[Unable to read XLSX attachment]</p>")
+    return "\n".join(parts)
+
+
+def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
+        f'<p class="meta">Spreadsheet: {_esc(doc["filename"])}</p>',
+        _render_xlsx_body_html(data, heading_tag="h2"),
+    ]
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
@@ -392,12 +399,10 @@ def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+def _render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     _A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
-    parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">Presentation: {_esc(doc["filename"])}</p>',
-    ]
+    tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
+    parts: list[str] = []
     try:
         _validate_zip_archive_budget(data)
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
@@ -410,7 +415,7 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
             if not slides:
                 parts.append("<p>(No slides found)</p>")
             for idx, name in enumerate(slides, start=1):
-                parts.append(f"<h2>Slide {idx}</h2>")
+                parts.append(f"<{tag}>Slide {idx}</{tag}>")
                 root = ET.fromstring(_read_zip_xml(zf, name))
                 lines = []
                 for p in root.iter(f"{_A_NS}p"):
@@ -426,6 +431,15 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     except Exception:
         logger.warning("Unable to read PPTX attachment for agenda PDF", exc_info=True)
         parts.append("<p>[Unable to read PPTX attachment]</p>")
+    return "\n".join(parts)
+
+
+def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
+        f'<p class="meta">Presentation: {_esc(doc["filename"])}</p>',
+        _render_pptx_body_html(data, heading_tag="h2"),
+    ]
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
