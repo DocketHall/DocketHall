@@ -149,10 +149,13 @@ export default function CoreShell() {
     : (hasStaffView ? 'staff' : 'member');
   const moduleMenus = effectiveNavView === 'staff' ? staffModuleMenus : memberModuleMenus;
 
-  const collapsibleGroupIds = useMemo(
-    () => moduleMenus.filter(m => m.items.length > 1).map(m => m.id),
-    [moduleMenus],
-  );
+  const collapsibleGroupIds = useMemo(() => {
+    const ids = moduleMenus.filter(m => m.items.length > 1).map(m => m.id);
+    if (effectiveNavView === 'staff' && (isAdmin || canManageSettings)) {
+      ids.push('admin-site-access', 'admin-compliance-system');
+    }
+    return ids;
+  }, [moduleMenus, effectiveNavView, isAdmin, canManageSettings]);
 
   const allGroupsOpen = collapsibleGroupIds.length > 0 && collapsibleGroupIds.every(id => !!openSubmenus[id]);
 
@@ -324,23 +327,28 @@ export default function CoreShell() {
   // Auto-open submenu when active route belongs to it
   useEffect(() => {
     const routePath = hash.split('?')[0];
-    if (routePath.startsWith('agendas') || routePath === 'backlog' || routePath === 'preferences-agenda' || routePath === 'preferences') {
-      setOpenSubmenus(prev => (prev['agenda-management'] ? prev : { ...prev, 'agenda-management': true }));
-    }
-    if (routePath.startsWith('permits-review') || routePath === 'preferences-permits' || routePath === 'permits-catalog-admin') {
-      setOpenSubmenus(prev => (prev['permits-staff'] ? prev : { ...prev, 'permits-staff': true }));
-    }
-    if (routePath.startsWith('complaints-manage') || routePath === 'preferences-complaints') {
-      setOpenSubmenus(prev => (prev['complaints-staff'] ? prev : { ...prev, 'complaints-staff': true }));
-    }
     const baseSec = routePath.split('/')[0];
-    if (baseSec === 'calendar-manage' || routePath === 'preferences-calendar') {
-      setOpenSubmenus(prev => (prev['calendar-staff'] ? prev : { ...prev, 'calendar-staff': true }));
+    const toOpen = [];
+    for (const mod of moduleMenus) {
+      if (mod.items.length > 1 && mod.items.some(it => it.section === routePath || it.section === baseSec)) {
+        toOpen.push(mod.id);
+      }
     }
-    if (['users', 'modules', 'preferences-general', 'integrations', 'audit', 'preferences-backup', 'sla-rules', 'pdf-accessibility'].includes(baseSec)) {
-      setOpenSubmenus(prev => (prev['admin-section'] ? prev : { ...prev, 'admin-section': true }));
+    if (['preferences-general', 'users', 'modules', 'integrations'].includes(baseSec)) {
+      toOpen.push('admin-site-access');
     }
-  }, [hash]);
+    if (['pdf-accessibility', 'sla-rules', 'audit', 'preferences-backup'].includes(baseSec)) {
+      toOpen.push('admin-compliance-system');
+    }
+    if (toOpen.length > 0) {
+      setOpenSubmenus(prev => {
+        if (toOpen.every(id => prev[id] === true)) return prev;
+        const next = { ...prev };
+        for (const id of toOpen) next[id] = true;
+        return next;
+      });
+    }
+  }, [hash, moduleMenus]);
 
   // Resolve active route
   const resolved = useMemo(() => {
@@ -1070,37 +1078,6 @@ export default function CoreShell() {
           )}
 
           {me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
-
-          {me && effectiveNavView === 'staff' && ['agendas', 'permits-review', 'complaints-manage'].includes(hash.split('?')[0]) && (
-            <div className="actions" style={{ marginBottom: '.85rem' }} aria-label="Daily staff quick actions">
-              {hasPermission(me, 'permits.manage') && (
-                <button type="button" className="btn sm" onClick={() => navigate('#permits-review')}>
-                  Review New Applications
-                </button>
-              )}
-              {hasPermission(me, 'agendas.manage') && (
-                <button type="button" className="btn sm" onClick={() => navigate('#agendas')}>
-                  Build Next Meeting Packet
-                </button>
-              )}
-              {hasPermission(me, 'notices.manage') && (
-                <button type="button" className="btn sm" onClick={() => navigate('#notices-manage')}>
-                  Post a Public Notice
-                </button>
-              )}
-            </div>
-          )}
-
-          {activeNavMeta && (
-            <nav className="page-breadcrumb" aria-label="Breadcrumb">
-              <ServiceIcon id={activeNavMeta.iconId} size={14} />
-              <ol className="page-breadcrumb-trail">
-                <li>{activeNavMeta.groupLabel}</li>
-                <li aria-hidden="true">/</li>
-                <li className="page-breadcrumb-current" aria-current="page">{activeNavMeta.itemLabel}</li>
-              </ol>
-            </nav>
-          )}
 
           {ActiveComponent && activeSection !== 'agendas' && (
             <GettingStartedCard section={activeSection} onNavigate={navigate} />

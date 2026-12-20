@@ -95,7 +95,7 @@ export default function AuditLogPage() {
         ) : (
           <>
           <div role="region" tabIndex={0} aria-label="Audit log" style={{ overflowX: 'auto' }}>
-          <table aria-label="Audit log">
+          <table className="responsive-cards" aria-label="Audit log">
             <thead>
               <tr>
                 <th scope="col">Time</th>
@@ -108,11 +108,11 @@ export default function AuditLogPage() {
             <tbody>
               {pg.pageItems.map((ev) => (
                 <tr key={ev.id}>
-                  <td className="muted" style={{ whiteSpace: 'nowrap' }}>{formatDate(ev.created_at)}</td>
-                  <td><strong>{ev.actor_username || 'system'}</strong></td>
-                  <td><span className="badge draft">{ev.target_type}</span></td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{ev.action}</td>
-                  <td>{ev.summary || ev.target_id || '—'}</td>
+                  <td data-label="Time" className="muted" style={{ whiteSpace: 'nowrap' }}>{formatDate(ev.created_at)}</td>
+                  <td data-label="Actor"><strong>{ev.actor_username || 'system'}</strong></td>
+                  <td data-label="Category"><span className="badge draft">{ev.target_type}</span></td>
+                  <td data-label="Action" style={{ whiteSpace: 'nowrap' }}>{ev.action}</td>
+                  <td data-label="Summary">{ev.summary || ev.target_id || '—'}</td>
                 </tr>
               ))}
             </tbody>

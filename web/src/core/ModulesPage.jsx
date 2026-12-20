@@ -150,7 +150,7 @@ export default function ModulesPage({ onModulesChanged }) {
           Enable or disable pluggable DocketHall modules, or expand a module to toggle finer-grained capabilities. Disabling a module or feature hides its navigation while preserving database records.
         </p>
         <div role="region" tabIndex={0} aria-label="Modules & Sub-Features" style={{ overflowX: 'auto' }}>
-        <table aria-label="Modules & Sub-Features">
+        <table className="responsive-cards" aria-label="Modules & Sub-Features">
           <thead>
             <tr>
               <th scope="col">Module</th>
@@ -168,7 +168,7 @@ export default function ModulesPage({ onModulesChanged }) {
               return (
                 <React.Fragment key={m.id}>
                   <tr>
-                    <td>
+                    <td data-label="Module">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
                         <ServiceIcon id={m.id} size={18} badge />
                         <div>
@@ -177,8 +177,8 @@ export default function ModulesPage({ onModulesChanged }) {
                         </div>
                       </div>
                     </td>
-                    <td>{m.description}</td>
-                    <td>
+                    <td data-label="Description">{m.description}</td>
+                    <td data-label="Sub-Features">
                       {feats.length > 0 ? (
                         <button
                           type="button"
@@ -191,12 +191,12 @@ export default function ModulesPage({ onModulesChanged }) {
                         <span className="muted" style={{ fontSize: '.82rem' }}>Standard</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={`badge ${m.enabled ? 'active' : 'disabled'}`}>
                         {m.enabled ? 'Enabled' : 'Disabled'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Action">
                       <button
                         type="button"
                         className={`btn sm${m.enabled ? ' danger' : ' primary'}`}
@@ -213,7 +213,7 @@ export default function ModulesPage({ onModulesChanged }) {
                         <div style={{ fontWeight: 600, fontSize: '.86rem', marginBottom: '.45rem' }}>
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '.5rem' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '.5rem' }}>
                           {feats.map(f => (
                             <label
                               key={f.key}

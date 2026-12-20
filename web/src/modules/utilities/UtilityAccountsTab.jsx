@@ -135,7 +135,7 @@ export default function UtilityAccountsTab() {
       <div className="card" style={{ padding: '1rem' }}>
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Utility Accounts &amp; Meter Transfers</h1>
+            <h1 style={{ margin: 0 }}>Utility Accounts &amp; Meter Transfers</h1>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
               Manage customer accounts tied to water meters and parcels, approve new resident applications, and transfer meters when properties change hands.
             </p>

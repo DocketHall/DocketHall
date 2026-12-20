@@ -195,7 +195,7 @@ def save_ai_config(
 
     if _is_muse_model(model):
         if len(eff_m_key) < 10:
-            raise HTTPException(status_code=400, detail="Meta AI API key is required for muse-spark-1.2-contributor")
+            raise HTTPException(status_code=400, detail=f"Meta AI API key is required for {DEFAULT_MUSE_MODEL}")
     else:
         if len(eff_g_key) < 10:
             raise HTTPException(status_code=400, detail="Gemini API key is required")
@@ -215,7 +215,7 @@ def save_ai_config(
             raise HTTPException(status_code=400, detail="Meta AI API key is required")
         _pkg_fn("_call_gemini", _call_gemini)(
             eff_m_key,
-            "muse-spark-1.2-contributor" if not _is_muse_model(model) else model,
+            DEFAULT_MUSE_MODEL if not _is_muse_model(model) else model,
             {"contents": [{"role": "user", "parts": [{"text": "Reply with OK"}]}]},
             enforce_budget=False,
         )
@@ -249,7 +249,7 @@ def save_ai_config(
                 "ON CONFLICT (provider) DO UPDATE SET "
                 "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
                 "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
-                (store_m_key, Jsonb({"model": "muse-spark-1.2-contributor"}), user["username"]),
+                (store_m_key, Jsonb({"model": DEFAULT_MUSE_MODEL}), user["username"]),
             )
     record_audit(user["username"], "ai.configure", f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
     active_source = (

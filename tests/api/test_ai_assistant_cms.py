@@ -521,8 +521,8 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
 
     st = admin_client.get("/api/ai/status")
     assert st.status_code == 200
-    assert "muse-spark-1.2-contributor" in st.json()["available_models"]
-    assert "muse-spark-1.3-contributor" in st.json()["available_models"]
+    assert "muse-spark-1.2-contributor" not in st.json()["available_models"]
+    assert "muse-spark-1.3-contributor" not in st.json()["available_models"]
     assert "muse-ember-1.1" in st.json()["available_models"]
 
     captured = []
@@ -536,7 +536,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         save_res = admin_client.put(
             "/api/ai/config",
             json={
-                "model": "muse-spark-1.2-contributor",
+                "model": "muse-ember-1.1",
                 "meta_api_key": "meta-secret-key-12345",
                 "daily_spend_limit_usd": 2.5,
             },
@@ -545,12 +545,12 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         body = save_res.json()
         assert body["configured"] is True
         assert body["meta_configured"] is True
-        assert body["model"] == "muse-spark-1.2-contributor"
+        assert body["model"] == "muse-ember-1.1"
         assert captured and captured[0][0] == "meta-secret-key-12345"
 
         # Verify OpenAI payload & response translation helpers
         oa_req = ai_assistant._gemini_payload_to_openai(
-            "muse-spark-1.2-contributor",
+            "muse-ember-1.1",
             {
                 "systemInstruction": {"parts": [{"text": "Be concise"}]},
                 "contents": [{"role": "user", "parts": [{"text": "Hello"}]}],
@@ -567,13 +567,13 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
                 ],
             },
         )
-        assert oa_req["model"] == "muse-spark-1.2-contributor"
+        assert oa_req["model"] == "muse-ember-1.1"
         assert oa_req["messages"][0] == {"role": "system", "content": "Be concise"}
         assert oa_req["tools"][0]["function"]["parameters"]["type"] == "object"
         assert oa_req["tools"][0]["function"]["parameters"]["properties"]["q"]["type"] == "string"
 
         oa_none = ai_assistant._gemini_payload_to_openai(
-            "muse-spark-1.2-contributor",
+            "muse-ember-1.1",
             {
                 "contents": [{"role": "user", "parts": [{"text": "Summarize"}]}],
                 "tools": [{"functionDeclarations": [{"name": "list_forms", "description": "List forms"}]}],

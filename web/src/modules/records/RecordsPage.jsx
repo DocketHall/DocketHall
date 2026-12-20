@@ -302,7 +302,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Contracts, Resolutions &amp; Document Repository</h1>
+        <h1 style={{ margin: 0 }}>Contracts, Resolutions &amp; Document Repository</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
           Central archive for city contracts, resolutions, ordinances, agreements, and renewal tracking.
         </p>
