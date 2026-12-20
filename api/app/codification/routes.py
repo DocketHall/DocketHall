@@ -312,12 +312,12 @@ def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
     # Check multi-character roman numerals before single-letter alpha (e.g. 'ii.' vs 'a.')
     m_roman = _CODE_ROMAN_RE.match(line)
     if m_roman:
-        token = m_roman.group(1).lower()
-        if len(token) > 1 or state.get("last_alpha") == "h":
-            if len(token) > 1:
+        roman_num = m_roman.group(1).lower()
+        if len(roman_num) > 1 or state.get("last_alpha") == "h":
+            if len(roman_num) > 1:
                 state["last_level"] = 2
                 return 2
-        if token == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1:
+        if roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1:
             state["last_level"] = 2
             return 2
 
@@ -338,8 +338,8 @@ def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
         state["last_level"] = lvl
         return lvl
     if _CODE_PAREN_ROMAN_RE.match(line):
-        token = _CODE_PAREN_ROMAN_RE.match(line).group(1).lower()
-        if len(token) > 1 or (token == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1):
+        roman_num = _CODE_PAREN_ROMAN_RE.match(line).group(1).lower()
+        if len(roman_num) > 1 or (roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1):
             state["last_level"] = 2
             return 2
     m_pa = _CODE_PAREN_ALPHA_RE.match(line)
@@ -355,16 +355,59 @@ def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
     return int(state.get("last_level", 0))
 
 
+_MD_TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
+
+
+def _split_md_table_row(line: str) -> list[str]:
+    trimmed = line.strip()
+    if trimmed.startswith("|"):
+        trimmed = trimmed[1:]
+    if trimmed.endswith("|"):
+        trimmed = trimmed[:-1]
+    return [cell.strip() for cell in trimmed.split("|")]
+
+
 def _render_code_body_html(body_txt: str) -> list[str]:
-    """Render municipal code body text with outline indentation and embedded images."""
+    """Render municipal code body text with outline indentation, Markdown tables, and embedded images."""
     from ..pdf_ua import esc
 
     out: list[str] = []
     state: dict[str, str | int] = {"last_level": 0, "last_alpha": ""}
-    for para in (body_txt or "").splitlines():
-        stripped = para.strip()
+    lines = (body_txt or "").splitlines()
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
         if not stripped:
+            i += 1
             continue
+        if (
+            "|" in stripped
+            and i + 1 < len(lines)
+            and _MD_TABLE_SEP_RE.match(lines[i + 1].strip())
+        ):
+            headers = _split_md_table_row(stripped)
+            if headers:
+                i += 2
+                rows: list[list[str]] = []
+                while i < len(lines):
+                    row_line = lines[i].strip()
+                    if not row_line or "|" not in row_line:
+                        break
+                    cells = _split_md_table_row(row_line)
+                    while len(cells) < len(headers):
+                        cells.append("")
+                    rows.append(cells[: len(headers)])
+                    i += 1
+                thead = "".join(f'<th scope="col">{esc(h)}</th>' for h in headers)
+                tbody_parts = []
+                for row in rows:
+                    tds = "".join(f"<td>{esc(c)}</td>" for c in row)
+                    tbody_parts.append(f"<tr>{tds}</tr>")
+                tbody = "".join(tbody_parts)
+                out.append(
+                    f'<table class="data-table"><thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table>'
+                )
+                continue
         img_m = _MD_IMAGE_LINE_RE.match(stripped)
         if img_m:
             alt_txt, img_url = img_m.group(1).strip(), img_m.group(2).strip()
@@ -374,6 +417,7 @@ def _render_code_body_html(body_txt: str) -> list[str]:
             else:
                 label = alt_txt or "Diagram"
                 out.append(f"<p><em>[Figure: {esc(label)}]</em></p>")
+            i += 1
             continue
         lvl = _code_paragraph_indent_level(stripped, state)
         if lvl > 0:
@@ -381,6 +425,7 @@ def _render_code_body_html(body_txt: str) -> list[str]:
             out.append(f'<p style="margin-left:{margin_left}pt;text-indent:-12pt;padding-left:12pt;">{esc(stripped)}</p>')
         else:
             out.append(f"<p>{esc(stripped)}</p>")
+        i += 1
     return out
 
 

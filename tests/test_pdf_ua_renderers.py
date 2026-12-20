@@ -100,6 +100,33 @@ class PdfUaRendererTests(unittest.TestCase):
         self.assertEqual(tagged["status"], "pass", tagged)
         self.assertTrue(rep["compliant"], rep)
 
+    def test_codification_body_renders_markdown_table_as_tagged_pdf_ua(self) -> None:
+        from app.codification.routes import _render_code_body_html
+
+        md_body = (
+            "2. STRUCTURAL HEIGHT LIMITATION:\n\n"
+            "| Structure type | Maximum Structure Height |\n"
+            "| --- | --- |\n"
+            "| Principal Structure/attached garage | 30 feet |\n"
+            "| Detached garage | 18 feet |\n"
+            "| Detached storage shed | 12 feet |\n\n"
+            "3. Next clause."
+        )
+        parts = _render_code_body_html(md_body)
+        joined = "\n".join(parts)
+        self.assertIn('<table class="data-table">', joined)
+        self.assertIn('<th scope="col">Structure type</th>', joined)
+        self.assertIn('<th scope="col">Maximum Structure Height</th>', joined)
+        self.assertIn("<td>Detached garage</td><td>18 feet</td>", joined)
+        self.assertNotIn("| --- |", joined)
+
+        pdf_bytes = render_pdf_ua("Sec. 302.045", "<h1>Sec. 302.045</h1>" + joined)
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+        rep = check_pdf_compliance(pdf_bytes, filename="302_045.pdf")
+        tagged = next(c for c in rep["checks"] if c["id"] == "tagged")
+        self.assertEqual(tagged["status"], "pass", tagged)
+        self.assertTrue(rep["compliant"], rep)
+
 
 if __name__ == "__main__":
     unittest.main()
