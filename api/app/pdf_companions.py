@@ -122,7 +122,7 @@ CREATE INDEX IF NOT EXISTS idx_pdf_remediation_requests_status
 
 CREATE TABLE IF NOT EXISTS pdf_accessibility_settings (
     id                  INTEGER PRIMARY KEY CHECK (id = 1),
-    publish_policy      TEXT NOT NULL DEFAULT 'advisory' CHECK (publish_policy IN ('advisory', 'strict')),
+    publish_policy      TEXT NOT NULL DEFAULT 'strict' CHECK (publish_policy IN ('advisory', 'strict')),
     remediation_sla_days INTEGER NOT NULL DEFAULT 5,
     updated_by          TEXT NOT NULL DEFAULT '',
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -136,7 +136,7 @@ def bootstrap() -> None:
         conn.execute(COMPANIONS_SCHEMA)
         conn.execute(
             "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) "
-            "VALUES (1, 'advisory', 5) ON CONFLICT (id) DO NOTHING"
+            "VALUES (1, 'strict', 5) ON CONFLICT (id) DO NOTHING"
         )
 
 
@@ -267,9 +267,9 @@ def _get_pdf_settings_row(conn) -> dict[str, Any]:
         "FROM pdf_accessibility_settings WHERE id = 1"
     ).fetchone()
     if not row:
-        return {"publish_policy": "advisory", "remediation_sla_days": 5, "updated_by": "", "updated_at": None}
+        return {"publish_policy": "strict", "remediation_sla_days": 5, "updated_by": "", "updated_at": None}
     return {
-        "publish_policy": row[0] if row[0] in _VALID_POLICIES else "advisory",
+        "publish_policy": row[0] if row[0] in _VALID_POLICIES else "strict",
         "remediation_sla_days": int(row[1] or 5),
         "updated_by": row[2] or "",
         "updated_at": row[3].isoformat() if row[3] else None,
@@ -283,13 +283,14 @@ def check_pdf_publish_policy(
     source_id: int,
     *,
     is_tagged: bool,
+    override_reason: str = "",
 ) -> dict[str, Any]:
-    """Evaluate strict/advisory tenant publishing policy for an untagged public PDF."""
+    """Evaluate strict/advisory tenant publishing policy for an untagged/failing public PDF."""
     settings = _get_pdf_settings_row(conn)
     policy = settings["publish_policy"]
-    if is_tagged or policy != "strict" or user.get("role") == "admin":
+    if is_tagged or policy != "strict":
         return {"allowed": True, "policy": policy, "reason": ""}
-    if source_type in _VALID_SOURCE_TYPES:
+    if source_type in _VALID_SOURCE_TYPES and source_id > 0:
         comp = conn.execute(
             "SELECT status FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
             (source_type, source_id),
@@ -302,11 +303,62 @@ def check_pdf_publish_policy(
         ).fetchone()
         if triage and triage[0] == "archived_exempt" and (triage[1] or "").strip():
             return {"allowed": True, "policy": policy, "reason": "archived_exempt"}
+    clean_override = (override_reason if isinstance(override_reason, str) else "").strip()
+    if user.get("role") == "admin" and len(clean_override) >= 5:
+        return {"allowed": True, "policy": policy, "reason": "admin_override", "override_reason": clean_override}
+    if user.get("role") == "admin":
+        return {
+            "allowed": False,
+            "policy": policy,
+            "reason": (
+                "Strict PDF accessibility policy blocks publishing untagged or failing PDFs. "
+                "Remediate the PDF, approve an Accessible HTML companion, mark it archived_exempt with a justification, "
+                "or provide an admin override_reason (at least 5 characters) which will be recorded in the audit log."
+            ),
+        }
     return {
         "allowed": False,
         "policy": policy,
         "reason": "Strict PDF accessibility policy requires a tagged PDF, an approved Accessible HTML companion, or an archived_exempt justification before non-admins can publish.",
     }
+
+
+def enforce_pdf_upload_policy(
+    conn,
+    user: dict,
+    source_type: str,
+    source_id: int,
+    pdf_bytes: bytes,
+    *,
+    filename: str = "",
+    override_reason: str = "",
+) -> dict[str, Any]:
+    """Run PDF accessibility checks and enforce tenant strict/advisory policy on upload."""
+    from .pdf_check import check_pdf_compliance
+
+    report = check_pdf_compliance(pdf_bytes, filename=filename)
+    passing = bool(report.get("compliant"))
+    res = check_pdf_publish_policy(
+        conn,
+        user,
+        source_type,
+        source_id,
+        is_tagged=passing,
+        override_reason=override_reason,
+    )
+    if not res["allowed"]:
+        failed = [c.get("label") or c.get("id") for c in report.get("checks", []) if c.get("status") == "fail"]
+        summary = f" Failed checks: {', '.join(failed)}." if failed else ""
+        raise HTTPException(status_code=422, detail=f"{res['reason']}{summary}")
+    if res.get("reason") == "admin_override":
+        record_audit(
+            user.get("username", "admin"),
+            "pdf.accessibility_override",
+            source_type,
+            str(source_id),
+            f"Admin override uploading non-compliant PDF '{filename}': {res['override_reason']}",
+        )
+    return {"policy": res["policy"], "reason": res["reason"], "compliant": passing, "score": report.get("score", 0)}
 
 
 def _validate_source_type(source_type: str) -> str:
@@ -703,7 +755,7 @@ def update_remediation_request(
 
 
 class PdfAccessibilitySettingsIn(BaseModel):
-    publish_policy: str = Field("advisory", max_length=32)
+    publish_policy: str = Field("strict", max_length=32)
     remediation_sla_days: int = Field(5, ge=1, le=30)
 
 
@@ -721,7 +773,7 @@ def update_pdf_accessibility_settings(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Updating PDF accessibility settings")
-    policy = (body.publish_policy or "advisory").strip().lower()
+    policy = (body.publish_policy or "strict").strip().lower()
     if policy not in _VALID_POLICIES:
         raise HTTPException(status_code=400, detail="publish_policy must be 'advisory' or 'strict'")
     sla_days = max(1, min(30, int(body.remediation_sla_days)))

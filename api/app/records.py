@@ -826,6 +826,7 @@ async def upload_record_file(
     doc_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
+    override_reason: str = Form("", max_length=500),
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading repository files")
@@ -843,6 +844,18 @@ async def upload_record_file(
     def _store_record_file() -> dict:
         orig_name = (file.filename or "document").strip() or "document"
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+        if ctype == "application/pdf":
+            with pool.connection() as conn:
+                from .pdf_companions import enforce_pdf_upload_policy
+                enforce_pdf_upload_policy(
+                    conn,
+                    user,
+                    "record",
+                    doc_id,
+                    raw,
+                    filename=orig_name,
+                    override_reason=override_reason,
+                )
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
         obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         sha = hashlib.sha256(raw).hexdigest()

@@ -452,10 +452,18 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     assert gen_pdf.content[:4] == b"%PDF"
 
     # Override with pre-made minutes PDF, verify public serves it, then revert
-    premade = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    import io
+    from pypdf import PdfWriter
+
+    _buf = io.BytesIO()
+    _w = PdfWriter()
+    _w.add_blank_page(width=612, height=792)
+    _w.write(_buf)
+    premade = _buf.getvalue()
     up = admin_client.post(
         f"/api/agendas/{aid}/minutes-pdf",
         files={"file": ("signed_minutes.pdf", premade, "application/pdf")},
+        data={"override_reason": "Test fixture pre-made minutes PDF"},
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_minutes"] is True

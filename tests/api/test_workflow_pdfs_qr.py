@@ -157,10 +157,18 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     aid = created.json()["id"]
     admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
 
-    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    import io
+    from pypdf import PdfWriter
+
+    _buf = io.BytesIO()
+    _w = PdfWriter()
+    _w.add_blank_page(width=612, height=792)
+    _w.write(_buf)
+    sample_pdf = _buf.getvalue()
     up = admin_client.post(
         f"/api/agendas/{aid}/packet-pdf",
         files={"file": ("existing_council_agenda.pdf", sample_pdf, "application/pdf")},
+        data={"override_reason": "Standalone packet upload test fixture"},
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_packet"] is True
@@ -200,10 +208,18 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     )
     assert bad.status_code == 400
 
-    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    import io
+    from pypdf import PdfWriter
+
+    _buf = io.BytesIO()
+    _w = PdfWriter()
+    _w.add_blank_page(width=612, height=792)
+    _w.write(_buf)
+    sample_pdf = _buf.getvalue()
     up = admin_client.post(
         f"/api/agendas/{aid}/minutes-pdf",
         files={"file": ("approved_council_minutes.pdf", sample_pdf, "application/pdf")},
+        data={"override_reason": "Standalone minutes upload test fixture"},
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_minutes"] is True
@@ -252,11 +268,18 @@ def test_archive_agenda_item_to_records(admin_client, anon_client):
     assert it.status_code == 201
     iid = it.json()["items"][0]["id"]
 
-    sample_pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    import io
+    from pypdf import PdfWriter
+
+    _buf = io.BytesIO()
+    _w = PdfWriter()
+    _w.add_blank_page(width=612, height=792)
+    _w.write(_buf)
+    sample_pdf = _buf.getvalue()
     doc = admin_client.post(
         f"/api/agendas/{aid}/items/{iid}/documents",
         files={"file": ("paving_contract.pdf", sample_pdf, "application/pdf")},
-        data={"title": "Signed Paving Contract"},
+        data={"title": "Signed Paving Contract", "override_reason": "Archive contract test fixture"},
     )
     assert doc.status_code == 201
 
@@ -302,6 +325,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     up = admin_client.post(
         f"/api/agendas/{aid}/packet-pdf",
         files={"file": ("packet.pdf", pdf_bytes, "application/pdf")},
+        data={"override_reason": "PDF search indexing test fixture"},
     )
     assert up.status_code == 200, up.text
 

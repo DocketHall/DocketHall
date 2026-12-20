@@ -380,7 +380,7 @@ class TestRound46UploadQuotaAndOrphanCleanup(unittest.TestCase):
             notices.pool, "connection", side_effect=lambda: _pool_of(_VanishedNoticeConn())
         ), patch.object(notices, "_storage", return_value=notice_storage), patch.object(
             notices, "_bucket", return_value="bkt"
-        ):
+        ), patch(f"{notices.__package__}.pdf_companions.enforce_pdf_upload_policy"):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
                     notices.upload_notice_attachment(
@@ -601,7 +601,9 @@ class TestRound46ParentDeletionLocking(unittest.TestCase):
             records, "_get_record_or_404", return_value={"id": 11}
         ), patch.object(records.pool, "connection", side_effect=_fake_pool), patch.object(
             records, "_storage", return_value=rec_storage
-        ), patch.object(records, "_bucket", return_value="bkt"):
+        ), patch.object(records, "_bucket", return_value="bkt"), patch(
+            f"{records.__package__}.pdf_companions.enforce_pdf_upload_policy"
+        ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
                     records.upload_record_file(

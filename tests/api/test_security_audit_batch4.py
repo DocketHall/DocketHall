@@ -81,10 +81,18 @@ def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
     )
     assert bad.status_code == 400, bad.text
 
-    # Valid PDF magic bytes succeed
+    # Valid PDF succeeds with admin override_reason (strict policy is default)
+    import io
+    from pypdf import PdfWriter
+
+    buf = io.BytesIO()
+    w = PdfWriter()
+    w.add_blank_page(width=612, height=792)
+    w.write(buf)
     good = admin_client.post(
         f"/api/notices/{notice_id}/attachment",
-        files={"file": ("real.pdf", b"%PDF-1.4\n%EOF\n", "application/pdf")},
+        files={"file": ("real.pdf", buf.getvalue(), "application/pdf")},
+        data={"override_reason": "Magic-bytes test fixture upload"},
     )
     assert good.status_code == 200, good.text
 
