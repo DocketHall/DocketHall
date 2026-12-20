@@ -1,6 +1,6 @@
 # <img src="web/public/dockethall-logo.svg" alt="DocketHall logo" width="32" height="32" align="absmiddle" /> DocketHall
 
-**All-in-one, WCAG 2.1 AA accessible municipal website, council agendas, online permitting, city code, and public records platform for small cities.**
+**All-in-one municipal website, council agendas, online permitting, city code, and public records platform for small cities — designed and actively tested to conform to WCAG 2.1/2.2 Level AA and ADA Title II requirements.**
 
 **[Live Demo](https://demo.dockethall.com/)** · **[Project Website](https://www.dockethall.com/)** · **[Feature Tour](docs/FEATURES.md)** · **[Self-Hosting Guide](docs/SELF_HOSTING.md)**
 

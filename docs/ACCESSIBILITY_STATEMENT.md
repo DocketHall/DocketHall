@@ -1,15 +1,15 @@
 # DocketHall Accessibility Statement & Conformance Summary
 
 **Application:** DocketHall Municipal Operations & Civic Portal  
-**Conformance Standard:** WCAG 2.1 Level AA (with select WCAG 2.2 Level AA enhancements)  
-**Regulatory Alignment:** ADA Title II (28 CFR Part 35) Web & Mobile App Accessibility Rule  
-**Last Reviewed:** December 2026
+**Conformance Standard:** WCAG 2.1/2.2 Level AA  
+**Regulatory Alignment:** ADA Title II (28 CFR Part 35, Subpart H) Web & Mobile App Accessibility Rule  
+**Last Reviewed:** December 20, 2026
 
 ---
 
 ## 1. Conformance Status
 
-DocketHall's core application UI (Public Portal `/`, `/portal`, `/code`, and Authenticated Resident & Staff Workspace `/app`) is designed and tested to conform to **WCAG 2.1 Level AA**.
+DocketHall's core application UI (Public Portal `/`, `/portal`, `/code`, and Authenticated Resident & Staff Workspace `/app`) is **designed and actively tested to conform to WCAG 2.1/2.2 Level AA and ADA Title II requirements**. It has not yet completed an independent third-party VPAT 2.5 / Accessibility Conformance Report (ACR) audit.
 
 ### Key Accessibility Measures Built Into DocketHall
 - **Keyboard-First Navigation:** Skip links (`Skip to main content`), roving-tabindex `role="tablist"` navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`), focus-trapped modals/drawers with `Escape` dismissal and trigger focus restoration, and keyboard-scrollable data tables (`role="region" tabIndex={0}`).
@@ -18,7 +18,12 @@ DocketHall's core application UI (Public Portal `/`, `/portal`, `/code`, and Aut
 - **Color Contrast & Motion (WCAG 1.4.3 / 1.4.11):** Default theme and built-in presets are unit-tested against WCAG 2.2 AA contrast thresholds; `GeneralPrefsPage` displays live WCAG 2.1 AA contrast warnings for custom municipal colors; `prefers-reduced-motion` and `forced-colors: active` are respected in CSS and JS.
 - **Form Semantics & Live Regions (WCAG 1.3.5 / 3.3.1 / 4.1.2 / 4.1.3):** Explicit `<label>` associations, `autoComplete` tokens on personal-data inputs, `aria-invalid` + `aria-describedby` error linkage, assertive error alerts (`role="alert"`), and polite status announcements (`role="status"`).
 - **Automated Regression Guards:** CI and pre-commit hooks run `eslint`, `tsc --noEmit`, `vitest`, static WCAG invariant checks (`web/src/core/__tests__/a11y.test.jsx`), and `axe-core` WCAG 2.1/2.2 AA audits (`web/src/core/__tests__/axeAudit.test.jsx`).
-- **Built-in PDF Accessibility Tooling:** `/app/pdf-accessibility` lets municipal staff audit and remediate uploaded PDFs (document title, primary language, bookmarks, and OCR text layer).
+- **Built-in PDF Accessibility Tooling:** Platform-generated PDFs use tagged WeasyPrint PDF/UA-1 output (including inline XLSX/PPTX attachments and representative `veraPDF --flavour ua1` validation samples in CI). A **strict-by-default publish gate** blocks untagged or failing PDF uploads unless remediated, paired with an approved Accessible HTML companion, justified `archived_exempt`, or given an audited admin override reason. `/app/pdf-accessibility` lets municipal staff audit PDFs, manage companions, triage archived documents, and track remediation requests.
+
+### Known Limitations
+- **Third-Party Uploaded PDFs:** Externally produced PDFs merged into packets or uploaded directly do not automatically become PDF/UA-1; they rely on upstream accessible exports or approved Accessible HTML companions.
+- **Third-Party Embeds & External Services:** Optional payment portals, maps, and external video platforms are governed by their respective providers' accessibility statements.
+- **Independent Audit Pending:** Automated tests and internal checks do not replace an independent third-party assistive-technology audit and VPAT 2.5 (ACR).
 
 ---
 
