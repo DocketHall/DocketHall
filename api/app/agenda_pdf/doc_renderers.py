@@ -27,11 +27,6 @@ from openpyxl import load_workbook
 from PIL import Image as PILImage
 from pypdf import PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import inch
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from reportlab.lib import colors
 
 logger = logging.getLogger(__name__)
 
@@ -255,21 +250,6 @@ def _agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> 
     return "\n".join(p for p in parts if p)
 
 
-def _render_flowables(flowables: list, title: str = "DocketHall Document") -> bytes:
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=letter,
-        title=title,
-        leftMargin=0.75 * inch,
-        rightMargin=0.75 * inch,
-        topMargin=0.75 * inch,
-        bottomMargin=0.75 * inch,
-    )
-    doc.build(flowables)
-    return buf.getvalue()
-
-
 def _render_item_cover(agenda: dict, item: dict, prefs: dict) -> bytes:
     prefix_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
     if item.get("section"):
@@ -335,52 +315,36 @@ def _render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_table_rows(flow: list, rows: list[list[str]], empty_msg: str, *, truncated: bool = False) -> None:
-    styles = getSampleStyleSheet()
-    cell_s = ParagraphStyle("TblCell", parent=styles["Normal"], fontSize=8.5, leading=10.5)
-    hdr_s = ParagraphStyle("TblHdr", parent=styles["Normal"], fontSize=8.5, leading=10.5, fontName="Helvetica-Bold")
+def _render_table_html(rows: list[list[str]], empty_msg: str, *, truncated: bool = False) -> str:
     trimmed = [r for r in rows if any(str(c or "").strip() for c in r)]
     if not trimmed:
-        flow.append(Paragraph(empty_msg, styles["Normal"]))
-        return
+        return f"<p>{_esc(empty_msg)}</p>"
     if len(trimmed) > _MAX_TABLE_ROWS:
         trimmed = trimmed[:_MAX_TABLE_ROWS]
         truncated = True
-    max_cols = max(len(r) for r in trimmed)
-    max_cols = min(max_cols, 10)  # keep columns readable on letter width
-    col_w = (7.0 * inch) / max(1, max_cols)
-    tbl_data = []
-    for r_idx, row in enumerate(trimmed):
-        st = hdr_s if r_idx == 0 else cell_s
+    max_cols = min(max(len(r) for r in trimmed), 10)  # keep columns readable on letter width
+    header = list(trimmed[0][:max_cols]) + [""] * max(0, max_cols - len(trimmed[0]))
+    thead = "".join(f'<th scope="col">{_esc(str(c if c is not None else "")[:_MAX_CELL_CHARS])}</th>' for c in header)
+    body_rows = []
+    for row in trimmed[1:]:
         padded = list(row[:max_cols]) + [""] * max(0, max_cols - len(row))
-        tbl_data.append([
-            Paragraph(_esc(str(c if c is not None else "")[:_MAX_CELL_CHARS]), st)
-            for c in padded
-        ])
-    tbl = Table(tbl_data, colWidths=[col_w] * max_cols, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
-        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING", (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-    ]))
-    flow.append(tbl)
+        cells = "".join(f'<td>{_esc(str(c if c is not None else "")[:_MAX_CELL_CHARS])}</td>' for c in padded)
+        body_rows.append(f"<tr>{cells}</tr>")
+    tbl = (
+        '<table style="border-collapse:collapse;width:100%;margin:6pt 0;font-size:8pt;">'
+        f"<thead><tr>{thead}</tr></thead>"
+        f"<tbody>{''.join(body_rows)}</tbody>"
+        "</table>"
+    )
     if truncated:
-        flow.append(Spacer(1, 6))
-        flow.append(Paragraph(f"(Table truncated to first {_MAX_TABLE_ROWS} rows)", styles["Normal"]))
+        tbl += f"<p>(Table truncated to first {_MAX_TABLE_ROWS} rows)</p>"
+    return tbl
 
 
 def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("XlsHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("XlsMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=10)
-    sh_s = ParagraphStyle("XlsSheet", parent=styles["Heading3"], fontSize=11, spaceBefore=10, spaceAfter=6)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"Spreadsheet: {_esc(doc['filename'])}", meta),
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
+        f'<p class="meta">Spreadsheet: {_esc(doc["filename"])}</p>',
     ]
     try:
         _validate_zip_archive_budget(data)
@@ -389,7 +353,7 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
             sheet_names = list(wb.sheetnames)
             sheets_truncated = len(sheet_names) > _MAX_SPREADSHEET_SHEETS
             for sheet_name in sheet_names[:_MAX_SPREADSHEET_SHEETS]:
-                flow.append(Paragraph(_esc(sheet_name), sh_s))
+                parts.append(f"<h2>{_esc(sheet_name)}</h2>")
                 ws = wb[sheet_name]
                 rows = []
                 rows_truncated = False
@@ -399,25 +363,21 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
                             rows_truncated = True
                             break
                         rows.append(list(r))
-                _render_table_rows(flow, rows, "(Empty sheet)", truncated=rows_truncated)
+                parts.append(_render_table_html(rows, "(Empty sheet)", truncated=rows_truncated))
             if sheets_truncated:
-                flow.append(Spacer(1, 6))
-                flow.append(Paragraph(f"(Workbook truncated to first {_MAX_SPREADSHEET_SHEETS} sheets)", styles["Normal"]))
+                parts.append(f"<p>(Workbook truncated to first {_MAX_SPREADSHEET_SHEETS} sheets)</p>")
         finally:
             wb.close()
     except Exception:
         logger.warning("Unable to read XLSX attachment for agenda PDF", exc_info=True)
-        flow.append(Paragraph("[Unable to read XLSX attachment]", styles["Normal"]))
-    return _render_flowables(flow)
+        parts.append("<p>[Unable to read XLSX attachment]</p>")
+    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
 def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("CsvHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("CsvMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=10)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"CSV file: {_esc(doc['filename'])}", meta),
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
+        f'<p class="meta">CSV file: {_esc(doc["filename"])}</p>',
     ]
     text = data.decode("utf-8", errors="replace")
     rows = []
@@ -428,20 +388,15 @@ def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
                 rows_truncated = True
                 break
             rows.append(r)
-    _render_table_rows(flow, rows, "(Empty CSV)", truncated=rows_truncated)
-    return _render_flowables(flow)
+    parts.append(_render_table_html(rows, "(Empty CSV)", truncated=rows_truncated))
+    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
 def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     _A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("PptHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("PptMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=12)
-    sl_h = ParagraphStyle("PptSlide", parent=styles["Heading3"], fontSize=11.5, spaceBefore=10, spaceAfter=4)
-    p_s = ParagraphStyle("PptPara", parent=styles["Normal"], fontSize=10, leading=14, leftIndent=12, spaceAfter=4)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"Presentation: {_esc(doc['filename'])}", meta),
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
+        f'<p class="meta">Presentation: {_esc(doc["filename"])}</p>',
     ]
     try:
         _validate_zip_archive_budget(data)
@@ -453,9 +408,9 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
             slides_truncated = len(slides) > _MAX_PPTX_SLIDES
             slides = slides[:_MAX_PPTX_SLIDES]
             if not slides:
-                flow.append(Paragraph("(No slides found)", styles["Normal"]))
+                parts.append("<p>(No slides found)</p>")
             for idx, name in enumerate(slides, start=1):
-                flow.append(Paragraph(f"Slide {idx}", sl_h))
+                parts.append(f"<h2>Slide {idx}</h2>")
                 root = ET.fromstring(_read_zip_xml(zf, name))
                 lines = []
                 for p in root.iter(f"{_A_NS}p"):
@@ -463,49 +418,34 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
                     if txt:
                         lines.append(txt)
                 if not lines:
-                    flow.append(Paragraph("(No text on slide)", p_s))
+                    parts.append("<p>(No text on slide)</p>")
                 else:
-                    for ln in lines:
-                        flow.append(Paragraph(_esc(ln), p_s))
+                    parts.append("<ul>" + "".join(f"<li>{_esc(ln)}</li>" for ln in lines) + "</ul>")
             if slides_truncated:
-                flow.append(Spacer(1, 6))
-                flow.append(Paragraph(f"(Presentation truncated to first {_MAX_PPTX_SLIDES} slides)", styles["Normal"]))
+                parts.append(f"<p>(Presentation truncated to first {_MAX_PPTX_SLIDES} slides)</p>")
     except Exception:
         logger.warning("Unable to read PPTX attachment for agenda PDF", exc_info=True)
-        flow.append(Paragraph("[Unable to read PPTX attachment]", styles["Normal"]))
-    return _render_flowables(flow)
+        parts.append("<p>[Unable to read PPTX attachment]</p>")
+    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
 def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    styles = getSampleStyleSheet()
-    hdr = ParagraphStyle("ImgHdr", parent=styles["Heading2"], fontSize=14, leading=18, spaceAfter=4)
-    meta = ParagraphStyle("ImgMeta", parent=styles["Normal"], fontSize=9, textColor=colors.grey, spaceAfter=12)
-    flow = [
-        Paragraph(f"{item['position']}.{doc['position']} {_esc(doc['title'])}", hdr),
-        Paragraph(f"Image: {_esc(doc['filename'])}", meta),
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
+        f'<p class="meta">Image: {_esc(doc["filename"])}</p>',
     ]
     try:
-        with PILImage.open(io.BytesIO(data)) as im:
-            im.thumbnail(_MAX_IMAGE_DIM)
-            w_px, h_px = im.size
-            buf = io.BytesIO()
-            im.convert("RGBA").save(buf, format="PNG")
-            buf.seek(0)
-        max_w, max_h = 6.8 * inch, 8.2 * inch
-        scale = min(max_w / max(1, w_px), max_h / max(1, h_px))
-        flow.append(Image(buf, width=w_px * scale, height=h_px * scale))
+        b64 = _image_bytes_to_png_b64(data)
+        alt = _esc(doc["title"] or doc["filename"] or "Attached image")
+        parts.append(f'<p><img src="data:image/png;base64,{b64}" alt="{alt}" style="max-width:6.8in;max-height:8.2in;" /></p>')
     except Exception:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
-        flow.append(Paragraph("[Unable to embed image attachment]", styles["Normal"]))
-    return _render_flowables(flow)
+        parts.append("<p>[Unable to embed image attachment]</p>")
+    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
 def _render_note_pdf(heading: str, message: str) -> bytes:
-    styles = getSampleStyleSheet()
-    return _render_flowables([
-        Paragraph(_esc(heading), styles["Heading2"]),
-        Spacer(1, 8),
-        Paragraph(_esc(message), styles["Normal"]),
-    ])
+    body = f"<h1>{_esc(heading)}</h1><p>{_esc(message)}</p>"
+    return _html_to_pdf_bytes(body, title=heading, include_page_numbers=False)
 
 
