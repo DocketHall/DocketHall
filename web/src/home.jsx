@@ -556,7 +556,7 @@ function PublicHomePage() {
             className="hero-banner"
             aria-label="City welcome banner"
             style={{
-              backgroundImage: `linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.72)), url('/api/branding/hero')`,
+              backgroundImage: `linear-gradient(rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.78)), url('/api/branding/hero')`,
             }}
           >
             <div className="hero-content">
