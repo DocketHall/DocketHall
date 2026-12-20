@@ -93,9 +93,10 @@ export default function PdfAccessibilityPage() {
           run_ocr: true,
         }),
       });
+      const scopeLabel = res.remediation_scope === 'metadata_ocr_only' ? ' — metadata & OCR only (still untagged)' : '';
       showToast(
-        `Remediated "${item.title}": ${res.before?.score ?? 0}% → ${res.after?.score ?? 0}%`,
-        'ok'
+        `Updated "${item.title}": ${res.before?.score ?? 0}% → ${res.after?.score ?? 0}%${scopeLabel}`,
+        res.remediation_scope === 'metadata_ocr_only' ? 'info' : 'ok'
       );
       await loadAudit();
     } catch (err) {
@@ -131,9 +132,10 @@ export default function PdfAccessibilityPage() {
       fd.append('run_ocr', uploadOcr ? 'true' : 'false');
       const res = await api('/api/pdf/remediate', { method: 'POST', body: fd });
       setUploadResult(res);
+      const scopeLabel = res.remediation_scope === 'metadata_ocr_only' ? ' — metadata & OCR only (still untagged)' : '';
       showToast(
-        `Remediated PDF (${res.before?.score ?? 0}% → ${res.after?.score ?? 0}%)`,
-        'ok'
+        `Updated PDF (${res.before?.score ?? 0}% → ${res.after?.score ?? 0}%)${scopeLabel}`,
+        res.remediation_scope === 'metadata_ocr_only' ? 'info' : 'ok'
       );
     } catch (err) {
       showToast(err.message || 'PDF remediation failed', 'error');
@@ -305,20 +307,20 @@ export default function PdfAccessibilityPage() {
                           <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
                             <button
                               type="button"
-                              className="btn sm primary"
-                              aria-label={`Remediate ${it.title}`}
-                              disabled={remediatingKey === rowKey}
-                              onClick={() => remediateStored(it)}
-                            >
-                              {remediatingKey === rowKey ? 'Remediating…' : 'Remediate'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn sm"
+                              className={`btn sm${it.is_tagged === false ? ' primary' : ''}`}
                               aria-label={`View accessible HTML for ${it.title}`}
                               onClick={() => openStoredHtml(it)}
                             >
                               Accessible HTML
+                            </button>
+                            <button
+                              type="button"
+                              className="btn sm"
+                              aria-label={`Fix metadata and OCR for ${it.title}`}
+                              disabled={remediatingKey === rowKey}
+                              onClick={() => remediateStored(it)}
+                            >
+                              {remediatingKey === rowKey ? 'Updating…' : 'Fix Metadata / OCR'}
                             </button>
                           </div>
                         </td>
@@ -369,11 +371,11 @@ export default function PdfAccessibilityPage() {
               Run OCR on scanned pages lacking selectable text
             </label>
             <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-              <button type="submit" className="btn sm primary" disabled={uploadBusy}>
-                {uploadBusy ? 'Processing…' : 'Check & Remediate PDF'}
+              <button type="button" className="btn sm primary" disabled={uploadBusy} onClick={handleUploadHtml}>
+                Convert to Accessible HTML
               </button>
-              <button type="button" className="btn sm" disabled={uploadBusy} onClick={handleUploadHtml}>
-                Preview Accessible HTML
+              <button type="submit" className="btn sm" disabled={uploadBusy}>
+                {uploadBusy ? 'Processing…' : 'Fix Metadata / OCR Only'}
               </button>
             </div>
           </form>
@@ -385,11 +387,29 @@ export default function PdfAccessibilityPage() {
                   <strong>Before:</strong> {summaryBadge(uploadResult.before?.summary, uploadResult.before?.score)}
                   <span>→</span>
                   <strong>After:</strong> {summaryBadge(uploadResult.after?.summary, uploadResult.after?.score)}
+                  {uploadResult.remediation_scope === 'metadata_ocr_only' && (
+                    <span className="badge disabled">Metadata/OCR only — Not tagged</span>
+                  )}
                 </div>
                 <button type="button" className="btn sm primary" onClick={downloadRemediated}>
-                  Download Remediated PDF
+                  Download Updated PDF
                 </button>
               </div>
+              {uploadResult.remediation_scope === 'metadata_ocr_only' && (
+                <div
+                  role="status"
+                  style={{
+                    marginBottom: '.75rem',
+                    padding: '.55rem .75rem',
+                    borderRadius: '6px',
+                    background: '#fffbeb',
+                    borderLeft: '4px solid #d97706',
+                    fontSize: '.84rem',
+                  }}
+                >
+                  <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to Accessible HTML</strong> for a WCAG-friendly companion (human review required).
+                </div>
+              )}
               {uploadResult.actions_taken?.length > 0 && (
                 <div style={{ marginBottom: '.75rem', fontSize: '.86rem' }}>
                   <strong>Actions applied:</strong>

@@ -156,11 +156,12 @@ def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str
             "detail": "PDF is marked as Tagged and includes a StructTreeRoot tag hierarchy.",
         })
     elif is_marked or has_struct:
+        missing = "/StructTreeRoot" if is_marked else "/MarkInfo << /Marked true >>"
         checks.append({
             "id": "tagged",
             "label": "Tagged PDF & Reading Order Structure (WCAG 1.3.1)",
-            "status": "warn",
-            "detail": "Partial tag metadata found; export with full Tagged PDF / accessibility tags enabled.",
+            "status": "fail",
+            "detail": f"Partial tag metadata found (missing {missing}); PDF is not reliably tagged for screen readers. Export with full Tagged PDF / accessibility tags enabled.",
         })
     else:
         detail = (
@@ -257,6 +258,7 @@ def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str
                 "detail": f"{missing_tu} PDF form field(s) are missing accessible /TU tooltip labels.",
             })
 
+    is_tagged = bool(is_marked and has_struct)
     total = len(checks)
     points = sum(1.0 if c["status"] == "pass" else (0.5 if c["status"] == "warn" else 0.0) for c in checks)
     score = int(round((points / total) * 100)) if total else 0
@@ -267,7 +269,8 @@ def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str
     return {
         "filename": filename or "document.pdf",
         "page_count": page_count,
-        "compliant": fail_count == 0,
+        "is_tagged": is_tagged,
+        "compliant": fail_count == 0 and is_tagged,
         "summary": summary,
         "score": score,
         "checks": checks,
