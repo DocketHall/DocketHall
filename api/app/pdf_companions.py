@@ -831,10 +831,121 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
     return False
 
 
+_OUTER_ARTICLE_RE = re.compile(r"^\s*<article[^>]*>(.*)</article>\s*$", re.I | re.S)
+_LEADING_H1_RE = re.compile(r"^\s*<h1[^>]*>(.*?)</h1>\s*", re.I | re.S)
+_BR_SPLIT_RE = re.compile(r"<br\s*/?>", re.I)
+_BULLET_MARKERS = frozenset({"▪", "•", "●", "■", "‣", "⁃"})
+_SUB_BULLET_MARKERS = frozenset({"o", "◦", "○", "▫", "□"})
+_P_BLOCK_RE = re.compile(r"<p[^>]*>(.*?)</p>", re.I | re.S)
+
+
+def _norm_text(raw: str) -> str:
+    return " ".join(html.unescape(_TAG_STRIP_RE.sub(" ", raw or "")).split()).lower()
+
+
+def _format_br_paragraph(inner_html: str) -> str:
+    if not _BR_SPLIT_RE.search(inner_html):
+        return f"<p>{inner_html}</p>"
+    raw_lines = [ln.strip() for ln in _BR_SPLIT_RE.split(inner_html)]
+    # Collapse dangling punctuation lines (e.g., "Email" / ":")
+    lines: list[str] = []
+    for ln in raw_lines:
+        if not ln:
+            continue
+        if ln in (":", ";", ",", ".") and lines:
+            lines[-1] = f"{lines[-1]}{ln}"
+        else:
+            lines.append(ln)
+
+    out: list[str] = []
+    para_buf: list[str] = []
+    in_ul = False
+    in_sub_ul = False
+    li_open = False
+
+    def flush_para() -> None:
+        if para_buf:
+            out.append(f"<p>{'<br />'.join(para_buf)}</p>")
+            para_buf.clear()
+
+    def close_sub_ul() -> None:
+        nonlocal in_sub_ul
+        if in_sub_ul:
+            out.append("</ul>")
+            in_sub_ul = False
+
+    def close_li() -> None:
+        nonlocal li_open
+        close_sub_ul()
+        if li_open:
+            out.append("</li>")
+            li_open = False
+
+    def close_ul() -> None:
+        nonlocal in_ul
+        close_li()
+        if in_ul:
+            out.append("</ul>")
+            in_ul = False
+
+    i = 0
+    while i < len(lines):
+        plain = html.unescape(_TAG_STRIP_RE.sub("", lines[i])).strip()
+        if plain in _BULLET_MARKERS and i + 1 < len(lines):
+            flush_para()
+            close_li()
+            if not in_ul:
+                out.append("<ul>")
+                in_ul = True
+            out.append(f"<li>{lines[i + 1]}")
+            li_open = True
+            i += 2
+            continue
+        if plain in _SUB_BULLET_MARKERS and i + 1 < len(lines):
+            flush_para()
+            if not in_ul:
+                out.append("<ul>")
+                in_ul = True
+                out.append("<li>")
+                li_open = True
+            if not in_sub_ul:
+                out.append("<ul>")
+                in_sub_ul = True
+            out.append(f"<li>{lines[i + 1]}</li>")
+            i += 2
+            continue
+        if in_ul and plain.endswith(":"):
+            close_ul()
+            para_buf.append(lines[i])
+            i += 1
+            continue
+        if in_ul:
+            close_ul()
+        para_buf.append(lines[i])
+        i += 1
+
+    close_ul()
+    flush_para()
+    return "\n".join(out)
+
+
+def _clean_companion_body_html(raw_body: str, page_title: str) -> str:
+    body = sanitize_accessible_html(raw_body)
+    m_art = _OUTER_ARTICLE_RE.match(body)
+    if m_art:
+        body = m_art.group(1).strip()
+    m_h1 = _LEADING_H1_RE.match(body)
+    if m_h1 and _norm_text(m_h1.group(1)) == _norm_text(page_title):
+        body = body[m_h1.end():].strip()
+    body = _P_BLOCK_RE.sub(lambda m: _format_br_paragraph(m.group(1)), body)
+    return body
+
+
 def _render_companion_html_page(payload: dict[str, Any]) -> str:
     lang = html.escape(str(payload.get("language") or "en-US"), quote=True)
-    title = html.escape(str(payload.get("title") or "Accessible HTML Companion"))
-    safe_body = sanitize_accessible_html(str(payload.get("html_content") or ""))
+    raw_title = str(payload.get("title") or "Accessible HTML Companion")
+    title = html.escape(raw_title)
+    safe_body = _clean_companion_body_html(str(payload.get("html_content") or ""), raw_title)
     pages = int(payload.get("source_page_count") or 0)
     meta_parts = []
     if pages:
@@ -853,14 +964,21 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
         f'<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{title}</title>'
         '<style>'
-        'body{font-family:system-ui,-apple-system,sans-serif;line-height:1.6;color:#0f172a;background:#f8fafc;margin:0;padding:1.5rem 1rem;}'
-        'main{max-width:78ch;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:1.5rem 2rem;}'
+        'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;color:#0f172a;background:#f1f5f9;margin:0;padding:1.5rem 1rem;}'
+        'main{max-width:74ch;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:1.75rem 2rem;box-shadow:0 1px 3px rgba(15,23,42,.06);}'
         '.skip{position:absolute;left:-9999px;}.skip:focus{position:static;display:inline-block;margin-bottom:.75rem;}'
-        '.meta{color:#475569;font-size:.9rem;margin:-.35rem 0 1.25rem;border-bottom:1px solid #e2e8f0;padding-bottom:.75rem;}'
+        '.meta{color:#475569;font-size:.88rem;margin:.25rem 0 1.25rem;padding-bottom:.85rem;border-bottom:2px solid #e2e8f0;}'
         '.banner{background:#fffbeb;border-left:4px solid #d97706;padding:.6rem .85rem;border-radius:6px;margin:0 0 1rem;}'
+        'section{margin:1rem 0;padding:1rem 1.25rem;border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;}'
+        'section>h2:first-child,section>h3:first-child{margin-top:0;font-size:1.05rem;color:#334155;border-bottom:1px solid #e2e8f0;padding-bottom:.35rem;margin-bottom:.75rem;}'
+        'p{margin:.65rem 0;}'
+        'ul,ol{margin:.5rem 0 .85rem 1.35rem;padding:0;}'
+        'li{margin:.25rem 0;}'
+        'ul ul{margin:.25rem 0 .35rem 1.25rem;}'
         'table{border-collapse:collapse;width:100%;margin:1rem 0;}th,td{border:1px solid #cbd5e1;padding:.45rem .6rem;text-align:left;vertical-align:top;}'
         'th{background:#f1f5f9;}'
-        'h1{margin-top:0;font-size:1.6rem;}h2{margin-top:1.5rem;}h3{margin-top:1.25rem;}'
+        'h1{margin:0;font-size:1.55rem;line-height:1.25;}h2{margin-top:1.35rem;}h3{margin-top:1.1rem;}'
+        '@media print{body{background:#fff;padding:0;}main{border:0;box-shadow:none;padding:0;}}'
         '</style></head><body>'
         '<a class="skip" href="#companion-content">Skip to main content</a>'
         f'<main id="companion-content"><h1>{title}</h1>'
