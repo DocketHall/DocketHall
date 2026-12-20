@@ -167,16 +167,18 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: api/requirements*.txt
-      - name: Generate sample PDF/UA-1 document via WeasyPrint
+      - name: Generate representative PDF/UA-1 documents via WeasyPrint
         run: |
           pip install weasyprint
-          python -c '
-          import sys; sys.path.insert(0, "api")
-          from app.pdf_ua import render_pdf_ua, kv_table_html, data_table_html
-          body = "<h1>CI PDF/UA Sample</h1>" + kv_table_html([("Dept", "Clerk")]) + data_table_html(["Item", "Amount"], [["Permit", "$50"]])
-          open("/tmp/sample_pdf_ua.pdf", "wb").write(render_pdf_ua("CI PDF/UA Sample", body))
-          '
-      - name: Validate sample PDF/UA-1 with veraPDF
+          python scripts/generate_pdf_ua_samples.py /tmp/pdf_ua_samples
+      - name: Validate representative PDF/UA-1 documents with veraPDF
         run: |
-          docker run --rm -v /tmp/sample_pdf_ua.pdf:/data/sample.pdf:ro \
-            verapdf/cli:latest --flavour ua1 --format text /data/sample.pdf
+          failed=0
+          for pdf in /tmp/pdf_ua_samples/*.pdf; do
+            echo "=== Validating $(basename "$pdf") ==="
+            if ! docker run --rm -v "$pdf:/data/sample.pdf:ro" \
+              verapdf/cli:latest --flavour ua1 --format text /data/sample.pdf; then
+              failed=1
+            fi
+          done
+          exit "$failed"
