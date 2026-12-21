@@ -52,10 +52,11 @@ _MAX_PENDING_EMAIL_TASKS = 64
 _EMAIL_QUEUE_SEM = threading.BoundedSemaphore(_MAX_PENDING_EMAIL_TASKS)
 
 
-def _submit_background_email(fn, label: str) -> None:
+def _submit_background_email(fn, label: str) -> bool:
+    """Queue `fn`. Returns False when the queue is full and the email was dropped."""
     if not _EMAIL_QUEUE_SEM.acquire(blocking=False):
         logger.warning("Email background queue full (%d pending); dropping %s", _MAX_PENDING_EMAIL_TASKS, label)
-        return
+        return False
     ctx = contextvars.copy_context()
 
     def _worker() -> None:
@@ -69,6 +70,7 @@ def _submit_background_email(fn, label: str) -> None:
     except Exception:
         _EMAIL_QUEUE_SEM.release()
         raise
+    return True
 
 GOOGLE_DISCOVERY_URL = "https://www.googleapis.com/discovery/v1/apis?fields=kind"
 
@@ -399,7 +401,7 @@ def delete_google_cloud_config(
 
 
 # ------------------------------------------------------------------ Outgoing SMTP & Per-Module Notification Routing
-_VALID_NOTIFICATION_MODULES = {"agendas", "permits", "complaints", "calendar", "notices", "forms", "records", "blog", "citations"}
+_VALID_NOTIFICATION_MODULES = {"agendas", "permits", "complaints", "calendar", "notices", "forms", "records", "blog", "citations", "sla"}
 
 
 def _load_email_state(conn) -> dict:
@@ -411,6 +413,7 @@ def _load_email_state(conn) -> dict:
         return {
             "provider": "gmail_smtp",
             "enabled": False,
+            "configured": False,
             "smtp_host": "smtp.gmail.com",
             "smtp_port": 587,
             "smtp_username": "",
@@ -427,6 +430,8 @@ def _load_email_state(conn) -> dict:
     return {
         "provider": "gmail_smtp",
         "enabled": bool(row[0]),
+        # True only when a message would actually be sent.
+        "configured": bool(row[0] and plain_pw.strip() and (row[2] or "").strip()),
         "smtp_host": (cfg.get("smtp_host") or "smtp.gmail.com").strip(),
         "smtp_port": int(cfg.get("smtp_port") or 587),
         "smtp_username": (cfg.get("smtp_username") or "").strip(),
@@ -699,8 +704,11 @@ def send_notification_email(
     *,
     link_path: str = "",
     request: Request | None = None,
-) -> None:
-    """Best-effort background email notification routed per-module/event to selected users & emails."""
+) -> int:
+    """Best-effort background email notification routed per-module/event to selected users & emails.
+
+    Returns how many recipients it was queued for (0 when email is off or nobody is selected).
+    """
     if link_path:
         base = get_app_base_url(request, require_configured=True)
         if base:
@@ -713,22 +721,22 @@ def send_notification_email(
                 "FROM core_integrations WHERE provider = 'gmail_smtp'"
             ).fetchone()
             if not row or not row[0]:
-                return
+                return 0
             app_pw = decrypt_secret((row[1] or "").strip())
             sender = (row[2] or "").strip()
             cfg = row[3] if isinstance(row[3], dict) else {}
             if not sender or not app_pw:
-                return
+                return 0
             smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
             smtp_port = int(cfg.get("smtp_port") or 587)
             smtp_user = (cfg.get("smtp_username") or "").strip()
             recipients = _resolve_event_recipients(conn, event_key)
     except Exception:
         logger.warning("Failed loading SMTP config for notification event %s", event_key, exc_info=True)
-        return
+        return 0
 
     if not recipients:
-        return
+        return 0
 
     def _worker():
         try:
@@ -736,7 +744,7 @@ def send_notification_email(
         except Exception:
             logger.warning("Background notification email failed for event %s", event_key, exc_info=True)
 
-    _submit_background_email(_worker, f"notification:{event_key}")
+    return len(recipients) if _submit_background_email(_worker, f"notification:{event_key}") else 0
 
 
 def send_direct_email(
@@ -746,11 +754,14 @@ def send_direct_email(
     *,
     link_path: str = "",
     request: Request | None = None,
-) -> None:
-    """Best-effort background email directly to explicit recipient addresses (e.g. permit applicant)."""
+) -> int:
+    """Best-effort background email directly to explicit recipient addresses (e.g. permit applicant).
+
+    Returns how many recipients it was queued for.
+    """
     cleaned = [e.strip() for e in to_emails if e and "@" in e]
     if not cleaned:
-        return
+        return 0
     if link_path:
         base = get_app_base_url(request, require_configured=True)
         if base:
@@ -763,18 +774,18 @@ def send_direct_email(
                 "FROM core_integrations WHERE provider = 'gmail_smtp'"
             ).fetchone()
             if not row or not row[0]:
-                return
+                return 0
             app_pw = decrypt_secret((row[1] or "").strip())
             sender = (row[2] or "").strip()
             cfg = row[3] if isinstance(row[3], dict) else {}
             if not sender or not app_pw:
-                return
+                return 0
             smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
             smtp_port = int(cfg.get("smtp_port") or 587)
             smtp_user = (cfg.get("smtp_username") or "").strip()
     except Exception:
         logger.warning("Failed loading SMTP config for direct email", exc_info=True)
-        return
+        return 0
 
     def _worker():
         try:
@@ -782,7 +793,7 @@ def send_direct_email(
         except Exception:
             logger.warning("Background direct email failed", exc_info=True)
 
-    _submit_background_email(_worker, "direct_email")
+    return len(cleaned) if _submit_background_email(_worker, "direct_email") else 0
 
 
 class EmailConfigIn(BaseModel):
@@ -836,6 +847,7 @@ def get_email_config(user: dict = Depends(require_admin)):
             "provider": "gmail_smtp",
             "managed": True,
             "enabled": state["enabled"],
+            "configured": state["configured"],
             "has_password": state["has_password"],
         }
     return state
@@ -1141,6 +1153,10 @@ def update_print_mail_config(
         cur_cfg["color"] = bool(body.color)
     if body.webhook_secret is not None and body.webhook_secret.strip():
         cur_cfg["webhook_secret"] = body.webhook_secret.strip()
+    if active_vendor == "custom_webhook" and new_enabled:
+        host = (urlparse(str(cur_cfg.get("api_url") or "")).hostname or "").lower()
+        if not host or any(host in hosts for hosts in _VENDOR_ALLOWED_HOSTS.values()):
+            raise HTTPException(status_code=400, detail="Enter the API endpoint URL of your print-mail webhook")
 
     if new_enabled:
         if not new_key:
@@ -1268,16 +1284,25 @@ def update_module_notifications(
     all_uids = sorted({uid for r in validated_rules.values() for uid in r["user_ids"]})
     with pool.connection() as conn:
         with conn.transaction():
+            saved = load_notification_routing(conn)
+            already_saved = {
+                uid for k, r in saved.items() if k.startswith(prefix) and isinstance(r, dict)
+                for uid in (r.get("user_ids") or [])
+            }
             if all_uids:
                 valid_rows = conn.execute(
                     "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
                     (all_uids,),
                 ).fetchall()
-                if len({r[0] for r in valid_rows}) != len(all_uids):
+                valid_uids = {r[0] for r in valid_rows}
+                # Someone selected earlier may since have been disabled: drop them quietly.
+                if set(all_uids) - valid_uids - already_saved:
                     raise HTTPException(
                         status_code=400,
                         detail="Notification recipients must be active staff or administrator accounts",
                     )
+                for r in validated_rules.values():
+                    r["user_ids"] = [uid for uid in r["user_ids"] if uid in valid_uids]
             conn.execute(
                 "INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at) "
                 "VALUES ('email_routing', TRUE, '{}'::jsonb, %s, now()) "

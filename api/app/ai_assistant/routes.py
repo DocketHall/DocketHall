@@ -40,6 +40,7 @@ from psycopg.types.json import Jsonb
 
 from ..ai_tools_ext import (
     EXT_READ_ONLY_TOOLS,
+    describe_action_values,
     describe_ext_action,
 )
 from ..audit import record_audit
@@ -332,7 +333,13 @@ _READ_ONLY_TOOLS = {
 
 
 def _describe_proposed_action(name: str, args: dict) -> str:
-    """Return a concise human-readable summary of a proposed write action."""
+    """Describe a proposed write action, including every value that will be saved."""
+    title = _proposed_action_title(name, args)
+    values = describe_action_values(args)
+    return f"{title} — {values}" if values else title
+
+
+def _proposed_action_title(name: str, args: dict) -> str:
     a = args or {}
     if name == "create_agenda":
         return f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {a.get('meeting_date', '')} at {a.get('meeting_time') or '6:30 PM'}"

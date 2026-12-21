@@ -19,32 +19,47 @@ fi
 cd "$ROOT"
 
 CODE_UPDATED=0
-if [ -d .git ]; then
-  echo "==> Checking for latest commit on origin/main..."
-  if git fetch -q origin main; then
-    LOCAL_SHA="$(git rev-parse HEAD)"
-    REMOTE_SHA="$(git rev-parse origin/main)"
-    if [[ "$LOCAL_SHA" != "$REMOTE_SHA" ]]; then
-      echo "==> New commit detected ($LOCAL_SHA -> $REMOTE_SHA); verifying..."
-      if [ -d /etc/civicdesk/gnupg ]; then
-        export GNUPGHOME=/etc/civicdesk/gnupg
-      fi
-      if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
-        if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
-          echo "ERROR: CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}." >&2
-          exit 1
-        fi
-        git verify-commit origin/main
-      fi
-      if git merge --ff-only origin/main; then
-        CODE_UPDATED=1
-      else
-        echo "WARNING: git merge --ff-only failed; continuing with existing code" >&2
-      fi
-    fi
-  else
+
+# Move the checkout to the newest verified code. Unverified code is never used;
+# any problem here only means the reset continues on the code already installed.
+update_checkout() {
+  local target="origin/main" release_tag
+  # shellcheck source=scripts/release-tag.sh
+  . "$ROOT/scripts/release-tag.sh"
+  if ! fetch_branch_and_release_tags main; then
     echo "WARNING: git fetch failed; continuing with existing code" >&2
+    return 0
   fi
+  if [ -d /etc/civicdesk/gnupg ]; then
+    export GNUPGHOME=/etc/civicdesk/gnupg
+  fi
+  if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+    if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
+      echo "WARNING: no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}; continuing with existing code" >&2
+      return 0
+    fi
+    if ! git verify-commit "$target"; then
+      if ! release_tag="$(newest_signed_release_tag)"; then
+        echo "WARNING: ${target} is not signed with a release key and no newer signed release exists; continuing with existing code" >&2
+        return 0
+      fi
+      target="refs/tags/${release_tag}"
+    fi
+  fi
+  if [ "$(git rev-parse HEAD)" = "$(git rev-parse "${target}^{commit}")" ]; then
+    return 0
+  fi
+  echo "==> Updating to ${target}"
+  if git merge --ff-only "$target"; then
+    CODE_UPDATED=1
+  else
+    echo "WARNING: git merge --ff-only failed; continuing with existing code" >&2
+  fi
+}
+
+if [ -d .git ]; then
+  echo "==> Checking for a newer verified version..."
+  update_checkout
 fi
 
 ensure_api_started() {

@@ -50,13 +50,13 @@ class TestRound30SecurityStaticTests(unittest.TestCase):
         )
         list_notices_block = _func_block(agendas, 'if name == "list_notices":', 700)
         self.assertIn("is_published = TRUE AND publish_at <= now()", list_notices_block)
-        self.assertIn("AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)", list_notices_block)
+        self.assertIn("AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})", list_notices_block)
 
         search_rec = (ROOT / "api" / "app" / "ai_assistant" / "exec_search_records.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("is_published = TRUE AND publish_at <= now()", search_rec)
-        self.assertIn("AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)", search_rec)
+        self.assertIn("AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})", search_rec)
         self.assertIn("is_public_card_enabled", search_rec)
 
         helpers = (ROOT / "api" / "app" / "ai_assistant" / "tool_helpers.py").read_text(
@@ -146,11 +146,11 @@ class TestRound30SecurityStaticTests(unittest.TestCase):
         search_rec = (ROOT / "api" / "app" / "ai_assistant" / "exec_search_records.py").read_text(
             encoding="utf-8"
         )
-        self.assertIn("is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE)", search_rec)
+        self.assertIn("is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL})", search_rec)
 
         search_mod = (ROOT / "api" / "app" / "search.py").read_text(encoding="utf-8")
         self.assertIn(
-            "NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < CURRENT_DATE::text)",
+            "NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < {CITY_TODAY_SQL}::text)",
             search_mod,
         )
 

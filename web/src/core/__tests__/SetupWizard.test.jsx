@@ -19,7 +19,7 @@ describe('SetupWizardModal', () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path, opts) => {
       if (path === '/api/branding' && !opts?.method) {
-        return { city_title: 'Millbrook', tagline: 'Civic Portal' };
+        return { city_title: 'Millbrook', home_heading: '', city_timezone: '' };
       }
       if (path === '/api/integrations/email') return { configured: false };
       if (path === '/api/branding' && opts?.method === 'PUT') return {};
@@ -37,6 +37,7 @@ describe('SetupWizardModal', () => {
       expect(screen.getByDisplayValue('Millbrook')).toBeInTheDocument();
     });
 
+    fireEvent.change(screen.getByLabelText(/Welcome Heading/i), { target: { value: 'Welcome neighbors' } });
     fireEvent.click(screen.getByRole('button', { name: /Save & Continue/i }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/branding', expect.objectContaining({ method: 'PUT' }));

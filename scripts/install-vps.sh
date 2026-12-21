@@ -40,6 +40,30 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+# Re-running the installer keeps the settings saved last time; variables passed in win.
+_CALLER_TAG="${CIVICDESK_TAG:-}"
+_CALLER_COOKIE_SECURE="${COOKIE_SECURE:-}"
+_CALLER_APP_BASE_URL="${APP_BASE_URL:-}"
+_CALLER_ENV="$(export -p)"
+for _saved in /etc/civicdesk/upgrade.env /etc/civicdesk/backup.env; do
+  if [ -r "$_saved" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$_saved"
+    set +a
+  fi
+done
+_SAVED_DOMAIN="${DOMAIN:-}"
+eval "$_CALLER_ENV"
+if [ "${DOMAIN:-}" != "$_SAVED_DOMAIN" ]; then
+  # A new domain needs its own base URL and cookie setting.
+  COOKIE_SECURE="$_CALLER_COOKIE_SECURE"
+  APP_BASE_URL="$_CALLER_APP_BASE_URL"
+fi
+# The saved tag names the previous version; the repository sync below picks the new one.
+CIVICDESK_TAG="$_CALLER_TAG"
+if [ -z "$CIVICDESK_TAG" ]; then unset CIVICDESK_TAG; fi
+
 DOMAIN="${DOMAIN:-}"
 if [ -n "$DOMAIN" ] && ! [[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
   echo "ERROR: Invalid DOMAIN '${DOMAIN}'. Must be a valid hostname." >&2
@@ -135,10 +159,22 @@ if ! command -v caddy >/dev/null 2>&1; then
   apt-get install -y -qq caddy >/dev/null
 fi
 
+# Ports sshd really listens on, plus the port of the current SSH session, so that
+# enabling the firewall cannot lock the administrator out. Falls back to 22.
+ssh_ports() {
+  {
+    sshd -T 2>/dev/null | awk '$1 == "port" {print $2}' || true
+    ss -Htlnp 2>/dev/null | awk '/"sshd"/ {n = split($4, a, ":"); print a[n]}' || true
+    printf '%s\n' "${SSH_CONNECTION:-}" | awk '{print $4}'
+  } | awk '/^[0-9]+$/ && $1 >= 1 && $1 <= 65535 && !seen[$1]++ {print; found = 1} END {if (!found) print 22}'
+}
+
 if command -v ufw >/dev/null 2>&1; then
   ufw default deny incoming >/dev/null 2>&1 || true
   ufw default allow outgoing >/dev/null 2>&1 || true
-  ufw allow 22/tcp >/dev/null 2>&1 || true
+  for _ssh_port in $(ssh_ports); do
+    ufw allow "${_ssh_port}/tcp" >/dev/null 2>&1 || true
+  done
   ufw allow 80/tcp >/dev/null 2>&1 || true
   ufw allow 443/tcp >/dev/null 2>&1 || true
   ufw deny "${CIVICDESK_PORT}/tcp" >/dev/null 2>&1 || true
@@ -245,6 +281,8 @@ elif [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
 fi
 
 write_env_file /etc/civicdesk/upgrade.env \
+  INSTALL_DIR "${INSTALL_DIR}" \
+  CIVICDESK_PORT "${CIVICDESK_PORT}" \
   DOMAIN "${DOMAIN:-}" \
   STORAGE_BACKEND "${STORAGE_BACKEND:-local}" \
   S3_REPLICAS "${S3_REPLICAS:-0}" \
@@ -260,6 +298,20 @@ write_env_file /etc/civicdesk/upgrade.env \
   WEB_TRUSTED_PROXIES "${WEB_TRUSTED_PROXIES:-}" \
   COOKIE_SECURE "${COOKIE_SECURE:-false}" \
   APP_BASE_URL "${APP_BASE_URL:-}"
+
+# Save every other setting deploy.sh and docker-stack.yml read, so an upgrade keeps it.
+for _name in STACK_NAME CIVICDESK_ALLOW_MUTABLE_LATEST CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
+             CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP CIVICDESK_UPGRADE_BRANCH \
+             ALLOW_TENANT_HEADER FRONTEND_SUBNET TRUSTED_PROXIES FORWARDED_ALLOW_IPS \
+             DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
+             SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING \
+             DAILY_DIGEST_ENABLED PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO CIVICDESK_SECRET_PREFIX \
+             PLATFORM_ADMIN_TOKEN_FILE SESSION_SECRET_FILE SECRETS_ENCRYPTION_KEY_FILE \
+             SMTP_PASSWORD_FILE GEMINI_API_KEY_FILE PLATFORM_SUPPORT_PASSWORD_FILE; do
+  if [ -n "${!_name+x}" ]; then
+    printf '%s=%q\n' "$_name" "${!_name}" >> /etc/civicdesk/upgrade.env
+  fi
+done
 
 echo "==> Deploying CivicDesk stack"
 cd "$INSTALL_DIR"
@@ -365,7 +417,10 @@ write_env_file /etc/civicdesk/backup.env \
   STACK_NAME "${STACK_NAME:-civicdesk}" \
   RESTIC_REPOSITORY "${RESTIC_REPOSITORY:-}" \
   RESTIC_PASSWORD "${RESTIC_PASSWORD:-}" \
-  BACKUP_RCLONE_REMOTE "${BACKUP_RCLONE_REMOTE:-}"
+  BACKUP_RCLONE_REMOTE "${BACKUP_RCLONE_REMOTE:-}" \
+  BACKUP_DIR "${BACKUP_DIR:-}" \
+  BACKUP_RETENTION_DAYS "${BACKUP_RETENTION_DAYS:-}" \
+  BACKUP_GPG_PASSPHRASE_FILE "${BACKUP_GPG_PASSPHRASE_FILE:-}"
 
 cat >/etc/logrotate.d/civicdesk <<'LOGROT'
 /var/log/civicdesk/*.log {
@@ -381,7 +436,7 @@ LOGROT
 cat >/etc/cron.d/civicdesk <<EOF
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
-15 2 * * * root set -a && source /etc/civicdesk/backup.env && set +a && ${INSTALL_DIR}/scripts/backup-offsite.sh >> /var/log/civicdesk/backup.log 2>&1
+15 2 * * * root set -a && source /etc/civicdesk/backup.env && set +a && ${INSTALL_DIR}/scripts/backup-all.sh >> /var/log/civicdesk/backup.log 2>&1
 */5 * * * * root HEALTH_URL=http://127.0.0.1:${CIVICDESK_PORT}/api/health ${INSTALL_DIR}/scripts/health-check.sh >/dev/null 2>&1 || echo "\$(date -u) HEALTH CHECK FAILED" >> /var/log/civicdesk/health.log
 EOF
 chmod 644 /etc/cron.d/civicdesk

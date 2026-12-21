@@ -1,5 +1,7 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { attachDialogA11y, scrollBehavior } from './a11y.js';
+import { aiHistoryPayload } from './aiHistory.js';
+import { formatApiError } from './api.js';
 
 const MarkdownMessage = lazy(() => import('./MarkdownMessage.jsx'));
 
@@ -101,10 +103,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
     const text = (rawText ?? input).trim();
     if (!text || loading) return;
 
-    const history = messages.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      text: m.text,
-    }));
+    const history = aiHistoryPayload(messages);
 
     setMessages((prev) => [
       ...prev,
@@ -143,7 +142,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail || `Request failed (${res.status})`);
+        throw new Error(formatApiError(data, `Request failed (${res.status})`));
       }
 
       const reader = res.body.getReader();

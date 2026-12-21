@@ -22,6 +22,7 @@ import os
 import re
 import secrets
 import tempfile
+import time
 import zipfile
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -45,6 +46,46 @@ from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_objec
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+_SPOOL_PREFIX = "dockethall-backup-"
+
+
+def _spool_dir() -> str | None:
+    """Disk-backed directory for archives in progress, or None for the system default.
+
+    /tmp is memory-backed in the container, so a large archive there counts against the
+    API's memory limit. The records volume is real disk.
+    """
+    configured = os.environ.get("BACKUP_SPOOL_DIR", "").strip()
+    records_dir = os.environ.get("LOCAL_RECORDS_DIR", "").strip()
+    candidates = [configured] if configured else []
+    if records_dir and os.path.isdir(records_dir):
+        # A sibling of the storage bucket directories, so it is never listed as a stored file.
+        candidates.append(os.path.join(records_dir, ".backup-spool"))
+    for path in candidates:
+        try:
+            os.makedirs(path, mode=0o700, exist_ok=True)
+        except OSError:
+            continue
+        if os.access(path, os.W_OK | os.X_OK):
+            _remove_stale_spool_files(path)
+            return path
+    return None
+
+
+def _remove_stale_spool_files(path: str) -> None:
+    """Delete archives left behind by a process that was killed part way."""
+    cutoff = time.time() - 24 * 3600
+    try:
+        entries = list(os.scandir(path))
+    except OSError:
+        return
+    for entry in entries:
+        try:
+            if entry.name.startswith(_SPOOL_PREFIX) and entry.stat().st_mtime < cutoff:
+                os.unlink(entry.path)
+        except OSError:
+            continue
+
 BACKUP_FORMAT = "dockethall-backup-v1"
 _ACCEPTED_BACKUP_FORMATS = {BACKUP_FORMAT, "civicdesk-backup-v1"}
 _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -67,6 +108,9 @@ def _strip_secret_config_keys(obj):
 
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
+# Added after archives already existed, so a restore accepts an archive without them.
+_OPTIONAL_CORE_TABLES = {"core_job_runs"}
+
 _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "users",
@@ -152,6 +196,7 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         set(),
         False,
     ),
+    ("core_job_runs", ["job_key", "last_run_at", "last_error"], set(), False),
     (
         "core_audit_log",
         ["id", "actor_username", "action", "target_type", "target_id", "summary", "created_at"],
@@ -199,6 +244,16 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         ["session_id", "item_type", "item_id", "processed_at"],
         set(),
         False,
+    ),
+    (
+        "unapplied_payments",
+        [
+            "id", "session_id", "item_type", "item_id", "bill_type", "reference_number",
+            "amount_cents", "currency", "reason", "status", "resolution", "resolution_note",
+            "resolved_by", "resolved_at", "created_at",
+        ],
+        set(),
+        True,
     ),
     (
         "schema_migrations",
@@ -446,7 +501,7 @@ def _sanitize_export_row(tname: str, row: dict) -> dict:
 
 
 def _build_backup_zip(include_users: bool, exported_by: str) -> str:
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
+    tmp = tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir())
     tmp_path = tmp.name
     tmp.close()
 
@@ -461,7 +516,12 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
     try:
         with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             # 1. Stream machine-reconstructible JSON tables (never export plaintext integration, webhook, or subscription secrets)
+            # One snapshot for every table, so a child row is never saved without its parent.
             with pool.connection() as conn, conn.transaction():
+                conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                user_names = {
+                    str(r[0]): r[1] for r in conn.execute("SELECT id, username FROM users").fetchall()
+                }
                 for tname, cols, _, _ in _get_export_tables():
                     if tname == "users" and not include_users:
                         continue
@@ -636,6 +696,8 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "exported_at": datetime.now(timezone.utc).isoformat(),
                 "exported_by": exported_by,
                 "includes_users": include_users,
+                # Lets a restore without users give each record back to the right account.
+                "user_names": user_names,
                 "row_counts": row_counts,
                 "table_checksums": table_checksums,
                 "file_checksums": file_checksums,
@@ -668,6 +730,49 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
     return tmp_path
 
 
+def _restore_problems(zip_path: str) -> list[str]:
+    """Reasons this archive would be refused, or be incomplete, when restored."""
+    problems: list[str] = []
+    mib = 1024 * 1024
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        infos = zf.infolist()
+        unpacked = sum(i.file_size for i in infos)
+        manifest = json.loads(_read_zip_member_bounded(zf, "manifest.json", MAX_IMPORT_TABLE_JSON_BYTES))
+        size = os.path.getsize(zip_path)
+        if size > MAX_IMPORT_UPLOAD_BYTES:
+            problems.append(
+                f"The archive is {size // mib} MB, over the {MAX_IMPORT_UPLOAD_BYTES // mib} MB limit for a restore."
+            )
+        if unpacked > MAX_IMPORT_DECOMPRESSED_BYTES:
+            problems.append(
+                f"The archive unpacks to {unpacked // mib} MB, over the "
+                f"{MAX_IMPORT_DECOMPRESSED_BYTES // mib} MB limit for a restore."
+            )
+        for info in infos:
+            if info.filename.startswith("data/") and info.file_size > MAX_IMPORT_TABLE_JSON_BYTES:
+                problems.append(
+                    f"{info.filename} is {info.file_size // mib} MB, over the "
+                    f"{MAX_IMPORT_TABLE_JSON_BYTES // mib} MB limit for one table."
+                )
+    skipped = len(manifest.get("warnings") or [])
+    if skipped:
+        problems.append(f"{skipped} stored file(s) could not be included; manifest.json lists them.")
+    return problems
+
+
+def _record_backup_warning(conn, problems: list[str]) -> None:
+    """Remember what was wrong with the latest backup (or clear it) for the Backup page."""
+    text = " ".join(problems)[:1000]
+    if text:
+        logger.warning("Backup archive has problems: %s", text)
+    conn.execute(
+        "INSERT INTO core_integrations (provider, enabled, config, updated_at) "
+        "VALUES ('offsite_backup_policy', FALSE, %s, now()) "
+        "ON CONFLICT (provider) DO UPDATE SET config = core_integrations.config || EXCLUDED.config",
+        (Jsonb({"last_backup_warning": text}),),
+    )
+
+
 @router.get("/export")
 def export_archive(
     request: Request,
@@ -682,6 +787,7 @@ def export_archive(
 
     with pool.connection() as conn:
         conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
+        _record_backup_warning(conn, _restore_problems(tmp_path))
     record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -767,6 +873,35 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:
     return False
 
 
+# Integer references to users.id whose names do not end in "user_id".
+_USER_ID_COLUMNS = frozenset({"created_by", "uploaded_by", "submitted_by", "reviewed_by"})
+
+
+def _map_archived_user_ids(manifest: dict, current_users: list[tuple]) -> dict[int, int]:
+    """Map user ids in an archive without users to the same people's ids on this site.
+
+    Ids are reassigned when a site is rebuilt, so accounts are matched by username. Older
+    archives carry no usernames; an id from one is trusted only if the account that has it
+    now already existed when the archive was made.
+    """
+    names = manifest.get("user_names")
+    if isinstance(names, dict):
+        by_name = {str(u[1]).strip().lower(): u[0] for u in current_users}
+        mapped: dict[int, int] = {}
+        for old_id, name in names.items():
+            new_id = by_name.get(str(name).strip().lower())
+            if new_id is not None and str(old_id).isdigit():
+                mapped[int(old_id)] = new_id
+        return mapped
+    try:
+        exported_at = datetime.fromisoformat(str(manifest.get("exported_at") or ""))
+    except ValueError:
+        return {}
+    if exported_at.tzinfo is None:
+        exported_at = exported_at.replace(tzinfo=timezone.utc)
+    return {u[0]: u[0] for u in current_users if u[2] and u[2] <= exported_at}
+
+
 @router.post("/import")
 async def import_archive(
     file: UploadFile = File(...),
@@ -775,7 +910,7 @@ async def import_archive(
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive."""
     require_not_demo_mode("Backup import")
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
+    tmp = tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir())
     tmp_path = tmp.name
 
     def _restore_archive_sync() -> dict:
@@ -837,7 +972,7 @@ async def import_archive(
                     continue
                 path = f"data/{tname}.json"
                 if path not in names:
-                    if tname in core_names:
+                    if tname in core_names and tname not in _OPTIONAL_CORE_TABLES:
                         raise HTTPException(status_code=400, detail=f"Archive missing {path}")
                     continue
                 expected_tbl_sha = raw_table_checksums.get(path)
@@ -865,9 +1000,11 @@ async def import_archive(
             # Commit Postgres restore before uploading files so table locks and pool connections
             # are not held across object-storage network I/O.
             with pool.connection() as conn:
-                existing_user_ids: set[int] = set()
+                user_id_map: dict[int, int] = {}
                 if not has_users:
-                    existing_user_ids = {r[0] for r in conn.execute("SELECT id FROM users").fetchall()}
+                    user_id_map = _map_archived_user_ids(
+                        manifest, conn.execute("SELECT id, username, created_at FROM users").fetchall()
+                    )
                 else:
                     conn.execute("TRUNCATE TABLE sessions, password_reset_tokens, oidc_states CASCADE")
 
@@ -892,10 +1029,6 @@ async def import_archive(
                         sql.Identifier(tname), col_sql, placeholders
                     )
 
-                    user_id_fk_cols = {
-                        "created_by", "uploaded_by", "submitted_by", "reviewed_by",
-                        "applicant_user_id", "complainant_user_id", "author_user_id",
-                    }
                     object_key_cols = {
                         "object_key", "coi_object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
                         "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key", "source_object_key",
@@ -904,7 +1037,7 @@ async def import_archive(
                         if (
                             not has_users
                             and tname in ("permit_watchers", "user_notification_resolutions")
-                            and row.get("user_id") not in existing_user_ids
+                            and row.get("user_id") not in user_id_map
                         ):
                             continue
                         vals = []
@@ -912,11 +1045,10 @@ async def import_archive(
                             v = row.get(c)
                             if (
                                 not has_users
-                                and (c in user_id_fk_cols or (tname == "contractor_licenses" and c == "user_id"))
+                                and (c in _USER_ID_COLUMNS or c == "user_id" or c.endswith("_user_id"))
                                 and isinstance(v, int)
-                                and v not in existing_user_ids
                             ):
-                                v = None
+                                v = user_id_map.get(v)
                             if c in object_key_cols and isinstance(v, str) and v:
                                 try:
                                     v = tenant_object_key(strip_tenant_prefix(v))

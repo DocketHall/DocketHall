@@ -18,10 +18,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
+import ModuleNotificationsCard from './ModuleNotificationsCard.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 
 const SLA_TABS = ['alerts', 'rules'];
+const SLA_EVENTS = [
+  {
+    key: 'sla_digest',
+    label: 'Daily escalation digest',
+    description: 'One daily summary of every overdue and approaching item. Sent by email only.',
+  },
+];
 
 export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
   const [tab, setTab] = useUrlTab('sla-rules', SLA_TABS, 'alerts', initialTab);
@@ -29,6 +37,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
   const [alertsData, setAlertsData] = useState({ summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   const [filterSeverity, setFilterSeverity] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [savingKey, setSavingKey] = useState('');
   const [runningDigest, setRunningDigest] = useState(false);
   const toast = useToast();
@@ -42,12 +51,13 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       ]);
       setRules(rRes.rules || []);
       setAlertsData(aRes || { summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
+      setLoadError('');
     } catch (e) {
-      toast(e.message || 'Failed to load SLA rules', 'error');
+      setLoadError(e.message || 'Failed to load SLA rules');
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
@@ -84,7 +94,9 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
     try {
       const res = await api('/api/sla/run-digest', { method: 'POST' });
       if (res.sent) {
-        toast(`Escalation digest sent (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
+        toast(`Escalation digest queued for ${res.recipient_count} recipient(s) (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
+      } else if (res.overdue_count || res.warning_count) {
+        toast('No email was sent. Set up outgoing email, then add an escalation email to an auto-escalate rule or choose digest recipients under SLA Rules.', 'error');
       } else {
         toast('No active SLA alerts to escalate');
       }
@@ -106,7 +118,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         <div>
           <h1 style={{ margin: 0 }}>SLA Thresholds &amp; Overdue Escalations</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
-            Configure statutory &amp; target resolution clocks for FOIA requests, 311/complaints, and permit reviews.
+            Configure statutory &amp; target resolution clocks for FOIA requests, 311/complaints, and permit reviews. All targets count calendar days.
           </p>
         </div>
         <div className="actions">
@@ -116,6 +128,12 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '1rem' }}>
+          {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try again</button>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '.75rem', marginBottom: '1rem' }}>
         <div className="card" style={{ margin: 0 }}>
@@ -181,7 +199,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem', alignItems: 'end' }}>
                   <div>
-                    <label htmlFor={`sla-target-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target Days (SLA)</label>
+                    <label htmlFor={`sla-target-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target (Calendar Days)</label>
                     <input id={`sla-target-${r.rule_key}`}
                       type="number"
                       min={1}
@@ -237,6 +255,10 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       </div>
       )}
 
+      {tab === 'rules' && (
+        <ModuleNotificationsCard moduleId="sla" title="Digest Recipients" events={SLA_EVENTS} />
+      )}
+
       {tab === 'alerts' && (
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -253,7 +275,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           </select>
         </div>
         {!filteredAlerts.length ? (
-          <p className="muted" style={{ margin: 0 }}>All open items are currently within SLA thresholds.</p>
+          !loadError && <p className="muted" style={{ margin: 0 }}>All open items are currently within SLA thresholds.</p>
         ) : (
           <div role="region" tabIndex={0} aria-label="Active Overdue & Approaching Items" style={{ overflowX: 'auto' }}>
           <table className="responsive-cards" aria-label="Active Overdue & Approaching Items">

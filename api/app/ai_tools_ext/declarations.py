@@ -16,6 +16,7 @@
 """Extended AI Assistant tool declarations and handlers covering all DocketHall modules."""
 from __future__ import annotations
 
+import json
 
 
 EXT_TOOL_DECLARATIONS: list[dict] = [
@@ -623,6 +624,28 @@ EXT_READ_ONLY_TOOLS: set[str] = {
     "list_users",
     "list_audit_log",
 }
+
+
+_CHANGE_VALUE_MAX = 300
+
+
+def describe_action_values(args: dict) -> str:
+    """List every argument of a proposed action, so the person confirming sees what will be written."""
+    parts: list[str] = []
+    for key, value in (args or {}).items():
+        if value is None or value == "" or value == []:
+            continue
+        if isinstance(value, bool):
+            text = "yes" if value else "no"
+        elif isinstance(value, (list, dict)):
+            text = json.dumps(value, ensure_ascii=False)
+        else:
+            text = str(value)
+        text = " ".join(text.split())
+        if len(text) > _CHANGE_VALUE_MAX:
+            text = f"{text[:_CHANGE_VALUE_MAX].rstrip()}… ({len(text):,} characters)"
+        parts.append(f"{key.replace('_', ' ')}: {text}")
+    return "; ".join(parts)
 
 
 def describe_ext_action(name: str, args: dict) -> str | None:

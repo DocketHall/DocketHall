@@ -26,6 +26,7 @@ export default function WebhooksTab() {
   const [webhooks, setWebhooks] = useState([]);
   const [deliveries, setDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const [name, setName] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
@@ -42,12 +43,13 @@ export default function WebhooksTab() {
       setEventsCatalog(res.events || []);
       setWebhooks(res.webhooks || []);
       setDeliveries(res.recent_deliveries || []);
+      setLoadError('');
     } catch (err) {
-      showToast(err.message || 'Failed to load webhooks', 'error');
+      setLoadError(err.message || 'Failed to load webhooks');
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     loadWebhooks();
@@ -211,7 +213,11 @@ export default function WebhooksTab() {
           <h2 style={{ margin: 0 }}>Configured Endpoints ({webhooks.length})</h2>
           <button type="button" className="btn sm" onClick={loadWebhooks} disabled={loading}>Refresh</button>
         </div>
-        {!webhooks.length ? (
+        {loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={loadWebhooks}>Try again</button>
+          </div>
+        ) : !webhooks.length ? (
           <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (
           <div role="region" aria-label="Configured Endpoints" tabIndex={0} style={{ overflowX: 'auto' }}>

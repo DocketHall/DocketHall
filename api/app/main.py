@@ -25,7 +25,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import ai_assistant, audit, auth, backup, branding, docs, integrations, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
+from . import ai_assistant, audit, auth, backup, blog, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
 from . import agendas as agendas_mod
 from .db import open_pool, pool, raw_connection
 from .modules import register_builtin_modules
@@ -39,6 +39,7 @@ def _bootstrap_tenant_schema(slug: str, schema: str) -> None:
     with tenancy.tenant_context(slug, schema):
         auth.bootstrap()
         audit.bootstrap()
+        job_runs.bootstrap()
         integrations.bootstrap()
         sla.bootstrap()
         payments.bootstrap()
@@ -91,6 +92,7 @@ def _run_scheduled_publishing_for_all_tenants() -> None:
                 for label, fn in (
                     ("scheduled_notices", notices.run_scheduled_publishing),
                     ("scheduled_agendas", agendas_mod.run_scheduled_publishing),
+                    ("scheduled_blog_posts", blog.run_scheduled_publishing),
                 ):
                     try:
                         fn()
@@ -118,9 +120,11 @@ def _run_daily_jobs_for_all_tenants() -> None:
                     ("retention_policies", backup.run_retention_policies),
                 ):
                     try:
-                        fn()
-                    except Exception:
+                        if job_runs.claim_daily_run(label):
+                            fn()
+                    except Exception as exc:
                         logger.exception("Daily job %s failed for tenant %s", label, slug)
+                        job_runs.record_failure(label, f"{type(exc).__name__}: {exc}")
 
 
 def _warn_plaintext_managed_secrets() -> None:
@@ -146,6 +150,9 @@ def _warn_plaintext_managed_secrets() -> None:
             )
 
 
+DAILY_JOB_CHECK_SECONDS = 600
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _warn_plaintext_managed_secrets()
@@ -162,7 +169,8 @@ async def lifespan(app: FastAPI):
     if digest_env == "true" or (not is_test and digest_env != "false"):
         async def _digest_loop():
             while True:
-                await asyncio.sleep(86400)
+                # Each job runs at most once a day; checking often means a restart cannot skip one.
+                await asyncio.sleep(DAILY_JOB_CHECK_SECONDS)
                 try:
                     await run_in_threadpool(_run_daily_jobs_for_all_tenants)
                 except Exception:

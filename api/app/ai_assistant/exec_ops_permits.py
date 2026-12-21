@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+from decimal import Decimal
 import json
 import logging
 import math
@@ -154,25 +155,6 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         return (
             {"ok": True, "permit_id": pid, "permit_number": pnum, "permit_type": t_name, "permit_use": u_name, "property_address": prop_addr, "fee_amount": fee_amt},
             {"tool": name, "summary": f"Created {t_name} ({pnum}) for {prop_addr}", "route": "/app/permits-review"},
-        )
-
-    if name == "update_permit_status":
-        from ..permits.schema import PERMIT_STATUSES
-        pnum = str(args.get("permit_number") or "").strip()
-        status = str(args.get("status") or "").strip().lower()
-        if status not in PERMIT_STATUSES:
-            return {"ok": False, "error": f"Invalid permit status '{status}'. Must be one of: {', '.join(PERMIT_STATUSES)}"}, None
-        notes = str(args.get("notes") or "").strip()
-        row = conn.execute(
-            "UPDATE permits SET status = %s, review_notes = CASE WHEN %s <> '' THEN %s ELSE review_notes END, "
-            "reviewed_by = %s, updated_at = now() WHERE UPPER(permit_number) = UPPER(%s) RETURNING id, permit_number, status",
-            (status, notes, notes, username, pnum),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
-        return (
-            {"ok": True, "permit_number": row[1], "status": row[2]},
-            {"tool": name, "summary": f"Updated {row[1]} status to {row[2]}", "route": "/app/permits-review"},
         )
 
     if name == "schedule_inspection":
@@ -484,6 +466,13 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         bid = row[0]
         ref = f"UTL-{year}-{bid:04d}-{secrets.token_hex(4).upper()}"
         conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, bid))
+        if acct:
+            # As for a bill entered by staff: the next statement must carry this charge forward.
+            conn.execute(
+                "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
+                "WHERE UPPER(account_number) = UPPER(%s)",
+                (Decimal(amt), acct),
+            )
         return (
             {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
             {"tool": name, "summary": f"Created utility bill {ref} (${amt}) for {pname}", "route": "/app/utilities-manage"},

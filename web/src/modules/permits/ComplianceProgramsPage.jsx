@@ -254,47 +254,47 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
               <label htmlFor="cp-type">Program Type</label>
-              <select id="cp-type" value={form.program_type} onChange={(e) => setForm((f) => ({ ...f, program_type: e.target.value }))}>
+              <select id="cp-type" value={form.program_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, program_type: value })); }}>
                 {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div className="field" style={{ flex: 2, minWidth: 210 }}>
               <label htmlFor="cp-addr">Property Address *</label>
-              <input id="cp-addr" required placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => setForm((f) => ({ ...f, property_address: e.target.value }))} />
+              <input id="cp-addr" required placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 120 }}>
               <label htmlFor="cp-parcel">Parcel ID</label>
-              <input id="cp-parcel" value={form.parcel_id} onChange={(e) => setForm((f) => ({ ...f, parcel_id: e.target.value }))} />
+              <input id="cp-parcel" value={form.parcel_id} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, parcel_id: value })); }} />
             </div>
             <div className="field" style={{ width: 85 }}>
               <label htmlFor="cp-units">Units</label>
-              <input id="cp-units" type="number" min="1" value={form.unit_count} onChange={(e) => setForm((f) => ({ ...f, unit_count: e.target.value }))} />
+              <input id="cp-units" type="number" min="1" value={form.unit_count} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, unit_count: value })); }} />
             </div>
           </div>
 
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="cp-owner">Property Owner</label>
-              <input id="cp-owner" value={form.owner_name} onChange={(e) => setForm((f) => ({ ...f, owner_name: e.target.value }))} />
+              <input id="cp-owner" value={form.owner_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, owner_name: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="cp-agent">Local Agent / Manager</label>
-              <input id="cp-agent" value={form.local_agent_name} onChange={(e) => setForm((f) => ({ ...f, local_agent_name: e.target.value }))} />
+              <input id="cp-agent" value={form.local_agent_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_name: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 140 }}>
               <label htmlFor="cp-phone">Agent Phone</label>
-              <input id="cp-phone" value={form.local_agent_phone} onChange={(e) => setForm((f) => ({ ...f, local_agent_phone: e.target.value }))} />
+              <input id="cp-phone" value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 170 }}>
               <label htmlFor="cp-email">Agent Email</label>
-              <input id="cp-email" type="email" autoComplete="email" value={form.local_agent_email} onChange={(e) => setForm((f) => ({ ...f, local_agent_email: e.target.value }))} />
+              <input id="cp-email" type="email" autoComplete="email" value={form.local_agent_email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_email: value })); }} />
             </div>
           </div>
 
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ width: 120 }}>
               <label htmlFor="cp-cycle">Cycle (Months)</label>
-              <select id="cp-cycle" value={form.cycle_months} onChange={(e) => setForm((f) => ({ ...f, cycle_months: Number(e.target.value) }))}>
+              <select id="cp-cycle" value={form.cycle_months} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, cycle_months: Number(value) })); }}>
                 <option value={6}>6 Months</option>
                 <option value={12}>12 Months</option>
                 <option value={24}>24 Months</option>
@@ -303,15 +303,15 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
             <div className="field" style={{ flex: 1, minWidth: 145 }}>
               <label htmlFor="cp-last">Last Inspected</label>
-              <input id="cp-last" type="date" value={form.last_inspected_date} onChange={(e) => setForm((f) => ({ ...f, last_inspected_date: e.target.value }))} />
+              <input id="cp-last" type="date" value={form.last_inspected_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_inspected_date: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 145 }}>
               <label htmlFor="cp-next">Next Inspection Due</label>
-              <input id="cp-next" type="date" value={form.next_inspection_date} onChange={(e) => setForm((f) => ({ ...f, next_inspection_date: e.target.value }))} />
+              <input id="cp-next" type="date" value={form.next_inspection_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, next_inspection_date: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 130 }}>
               <label htmlFor="cp-status">Program Status</label>
-              <select id="cp-status" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+              <select id="cp-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="active">Active</option>
                 <option value="non_compliant">Non-Compliant</option>
                 <option value="suspended">Suspended</option>
@@ -323,15 +323,15 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 150 }}>
               <label htmlFor="cp-insp">Assigned Inspector</label>
-              <input id="cp-insp" value={form.inspector} onChange={(e) => setForm((f) => ({ ...f, inspector: e.target.value }))} />
+              <input id="cp-insp" value={form.inspector} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, inspector: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 140 }}>
               <label htmlFor="cp-cert">Certificate #</label>
-              <input id="cp-cert" placeholder="Auto on Pass" value={form.certificate_number} onChange={(e) => setForm((f) => ({ ...f, certificate_number: e.target.value }))} />
+              <input id="cp-cert" placeholder="Auto on Pass" value={form.certificate_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, certificate_number: value })); }} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: 200 }}>
               <label htmlFor="cp-notes">Notes</label>
-              <input id="cp-notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+              <input id="cp-notes" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} />
             </div>
           </div>
 

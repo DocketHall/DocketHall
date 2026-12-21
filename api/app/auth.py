@@ -64,6 +64,11 @@ def _read_env_or_file(name: str) -> str:
     return os.environ.get(name, "").strip()
 
 
+def _constant_time_equal(a: str, b: str) -> bool:
+    """compare_digest() raises on non-ASCII str, so always compare encoded bytes."""
+    return hmac.compare_digest(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))
+
+
 def _platform_support_creds() -> tuple[str, str]:
     user = _read_env_or_file("PLATFORM_SUPPORT_USERNAME")
     pw = _read_env_or_file("PLATFORM_SUPPORT_PASSWORD")
@@ -107,15 +112,31 @@ def _platform_signing_key() -> bytes:
     return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode("utf-8")).digest()
 
 
-def _issue_platform_token(tenant_slug: str | None = None) -> str:
+def _issue_platform_token(tenant_slug: str | None = None, auth_time: int | None = None) -> str:
+    """Sign a platform-support token. `auth_time` is when the password was last confirmed."""
     import time as _time
     from .tenancy import get_current_tenant_slug
     slug = (tenant_slug or get_current_tenant_slug() or "default").strip().lower()
-    exp = int(_time.time()) + int(SESSION_TTL.total_seconds())
+    now = int(_time.time())
+    exp = now + int(SESSION_TTL.total_seconds())
     nonce = secrets.token_urlsafe(16)
-    payload = f"ps.{slug}.{exp}.{nonce}"
+    payload = f"ps.{slug}.{exp}.{now if auth_time is None else int(auth_time)}.{nonce}"
     sig = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
+
+
+def _platform_token_auth_time(token: str) -> int:
+    """When the password behind this (already verified) platform token was last confirmed."""
+    return int(token.split(".")[3])
+
+
+def _revoke_platform_token(token: str) -> None:
+    with raw_connection() as rconn:
+        rconn.execute(
+            "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
+            "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
+            (_token_hash(token), SESSION_TTL),
+        )
 
 
 def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) -> bool:
@@ -125,20 +146,21 @@ def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) 
     if not user or not pw:
         return False
     parts = token.split(".")
-    if len(parts) != 5 or parts[0] != "ps":
+    if len(parts) != 6 or parts[0] != "ps":
         return False
     current_slug = (expected_tenant_slug or get_current_tenant_slug() or "default").strip().lower()
-    if not hmac.compare_digest(parts[1], current_slug):
+    if not _constant_time_equal(parts[1], current_slug):
         return False
     try:
         exp = int(parts[2])
+        int(parts[3])
     except ValueError:
         return False
     if exp <= int(_time.time()):
         return False
-    payload = f"{parts[0]}.{parts[1]}.{parts[2]}.{parts[3]}"
+    payload = ".".join(parts[:5])
     expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(parts[4], expected):
+    if not _constant_time_equal(parts[5], expected):
         return False
     try:
         with raw_connection() as conn:
@@ -420,6 +442,25 @@ def build_otpauth_uri(secret_b32: str, username: str, issuer: str = "DocketHall"
     return f"otpauth://totp/{label}?secret={secret_b32}&issuer={quote(issuer)}&digits=6&period=30"
 
 
+def _qr_svg(text: str) -> str:
+    """Render `text` as an SVG QR code, or "" when it cannot be drawn (the key can still be typed)."""
+    try:
+        from reportlab.graphics import renderSVG
+        from reportlab.graphics.barcode import qr
+        from reportlab.graphics.shapes import Drawing
+
+        widget = qr.QrCodeWidget(text)
+        x0, y0, x1, y1 = widget.getBounds()
+        size = 180.0
+        drawing = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
+        drawing.add(widget)
+        svg = renderSVG.drawToString(drawing)
+        return svg.decode("utf-8") if isinstance(svg, bytes) else svg
+    except Exception:
+        _logger.warning("Could not render the authenticator QR code", exc_info=True)
+        return ""
+
+
 class LoginIn(BaseModel):
     username: str = Field(..., max_length=254)
     password: str = Field(..., max_length=1024)
@@ -507,6 +548,18 @@ def require_admin(request: Request) -> dict:
     return user
 
 
+def can_manage_infra(user: dict | None) -> bool:
+    """Whether this user passes require_infra_admin(). The UI hides controls the API would refuse."""
+    if not user or user.get("role") != "admin":
+        return False
+    if user.get("is_platform_support"):
+        return True
+    from .tenancy import get_current_tenant_slug, is_multi_tenant
+    return not is_managed_hosting() and not (
+        is_multi_tenant() and (get_current_tenant_slug() or "default") != "default"
+    )
+
+
 def require_infra_admin(request: Request) -> dict:
     """Allow local admins in self-hosted mode; require platform support when MANAGED_HOSTING=true or non-default tenant."""
     user = require_admin(request)
@@ -540,14 +593,11 @@ def _verify_recent_reauth_for_user(
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if token.startswith("ps."):
-        # Ephemeral platform-support tokens are issued at login; derive issuance time from exp - SESSION_TTL.
+        # The confirmation time is signed into the token, so extending the session does not refresh it.
         if not _verify_platform_token(token):
             raise HTTPException(status_code=401, detail="Not authenticated")
         try:
-            parts = token.split(".")
-            exp = int(parts[2])
-            issued_at = exp - int(SESSION_TTL.total_seconds())
-            if int(datetime.now(timezone.utc).timestamp()) - issued_at > max_age_seconds:
+            if int(datetime.now(timezone.utc).timestamp()) - _platform_token_auth_time(token) > max_age_seconds:
                 raise HTTPException(
                     status_code=403,
                     detail="Recent password confirmation required. Please re-authenticate and retry.",
@@ -632,9 +682,9 @@ def login(body: LoginIn, request: Request, response: Response):
         if (
             support_user
             and support_pw
-            and hmac.compare_digest(body.username.strip().lower(), support_user.lower())
+            and _constant_time_equal(body.username.strip().lower(), support_user.lower())
         ):
-            if hmac.compare_digest(body.password, support_pw):
+            if _constant_time_equal(body.password, support_pw):
                 if rl_on:
                     login_tracker.clear(body.username, client_ip)
                 ps_token = _issue_platform_token()
@@ -877,12 +927,7 @@ def logout(request: Request, response: Response):
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         if token.startswith("ps."):
-            with raw_connection() as rconn:
-                rconn.execute(
-                    "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
-                    "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
-                    (_token_hash(token), SESSION_TTL),
-                )
+            _revoke_platform_token(token)
         else:
             with pool.connection() as conn:
                 conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_token_hash(token),))
@@ -915,18 +960,13 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
             )
     if user.get("is_platform_support"):
         support_user, support_pw = _platform_support_creds()
-        if not (support_user and support_pw and hmac.compare_digest(body.password, support_pw)):
+        if not (support_user and support_pw and _constant_time_equal(body.password, support_pw)):
             if rl_on:
                 login_tracker.record_failure(user["username"], client_ip)
             raise HTTPException(status_code=401, detail="Invalid password")
         if rl_on:
             login_tracker.clear(user["username"], client_ip)
-        with raw_connection() as rconn:
-            rconn.execute(
-                "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
-                "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
-                (_token_hash(token), SESSION_TTL),
-            )
+        _revoke_platform_token(token)
         new_ps = _issue_platform_token()
         response.set_cookie(
             SESSION_COOKIE, new_ps,
@@ -999,7 +1039,8 @@ def setup_totp(user: dict = Depends(require_admin)):
         )
         from .audit import record_audit
         record_audit(user["username"], "auth.totp_setup", "users", str(user["id"]), "Initiated TOTP 2FA setup", conn=conn)
-    return {"secret": secret, "otpauth_uri": build_otpauth_uri(secret, user["username"])}
+    uri = build_otpauth_uri(secret, user["username"])
+    return {"secret": secret, "otpauth_uri": uri, "qr_svg": _qr_svg(uri)}
 
 
 @router.post("/auth/totp/enable")
@@ -1103,7 +1144,7 @@ def me(request: Request):
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return {**user, "managed_hosting": is_managed_hosting()}
+    return {**user, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user)}
 
 
 @router.post("/session/extend")
@@ -1113,7 +1154,8 @@ def extend_session(request: Request, response: Response, user: dict = Depends(re
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if user.get("is_platform_support"):
-        new_ps = _issue_platform_token()
+        new_ps = _issue_platform_token(auth_time=_platform_token_auth_time(token))
+        _revoke_platform_token(token)
         response.set_cookie(
             SESSION_COOKIE, new_ps,
             max_age=int(SESSION_TTL.total_seconds()),
@@ -1380,6 +1422,11 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
                 raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
             uid, uname, role = trow[0], trow[1], trow[2] or "applicant"
             tok_email, cur_email = (trow[3] or "").strip(), (trow[4] or "").strip()
+            if tok_email and tok_email.lower() != cur_email.lower():
+                raise HTTPException(
+                    status_code=400,
+                    detail="The email address on this account has changed since this link was sent. Request a new one.",
+                )
             if body.new_password.strip().lower() == uname.lower():
                 raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
             validate_password_strength(body.new_password, uname, role=role)
@@ -1391,7 +1438,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             ).fetchone()
             if not claimed:
                 raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-            verified_via_reset = bool(cur_email and (not tok_email or tok_email.lower() == cur_email.lower()))
+            verified_via_reset = bool(cur_email)
             conn.execute(
                 "UPDATE users SET password_hash = %s, is_default_password = %s, "
                 "email_verified = CASE WHEN %s THEN TRUE ELSE email_verified END "

@@ -25,10 +25,25 @@ import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 
 const BACKUP_TABS = ['manual', 'offsite', 'retention', 'storage', 'onboarding'];
+const BACKUP_TABS_ADMIN_ONLY = ['manual', 'onboarding'];
+const BACKUP_TABS_STAFF = ['onboarding'];
+
+const OFFSITE_FIELDS = [
+  'enabled', 'schedule_frequency', 'target_type', 's3_endpoint', 's3_bucket', 's3_prefix', 's3_access_key',
+  's3_secret_key', 's3_secure', 'retain_backups_count',
+];
+const RETENTION_FIELDS = ['retention_enabled', 'retention_complaints_years', 'retention_foia_years', 'retention_audit_years'];
+const NUMBER_FIELDS = new Set([
+  'retain_backups_count', 'retention_complaints_years', 'retention_foia_years', 'retention_audit_years',
+]);
 
 export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null, initialTab = '' }) {
-  const isManagedLocked = Boolean(user?.managed_hosting && !user?.is_platform_support);
-  const [tab, setTab] = useUrlTab('preferences-backup', BACKUP_TABS, 'manual', initialTab);
+  // Archives, policies and storage need infrastructure access; the reminder needs an administrator.
+  const isManagedLocked = user?.can_manage_infra === false;
+  const isAdmin = !user || user.role === 'admin';
+  let tabs = BACKUP_TABS;
+  if (isManagedLocked) tabs = isAdmin ? BACKUP_TABS_ADMIN_ONLY : BACKUP_TABS_STAFF;
+  const [tab, setTab] = useUrlTab('preferences-backup', tabs, tabs[0], initialTab);
   const [days, setDays] = useState(String(reminderDays ?? 0));
   const [msg, setMsg] = useState({ text: '', isError: false });
   const [policy, setPolicy] = useState({
@@ -50,6 +65,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     last_offsite_backup_at: null,
     last_retention_run_at: null,
   });
+  // What the server has. Only fields that differ from it are sent, so the two forms cannot undo each other.
+  const [savedPolicy, setSavedPolicy] = useState(null);
+  const [policyError, setPolicyError] = useState('');
   const [snapshots, setSnapshots] = useState([]);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [runningOffsite, setRunningOffsite] = useState(false);
@@ -79,16 +97,18 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
   }, [reminderDays]);
 
   const loadPolicy = useCallback(async () => {
+    if (isManagedLocked) return;
     try {
       const d = await api('/api/backup/policy');
-      if (d?.policy) {
-        setPolicy((prev) => ({ ...prev, ...d.policy, s3_secret_key: '' }));
-      }
+      const loaded = { ...(d?.policy || {}), s3_secret_key: '' };
+      setPolicy((prev) => ({ ...prev, ...loaded }));
+      setSavedPolicy(loaded);
       setSnapshots(d?.snapshots || []);
-    } catch {
-      // Ignore if insufficient perms
+      setPolicyError('');
+    } catch (err) {
+      setPolicyError(err.message || 'Request failed.');
     }
-  }, []);
+  }, [isManagedLocked]);
 
   useEffect(() => { loadPolicy(); }, [loadPolicy]);
 
@@ -111,7 +131,12 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     e.preventDefault();
     const file = fileRef.current?.files?.[0];
     if (!file) return;
-    if (!(await confirmAction('Restore from this archive? This will replace current agendas, items, documents, and settings.'))) return;
+    if (!(await confirmAction({
+      title: 'Replace everything with this archive?',
+      message: 'All current data in every module is replaced: agendas, permits, complaints, records, billing, pages, settings, user accounts, and uploaded files. Anything added since the archive was made is lost, and everyone is signed out. Download a backup first if you may need the current data.',
+      confirmLabel: 'Replace everything',
+      danger: true,
+    }))) return;
     setMsg({ text: 'Restoring archive…', isError: false });
     try {
       const fd = new FormData();
@@ -130,26 +155,41 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     }
   };
 
-  async function savePolicy(e) {
-    e?.preventDefault?.();
+  async function savePolicy(e, fields) {
+    e.preventDefault();
+    const payload = {};
+    for (const key of fields) {
+      const value = NUMBER_FIELDS.has(key) ? Number(policy[key]) : policy[key];
+      if (value !== savedPolicy[key]) payload[key] = value;
+    }
+    if (!Object.keys(payload).length) {
+      showToast('No changes to save.', 'ok');
+      return;
+    }
     setSavingPolicy(true);
     try {
-      const payload = {
-        ...policy,
-        retain_backups_count: Number(policy.retain_backups_count || 30),
-        retention_complaints_years: Number(policy.retention_complaints_years || 0),
-        retention_foia_years: Number(policy.retention_foia_years || 0),
-        retention_audit_years: Number(policy.retention_audit_years || 0),
-      };
-      if (!payload.s3_secret_key) delete payload.s3_secret_key;
       await api('/api/backup/policy', { method: 'PUT', body: JSON.stringify(payload) });
-      showToast('Backup & retention policy saved', 'ok');
-      await loadPolicy();
+      showToast(fields === RETENTION_FIELDS ? 'Retention policy saved' : 'Offsite backup policy saved', 'ok');
+      setSavedPolicy((prev) => ({ ...prev, ...payload, s3_secret_key: '' }));
+      setPolicy((prev) => ({
+        ...prev,
+        ...(payload.s3_secret_key ? { has_s3_secret: true, s3_secret_key: '' } : {}),
+      }));
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
       setSavingPolicy(false);
     }
+  }
+
+  // Refresh status and snapshots after a job without discarding unsaved edits in either form.
+  async function refreshAfterJob() {
+    try {
+      const d = await api('/api/backup/policy');
+      const status = Object.fromEntries(Object.entries(d?.policy || {}).filter(([k]) => k.startsWith('last_')));
+      setPolicy((prev) => ({ ...prev, ...status }));
+      setSnapshots(d?.snapshots || []);
+    } catch { /* the job itself already reported its result */ }
   }
 
   async function runOffsiteNow() {
@@ -159,12 +199,12 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
       const res = await api('/api/backup/run-offsite', { method: 'POST' });
       showToast(`Uploaded offsite snapshot (${res.object_key})`, 'ok');
       await onRefreshBackupBanner?.();
-      await loadPolicy();
+      await refreshAfterJob();
     } catch (err) {
       const msg = err.message || 'Offsite backup failed';
       setOffsiteError(msg);
       showToast(msg, 'error');
-      await loadPolicy();
+      await refreshAfterJob();
     } finally {
       setRunningOffsite(false);
     }
@@ -176,7 +216,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     try {
       const res = await api('/api/backup/run-retention', { method: 'POST' });
       showToast(`Retention cleanup complete (Complaints: ${res.complaints_pruned}, FOIA: ${res.foia_pruned}, Audit: ${res.audit_pruned})`, 'ok');
-      await loadPolicy();
+      await refreshAfterJob();
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -210,21 +250,38 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           )}
         </div>
       )}
+      {policy.last_backup_warning && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '.85rem' }}>
+          <strong>The latest backup may not restore fully:</strong> {policy.last_backup_warning}
+        </div>
+      )}
+      {policyError && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '.85rem' }}>
+          The backup and retention settings could not be loaded, so they cannot be changed yet. {policyError}{' '}
+          <button type="button" className="btn sm" onClick={loadPolicy}>Try again</button>
+        </div>
+      )}
       <div className="tabs" role="tablist" aria-label="Backup and restore sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'manual'} tabIndex={tab === 'manual' ? 0 : -1} type="button" className={`btn sm${tab === 'manual' ? ' active' : ''}`} onClick={() => setTab('manual')}>
-          Manual Backup &amp; Restore
-        </button>
+        {tabs.includes('manual') && (
+          <button role="tab" aria-selected={tab === 'manual'} tabIndex={tab === 'manual' ? 0 : -1} type="button" className={`btn sm${tab === 'manual' ? ' active' : ''}`} onClick={() => setTab('manual')}>
+            Manual Backup &amp; Restore
+          </button>
+        )}
         {!isManagedLocked && (
           <button role="tab" aria-selected={tab === 'offsite'} tabIndex={tab === 'offsite' ? 0 : -1} type="button" className={`btn sm${tab === 'offsite' ? ' active' : ''}`} onClick={() => setTab('offsite')}>
             Scheduled Offsite (S3)
           </button>
         )}
-        <button role="tab" aria-selected={tab === 'retention'} tabIndex={tab === 'retention' ? 0 : -1} type="button" className={`btn sm${tab === 'retention' ? ' active' : ''}`} onClick={() => setTab('retention')}>
-          Record Retention
-        </button>
-        <button role="tab" aria-selected={tab === 'storage'} tabIndex={tab === 'storage' ? 0 : -1} type="button" className={`btn sm${tab === 'storage' ? ' active' : ''}`} onClick={() => setTab('storage')}>
-          Storage &amp; Files
-        </button>
+        {!isManagedLocked && (
+          <button role="tab" aria-selected={tab === 'retention'} tabIndex={tab === 'retention' ? 0 : -1} type="button" className={`btn sm${tab === 'retention' ? ' active' : ''}`} onClick={() => setTab('retention')}>
+            Record Retention
+          </button>
+        )}
+        {!isManagedLocked && (
+          <button role="tab" aria-selected={tab === 'storage'} tabIndex={tab === 'storage' ? 0 : -1} type="button" className={`btn sm${tab === 'storage' ? ' active' : ''}`} onClick={() => setTab('storage')}>
+            Storage &amp; Files
+          </button>
+        )}
         <button role="tab" aria-selected={tab === 'onboarding'} tabIndex={tab === 'onboarding' ? 0 : -1} type="button" className={`btn sm${tab === 'onboarding' ? ' active' : ''}`} onClick={() => setTab('onboarding')}>
           Launch &amp; Demo Setup
         </button>
@@ -291,19 +348,27 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
 
       {tab === 'manual' && (
       <div className="card" style={{ marginBottom: '1rem' }}>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
-        </p>
-        <div className="actions" style={{ marginBottom: '.75rem' }}>
-          <button
-            type="button"
-            id="backup-export-btn"
-            className="btn primary"
-            onClick={() => downloadBackupArchive(onRefreshBackupBanner, showToast).catch(e => showToast(e.message, 'error'))}
-          >
-            Download Full Archive (.zip)
-          </button>
-        </div>
+        {isManagedLocked ? (
+          <p className="muted" style={{ marginTop: 0 }}>
+            Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
+          </p>
+        ) : (
+          <>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
+            </p>
+            <div className="actions" style={{ marginBottom: '.75rem' }}>
+              <button
+                type="button"
+                id="backup-export-btn"
+                className="btn primary"
+                onClick={() => downloadBackupArchive(onRefreshBackupBanner, showToast).then(refreshAfterJob).catch(e => showToast(e.message, 'error'))}
+              >
+                Download Full Archive (.zip)
+              </button>
+            </div>
+          </>
+        )}
         <form id="backup-reminder-form" className="row" style={{ alignItems: 'flex-end', marginBottom: '.85rem' }} onSubmit={handleReminderSave}>
           <div className="field" style={{ maxWidth: '260px' }}>
             <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)</label>
@@ -319,20 +384,22 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           </div>
           <button type="submit" className="btn sm">Save Reminder</button>
         </form>
-        <form id="backup-restore-form" className="row" style={{ alignItems: 'flex-end' }} onSubmit={handleRestore}>
-          <div className="field" style={{ flex: 1, minWidth: '220px' }}>
-            <label htmlFor="backup-import-file">Restore from Archive (.zip)</label>
-            <input id="backup-import-file" ref={fileRef} type="file" accept=".zip" required />
-          </div>
-          <button type="submit" className="btn danger">Restore Archive</button>
-        </form>
+        {!isManagedLocked && (
+          <form id="backup-restore-form" className="row" style={{ alignItems: 'flex-end' }} onSubmit={handleRestore}>
+            <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+              <label htmlFor="backup-import-file">Restore from Archive (.zip)</label>
+              <input id="backup-import-file" ref={fileRef} type="file" accept=".zip" required />
+            </div>
+            <button type="submit" className="btn danger">Restore Archive</button>
+          </form>
+        )}
         {msg.text && (
           <div id="backup-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>
         )}
       </div>
       )}
 
-      {tab === 'offsite' && (
+      {tab === 'offsite' && !isManagedLocked && (
       <div className="card" style={{ marginBottom: '1rem' }}>
         <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
@@ -345,12 +412,12 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             {runningOffsite ? 'Uploading…' : 'Run Offsite Backup Now'}
           </button>
         </div>
-        <form onSubmit={savePolicy} style={{ display: 'grid', gap: '.75rem' }}>
+        <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
             <input
               type="checkbox"
               checked={!!policy.enabled}
-              onChange={(e) => setPolicy((p) => ({ ...p, enabled: e.target.checked }))}
+              onChange={(e) => { const { checked } = e.target; setPolicy((p) => ({ ...p, enabled: checked })); }}
             />
             Enable Scheduled Offsite Backups
           </label>
@@ -360,7 +427,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               <select
                 id="bk-sched-freq"
                 value={policy.schedule_frequency}
-                onChange={(e) => setPolicy((p) => ({ ...p, schedule_frequency: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, schedule_frequency: value })); }}
               >
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
@@ -371,7 +438,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               <select
                 id="bk-target-type"
                 value={policy.target_type}
-                onChange={(e) => setPolicy((p) => ({ ...p, target_type: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, target_type: value })); }}
               >
                 <option value="local_s3">Local SeaweedFS Object Bucket</option>
                 <option value="s3_compatible">External S3-Compatible Endpoint</option>
@@ -382,7 +449,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               <input
                 id="bk-s3-prefix"
                 value={policy.s3_prefix}
-                onChange={(e) => setPolicy((p) => ({ ...p, s3_prefix: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_prefix: value })); }}
               />
             </div>
             <div>
@@ -393,7 +460,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 min={1}
                 max={3650}
                 value={policy.retain_backups_count}
-                onChange={(e) => setPolicy((p) => ({ ...p, retain_backups_count: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retain_backups_count: value })); }}
               />
             </div>
           </div>
@@ -406,7 +473,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                   id="bk-s3-endpoint"
                   placeholder="s3.amazonaws.com"
                   value={policy.s3_endpoint}
-                  onChange={(e) => setPolicy((p) => ({ ...p, s3_endpoint: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_endpoint: value })); }}
                 />
               </div>
               <div>
@@ -415,7 +482,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                   id="bk-s3-bucket"
                   placeholder="city-backups"
                   value={policy.s3_bucket}
-                  onChange={(e) => setPolicy((p) => ({ ...p, s3_bucket: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_bucket: value })); }}
                 />
               </div>
               <div>
@@ -423,7 +490,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 <input
                   id="bk-s3-ak"
                   value={policy.s3_access_key}
-                  onChange={(e) => setPolicy((p) => ({ ...p, s3_access_key: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_access_key: value })); }}
                 />
               </div>
               <div>
@@ -436,14 +503,14 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                   autoComplete="new-password"
                   placeholder={policy.has_s3_secret ? '••••••••' : 'Enter secret key'}
                   value={policy.s3_secret_key}
-                  onChange={(e) => setPolicy((p) => ({ ...p, s3_secret_key: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_secret_key: value })); }}
                 />
               </div>
             </div>
           )}
 
           <div className="actions">
-            <button type="submit" className="btn sm primary" disabled={savingPolicy}>
+            <button type="submit" className="btn sm primary" disabled={savingPolicy || !savedPolicy}>
               {savingPolicy ? 'Saving…' : 'Save Offsite Policy'}
             </button>
             {policy.last_offsite_backup_at && (
@@ -498,7 +565,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
       </div>
       )}
 
-      {tab === 'retention' && (
+      {tab === 'retention' && !isManagedLocked && (
       <div className="card">
         <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
@@ -511,12 +578,12 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             {runningRetention ? 'Running…' : 'Run Retention Cleanup Now'}
           </button>
         </div>
-        <form onSubmit={savePolicy} style={{ display: 'grid', gap: '.75rem' }}>
+        <form onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
             <input
               type="checkbox"
               checked={!!policy.retention_enabled}
-              onChange={(e) => setPolicy((p) => ({ ...p, retention_enabled: e.target.checked }))}
+              onChange={(e) => { const { checked } = e.target; setPolicy((p) => ({ ...p, retention_enabled: checked })); }}
             />
             Enable Automated Retention Policy Enforcement
           </label>
@@ -528,7 +595,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 min={0}
                 max={100}
                 value={policy.retention_complaints_years}
-                onChange={(e) => setPolicy((p) => ({ ...p, retention_complaints_years: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retention_complaints_years: value })); }}
               />
             </div>
             <div>
@@ -538,7 +605,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 min={0}
                 max={100}
                 value={policy.retention_foia_years}
-                onChange={(e) => setPolicy((p) => ({ ...p, retention_foia_years: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retention_foia_years: value })); }}
               />
             </div>
             <div>
@@ -548,12 +615,12 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 min={0}
                 max={100}
                 value={policy.retention_audit_years}
-                onChange={(e) => setPolicy((p) => ({ ...p, retention_audit_years: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retention_audit_years: value })); }}
               />
             </div>
           </div>
           <div className="actions">
-            <button type="submit" className="btn sm primary" disabled={savingPolicy}>
+            <button type="submit" className="btn sm primary" disabled={savingPolicy || !savedPolicy}>
               {savingPolicy ? 'Saving…' : 'Save Retention Policies'}
             </button>
             {policy.last_retention_run_at && (
@@ -566,7 +633,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
       </div>
       )}
 
-      {tab === 'storage' && <StorageFilesPanel />}
+      {tab === 'storage' && !isManagedLocked && <StorageFilesPanel />}
     </section>
   );
 }

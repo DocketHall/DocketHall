@@ -100,7 +100,7 @@ def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
         json={"refund_amount": "40.00", "refund_method": "check", "refund_ref": "CHK-202", "reason": "Returned check"},
     )
     assert ok_ref.status_code == 200
-    assert ok_ref.json()["payment_status"] == "refunded"
+    assert ok_ref.json()["payment_status"] == "unpaid"  # a returned check leaves the debt owed
     assert ok_ref.json()["amount_paid"] == "$0.00"
 
     txns = admin_client.get(f"/api/payments/bills/{bid}/transactions")
@@ -185,7 +185,7 @@ def test_bulk_csv_importers_parcels_contractors_and_permits(admin_client):
 
 
 def test_legal_and_accessibility_templates_seed_idempotently(admin_client, anon_client):
-    """Seeding legal & accessibility templates creates public pages once and skips on repeat."""
+    """Seeding legal & accessibility templates creates hidden drafts once and skips on repeat."""
     tpls = admin_client.get("/api/pages/legal-templates")
     assert tpls.status_code == 200
     assert len(tpls.json()) == 3
@@ -202,4 +202,9 @@ def test_legal_and_accessibility_templates_seed_idempotently(admin_client, anon_
     pub = anon_client.get("/api/pages/public")
     assert pub.status_code == 200
     slugs = {p["slug"] for p in pub.json().get("pages", [])}
-    assert {"accessibility-statement", "privacy-policy", "terms-of-use"}.issubset(slugs)
+    # The templates contain placeholders, so residents must not see them until staff publish them.
+    assert not {"accessibility-statement", "privacy-policy", "terms-of-use"} & slugs
+    seeded = [p for p in admin_client.get("/api/pages").json() if p["slug"] == "privacy-policy"]
+    assert admin_client.patch(f"/api/pages/{seeded[0]['id']}", json={"is_public": True}).status_code == 200
+    slugs = {p["slug"] for p in anon_client.get("/api/pages/public").json()["pages"]}
+    assert "privacy-policy" in slugs

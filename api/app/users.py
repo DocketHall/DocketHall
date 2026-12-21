@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth import (
     ROLE_PRESET_PERMISSIONS,
+    _verify_recent_reauth_for_user,
     effective_permissions,
     hash_password,
     is_reserved_platform_username,
@@ -106,6 +107,7 @@ def _row_to_user(row) -> dict:
         "email_verified": email_verified,
         "first_name": first_name,
         "last_name": last_name,
+        **({"totp_enabled": bool(row[12])} if len(row) > 12 else {}),
     }
 
 
@@ -137,7 +139,8 @@ def list_users(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-            "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '') "
+            "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, ''), "
+            "COALESCE(totp_enabled, FALSE) "
             "FROM users ORDER BY id"
         ).fetchall()
     return [_row_to_user(r) for r in rows]
@@ -285,9 +288,9 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             ).fetchone()
             if email_changed or body.is_active is False:
                 conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
+                conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
             if body.is_active is False:
                 conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
-                conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
@@ -299,43 +302,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
 
 
 def _require_admin_reauth(request: Request) -> None:
-    from datetime import datetime, timezone
-    from .auth import REAUTH_TTL_SECONDS, SESSION_COOKIE, SESSION_TTL, _token_hash, _verify_platform_token
-
-    token = request.cookies.get(SESSION_COOKIE)
-    if not token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    if token.startswith("ps."):
-        if not _verify_platform_token(token):
-            raise HTTPException(status_code=401, detail="Not authenticated")
-        try:
-            exp = int(token.split(".")[2])
-            issued_at = exp - int(SESSION_TTL.total_seconds())
-            if int(datetime.now(timezone.utc).timestamp()) - issued_at > REAUTH_TTL_SECONDS:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Recent password confirmation required. Please re-authenticate and retry.",
-                )
-        except HTTPException:
-            raise
-        except Exception:
-            raise HTTPException(status_code=403, detail="Recent password confirmation required.")
-        return
-    with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
-            (_token_hash(token),),
-        ).fetchone()
-    if not row or not row[0]:
-        raise HTTPException(
-            status_code=403,
-            detail="Recent password confirmation required. Please re-authenticate and retry.",
-        )
-    if (datetime.now(timezone.utc) - row[0]).total_seconds() > REAUTH_TTL_SECONDS:
-        raise HTTPException(
-            status_code=403,
-            detail="Recent password confirmation required. Please re-authenticate and retry.",
-        )
+    _verify_recent_reauth_for_user(request, {})
 
 
 @router.post("/{user_id}/reset-password")

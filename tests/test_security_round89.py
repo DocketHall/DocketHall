@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from api.app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS  # noqa: E402
+from api.app.ai_assistant import rest_actions  # noqa: E402
 from api.app.ai_tools_ext import declarations, exec_admin, exec_civic  # noqa: E402
 
 
@@ -46,18 +47,14 @@ class _FakeConn:
 class SecurityRound89Tests(unittest.TestCase):
     def test_decide_council_submission_rejects_unrecognized_decision(self):
         user = {"id": 1, "username": "clerk", "role": "staff"}
-        conn = _FakeConn([])
-        for bad in ("reject", "deny", "hold", ""):
-            res, audit = exec_civic.execute_civic_ext_tool(
-                conn,
-                "decide_council_submission",
-                {"submission_id": 5, "decision": bad, "agenda_id": 1},
-                user,
-                "clerk",
-            )
-            self.assertFalse(res["ok"])
-            self.assertIsNone(audit)
-            self.assertEqual(conn.executed, [])
+        with patch("api.app.ai_assistant.rest_actions.pool") as fake_pool:
+            for bad in ("reject", "deny", "hold", ""):
+                res, audit = rest_actions.run_rest_action(
+                    "decide_council_submission", {"submission_id": 5, "decision": bad, "agenda_id": 1}, user
+                )
+                self.assertFalse(res["ok"])
+                self.assertIsNone(audit)
+            fake_pool.connection.assert_not_called()
 
     def test_archive_item_to_records_demo_mode_and_visibility(self):
         self.assertIn("archive_item_to_records", _DEMO_BLOCKED_TOOLS)

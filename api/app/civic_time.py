@@ -58,3 +58,17 @@ def city_now(conn=None) -> datetime:
 def city_today(conn=None) -> date:
     """Current calendar date in the city's time zone."""
     return city_now(conn).date()
+
+
+
+def _default_timezone() -> str:
+    env = os.environ.get("CITY_TIMEZONE", "").strip()
+    return env if is_valid_timezone(env) else DEFAULT_TIMEZONE
+
+
+# city_today() as an SQL expression, for conditions that compare many rows. Holds no user input:
+# the environment value is a checked IANA name, and the saved one is read inside the query.
+CITY_TODAY_SQL = (
+    "(now() AT TIME ZONE COALESCE((SELECT NULLIF(city_timezone, '') FROM agenda_preferences WHERE id = 1), "
+    f"'{_default_timezone()}'))::date"
+)

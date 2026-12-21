@@ -539,7 +539,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
             <div className="row" style={{ marginBottom: '.75rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="bill-type">Type *</label>
-                <select aria-required="true" id="bill-type" value={form.bill_type} onChange={e => setForm(f => ({ ...f, bill_type: e.target.value }))}>
+                <select aria-required="true" id="bill-type" value={form.bill_type} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, bill_type: value })); }}>
                   <option value="utility">Utility Bill (Water / Sewer / Trash)</option>
                   <option value="citation">Municipal / Parking Citation</option>
                   <option value="license">License Renewal (Pet / Business)</option>
@@ -548,43 +548,43 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="bill-ref">Reference / Citation # (optional)</label>
-                <input id="bill-ref" placeholder="Auto-generated if blank" value={form.reference_number} onChange={e => setForm(f => ({ ...f, reference_number: e.target.value }))} />
+                <input id="bill-ref" placeholder="Auto-generated if blank" value={form.reference_number} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, reference_number: value })); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="bill-acct">Utility Account # (optional)</label>
-                <input id="bill-acct" placeholder="e.g. ACCT-1042" value={form.account_number} onChange={e => setForm(f => ({ ...f, account_number: e.target.value }))} />
+                <input id="bill-acct" placeholder="e.g. ACCT-1042" value={form.account_number} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, account_number: value })); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
                 <label htmlFor="bill-gl">GL Account Code</label>
-                <input id="bill-gl" placeholder="e.g. 601-43200" value={form.gl_account_code} onChange={e => setForm(f => ({ ...f, gl_account_code: e.target.value }))} />
+                <input id="bill-gl" placeholder="e.g. 601-43200" value={form.gl_account_code} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, gl_account_code: value })); }} />
               </div>
             </div>
             <div className="row" style={{ marginBottom: '.75rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="bill-amt">Total Amount Due *</label>
-                <input id="bill-amt" required placeholder="e.g. $65.00" value={form.amount_due} onChange={e => setForm(f => ({ ...f, amount_due: e.target.value }))} />
+                <input id="bill-amt" required placeholder="e.g. $65.00" value={form.amount_due} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, amount_due: value })); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
                 <label htmlFor="bill-due">Due Date</label>
-                <input id="bill-due" type="date" value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} />
+                <input id="bill-due" type="date" value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
               </div>
               <div className="field" style={{ flex: 2, minWidth: 200 }}>
                 <label htmlFor="bill-desc">Description</label>
-                <input id="bill-desc" placeholder="e.g. November Water/Sewer Statement" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
+                <input id="bill-desc" placeholder="e.g. November Water/Sewer Statement" value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
               </div>
             </div>
             <div className="row" style={{ marginBottom: '.75rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="bill-name">Payer Name</label>
-                <input id="bill-name" value={form.payer_name} onChange={e => setForm(f => ({ ...f, payer_name: e.target.value }))} />
+                <input id="bill-name" value={form.payer_name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_name: value })); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="bill-email">Payer Email (links to My Account)</label>
-                <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={e => setForm(f => ({ ...f, payer_email: e.target.value }))} />
+                <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_email: value })); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 180 }}>
                 <label htmlFor="bill-addr">Service / Property Address</label>
-                <input id="bill-addr" value={form.service_address} onChange={e => setForm(f => ({ ...f, service_address: e.target.value }))} />
+                <input id="bill-addr" value={form.service_address} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, service_address: value })); }} />
               </div>
             </div>
             <div className="field" style={{ marginBottom: '.75rem' }}>

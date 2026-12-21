@@ -198,6 +198,7 @@ def list_pending_notifications(request: Request):
                 if has_msgs:
                     cur.execute(
                         """
+                        SELECT * FROM (
                         SELECT DISTINCT ON (pm.permit_id)
                                pm.id, pm.permit_id, p.permit_number, p.property_address,
                                p.permit_type_name, pm.sender_username, pm.body, pm.created_at
@@ -208,6 +209,8 @@ def list_pending_notifications(request: Request):
                           AND LOWER(pm.sender_username) <> LOWER(%s)
                           AND pm.created_at > now() - interval '14 days'
                         ORDER BY pm.permit_id, pm.id DESC
+                        ) latest
+                        ORDER BY latest.id DESC
                         LIMIT 20
                         """,
                         (uid, username),
@@ -313,6 +316,7 @@ def list_pending_notifications(request: Request):
                 if has_msgs and integrations.should_show_gavel_event(routing, "permits_updated", uid, can_manage_permits):
                     cur.execute(
                         """
+                        SELECT * FROM (
                         SELECT DISTINCT ON (pm.permit_id)
                                pm.id, pm.permit_id, p.permit_number, p.property_address,
                                p.permit_type_name, pm.sender_username, pm.sender_role,
@@ -322,6 +326,8 @@ def list_pending_notifications(request: Request):
                         WHERE LOWER(pm.sender_username) <> LOWER(%s)
                           AND pm.created_at > now() - interval '14 days'
                         ORDER BY pm.permit_id, pm.id DESC
+                        ) latest
+                        ORDER BY latest.id DESC
                         LIMIT 20
                         """,
                         (username,),
@@ -628,6 +634,29 @@ def list_pending_notifications(request: Request):
                         "created_at": updated_at.isoformat() if updated_at else "",
                     })
 
+            # 12. Online payments that were captured but could not be credited
+            if not is_resident and _table_exists(cur, "unapplied_payments"):
+                from .payments.bills import _allowed_bill_types
+
+                bill_types = sorted(_allowed_bill_types(user))
+                cur.execute(
+                    "SELECT id, reference_number, item_type, amount_cents, reason, created_at "
+                    "FROM unapplied_payments WHERE status = 'open' "
+                    "AND (%s OR (item_type = 'bill' AND bill_type = ANY(%s))) ORDER BY id LIMIT 20",
+                    (auth.has_permission(user, "settings.manage"), bill_types),
+                )
+                for pid, ref_num, itype, cents, reason, created_at in cur.fetchall():
+                    items.append({
+                        "key": f"payment-unapplied-{pid}",
+                        "category": "billing",
+                        "badge": "Payment Not Credited",
+                        "severity": "urgent",
+                        "title": f"${cents / 100:,.2f} · {ref_num or itype.replace('_', ' ')}",
+                        "detail": _snippet(reason) or "Apply this payment to a bill or refund it in Stripe.",
+                        "route": "#billing-manage",
+                        "created_at": created_at.isoformat() if created_at else "",
+                    })
+
             if auth.has_permission(user, "settings.manage") or auth.has_permission(user, "agendas.manage"):
                 if _table_exists(cur, "accessible_html_companions"):
                     cur.execute(
@@ -759,10 +788,10 @@ def resolve_notification(body: ResolveOneIn, request: Request):
 def resolve_all_notifications(body: ResolveManyIn, request: Request):
     """Mark multiple notification item keys as resolved for the current user."""
     user = _require_user(request)
-    raw_keys = [str(k).strip() for k in (body.item_keys or []) if str(k).strip()]
-    if not raw_keys:
+    # The request model refuses more than 200 keys, so everything accepted is processed.
+    keys = list(dict.fromkeys(str(k).strip() for k in (body.item_keys or []) if str(k).strip()))
+    if not keys:
         return {"ok": True, "resolved": 0}
-    keys = raw_keys[:100]
     if any(not _is_valid_notification_key(k) for k in keys):
         raise HTTPException(status_code=400, detail="Invalid item_key in item_keys")
     uid = int(user["id"])

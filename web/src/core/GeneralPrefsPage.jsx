@@ -15,15 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
 import { DEFAULT_THEME, THEME_PRESETS, applyTheme, getThemeContrastWarnings } from './theme.js';
 import RichTextEditor from './RichTextEditor.jsx';
+import TimezoneSelect from './TimezoneSelect.jsx';
 import { useUrlTab } from './useUrlTab.js';
 
-const GENERAL_TABS = ['identity', 'homepage', 'theme', 'updates'];
+const GENERAL_TABS = ['identity', 'homepage', 'theme'];
+const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
 
 const COLOR_FIELDS = [
   { key: 'theme_primary', label: 'Primary Accent (buttons, links, active tabs)' },
@@ -34,24 +36,48 @@ const COLOR_FIELDS = [
   { key: 'theme_header_bg', label: 'Header Background' },
 ];
 
-export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) {
-  const [cityTitle, setCityTitle] = useState('');
-  const [alertEnabled, setAlertEnabled] = useState(false);
-  const [alertLevel, setAlertLevel] = useState('danger');
-  const [alertTitle, setAlertTitle] = useState('');
-  const [alertMessage, setAlertMessage] = useState('');
-  const [alertLinkUrl, setAlertLinkUrl] = useState('');
-  const [alertLinkLabel, setAlertLinkLabel] = useState('');
-  const [footerText, setFooterText] = useState('');
-  const [cityWebsiteUrl, setCityWebsiteUrl] = useState('');
-  const [cityWebsiteLabel, setCityWebsiteLabel] = useState('');
-  const [directoryUrl, setDirectoryUrl] = useState('');
-  const [directoryLabel, setDirectoryLabel] = useState('');
-  const [homeHeading, setHomeHeading] = useState('');
-  const [homeIntroBody, setHomeIntroBody] = useState('');
-  const [homeHiddenCards, setHomeHiddenCards] = useState([]);
-  const [tab, setTab] = useUrlTab('preferences-general', GENERAL_TABS, 'identity', initialTab);
-  const [themeColors, setThemeColors] = useState(() => ({ ...DEFAULT_THEME }));
+const THEME_KEYS = COLOR_FIELDS.map((f) => f.key);
+const TEXT_KEYS = [
+  'city_title', 'city_timezone', 'alert_title', 'alert_message', 'alert_link_url', 'alert_link_label', 'footer_text',
+  'city_website_url', 'city_website_label', 'directory_url', 'directory_label', 'home_heading', 'home_intro_body',
+];
+
+const themeOf = (form) => Object.fromEntries(THEME_KEYS.map((k) => [k, form[k] || DEFAULT_THEME[k]]));
+
+function formFromBranding(b) {
+  return {
+    ...Object.fromEntries(TEXT_KEYS.map((k) => [k, b?.[k] || ''])),
+    alert_enabled: !!b?.alert_enabled,
+    alert_level: b?.alert_level || 'danger',
+    home_hidden_cards: Array.isArray(b?.home_hidden_cards) ? b.home_hidden_cards : [],
+    ...themeOf(b || {}),
+  };
+}
+
+const BLANK_FORM = formFromBranding(null);
+
+function changedFields(before, after) {
+  const out = {};
+  for (const key of Object.keys(after)) {
+    const value = TEXT_KEYS.includes(key) ? after[key].trim() : after[key];
+    if (JSON.stringify(value) !== JSON.stringify(before[key])) out[key] = value;
+  }
+  return out;
+}
+
+export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', user = null }) {
+  const canManageInfra = user?.can_manage_infra !== false;
+  const visibleTabs = canManageInfra ? GENERAL_TABS_WITH_UPDATES : GENERAL_TABS;
+  // `saved` is what the server has; only fields that differ from it are sent on save.
+  const [saved, setSaved] = useState(null);
+  const [form, setForm] = useState(BLANK_FORM);
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const latest = useRef({ saved: null, form: BLANK_FORM });
+  useEffect(() => { latest.current = { saved, form }; }, [saved, form]);
+  const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const [tab, setTab] = useUrlTab('preferences-general', visibleTabs, 'identity', initialTab);
+  const [timezoneInUse, setTimezoneInUse] = useState('');
   const [hasLogo, setHasLogo] = useState(false);
   const [logoVer, setLogoVer] = useState(() => Date.now());
   const [logoLoadErr, setLogoLoadErr] = useState(false);
@@ -61,38 +87,24 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
   const [dragOver, setDragOver] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
-  const loadBranding = useCallback(() => {
-    return api('/api/branding')
-      .then((b) => {
-        setCityTitle(b.city_title || '');
-        setAlertEnabled(!!b.alert_enabled);
-        setAlertLevel(b.alert_level || 'danger');
-        setAlertTitle(b.alert_title || '');
-        setAlertMessage(b.alert_message || '');
-        setAlertLinkUrl(b.alert_link_url || '');
-        setAlertLinkLabel(b.alert_link_label || '');
-        setFooterText(b.footer_text || '');
-        setCityWebsiteUrl(b.city_website_url || '');
-        setCityWebsiteLabel(b.city_website_label || '');
-        setDirectoryUrl(b.directory_url || '');
-        setDirectoryLabel(b.directory_label || '');
-        setHomeHeading(b.home_heading || '');
-        setHomeIntroBody(b.home_intro_body || '');
-        setHomeHiddenCards(Array.isArray(b.home_hidden_cards) ? b.home_hidden_cards : []);
-        setThemeColors({
-          theme_primary: b.theme_primary || DEFAULT_THEME.theme_primary,
-          theme_secondary: b.theme_secondary || DEFAULT_THEME.theme_secondary,
-          theme_tint: b.theme_tint || DEFAULT_THEME.theme_tint,
-          theme_bg: b.theme_bg || DEFAULT_THEME.theme_bg,
-          theme_surface: b.theme_surface || DEFAULT_THEME.theme_surface,
-          theme_header_bg: b.theme_header_bg || DEFAULT_THEME.theme_header_bg,
-        });
-        setHasLogo(!!b.has_city_logo);
-        setLogoLoadErr(false);
-        setHasHero(!!b.has_hero_image);
-        setHeroLoadErr(false);
-      })
-      .catch(() => {});
+  const loadBranding = useCallback(async () => {
+    try {
+      const b = await api('/api/branding');
+      const next = formFromBranding(b);
+      const { saved: prevSaved, form: prevForm } = latest.current;
+      // Keep edits that have not been saved yet when something else reloads the page data.
+      const unsaved = prevSaved ? changedFields(prevSaved, prevForm) : {};
+      setSaved(next);
+      setForm({ ...next, ...unsaved });
+      setTimezoneInUse(b.city_timezone_effective || '');
+      setHasLogo(!!b.has_city_logo);
+      setLogoLoadErr(false);
+      setHasHero(!!b.has_hero_image);
+      setHeroLoadErr(false);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err.message || 'Could not load the current settings.');
+    }
   }, []);
 
   useEffect(() => {
@@ -111,20 +123,13 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/branding/logo', {
-        method: 'POST',
-        body: fd,
-        credentials: 'same-origin',
-        headers: { 'X-Requested-With': 'fetch' },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      const data = await api('/api/branding/logo', { method: 'POST', body: fd });
       const ver = Date.now();
       setHasLogo(!!data.has_city_logo);
       setLogoVer(ver);
       setLogoLoadErr(false);
       setMsg({ text: 'City logo uploaded.', isError: false });
-      onBrandingChange?.({ cityTitle: data.city_title ?? cityTitle, hasLogo: !!data.has_city_logo, logoVer: ver });
+      onBrandingChange?.({ cityTitle: data.city_title ?? form.city_title, hasLogo: !!data.has_city_logo, logoVer: ver });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
     }
@@ -136,14 +141,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/branding/hero', {
-        method: 'POST',
-        body: fd,
-        credentials: 'same-origin',
-        headers: { 'X-Requested-With': 'fetch' },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      const data = await api('/api/branding/hero', { method: 'POST', body: fd });
       const ver = Date.now();
       setHasHero(!!data.has_hero_image);
       setHeroVer(ver);
@@ -176,7 +174,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
       setLogoVer(ver);
       setLogoLoadErr(false);
       setMsg({ text: 'City logo removed.', isError: false });
-      onBrandingChange?.({ cityTitle: saved.city_title ?? cityTitle, hasLogo: !!saved.has_city_logo, logoVer: ver });
+      onBrandingChange?.({ cityTitle: saved.city_title ?? form.city_title, hasLogo: !!saved.has_city_logo, logoVer: ver });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
     }
@@ -184,44 +182,27 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!saved) return;
+    const changes = changedFields(saved, form);
+    if (!Object.keys(changes).length) {
+      setMsg({ text: 'No changes to save.', isError: false });
+      return;
+    }
     setMsg({ text: '', isError: false });
+    setSaving(true);
     try {
-      const saved = await api('/api/branding', {
-        method: 'PUT',
-        body: JSON.stringify({
-          city_title: cityTitle.trim(),
-          alert_enabled: alertEnabled,
-          alert_level: alertLevel,
-          alert_title: alertTitle.trim(),
-          alert_message: alertMessage.trim(),
-          alert_link_url: alertLinkUrl.trim(),
-          alert_link_label: alertLinkLabel.trim(),
-          footer_text: footerText.trim(),
-          city_website_url: cityWebsiteUrl.trim(),
-          city_website_label: cityWebsiteLabel.trim(),
-          directory_url: directoryUrl.trim(),
-          directory_label: directoryLabel.trim(),
-          home_heading: homeHeading.trim(),
-          home_intro_body: homeIntroBody.trim(),
-          home_hidden_cards: homeHiddenCards,
-          ...themeColors,
-        }),
-      });
-      setCityTitle(saved.city_title || '');
-      const savedTheme = {
-        theme_primary: saved.theme_primary || DEFAULT_THEME.theme_primary,
-        theme_secondary: saved.theme_secondary || DEFAULT_THEME.theme_secondary,
-        theme_tint: saved.theme_tint || DEFAULT_THEME.theme_tint,
-        theme_bg: saved.theme_bg || DEFAULT_THEME.theme_bg,
-        theme_surface: saved.theme_surface || DEFAULT_THEME.theme_surface,
-        theme_header_bg: saved.theme_header_bg || DEFAULT_THEME.theme_header_bg,
-      };
-      setThemeColors(savedTheme);
-      applyTheme(savedTheme);
+      const res = await api('/api/branding', { method: 'PUT', body: JSON.stringify(changes) });
+      const next = formFromBranding(res);
+      setSaved(next);
+      setForm(next);
+      setTimezoneInUse(res.city_timezone_effective || '');
+      applyTheme(themeOf(next));
       setMsg({ text: 'General preferences saved.', isError: false });
-      onBrandingChange?.({ cityTitle: saved.city_title || '', hasLogo, logoVer });
+      onBrandingChange?.({ cityTitle: next.city_title, hasLogo, logoVer });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -238,13 +219,21 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
         <button role="tab" aria-selected={tab === 'theme'} tabIndex={tab === 'theme' ? 0 : -1} type="button" className={`btn sm${tab === 'theme' ? ' active' : ''}`} onClick={() => setTab('theme')}>
           Color Theme
         </button>
-        <button role="tab" aria-selected={tab === 'updates'} tabIndex={tab === 'updates' ? 0 : -1} type="button" className={`btn sm${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
-          System Updates
-        </button>
+        {canManageInfra && (
+          <button role="tab" aria-selected={tab === 'updates'} tabIndex={tab === 'updates' ? 0 : -1} type="button" className={`btn sm${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
+            System Updates
+          </button>
+        )}
       </div>
 
       {tab !== 'updates' && (
         <div className="card">
+          {loadError && (
+            <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+              The current settings could not be loaded, so nothing can be saved yet. {loadError}{' '}
+              <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
+            </div>
+          )}
           <form onSubmit={handleSave}>
             {tab === 'identity' && (
               <>
@@ -261,8 +250,23 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     <input
                       id="pref-city-title"
                       placeholder="e.g. City of Northfield"
-                      value={cityTitle}
-                      onChange={(e) => setCityTitle(e.target.value)}
+                      value={form.city_title}
+                      onChange={(e) => setField('city_title', e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="settings-section-row">
+                  <div className="settings-section-meta">
+                    <h3>Time Zone</h3>
+                    <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="pref-city-timezone">City Time Zone</label>
+                    <TimezoneSelect
+                      id="pref-city-timezone"
+                      value={form.city_timezone}
+                      effective={timezoneInUse}
+                      onChange={(v) => setField('city_timezone', v)}
                     />
                   </div>
                 </div>
@@ -371,8 +375,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     id="pref-footer-text"
                     rows={2}
                     placeholder="e.g. City Hall · 101 Main St · Mon–Fri 8:00 AM–4:30 PM · (555) 123-4567"
-                    value={footerText}
-                    onChange={(e) => setFooterText(e.target.value)}
+                    value={form.footer_text}
+                    onChange={(e) => setField('footer_text', e.target.value)}
                   />
                 </div>
                 <div className="row" style={{ marginBottom: '1.1rem' }}>
@@ -382,8 +386,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                       id="pref-city-website-url"
                       type="url"
                       placeholder="https://www.cityofexample.gov"
-                      value={cityWebsiteUrl}
-                      onChange={(e) => setCityWebsiteUrl(e.target.value)}
+                      value={form.city_website_url}
+                      onChange={(e) => setField('city_website_url', e.target.value)}
                     />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -391,8 +395,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     <input
                       id="pref-city-website-label"
                       placeholder="Visit Main City Website"
-                      value={cityWebsiteLabel}
-                      onChange={(e) => setCityWebsiteLabel(e.target.value)}
+                      value={form.city_website_label}
+                      onChange={(e) => setField('city_website_label', e.target.value)}
                     />
                   </div>
                 </div>
@@ -403,8 +407,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                       id="pref-directory-url"
                       type="url"
                       placeholder="https://www.cityofexample.gov/staff-directory/"
-                      value={directoryUrl}
-                      onChange={(e) => setDirectoryUrl(e.target.value)}
+                      value={form.directory_url}
+                      onChange={(e) => setField('directory_url', e.target.value)}
                     />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -412,8 +416,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     <input
                       id="pref-directory-label"
                       placeholder="Contact / Directory"
-                      value={directoryLabel}
-                      onChange={(e) => setDirectoryLabel(e.target.value)}
+                      value={form.directory_label}
+                      onChange={(e) => setField('directory_label', e.target.value)}
                     />
                   </div>
                 </div>
@@ -430,9 +434,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                   <label htmlFor="pref-home-heading">Portal Welcome Heading (blank uses default)</label>
                   <input
                     id="pref-home-heading"
-                    placeholder={cityTitle.trim() ? `Welcome to ${cityTitle.trim()}` : 'City Services & Community Hub'}
-                    value={homeHeading}
-                    onChange={(e) => setHomeHeading(e.target.value)}
+                    placeholder={form.city_title.trim() ? `Welcome to ${form.city_title.trim()}` : 'City Services & Community Hub'}
+                    value={form.home_heading}
+                    onChange={(e) => setField('home_heading', e.target.value)}
                   />
                 </div>
                 <div style={{ marginBottom: '1.25rem' }}>
@@ -441,8 +445,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     label="Custom Portal Page Text (blank uses default intro)"
                     rows={6}
                     placeholder="Add custom announcements, City Hall welcome notes, hours, or formatted links..."
-                    value={homeIntroBody}
-                    onChange={setHomeIntroBody}
+                    value={form.home_intro_body}
+                    onChange={(v) => setField('home_intro_body', v)}
                   />
                 </div>
 
@@ -454,15 +458,15 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                   <input
                     type="checkbox"
                     style={{ width: 'auto' }}
-                    checked={alertEnabled}
-                    onChange={(e) => setAlertEnabled(e.target.checked)}
+                    checked={form.alert_enabled}
+                    onChange={(e) => setField('alert_enabled', e.target.checked)}
                   />
                   <span>Show urgent alert banner on Public Portal</span>
                 </label>
                 <div className="row" style={{ marginBottom: '.75rem' }}>
                   <div className="field" style={{ minWidth: 160 }}>
                     <label htmlFor="pref-alert-level">Severity</label>
-                    <select id="pref-alert-level" value={alertLevel} onChange={(e) => setAlertLevel(e.target.value)}>
+                    <select id="pref-alert-level" value={form.alert_level} onChange={(e) => setField('alert_level', e.target.value)}>
                       <option value="danger">Emergency (Red)</option>
                       <option value="warning">Advisory / Notice (Amber)</option>
                       <option value="info">Information (Blue)</option>
@@ -473,8 +477,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     <input
                       id="pref-alert-title"
                       placeholder="e.g. Snow Emergency"
-                      value={alertTitle}
-                      onChange={(e) => setAlertTitle(e.target.value)}
+                      value={form.alert_title}
+                      onChange={(e) => setField('alert_title', e.target.value)}
                     />
                   </div>
                 </div>
@@ -484,8 +488,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     id="pref-alert-message"
                     rows={2}
                     placeholder="e.g. No street parking until 8:00 AM tomorrow for snow removal."
-                    value={alertMessage}
-                    onChange={(e) => setAlertMessage(e.target.value)}
+                    value={form.alert_message}
+                    onChange={(e) => setField('alert_message', e.target.value)}
                   />
                 </div>
                 <div className="row" style={{ marginBottom: '1.1rem' }}>
@@ -495,8 +499,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                       id="pref-alert-link-url"
                       type="url"
                       placeholder="https://..."
-                      value={alertLinkUrl}
-                      onChange={(e) => setAlertLinkUrl(e.target.value)}
+                      value={form.alert_link_url}
+                      onChange={(e) => setField('alert_link_url', e.target.value)}
                     />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -504,8 +508,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                     <input
                       id="pref-alert-link-label"
                       placeholder="More Details"
-                      value={alertLinkLabel}
-                      onChange={(e) => setAlertLinkLabel(e.target.value)}
+                      value={form.alert_link_label}
+                      onChange={(e) => setField('alert_link_label', e.target.value)}
                     />
                   </div>
                 </div>
@@ -527,7 +531,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                       className="btn sm"
                       onClick={() => {
                         const next = { ...preset.colors };
-                        setThemeColors(next);
+                        setForm((prev) => ({ ...prev, ...next }));
                         applyTheme(next);
                       }}
                     >
@@ -544,7 +548,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                   }}
                 >
                   {COLOR_FIELDS.map(({ key, label }) => {
-                    const val = themeColors[key] || DEFAULT_THEME[key];
+                    const val = form[key] || DEFAULT_THEME[key];
                     const pickerVal = /^#[0-9a-f]{6}$/i.test(val) ? val : DEFAULT_THEME[key];
                     return (
                       <div key={key} className="field">
@@ -555,8 +559,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                             aria-label={label}
                             value={pickerVal}
                             onChange={(e) => {
-                              const next = { ...themeColors, [key]: e.target.value };
-                              setThemeColors(next);
+                              const next = { ...themeOf(form), [key]: e.target.value };
+                              setForm((prev) => ({ ...prev, ...next }));
                               applyTheme(next);
                             }}
                             style={{ width: 42, height: 34, padding: 2, cursor: 'pointer', flexShrink: 0 }}
@@ -566,8 +570,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                             value={val}
                             maxLength={7}
                             onChange={(e) => {
-                              const next = { ...themeColors, [key]: e.target.value };
-                              setThemeColors(next);
+                              const next = { ...themeOf(form), [key]: e.target.value };
+                              setForm((prev) => ({ ...prev, ...next }));
                               if (/^#[0-9a-f]{6}$/i.test(e.target.value)) applyTheme(next);
                             }}
                           />
@@ -578,7 +582,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                 </div>
 
                 {(() => {
-                  const contrastWarnings = getThemeContrastWarnings(themeColors);
+                  const contrastWarnings = getThemeContrastWarnings(themeOf(form));
                   if (!contrastWarnings.length) return null;
                   return (
                     <div
@@ -630,14 +634,14 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                       <button
                         type="button"
                         className="btn sm"
-                        onClick={() => setHomeHiddenCards([])}
+                        onClick={() => setField('home_hidden_cards', [])}
                       >
                         Check All
                       </button>
                       <button
                         type="button"
                         className="btn sm"
-                        onClick={() => setHomeHiddenCards(serviceCards.map(([id]) => id))}
+                        onClick={() => setField('home_hidden_cards', serviceCards.map(([id]) => id))}
                       >
                         Uncheck All
                       </button>
@@ -648,7 +652,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                   </p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '.45rem .85rem', marginBottom: '1rem' }}>
                     {serviceCards.map(([id, label]) => {
-                      const isVisible = !homeHiddenCards.includes(id);
+                      const isVisible = !form.home_hidden_cards.includes(id);
                       return (
                         <label key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.45rem', cursor: 'pointer', fontSize: '.88rem' }}>
                           <input
@@ -657,9 +661,10 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
                             checked={isVisible}
                             onChange={(e) => {
                               const checked = e.target.checked;
-                              setHomeHiddenCards((prev) =>
-                                checked ? prev.filter((c) => c !== id) : (prev.includes(id) ? prev : [...prev, id]),
-                              );
+                              setForm((prev) => {
+                                const others = prev.home_hidden_cards.filter((c) => c !== id);
+                                return { ...prev, home_hidden_cards: checked ? others : [...others, id] };
+                              });
                             }}
                           />
                           <span>{label}</span>
@@ -671,7 +676,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
               );
             })()}
 
-            <button type="submit" className="btn primary">Save General Preferences</button>
+            <button type="submit" className="btn primary" disabled={!saved || saving}>
+              {saving ? 'Saving…' : 'Save General Preferences'}
+            </button>
             {msg.text && (
               <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>
             )}
@@ -679,7 +686,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
         </div>
       )}
 
-      {tab === 'updates' && <SystemUpdatesCard />}
+      {tab === 'updates' && canManageInfra && <SystemUpdatesCard />}
     </section>
   );
 }

@@ -46,9 +46,13 @@ class SecurityAuditRound10StaticGuards(unittest.TestCase):
         self.assertIn("def _check_agenda_mutable(", exec_src)
         self.assertGreaterEqual(
             exec_src.count("_check_agenda_mutable("),
-            6,  # 1 definition + 5 agenda-mutating tool handlers
-            "All five agenda-mutating AI tool handlers must call _check_agenda_mutable()",
+            4,  # 1 definition + delete, merge and push handlers
+            "All agenda-mutating AI tool handlers must call _check_agenda_mutable()",
         )
+        # Assigning a todo and accepting a submission run the shared agenda code instead.
+        rest_src = self._read("api/app/ai_assistant/rest_actions.py")
+        self.assertIn("assign_backlog_item_to_agenda(", rest_src)
+        self.assertIn("accept_council_submission(", rest_src)
         self.assertIn('has_permission(user, "records.manage")', exec_src)
         self.assertIn('has_permission(user, "agendas.manage")', exec_src)
 
