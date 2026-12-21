@@ -236,12 +236,15 @@ DEFAULT_LEDGER_CONFIG = {
     "city_fee_split": 0.75,
     "plan_check_split": 0.75,
     "surcharge_rate": 0.0005,
+    "min_surcharge": 1.0,
+    "include_contractor_license": False,
     "include_valuation": True,
     "include_city_fee_split": True,
     "include_plan_check": True,
     "include_plan_check_split": True,
     "include_surcharge": True,
     "include_paid": True,
+    "include_date_finaled": True,
 }
 
 
@@ -249,12 +252,15 @@ class LedgerConfigIn(BaseModel):
     city_fee_split: float = Field(default=0.75, ge=0.0, le=1.0, allow_inf_nan=False)
     plan_check_split: float = Field(default=0.75, ge=0.0, le=1.0, allow_inf_nan=False)
     surcharge_rate: float = Field(default=0.0005, ge=0.0, le=0.1, allow_inf_nan=False)
+    min_surcharge: float = Field(default=1.0, ge=0.0, le=500.0, allow_inf_nan=False)
+    include_contractor_license: bool = False
     include_valuation: bool = True
     include_city_fee_split: bool = True
     include_plan_check: bool = True
     include_plan_check_split: bool = True
     include_surcharge: bool = True
     include_paid: bool = True
+    include_date_finaled: bool = True
 
 
 def _normalize_ledger_config(raw: dict | None) -> dict:
@@ -269,13 +275,30 @@ def _normalize_ledger_config(raw: dict | None) -> dict:
         "city_fee_split": _clamp_float("city_fee_split", 0.75, 1.0),
         "plan_check_split": _clamp_float("plan_check_split", 0.75, 1.0),
         "surcharge_rate": _clamp_float("surcharge_rate", 0.0005, 0.1),
+        "min_surcharge": _clamp_float("min_surcharge", 1.0, 500.0),
+        "include_contractor_license": bool(src.get("include_contractor_license", False)),
         "include_valuation": bool(src.get("include_valuation", True)),
         "include_city_fee_split": bool(src.get("include_city_fee_split", True)),
         "include_plan_check": bool(src.get("include_plan_check", True)),
         "include_plan_check_split": bool(src.get("include_plan_check_split", True)),
         "include_surcharge": bool(src.get("include_surcharge", True)),
         "include_paid": bool(src.get("include_paid", True)),
+        "include_date_finaled": bool(src.get("include_date_finaled", True)),
     }
+
+
+def _fmt_mdy(val: Any) -> str:
+    if val is None:
+        return ""
+    if hasattr(val, "strftime"):
+        return val.strftime("%m/%d/%Y")
+    s = str(val).strip()
+    if len(s) >= 10:
+        try:
+            return date.fromisoformat(s[:10]).strftime("%m/%d/%Y")
+        except ValueError:
+            return s
+    return s
 
 
 def _load_ledger_config(conn) -> dict:
@@ -316,7 +339,8 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         SELECT p.id, p.permit_number, p.permit_type_name, p.applicant_name,
                p.contractor_name, p.contractor_license, p.property_address,
                COALESCE(p.issued_at, p.created_at) AS eff_date,
-               p.estimated_value, p.fee_amount, p.payment_status
+               p.estimated_value, p.fee_amount, p.payment_status,
+               p.closed_at
         FROM permits p
         WHERE (p.status IN ('issued', 'closed') OR p.issued_at IS NOT NULL)
           AND COALESCE(p.issued_at, p.created_at) >= %s::timestamptz
@@ -347,7 +371,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
     tot_paid = 0.0
 
     for r in rows:
-        pid, ref, ptype, app_name, cont_name, cont_lic, addr, eff_dt, est_val, fee_amt, pay_st = r
+        pid, ref, ptype, app_name, cont_name, cont_lic, addr, eff_dt, est_val, fee_amt, pay_st, closed_dt = r
         valuation = round(_parse_money_val(est_val), 2)
 
         entries = fees_by_permit.get(pid, [])
@@ -381,16 +405,21 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         if has_surcharge_entry:
             surcharge = round(surcharge_cents / 100.0, 2)
         elif valuation > 0:
-            surcharge = round(valuation * cfg["surcharge_rate"], 2)
+            surcharge = max(cfg["min_surcharge"], round(valuation * cfg["surcharge_rate"], 2))
+        elif city_fee > 0 or plan_ck > 0:
+            surcharge = round(cfg["min_surcharge"], 2)
         else:
             surcharge = 0.0
 
         city_75 = round(city_fee * cfg["city_fee_split"], 2)
         plan_75 = round(plan_ck * cfg["plan_check_split"], 2)
+        is_paid = False
         if paid_cents > 0:
             paid = round(paid_cents / 100.0, 2)
+            is_paid = True
         elif (pay_st or "").lower() == "paid":
             paid = round(city_fee + plan_ck + surcharge, 2)
+            is_paid = True
         else:
             paid = 0.0
 
@@ -411,6 +440,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
             "contractor_license": cont_lic.strip(),
             "project_address": addr.strip(),
             "date_issued": eff_dt.strftime("%Y-%m-%d") if eff_dt else "",
+            "date_finaled": closed_dt.strftime("%Y-%m-%d") if closed_dt else "",
             "valuation": valuation,
             "city_fee": city_fee,
             "city_fee_75": city_75,
@@ -418,8 +448,11 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
             "plan_check_fee_75": plan_75,
             "surcharge": surcharge,
             "paid": paid,
+            "is_paid": is_paid,
+            "paid_mark": "x" if is_paid else "",
         })
 
+    total_inspector_fees = round(tot_city_75 + tot_plan_75, 2)
     return {
         "city_title": city_title,
         "year": year,
@@ -435,6 +468,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
             "plan_check_fee_75": round(tot_plan_75, 2),
             "surcharge": round(tot_surcharge, 2),
             "paid": round(tot_paid, 2),
+            "total_inspector_fees": total_inspector_fees,
         },
     }
 
@@ -481,7 +515,7 @@ def export_doli_report_csv(
     quarter: int | None = Query(default=None, ge=0, le=4),
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    """Export quarterly or annual permit & contractor ledger as CSV."""
+    """Export quarterly or annual building inspector fee & permit ledger as CSV."""
     target_year = year if year is not None else datetime.now(timezone.utc).year
     with pool.connection() as conn:
         rep = _build_doli_report(conn, target_year, quarter or None)
@@ -493,23 +527,28 @@ def export_doli_report_csv(
         "Permit #",
         "Permit Type",
         "Name",
-        "Contractor License #",
+    ]
+    if cfg["include_contractor_license"]:
+        headers.append("Contractor License #")
+    headers.extend([
         "Project Address",
         "Date Issued",
-    ]
+    ])
     if cfg["include_valuation"]:
         headers.append("Valuation")
     headers.append("City Fee")
     if cfg["include_city_fee_split"]:
-        headers.append(f"City Fee ({cfg['city_fee_split']:g})")
+        headers.append(f"City Fee ({cfg['city_fee_split'] * 100:g}%)")
     if cfg["include_plan_check"]:
         headers.append("Plan Ck.")
         if cfg["include_plan_check_split"]:
-            headers.append(f"Plan Ck. ({cfg['plan_check_split']:g})")
+            headers.append(f"Plan Ck. ({cfg['plan_check_split'] * 100:g}%)")
     if cfg["include_surcharge"]:
         headers.append("Surcharge")
     if cfg["include_paid"]:
         headers.append("Paid")
+    if cfg["include_date_finaled"]:
+        headers.append("Date Finaled")
     w.writerow(headers)
 
     for r in rep["rows"]:
@@ -517,12 +556,15 @@ def export_doli_report_csv(
             r["permit_number"],
             r["permit_type"],
             r["name"],
-            r["contractor_license"],
-            r["project_address"],
-            r["date_issued"],
         ]
+        if cfg["include_contractor_license"]:
+            line.append(r["contractor_license"])
+        line.extend([
+            r["project_address"],
+            _fmt_mdy(r["date_issued"]),
+        ])
         if cfg["include_valuation"]:
-            line.append(f"{r['valuation']:.2f}")
+            line.append(f"{r['valuation']:.2f}" if r["valuation"] > 0 else "N/A")
         line.append(f"{r['city_fee']:.2f}")
         if cfg["include_city_fee_split"]:
             line.append(f"{r['city_fee_75']:.2f}")
@@ -533,11 +575,14 @@ def export_doli_report_csv(
         if cfg["include_surcharge"]:
             line.append(f"{r['surcharge']:.2f}")
         if cfg["include_paid"]:
-            line.append(f"{r['paid']:.2f}")
+            line.append(r["paid_mark"])
+        if cfg["include_date_finaled"]:
+            line.append(_fmt_mdy(r["date_finaled"]))
         w.writerow(line)
 
     t = rep["totals"]
-    tot_line = ["Totals", "", "", "", "", ""]
+    lead_blanks = 5 if cfg["include_contractor_license"] else 4
+    tot_line = ["Totals"] + [""] * (lead_blanks - 1)
     if cfg["include_valuation"]:
         tot_line.append(f"{t['valuation']:.2f}")
     tot_line.append(f"{t['city_fee']:.2f}")
@@ -551,13 +596,128 @@ def export_doli_report_csv(
         tot_line.append(f"{t['surcharge']:.2f}")
     if cfg["include_paid"]:
         tot_line.append(f"{t['paid']:.2f}")
+    if cfg["include_date_finaled"]:
+        tot_line.append("")
     w.writerow(tot_line)
+    w.writerow(["Total Fees (Inspector Split)", f"{t['total_inspector_fees']:.2f}"])
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
     return Response(
-        content=buf.getvalue(),
+        content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="doli-permits-{target_year}-{q_suffix}.csv"',
+            "Content-Disposition": f'attachment; filename="inspector-fee-report-{target_year}-{q_suffix}.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/reports/doli.pdf")
+def export_doli_report_pdf(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    quarter: int | None = Query(default=None, ge=0, le=4),
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    """Export quarterly or annual building inspector fee & permit ledger as landscape PDF."""
+    target_year = year if year is not None else datetime.now(timezone.utc).year
+    with pool.connection() as conn:
+        rep = _build_doli_report(conn, target_year, quarter or None)
+    cfg = rep["config"]
+    headers = ["Permit #", "Permit Type", "Name"]
+    weights = [58, 72, 72]
+    if cfg["include_contractor_license"]:
+        headers.append("License #")
+        weights.append(52)
+    headers.extend(["Project Address", "Issued"])
+    weights.extend([95, 50])
+    if cfg["include_valuation"]:
+        headers.append("Valuation")
+        weights.append(56)
+    headers.append("City Fee")
+    weights.append(48)
+    if cfg["include_city_fee_split"]:
+        headers.append(f"{cfg['city_fee_split'] * 100:g}%")
+        weights.append(46)
+    if cfg["include_plan_check"]:
+        headers.append("Plan Ck.")
+        weights.append(46)
+        if cfg["include_plan_check_split"]:
+            headers.append(f"{cfg['plan_check_split'] * 100:g}%")
+            weights.append(46)
+    if cfg["include_surcharge"]:
+        headers.append("Surcharge")
+        weights.append(46)
+    if cfg["include_paid"]:
+        headers.append("Paid")
+        weights.append(28)
+    if cfg["include_date_finaled"]:
+        headers.append("Finaled")
+        weights.append(50)
+
+    total_w = sum(weights) or 1
+    col_widths = [max(24, int(round(w / total_w * 736))) for w in weights]
+
+    data_rows: list[list[str]] = []
+    for r in rep["rows"]:
+        line = [r["permit_number"], r["permit_type"], r["name"]]
+        if cfg["include_contractor_license"]:
+            line.append(r["contractor_license"])
+        line.extend([r["project_address"], _fmt_mdy(r["date_issued"])])
+        if cfg["include_valuation"]:
+            line.append(f"${r['valuation']:,.2f}" if r["valuation"] > 0 else "N/A")
+        line.append(f"${r['city_fee']:,.2f}")
+        if cfg["include_city_fee_split"]:
+            line.append(f"${r['city_fee_75']:,.2f}")
+        if cfg["include_plan_check"]:
+            line.append(f"${r['plan_check_fee']:,.2f}")
+            if cfg["include_plan_check_split"]:
+                line.append(f"${r['plan_check_fee_75']:,.2f}")
+        if cfg["include_surcharge"]:
+            line.append(f"${r['surcharge']:,.2f}")
+        if cfg["include_paid"]:
+            line.append(r["paid_mark"])
+        if cfg["include_date_finaled"]:
+            line.append(_fmt_mdy(r["date_finaled"]))
+        data_rows.append(line)
+
+    t = rep["totals"]
+    lead_blanks = 5 if cfg["include_contractor_license"] else 4
+    tot_line = ["Totals"] + [""] * (lead_blanks - 1)
+    if cfg["include_valuation"]:
+        tot_line.append(f"${t['valuation']:,.2f}")
+    tot_line.append(f"${t['city_fee']:,.2f}")
+    if cfg["include_city_fee_split"]:
+        tot_line.append(f"${t['city_fee_75']:,.2f}")
+    if cfg["include_plan_check"]:
+        tot_line.append(f"${t['plan_check_fee']:,.2f}")
+        if cfg["include_plan_check_split"]:
+            tot_line.append(f"${t['plan_check_fee_75']:,.2f}")
+    if cfg["include_surcharge"]:
+        tot_line.append(f"${t['surcharge']:,.2f}")
+    if cfg["include_paid"]:
+        tot_line.append("")
+    if cfg["include_date_finaled"]:
+        tot_line.append("")
+    data_rows.append(tot_line)
+
+    subtitle = (
+        f"{rep['period_label']} · Permits: {len(rep['rows'])} · "
+        f"Total Inspector Fees: ${t['total_inspector_fees']:,.2f}"
+    )
+    pdf_bytes = _render_landscape_table_pdf(
+        f"{rep['city_title']} — Building Inspector Permit & Fee Report",
+        subtitle,
+        headers,
+        data_rows,
+        col_widths,
+    )
+    q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="inspector-fee-report-{target_year}-{q_suffix}.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
@@ -574,6 +734,16 @@ def _parse_optional_date(raw: str) -> date | None:
         raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)")
 
 
+def _get_city_title(conn) -> str:
+    try:
+        brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+        if brow and brow[0]:
+            return brow[0]
+    except Exception:
+        logger.debug("Using default city_title for report", exc_info=True)
+    return "DocketHall"
+
+
 def _build_assessor_rows(
     conn,
     date_field: str,
@@ -581,12 +751,19 @@ def _build_assessor_rows(
     end_date: date | None,
     status: str,
 ) -> list[dict]:
-    col_sql = sql.SQL("p.closed_at::date") if date_field == "closed" else sql.SQL("p.issued_at::date")
+    if date_field == "closed":
+        col_sql = sql.SQL("p.closed_at::date")
+    elif date_field == "filed":
+        col_sql = sql.SQL("p.created_at::date")
+    else:
+        col_sql = sql.SQL("p.issued_at::date")
     clauses = []
     params: list = []
     if status in ("issued", "closed"):
         clauses.append(sql.SQL("p.status = %s"))
         params.append(status)
+    elif status == "all_statuses":
+        clauses.append(sql.SQL("p.status <> 'draft'"))
     else:
         clauses.append(sql.SQL("p.status IN ('issued', 'closed')"))
     if start_date is not None:
@@ -600,7 +777,8 @@ def _build_assessor_rows(
         sql.SQL(
             "SELECT p.permit_number, p.parcel_id, p.property_address, p.owner_name, "
             "       p.permit_type_name, p.permit_use_name, p.project_description, "
-            "       p.estimated_value, p.issued_at, p.closed_at, p.status "
+            "       p.estimated_value, p.created_at, p.issued_at, p.closed_at, "
+            "       p.expires_at, p.status "
             "FROM permits p WHERE {} "
             "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
             "LIMIT 10000"
@@ -610,15 +788,22 @@ def _build_assessor_rows(
     return [
         {
             "permit_number": r[0],
+            "file_date": r[8].date().isoformat() if r[8] else "",
+            "status": r[12] or "",
+            "closed_date": r[10].date().isoformat() if r[10] else "",
+            "permit_type": r[4] or "",
+            "permit_date": r[9].date().isoformat() if r[9] else "",
+            "owner_name": r[3] or "",
+            "owner_address": r[2] or "",
+            "project_value": round(_parse_money_val(r[7]), 2),
+            "project_description": r[6] or "",
+            "expected_completion_date": r[11].isoformat() if r[11] else "",
+            # Compatibility fields
             "parcel_id": r[1] or "",
             "property_address": r[2] or "",
-            "owner_name": r[3] or "",
             "work_type": " — ".join(x for x in (r[4], r[5]) if x),
-            "project_description": r[6] or "",
             "estimated_value": r[7] or "",
-            "issued_date": r[8].date().isoformat() if r[8] else "",
-            "closed_date": r[9].date().isoformat() if r[9] else "",
-            "status": r[10] or "",
+            "issued_date": r[9].date().isoformat() if r[9] else "",
         }
         for r in rows
     ]
@@ -626,62 +811,80 @@ def _build_assessor_rows(
 
 @router.get("/reports/assessor")
 def get_assessor_report(
-    date_field: Literal["issued", "closed"] = "issued",
+    date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    status: Literal["issued", "closed", "all"] = "all",
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
     ed = _parse_optional_date(end_date)
     with pool.connection() as conn:
+        city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
-    return {"rows": rows, "count": len(rows)}
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    return {
+        "city_title": city_title,
+        "rows": rows,
+        "count": len(rows),
+        "total_project_value": total_val,
+    }
 
 
 @router.get("/reports/assessor.csv")
 def export_assessor_report_csv(
-    date_field: Literal["issued", "closed"] = "issued",
+    date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    status: Literal["issued", "closed", "all"] = "all",
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
     ed = _parse_optional_date(end_date)
     with pool.connection() as conn:
+        city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    year_label = str(sd.year) if sd and ed and sd.year == ed.year else (
+        f"{start_date or 'Start'} to {end_date or 'Present'}" if (start_date or end_date) else str(datetime.now(timezone.utc).year)
+    )
     buf = io.StringIO()
     w = safe_csv_writer(buf)
+    w.writerow([f"{city_title} Permit Log for {year_label}"])
     w.writerow([
-        "Permit #",
-        "Parcel ID (PID)",
-        "Property Address",
+        "Permit Number",
+        "File Date",
+        "Status",
+        "Closed Date",
+        "Permit Type",
+        "Permit Date",
         "Owner Name",
-        "Permit Category / Work Type",
-        "Project Description",
-        "Declared Project Valuation",
-        "Permit Issued Date",
-        "Final / Closed Date",
+        "Owner Address",
+        "Project Value",
+        "Current Use Proposed Changes",
+        "Expected Completion Date",
     ])
     for r in rows:
         w.writerow([
             r["permit_number"],
-            r["parcel_id"],
-            r["property_address"],
+            _fmt_mdy(r["file_date"]),
+            r["status"],
+            _fmt_mdy(r["closed_date"]),
+            r["permit_type"],
+            _fmt_mdy(r["permit_date"]),
             r["owner_name"],
-            r["work_type"],
+            r["owner_address"],
+            f"{r['project_value']:.2f}",
             r["project_description"],
-            r["estimated_value"],
-            r["issued_date"],
-            r["closed_date"],
+            _fmt_mdy(r["expected_completion_date"]),
         ])
+    w.writerow(["Total", "", "", "", "", "", "", "", f"{total_val:.2f}", "", ""])
     csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": 'attachment; filename="assessor-permit-summary.csv"',
+            "Content-Disposition": 'attachment; filename="assessor-permit-log.csv"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
@@ -702,36 +905,59 @@ def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], d
 
 @router.get("/reports/assessor.pdf")
 def export_assessor_report_pdf(
-    date_field: Literal["issued", "closed"] = "issued",
+    date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    status: Literal["issued", "closed", "all"] = "all",
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
     ed = _parse_optional_date(end_date)
     with pool.connection() as conn:
+        city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
-    subtitle = f"Filter: {date_field} date ({start_date or 'start'} to {end_date or 'present'}) · Status: {status} · Total: {len(rows)}"
-    pdf_bytes = _render_landscape_table_pdf(
-        "Assessor Permit Summary",
-        subtitle,
-        ["Permit #", "Parcel ID", "Address", "Owner", "Work Type", "Description", "Valuation", "Issued", "Closed"],
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    year_label = str(sd.year) if sd and ed and sd.year == ed.year else (
+        f"{start_date or 'Start'} to {end_date or 'Present'}" if (start_date or end_date) else str(datetime.now(timezone.utc).year)
+    )
+    subtitle = (
+        f"Filter: {date_field} date ({start_date or 'start'} to {end_date or 'present'}) · "
+        f"Status: {status} · Total Permits: {len(rows)} · Total Project Value: ${total_val:,.2f}"
+    )
+    pdf_rows = [
         [
-            [
-                r["permit_number"], r["parcel_id"], r["property_address"], r["owner_name"],
-                r["work_type"], r["project_description"][:140], r["estimated_value"],
-                r["issued_date"], r["closed_date"],
-            ]
-            for r in rows
+            r["permit_number"],
+            _fmt_mdy(r["file_date"]),
+            r["status"],
+            _fmt_mdy(r["closed_date"]),
+            r["permit_type"],
+            _fmt_mdy(r["permit_date"]),
+            r["owner_name"],
+            r["owner_address"],
+            f"${r['project_value']:,.2f}",
+            r["project_description"][:140],
+            _fmt_mdy(r["expected_completion_date"]),
+        ]
+        for r in rows
+    ]
+    if pdf_rows:
+        pdf_rows.append(["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""])
+    pdf_bytes = _render_landscape_table_pdf(
+        f"{city_title} Permit Log for {year_label}",
+        subtitle,
+        [
+            "Permit Number", "File Date", "Status", "Closed Date", "Permit Type",
+            "Permit Date", "Owner Name", "Owner Address", "Project Value",
+            "Current Use Proposed Changes", "Expected Completion Date",
         ],
-        [65, 65, 95, 75, 95, 145, 60, 62, 62],
+        pdf_rows,
+        [56, 48, 46, 48, 66, 48, 72, 86, 56, 160, 50],
     )
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": 'inline; filename="assessor-permit-summary.pdf"',
+            "Content-Disposition": 'inline; filename="assessor-permit-log.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
