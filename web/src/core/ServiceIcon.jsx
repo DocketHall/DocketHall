@@ -49,6 +49,8 @@ const SERVICE_STYLES = {
   reports: { color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
   council: { color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
   users: { color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
+  account: { color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
+  workspace: { color: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe' },
   modules: { color: '#6366f1', bg: '#eef2ff', border: '#c7d2fe' },
   integrations: { color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
   audit: { color: '#475569', bg: '#f1f5f9', border: '#cbd5e1' },
@@ -109,6 +111,8 @@ const SECTION_TO_ICON = {
   'records-repo/foia': 'audit',
   'codification-admin': 'codification',
   'gallery-manage': 'gallery',
+  'my-account': 'account',
+  home: 'workspace',
 };
 
 function renderGlyph(id, size) {
@@ -403,19 +407,38 @@ function renderGlyph(id, size) {
           <path d="M3 12a9 3 0 0 0 18 0" />
         </svg>
       );
+    case 'account':
+      // User circle profile icon
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="10" />
+          <circle cx="12" cy="10" r="3" />
+          <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662" />
+        </svg>
+      );
+    case 'workspace':
+      // Layout dashboard grid for Staff App / Workspace
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="7" height="9" rx="1" />
+          <rect x="14" y="3" width="7" height="5" rx="1" />
+          <rect x="14" y="12" width="7" height="9" rx="1" />
+          <rect x="3" y="16" width="7" height="5" rx="1" />
+        </svg>
+      );
     default:
       return null;
   }
 }
 
-export default function ServiceIcon({ id, size = 20, badge = false }) {
+export default function ServiceIcon({ id, size = 20, badge = false, inheritColor = false }) {
   const resolvedId = SECTION_TO_ICON[id] || id;
   const theme = SERVICE_STYLES[resolvedId];
   if (!theme) return null;
   const glyph = renderGlyph(resolvedId, size);
   if (!badge) {
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', color: theme.color, flexShrink: 0 }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', color: inheritColor ? 'currentColor' : theme.color, flexShrink: 0 }}>
         {glyph}
       </span>
     );

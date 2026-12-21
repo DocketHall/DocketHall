@@ -74,7 +74,7 @@ export default function CivicAppLauncher({
     ? [
         { id: 'account', label: 'My Account', href: '/app#my-account' },
         { id: 'permits', label: 'My Permits', href: '/app#my-permits' },
-        ...(isStaff ? [{ id: 'home', label: 'Staff App', href: '/app' }] : []),
+        ...(isStaff ? [{ id: 'workspace', label: 'Staff App', href: '/app' }] : []),
       ]
     : [];
 
