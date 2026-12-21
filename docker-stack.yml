@@ -239,8 +239,8 @@ volumes:
 
 configs:
   db_init:
-    # Swarm configs are immutable: bump the suffix when init.sql changes.
-    name: ${CIVICDESK_SECRET_PREFIX:-}civicdesk_db_init_v2
+    # Swarm configs are immutable: deploy.sh sets DB_INIT_CONFIG_HASH from ./db/init.sql.
+    name: ${CIVICDESK_SECRET_PREFIX:-}civicdesk_db_init_${DB_INIT_CONFIG_HASH:-v3}
     file: ./db/init.sql
 
 secrets:

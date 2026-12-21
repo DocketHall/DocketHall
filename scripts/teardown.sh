@@ -53,6 +53,8 @@ if [ "$PURGE" = true ]; then
     s3_access_key s3_secret_key seaweedfs_s3_config; do
     docker secret rm "${CIVICDESK_SECRET_PREFIX}${sec}" 2>/dev/null || true
   done
-  docker config rm "${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_v1" "${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_v2" 2>/dev/null || true
+  for cfg in $(docker config ls --format '{{.Name}}' 2>/dev/null | grep -E "^${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_" || true); do
+    docker config rm "$cfg" 2>/dev/null || true
+  done
   echo "Purged volumes, secrets and configs."
 fi

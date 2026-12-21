@@ -262,6 +262,16 @@ else
 fi
 
 # 4. Deploy
+# Swarm configs are immutable, so key the db_init config name to a content hash of db/init.sql.
+if command -v sha256sum >/dev/null 2>&1; then
+  DB_INIT_CONFIG_HASH="$(sha256sum db/init.sql | cut -c1-12)"
+elif command -v shasum >/dev/null 2>&1; then
+  DB_INIT_CONFIG_HASH="$(shasum -a 256 db/init.sql | cut -c1-12)"
+else
+  DB_INIT_CONFIG_HASH="$(python3 -c 'import hashlib; print(hashlib.sha256(open("db/init.sql","rb").read()).hexdigest()[:12])')"
+fi
+export DB_INIT_CONFIG_HASH
+
 echo "==> Deploying stack '$STACK_NAME'"
 DEPLOY_FLAGS=()
 if docker stack deploy --help 2>&1 | grep -q -- '--detach'; then
