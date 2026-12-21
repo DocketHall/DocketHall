@@ -34,7 +34,7 @@ class Round105InfraAndNginxTests(unittest.TestCase):
         self.assertIn("-s3.config=/run/secrets/seaweedfs_s3_config", stack)
         self.assertIn("-filer.exposeDirectoryData=false", stack)
         self.assertIn("10.240.0.0/24", stack)
-        self.assertIn('TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,10.240.0.0/24}"', stack)
+        self.assertIn('TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET:-10.240.0.0/24}}"', stack)
         self.assertNotIn("172.16.0.0/12", stack)
         self.assertNotIn("10.0.0.0/8", stack)
 

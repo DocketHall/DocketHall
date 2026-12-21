@@ -159,7 +159,8 @@ _ACCOUNT_COLS = (
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424256)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.UTILITIES_SCHEMA,))
         conn.execute(SCHEMA)
 
 

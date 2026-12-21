@@ -251,9 +251,9 @@ def global_public_search(q: str = Query("", max_length=200)):
             for r in conn.execute(
                 "SELECT title, category, doc_number, expiration_date, auto_unpublish_on_expire "
                 "FROM repository_documents WHERE is_public = TRUE "
-                "AND (title ILIKE %s OR notes ILIKE %s OR tags ILIKE %s OR doc_number ILIKE %s) "
+                "AND (title ILIKE %s OR tags ILIKE %s OR doc_number ILIKE %s) "
                 "ORDER BY id DESC LIMIT 12",
-                (like, like, like, like),
+                (like, like, like),
             ).fetchall():
                 if r[4] and r[3]:
                     try:

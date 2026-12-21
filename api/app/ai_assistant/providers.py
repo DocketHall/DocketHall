@@ -116,7 +116,7 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     else:
         gemini_key, gemini_source = "", "none"
 
-    env_meta_key = _read_env_or_file("META_API_KEY")
+    env_meta_key = _read_env_or_file("META_API_KEY") or _read_env_or_file("META_AI_API_KEY")
     if m_row and m_row[1] and (m_row[2] or "").strip():
         meta_key, meta_source = decrypt_secret(m_row[2].strip()), "integrations"
     elif env_meta_key:

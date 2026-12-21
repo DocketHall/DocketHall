@@ -66,6 +66,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       ref={dlgRef}
       aria-labelledby="live-voting-board-title"
       onCancel={(e) => { e.preventDefault(); onClose?.(); }}
+      onClose={() => onClose?.()}
       style={{
         maxWidth: 960,
         width: '94vw',

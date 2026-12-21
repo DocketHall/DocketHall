@@ -75,7 +75,7 @@ jobs:
         run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm test && npm run build
 
   playwright-e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [backend-and-static-tests, frontend-tests-and-build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +168,6 @@ jobs:
 
   verapdf-pdf-ua-check:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,11 +187,16 @@ jobs:
           python scripts/validate_pdf_ua_tree.py /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json
       - name: Validate representative PDF/UA-1 documents with veraPDF
         run: |
+          VERAPDF_IMAGE="verapdf/cli:v1.30.4@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88"
+          for attempt in 1 2 3; do
+            docker pull "$VERAPDF_IMAGE" && break
+            sleep 5
+          done
           failed=0
           for pdf in /tmp/pdf_ua_samples/*.pdf; do
             echo "=== Validating $(basename "$pdf") ==="
             if ! docker run --rm -v "$pdf:/data/sample.pdf:ro" \
-              verapdf/cli:latest --flavour ua1 --format text /data/sample.pdf; then
+              "$VERAPDF_IMAGE" --flavour ua1 --format text /data/sample.pdf; then
               failed=1
             fi
           done

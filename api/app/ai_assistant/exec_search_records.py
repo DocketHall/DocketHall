@@ -97,14 +97,24 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 ).format(sql.SQL(f"WHERE {pub_vis_expr} ") if pub_only else sql.SQL(""))
             ).fetchall()
         else:
-            conds = sql.SQL(" OR ").join(
-                sql.SQL("(d.title ILIKE %s OR d.notes ILIKE %s OR d.tags ILIKE %s OR d.doc_number ILIKE %s OR f.filename ILIKE %s)")
-                for _ in terms
-            )
-            params: list = []
-            for t in terms:
-                like = f"%{t}%"
-                params.extend([like, like, like, like, like])
+            if pub_only:
+                conds = sql.SQL(" OR ").join(
+                    sql.SQL("(d.title ILIKE %s OR d.tags ILIKE %s OR d.doc_number ILIKE %s OR f.filename ILIKE %s)")
+                    for _ in terms
+                )
+                params = []
+                for t in terms:
+                    like = f"%{t}%"
+                    params.extend([like, like, like, like])
+            else:
+                conds = sql.SQL(" OR ").join(
+                    sql.SQL("(d.title ILIKE %s OR d.notes ILIKE %s OR d.tags ILIKE %s OR d.doc_number ILIKE %s OR f.filename ILIKE %s)")
+                    for _ in terms
+                )
+                params = []
+                for t in terms:
+                    like = f"%{t}%"
+                    params.extend([like, like, like, like, like])
             rows = conn.execute(
                 sql.SQL(
                     "SELECT DISTINCT d.id, d.doc_number, d.category, d.title, d.notes, d.tags, d.is_public "
@@ -123,8 +133,8 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 "id": r[0],
                 "doc_number": r[1],
                 "category": r[2],
-                "title": r[3],
-                "notes": (r[4] or "")[:500],
+                "title": _wrap_untrusted(r[3]),
+                "notes": "" if pub_only else _wrap_untrusted((r[4] or "")[:500]),
                 "tags": r[5] or "",
                 "is_public": r[6],
                 "files": [

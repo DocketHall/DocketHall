@@ -27,6 +27,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   const [error, setError] = useState('');
   const endRef = useRef(null);
   const panelRef = useRef(null);
+  const streamAbortRef = useRef(null);
+  useEffect(() => () => streamAbortRef.current?.abort(), []);
 
   useEffect(() => {
     let active = true;
@@ -115,9 +117,14 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
     };
 
     try {
+      streamAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      streamAbortRef.current = ctrl;
       const res = await fetch('/api/ai/public/command/stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           prompt: text,
           history,

@@ -88,7 +88,33 @@ rand() { { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom || true; } | head -c 32; }
 echo "==> Secrets"
 create_secret "${CIVICDESK_SECRET_PREFIX}postgres_password"   "${POSTGRES_PASSWORD:-$(rand)}"
 create_secret "${CIVICDESK_SECRET_PREFIX}session_secret"      "${SESSION_SECRET:-$(rand)}"
-create_secret "${CIVICDESK_SECRET_PREFIX}secrets_encryption_key" "${SECRETS_ENCRYPTION_KEY:-$(rand)}"
+ENCRYPTION_KEY_SECRET="${CIVICDESK_SECRET_PREFIX}secrets_encryption_key"
+if [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
+  ENCRYPTION_KEY_FILE="/etc/civicdesk/${CIVICDESK_SECRET_PREFIX}secrets_encryption_key.key"
+else
+  ENCRYPTION_KEY_FILE="./.${CIVICDESK_SECRET_PREFIX}secrets_encryption_key.key"
+fi
+if docker secret inspect "$ENCRYPTION_KEY_SECRET" >/dev/null 2>&1; then
+  echo "    secret $ENCRYPTION_KEY_SECRET exists"
+else
+  if [ -n "${SECRETS_ENCRYPTION_KEY:-}" ]; then
+    ENCRYPTION_KEY_VAL="$SECRETS_ENCRYPTION_KEY"
+  elif [ -s "$ENCRYPTION_KEY_FILE" ]; then
+    ENCRYPTION_KEY_VAL="$(tr -d '\r\n' < "$ENCRYPTION_KEY_FILE")"
+    echo "    loaded $ENCRYPTION_KEY_SECRET from ${ENCRYPTION_KEY_FILE}"
+  else
+    ENCRYPTION_KEY_VAL="$(rand)"
+  fi
+  create_secret "$ENCRYPTION_KEY_SECRET" "$ENCRYPTION_KEY_VAL"
+  if [ ! -s "$ENCRYPTION_KEY_FILE" ]; then
+    (
+      umask 077
+      install -m 600 /dev/null "$ENCRYPTION_KEY_FILE"
+      printf '%s\n' "$ENCRYPTION_KEY_VAL" > "$ENCRYPTION_KEY_FILE"
+    )
+    echo "    WARNING: encryption key written to ${ENCRYPTION_KEY_FILE} (mode 0600) — back this up off-host to recover 2FA and integration secrets"
+  fi
+fi
 create_secret "${CIVICDESK_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN_TOKEN:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"

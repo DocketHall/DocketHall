@@ -76,6 +76,12 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
     }
   }, [agenda.id]);
 
+  const activeItemId = item?.id ?? null;
+  useEffect(() => {
+    if (!broadcasting) return;
+    syncLiveBoard(activeItemId, true);
+  }, [broadcasting, activeItemId, syncLiveBoard]);
+
   useEffect(() => {
     api('/api/agendas/council-members')
       .then((d) => setRoster(d.members || []))
@@ -318,6 +324,9 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               >
                 {formatClock(remainingSec)}
               </div>
+              <span className="sr-only" role="status" aria-live="assertive">
+                {remainingSec === 0 ? 'Speaker time expired' : ''}
+              </span>
               <input aria-label="Speaker name (optional)"
                 placeholder="Speaker name (optional)"
                 value={speakerName}
@@ -411,9 +420,11 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                           <button
                             key={vk}
                             type="button"
+                            aria-pressed={rc.vote === vk}
+                            aria-label={`${rc.member}: vote ${vk}`}
                             className={`btn sm${rc.vote === vk ? ' primary' : ''}`}
                             onClick={() => setMemberVote(rc.member, vk)}
-                            style={{ textTransform: 'capitalize', padding: '.15rem .45rem', fontSize: '.78rem' }}
+                            style={{ textTransform: 'capitalize', padding: '.25rem .5rem', fontSize: '.78rem', minHeight: '24px', minWidth: '24px' }}
                           >
                             {vk}
                           </button>

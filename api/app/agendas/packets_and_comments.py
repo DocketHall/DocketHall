@@ -730,6 +730,7 @@ def submit_public_comment(
             if not ok:
                 raise HTTPException(status_code=400, detail="Invalid agenda item selected")
             item_title = ok[0] or ""
+        from ..auth import db_user_id
         row = conn.execute(
             "INSERT INTO agenda_public_comments "
             "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body) "
@@ -738,7 +739,7 @@ def submit_public_comment(
             (
                 agenda_id,
                 body.agenda_item_id,
-                user["id"],
+                db_user_id(user),
                 author_name,
                 user.get("email", ""),
                 body.author_address.strip(),
@@ -962,11 +963,12 @@ def send_minutes_for_approval(
                 ),
             ).fetchone()
             new_item_id = item_row[0]
+            from ..auth import db_user_id
             conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
                 "VALUES (%s, 1, %s, %s, 'application/pdf', %s, %s, %s, %s)",
-                (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, user["id"]),
+                (new_item_id, doc_title, filename, len(pdf_bytes), digest, obj_key, db_user_id(user)),
             )
             conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (body.target_agenda_id,))
 

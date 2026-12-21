@@ -84,7 +84,8 @@ CREATE INDEX IF NOT EXISTS city_notice_responses_idx ON city_notice_responses(no
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424247)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.NOTICES_SCHEMA,))
         conn.execute(SCHEMA)
 
 

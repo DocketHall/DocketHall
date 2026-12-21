@@ -47,8 +47,6 @@ if [ "$PURGE" = true ]; then
   sleep 3
   docker volume rm "${STACK_NAME}_records_data" "${STACK_NAME}_pgdata" "${STACK_NAME}_seaweedfs_data" "${STACK_NAME}_upgrade_data" 2>/dev/null || true
   docker secret rm "${CIVICDESK_SECRET_PREFIX}postgres_password" 2>/dev/null || true
-  if [ "$STACK_NAME" = "civicdesk" ]; then
-    docker config rm civicdesk_db_init_v1 civicdesk_db_init_v2 2>/dev/null || true
-  fi
+  docker config rm "${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_v1" "${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_v2" 2>/dev/null || true
   echo "Purged volumes, secrets and configs."
 fi

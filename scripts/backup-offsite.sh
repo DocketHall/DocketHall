@@ -83,6 +83,18 @@ if [ -n "$RESTIC_REPOSITORY" ]; then
 
   stage_storage_dir "${STAGE}/storage_data"
 
+  if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
+    if [ "$STACK_NAME" = "civicdesk" ]; then _SEC_PREFIX=""; else _SEC_PREFIX="${STACK_NAME}_"; fi
+  else
+    _SEC_PREFIX="$CIVICDESK_SECRET_PREFIX"
+  fi
+  _ENC_KEY_FILE="/etc/civicdesk/${_SEC_PREFIX}secrets_encryption_key.key"
+  if [ -r "$_ENC_KEY_FILE" ]; then
+    install -m 600 "$_ENC_KEY_FILE" "${STAGE}/secrets_encryption_key.key"
+  else
+    echo "WARNING: ${_ENC_KEY_FILE} not found/readable; encrypted DB secrets (2FA/Stripe/SSO) will require manual key recovery." >&2
+  fi
+
   if ! restic snapshots >/dev/null 2>&1; then
     echo "==> Initializing restic repository"
     restic init
@@ -122,21 +134,38 @@ test -s "${DEST}/storage_data.tar.gz"
 
 (
   cd "$DEST"
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum postgres.dump storage_data.tar.gz > SHA256SUMS
+  _EXTRA_SUMS=()
+  if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
+    if [ "$STACK_NAME" = "civicdesk" ]; then _SEC_PREFIX=""; else _SEC_PREFIX="${STACK_NAME}_"; fi
   else
-    shasum -a 256 postgres.dump storage_data.tar.gz > SHA256SUMS
+    _SEC_PREFIX="$CIVICDESK_SECRET_PREFIX"
+  fi
+  _ENC_KEY_FILE="/etc/civicdesk/${_SEC_PREFIX}secrets_encryption_key.key"
+  if [ -n "${BACKUP_GPG_PASSPHRASE:-}" ] && [ -r "$_ENC_KEY_FILE" ]; then
+    install -m 600 "$_ENC_KEY_FILE" "${DEST}/secrets_encryption_key.key"
+    _EXTRA_SUMS+=(secrets_encryption_key.key)
+  elif [ ! -r "$_ENC_KEY_FILE" ]; then
+    echo "WARNING: ${_ENC_KEY_FILE} not found/readable; encrypted DB secrets (2FA/Stripe/SSO) will require manual key recovery." >&2
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum postgres.dump storage_data.tar.gz "${_EXTRA_SUMS[@]}" > SHA256SUMS
+  else
+    shasum -a 256 postgres.dump storage_data.tar.gz "${_EXTRA_SUMS[@]}" > SHA256SUMS
   fi
 )
 
 _INCOMPLETE_DEST=""
 if [ -n "${BACKUP_GPG_PASSPHRASE:-}" ]; then
-  tar -C "$DEST" -cf - postgres.dump storage_data.tar.gz SHA256SUMS | \
+  _TAR_FILES=(postgres.dump storage_data.tar.gz SHA256SUMS)
+  if [ -f "${DEST}/secrets_encryption_key.key" ]; then
+    _TAR_FILES+=(secrets_encryption_key.key)
+  fi
+  tar -C "$DEST" -cf - "${_TAR_FILES[@]}" | \
     gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$BACKUP_GPG_PASSPHRASE" \
       -o "${DEST}/backup.tar.gpg"
   test -s "${DEST}/backup.tar.gpg"
   chmod 600 "${DEST}/backup.tar.gpg"
-  rm -f "${DEST}/postgres.dump" "${DEST}/storage_data.tar.gz" "${DEST}/SHA256SUMS"
+  rm -f "${DEST}/postgres.dump" "${DEST}/storage_data.tar.gz" "${DEST}/SHA256SUMS" "${DEST}/secrets_encryption_key.key"
 fi
 echo "==> Snapshot saved to ${DEST}"
 

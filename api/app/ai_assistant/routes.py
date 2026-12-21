@@ -233,8 +233,10 @@ def save_ai_config(
     store_g_key = encrypt_secret(new_g_key or (g_key if g_src == "integrations" else ""))
     store_m_key = encrypt_secret(new_m_key or (m_key if m_src == "integrations" else ""))
     cfg_json = Jsonb({"model": model, "daily_spend_limit_usd": limit, "external_search_urls": ext_urls})
+    from ..locks import AdvisoryLock
+
     with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(424390)")
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
         conn.execute("SELECT 1 FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai') FOR UPDATE")
         conn.execute(
             "INSERT INTO core_integrations (provider, enabled, api_key, config, validated_at, last_status, updated_by, updated_at) "
@@ -280,8 +282,10 @@ def delete_ai_config(
 ):
     _require_ai_module_enabled()
     require_not_demo_mode("Removing AI Assistant keys")
+    from ..locks import AdvisoryLock
+
     with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(424390)")
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
         conn.execute("SELECT 1 FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai') FOR UPDATE")
         if provider == "meta":
             conn.execute("DELETE FROM core_integrations WHERE provider = 'meta_ai'")

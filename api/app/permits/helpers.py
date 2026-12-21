@@ -441,25 +441,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
         ]
         f_entries = fees_by_permit.get(r[0], [])
-        fees_assessed = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "fee")
-        waivers = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "waiver") + sum(
-            e["amount_cents"] for e in f_entries if e["entry_type"] == "fee" and e.get("status") == "waived"
-        )
-        payments = max(
-            sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "payment"),
-            sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "fee" and e.get("status") == "paid"),
-        )
-        escrow_dep = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "escrow_deposit")
-        escrow_ref = sum(e["amount_cents"] for e in f_entries if e["entry_type"] == "escrow_refund")
-        fee_summary = {
-            "fees_assessed_cents": fees_assessed,
-            "waivers_cents": waivers,
-            "payments_cents": payments,
-            "balance_due_cents": max(0, fees_assessed - waivers - payments),
-            "escrow_deposited_cents": escrow_dep,
-            "escrow_refunded_cents": escrow_ref,
-            "escrow_held_cents": max(0, escrow_dep - escrow_ref),
-        }
+        fee_summary = compute_permit_ledger_cents(f_entries)
         out.append({
             "id": r[0],
             "permit_number": r[1],
@@ -995,6 +977,64 @@ def _send_permit_payment_request(
     )
 
 
+def compute_permit_ledger_cents(entries) -> dict[str, int]:
+    """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
+
+    Accepts either dicts (keys: entry_type, amount_cents, status) or 3-tuples
+    (entry_type, amount_cents, status).
+    """
+    fees = 0
+    adjustments = 0
+    waivers = 0
+    payment_rows = 0
+    paid_fee_rows = 0
+    refunds = 0
+    escrow_dep = 0
+    escrow_ref = 0
+    for item in entries:
+        if isinstance(item, dict):
+            etype = item.get("entry_type") or ""
+            amt = int(item.get("amount_cents") or 0)
+            st = item.get("status") or ""
+        else:
+            etype = item[0] or ""
+            amt = int(item[1] or 0)
+            st = item[2] or ""
+        if etype == "fee":
+            fees += amt
+            if st == "waived":
+                waivers += amt
+            elif st == "paid":
+                paid_fee_rows += amt
+        elif etype == "adjustment":
+            adjustments += amt
+        elif etype == "waiver":
+            waivers += amt
+        elif etype == "payment":
+            payment_rows += amt
+        elif etype == "refund":
+            refunds += amt
+        elif etype == "escrow_deposit":
+            escrow_dep += amt
+        elif etype == "escrow_refund":
+            escrow_ref += amt
+
+    fees_assessed = max(0, fees + adjustments)
+    gross_payments = max(payment_rows, paid_fee_rows)
+    net_payments = max(0, gross_payments - refunds)
+    balance_due = max(0, fees_assessed - waivers - net_payments)
+    return {
+        "fees_assessed_cents": fees_assessed,
+        "waivers_cents": waivers,
+        "payments_cents": net_payments,
+        "refunds_cents": refunds,
+        "balance_due_cents": balance_due,
+        "escrow_deposited_cents": escrow_dep,
+        "escrow_refunded_cents": escrow_ref,
+        "escrow_held_cents": max(0, escrow_dep - escrow_ref),
+    }
+
+
 def _sync_permit_fee_totals(conn, permit_id: int) -> None:
     rows = conn.execute(
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
@@ -1006,15 +1046,11 @@ def _sync_permit_fee_totals(conn, permit_id: int) -> None:
             (permit_id,),
         )
         return
-    fees = sum(r[1] for r in rows if r[0] == "fee")
-    waivers = sum(r[1] for r in rows if r[0] == "waiver") + sum(
-        r[1] for r in rows if r[0] == "fee" and r[2] == "waived"
-    )
-    payments = max(
-        sum(r[1] for r in rows if r[0] == "payment"),
-        sum(r[1] for r in rows if r[0] == "fee" and r[2] == "paid"),
-    )
-    bal = fees - waivers - payments
+    summary = compute_permit_ledger_cents(rows)
+    fees = summary["fees_assessed_cents"]
+    waivers = summary["waivers_cents"]
+    payments = summary["payments_cents"]
+    bal = summary["balance_due_cents"]
     if fees > 0:
         pay_status = "paid" if (bal <= 0 and payments > 0) else ("waived" if (bal <= 0 and waivers > 0) else "unpaid")
         if pay_status == "paid":
@@ -1026,6 +1062,11 @@ def _sync_permit_fee_totals(conn, permit_id: int) -> None:
         conn.execute(
             "UPDATE permits SET fee_amount = %s, payment_status = %s, updated_at = now() WHERE id = %s",
             (f"${fees / 100:,.2f}", pay_status, permit_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE permits SET fee_amount = '$0.00', payment_status = 'unpaid', updated_at = now() WHERE id = %s",
+            (permit_id,),
         )
 
 
@@ -1043,7 +1084,7 @@ def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
         pricing_mode == "fixed_instant"
         and bool(auto_issue)
         and pay_status == "paid"
-        and cur_status in ("submitted", "in_review", "approved")
+        and cur_status in ("submitted", "under_review", "in_review", "approved")
     ):
         new_exp = expires_at
         if not new_exp:

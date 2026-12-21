@@ -109,7 +109,8 @@ _SEED_LINKS = [
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424251)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAGES_SCHEMA,))
         conn.execute(SCHEMA)
         if conn.execute("SELECT COUNT(*) FROM city_pages").fetchone()[0] == 0:
             for p in _SEED_PAGES:

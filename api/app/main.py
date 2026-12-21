@@ -122,6 +122,7 @@ def _warn_plaintext_managed_secrets() -> None:
         "SECRETS_ENCRYPTION_KEY",
         "SMTP_PASSWORD",
         "GEMINI_API_KEY",
+        "META_API_KEY",
         "META_AI_API_KEY",
         "PLATFORM_SUPPORT_PASSWORD",
         "POSTGRES_PASSWORD",

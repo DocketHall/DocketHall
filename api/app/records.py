@@ -115,7 +115,8 @@ CREATE INDEX IF NOT EXISTS prr_status_idx ON public_records_requests(status, id 
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424247)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.RECORDS_SCHEMA,))
         conn.execute(SCHEMA)
 
 

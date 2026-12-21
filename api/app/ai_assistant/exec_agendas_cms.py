@@ -140,6 +140,8 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             "VALUES (%s, %s, %s, %s, %s) RETURNING id",
             (ag_id, insert_pos, title, section_name, desc),
         ).fetchone()
+        from ..agendas.helpers import _touch_agenda
+        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": title, "section_name": section_name},
             {"tool": name, "summary": f"Added item '{title}' to {ag_exists[1]}", "route": f"/app/agendas/{ag_id}"},
@@ -195,6 +197,8 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             ),
             tuple(params),
         )
+        from ..agendas.helpers import _touch_agenda
+        _touch_agenda(conn, ag_id)
         new_title = str(args.get("title") or it_row[1]).strip()
         return (
             {"ok": True, "item_id": item_id, "agenda_id": ag_id, "title": new_title},

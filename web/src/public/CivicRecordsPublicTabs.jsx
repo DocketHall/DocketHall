@@ -265,7 +265,7 @@ export function RecordsPublicTab({ features = {} }) {
               try {
                 const r = await fetch('/api/records/requests/public', {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
+                  headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
                   body: JSON.stringify(foiaForm),
                 });
                 const d = await r.json().catch(() => ({}));

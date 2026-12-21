@@ -141,7 +141,8 @@ _SEED_POST = {
 def bootstrap() -> None:
     """Create blog tables and seed initial categories and starter post when empty."""
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424258)")
+        from ..locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.BLOG_SCHEMA,))
         conn.execute(SCHEMA)
         if conn.execute("SELECT COUNT(*) FROM blog_categories").fetchone()[0] == 0:
             cat_ids: dict[str, int] = {}

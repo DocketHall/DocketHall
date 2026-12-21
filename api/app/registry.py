@@ -104,7 +104,8 @@ def _default_enabled_set() -> set[str]:
 def bootstrap() -> None:
     defaults = _default_enabled_set()
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424246)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.REGISTRY_SCHEMA,))
         conn.execute(SCHEMA)
         for mid in _REGISTERED:
             conn.execute(

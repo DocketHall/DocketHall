@@ -118,18 +118,35 @@ function SignaturePad({ value, onChange }) {
     onChange(canvasRef.current.toDataURL('image/png'));
   }
 
+  const [typedName, setTypedName] = useState('');
+
   function clearPad() {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    setTypedName('');
     onChange('');
+  }
+
+  function applyTypedSignature() {
+    const label = typedName.trim();
+    if (!label) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'italic 30px Georgia, serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 20, canvas.height / 2);
+    onChange(canvas.toDataURL('image/png'));
   }
 
   return (
     <div>
       <div className="between" style={{ marginBottom: '.35rem' }}>
-        <span className="muted" style={{ fontSize: '.82rem' }}>Inspector / Site Signature (draw with finger or mouse)</span>
+        <span className="muted" style={{ fontSize: '.82rem' }}>Inspector / Site Signature (draw or type below)</span>
         <button type="button" className="btn sm" onClick={clearPad}>Clear</button>
       </div>
       <canvas
@@ -153,6 +170,24 @@ function SignaturePad({ value, onChange }) {
           display: 'block',
         }}
       />
+      <div style={{ display: 'flex', gap: '.4rem', marginTop: '.4rem', maxWidth: 480 }}>
+        <input
+          type="text"
+          aria-label="Type signature for keyboard accessibility"
+          placeholder="Or type full name to sign…"
+          value={typedName}
+          onChange={(e) => setTypedName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyTypedSignature();
+            }
+          }}
+        />
+        <button type="button" className="btn sm" onClick={applyTypedSignature} disabled={!typedName.trim()}>
+          Apply Typed Signature
+        </button>
+      </div>
     </div>
   );
 }
@@ -218,24 +253,32 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     };
   }, []);
 
-  const syncSingleDraft = useCallback(async (inspId, draft) => {
-    await api(`/api/permits/${draft.permit_id}/inspections/${inspId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        checklist: draft.checklist,
-        result: draft.result,
-        notes: draft.notes,
-        signed_by: draft.signed_by || '',
-        signature_data: draft.signature_data || '',
-      }),
-    });
-    for (const p of draft.photos || []) {
+  const syncSingleDraft = useCallback(async (inspId, draft, onProgress) => {
+    let working = { ...draft, photos: [...(draft.photos || [])] };
+    if (!working.inspectionPatched) {
+      await api(`/api/permits/${working.permit_id}/inspections/${inspId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          checklist: working.checklist,
+          result: working.result,
+          notes: working.notes,
+          signed_by: working.signed_by || '',
+          signature_data: working.signature_data || '',
+        }),
+      });
+      working = { ...working, inspectionPatched: true };
+      if (onProgress) onProgress(working);
+    }
+    while (working.photos.length > 0) {
+      const p = working.photos[0];
       const fd = new FormData();
       fd.append('file', dataUrlToBlob(p.dataUrl), p.name || 'field-photo.jpg');
       fd.append('doc_category', 'Inspection Photo');
       fd.append('title', p.name || 'Field Photo');
       fd.append('inspection_id', String(inspId));
-      await api(`/api/permits/${draft.permit_id}/documents`, { method: 'POST', body: fd });
+      await api(`/api/permits/${working.permit_id}/documents`, { method: 'POST', body: fd });
+      working = { ...working, photos: working.photos.slice(1) };
+      if (onProgress) onProgress(working);
     }
   }, []);
 
@@ -247,11 +290,15 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     let syncedCount = 0;
     for (const [inspId, draft] of entries) {
       try {
-        await syncSingleDraft(Number(inspId), draft);
+        await syncSingleDraft(Number(inspId), draft, (updatedDraft) => {
+          remaining[inspId] = updatedDraft;
+          writeJsonStorage(DRAFTS_KEY, remaining);
+        });
         delete remaining[inspId];
+        writeJsonStorage(DRAFTS_KEY, remaining);
         syncedCount += 1;
       } catch {
-        // Keep unsynced draft for next attempt
+        // Partial progress (patched inspection / uploaded photos) is already saved in remaining[inspId]
       }
     }
     setDrafts(remaining);

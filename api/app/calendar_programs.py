@@ -639,7 +639,7 @@ def update_program_registration(
         if not prog_ref:
             raise HTTPException(status_code=404, detail="Registration not found")
         prog = conn.execute(
-            "SELECT capacity FROM recreation_programs WHERE id = %s FOR UPDATE",
+            "SELECT capacity, title FROM recreation_programs WHERE id = %s FOR UPDATE",
             (prog_ref[0],),
         ).fetchone()
         cur = conn.execute(
@@ -649,6 +649,16 @@ def update_program_registration(
         if not cur:
             raise HTTPException(status_code=404, detail="Registration not found")
         prog_id, old_status = cur[0], cur[1]
+
+        if body.status == "confirmed" and old_status != "confirmed":
+            cap = int(prog[0] or 0) if prog else 0
+            if cap > 0:
+                confirmed_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
+                    (prog_id,),
+                ).fetchone()[0]
+                if confirmed_cnt >= cap:
+                    raise HTTPException(status_code=409, detail="Program is already at capacity")
 
         row = conn.execute(
             "UPDATE program_registrations SET "
@@ -669,6 +679,7 @@ def update_program_registration(
         ).fetchone()
 
         # Auto-promote earliest waitlisted participant when a confirmed spot opens
+        promoted_info = None
         if old_status == "confirmed" and body.status == "cancelled":
             cap = int(prog[0] or 0) if prog else 0
             confirmed_cnt = conn.execute(
@@ -677,7 +688,7 @@ def update_program_registration(
             ).fetchone()[0]
             if cap == 0 or confirmed_cnt < cap:
                 nxt = conn.execute(
-                    "SELECT id, registration_number FROM program_registrations "
+                    "SELECT id, registration_number, participant_name, contact_email FROM program_registrations "
                     "WHERE program_id = %s AND status = 'waitlisted' "
                     "ORDER BY created_at ASC, id ASC LIMIT 1 FOR UPDATE",
                     (prog_id,),
@@ -688,6 +699,22 @@ def update_program_registration(
                         (nxt[0],),
                     )
                     promoted_reg_num = nxt[1]
+                    promoted_info = (nxt[1], nxt[2] or "", (nxt[3] or "").strip(), prog[1] if prog else "")
+
+    if promoted_info and promoted_info[2]:
+        try:
+            send_direct_email(
+                to_emails=[promoted_info[2]],
+                subject=f"Waitlist Spot Confirmed: {promoted_info[0]} — {promoted_info[3]}",
+                body_text=(
+                    f"Good news! A spot has opened up in {promoted_info[3]}.\n\n"
+                    f"Participant: {promoted_info[1]}\n"
+                    f"Registration #: {promoted_info[0]}\n"
+                    f"Status: Confirmed\n"
+                ),
+            )
+        except Exception:
+            logger.debug("Waitlist promotion email failed", exc_info=True)
 
     record_audit(user["username"], "calendar.registration_update", "program_registrations", str(reg_id), f"Updated registration #{reg_id}")
     out = _row_to_registration(row)
@@ -709,7 +736,7 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
         if not prog_ref:
             raise HTTPException(status_code=404, detail="Registration not found")
         prog = conn.execute(
-            "SELECT capacity FROM recreation_programs WHERE id = %s FOR UPDATE",
+            "SELECT capacity, title FROM recreation_programs WHERE id = %s FOR UPDATE",
             (prog_ref[0],),
         ).fetchone()
         cur = conn.execute(
@@ -723,6 +750,7 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
             raise HTTPException(status_code=409, detail="Cannot delete a paid program registration")
         prog_id, old_status = cur[2], cur[3]
         conn.execute("DELETE FROM program_registrations WHERE id = %s", (reg_id,))
+        promoted_info = None
         if old_status == "confirmed":
             cap = int(prog[0] or 0) if prog else 0
             confirmed_cnt = conn.execute(
@@ -731,7 +759,7 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
             ).fetchone()[0]
             if cap == 0 or confirmed_cnt < cap:
                 nxt = conn.execute(
-                    "SELECT id, registration_number FROM program_registrations "
+                    "SELECT id, registration_number, participant_name, contact_email FROM program_registrations "
                     "WHERE program_id = %s AND status = 'waitlisted' "
                     "ORDER BY created_at ASC, id ASC LIMIT 1 FOR UPDATE",
                     (prog_id,),
@@ -742,6 +770,21 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
                         (nxt[0],),
                     )
                     promoted_reg_num = nxt[1]
+                    promoted_info = (nxt[1], nxt[2] or "", (nxt[3] or "").strip(), prog[1] if prog else "")
+    if promoted_info and promoted_info[2]:
+        try:
+            send_direct_email(
+                to_emails=[promoted_info[2]],
+                subject=f"Waitlist Spot Confirmed: {promoted_info[0]} — {promoted_info[3]}",
+                body_text=(
+                    f"Good news! A spot has opened up in {promoted_info[3]}.\n\n"
+                    f"Participant: {promoted_info[1]}\n"
+                    f"Registration #: {promoted_info[0]}\n"
+                    f"Status: Confirmed\n"
+                ),
+            )
+        except Exception:
+            logger.debug("Waitlist promotion email failed", exc_info=True)
     record_audit(user["username"], "calendar.registration_delete", "program_registrations", str(reg_id), f"Deleted registration {cur[1]}")
     out = {"deleted": True, "id": reg_id}
     if promoted_reg_num:

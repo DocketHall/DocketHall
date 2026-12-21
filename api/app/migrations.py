@@ -56,7 +56,8 @@ MIGRATIONS: tuple[Migration, ...] = (
 
 def apply_migrations(conn) -> list[str]:
     """Apply all pending migrations in ``MIGRATIONS`` on the active tenant schema."""
-    conn.execute("SELECT pg_advisory_xact_lock(424299)")
+    from .locks import AdvisoryLock
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.MIGRATIONS_RUN,))
     conn.execute(_MIGRATIONS_TABLE_SQL)
     applied = {
         row[0]

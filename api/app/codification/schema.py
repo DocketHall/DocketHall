@@ -175,7 +175,8 @@ _SEED_CODE: list[tuple[str, str, list[tuple[str, str, str]]]] = [
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424245)")
+        from ..locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CODIFICATION_SCHEMA,))
         conn.execute(SCHEMA)
         if os.environ.get("SEED_SAMPLE_CODE", "").strip().lower() != "true":
             return

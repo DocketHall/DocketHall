@@ -83,6 +83,7 @@ export async function checkPdfFileBeforeUpload(file) {
     const r = await fetch('/api/pdf/check', {
       method: 'POST',
       credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'fetch' },
       body: fd,
     });
     if (!r.ok) return null;

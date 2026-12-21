@@ -173,16 +173,11 @@ def _compute_permit_balance_cents(conn, permit_id: int, fallback_fee_amount: str
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
         (permit_id,),
     ).fetchall()
-    fees = sum(int(r[1] or 0) for r in rows if r[0] == "fee")
-    if fees > 0:
-        waivers = sum(int(r[1] or 0) for r in rows if r[0] == "waiver") + sum(
-            int(r[1] or 0) for r in rows if r[0] == "fee" and r[2] == "waived"
-        )
-        payments = max(
-            sum(int(r[1] or 0) for r in rows if r[0] == "payment"),
-            sum(int(r[1] or 0) for r in rows if r[0] == "fee" and r[2] == "paid"),
-        )
-        return max(0, fees - waivers - payments)
+    from ..permits.helpers import compute_permit_ledger_cents
+
+    summary = compute_permit_ledger_cents(rows)
+    if summary["fees_assessed_cents"] > 0:
+        return summary["balance_due_cents"]
     return _parse_cents(fallback_fee_amount)
 
 
@@ -492,6 +487,8 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail="This program registration fee has been waived")
             if row[7] in ("cancelled", "declined"):
                 raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} program registration")
+            if row[7] != "confirmed":
+                raise HTTPException(status_code=400, detail="Waitlisted registrations cannot be paid until confirmed")
             cents = _parse_cents(row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
@@ -526,6 +523,8 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail="This reservation fee has been waived")
             if row[7] in ("cancelled", "declined"):
                 raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} reservation")
+            if row[7] not in ("approved", "confirmed"):
+                raise HTTPException(status_code=400, detail="Reservation must be approved by staff before payment")
             cents = _parse_cents(row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")

@@ -259,7 +259,8 @@ def _load_complaint_settings(conn) -> dict:
 def bootstrap() -> None:
     with pool.connection() as conn:
         with conn.transaction():
-            conn.execute("SELECT pg_advisory_xact_lock(424248)")
+            from ..locks import AdvisoryLock
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.COMPLAINTS_SCHEMA,))
             conn.execute(SCHEMA)
             if conn.execute("SELECT COUNT(*) FROM public_works_orders").fetchone()[0] == 0:
                 yr = date.today().year

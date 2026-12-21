@@ -35,8 +35,11 @@ _PUBLIC_RATE_HITS = rate_limiter._hits
 
 
 def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
+    from ..tenancy import get_current_tenant_slug
+
     ip = get_client_ip(request)
-    allowed, _, retry_after = rate_limiter.check("ai_public", ip, limit, window_sec)
+    slug = get_current_tenant_slug() or "default"
+    allowed, _, retry_after = rate_limiter.check(f"{slug}:ai_public", ip, limit, window_sec)
     if not allowed:
         raise HTTPException(
             status_code=429,

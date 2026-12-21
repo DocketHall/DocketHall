@@ -341,6 +341,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       const res = await fetch(`/api/agendas/${agenda.id}/minutes-pdf`, {
         method: 'POST',
         credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fetch' },
         body: fd,
       });
       if (!res.ok) {

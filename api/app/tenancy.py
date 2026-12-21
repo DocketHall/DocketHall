@@ -166,7 +166,8 @@ def register_schema_bootstrapper(fn: Callable[[str, str], None]) -> None:
 
 def bootstrap() -> None:
     with raw_connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424299)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.TENANCY_SCHEMA,))
         conn.execute(SCHEMA)
         conn.execute(
             "INSERT INTO public.platform_tenants (slug, schema_name, display_name, status) "

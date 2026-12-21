@@ -467,7 +467,8 @@ _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424244)")
+        from ..locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))
         conn.execute(SCHEMA)
         existing_settings = conn.execute(
             "SELECT id FROM permit_portal_settings WHERE id = 1"

@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatSize } from '../../core/api.js';
+import { api, formatSize, PERMIT_PREFILL_STORAGE_KEY } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
@@ -120,9 +120,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           })
           .catch((e) => showToast(e.message, 'error'));
       }
-      const raw = sessionStorage.getItem('dockethall_permit_prefill');
+      const raw = sessionStorage.getItem(PERMIT_PREFILL_STORAGE_KEY);
       if (raw) {
-        sessionStorage.removeItem('dockethall_permit_prefill');
+        sessionStorage.removeItem(PERMIT_PREFILL_STORAGE_KEY);
         const pf = JSON.parse(raw);
         if (pf.project_name) setProjectName(pf.project_name);
         if (pf.property_address) setPropertyAddress(pf.property_address);

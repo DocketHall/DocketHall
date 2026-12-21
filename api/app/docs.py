@@ -171,7 +171,8 @@ DocketHall brings meeting agendas, permits, city code, public records, complaint
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424298)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DOCS_SCHEMA,))
         conn.execute(SCHEMA)
         for slug, title, category, audience, sort_order, body in _SEED_DOCS:
             conn.execute(

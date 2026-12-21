@@ -53,9 +53,10 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     try:
         with pool.connection() as conn:
             cur_row = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
-            cur_email = (cur_row[0] if cur_row else "") or ""
-            if email.lower() != cur_email.strip().lower():
-                _verify_recent_reauth_for_user(request, user)
+        cur_email = (cur_row[0] if cur_row else "") or ""
+        if email.lower() != cur_email.strip().lower():
+            _verify_recent_reauth_for_user(request, user)
+        with pool.connection() as conn, conn.transaction():
             if email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",

@@ -45,5 +45,11 @@ export COOKIE_SECURE="${COOKIE_SECURE:-true}"
 export APP_BASE_URL="${APP_BASE_URL:-}"
 export SEED_CITY_PROFILE="${SEED_CITY_PROFILE:-}"
 
-echo "==> Provisioning CivicDesk stack '${STACK_NAME}' on port ${CIVICDESK_PORT}"
+if [ -z "${FRONTEND_SUBNET:-}" ]; then
+  _SUBNET_OCTET=$(( ((CIVICDESK_PORT - 1024) % 250) + 1 ))
+  export FRONTEND_SUBNET="10.241.${_SUBNET_OCTET}.0/24"
+fi
+export TRUSTED_PROXIES="${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET}}"
+
+echo "==> Provisioning CivicDesk stack '${STACK_NAME}' on port ${CIVICDESK_PORT} (subnet ${FRONTEND_SUBNET})"
 ./scripts/deploy.sh

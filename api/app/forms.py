@@ -232,7 +232,8 @@ def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424250)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.FORMS_SCHEMA,))
         conn.execute(SCHEMA)
         existing_cnt = conn.execute("SELECT COUNT(*) FROM city_forms").fetchone()[0]
         if existing_cnt == 0:

@@ -60,7 +60,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
     try {
       const r = await fetch(`/api/agendas/public/${agendaId}/speakers`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           agenda_item_id: itemId ? Number(itemId) : null,
           speaker_name: speakerName.trim(),
