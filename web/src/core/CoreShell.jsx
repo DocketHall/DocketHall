@@ -229,6 +229,15 @@ export default function CoreShell() {
   }, []);
 
   useEffect(() => {
+    const onMeUpdated = (e) => {
+      if (!e?.detail) return;
+      setMe(prev => (prev ? { ...prev, ...e.detail } : prev));
+    };
+    window.addEventListener('dockethall:me-updated', onMeUpdated);
+    return () => window.removeEventListener('dockethall:me-updated', onMeUpdated);
+  }, []);
+
+  useEffect(() => {
     (async () => {
       const [user, modResp, brand] = await Promise.all([
         api('/api/me'),
@@ -236,7 +245,8 @@ export default function CoreShell() {
         api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
       ]);
       setMe(user);
-      if (user?.email) saveKnownContact({ email: user.email });
+      const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
+      if (fullName || user?.email) saveKnownContact({ name: fullName, email: user?.email || '' });
       if (user?.session_expires_at) setSessionExpiresAt(user.session_expires_at);
       const mods = Array.isArray(modResp.modules) ? modResp.modules : [];
       setModulesMeta(mods);

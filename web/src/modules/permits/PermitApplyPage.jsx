@@ -547,7 +547,19 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                   <input id="perm-parcel" required={isReq('parcel_id')} value={parcelId} onChange={(e) => setParcelId(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-                  <label htmlFor="perm-owner">Owner Name{isReq('owner_name') ? ' *' : ''}</label>
+                  <div className="between" style={{ gap: '.5rem', marginBottom: '.25rem' }}>
+                    <label htmlFor="perm-owner" style={{ margin: 0 }}>Owner Name{isReq('owner_name') ? ' *' : ''}</label>
+                    {(applicantName.trim() || initialContact.name) && ownerName.trim() !== (applicantName.trim() || initialContact.name) && (
+                      <button
+                        type="button"
+                        className="link-btn"
+                        style={{ fontSize: '.78rem' }}
+                        onClick={() => setOwnerName(applicantName.trim() || initialContact.name)}
+                      >
+                        Use my name
+                      </button>
+                    )}
+                  </div>
                   <input id="perm-owner" autoComplete="name" required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '150px' }}>
@@ -570,6 +582,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                     className={`btn sm${performedBy === 'owner' ? ' primary' : ''}`}
                     onClick={() => {
                       setPerformedBy('owner');
+                      setOwnerName(prev => prev.trim() || applicantName.trim() || initialContact.name);
                       setContractorId('');
                       setContractorName('');
                       setContractorLicense('');
