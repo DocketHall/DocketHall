@@ -105,4 +105,35 @@ describe('PermitApplyPage resident submission workflow', () => {
       expect(payload.contractor_license).toBe('MN-GC-999');
     });
   });
+
+  it('pre-fills applicant email, name, and phone from known user and prior permit data', async () => {
+    sessionStorage.clear();
+    mockApi.mockImplementation(async (path) => {
+      if (path === '/api/permits/catalog') {
+        return {
+          settings: { terms_text: 'Terms apply.' },
+          types: [{ id: 1, name: 'Building', code: 'BLD', is_active: true, workflow_kind: 'standard' }],
+          uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_amount: '$75.00', is_active: true, required_fields: ['applicant_name', 'applicant_email'] }],
+        };
+      }
+      if (path === '/api/permits/mine') {
+        return [{ applicant_name: 'Ryan Hankins', applicant_email: 'rhankins+3@gmail.com', applicant_phone: '651-555-0199' }];
+      }
+      return [];
+    });
+
+    render(
+      <PermitApplyPage
+        initialTypeId={1}
+        initialUseId={11}
+        me={{ id: 15, username: 'RyanHankins2', email: 'rhankins+3@gmail.com', role: 'applicant' }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Email/i)).toHaveValue('rhankins+3@gmail.com');
+      expect(screen.getByLabelText(/Applicant Full Name/i)).toHaveValue('Ryan Hankins');
+      expect(screen.getByLabelText(/Phone/i)).toHaveValue('651-555-0199');
+    });
+  });
 });

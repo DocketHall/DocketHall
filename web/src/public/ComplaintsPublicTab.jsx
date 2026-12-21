@@ -18,12 +18,22 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDate } from '../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import { COMPLAINT_STATUSES, ORDINANCE_PRESETS, StatusBadge } from '../modules/complaints/constants.jsx';
 
 export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, initialItemId = '', onItemChange }) {
+  const initialContact = loadKnownContact(me);
   const [subView, setSubView] = useState('log'); // 'log' | 'file' | '311'
-  const [woForm, setWoForm] = useState({ category: 'Pothole / Street', location: '', description: '', reporter_name: '', reporter_email: '', latitude: '', longitude: '' });
+  const [woForm, setWoForm] = useState({
+    category: 'Pothole / Street',
+    location: '',
+    description: '',
+    reporter_name: initialContact.name,
+    reporter_email: initialContact.email,
+    latitude: '',
+    longitude: '',
+  });
   const [woDone, setWoDone] = useState(null);
   const [woLookupNum, setWoLookupNum] = useState('');
   const [woLookupRes, setWoLookupRes] = useState(null);
@@ -38,11 +48,19 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   // Public complaint filing state
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
-  const [complainantName, setComplainantName] = useState(() => me?.username || '');
-  const [complainantEmail, setComplainantEmail] = useState(() => me?.email || '');
+  const [complainantName, setComplainantName] = useState(() => initialContact.name);
+  const [complainantEmail, setComplainantEmail] = useState(() => initialContact.email);
   const [woErr, setWoErr] = useState('');
-  const [complainantPhone, setComplainantPhone] = useState('');
-  const [complainantAddress, setComplainantAddress] = useState('');
+  const [complainantPhone, setComplainantPhone] = useState(() => initialContact.phone);
+  const [complainantAddress, setComplainantAddress] = useState(() => initialContact.address);
+
+  useEffect(() => {
+    if (me?.email) {
+      const em = me.email.trim();
+      setComplainantEmail((prev) => prev || em);
+      setWoForm((f) => (f.reporter_email ? f : { ...f, reporter_email: em }));
+    }
+  }, [me?.email]);
   const [subjectProperty, setSubjectProperty] = useState('');
   const [subjectPerson, setSubjectPerson] = useState('');
   const [ordinance, setOrdinance] = useState('');
@@ -101,6 +119,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
     if (!conduct.trim()) {
       setFormMsg({ text: 'Please describe the specific conduct complained about.', isError: true });
       return;
+    }
+    if (!isAnonymous) {
+      saveKnownContact({
+        name: complainantName,
+        email: complainantEmail,
+        phone: complainantPhone,
+        address: complainantAddress,
+      });
     }
     setSubmitting(true);
     try {

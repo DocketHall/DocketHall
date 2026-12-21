@@ -18,6 +18,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { safeHttpUrl } from '../core/safeUrl.js';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 
 export function DirectoryPublicTab({ features = {} }) {
   const [data, setData] = useState({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
@@ -304,7 +305,8 @@ export function DirectoryPublicTab({ features = {} }) {
   );
 }
 
-export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChange }) {
+export function NoticesPublicTab({ me = null, features = {}, initialItemId = '', onItemChange }) {
+  const initialContact = loadKnownContact(me);
   const [items, setItems] = useState([]);
   const [companionIds, setCompanionIds] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
@@ -312,7 +314,18 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
   const [q, setQ] = useState('');
   const [expandedId, setExpandedId] = useState(() => (initialItemId ? Number(initialItemId) || null : null));
   const [respondId, setRespondId] = useState(null);
-  const [respForm, setRespForm] = useState({ applicant_name: '', applicant_email: '', applicant_phone: '', organization: '', cover_note: '' });
+  const [respForm, setRespForm] = useState({
+    applicant_name: initialContact.name,
+    applicant_email: initialContact.email,
+    applicant_phone: initialContact.phone,
+    organization: initialContact.organization,
+    cover_note: '',
+  });
+  useEffect(() => {
+    if (me?.email) {
+      setRespForm((f) => (f.applicant_email ? f : { ...f, applicant_email: me.email.trim() }));
+    }
+  }, [me?.email]);
   const [respMsg, setRespMsg] = useState('');
 
   const noticesAbortRef = useRef(null);
@@ -492,7 +505,13 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                                 const d = await r.json().catch(() => ({}));
                                 throw new Error(d.detail || 'Submission failed');
                               }
-                              setRespForm({ applicant_name: '', applicant_email: '', applicant_phone: '', organization: '', cover_note: '' });
+                              saveKnownContact({
+                                name: respForm.applicant_name,
+                                email: respForm.applicant_email,
+                                phone: respForm.applicant_phone,
+                                organization: respForm.organization,
+                              });
+                              setRespForm((f) => ({ ...f, cover_note: '' }));
                               setRespMsg(n.category === 'job' ? 'Application submitted!' : 'Plan-holder registration recorded!');
                             } catch (err2) {
                               setRespMsg(err2.message || 'Submission failed');

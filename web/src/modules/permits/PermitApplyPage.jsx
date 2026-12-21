@@ -17,17 +17,19 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, formatSize, PERMIT_PREFILL_STORAGE_KEY } from '../../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 
-export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate }) {
+export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }) {
+  const initialContact = useMemo(() => loadKnownContact(me), [me]);
   const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
   const [typeId, setTypeId] = useState('');
   const [useId, setUseId] = useState('');
-  const [applicantName, setApplicantName] = useState('');
-  const [applicantEmail, setApplicantEmail] = useState('');
-  const [applicantPhone, setApplicantPhone] = useState('');
+  const [applicantName, setApplicantName] = useState(initialContact.name);
+  const [applicantEmail, setApplicantEmail] = useState(initialContact.email);
+  const [applicantPhone, setApplicantPhone] = useState(initialContact.phone);
   const [propertyAddress, setPropertyAddress] = useState('');
   const [buildingName, setBuildingName] = useState('');
   const [suiteName, setSuiteName] = useState('');
@@ -83,6 +85,30 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     api('/api/permits/contractors/registered')
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
       .catch(() => {});
+    api('/api/permits/contractors/mine')
+      .then((res) => {
+        const c = res?.contractor;
+        if (!c) return;
+        const knownName = (c.contact_name || c.business_name || '').trim();
+        if (knownName) setApplicantName(prev => prev || knownName);
+        if (c.email) setApplicantEmail(prev => prev || c.email.trim());
+        if (c.phone) setApplicantPhone(prev => prev || c.phone.trim());
+        if (c.id) {
+          setContractorId(prev => prev || String(c.id));
+          setContractorName(prev => prev || c.business_name || '');
+          setContractorLicense(prev => prev || c.license_number || '');
+        }
+      })
+      .catch(() => {});
+    api('/api/permits/mine')
+      .then((rows) => {
+        const latest = Array.isArray(rows) ? rows[0] : null;
+        if (!latest) return;
+        if (latest.applicant_name) setApplicantName(prev => prev || latest.applicant_name.trim());
+        if (latest.applicant_email) setApplicantEmail(prev => prev || latest.applicant_email.trim());
+        if (latest.applicant_phone) setApplicantPhone(prev => prev || latest.applicant_phone.trim());
+      })
+      .catch(() => {});
     try {
       const draftRaw = sessionStorage.getItem('dockethall_permit_draft_id');
       if (draftRaw) {
@@ -136,6 +162,12 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     } catch {}
   }, [initialTypeId, initialUseId, showToast]);
 
+  useEffect(() => {
+    if (me?.email) {
+      setApplicantEmail(prev => prev || me.email.trim());
+    }
+  }, [me?.email]);
+
   const [surveyNotice, setSurveyNotice] = useState(null);
   useEffect(() => {
     const addr = propertyAddress.trim();
@@ -185,6 +217,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const saveOrSubmit = async (asDraft) => {
     setErr('');
     setSubmitting(true);
+    saveKnownContact({ name: applicantName, email: applicantEmail, phone: applicantPhone });
     try {
       const payload = {
         permit_type_id: Number(typeId),

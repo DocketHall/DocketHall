@@ -18,6 +18,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import CustomFieldsRenderer from '../core/CustomFieldsRenderer.jsx';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 
@@ -182,12 +183,16 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   );
 }
 
-export function FormsPublicTab({ initialItemId = '', onItemChange }) {
+export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) {
+  const initialContact = loadKnownContact(me);
   const [forms, setForms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeFormId, setActiveFormId] = useState(() => (initialItemId ? Number(initialItemId) || null : null));
-  const [subName, setSubName] = useState('');
-  const [subEmail, setSubEmail] = useState('');
+  const [subName, setSubName] = useState(initialContact.name);
+  const [subEmail, setSubEmail] = useState(initialContact.email);
+  useEffect(() => {
+    if (me?.email) setSubEmail((prev) => prev || me.email.trim());
+  }, [me?.email]);
   const [responses, setResponses] = useState({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
@@ -229,9 +234,8 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
         text: activeForm.form_kind === 'poll' ? 'Thank you! Your vote has been recorded.' : 'Thank you! Your form has been submitted.',
         isError: false,
       });
+      saveKnownContact({ name: subName, email: subEmail });
       setResponses({});
-      setSubName('');
-      setSubEmail('');
       if (data.poll_results) {
         setForms((prev) => prev.map((f) => (f.id === activeForm.id ? { ...f, poll_results: data.poll_results } : f)));
       }

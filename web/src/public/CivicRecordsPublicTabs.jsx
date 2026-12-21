@@ -18,6 +18,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatSize } from '../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
@@ -174,7 +175,8 @@ export function CodePublicTab({ branding = {}, initialSection = '' }) {
   return <CodeLibraryViewer branding={branding} standalone={false} initialSection={initialSection} />;
 }
 
-export function RecordsPublicTab({ features = {} }) {
+export function RecordsPublicTab({ me = null, features = {} }) {
+  const initialContact = loadKnownContact(me);
   const [items, setItems] = useState([]);
   const [companionIds, setCompanionIds] = useState(() => new Set());
   const [q, setQ] = useState('');
@@ -182,7 +184,18 @@ export function RecordsPublicTab({ features = {} }) {
   const [year, setYear] = useState('');
   const [loading, setLoading] = useState(true);
   const [showFoia, setShowFoia] = useState(false);
-  const [foiaForm, setFoiaForm] = useState({ requester_name: '', requester_email: '', requester_phone: '', subject: '', description: '' });
+  const [foiaForm, setFoiaForm] = useState({
+    requester_name: initialContact.name,
+    requester_email: initialContact.email,
+    requester_phone: initialContact.phone,
+    subject: '',
+    description: '',
+  });
+  useEffect(() => {
+    if (me?.email) {
+      setFoiaForm((f) => (f.requester_email ? f : { ...f, requester_email: me.email.trim() }));
+    }
+  }, [me?.email]);
   const [foiaResult, setFoiaResult] = useState(null);
   const [foiaErr, setFoiaErr] = useState('');
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
@@ -274,7 +287,12 @@ export function RecordsPublicTab({ features = {} }) {
                   return;
                 }
                 setFoiaResult(d);
-                setFoiaForm({ requester_name: '', requester_email: '', requester_phone: '', subject: '', description: '' });
+                saveKnownContact({
+                  name: foiaForm.requester_name,
+                  email: foiaForm.requester_email,
+                  phone: foiaForm.requester_phone,
+                });
+                setFoiaForm((f) => ({ ...f, subject: '', description: '' }));
               } catch {
                 setFoiaErr('Network error submitting public records request. Please try again.');
               }
