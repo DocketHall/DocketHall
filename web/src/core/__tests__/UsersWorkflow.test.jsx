@@ -47,13 +47,18 @@ describe('UsersPage management workflow', () => {
     });
 
     fireEvent.click(screen.getByRole('tab', { name: /\+ Add User/i }));
-    fireEvent.change(screen.getByLabelText(/^Username$/i), { target: { value: 'newclerk' } });
+    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'newclerk@city.gov' } });
+    fireEvent.change(screen.getByLabelText(/^First Name/i), { target: { value: 'New' } });
+    fireEvent.change(screen.getByLabelText(/^Last Name/i), { target: { value: 'Clerk' } });
     fireEvent.click(screen.getByRole('button', { name: /Create User/i }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
         '/api/users',
-        expect.objectContaining({ method: 'POST' }),
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining('"email":"newclerk@city.gov"'),
+        }),
       );
     });
   });
