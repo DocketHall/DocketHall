@@ -19,11 +19,11 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { ROLE_LABELS, clearClientSessionCaches } from './core/api.js';
+import { clearClientSessionCaches } from './core/api.js';
 import { saveKnownContact } from './core/contactPrefill.js';
 import { safeAppRedirectPath } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
-import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
+import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import RichTextContent from './core/RichTextContent.jsx';
@@ -261,16 +261,10 @@ function PublicHomePage() {
   const [enabledModules, setEnabledModules] = useState(null);
   const [publicFeatures, setPublicFeatures] = useState({});
   const [serviceCategory, setServiceCategory] = useState('all');
-  const [showAllServices, setShowAllServices] = useState(() => {
-    try {
-      return localStorage.getItem('dockethall.showAllServices') === 'true';
-    } catch {
-      return false;
-    }
-  });
   const [me, setMe] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [activeItemSlug, setActiveItemSlug] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
   const mainRef = useRef(null);
   const hasNavigatedRef = useRef(false);
@@ -458,11 +452,6 @@ function PublicHomePage() {
     return out;
   }, [enabledModules, publicFeatures, hiddenCards]);
 
-  const overviewTabs = useMemo(() => {
-    if (showAllServices || visibleTabs.length <= 4) return visibleTabs;
-    return visibleTabs.slice(0, 4);
-  }, [visibleTabs, showAllServices]);
-
   const canEditHomeText = Boolean(
     me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage', 'agendas.manage'].some((p) => me.permissions.includes(p))
   );
@@ -550,44 +539,38 @@ function PublicHomePage() {
           selectTab('overview');
         }}
         subtitle="DocketHall"
-        logoHeight={52}
+        logoHeight={44}
+        activeId={activeTab === 'overview' ? '' : activeTab}
+        me={me}
+        searchOpen={searchOpen}
+        onSearchToggle={() => setSearchOpen((v) => !v)}
+        onSelectApp={(item) => selectTab(item.id)}
+        onSignIn={() => openAuth('/app', false, '')}
+        onRegister={() => openAuth('/app', true, 'Create an applicant account to submit and track permit applications or complaints.')}
+        onSignOut={async () => {
+          const r = await fetch('/api/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'fetch' },
+          }).catch(() => null);
+          clearClientSessionCaches();
+          if (r && !r.ok) {
+            console.warn('Logout request failed with status', r.status);
+            return;
+          }
+          setMe(null);
+        }}
       >
-        {me ? (
-          <>
-            <span>{me.username} ({ROLE_LABELS[me.role] || me.role})</span>
-            <ActionGavel me={me} />
-            <a className="btn sm primary" href="/app">{t('Go to Workspace')}</a>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={async () => {
-                const r = await fetch('/api/logout', {
-                  method: 'POST',
-                  credentials: 'same-origin',
-                  headers: { 'X-Requested-With': 'fetch' },
-                }).catch(() => null);
-                clearClientSessionCaches();
-                if (r && !r.ok) {
-                  console.warn('Logout request failed with status', r.status);
-                  return;
-                }
-                setMe(null);
-              }}
-            >
-              {t('Sign out')}
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn sm primary" onClick={() => openAuth('/app', false, '')}>
-              {t('Sign In')}
-            </button>
-            <button type="button" className="btn sm" onClick={() => openAuth('/app', true, 'Create an applicant account to submit and track permit applications or complaints.')}>
-              {t('Create Account')}
-            </button>
-          </>
-        )}
+        {me && <ActionGavel me={me} />}
       </PublicHeader>
+      <HeaderSearchOverlay
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelectResult={(item) => {
+          if (item.href === '/portal') window.location.href = '/portal';
+          else if (item.tab) selectTab(item.tab, item.slug || '');
+        }}
+      />
 
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {routeAnnouncement}
@@ -794,8 +777,6 @@ function PublicHomePage() {
               </div>
             )}
 
-            {!branding.has_hero_image && <GlobalSearchBar onSelectTab={selectTab} />}
-
             {branding.home_blog_position === 'above_services' && (
               <LatestBlogPreviewCard
                 enabled={
@@ -813,21 +794,20 @@ function PublicHomePage() {
 
             <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0, fontSize: '1.15rem' }}>City Services</h2>
-              {showAllServices && (
-                <div className="actions" role="group" aria-label="Filter city services by category">
-                  {SERVICE_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      className={`btn sm pill${serviceCategory === cat.id ? ' primary' : ''}`}
-                      aria-pressed={serviceCategory === cat.id}
-                      onClick={() => setServiceCategory(cat.id)}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="category-chip-bar" role="group" aria-label="Filter city services by category" style={{ marginBottom: 0 }}>
+                {SERVICE_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className={`category-chip${serviceCategory === cat.id ? ' active' : ''}`}
+                    aria-pressed={serviceCategory === cat.id}
+                    onClick={() => setServiceCategory(cat.id)}
+                  >
+                    {serviceCategory === cat.id && <span aria-hidden="true">&#10003;</span>}
+                    <span>{cat.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
             <div
               style={{
@@ -836,9 +816,9 @@ function PublicHomePage() {
                 gap: '1rem',
               }}
             >
-              {(showAllServices && serviceCategory !== 'all'
-                ? overviewTabs.filter((t) => SERVICE_CATEGORY_MAP[t.id] === serviceCategory)
-                : overviewTabs
+              {(serviceCategory !== 'all'
+                ? visibleTabs.filter((t) => SERVICE_CATEGORY_MAP[t.id] === serviceCategory)
+                : visibleTabs
               ).map((t) => (
                 <div
                   key={t.id}
@@ -876,24 +856,6 @@ function PublicHomePage() {
                 </div>
               ))}
             </div>
-
-            {visibleTabs.length > 4 && (
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                <button
-                  type="button"
-                  className="btn sm"
-                  aria-expanded={showAllServices}
-                  onClick={() => {
-                    const next = !showAllServices;
-                    setShowAllServices(next);
-                    try { localStorage.setItem('dockethall.showAllServices', String(next)); } catch { /* ignore */ }
-                  }}
-                >
-                  {showAllServices ? 'Show Fewer Services' : `Show All City Services (${visibleTabs.length})`}{' '}
-                  <span aria-hidden="true">{showAllServices ? '▴' : '▾'}</span>
-                </button>
-              </div>
-            )}
 
             {branding.home_blog_position !== 'above_services' && (
               <LatestBlogPreviewCard
@@ -1133,7 +1095,7 @@ function PublicHomePage() {
           <PublicAiAssistant activeTab={activeTab} />
         </Suspense>
       )}
-      <PublicFooter branding={branding} />
+      <PublicFooter branding={branding} onSelectTab={selectTab} />
     </div>
   );
 }

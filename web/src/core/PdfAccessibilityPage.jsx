@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
+import ModalDialog from './ModalDialog.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -59,7 +60,6 @@ export default function PdfAccessibilityPage() {
   // Exempt justification dialog
   const [exemptModal, setExemptModal] = useState(null);
   const [exemptReason, setExemptReason] = useState('');
-  const exemptDlgRef = useRef(null);
 
   // Accessible HTML preview modal
   const [htmlPreview, setHtmlPreview] = useState(null);
@@ -75,7 +75,6 @@ export default function PdfAccessibilityPage() {
     visual_keyboard_checked: false,
     review_note: '',
   });
-  const htmlDlgRef = useRef(null);
 
   // Ad-hoc upload remediation state
   const fileRef = useRef(null);
@@ -96,20 +95,6 @@ export default function PdfAccessibilityPage() {
   const [policy, setPolicy] = useState('advisory');
   const [slaDays, setSlaDays] = useState(5);
   const [settingsBusy, setSettingsBusy] = useState(false);
-
-  useEffect(() => {
-    const dlg = htmlDlgRef.current;
-    if (!dlg) return;
-    if (htmlPreview && !dlg.open) dlg.showModal();
-    if (!htmlPreview && dlg.open) dlg.close();
-  }, [htmlPreview]);
-
-  useEffect(() => {
-    const dlg = exemptDlgRef.current;
-    if (!dlg) return;
-    if (exemptModal && !dlg.open) dlg.showModal();
-    if (!exemptModal && dlg.open) dlg.close();
-  }, [exemptModal]);
 
   useEffect(() => () => {
     if (uploadBlobUrl) URL.revokeObjectURL(uploadBlobUrl);
@@ -880,15 +865,17 @@ export default function PdfAccessibilityPage() {
         </div>
       )}
 
-      <dialog
-        ref={exemptDlgRef}
-        aria-labelledby="pdf-exempt-title"
-        onCancel={(e) => { e.preventDefault(); setExemptModal(null); }}
-        style={{ maxWidth: 460, width: '92vw' }}
-      >
-        {exemptModal && (
-          <div>
-            <h2 id="pdf-exempt-title" style={{ marginTop: 0 }}>Mark as Archived Reference (Exempt)</h2>
+      {exemptModal && (
+        <ModalDialog
+          className="modal-backdrop"
+          ariaLabelledBy="pdf-exempt-title"
+          onClose={() => setExemptModal(null)}
+        >
+          <div className="modal-card sm" style={{ maxWidth: 'min(460px, calc(100vw - 1.5rem))' }}>
+            <div className="modal-header">
+              <h2 id="pdf-exempt-title">Mark as Archived Reference (Exempt)</h2>
+              <button type="button" className="btn sm" aria-label="Close dialog" onClick={() => setExemptModal(null)}><span aria-hidden="true">✕</span></button>
+            </div>
             <p className="muted" style={{ fontSize: '.86rem' }}>
               ADA Title II’s archived web content exception only applies to historical, unmodified reference documents. If this PDF is later replaced or edited, the exempt flag is automatically revoked.
             </p>
@@ -903,7 +890,7 @@ export default function PdfAccessibilityPage() {
               placeholder="e.g., Pre-compliance historical report kept unmodified for archival reference."
               style={{ width: '100%' }}
             />
-            <div className="dialog-actions">
+            <div className="modal-footer">
               <button type="button" className="btn" onClick={() => setExemptModal(null)}>Cancel</button>
               <button
                 type="button"
@@ -915,17 +902,16 @@ export default function PdfAccessibilityPage() {
               </button>
             </div>
           </div>
-        )}
-      </dialog>
+        </ModalDialog>
+      )}
 
-      <dialog
-        ref={htmlDlgRef}
-        aria-labelledby="pdf-html-preview-title"
-        onCancel={(e) => { e.preventDefault(); setHtmlPreview(null); }}
-        style={{ maxWidth: splitView ? 1120 : 780, width: '94vw' }}
-      >
-        {htmlPreview && (
-          <div>
+      {htmlPreview && (
+        <ModalDialog
+          className="modal-backdrop"
+          ariaLabelledBy="pdf-html-preview-title"
+          onClose={() => setHtmlPreview(null)}
+        >
+          <div className="modal-card lg" style={{ maxWidth: splitView ? 'min(1120px, calc(100vw - 1.5rem))' : 'min(780px, calc(100vw - 1.5rem))' }}>
             <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem', flexWrap: 'wrap' }}>
               <div>
                 <h2 id="pdf-html-preview-title" style={{ margin: 0 }}>{htmlPreview.title}</h2>
@@ -1061,8 +1047,8 @@ export default function PdfAccessibilityPage() {
               </div>
             )}
           </div>
-        )}
-      </dialog>
+        </ModalDialog>
+      )}
     </section>
   );
 }

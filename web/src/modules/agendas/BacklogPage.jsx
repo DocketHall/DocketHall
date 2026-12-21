@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatSize, todayIso } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 const MONTHS = [
@@ -48,7 +49,6 @@ export function isAgendaFinalized(agenda, categories = []) {
 }
 
 export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
-  const dlgRef = useRef(null);
   const [title, setTitle] = useState('');
   const [assignedTo, setAssignedTo] = useState('');
   const [targetBody, setTargetBody] = useState('');
@@ -60,8 +60,6 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   const showToast = useToast();
 
   useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
     if (context) {
       setTitle(context.title || '');
       setAssignedTo('');
@@ -71,11 +69,10 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
       setRecMonth('1');
       setNotes('');
       setErr('');
-      if (!dlg.open) dlg.showModal();
-    } else if (dlg.open) {
-      dlg.close();
     }
   }, [context]);
+
+  if (!context) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -105,8 +102,12 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   };
 
   return (
-    <dialog ref={dlgRef} aria-labelledby="create-todo-dialog-title" style={{ maxWidth: '480px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
-      <h2 id="create-todo-dialog-title">Create Todo from Item</h2>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="create-todo-dialog-title" onClose={onClose}>
+      <div className="modal-card sm" style={{ maxWidth: 'min(480px, calc(100vw - 1.5rem))' }}>
+      <div className="modal-header">
+        <h2 id="create-todo-dialog-title">Create Todo from Item</h2>
+        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
+      </div>
       <p className="muted" style={{ marginTop: 0 }}>
         Create a tracked follow-up todo linked to this agenda item.
       </p>
@@ -158,12 +159,13 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
           <textarea id="backlogpage-notes" rows={2} placeholder="Follow-up details..." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         {err && <div className="error-msg" role="alert">{err}</div>}
-        <div className="dialog-actions">
+        <div className="modal-footer">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn primary">Create Todo</button>
         </div>
       </form>
-    </dialog>
+      </div>
+    </ModalDialog>
   );
 }
 

@@ -19,9 +19,15 @@ import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { handleTabListKeyDown } from '../a11y.js';
+import AccountMenu from '../AccountMenu.jsx';
+import Breadcrumb from '../Breadcrumb.jsx';
+import CivicAppLauncher from '../CivicAppLauncher.jsx';
 import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
+import EmptyState from '../EmptyState.jsx';
+import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import ModalDialog from '../ModalDialog.jsx';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
+import StatusBadge from '../StatusBadge.jsx';
 import TermTip from '../TermTip.jsx';
 import { DEFAULT_THEME, THEME_PRESETS, getThemeContrastWarnings } from '../theme.js';
 import { ToastProvider, useToast } from '../toast.jsx';
@@ -413,7 +419,23 @@ describe('Accessibility helpers and widgets', () => {
     expect(css).toContain('prefers-reduced-motion');
     expect(css).toContain('forced-colors: active');
     expect(css).toContain('scroll-padding-top');
+    expect(css).toContain('.badge.neutral');
+    expect(css).toContain('.badge.final');
+    expect(css).toContain('.badge.review');
+    expect(css).toContain('--cd-border-interactive');
     expect(css).not.toMatch(/outline\s*:\s*none\b/i);
+    expect((css.match(/\.empty-state\s*\{/g) || []).length, 'Single .empty-state definition').toBe(1);
+    expect((css.match(/\.badge\.draft\s*\{/g) || []).length, 'Single .badge.draft definition').toBe(1);
+
+    // Zero native <dialog> tags remaining after ModalDialog migration
+    const nativeDialogs = [];
+    for (const file of jsxFiles) {
+      const text = fs.readFileSync(file, 'utf8');
+      if (/<dialog\b/.test(text)) {
+        nativeDialogs.push(path.relative(webRoot, file));
+      }
+    }
+    expect(nativeDialogs, 'All dialogs migrated to ModalDialog').toEqual([]);
 
     const toastBlock = css.match(/\.toast-container\s*\{([^}]*)\}/);
     expect(toastBlock, '.toast-container rule exists in app.css').not.toBeNull();
@@ -426,5 +448,52 @@ describe('Accessibility helpers and widgets', () => {
     const applyRoute = permitsModule.routes.find((r) => r.match('permits-apply'));
     expect(applyRoute?.match('permits-apply')).toEqual({ initialTypeId: null, initialUseId: null });
     expect(applyRoute?.match('permit-apply?type=2&use=5')).toEqual({ initialTypeId: 2, initialUseId: 5 });
+  });
+
+  it('CivicAppLauncher opens 9-dots dialog, highlights current route, closes on Escape, and restores focus', () => {
+    render(<CivicAppLauncher activeId="permits" />);
+    const trigger = screen.getByRole('button', { name: 'City services and apps' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const dialog = screen.getByRole('dialog', { name: 'City services and apps' });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Permits' })).toHaveAttribute('aria-current', 'page');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'City services and apps' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('AccountMenu opens popover, shows user info, closes on Escape, and restores focus', () => {
+    const onSignOut = vi.fn();
+    render(<AccountMenu me={{ username: 'clerk1', full_name: 'Jane Clerk', role: 'admin' }} onSignOut={onSignOut} />);
+    const trigger = screen.getByRole('button', { name: 'Account menu for Jane Clerk' });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    expect(screen.getByRole('dialog', { name: 'Account menu' })).toBeInTheDocument();
+    expect(screen.getByText('Jane Clerk')).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Account menu' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('Shared UI primitives render accessible semantics', () => {
+    render(
+      <div>
+        <StatusBadge status="under_review" />
+        <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Permits' }]} />
+        <LoadingSkeleton variant="table" label="Loading permits" />
+        <EmptyState title="No items" description="Try changing filters." />
+      </div>,
+    );
+    expect(screen.getByText('Under Review')).toHaveClass('badge', 'info');
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading permits');
+    expect(screen.getByText('No items')).toBeInTheDocument();
   });
 });

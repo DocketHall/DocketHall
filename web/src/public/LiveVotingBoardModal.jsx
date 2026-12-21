@@ -15,20 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import ModalDialog from '../core/ModalDialog.jsx';
 
 function voteStyle(vote) {
   const v = String(vote || '').toLowerCase();
   if (v === 'aye') return { bg: '#dcfce7', color: '#166534', border: '#16a34a', label: 'AYE' };
   if (v === 'nay') return { bg: '#fee2e2', color: '#991b1b', border: '#dc2626', label: 'NAY' };
   if (v === 'abstain') return { bg: '#fef3c7', color: '#92400e', border: '#d97706', label: 'ABSTAIN' };
-  return { bg: '#1e293b', color: '#cbd5e1', border: '#475569', label: 'PENDING' };
+  return { bg: '#1e293b', color: '#e2e8f0', border: '#94a3b8', label: 'PENDING' };
 }
 
 export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
-  const dlgRef = useRef(null);
   const [board, setBoard] = useState(null);
   const [error, setError] = useState('');
+  const [paused, setPaused] = useState(false);
 
   const loadBoard = useCallback(async () => {
     if (!agendaId) return;
@@ -44,39 +45,36 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
   }, [agendaId]);
 
   useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    if (!open && dlg.open) dlg.close();
-  }, [open]);
-
-  useEffect(() => {
     if (!open || !agendaId) return undefined;
     loadBoard();
-    const timer = setInterval(loadBoard, 3000);
+    if (paused) return undefined;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadBoard();
+    }, 3000);
     return () => clearInterval(timer);
-  }, [open, agendaId, loadBoard]);
+  }, [open, agendaId, paused, loadBoard]);
+
+  if (!open) return null;
 
   const active = board?.active_item;
   const tally = active?.tally || { aye: 0, nay: 0, abstain: 0 };
   const rollCall = Array.isArray(active?.minutes_roll_call) ? active.minutes_roll_call : [];
 
   return (
-    <dialog
-      ref={dlgRef}
-      aria-labelledby="live-voting-board-title"
-      onCancel={(e) => { e.preventDefault(); onClose?.(); }}
-      onClose={() => onClose?.()}
-      style={{
-        maxWidth: 960,
-        width: '94vw',
-        background: '#0f172a',
-        color: '#f8fafc',
-        border: '1px solid #334155',
-        borderRadius: '12px',
-        padding: '1.25rem',
-      }}
+    <ModalDialog
+      className="modal-backdrop"
+      ariaLabelledBy="live-voting-board-title"
+      onClose={onClose}
     >
+      <div
+        className="modal-card lg"
+        style={{
+          background: '#0f172a',
+          color: '#f8fafc',
+          border: '1px solid #475569',
+        }}
+      >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
@@ -102,7 +100,15 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: '.5rem' }}>
+        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn sm"
+            aria-pressed={paused}
+            onClick={() => setPaused((v) => !v)}
+          >
+            {paused ? 'Resume Auto-Update' : 'Pause Auto-Update'}
+          </button>
           <button type="button" className="btn sm" onClick={loadBoard}>Refresh</button>
           <button type="button" className="btn sm" onClick={onClose}>Close</button>
         </div>
@@ -129,7 +135,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {/* Large Tally Counters */}
-          <div aria-live="polite" aria-atomic="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(110px, 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
+          <div aria-live="polite" aria-atomic="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 92px), 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
             <div style={{ background: '#14532d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #22c55e' }}>
               <div style={{ fontSize: '.75rem', color: '#bbf7d0', fontWeight: 600 }}>AYE</div>
               <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.aye}</div>
@@ -208,6 +214,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           </div>
         )}
       </div>
-    </dialog>
+      </div>
+    </ModalDialog>
   );
 }

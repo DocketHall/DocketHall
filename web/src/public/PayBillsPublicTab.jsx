@@ -117,17 +117,18 @@ export default function PayBillsPublicTab({ billType = '' }) {
         Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by your exact Account # or Reference / Citation #.
       </p>
       {payMsg && <div className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
-      <form onSubmit={lookup} className="row" style={{ gap: '.5rem', marginBottom: '1rem' }}>
-        <input
-          id="pay-lookup-q"
-          aria-label="Utility account number or citation reference number"
-          aria-invalid={Boolean(err)}
-          aria-describedby={err ? 'pay-lookup-err' : undefined}
-          placeholder="Enter Account # (e.g. ACCT-1042) or Reference # (e.g. UTIL-00001, CIT-00002)…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={{ flex: 1, minWidth: 260 }}
-        />
+      <form onSubmit={lookup} className="row" style={{ gap: '.5rem', marginBottom: '1rem', alignItems: 'flex-end' }}>
+        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
+          <label htmlFor="pay-lookup-q">Account # or Reference / Citation # *</label>
+          <input
+            id="pay-lookup-q"
+            aria-invalid={Boolean(err)}
+            aria-describedby={err ? 'pay-lookup-err' : undefined}
+            placeholder="Enter Account # (e.g. ACCT-1042) or Reference # (e.g. UTIL-00001, CIT-00002)…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
         <button type="submit" className="btn primary" disabled={loading}>
           {loading ? 'Searching…' : 'Look Up Balance'}
         </button>

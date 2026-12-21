@@ -590,7 +590,12 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                     No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
                   </p>
                 ) : (
-                  <svg role="img" aria-label="Scheduled inspections route map" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+                  <>
+                  <p id="route-map-summary" className="sr-only">
+                    Map showing {pts.length} scheduled inspection stop{pts.length === 1 ? '' : 's'}. Use the list below for keyboard selection.
+                  </p>
+                  <svg role="img" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+                    <title>Scheduled inspections route map ({pts.length} stop{pts.length === 1 ? '' : 's'})</title>
                     <line x1="20" y1="150" x2="580" y2="150" stroke="#e2e8f0" strokeDasharray="4 4" />
                     <line x1="300" y1="20" x2="300" y2="280" stroke="#e2e8f0" strokeDasharray="4 4" />
                     {pts.length > 1 && (
@@ -624,6 +629,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                       </g>
                     ))}
                   </svg>
+                  </>
                 )}
                 <div style={{ display: 'grid', gap: '.45rem' }}>
                   {scheduledStops.map((ins, _i) => {
@@ -656,7 +662,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               </div>
             );
           })() : loading && !queue.length ? (
-            <p className="muted">Loading inspections…</p>
+            <p role="status" aria-live="polite" className="muted">Loading inspections…</p>
           ) : !filteredQueue.length ? (
             <p className="muted" style={{ margin: 0 }}>No inspections match this queue view.</p>
           ) : (

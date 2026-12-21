@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { api } from './api.js';
 import { loadKnownContact, saveKnownContact } from './contactPrefill.js';
+import ModalDialog from './ModalDialog.jsx';
 import { useToast } from './toast.jsx';
 
 export default function RequestAccessibleVersionButton({
@@ -36,22 +37,17 @@ export default function RequestAccessibleVersionButton({
   const [email, setEmail] = useState(initialContact.email);
   const [notes, setNotes] = useState('');
   const [doneMsg, setDoneMsg] = useState('');
-  const dlgRef = useRef(null);
   const titleId = useId();
   const nameId = useId();
   const emailId = useId();
   const notesId = useId();
 
   useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
     if (open) {
       const known = loadKnownContact();
       if (known.name) setName(prev => prev || known.name);
       if (known.email) setEmail(prev => prev || known.email);
-      if (!dlg.open) dlg.showModal();
     }
-    if (!open && dlg.open) dlg.close();
   }, [open]);
 
   async function submit(e) {
@@ -91,44 +87,46 @@ export default function RequestAccessibleVersionButton({
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {label}
       </button>
-      <dialog
-        ref={dlgRef}
-        aria-labelledby={titleId}
-        onCancel={(e) => { e.preventDefault(); closeModal(); }}
-        style={{ maxWidth: 480, width: '92vw' }}
-      >
-        <h2 id={titleId} style={{ marginTop: 0 }}>Request an Accessible Version</h2>
-        {doneMsg ? (
-          <div>
-            <p>{doneMsg}</p>
-            <div className="dialog-actions">
-              <button type="button" className="btn primary" onClick={closeModal}>Close</button>
+      {open && (
+        <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={closeModal}>
+          <div className="modal-card sm" style={{ maxWidth: 'min(480px, calc(100vw - 1.5rem))' }}>
+            <div className="modal-header">
+              <h2 id={titleId}>Request an Accessible Version</h2>
+              <button type="button" className="btn sm" aria-label="Close dialog" onClick={closeModal}><span aria-hidden="true">✕</span></button>
             </div>
+            {doneMsg ? (
+              <div>
+                <p>{doneMsg}</p>
+                <div className="modal-footer">
+                  <button type="button" className="btn primary" onClick={closeModal}>Close</button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem' }}>
+                <div className="muted" style={{ fontSize: '.85rem' }}>
+                  Document: <strong>{documentTitle}</strong>
+                </div>
+                <div className="field">
+                  <label htmlFor={nameId}>Your name (optional)</label>
+                  <input id={nameId} type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor={emailId}>Email for delivery (optional)</label>
+                  <input id={emailId} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor={notesId}>Format or accommodation details</label>
+                  <textarea id={notesId} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g., accessible HTML, tagged PDF, large print" />
+                </div>
+                <div className="modal-footer">
+                  <button type="button" className="btn" onClick={closeModal}>Cancel</button>
+                  <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Sending…' : 'Submit Request'}</button>
+                </div>
+              </form>
+            )}
           </div>
-        ) : (
-          <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem' }}>
-            <div className="muted" style={{ fontSize: '.85rem' }}>
-              Document: <strong>{documentTitle}</strong>
-            </div>
-            <div>
-              <label htmlFor={nameId} className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.2rem' }}>Your name (optional)</label>
-              <input id={nameId} type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div>
-              <label htmlFor={emailId} className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.2rem' }}>Email for delivery (optional)</label>
-              <input id={emailId} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div>
-              <label htmlFor={notesId} className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.2rem' }}>Format or accommodation details</label>
-              <textarea id={notesId} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g., accessible HTML, tagged PDF, large print" />
-            </div>
-            <div className="dialog-actions">
-              <button type="button" className="btn" onClick={closeModal}>Cancel</button>
-              <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Sending…' : 'Submit Request'}</button>
-            </div>
-          </form>
-        )}
-      </dialog>
+        </ModalDialog>
+      )}
     </>
   );
 }

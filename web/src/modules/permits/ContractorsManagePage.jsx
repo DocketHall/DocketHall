@@ -213,7 +213,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         <button
           type="button"
           className="btn sm"
-          style={{ padding: '.1rem .45rem', fontSize: '.74rem' }}
+          aria-label={`+ Upload / Replace Doc for ${c.business_name}`}
+          style={{ padding: '.15rem .45rem', fontSize: '.74rem' }}
           onClick={() => document.getElementById(`${inputPrefix}-${c.id}`)?.click()}
         >
           + Upload / Replace Doc

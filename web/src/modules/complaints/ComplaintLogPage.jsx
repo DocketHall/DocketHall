@@ -103,7 +103,7 @@ export default function ComplaintLogPage({ initialId = null }) {
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
         <div className="card" role="region" aria-label="Complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
           {loading ? (
-            <p className="muted">Loading complaint log...</p>
+            <p role="status" aria-live="polite" className="muted">Loading complaint log...</p>
           ) : items.length === 0 ? (
             <p className="muted">No complaints in the log book match the current filters.</p>
           ) : (

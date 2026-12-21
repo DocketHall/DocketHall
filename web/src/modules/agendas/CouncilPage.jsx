@@ -208,12 +208,13 @@ export default function CouncilPage({ onNavigate }) {
             <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="field" style={{ marginBottom: '.85rem' }}>
-            <label htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>
+            <label id="cs-files-label" htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>
             <div
               id="cs-drop-zone"
               className={`drop-zone${dropActive ? ' file-drag-over' : ''}`}
               role="button"
               tabIndex={0}
+              aria-labelledby="cs-files-label cs-drop-zone"
               onClick={() => fileInputRef.current?.click()}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
               onDragOver={(e) => { e.preventDefault(); setDropActive(true); }}
@@ -232,7 +233,8 @@ export default function CouncilPage({ onNavigate }) {
               ref={fileInputRef}
               type="file"
               multiple
-              hidden
+              className="sr-only"
+              tabIndex={-1}
               onChange={(e) => {
                 const files = Array.from(e.target.files || []);
                 if (files.length) setQueuedFiles(prev => [...prev, ...files]);
@@ -242,7 +244,7 @@ export default function CouncilPage({ onNavigate }) {
             {queuedFiles.length > 0 && (
               <div id="cs-file-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem', marginTop: '.45rem' }}>
                 {queuedFiles.map((f, idx) => (
-                  <span key={`${f.name}-${idx}`} className="badge draft" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+                  <span key={`${f.name}-${idx}`} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
                     <span>{f.name} ({formatSize(f.size)})</span>
                     <button
                       type="button"

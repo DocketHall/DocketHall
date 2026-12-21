@@ -176,8 +176,14 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
         </div>
 
         {loading ? (
-          <p className="muted">Loading calendar…</p>
+          <p role="status" aria-live="polite" className="muted">Loading calendar…</p>
         ) : (
+          <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '.65rem', fontSize: '.78rem', color: '#334155' }} aria-label="Calendar legend">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 600 }}>Mtg: Meeting</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', fontWeight: 600 }}>Booked: Reservation</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', fontWeight: 600 }}>Event: City Event</span>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
               <div key={d} style={{ fontSize: '.78rem', fontWeight: 700, color: '#475569', textAlign: 'center', paddingBottom: 4 }}>
@@ -232,7 +238,9 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                   >
                     {dayNum}
                   </button>
-                  {dayItems.map((it) => (
+                  {dayItems.map((it) => {
+                    const kindPrefix = it.kind === 'meeting' ? 'Mtg' : (it.kind === 'reservation' ? 'Booked' : 'Event');
+                    return (
                     <div
                       key={it.uid}
                       title={`${it.category}: ${it.title}${it.start_time ? ` (${it.start_time})` : ''}`}
@@ -258,20 +266,22 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {it.title}
+                      <strong>{kindPrefix}:</strong> {it.title}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })}
           </div>
+          </>
         )}
 
         {(data.items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
           <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-            <h3 style={{ fontSize: '.92rem', margin: '0 0 .45rem' }}>
+            <h2 style={{ fontSize: '1rem', margin: '0 0 .45rem' }}>
               Meetings &amp; City Events This Month
-            </h3>
+            </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
               {(data.items || [])
                 .filter((it) => it.kind === 'meeting' || it.kind === 'event')
@@ -302,7 +312,37 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
 
       {features.reservations !== false && (data.facilities || []).length > 0 && (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Reserve a City Facility</h3>
+          <h2 style={{ marginTop: 0 }}>Reserve a City Facility</h2>
+          <div className="table-scroll" role="region" tabIndex={0} aria-label="Facility rental comparison" style={{ marginBottom: '1rem' }}>
+            <table aria-label="Facility rental comparison">
+              <thead>
+                <tr>
+                  <th scope="col">Facility</th>
+                  <th scope="col">Daily Rate</th>
+                  <th scope="col">Hourly Rate</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.facilities.map((f) => (
+                  <tr key={`cmp-${f.id}`}>
+                    <td><strong>{f.name}</strong>{f.capacity ? <div className="muted" style={{ fontSize: '.78rem' }}>Capacity: {f.capacity}</div> : null}</td>
+                    <td>{f.daily_fee || 'Free'}</td>
+                    <td>{f.hourly_fee ? `${f.hourly_fee}/hr` : 'Full day only'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`btn sm${String(facId) === String(f.id) ? ' primary' : ''}`}
+                        onClick={() => setFacId(String(f.id))}
+                      >
+                        {String(facId) === String(f.id) ? 'Selected' : 'Select'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="muted" style={{ marginTop: 0 }}>
             Click a date on the calendar above or choose a date below to request a reservation.
           </p>

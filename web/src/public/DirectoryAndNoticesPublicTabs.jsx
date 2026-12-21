@@ -121,12 +121,12 @@ export function DirectoryPublicTab({ features = {} }) {
         </div>
 
         {loading ? (
-          <p className="muted">Loading directory, resources &amp; FAQs…</p>
+          <p role="status" aria-live="polite" className="muted">Loading directory, resources &amp; FAQs…</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {showContacts && elected.length > 0 && (
               <div>
-                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Council &amp; Elected Officials</h3>
+                <h2 style={{ margin: '0 0 .5rem', fontSize: '1.05rem' }}>City Council &amp; Elected Officials</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
                   {elected.map((c) => (
                     <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#f8fafc' }}>
@@ -142,7 +142,7 @@ export function DirectoryPublicTab({ features = {} }) {
 
             {showContacts && staff.length > 0 && (
               <div>
-                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Staff &amp; Departments</h3>
+                <h2 style={{ margin: '0 0 .5rem', fontSize: '1.05rem' }}>City Staff &amp; Departments</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
                   {staff.map((c) => (
                     <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>

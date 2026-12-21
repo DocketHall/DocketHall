@@ -207,6 +207,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
 }
 
 export default function CodeLibraryViewer({ branding = {}, standalone = false, initialSection = '' }) {
+  const ReaderHeading = standalone ? 'h1' : 'h2';
   const [fullChapters, setFullChapters] = useState([]);
   const [searchResults, setSearchResults] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -694,9 +695,9 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           {/* MODE 1: SEARCH RESULTS */}
           {viewMode === 'search' && (
             <div>
-              <h1 style={{ marginTop: 0, fontSize: '1.3rem' }}>
+              <ReaderHeading style={{ marginTop: 0, fontSize: '1.3rem' }}>
                 Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
-              </h1>
+              </ReaderHeading>
               {!flatSearchHitsByChapter.length ? (
                 <p className="muted">No code sections match “{q.trim()}”.</p>
               ) : (
@@ -745,9 +746,9 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           {viewMode === 'overview' && (
             <div>
               <div className="code-lib-cover">
-                <h1 style={{ margin: '0 0 .35rem' }}>
+                <ReaderHeading style={{ margin: '0 0 .35rem' }}>
                   {cityTitle ? `Code of Ordinances — ${cityTitle}` : 'Municipal Code of Ordinances'}
-                </h1>
+                </ReaderHeading>
                 <p className="muted" style={{ margin: 0 }}>
                   Expand any chapter or section series with the pull-down arrows in the Table of Contents to browse individual provisions, cross-references, print copies, or the compiled City Code PDF.
                 </p>
@@ -817,7 +818,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   <div className="muted" style={{ fontSize: '.85rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>
                     Chapter {activeChapter.code_prefix}
                   </div>
-                  <h1 style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>{activeChapter.title}</h1>
+                  <ReaderHeading style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>{activeChapter.title}</ReaderHeading>
                   {activeChapter.description && <p className="muted" style={{ margin: '.35rem 0 0' }}>{activeChapter.description}</p>}
                 </div>
                 <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
@@ -860,11 +861,11 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                     {activeSection.chapter_prefix} — {activeSection.chapter_title}
                     {activeSection.article ? ` · ${activeSection.article}` : ''}
                   </div>
-                  <h1 style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>
+                  <ReaderHeading style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>
                     {activeSection.node_type === 'article' || activeSection.node_type === 'division'
                       ? `${activeSection.section_number} — ${activeSection.title}`
                       : `Sec. ${activeSection.section_number}. — ${activeSection.title}`}
-                  </h1>
+                  </ReaderHeading>
                 </div>
                 <div className="actions code-lib-no-print" style={{ flexShrink: 0 }}>
                   <button

@@ -70,7 +70,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
         <div className="card">
           {s.general_instructions && (
             <>
-              <h3 style={{ marginTop: 0 }}>General Instructions</h3>
+              <h2 style={{ marginTop: 0 }}>General Instructions</h2>
               <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: '0 0 1rem', lineHeight: 1.5 }}>{s.general_instructions}</pre>
             </>
           )}
@@ -115,19 +115,23 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
             </select>
           </div>
         </div>
+        <p className="muted" role="status" aria-live="polite" style={{ margin: '0 0 .75rem', fontSize: '.84rem' }}>
+          Showing {filteredUses.length} matching permit type{filteredUses.length === 1 ? '' : 's'}
+        </p>
         {!filteredUses.length ? (
           <p className="muted" role="status">No matching permit types found.</p>
         ) : (
           <div className="card-grid-auto" role="region" aria-label="Public permit types and fees">
             {filteredUses.map((u) => {
               const t = typesById[u.permit_type_id];
+              const reqDocs = Array.isArray(u.required_documents) ? u.required_documents : (Array.isArray(t?.required_documents) ? t.required_documents : []);
               return (
                 <article
                   key={u.id}
                   style={{
-                    border: '1px solid var(--cd-border, #e2e8f0)',
-                    borderRadius: 12,
-                    padding: '1rem 1.1rem',
+                    border: '1px solid var(--cd-border-interactive, #64748b)',
+                    borderRadius: 16,
+                    padding: '1.15rem 1.25rem',
                     background: '#fff',
                     display: 'flex',
                     flexDirection: 'column',
@@ -137,7 +141,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
                 >
                   <div>
                     {t?.name && (
-                      <span className="badge info" style={{ marginBottom: '.4rem', display: 'inline-block' }}>
+                      <span className="badge neutral" style={{ marginBottom: '.4rem', display: 'inline-block' }}>
                         {t.name}
                       </span>
                     )}
@@ -147,6 +151,15 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
                         {u.description}
                       </p>
                     )}
+                    <div className="service-spec-row">
+                      <span className="service-spec-pill">{u.fee_amount || 'Fee on review'}</span>
+                      <span className="service-spec-pill">{u.requires_login === false ? 'No login needed' : 'Account required'}</span>
+                      {reqDocs.slice(0, 3).map((doc) => (
+                        <span key={typeof doc === 'string' ? doc : doc.name} className="service-spec-pill">
+                          {typeof doc === 'string' ? doc : doc.name}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
                     <span style={{ fontSize: '.86rem', fontWeight: 600, color: '#1e293b' }}>
@@ -267,11 +280,12 @@ export function RecordsPublicTab({ me = null, features = {} }) {
       </div>
 
       {features.foia_requests !== false && showFoia && (
-        <div style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
-          <h3 style={{ marginTop: 0 }}>Submit or Track a Public Records (FOIA / Data Practices) Request</h3>
+        <div style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid var(--cd-border-interactive, #64748b)', borderRadius: 12, background: '#f8fafc' }}>
+          <h2 style={{ marginTop: 0, fontSize: '1.08rem' }}>Submit or Track a Public Records (FOIA / Data Practices) Request</h2>
+          <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.82rem' }}>Fields marked with * are required.</p>
           <form
             className="row"
-            style={{ gap: '.5rem', alignItems: 'flex-end', marginBottom: '.75rem' }}
+            style={{ gap: '.6rem', alignItems: 'flex-end', marginBottom: '.75rem' }}
             onSubmit={async (e) => {
               e.preventDefault();
               setFoiaErr('');
@@ -298,10 +312,22 @@ export function RecordsPublicTab({ me = null, features = {} }) {
               }
             }}
           >
-            <input required autoComplete="name" aria-label="Requester name" placeholder="Your Name *" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} style={{ flex: '1 1 150px', minWidth: 0, maxWidth: '100%' }} />
-            <input type="email" autoComplete="email" aria-label="Requester email" placeholder="Email" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} style={{ flex: '1 1 160px', minWidth: 0, maxWidth: '100%' }} />
-            <input required aria-label="Records request subject" placeholder="Records Subject *" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} style={{ flex: '2 1 200px', minWidth: 0, maxWidth: '100%' }} />
-            <input aria-label="Records request details or date range" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} style={{ flex: '2 1 200px', minWidth: 0, maxWidth: '100%' }} />
+            <div className="field" style={{ flex: '1 1 160px', minWidth: 0 }}>
+              <label htmlFor="foia-req-name">Your Name *</label>
+              <input id="foia-req-name" required autoComplete="name" placeholder="Your Name" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: '1 1 170px', minWidth: 0 }}>
+              <label htmlFor="foia-req-email">Email</label>
+              <input id="foia-req-email" type="email" autoComplete="email" placeholder="you@example.com" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
+              <label htmlFor="foia-req-subject">Records Subject *</label>
+              <input id="foia-req-subject" required placeholder="Records Subject" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} />
+            </div>
+            <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
+              <label htmlFor="foia-req-details">Details / Date Range</label>
+              <input id="foia-req-details" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} />
+            </div>
             <button type="submit" className="btn sm primary">Submit Request</button>
           </form>
           {foiaErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{foiaErr}</div>}
@@ -507,7 +533,7 @@ export function TransparencyPublicTab() {
       </div>
 
       <div className="card" style={{ marginBottom: 0 }}>
-        <h3 style={{ marginTop: 0 }}>311 &amp; Code Response Time by Category</h3>
+        <h2 style={{ marginTop: 0 }}>311 &amp; Code Response Time by Category</h2>
         {!compList.length ? (
           <p className="muted" style={{ margin: 0 }}>No resolved 311/code cases recorded yet.</p>
         ) : (
@@ -541,7 +567,7 @@ export function TransparencyPublicTab() {
       </div>
 
       <div className="card" style={{ marginBottom: 0 }}>
-        <h3 style={{ marginTop: 0 }}>Permit Turnaround Times by Type</h3>
+        <h2 style={{ marginTop: 0 }}>Permit Turnaround Times by Type</h2>
         {!permList.length ? (
           <p className="muted" style={{ margin: 0 }}>No permit applications recorded yet.</p>
         ) : (
@@ -575,7 +601,7 @@ export function TransparencyPublicTab() {
       </div>
 
       <div className="card" style={{ marginBottom: 0 }}>
-        <h3 style={{ marginTop: 0 }}>FOIA Fulfillment Compliance by Department</h3>
+        <h2 style={{ marginTop: 0 }}>FOIA Fulfillment Compliance by Department</h2>
         {!foiaList.length ? (
           <p className="muted" style={{ margin: 0 }}>No FOIA requests recorded yet.</p>
         ) : (

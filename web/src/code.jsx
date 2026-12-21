@@ -18,34 +18,69 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
+import { clearClientSessionCaches } from './core/api.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
+import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import CodeLibraryViewer from './modules/codification/CodeLibraryViewer.jsx';
+import AuthModal from './public/AuthModal.jsx';
 
 function PublicCityCode() {
   const [branding, setBranding] = useState(() => loadCachedBranding());
+  const [me, setMe] = useState(null);
+  const [authState, setAuthState] = useState({ open: false, register: false, nextUrl: '/code', reason: '' });
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
+    fetch('/api/me', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u) => { if (u) setMe(u); })
+      .catch(() => {});
     return fetchBrandingWithRetry((b) => {
       setBranding(b);
       document.title = b.city_title ? `${b.city_title} - City Code` : 'City Code - DocketHall';
     });
   }, []);
 
+  const handleSignOut = async () => {
+    await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).catch(() => null);
+    clearClientSessionCaches();
+    setMe(null);
+  };
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f5f7fa' }}>
       <a className="skip-link" href="#code-main" onClick={(e) => { const el = document.getElementById('code-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
+      <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />
-      <PublicHeader branding={branding} subtitle="City Code" logoHeight={56}>
+      <PublicHeader
+        branding={branding}
+        subtitle="City Code"
+        logoHeight={44}
+        activeId="codification"
+        me={me}
+        searchOpen={searchOpen}
+        onSearchToggle={() => setSearchOpen((v) => !v)}
+        onSignIn={() => setAuthState({ open: true, register: false, nextUrl: `${location.pathname}${location.search}`, reason: '' })}
+        onRegister={() => setAuthState({ open: true, register: true, nextUrl: `${location.pathname}${location.search}`, reason: '' })}
+        onSignOut={handleSignOut}
+      >
         <a className="btn sm" href="/portal">Permits Portal</a>
-        <a className="btn sm primary" href="/">Sign In</a>
       </PublicHeader>
+      <HeaderSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
 
-      <main id="code-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: '1440px', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
+      <main id="code-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: 'var(--cd-reader-max, 1440px)', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
         <CodeLibraryViewer branding={branding} standalone />
       </main>
       <PublicFooter branding={branding} />
+      <AuthModal
+        open={authState.open}
+        initialRegister={authState.register}
+        nextUrl={authState.nextUrl}
+        reason={authState.reason}
+        demoMode={Boolean(branding.demo_mode)}
+        onClose={() => setAuthState((s) => ({ ...s, open: false }))}
+      />
     </div>
   );
 }

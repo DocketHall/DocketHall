@@ -469,7 +469,12 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   </div>
                 </div>
               ) : (
-                <svg role="img" aria-label="GeoJSON parcel map" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                <>
+                <p id="parcel-map-summary" className="sr-only">
+                  GeoJSON parcel map displaying {geojsonFeatures.length} parcel feature{geojsonFeatures.length === 1 ? '' : 's'}.
+                </p>
+                <svg role="img" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+                  <title>GeoJSON parcel map ({geojsonFeatures.length} parcel{geojsonFeatures.length === 1 ? '' : 's'})</title>
                   {geojsonFeatures.map((f, idx) => {
                     const rings = f.geometry?.type === 'Polygon' ? f.geometry.coordinates : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : []);
                     const props = f.properties || {};
@@ -542,6 +547,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     );
                   })}
                 </svg>
+                </>
               )}
               <div className="muted" style={{ fontSize: '.8rem', marginTop: '.4rem' }}>
                 Showing: <strong>{mapQuery}</strong>. Click any parcel to focus the map and open its Property &amp; Parcel Profile. Colors: Green = clear, Blue = active permits, Red = open code enforcement.
