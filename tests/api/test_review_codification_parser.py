@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 
 from PIL import Image, ImageDraw, ImageFont
 import pymupdf
@@ -51,6 +52,7 @@ def text_pdf(*paragraphs: str) -> bytes:
     return doc.tobytes()
 
 
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract binary not installed")
 def test_every_scanned_page_is_read():
     out = extract_pdf_document(scanned_pdf(*[f"Residents must obtain permit number {n}00" for n in range(1, 6)]))
     assert out["ocr_pages"] == [1, 2, 3, 4, 5]
@@ -59,6 +61,7 @@ def test_every_scanned_page_is_read():
 
 
 def test_ocr_workers_run_as_the_requesting_tenant(monkeypatch):
+    monkeypatch.setattr(ocr_and_clean, "_tesseract_available", lambda: True)
     seen = []
 
     def fake_ocr(_path, timeout=45):
@@ -74,6 +77,7 @@ def test_ocr_workers_run_as_the_requesting_tenant(monkeypatch):
 
 
 def test_unread_pages_are_named(monkeypatch):
+    monkeypatch.setattr(ocr_and_clean, "_tesseract_available", lambda: True)
     pdf = scanned_pdf("One", "Two", "Three", "Four")
     monkeypatch.setattr(ocr_and_clean, "MAX_OCR_PAGES", 2)
     monkeypatch.setattr(ocr_and_clean, "_ocr_single_image", lambda path, timeout=45: "" if "page_1" in path else "Words")
@@ -87,6 +91,7 @@ def test_unread_pages_are_named(monkeypatch):
 
 
 def test_busy_ocr_service_is_reported_and_slot_is_returned(monkeypatch):
+    monkeypatch.setattr(ocr_and_clean, "_tesseract_available", lambda: True)
     pdf = scanned_pdf("One", "Two")
     monkeypatch.setattr(ocr_and_clean, "OCR_SLOT_WAIT_SECONDS", 0.0)
     assert pdf_remediate._TENANT_OCR_LIMITER.acquire("default")
