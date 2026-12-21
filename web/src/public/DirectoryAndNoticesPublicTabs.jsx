@@ -449,7 +449,7 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
                             try {
                               const r = await fetch(`/api/notices/public/${n.id}/respond`, {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
                                 body: JSON.stringify(respForm),
                               });
                               if (!r.ok) {

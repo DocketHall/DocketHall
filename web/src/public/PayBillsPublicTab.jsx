@@ -49,7 +49,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
     if (params.get('payment') === 'success' && sid) {
       fetch('/api/payments/verify-session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({ session_id: sid }),
       })
         .then((r) => (r.ok ? r.json() : {}))
@@ -92,7 +92,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
     try {
       const r = await fetch('/api/payments/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           item_type: 'bill',
           item_id: bill.id,
@@ -259,7 +259,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                 try {
                   const r = await fetch('/api/payments/public/bills/contest', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
                     body: JSON.stringify({ reference_number: contestBill.reference_number, reason: contestReason.trim() }),
                   });
                   const updated = await r.json().catch(() => ({}));

@@ -17,7 +17,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { attachDialogA11y, scrollBehavior } from './a11y.js';
-import { api } from './api.js';
+import { api, apiFetch } from './api.js';
 import { useToast } from './toast.jsx';
 import { MarkdownMessage } from './MarkdownMessage.jsx';
 
@@ -39,6 +39,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
     available_models: DEFAULT_MODELS,
     loading: true,
   });
+  const streamAbortRef = useRef(null);
+  useEffect(() => () => streamAbortRef.current?.abort(), []);
   const [minimized, setMinimized] = useState(true);
   const [pos, setPos] = useState(null);
   const [dockSide, setDockSide] = useState('right');
@@ -117,12 +119,14 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       });
     };
     try {
+      streamAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      streamAbortRef.current = ctrl;
       const heading = (document.querySelector('main h1')?.textContent || '').trim().slice(0, 160);
       const routePath = String(currentRoute || window.location.pathname + window.location.search).slice(0, 200);
-      const resp = await fetch('/api/ai/command/stream', {
+      const resp = await apiFetch('/api/ai/command/stream', {
         method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        signal: ctrl.signal,
         body: JSON.stringify({
           prompt: text,
           history: historyPayload,

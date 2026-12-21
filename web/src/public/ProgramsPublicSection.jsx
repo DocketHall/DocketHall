@@ -68,7 +68,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
     try {
       const r = await fetch(`/api/calendar/programs/${selectedProg.id}/register`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify(regForm),
       });
       const d = await r.json().catch(() => ({}));
@@ -93,7 +93,7 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
     try {
       const r = await fetch('/api/payments/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           item_type: 'program_registration',
           item_id: reg.id,

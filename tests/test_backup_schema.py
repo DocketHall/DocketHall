@@ -33,14 +33,18 @@ EPHEMERAL_TABLES = {
     "revoked_platform_tokens",
     "ai_consumed_confirm_tokens",
     "oidc_states",
+    "platform_tenants",
+    "rate_limit_hits",
+    "ai_quota_usage",
+    "login_lockout_state",
 }
 
 _CREATE_TABLE_RE = re.compile(
-    r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([a-z_][a-z0-9_]*)\s*\((.*?)\)\s*;",
+    r"CREATE\s+(?:UNLOGGED\s+)?TABLE\s+IF\s+NOT\s+EXISTS\s+(?:[a-z_][a-z0-9_]*\.)?([a-z_][a-z0-9_]*)\s*\((.*?)\)\s*;",
     re.IGNORECASE | re.DOTALL,
 )
 _ALTER_ADD_COL_RE = re.compile(
-    r"ALTER\s+TABLE\s+([a-z_][a-z0-9_]*)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+([a-z_][a-z0-9_]*)\b",
+    r"ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:[a-z_][a-z0-9_]*\.)?([a-z_][a-z0-9_]*)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+([a-z_][a-z0-9_]*)\b",
     re.IGNORECASE,
 )
 _SQL_KEYWORDS = {"PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT"}

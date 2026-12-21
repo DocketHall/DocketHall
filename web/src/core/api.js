@@ -30,9 +30,12 @@ const INSPECTOR_LOCAL_STORAGE_KEYS = [
   'dockethall_inspector_drafts_v1',
 ];
 
+export const PERMIT_PREFILL_STORAGE_KEY = 'dockethall_permit_prefill';
+
 const SESSION_STORAGE_KEYS = [
   'dockethall_permit_draft_id',
-  'dockethall_permit_prefill',
+  PERMIT_PREFILL_STORAGE_KEY,
+  'civicdesk_permit_prefill',
 ];
 
 const SHELL_CACHE_NAME = 'dockethall-shell-v1';
@@ -65,14 +68,13 @@ export function clearClientSessionCaches() {
 }
 
 /**
- * Perform an authenticated JSON or FormData API request.
- * @template [T=any]
+ * Perform an authenticated raw fetch request with CSRF header and 401 session handling.
  * @param {string} path
- * @param {RequestInit} [opts]
- * @returns {Promise<T>}
+ * @param {RequestInit & { skipAuthRedirect?: boolean }} [opts]
+ * @returns {Promise<Response>}
  */
-export async function api(path, opts = {}) {
-  const { headers: optHeaders, ...restOpts } = opts;
+export async function apiFetch(path, opts = {}) {
+  const { headers: optHeaders, skipAuthRedirect, ...restOpts } = opts;
   const isForm = restOpts.body instanceof FormData;
   const headers = isForm
     ? { 'X-Requested-With': 'fetch', ...(optHeaders || {}) }
@@ -81,12 +83,24 @@ export async function api(path, opts = {}) {
     ? JSON.stringify(restOpts.body)
     : restOpts.body;
   const r = await fetch(path, { credentials: 'same-origin', ...restOpts, headers, body });
-  if (r.status === 401) {
+  if (r.status === 401 && !skipAuthRedirect) {
     clearClientSessionCaches();
     const dest = `${location.pathname || '/app'}${location.search || ''}${location.hash || ''}`;
     location.replace(`/?next=${encodeURIComponent(dest)}`);
     throw new Error('Session expired');
   }
+  return r;
+}
+
+/**
+ * Perform an authenticated JSON or FormData API request.
+ * @template [T=any]
+ * @param {string} path
+ * @param {RequestInit} [opts]
+ * @returns {Promise<T>}
+ */
+export async function api(path, opts = {}) {
+  const r = await apiFetch(path, opts);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const msg = Array.isArray(data.detail)

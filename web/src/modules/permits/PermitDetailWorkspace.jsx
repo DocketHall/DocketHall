@@ -18,7 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import ActionMenu from '../../core/ActionMenu.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, formatDate } from '../../core/api.js';
+import { api, formatDate, PERMIT_PREFILL_STORAGE_KEY } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
@@ -323,7 +323,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 label: '+ Create Follow-Up Permit',
                 onClick: () => {
                   try {
-                    sessionStorage.setItem('civicdesk_permit_prefill', JSON.stringify({
+                    sessionStorage.setItem(PERMIT_PREFILL_STORAGE_KEY, JSON.stringify({
                       project_name: permit.project_name || `${permit.property_address || permit.permit_number} Project`,
                       property_address: permit.property_address || '',
                       parcel_id: permit.parcel_id || '',

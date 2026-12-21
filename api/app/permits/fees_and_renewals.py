@@ -113,6 +113,24 @@ def add_fee_entry(
                 item_status,
             ),
         )
+        if etype == "fee" and item_status == "paid":
+            conn.execute(
+                "INSERT INTO permit_fee_entries "
+                "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
+                " payment_method, reference_number, recorded_by, notes, paid_at) "
+                "VALUES (%s, 'payment', %s, %s, %s, 'paid', %s, %s, %s, %s, %s, now())",
+                (
+                    permit_id,
+                    cat,
+                    f"Payment for {desc}",
+                    cents,
+                    body.invoice_ref.strip(),
+                    body.payment_method.strip() or "counter",
+                    body.reference_number.strip(),
+                    user["username"],
+                    body.notes.strip(),
+                ),
+            )
         _sync_permit_fee_totals(conn, permit_id)
         if etype in ("payment", "waiver") or item_status == "paid":
             _maybe_auto_issue_permit(conn, permit_id, user["username"])
@@ -200,6 +218,21 @@ def update_fee_entry(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
+        if existing[0] == "fee" and existing[1] != "paid" and new_status == "paid":
+            ledger_rows = conn.execute(
+                "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
+                (permit_id,),
+            ).fetchall()
+            pay_sum = sum(int(r[1] or 0) for r in ledger_rows if r[0] == "payment")
+            paid_fee_sum = sum(int(r[1] or 0) for r in ledger_rows if r[0] == "fee" and r[2] == "paid")
+            shortfall = paid_fee_sum - pay_sum
+            if shortfall > 0:
+                conn.execute(
+                    "INSERT INTO permit_fee_entries "
+                    "(permit_id, entry_type, description, amount_cents, payment_method, recorded_by, status, paid_at) "
+                    "VALUES (%s, 'payment', %s, %s, 'counter', %s, 'paid', now())",
+                    (permit_id, f"Payment for {row[0]}", shortfall, user["username"]),
+                )
         _sync_permit_fee_totals(conn, permit_id)
         if new_status == "paid":
             _maybe_auto_issue_permit(conn, permit_id, user["username"])

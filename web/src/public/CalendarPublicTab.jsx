@@ -56,7 +56,7 @@ export default function CalendarPublicTab({ features = {} }) {
     if (params.get('payment') === 'success' && sid) {
       fetch('/api/payments/verify-session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({ session_id: sid }),
       })
         .then((r) => (r.ok ? r.json() : {}))
@@ -124,7 +124,7 @@ export default function CalendarPublicTab({ features = {} }) {
     try {
       const r = await fetch('/api/calendar/reservations/public', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           facility_id: Number(facId),
           event_date: evDate,
@@ -399,7 +399,7 @@ export default function CalendarPublicTab({ features = {} }) {
                     try {
                       const r = await fetch('/api/payments/checkout', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
                         body: JSON.stringify({
                           item_type: 'reservation',
                           item_id: lastReservation.id,

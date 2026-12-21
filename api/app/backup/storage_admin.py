@@ -254,8 +254,18 @@ def _validate_tenant_key(key: str) -> str:
     return clean
 
 
+_AGENDA_PDF_CACHE_RE = re.compile(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$")
+
+
 def _scan_storage(conn, grace_hours: int) -> tuple[dict, list[dict]]:
     refs, backup_prefix = _collect_referenced_keys(conn)
+    existing_agenda_ids: set[int] = set()
+    try:
+        with conn.transaction():
+            for row in conn.execute("SELECT id FROM agendas").fetchall():
+                existing_agenda_ids.add(int(row[0]))
+    except UndefinedTable:
+        logger.debug("Skipping agendas table lookup in storage scan", exc_info=True)
     cutoff = datetime.now(timezone.utc) - timedelta(hours=max(0, grace_hours))
     items: list[dict] = []
     summary = {
@@ -283,6 +293,10 @@ def _scan_storage(conn, grace_hours: int) -> tuple[dict, list[dict]]:
         if key.startswith(backup_prefix) or key.startswith("backups/"):
             if "Offsite backup snapshot" not in ref_labels:
                 ref_labels.append("Offsite backup snapshot")
+        cache_m = _AGENDA_PDF_CACHE_RE.match(_strip_tenant_prefix(key))
+        if cache_m and int(cache_m.group(1)) in existing_agenda_ids:
+            if "Finalized agenda PDF cache" not in ref_labels:
+                ref_labels.append("Finalized agenda PDF cache")
 
         if ref_labels:
             status = "referenced"

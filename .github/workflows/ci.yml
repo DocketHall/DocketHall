@@ -168,7 +168,6 @@ jobs:
 
   verapdf-pdf-ua-check:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,11 +187,15 @@ jobs:
           python scripts/validate_pdf_ua_tree.py /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json
       - name: Validate representative PDF/UA-1 documents with veraPDF
         run: |
+          for attempt in 1 2 3; do
+            docker pull verapdf/cli:1.26.2 && break
+            sleep 5
+          done
           failed=0
           for pdf in /tmp/pdf_ua_samples/*.pdf; do
             echo "=== Validating $(basename "$pdf") ==="
             if ! docker run --rm -v "$pdf:/data/sample.pdf:ro" \
-              verapdf/cli:latest --flavour ua1 --format text /data/sample.pdf; then
+              verapdf/cli:1.26.2 --flavour ua1 --format text /data/sample.pdf; then
               failed=1
             fi
           done

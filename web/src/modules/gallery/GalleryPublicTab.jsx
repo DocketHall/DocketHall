@@ -93,7 +93,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   const handleLike = async (photo) => {
     if (!photo || likedIds.has(photo.id)) return;
     try {
-      const res = await fetch(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
+      const res = await fetch(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } });
       if (!res.ok) return;
       const updated = await res.json();
       setLikedIds((prev) => new Set([...prev, photo.id]));

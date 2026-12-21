@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, require_admin, require_admin_recent_reauth, require_not_demo_mode
+from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, is_reserved_platform_username, require_admin, require_admin_recent_reauth, require_not_demo_mode
 from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import get_all_registered_modules
@@ -130,6 +130,8 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
             status_code=400,
             detail="Username must be 2-64 characters (letters, digits, ., _, -).",
         )
+    if is_reserved_platform_username(username):
+        raise HTTPException(status_code=400, detail="Username is reserved")
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
     clean_email = _validate_optional_email(body.email)

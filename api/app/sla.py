@@ -201,7 +201,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
             "SELECT id, permit_number, property_address, permit_type_name, status, "
             "COALESCE(updated_at, created_at) "
             "FROM permits "
-            "WHERE status IN ('submitted', 'under_review', 'in_review', 'pending', 'incomplete', 'corrections_required') "
+            "WHERE status IN ('submitted', 'under_review', 'in_review', 'needs_info', 'pending', 'incomplete', 'corrections_required') "
             "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
         ).fetchall()
         for r in rows:

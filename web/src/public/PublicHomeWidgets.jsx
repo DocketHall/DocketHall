@@ -252,7 +252,7 @@ export function NotifyMeCard({ t = (k) => k }) {
     try {
       const r = await fetch('/api/subscriptions/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           email: email.trim(),
           topics: selected,

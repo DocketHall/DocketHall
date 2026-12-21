@@ -494,16 +494,20 @@ def o365_login_callback(
             auto_email_verified = bool(verified_email_claim and claim_verified)
             from psycopg.errors import UniqueViolation
 
+            from .auth import is_reserved_platform_username
+
             uname = base_uname
             suffix = 1
             for attempt in range(20):
-                if attempt > 0:
+                if attempt > 0 or is_reserved_platform_username(uname):
                     uname = (
                         f"{base_uname[:26]}_{suffix}"
                         if attempt < 10
                         else f"{base_uname[:23]}_{secrets.token_hex(4)}"
                     )
                     suffix += 1
+                    if is_reserved_platform_username(uname):
+                        continue
                 try:
                     with conn.transaction():
                         row = conn.execute(

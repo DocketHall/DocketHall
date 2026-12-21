@@ -227,6 +227,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
       const res = await fetch(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fetch' },
         body: fd,
       });
       if (!res.ok) {

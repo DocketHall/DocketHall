@@ -507,7 +507,6 @@ def audit_stored_pdfs(
             with pool.connection() as conn:
                 from .agendas.helpers import _is_council_finalized
 
-                all_targets = _collect_audit_targets(conn, module_filter=module, limit=offset + limit)
                 for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
                     triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
                 for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
@@ -516,7 +515,28 @@ def audit_stored_pdfs(
                     "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
                 ).fetchone()
                 open_requests = int(req_row[0]) if req_row else 0
-                targets = all_targets[offset : offset + limit]
+
+                scan_limit = (offset + limit) if (status == "all" and triage == "all") else max(250, offset + limit * 5)
+                all_targets = _collect_audit_targets(conn, module_filter=module, limit=scan_limit)
+
+                def _matches_triage(t_row: dict[str, Any]) -> bool:
+                    k = (str(t_row["source_type"]), int(t_row["source_id"]))
+                    tr_st = triage_map.get(k, ("active", ""))[0]
+                    cp_st = companion_map.get(k, ("", "", None))[0]
+                    if triage == "active":
+                        return tr_st == "active"
+                    if triage == "archive_candidate":
+                        return tr_st == "archive_candidate"
+                    if triage == "archived_exempt":
+                        return tr_st == "archived_exempt"
+                    if triage == "companion_approved":
+                        return cp_st == "approved"
+                    if triage == "stale_companion":
+                        return cp_st == "stale"
+                    return True
+
+                filtered_targets = [t for t in all_targets if _matches_triage(t)] if triage != "all" else all_targets
+                targets = filtered_targets[offset : offset + limit] if status == "all" else filtered_targets
                 for t in targets:
                     st = str(t["source_type"])
                     sid = int(t["source_id"])
@@ -537,9 +557,17 @@ def audit_stored_pdfs(
             items: list[dict[str, Any]] = []
             bytes_read = 0
             truncated = False
+            status_map = {
+                "compliant": "Compliant",
+                "needs_attention": "Needs Attention",
+                "non_compliant": "Non-Compliant",
+            }
+            want_summary = status_map.get(status)
             for t in targets:
                 if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
                     truncated = True
+                    break
+                if want_summary is not None and len(items) >= offset + limit:
                     break
                 try:
                     raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
@@ -564,6 +592,8 @@ def audit_stored_pdfs(
                         "score": 0,
                         "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
                     }
+                if want_summary is not None and rep.get("summary") != want_summary:
+                    continue
                 key = (str(t["source_type"]), int(t["source_id"]))
                 tr_status, tr_reason = triage_map.get(key, ("active", ""))
                 comp_status, comp_by, comp_at = companion_map.get(key, ("", "", None))
@@ -587,6 +617,8 @@ def audit_stored_pdfs(
                     "is_finalized": key in finalized_keys,
                     "priority_score": priority_score,
                 })
+            if want_summary is not None:
+                items = items[offset : offset + limit]
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:

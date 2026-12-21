@@ -195,7 +195,7 @@ export function FormsPublicTab({ initialItemId = '', onItemChange }) {
     try {
       const r = await fetch(`/api/forms/public/${activeForm.id}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           submitter_name: subName.trim(),
           submitter_email: subEmail.trim(),

@@ -124,6 +124,9 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             (keep_id, next_doc_pos, rem_id),
         )
         conn.execute("DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s", (rem_id, ag_id))
+        from ..agendas.helpers import _renumber_items, _touch_agenda
+        _renumber_items(conn, ag_id)
+        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "agenda_id": ag_id, "kept_item_id": keep_id, "removed_item_id": rem_id, "title": new_title},
             {"tool": name, "summary": f"Merged '{rem_row[1]}' into '{new_title}' on agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -157,6 +160,8 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
+        from ..agendas.helpers import _touch_agenda
+        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "todo_id": row[0], "title": row[1], "todo_status": row[2]},
             {"tool": name, "summary": f"Updated todo '{row[1]}' ({row[2]})", "route": "/app/backlog"},
@@ -175,6 +180,8 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
+        from ..agendas.helpers import _touch_agenda
+        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": row[1]},
             {"tool": name, "summary": f"Assigned '{row[1]}' to agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -235,11 +242,13 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
                 {"ok": True, "submission_id": existing[0], "title": title, "status": "pending", "updated": True},
                 {"tool": name, "summary": f"Updated agenda proposal '{title}'", "route": "/app/council"},
             )
+        from ..auth import db_user_id
+        actor_uid = db_user_id(user)
         row = conn.execute(
             "INSERT INTO council_submissions "
             "(submitted_by, submitted_username, title, description, section, recommended_motion, fiscal_impact, target_date, target_note, status) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') RETURNING id",
-            (user["id"], username, title, desc, sec, motion, fiscal, tdate, tnote),
+            (actor_uid, username, title, desc, sec, motion, fiscal, tdate, tnote),
         ).fetchone()
         return (
             {"ok": True, "submission_id": row[0], "title": title, "status": "pending"},
@@ -295,10 +304,12 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": f"Submission #{sid} not found"}, None
         if sub[6] != "pending":
             return {"ok": False, "error": f"Submission #{sid} has already been {sub[6]}"}, None
+        from ..auth import db_user_id
+        actor_uid = db_user_id(user)
         if dec == "decline":
             conn.execute(
                 "UPDATE council_submissions SET status = 'declined', reviewed_by = %s, reviewed_username = %s, review_note = %s, reviewed_at = now() WHERE id = %s",
-                (user["id"], username, note, sid),
+                (actor_uid, username, note, sid),
             )
             return (
                 {"ok": True, "submission_id": sid, "status": "declined"},
@@ -316,8 +327,10 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         conn.execute(
             "UPDATE council_submissions SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, reviewed_by = %s, reviewed_username = %s, review_note = %s, reviewed_at = now() WHERE id = %s",
-            (ag_id, it[0], user["id"], username, note, sid),
+            (ag_id, it[0], actor_uid, username, note, sid),
         )
+        from ..agendas.helpers import _touch_agenda
+        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "submission_id": sid, "status": "accepted", "agenda_id": ag_id, "item_id": it[0]},
             {"tool": name, "summary": f"Accepted submission '{sub[1]}' onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -468,6 +481,8 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             "INSERT INTO agenda_items (agenda_id, position, section, title, description) VALUES (%s, %s, %s, %s, %s) RETURNING id",
             (ag_id, next_pos, sec, title, desc),
         ).fetchone()
+        from ..agendas.helpers import _touch_agenda
+        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "item_id": it[0], "agenda_id": ag_id, "permit_number": pnum},
             {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},

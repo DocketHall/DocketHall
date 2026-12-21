@@ -115,6 +115,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
         method: 'POST',
         body: fd,
         credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fetch' },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -139,6 +140,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '' }) 
         method: 'POST',
         body: fd,
         credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fetch' },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);

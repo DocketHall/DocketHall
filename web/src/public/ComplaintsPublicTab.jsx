@@ -92,7 +92,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
       const r = await fetch('/api/complaints/public', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           intake_channel: isAnonymous ? 'anonymous' : 'written',
           is_anonymous: isAnonymous,
@@ -124,6 +124,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
         await fetch(`/api/complaints/${created.id}/documents`, {
           method: 'POST',
           credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'fetch' },
           body: fd,
         });
       }
@@ -180,7 +181,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             try {
               const r = await fetch('/api/complaints/work-orders/public', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
                 body: JSON.stringify(payload),
               });
               const data = await r.json().catch(() => ({}));

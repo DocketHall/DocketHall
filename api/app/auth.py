@@ -471,7 +471,20 @@ def require_infra_admin(request: Request) -> dict:
 REAUTH_TTL_SECONDS = 600
 
 
-def _verify_recent_reauth_for_user(request: Request, user: dict, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+def db_user_id(user: dict | None) -> int | None:
+    """Return the persisted users.id FK value, or None for anonymous/ephemeral support (id=0)."""
+    if not user:
+        return None
+    uid = user.get("id")
+    return uid if isinstance(uid, int) and uid > 0 else None
+
+
+def _verify_recent_reauth_for_user(
+    request: Request,
+    user: dict,
+    max_age_seconds: int = REAUTH_TTL_SECONDS,
+    conn=None,
+) -> dict:
     """Verify that the given authenticated session was recently password/TOTP-confirmed."""
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -494,11 +507,17 @@ def _verify_recent_reauth_for_user(request: Request, user: dict, max_age_seconds
         except Exception:
             raise HTTPException(status_code=403, detail="Recent password confirmation required.")
         return user
-    with pool.connection() as conn:
+    if conn is not None:
         row = conn.execute(
             "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
             (_token_hash(token),),
         ).fetchone()
+    else:
+        with pool.connection() as own_conn:
+            row = own_conn.execute(
+                "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
+                (_token_hash(token),),
+            ).fetchone()
     if not row or not row[0]:
         raise HTTPException(
             status_code=403,
@@ -537,6 +556,12 @@ def require_permission(*perms: str):
     return _dep
 
 
+def is_reserved_platform_username(username: str) -> bool:
+    """Return True when username matches the configured platform-support account."""
+    support_user, _ = _platform_support_creds()
+    return bool(support_user and username.strip().lower() == support_user.lower())
+
+
 @router.post("/login")
 def login(body: LoginIn, request: Request, response: Response):
     from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
@@ -553,21 +578,13 @@ def login(body: LoginIn, request: Request, response: Response):
             )
 
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT id, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) "
-            "FROM users WHERE username = %s AND is_active FOR UPDATE",
-            (body.username,),
-        ).fetchone()
-        ok = verify_password(body.password, row[1] if row else _DUMMY_HASH)
-        if not (row and ok):
-            support_user, support_pw = _platform_support_creds()
-            if (
-                not row
-                and support_user
-                and support_pw
-                and hmac.compare_digest(body.username.strip().lower(), support_user.lower())
-                and hmac.compare_digest(body.password, support_pw)
-            ):
+        support_user, support_pw = _platform_support_creds()
+        if (
+            support_user
+            and support_pw
+            and hmac.compare_digest(body.username.strip().lower(), support_user.lower())
+        ):
+            if hmac.compare_digest(body.password, support_pw):
                 if rl_on:
                     login_tracker.clear(body.username, client_ip)
                 ps_token = _issue_platform_token()
@@ -579,6 +596,17 @@ def login(body: LoginIn, request: Request, response: Response):
                     httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
                 )
                 return {"username": support_user, "is_platform_support": True}
+            if rl_on:
+                login_tracker.record_failure(body.username, client_ip)
+            raise HTTPException(status_code=401, detail="Invalid username or password")
+
+        row = conn.execute(
+            "SELECT id, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) "
+            "FROM users WHERE username = %s AND is_active FOR UPDATE",
+            (body.username,),
+        ).fetchone()
+        ok = verify_password(body.password, row[1] if row else _DUMMY_HASH)
+        if not (row and ok):
             if rl_on:
                 login_tracker.record_failure(body.username, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")

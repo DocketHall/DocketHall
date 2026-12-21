@@ -79,7 +79,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         const r = await fetch('/api/password-reset/request', {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
           body: JSON.stringify({ identifier: identifier.trim() }),
         });
         const data = await r.json().catch(() => ({}));
@@ -99,7 +99,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         const r = await fetch('/api/password-reset/confirm', {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
           body: JSON.stringify({ token: resetToken, new_password: password }),
         });
         const data = await r.json().catch(() => ({}));
@@ -124,7 +124,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       const r = await fetch(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           username: username.trim(),
           email: registerMode ? email.trim() : undefined,
@@ -189,7 +189,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                     const r = await fetch('/api/demo-login', {
                       method: 'POST',
                       credentials: 'same-origin',
-                      headers: { 'Content-Type': 'application/json' },
+                      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
                       body: JSON.stringify({ role }),
                     });
                     if (r.ok) {

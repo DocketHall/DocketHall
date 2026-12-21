@@ -517,6 +517,9 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 pd["object_key"] for pd in table_data.get("permit_documents", []) if pd.get("object_key")
             )
             object_keys.extend(
+                ps["object_key"] for ps in table_data.get("property_surveys", []) if ps.get("object_key")
+            )
+            object_keys.extend(
                 cs["object_key"] for cs in table_data.get("code_sections", []) if cs.get("object_key")
             )
             object_keys.extend(

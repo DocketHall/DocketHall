@@ -42,8 +42,8 @@ except ImportError:
 class Round111StaticTests(unittest.TestCase):
     def test_swarm_overlay_subnet_and_nginx_docs(self) -> None:
         stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertIn("subnet: 10.240.0.0/24", stack)
-        self.assertIn("TRUSTED_PROXIES: \"${TRUSTED_PROXIES:-127.0.0.1,10.240.0.0/24}\"", stack)
+        self.assertIn("subnet: ${FRONTEND_SUBNET:-10.240.0.0/24}", stack)
+        self.assertIn("TRUSTED_PROXIES: \"${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET:-10.240.0.0/24}}\"", stack)
         self.assertIn("secrets_encryption_key", stack)
 
         nginx = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")

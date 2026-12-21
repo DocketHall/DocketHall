@@ -18,6 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine
+        env:
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,22 +43,39 @@ jobs:
           cache: pip
           cache-dependency-path: api/requirements*.txt
 
-      - name: Run static security guard & Python dependency audit
+      - name: Install API & dev test dependencies
         run: |
+          pip install -r api/requirements-dev.txt
           pip install pip-audit==2.10.1
+
+      - name: Run static security guard, Ruff SAST & Python dependency audit
+        run: |
           python scripts/security_guard.py
+          ruff check api/app tests/ scripts/
           pip-audit -r api/requirements.txt
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Run Python unit & static tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Run API + Postgres integration tests
+        env:
+          CIVICDESK_TEST_PG: "1"
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: civicdesk_test
+          POSTGRES_USER: civicdesk
+          POSTGRES_PASSWORD: testpassword
+        run: pytest tests/api -v
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Audit & build frontend bundle
+      - name: Lint, typecheck, audit, test & build frontend bundle
         working-directory: web
-        run: npm ci && npm audit --audit-level=high && npm run build
+        run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm test && npm run build
 
   publish:
     needs: verify

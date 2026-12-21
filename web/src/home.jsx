@@ -473,7 +473,7 @@ function PublicHomePage() {
       const res = await fetch('/api/branding/home-text', {
         method: 'PUT',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           home_heading: homeHeadingDraft.trim(),
           home_intro_body: homeIntroDraft.trim(),
