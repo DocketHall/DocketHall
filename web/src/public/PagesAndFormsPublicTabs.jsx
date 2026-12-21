@@ -21,10 +21,12 @@ import CustomFieldsRenderer from '../core/CustomFieldsRenderer.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
+import { publicJson } from './publicJson.js';
 
 export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   const [data, setData] = useState({ pages: [], quick_links: [] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState(null);
   const lastScrolledInitialRef = useRef('');
@@ -36,9 +38,9 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
     const ctrl = new AbortController();
     loadAbortRef.current = ctrl;
     setLoading(true);
+    setLoadError('');
     const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    fetch(`/api/pages/public${qs}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : { pages: [], quick_links: [] }))
+    publicJson(`/api/pages/public${qs}`, { signal: ctrl.signal })
       .then((d) => {
         if (!ctrl.signal.aborted) {
           setData({ pages: d.pages || [], quick_links: d.quick_links || [] });
@@ -47,7 +49,8 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
       })
       .catch((err) => {
         if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
-          setData({ pages: [], quick_links: [] });
+          setData((prev) => ({ ...prev, pages: [] }));
+          setLoadError(err.message);
           setLoading(false);
         }
       });
@@ -133,10 +136,26 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
           />
         </div>
 
+        {!loading && !loadError && !q.trim() && initialItemId
+          && !data.pages.some((p) => p.slug === initialItemId || String(p.id) === String(initialItemId)) && (
+          <p role="status">
+            {initialItemId === 'accessibility-statement'
+              ? 'The city has not published its accessibility statement yet. If you need help using this site, or a document in another format, please contact City Hall.'
+              : 'That page is not available. It may have been moved or removed.'}
+          </p>
+        )}
+
         {loading ? (
           <p className="muted" role="status">Loading city info pages…</p>
+        ) : loadError ? (
+          <div role="alert" className="error-msg">
+            City information could not be loaded: {loadError}{' '}
+            <button type="button" className="btn sm" onClick={load}>Try Again</button>
+          </div>
         ) : data.pages.length === 0 ? (
-          <p className="muted" role="status">No city information pages published yet.</p>
+          <p className="muted" role="status">
+            {q.trim() ? 'No city information pages match your search.' : 'No city information pages published yet.'}
+          </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
             {data.pages.map((p) => {
@@ -196,13 +215,18 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   const [responses, setResponses] = useState({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
+  const [loadError, setLoadError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  // State updates too late to stop a second click in the same moment.
+  const submittingRef = useRef(false);
 
   const loadForms = useCallback(() => {
     setLoading(true);
-    fetch('/api/forms/public')
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => { setForms(Array.isArray(rows) ? rows : []); setLoading(false); })
-      .catch(() => { setForms([]); setLoading(false); });
+    setLoadError('');
+    publicJson('/api/forms/public')
+      .then((rows) => setForms(Array.isArray(rows) ? rows : []))
+      .catch((err) => { setForms([]); setLoadError(err.message); })
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => { loadForms(); }, [loadForms]);
@@ -211,37 +235,44 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
     setActiveFormId(initialItemId ? (Number(initialItemId) || null) : null);
   }, [initialItemId]);
 
+  // A result or thank-you message belongs to one form only.
+  useEffect(() => {
+    setSubmitted(false);
+    setResponses({});
+    setMsg({ text: '', isError: false });
+  }, [activeFormId]);
+
   const activeForm = forms.find((f) => f.id === activeFormId) || null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!activeForm) return;
+    if (!activeForm || submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setMsg({ text: '', isError: false });
     try {
-      const r = await fetch(`/api/forms/public/${activeForm.id}/submit`, {
+      const data = await publicJson(`/api/forms/public/${activeForm.id}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           submitter_name: subName.trim(),
           submitter_email: subEmail.trim(),
           responses,
         }),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.detail || 'Submission failed');
+      }, 'Submission failed');
       setMsg({
         text: activeForm.form_kind === 'poll' ? 'Thank you! Your vote has been recorded.' : 'Thank you! Your form has been submitted.',
         isError: false,
       });
       saveKnownContact({ name: subName, email: subEmail });
       setResponses({});
+      setSubmitted(true);
       if (data.poll_results) {
         setForms((prev) => prev.map((f) => (f.id === activeForm.id ? { ...f, poll_results: data.poll_results } : f)));
       }
     } catch (err) {
       setMsg({ text: err.message, isError: true });
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -254,6 +285,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
         </p>
         {loading ? (
           <p className="muted" role="status">Loading forms &amp; polls…</p>
+        ) : loadError ? (
+          <div role="alert" className="error-msg">
+            Forms could not be loaded: {loadError}{' '}
+            <button type="button" className="btn sm" onClick={loadForms}>Try Again</button>
+          </div>
         ) : forms.length === 0 ? (
           <p className="muted" role="status">No active forms or polls right now.</p>
         ) : (
@@ -309,6 +345,16 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           </div>
           {activeForm.description && <p className="muted" style={{ marginTop: 0 }}>{activeForm.description}</p>}
 
+          {submitted ? (
+            <div>
+              <div className="ok-msg" role="status">{msg.text}</div>
+              {activeForm.form_kind !== 'poll' && (
+                <button type="button" className="btn sm" onClick={() => { setSubmitted(false); setMsg({ text: '', isError: false }); }}>
+                  Submit Another Response
+                </button>
+              )}
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '.85rem' }}>
             {(!activeForm.allow_anonymous || activeForm.form_kind !== 'poll') && (
               <div className="row">
@@ -332,6 +378,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
             </div>
             {msg.text && <div id="pub-frm-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
           </form>
+          )}
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
             <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
@@ -339,7 +386,10 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
               {Object.entries(activeForm.poll_results.tallies || {}).map(([key, counts]) => (
-                <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
+                <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '.45rem', marginBottom: '.85rem' }}>
+                  <h4 style={{ margin: 0, fontSize: '.9rem' }}>
+                    {activeForm.poll_results.labels?.[key] || (activeForm.fields || []).find((f) => f.key === key)?.label || key}
+                  </h4>
                   {Object.entries(counts).map(([opt, cnt]) => {
                     const tot = activeForm.poll_results.total_votes || 0;
                     const pct = tot > 0 ? Math.round((cnt / tot) * 100) : 0;

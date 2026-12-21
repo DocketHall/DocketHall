@@ -17,13 +17,32 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { usePdfUpload } from '../records/shared/usePdfUpload.js';
 import { StructuredCodeBody } from './codeHelpers.jsx';
 
-export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
+function savedFields(section) {
+  return {
+    section_number: section.section_number || '',
+    article: section.article || '',
+    title: section.title || '',
+    ordinance_ref: section.ordinance_ref || '',
+    effective_date: section.effective_date || '',
+    summary: section.summary || '',
+    body: section.body || '',
+    source_pdf_url: section.source_pdf_url || '',
+    is_published: !!section.is_published,
+  };
+}
+
+/** Edits one section. To load another section, or a newer copy of this one, remount it with a new `key`. */
+export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, onReload }) {
+  // The copy on the server as this editor last saw it: saves send only what differs from it
+  const [saved, setSaved] = useState(() => ({ fields: savedFields(section), updatedAt: section.updated_at || '' }));
   const [secNum, setSecNum] = useState(section.section_number);
   const [article, setArticle] = useState(section.article || '');
   const [title, setTitle] = useState(section.title);
@@ -35,7 +54,10 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
   const [published, setPublished] = useState(!!section.is_published);
   const [changeSummary, setChangeSummary] = useState('');
   const [revisions, setRevisions] = useState([]);
+  const [revisionsErr, setRevisionsErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [saveErr, setSaveErr] = useState(null); // { message, stale }
+  const [notices, setNotices] = useState([]);
   const [previewMode, setPreviewMode] = useState(false);
   const [imgModalOpen, setImgModalOpen] = useState(false);
   const [imgFile, setImgFile] = useState(null);
@@ -45,7 +67,31 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
   const [imgBusy, setImgBusy] = useState(false);
   const [imgErr, setImgErr] = useState('');
   const taRef = useRef(null);
+  const headingRef = useRef(null);
   const showToast = useToast();
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  const showFailure = (err) => {
+    if (err?.status === 409) {
+      setSaveErr({ message: err.message, stale: /after you opened it/i.test(err.message) });
+    } else {
+      showToast(err.message, 'error');
+    }
+  };
+
+  /** Record what the server now holds, so later saves compare against it. */
+  const noteSaved = (fields, updatedAt) => {
+    setSaved((prev) => ({ fields: { ...prev.fields, ...fields }, updatedAt: updatedAt || prev.updatedAt }));
+  };
+
+  const fillBlankMetadata = (res) => {
+    if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
+    if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
+  };
 
   const insertImageMarkdown = (url, alt, caption = '') => {
     const cleanAlt = (alt || 'City Code figure').replace(/[[\]]/g, '').trim() || 'City Code figure';
@@ -102,39 +148,160 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
   };
 
   const loadRevisions = useCallback(async () => {
-    const list = await api(`/api/codification/sections/${section.id}/revisions`);
-    setRevisions(Array.isArray(list) ? list : []);
+    try {
+      const list = await api(`/api/codification/sections/${section.id}/revisions`);
+      setRevisions(Array.isArray(list) ? list : []);
+      setRevisionsErr('');
+    } catch (err) {
+      setRevisionsErr(err.message || 'The revision history could not be loaded.');
+    }
   }, [section.id]);
 
   useEffect(() => {
-    loadRevisions().catch(() => {});
+    loadRevisions();
   }, [loadRevisions]);
+
+  const refreshAfterSave = async () => {
+    await loadRevisions();
+    await onSaved();
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setSaveErr(null);
+    const current = {
+      section_number: secNum.trim(),
+      article: article.trim(),
+      title: title.trim(),
+      ordinance_ref: ordinance.trim(),
+      effective_date: effDate.trim(),
+      summary: summary.trim(),
+      body,
+      source_pdf_url: sourceUrl.trim(),
+      is_published: published,
+    };
+    const changes = Object.fromEntries(Object.entries(current).filter(([k, v]) => v !== saved.fields[k]));
+    if (changeSummary.trim()) changes.change_summary = changeSummary.trim();
+    if (!Object.keys(changes).length) {
+      showToast('No changes to save', 'ok');
+      return;
+    }
     setBusy(true);
     try {
-      await api(`/api/codification/sections/${section.id}`, {
+      const res = await api(`/api/codification/sections/${section.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          section_number: secNum.trim(),
-          article: article.trim(),
-          title: title.trim(),
-          ordinance_ref: ordinance.trim(),
-          effective_date: effDate.trim(),
-          summary: summary.trim(),
-          body,
-          source_pdf_url: sourceUrl.trim(),
-          is_published: published,
-          change_summary: changeSummary.trim(),
-        }),
+        body: JSON.stringify({ ...changes, expected_updated_at: saved.updatedAt || undefined }),
       });
+      noteSaved(current, res?.updated_at);
       setChangeSummary('');
-      showToast(`Saved Section ${secNum}`, 'ok');
-      await loadRevisions();
-      await onSaved();
+      setNotices([]);
+      showToast(`Saved Section ${current.section_number}`, 'ok');
+      await refreshAfterSave();
+    } catch (err) {
+      showFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reloadSection = async () => {
+    if (!(await confirmAction({
+      title: 'Reload this section?',
+      message: 'This loads the version that is saved now. Anything you typed here since your last save will be lost, so copy it first if you need it.',
+      confirmLabel: 'Reload section',
+      danger: true,
+    }))) return;
+    await onReload?.();
+  };
+
+  const handleSplit = async () => {
+    setBusy(true);
+    setSaveErr(null);
+    try {
+      const res = await api(`/api/codification/sections/${section.id}/split?apply=true`, {
+        method: 'POST',
+        body: JSON.stringify({ body, expected_updated_at: saved.updatedAt || undefined }),
+      });
+      if (res.applied) {
+        const text = res.preamble || '';
+        setBody(text);
+        fillBlankMetadata(res);
+        noteSaved({ body: text, ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' }, res.updated_at);
+        showToast(`Split into ${res.children_count} child section(s) (${res.scheme})`, 'ok');
+        await refreshAfterSave();
+      } else {
+        showToast('No sub-sections (e.g. 1., 2. or (a), (b)) detected to split', 'ok');
+      }
+    } catch (err) {
+      showFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExtract = async () => {
+    if (body.trim() && !(await confirmAction({
+      title: 'Replace the text in the editor?',
+      message: 'The text read from the PDF will replace the text in the editor. Nothing is saved until you choose Save Section.',
+      confirmLabel: 'Replace text',
+      danger: true,
+    }))) return;
+    setBusy(true);
+    setNotices([]);
+    try {
+      const res = await api(`/api/codification/sections/${section.id}/extract-pdf`, { method: 'POST' });
+      setNotices(res.warnings || []);
+      if (res.text) {
+        setBody(res.text);
+        fillBlankMetadata(res);
+        if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${res.pages} page(s)${res.used_ocr ? ', OCR' : ''})`);
+        showToast(`Extracted ${res.pages} page(s)${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
+      } else {
+        showToast('No extractable text found in PDF', 'error');
+      }
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePdfUpload = async (file) => {
+    const hasText = Boolean(body.trim());
+    const replaceText = hasText && await confirmAction({
+      title: 'Replace the section text?',
+      message: `Attach "${file.name}" and replace this section's text with the text in the PDF? Choose "Keep my text" to attach the PDF without changing the text.`,
+      confirmLabel: 'Replace text',
+      cancelLabel: 'Keep my text',
+      danger: true,
+    });
+    setBusy(true);
+    setSaveErr(null);
+    setNotices([]);
+    try {
+      const res = await uploadFile(`/api/codification/sections/${section.id}/pdf`, file, {
+        auto_extract: String(!hasText || replaceText),
+        replace_text: String(replaceText),
+        split_children: 'true',
+        enable_ocr: 'true',
+        expected_updated_at: saved.updatedAt,
+      });
+      setNotices(res.warnings || []);
+      if (res.extracted) {
+        setBody(res.body || '');
+        fillBlankMetadata(res);
+        noteSaved({ body: res.body || '', ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' }, res.updated_at);
+        showToast(
+          `PDF uploaded (${res.pages}p${res.used_ocr ? ', OCR' : ''}${res.children_created ? `, ${res.children_created} child sections created` : ''})`,
+          'ok',
+        );
+      } else {
+        noteSaved({}, res.updated_at);
+        showToast(res.text_kept || hasText ? 'Official PDF uploaded. The section text was not changed.' : 'Official PDF uploaded', 'ok');
+      }
+      await refreshAfterSave();
+    } catch (err) {
+      showFailure(err);
     } finally {
       setBusy(false);
     }
@@ -145,11 +312,11 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
       <div className="between" style={{ marginBottom: '.85rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
           <button type="button" className="btn sm" onClick={onBack}>&larr; All Code Chapters</button>
-          <h1 style={{ margin: 0 }}>Section {section.section_number} — {section.title}</h1>
+          <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>Section {saved.fields.section_number} — {saved.fields.title}</h1>
         </div>
         <div className="actions">
           <a className="btn sm" href={`/api/codification/sections/${section.id}/pdf`} target="_blank" rel="noreferrer">View Section PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <a className="btn sm" href={`/code?sec=${encodeURIComponent(section.section_number)}`} target="_blank" rel="noreferrer">Public Reader<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm" href={`/code?sec=${encodeURIComponent(saved.fields.section_number)}`} target="_blank" rel="noreferrer">Public Reader<span className="sr-only"> (opens in new tab)</span></a>
         </div>
       </div>
 
@@ -233,8 +400,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                       });
                       if (res.body) {
                         setBody(res.body);
-                        if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
-                        if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
+                        fillBlankMetadata(res);
                         if (!changeSummary.trim()) setChangeSummary('Cleaned & formatted code structure');
                         showToast(`Formatted (${res.subsection_count} subsections detected) — review and Save Section`, 'ok');
                       }
@@ -251,27 +417,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                   type="button"
                   className="btn sm"
                   disabled={busy || !body.trim()}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      const res = await api(`/api/codification/sections/${section.id}/split?apply=true`, {
-                        method: 'POST',
-                        body: JSON.stringify({ body }),
-                      });
-                      if (res.applied) {
-                        setBody(res.preamble || '');
-                        showToast(`Split into ${res.children_count} child section(s) (${res.scheme})`, 'ok');
-                        await loadRevisions();
-                        await onSaved();
-                      } else {
-                        showToast('No sub-sections (e.g. 1., 2. or (a), (b)) detected to split', 'ok');
-                      }
-                    } catch (err) {
-                      showToast(err.message, 'error');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={handleSplit}
                 >
                   Auto-Split Into Sub-Sections
                 </button>
@@ -343,11 +489,11 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                   </div>
                 </div>
                 <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                  <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Insert Image by URL</strong>
+                  <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Use an Image Already on This Site</strong>
                   <div className="row" style={{ alignItems: 'center' }}>
                     <input
                       aria-label="Image URL"
-                      placeholder="https://... or /api/gallery/..."
+                      placeholder="/api/gallery/..."
                       style={{ flex: 1 }}
                       value={imgUrlInput}
                       onChange={(e) => setImgUrlInput(e.target.value)}
@@ -356,9 +502,9 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                       type="button"
                       className="btn sm"
                       onClick={() => {
-                        const clean = safeHttpUrl(imgUrlInput.trim());
-                        if (!clean) {
-                          setImgErr('Enter a valid URL starting with https://, http://, or /.');
+                        const clean = imgUrlInput.trim();
+                        if (!clean.startsWith('/') || !safeHttpUrl(clean)) {
+                          setImgErr('Use an image stored on this site (an address starting with /). To use a picture from elsewhere, upload it above.');
                           return;
                         }
                         if (!imgAlt.trim()) {
@@ -388,6 +534,25 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
             </label>
           </div>
 
+          {notices.length > 0 && (
+            <div role="status" className="code-lib-notice" style={{ marginBottom: '.75rem' }}>
+              <strong>Check the text against the PDF:</strong>
+              <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+                {notices.map((n, i) => <li key={i}>{n}</li>)}
+              </ul>
+            </div>
+          )}
+          {saveErr && (
+            <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+              {saveErr.message}
+              {saveErr.stale && onReload && (
+                <div style={{ marginTop: '.4rem' }}>
+                  <button type="button" className="btn sm" onClick={reloadSection}>Reload Section</button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="between">
             <button type="submit" className="btn primary" disabled={busy}>Save Section</button>
             <div className="actions">
@@ -395,25 +560,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 type="button"
                 className="btn sm"
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const res = await api(`/api/codification/sections/${section.id}/extract-pdf`, { method: 'POST' });
-                    if (res.text) {
-                      setBody(res.text);
-                      if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
-                      if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
-                      if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${res.pages} page(s)${res.used_ocr ? ', OCR' : ''})`);
-                      showToast(`Extracted ${res.pages} page(s)${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
-                    } else {
-                      showToast('No extractable text found in PDF', 'error');
-                    }
-                  } catch (err) {
-                    showToast(err.message, 'error');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                onClick={handleExtract}
               >
                 Import Text from PDF (OCR fallback)
               </button>
@@ -422,37 +569,13 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                 type="file"
                 accept="application/pdf,.pdf"
                 hidden
-                onChange={async (e) => {
+                onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (!f) return;
-                  const fd = new FormData();
-                  fd.append('file', f);
-                  fd.append('auto_extract', 'true');
-                  fd.append('split_children', 'true');
-                  fd.append('enable_ocr', 'true');
-                  try {
-                    const res = await api(`/api/codification/sections/${section.id}/pdf`, { method: 'POST', body: fd });
-                    if (res.extracted) {
-                      setBody(res.body || '');
-                      if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
-                      if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
-                      showToast(
-                        `PDF uploaded (${res.pages}p${res.used_ocr ? ', OCR' : ''}${res.children_created ? `, ${res.children_created} child sections created` : ''})`,
-                        'ok',
-                      );
-                    } else {
-                      showToast('Official PDF uploaded', 'ok');
-                    }
-                    await loadRevisions();
-                    await onSaved();
-                  } catch (err) {
-                    showToast(err.message, 'error');
-                  } finally {
-                    e.target.value = '';
-                  }
+                  e.target.value = '';
+                  if (f) handlePdfUpload(f);
                 }}
               />
-              <button type="button" className="btn sm" onClick={() => document.getElementById(`sec-pdf-up-${section.id}`)?.click()}>
+              <button type="button" className="btn sm" disabled={busy} onClick={() => document.getElementById(`sec-pdf-up-${section.id}`)?.click()}>
                 Upload &amp; Auto-Extract PDF
               </button>
             </div>
@@ -462,7 +585,12 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
 
       <div className="card">
         <h2>City Code Revision History</h2>
-        {!revisions.length ? (
+        {revisionsErr ? (
+          <div className="error-msg" role="alert">
+            {revisionsErr}{' '}
+            <button type="button" className="btn sm" onClick={loadRevisions}>Try again</button>
+          </div>
+        ) : !revisions.length ? (
           <p className="muted">No revisions recorded yet.</p>
         ) : (
           <div role="region" tabIndex={0} aria-label="City Code Revision History" style={{ overflowX: 'auto' }}>
@@ -495,6 +623,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
           </div>
         )}
       </div>
+      {overrideDialog}
     </section>
   );
 }

@@ -33,6 +33,7 @@ from .agendas import _bucket, _storage
 from .audit import record_audit
 from .auth import current_user, has_permission, require_not_demo_mode, require_permission
 from .blog_utils import detect_safe_image_type, strip_image_metadata
+from .civic_time import CITY_TODAY_SQL
 from .db import pool
 from .registry import require_public_card_enabled
 from .storage import get_object_or_404, read_object_limited, staged_object
@@ -204,7 +205,7 @@ def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None =
             count_row = conn.execute(
                 "SELECT COUNT(*), MIN(id) FROM photo_items "
                 "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
-                "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
+                f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
                 (aid,),
             ).fetchone()
         else:
@@ -214,7 +215,8 @@ def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None =
             ).fetchone()
         resolved_count = int(count_row[0] or 0) if count_row else 0
         resolved_first = count_row[1] if count_row else None
-    effective_cover = cover_id or resolved_first
+    # Public queries already resolve a cover that visitors are allowed to see.
+    effective_cover = resolved_first if public_only else (cover_id or resolved_first)
     return {
         "id": aid,
         "slug": r[1],
@@ -248,11 +250,11 @@ def list_public_albums():
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
-                "SELECT {}, COUNT(p.id), MIN(p.id) "
+                "SELECT {}, COUNT(p.id), COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) "
                 "FROM photo_albums a "
                 "LEFT JOIN photo_items p ON p.album_id = a.id "
                 "AND p.is_published = TRUE AND p.publish_at <= now() "
-                "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
                 "WHERE a.is_public = TRUE "
                 "GROUP BY a.id "
                 "ORDER BY a.sort_order ASC, a.id DESC"
@@ -262,17 +264,17 @@ def list_public_albums():
 
 
 @router.get("/public/albums/{album_ref}", dependencies=[Depends(require_public_card_enabled("gallery"))])
-def get_public_album(album_ref: str):
+def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
     ref = album_ref.strip()
     with pool.connection() as conn:
         if ref.isdigit():
             row = conn.execute(
                 sql.SQL(
-                    "SELECT {}, COUNT(p.id), MIN(p.id) "
+                    "SELECT {}, COUNT(p.id), COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) "
                     "FROM photo_albums a "
                     "LEFT JOIN photo_items p ON p.album_id = a.id "
                     "AND p.is_published = TRUE AND p.publish_at <= now() "
-                    "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                    f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
                     "WHERE a.id = %s AND a.is_public = TRUE GROUP BY a.id"
                 ).format(sql.SQL(_ALBUM_COLS_A)),
                 (int(ref),),
@@ -280,11 +282,11 @@ def get_public_album(album_ref: str):
         else:
             row = conn.execute(
                 sql.SQL(
-                    "SELECT {}, COUNT(p.id), MIN(p.id) "
+                    "SELECT {}, COUNT(p.id), COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) "
                     "FROM photo_albums a "
                     "LEFT JOIN photo_items p ON p.album_id = a.id "
                     "AND p.is_published = TRUE AND p.publish_at <= now() "
-                    "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                    f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
                     "WHERE a.slug = %s AND a.is_public = TRUE GROUP BY a.id"
                 ).format(sql.SQL(_ALBUM_COLS_A)),
                 (ref,),
@@ -296,10 +298,10 @@ def get_public_album(album_ref: str):
             sql.SQL(
                 "SELECT {} FROM photo_items "
                 "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
-                "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
-                "ORDER BY sort_order ASC, id ASC LIMIT 500"
+                f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
+                "ORDER BY sort_order ASC, id ASC LIMIT 500 OFFSET %s"
             ).format(sql.SQL(_PHOTO_COLS)),
-            (row[0],),
+            (row[0], offset),
         ).fetchall()
         album["photos"] = [_photo_dict(p, album["title"]) for p in photos]
         return album
@@ -319,7 +321,7 @@ def get_photo_image(photo_id: int, request: Request):
                 "SELECT p.object_key, p.content_type, p.filename, "
                 "       (a.is_public AND p.is_published "
                 "        AND (p.publish_at IS NULL OR p.publish_at <= now()) "
-                "        AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)) "
+                f"        AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})) "
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE p.id = %s",
                 (photo_id,),
@@ -330,7 +332,7 @@ def get_photo_image(photo_id: int, request: Request):
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE p.id = %s AND a.is_public = TRUE AND p.is_published = TRUE "
                 "  AND (p.publish_at IS NULL OR p.publish_at <= now()) "
-                "  AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)",
+                f"  AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})",
                 (photo_id,),
             ).fetchone()
     if not row or not row[0]:
@@ -367,7 +369,7 @@ def like_public_photo(photo_id: int):
             "FROM photo_albums a "
             "WHERE p.id = %s AND p.album_id = a.id AND a.is_public = TRUE AND a.allow_likes = TRUE "
             "AND p.is_published = TRUE AND p.publish_at <= now() "
-            "AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+            f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
             "RETURNING p.id, p.likes_count",
             (photo_id,),
         ).fetchone()
@@ -440,7 +442,7 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
                 "UPDATE photo_albums SET "
                 "title = COALESCE(%s, title), "
                 "description = COALESCE(%s, description), "
-                "cover_photo_id = COALESCE(%s, cover_photo_id), "
+                "cover_photo_id = CASE WHEN %s THEN %s ELSE cover_photo_id END, "
                 "sort_order = COALESCE(%s, sort_order), "
                 "is_public = COALESCE(%s, is_public), "
                 "allow_likes = COALESCE(%s, allow_likes), "
@@ -450,6 +452,7 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
             (
                 body.title.strip() if body.title is not None else None,
                 body.description.strip() if body.description is not None else None,
+                "cover_photo_id" in body.model_fields_set,
                 body.cover_photo_id,
                 body.sort_order,
                 body.is_public,
@@ -486,6 +489,8 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
 def list_photos(
     album_id: int | None = Query(None),
     q: str = Query("", max_length=120),
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage", "notices.manage")),
 ):
     """List gallery photos for management and for picking images inside Blog Posts / City Pages."""
@@ -506,9 +511,9 @@ def list_photos(
                 "p.uploaded_by, p.created_at, p.updated_at, a.title "
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE {} "
-                "ORDER BY p.sort_order ASC, p.id DESC LIMIT 200"
+                "ORDER BY p.sort_order ASC, p.id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(" AND ").join(sql.SQL(c) for c in clauses)),
-            tuple(params),
+            (*params, limit, offset),
         ).fetchall()
         return [_photo_dict(r[:17], r[17]) for r in rows]
 
@@ -604,7 +609,9 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
         raise HTTPException(status_code=400, detail="Alternative (Alt) Text cannot be empty")
     pub_ts = _parse_optional_ts(body.publish_at) if body.publish_at is not None else None
     exp_dt = _parse_optional_date(body.expires_at) if body.expires_at is not None else None
-    clear_exp = body.expires_at is not None and not body.expires_at.strip()
+    clear_exp = "expires_at" in body.model_fields_set and exp_dt is None
+    # Clearing the start date means "show it now"; a photo already showing keeps its date.
+    clear_pub = "publish_at" in body.model_fields_set and pub_ts is None
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -615,7 +622,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
                 "caption = COALESCE(%s, caption), "
                 "credit = COALESCE(%s, credit), "
                 "is_published = COALESCE(%s, is_published), "
-                "publish_at = COALESCE(%s, publish_at), "
+                "publish_at = CASE WHEN %s THEN LEAST(publish_at, now()) ELSE COALESCE(%s, publish_at) END, "
                 "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
                 "sort_order = COALESCE(%s, sort_order), "
                 "updated_at = now() "
@@ -627,6 +634,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
                 body.caption.strip() if body.caption is not None else None,
                 body.credit.strip() if body.credit is not None else None,
                 body.is_published,
+                clear_pub,
                 pub_ts,
                 clear_exp,
                 exp_dt,

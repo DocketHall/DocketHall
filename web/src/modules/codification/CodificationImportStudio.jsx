@@ -20,7 +20,53 @@ import React, { useCallback, useState } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import ImportProblems from './ImportProblems.jsx';
+import { emptySyncResult, syncLinkedPdfs } from './linkedPdfSync.js';
 import { PreviewTreeNode } from './SectionEditor.jsx';
+
+// A batch is one request, and the web server refuses bodies over 100 MB
+const MAX_BATCH_FILES = 3;
+const MAX_BATCH_BYTES = 90 * 1024 * 1024;
+
+const SUMMARY_COUNTS = [
+  'files_processed', 'chapters_created', 'sections_created', 'sections_updated', 'sections_skipped',
+  'children_created', 'children_updated', 'ocr_files',
+];
+
+function emptySummary() {
+  return { ...Object.fromEntries(SUMMARY_COUNTS.map((k) => [k, 0])), warnings: [], failed: [] };
+}
+
+function addToSummary(summary, res) {
+  for (const k of SUMMARY_COUNTS) summary[k] += res[k] || 0;
+  summary.warnings.push(...(res.warnings || []));
+  summary.failed.push(...(res.failed || []));
+}
+
+function summaryText(summary) {
+  return `${summary.chapters_created} chapter(s), ${summary.sections_created + summary.children_created} created, `
+    + `${summary.sections_updated + summary.children_updated} updated${summary.failed.length ? `, ${summary.failed.length} failed` : ''}`;
+}
+
+/** The part of an edited preview that came from one upload batch, without the batch markers. */
+function chaptersFromBatch(chapters, batchIndex) {
+  return chapters
+    .map((ch) => ({
+      ...ch,
+      sections: ch.sections.filter((s) => s._batch === batchIndex).map(({ _batch, ...sec }) => sec),
+    }))
+    .filter((ch) => ch.sections.length > 0);
+}
+
+/** A section's text followed by all of its sub-sections, at every level. */
+function flattenedText(node) {
+  const parts = [node.body || ''];
+  for (const c of node.children || []) {
+    const text = flattenedText(c);
+    parts.push(`${c.section_number}. ${c.title}${text ? `\n\n${text}` : ''}`);
+  }
+  return parts.filter(Boolean).join('\n\n');
+}
 
 function mergePreviewTree(responses) {
   const chapters = [];
@@ -33,7 +79,7 @@ function mergePreviewTree(responses) {
   let totalNodes = 0;
   let totalSections = 0;
 
-  for (const res of responses) {
+  for (const [batchIndex, res] of responses.entries()) {
     filesProcessed += res.files_processed || 0;
     ocrFiles += res.ocr_files || 0;
     ocrPages += res.ocr_pages || 0;
@@ -49,7 +95,7 @@ function mergePreviewTree(responses) {
         chapMap.set(key, bucket);
         chapters.push(bucket);
       }
-      bucket.sections.push(...(ch.sections || []));
+      bucket.sections.push(...(ch.sections || []).map((sec) => ({ ...sec, _batch: batchIndex })));
     }
   }
   return {
@@ -92,28 +138,29 @@ async function collectDroppedFiles(entry) {
 function buildUploadBatches(files) {
   const batches = [];
   let cur = [];
+  let curBytes = 0;
+  const flush = () => {
+    if (cur.length) batches.push(cur);
+    cur = [];
+    curBytes = 0;
+  };
   for (const f of files) {
     const lower = (f.name || '').toLowerCase();
     if (lower.endsWith('.zip')) {
-      if (cur.length) {
-        batches.push(cur);
-        cur = [];
-      }
+      flush();
       batches.push([f]);
     } else if (lower.endsWith('.pdf')) {
+      if (cur.length >= MAX_BATCH_FILES || curBytes + (f.size || 0) > MAX_BATCH_BYTES) flush();
       cur.push(f);
-      if (cur.length >= 3) {
-        batches.push(cur);
-        cur = [];
-      }
+      curBytes += f.size || 0;
     }
   }
-  if (cur.length) batches.push(cur);
+  flush();
   return batches;
 }
 
 
-export default function CodificationImportStudio({ chapters, onRefresh }) {
+export default function CodificationImportStudio({ me, chapters, onRefresh }) {
   const showToast = useToast();
   const [studioTab, setStudioTab] = useState('upload'); // 'upload' | 'urls' | 'sync'
   const [importFiles, setImportFiles] = useState([]);
@@ -124,7 +171,9 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
   const [importEnableOcr, setImportEnableOcr] = useState(true);
   const [importPublishImmediately, setImportPublishImmediately] = useState(true);
   const [importPreview, setImportPreview] = useState(null);
-  const [importPreviewOrigin, setImportPreviewOrigin] = useState('upload'); // 'upload' | 'urls'
+  // The uploads behind the preview, one entry per batch; null when the preview came from URLs
+  const [previewBatches, setPreviewBatches] = useState(null);
+  const [overrideReason, setOverrideReason] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const [progressInfo, setProgressInfo] = useState(null); // { label, done, total }
   const [importSummary, setImportSummary] = useState(null);
@@ -136,6 +185,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
   const [selectedUrls, setSelectedUrls] = useState(() => new Set());
   const [urlFilter, setUrlFilter] = useState('');
   const [discoverPageTitle, setDiscoverPageTitle] = useState('');
+  const [discoverWarnings, setDiscoverWarnings] = useState([]);
 
   // Linked-PDF sync state
   const [bulkOnlyEmpty, setBulkOnlyEmpty] = useState(true);
@@ -174,16 +224,19 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
       const next = structuredClone(prev);
       let ref = next.chapters[path[0]].sections[path[1]];
       for (let i = 2; i < path.length; i += 1) ref = ref.children[path[i]];
-      const merged = [ref.body || ''];
-      for (const c of ref.children || []) {
-        merged.push(`${c.section_number}. ${c.title}${c.body ? `\n\n${c.body}` : ''}`);
-      }
-      ref.body = merged.filter(Boolean).join('\n\n');
+      ref.body = flattenedText(ref);
       ref.body_preview = ref.body.slice(0, 360);
       ref.node_type = 'section';
       ref.children = [];
       return next;
     });
+  };
+
+  // Clear the input so choosing the same files again still counts as a change
+  const queueFromInput = (e) => {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (picked.length) queueFiles(picked);
   };
 
   const removePreviewChild = (path) => {
@@ -198,76 +251,59 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
     });
   };
 
+  const uploadForm = (files, commit) => {
+    const fd = new FormData();
+    for (const f of files) fd.append('files', f);
+    fd.append('commit', String(commit));
+    fd.append('overwrite_existing', String(importOverwrite));
+    fd.append('split_children', String(importSplitChildren));
+    fd.append('enable_ocr', String(importEnableOcr));
+    fd.append('publish_immediately', String(importPublishImmediately));
+    if (importTargetChapId) fd.append('target_chapter_id', importTargetChapId);
+    if (overrideReason.trim()) fd.append('override_reason', overrideReason.trim());
+    return fd;
+  };
+
   const runBatchedPdfImport = async (commit) => {
     if (!importFiles.length) return;
     const batches = buildUploadBatches(importFiles);
     setImportBusy(true);
     setImportSummary(null);
+    const previewResponses = [];
+    const summary = emptySummary();
+    let doneBatches = 0;
+    let processedFiles = 0;
     try {
-      const previewResponses = [];
-      const agg = {
-        files_processed: 0,
-        chapters_created: 0,
-        sections_created: 0,
-        sections_updated: 0,
-        children_created: 0,
-        children_updated: 0,
-        ocr_files: 0,
-        warnings: [],
-      };
-      let processedFiles = 0;
-      for (let i = 0; i < batches.length; i += 1) {
-        const batch = batches[i];
+      for (const batch of batches) {
         setProgressInfo({
-          label: `${commit ? 'Importing' : 'Analyzing'} batch ${i + 1}/${batches.length} (${batch.map(f => f.name).join(', ')})`,
+          label: `${commit ? 'Importing' : 'Analyzing'} batch ${doneBatches + 1}/${batches.length} (${batch.map(f => f.name).join(', ')})`,
           done: processedFiles,
           total: importFiles.length,
         });
-        const fd = new FormData();
-        for (const f of batch) fd.append('files', f);
-        fd.append('commit', String(commit));
-        fd.append('overwrite_existing', String(importOverwrite));
-        fd.append('split_children', String(importSplitChildren));
-        fd.append('enable_ocr', String(importEnableOcr));
-        fd.append('publish_immediately', String(importPublishImmediately));
-        if (importTargetChapId) fd.append('target_chapter_id', importTargetChapId);
-        const res = await api('/api/codification/import-pdfs', { method: 'POST', body: fd });
+        const res = await api('/api/codification/import-pdfs', { method: 'POST', body: uploadForm(batch, commit) });
         processedFiles += batch.length;
-        if (!commit) {
-          previewResponses.push(res);
-        } else {
-          agg.files_processed += res.files_processed || 0;
-          agg.chapters_created += res.chapters_created || 0;
-          agg.sections_created += res.sections_created || 0;
-          agg.sections_updated += res.sections_updated || 0;
-          agg.children_created += res.children_created || 0;
-          agg.children_updated += res.children_updated || 0;
-          agg.ocr_files += res.ocr_files || 0;
-          if (Array.isArray(res.warnings)) agg.warnings.push(...res.warnings);
-        }
+        doneBatches += 1;
+        if (commit) addToSummary(summary, res);
+        else previewResponses.push(res);
       }
       if (!commit) {
         const merged = mergePreviewTree(previewResponses);
         setImportPreview(merged);
-        setImportPreviewOrigin('upload');
+        setPreviewBatches(batches);
         showToast(`Analyzed ${merged.files_processed} PDF(s) — ${merged.total_nodes || merged.total_sections} node(s)`, 'ok');
       } else {
-        setImportSummary(agg);
         setImportPreview(null);
-        setImportFiles([]);
-        const inp = document.getElementById('codification-bulk-files');
-        if (inp) inp.value = '';
-        const fld = document.getElementById('codification-bulk-folder');
-        if (fld) fld.value = '';
-        showToast(
-          `Imported ${agg.files_processed} PDF(s): ${agg.chapters_created} chaps, ${agg.sections_created + agg.children_created} created, ${agg.sections_updated + agg.children_updated} updated`,
-          'ok',
-        );
-        await onRefresh();
+        showToast(`Imported ${summary.files_processed} PDF(s): ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
       }
     } catch (err) {
       showToast(err.message || 'Bulk PDF import failed', 'error');
     } finally {
+      if (commit && doneBatches) {
+        // Leave only what still has to be imported, so trying again does not repeat finished files
+        setImportFiles(batches.slice(doneBatches).flat());
+        setImportSummary(summary);
+        await onRefresh();
+      }
       setProgressInfo(null);
       setImportBusy(false);
     }
@@ -277,56 +313,50 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
     if (!importPreview?.chapters?.length) return;
     setImportBusy(true);
     setImportSummary(null);
+    const summary = emptySummary();
+    let remaining = importPreview.chapters;
+    let committed = false;
     try {
-      const canAttachSmallUploads = (
-        importPreviewOrigin === 'upload'
-        && importFiles.length > 0
-        && importFiles.length <= 15
-        && !importFiles.some((f) => (f.name || '').toLowerCase().endsWith('.zip'))
-      );
-      let res;
-      if (canAttachSmallUploads) {
-        const fd = new FormData();
-        for (const f of importFiles) fd.append('files', f);
-        fd.append('commit', 'true');
-        fd.append('overwrite_existing', String(importOverwrite));
-        fd.append('split_children', String(importSplitChildren));
-        fd.append('enable_ocr', String(importEnableOcr));
-        fd.append('publish_immediately', String(importPublishImmediately));
-        if (importTargetChapId) fd.append('target_chapter_id', importTargetChapId);
-        fd.append('override_tree_json', JSON.stringify(importPreview.chapters));
-        res = await api('/api/codification/import-pdfs', { method: 'POST', body: fd });
+      if (previewBatches) {
+        // Send each batch's files with its part of the reviewed tree, so every PDF stays with its sections
+        for (const [i, files] of previewBatches.entries()) {
+          const part = chaptersFromBatch(importPreview.chapters, i);
+          if (!part.length) continue;
+          setProgressInfo({ label: `Saving batch ${i + 1}/${previewBatches.length}…`, done: i, total: previewBatches.length });
+          const fd = uploadForm(files, true);
+          fd.append('override_tree', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'tree.json');
+          addToSummary(summary, await api('/api/codification/import-pdfs', { method: 'POST', body: fd }));
+          committed = true;
+          remaining = remaining
+            .map((ch) => ({ ...ch, sections: ch.sections.filter((s) => s._batch !== i) }))
+            .filter((ch) => ch.sections.length > 0);
+        }
         setImportFiles([]);
       } else {
-        res = await api('/api/codification/import-tree', {
+        addToSummary(summary, await api('/api/codification/import-tree', {
           method: 'POST',
           body: JSON.stringify({
-            chapters: importPreview.chapters,
+            chapters: importPreview.chapters.map((ch) => ({ ...ch, sections: ch.sections.map(({ _batch, ...sec }) => sec) })),
             target_chapter_id: importTargetChapId ? Number(importTargetChapId) : null,
             overwrite_existing: importOverwrite,
             publish_immediately: importPublishImmediately,
           }),
-        });
+        }));
+        summary.files_processed = importPreview.files_processed || 0;
+        committed = true;
       }
-      setImportPreview(null);
-      setImportSummary({
-        files_processed: importPreview.files_processed || 0,
-        chapters_created: res.chapters_created || 0,
-        sections_created: res.sections_created || 0,
-        sections_updated: res.sections_updated || 0,
-        children_created: res.children_created || 0,
-        children_updated: res.children_updated || 0,
-        ocr_files: importPreview.ocr_files || 0,
-        warnings: res.warnings || [],
-      });
-      showToast(
-        `Committed: ${res.chapters_created} chapter(s), ${res.sections_created + (res.children_created || 0)} created, ${res.sections_updated + (res.children_updated || 0)} updated`,
-        'ok',
-      );
-      await onRefresh();
+      remaining = [];
+      showToast(`Committed: ${summaryText(summary)}`, 'ok');
     } catch (err) {
       showToast(err.message || 'Failed to commit preview tree', 'error');
     } finally {
+      if (committed) {
+        summary.ocr_files = importPreview.ocr_files || 0;
+        setImportPreview(remaining.length ? { ...importPreview, chapters: remaining } : null);
+        setImportSummary(summary);
+        await onRefresh();
+      }
+      setProgressInfo(null);
       setImportBusy(false);
     }
   };
@@ -345,11 +375,8 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
       setDiscoverPageTitle(res.page_title || '');
       setDiscoveredUrls(items);
       setSelectedUrls(new Set(items.map((it) => it.url)));
-      if ((res.warnings || []).length) {
-        showToast(res.warnings[0], 'error');
-      } else {
-        showToast(`Found ${items.length} PDF link(s)`, 'ok');
-      }
+      setDiscoverWarnings(res.warnings || []);
+      showToast(`Found ${items.length} PDF link(s)`, items.length ? 'ok' : 'error');
     } catch (err) {
       showToast(err.message || 'URL scan failed', 'error');
     } finally {
@@ -362,19 +389,10 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
     if (!items.length) return;
     setImportBusy(true);
     setImportSummary(null);
+    const previewResponses = [];
+    const summary = emptySummary();
+    let committed = false;
     try {
-      const previewResponses = [];
-      const agg = {
-        files_processed: 0,
-        chapters_created: 0,
-        sections_created: 0,
-        sections_updated: 0,
-        children_created: 0,
-        children_updated: 0,
-        ocr_files: 0,
-        warnings: [],
-        failed: [],
-      };
       for (let i = 0; i < items.length; i += 3) {
         const chunk = items.slice(i, i + 3);
         setProgressInfo({
@@ -394,36 +412,28 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
             publish_immediately: importPublishImmediately,
           }),
         });
-        if (!commit) {
-          previewResponses.push(res);
+        if (commit) {
+          addToSummary(summary, res);
+          committed = true;
         } else {
-          agg.files_processed += res.files_processed || 0;
-          agg.chapters_created += res.chapters_created || 0;
-          agg.sections_created += res.sections_created || 0;
-          agg.sections_updated += res.sections_updated || 0;
-          agg.children_created += res.children_created || 0;
-          agg.children_updated += res.children_updated || 0;
-          agg.ocr_files += res.ocr_files || 0;
-          if (Array.isArray(res.warnings)) agg.warnings.push(...res.warnings);
-          if (Array.isArray(res.failed)) agg.failed.push(...res.failed);
+          previewResponses.push(res);
         }
       }
       if (!commit) {
         const merged = mergePreviewTree(previewResponses);
         setImportPreview(merged);
-        setImportPreviewOrigin('urls');
+        setPreviewBatches(null);
         showToast(`Preview ready: ${merged.files_processed} URL PDF(s), ${merged.total_nodes} node(s)`, 'ok');
       } else {
-        setImportSummary(agg);
-        showToast(
-          `URL import complete: ${agg.files_processed} PDFs, ${agg.sections_created + agg.children_created} created, ${agg.sections_updated + agg.children_updated} updated`,
-          'ok',
-        );
-        await onRefresh();
+        showToast(`URL import complete: ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
       }
     } catch (err) {
       showToast(err.message || 'URL import failed', 'error');
     } finally {
+      if (committed) {
+        setImportSummary(summary);
+        await onRefresh();
+      }
       setProgressInfo(null);
       setImportBusy(false);
     }
@@ -434,40 +444,32 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
     if (!targets.length) return;
     setImportBusy(true);
     setBulkResult(null);
-    const agg = { imported: 0, children_created: 0, children_updated: 0, ocr_used_count: 0, reformatted: 0, skipped: 0, failed: [] };
+    const agg = emptySyncResult();
     try {
       for (let i = 0; i < targets.length; i += 1) {
         const ch = targets[i];
-        setProgressInfo({
-          label: `Syncing ${ch.code_prefix} (${i + 1}/${targets.length})…`,
+        const showProgress = (done = 0, total = 0) => setProgressInfo({
+          label: `Syncing ${ch.code_prefix} (${i + 1}/${targets.length})${total ? `, ${done} of ${total} sections` : ''}…`,
           done: i,
           total: targets.length,
         });
-        const res = await api('/api/codification/import-linked-pdfs', {
-          method: 'POST',
-          body: JSON.stringify({
-            chapter_id: ch.id,
-            only_empty: bulkOnlyEmpty,
-            reformat_existing: bulkReformat,
-            split_children: importSplitChildren,
-            enable_ocr: importEnableOcr,
-            split_existing_monoliths: importSplitChildren,
-          }),
-        });
-        agg.imported += res.imported || 0;
-        agg.children_created += res.children_created || 0;
-        agg.children_updated += res.children_updated || 0;
-        agg.ocr_used_count += res.ocr_used_count || 0;
-        agg.reformatted += res.reformatted || 0;
-        agg.skipped += res.skipped || 0;
-        if (Array.isArray(res.failed)) agg.failed.push(...res.failed);
+        showProgress();
+        await syncLinkedPdfs({
+          chapter_id: ch.id,
+          only_empty: bulkOnlyEmpty,
+          reformat_existing: bulkReformat,
+          split_children: importSplitChildren,
+          enable_ocr: importEnableOcr,
+          split_existing_monoliths: importSplitChildren,
+        }, agg, showProgress);
       }
-      setBulkResult(agg);
-      showToast(`Imported ${agg.imported}, created ${agg.children_created} sub-sections (OCR on ${agg.ocr_used_count} files)`, 'ok');
-      await onRefresh();
+      const failNote = agg.failed.length ? `, ${agg.failed.length} failed` : '';
+      showToast(`Imported ${agg.imported}, created ${agg.children_created} sub-sections (OCR on ${agg.ocr_used_count} files)${failNote}`, agg.failed.length ? 'error' : 'ok');
     } catch (err) {
       showToast(err.message || 'Linked PDF sync failed', 'error');
     } finally {
+      setBulkResult(agg);
+      await onRefresh();
       setProgressInfo(null);
       setImportBusy(false);
     }
@@ -554,6 +556,19 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
           </div>
         </div>
 
+        {studioTab === 'upload' && me?.role === 'admin' && (
+          <div className="field" style={{ marginBottom: '.75rem' }}>
+            <label htmlFor="codification-override-reason">Reason for attaching PDFs that fail the accessibility policy (optional, kept in the audit log)</label>
+            <input
+              id="codification-override-reason"
+              maxLength={500}
+              value={overrideReason}
+              onChange={(e) => setOverrideReason(e.target.value)}
+              placeholder="Leave blank to import the text without attaching those PDFs"
+            />
+          </div>
+        )}
+
         {/* TAB 1: DRAG-AND-DROP FOLDER / ZIP / PDFs */}
         {studioTab === 'upload' && (
           <div>
@@ -588,7 +603,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                 multiple
                 accept=".pdf,.zip,application/pdf,application/zip"
                 hidden
-                onChange={(e) => queueFiles(e.target.files)}
+                onChange={queueFromInput}
               />
               <input
                 id="codification-bulk-folder"
@@ -597,7 +612,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                 webkitdirectory=""
                 directory=""
                 hidden
-                onChange={(e) => queueFiles(e.target.files)}
+                onChange={queueFromInput}
               />
               <div className="actions" style={{ justifyContent: 'center' }}>
                 <button type="button" className="btn sm" disabled={importBusy} onClick={() => document.getElementById('codification-bulk-files')?.click()}>
@@ -679,6 +694,8 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                 </div>
               </div>
             </details>
+
+            <ImportProblems warnings={discoverWarnings} />
 
             {discoveredUrls.length > 0 && (
               <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: '.75rem', background: '#f8fafc', marginBottom: '.75rem' }}>
@@ -797,11 +814,7 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
                 </button>
               </div>
             </div>
-            {(importPreview.warnings || []).length > 0 && (
-              <div role="alert" className="error-msg" style={{ marginBottom: '.5rem' }}>
-                {importPreview.warnings.join(' | ')}
-              </div>
-            )}
+            <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
             <div style={{ display: 'grid', gap: '.65rem', maxHeight: 400, overflowY: 'auto' }}>
               {importPreview.chapters.map((ch, cIdx) => (
                 <div key={cIdx} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem .8rem' }}>
@@ -834,19 +847,22 @@ export default function CodificationImportStudio({ chapters, onRefresh }) {
             <strong>{importSummary.chapters_created}</strong> chapter(s) created,{' '}
             <strong>{importSummary.sections_created + (importSummary.children_created || 0)}</strong> section/sub-section(s) created,{' '}
             <strong>{importSummary.sections_updated + (importSummary.children_updated || 0)}</strong> updated
+            {importSummary.sections_skipped ? `, ${importSummary.sections_skipped} skipped (already in the code)` : ''}
             {importSummary.ocr_files ? ` (OCR on ${importSummary.ocr_files} files)` : ''}
-            {importSummary.failed?.length ? `, ${importSummary.failed.length} failed` : ''}.
+            {importSummary.failed.length ? `, ${importSummary.failed.length} failed` : ''}.
           </div>
         )}
+        {importSummary && <ImportProblems failed={importSummary.failed} warnings={importSummary.warnings} />}
         {bulkResult && (
           <div className="ok-msg" role="status" style={{ marginTop: '.65rem' }}>
             Linked PDF sync finished: <strong>{bulkResult.imported}</strong> imported,{' '}
             <strong>{bulkResult.children_created}</strong> child sub-sections created,{' '}
             <strong>{bulkResult.ocr_used_count}</strong> OCR-recovered,{' '}
             <strong>{bulkResult.reformatted}</strong> reformatted, <strong>{bulkResult.skipped}</strong> unchanged
-            {bulkResult.failed?.length ? `, ${bulkResult.failed.length} failed` : ''}.
+            {bulkResult.failed.length ? `, ${bulkResult.failed.length} failed` : ''}.
           </div>
         )}
+        {bulkResult && <ImportProblems failed={bulkResult.failed} warnings={bulkResult.warnings} />}
       </div>
   );
 }

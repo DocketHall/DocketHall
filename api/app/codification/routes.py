@@ -16,6 +16,7 @@
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification core routes: tree, chapters, sections, PDF export."""
 import base64
+from datetime import datetime
 import hashlib
 import io
 import json
@@ -114,7 +115,7 @@ class SectionIn(BaseModel):
     effective_date: str = Field("", max_length=40)
     source_pdf_url: str = Field("", max_length=2000)
     sort_order: int = 0
-    is_published: bool = True
+    is_published: bool = False
 
 
 class SectionPatch(BaseModel):
@@ -131,6 +132,8 @@ class SectionPatch(BaseModel):
     sort_order: int | None = None
     is_published: bool | None = None
     change_summary: str = Field("", max_length=500)
+    # The updated_at the editor loaded; a mismatch means someone else has saved since
+    expected_updated_at: str | None = Field(None, max_length=64)
 
 
 def _norm_node_type(val: str | None) -> str:
@@ -569,7 +572,7 @@ def get_full_code_pdf(download: bool = False):
                     writer.add_page(page)
                     total_attached_pages += 1
             except Exception:
-                pass
+                logger.warning("Could not append stored PDF %s to the full City Code PDF", obj_key, exc_info=True)
         apply_pdf_accessibility_metadata(writer, f"{city_title} — Municipal Code")
         out = io.BytesIO()
         writer.write(out)
@@ -606,34 +609,60 @@ def _section_ancestors_published(conn, section_id: int) -> bool:
     return bool(row and row[0])
 
 
+def _section_publicly_visible(conn, section_id: int) -> bool:
+    """True when the section, every section above it, and its chapter are all published."""
+    row = conn.execute(
+        "SELECT c.is_published FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id WHERE s.id = %s",
+        (section_id,),
+    ).fetchone()
+    return bool(row and row[0]) and _section_ancestors_published(conn, section_id)
+
+
+def _descendants_in_tree_order(conn, section_id: int, include_drafts: bool) -> list[tuple]:
+    """Descendants of a section in reading order: each section is followed by its own children."""
+    rows = conn.execute(
+        "WITH RECURSIVE sub AS ("
+        "  SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date, sort_order, 1 AS depth, ARRAY[id] AS path "
+        "  FROM code_sections WHERE parent_id = %s AND (is_published = TRUE OR %s) "
+        "  UNION ALL "
+        "  SELECT cs.id, cs.parent_id, cs.section_number, cs.title, cs.body, cs.ordinance_ref, cs.effective_date, cs.sort_order, sub.depth + 1, sub.path || cs.id "
+        "  FROM code_sections cs JOIN sub ON cs.parent_id = sub.id "
+        "  WHERE (cs.is_published = TRUE OR %s) AND NOT (cs.id = ANY(sub.path)) AND sub.depth < 32"
+        ") SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date "
+        "FROM sub ORDER BY sort_order, section_number, id",
+        (section_id, include_drafts, include_drafts),
+    ).fetchall()
+    by_parent: dict[int, list[tuple]] = {}
+    for row in rows:
+        by_parent.setdefault(row[1], []).append(row)
+    out: list[tuple] = []
+    stack = list(reversed(by_parent.get(section_id, [])))
+    while stack:
+        row = stack.pop()
+        out.append(row[2:])
+        stack.extend(reversed(by_parent.pop(row[0], [])))
+    return out
+
+
 @router.get("/sections/{section_id}/pdf")
 def get_section_pdf(section_id: int, request: Request):
-    if not is_public_card_enabled("codification"):
-        user = current_user(request)
-        if not user or not has_permission(user, "codification.manage"):
-            raise HTTPException(status_code=404, detail="Code section not found")
+    """Section PDF: open to everyone once published, and to code managers while it is a draft."""
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT s.section_number, s.title, s.body, s.ordinance_ref, s.effective_date, "
             "       s.source_pdf_url, s.object_key, c.code_prefix, c.title, s.chapter_id "
             "FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
-            "WHERE s.id = %s AND s.is_published = TRUE AND c.is_published = TRUE",
+            "WHERE s.id = %s",
             (section_id,),
         ).fetchone()
-        if not row or not _section_ancestors_published(conn, section_id):
-            raise HTTPException(status_code=404, detail="Code section not found")
-        child_rows = conn.execute(
-            "WITH RECURSIVE sub AS ("
-            "  SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date, sort_order, 1 AS depth, ARRAY[id] AS path "
-            "  FROM code_sections WHERE parent_id = %s AND is_published = TRUE "
-            "  UNION ALL "
-            "  SELECT cs.id, cs.parent_id, cs.section_number, cs.title, cs.body, cs.ordinance_ref, cs.effective_date, cs.sort_order, sub.depth + 1, sub.path || cs.id "
-            "  FROM code_sections cs JOIN sub ON cs.parent_id = sub.id "
-            "  WHERE cs.is_published = TRUE AND NOT (cs.id = ANY(sub.path)) AND sub.depth < 32"
-            ") SELECT section_number, title, body, ordinance_ref, effective_date, depth FROM sub ORDER BY depth, sort_order, section_number",
-            (section_id,),
-        ).fetchall()
+        is_public = bool(row) and is_public_card_enabled("codification") and _section_publicly_visible(conn, section_id)
+        if not is_public:
+            user = current_user(request)
+            if not row or not user or not has_permission(user, "codification.manage"):
+                raise HTTPException(status_code=404, detail="Code section not found")
+        child_rows = _descendants_in_tree_order(conn, section_id, include_drafts=not is_public)
 
+    draft_headers = {} if is_public else {"Cache-Control": "private, no-store"}
     safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
     if row[6]:
         from ..storage import get_object_or_404, read_object_limited, safe_inline_media_type
@@ -650,6 +679,7 @@ def get_section_pdf(section_id: int, request: Request):
             headers={
                 "Content-Disposition": f'{disp}; filename="Section-{safe_sec}.pdf"',
                 "X-Content-Type-Options": "nosniff",
+                **draft_headers,
             },
         )
 
@@ -680,7 +710,7 @@ def get_section_pdf(section_id: int, request: Request):
     elif not child_rows:
         parts.append("<p>Full text available in the official City Code PDF.</p>")
 
-    for c_num, c_title, c_body, c_ord, c_eff, _ in child_rows:
+    for c_num, c_title, c_body, c_ord, c_eff in child_rows:
         parts.append(f"<h2>Sec. {esc(c_num)} — {esc(c_title)}</h2>")
         if c_ord or c_eff:
             parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
@@ -694,6 +724,7 @@ def get_section_pdf(section_id: int, request: Request):
         headers={
             "Content-Disposition": f'inline; filename="Section-{safe_sec}.pdf"',
             "X-Content-Type-Options": "nosniff",
+            **draft_headers,
         },
     )
 
@@ -836,7 +867,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             row = conn.execute(
                 "INSERT INTO code_sections "
                 "(chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, sort_order, is_published) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, updated_at",
                 (
                     body.chapter_id, body.parent_id, ntype, sec_num, body.article.strip(), title, body.summary.strip(),
                     body.body.strip(), body.ordinance_ref.strip(), body.effective_date.strip(),
@@ -850,8 +881,9 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             "VALUES (%s, %s, %s, 'Section created', %s, %s)",
             (row[0], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
         )
+        now_visible = _section_publicly_visible(conn, row[0])
     record_audit(user["username"], "codification.section_created", "code_sections", row[0], f"Created section {sec_num}: {title}")
-    if body.is_published:
+    if now_visible:
         notify_topic_subscribers(
             "codification",
             f"[DocketHall] City Code Added: § {sec_num} — {title}",
@@ -859,97 +891,153 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             link_path="/#codification",
             request=request,
         )
-    return {"id": row[0], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype}
+    return {"id": row[0], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype,
+            "is_published": body.is_published, "updated_at": row[1].isoformat()}
+
+
+_SECTION_COLS = (
+    "id", "chapter_id", "parent_id", "node_type", "section_number", "article", "title", "summary", "body",
+    "ordinance_ref", "effective_date", "source_pdf_url", "object_key", "sort_order", "is_published", "updated_at",
+)
+_SECTION_EDITABLE = frozenset(_SECTION_COLS) - {"id", "chapter_id", "object_key", "updated_at"}
+_SECTION_TEXT_FIELDS = (
+    "section_number", "article", "title", "summary", "body", "ordinance_ref", "effective_date",
+)
+
+
+def _select_section(conn, section_id: int, for_update: bool = False) -> dict | None:
+    row = conn.execute(
+        sql.SQL("SELECT {} FROM code_sections WHERE id = %s {}").format(
+            sql.SQL(", ").join(map(sql.Identifier, _SECTION_COLS)),
+            sql.SQL("FOR UPDATE" if for_update else ""),
+        ),
+        (section_id,),
+    ).fetchone()
+    return dict(zip(_SECTION_COLS, row, strict=True)) if row else None
+
+
+def _require_unchanged(stored_updated_at, expected: str | None) -> None:
+    """Refuse (409) an edit based on an older copy of the section. ``expected`` is the updated_at the editor loaded."""
+    if not expected:
+        return
+    try:
+        if datetime.fromisoformat(expected) == stored_updated_at:
+            return
+    except ValueError:
+        pass
+    raise HTTPException(
+        status_code=409,
+        detail="Someone else changed this section after you opened it. Reload it to see their version, then make your changes again.",
+    )
+
+
+def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> dict:
+    """Apply a partial edit to a code section. Shared by the REST route and the AI assistant.
+
+    ``changes`` holds only the fields being edited, plus optional ``change_summary`` and
+    ``expected_updated_at``. Call it inside a transaction. A revision is written only when legal text
+    changed or a summary was given, and an edit that changes nothing leaves the row untouched.
+    Returns the section as the API presents it, with ``changed_fields`` and ``announce`` added; after
+    the transaction commits, record the audit entry and pass the result to ``announce_section_update``.
+
+    Raises HTTPException (400, 404, or 409 when ``expected_updated_at`` is stale) and lets psycopg's
+    UniqueViolation through when the section number is taken.
+    """
+    if "parent_id" in changes:
+        conn.execute(
+            "SELECT id FROM code_chapters WHERE id = (SELECT chapter_id FROM code_sections WHERE id = %s) FOR UPDATE",
+            (section_id,),
+        )
+    cur = _select_section(conn, section_id, for_update=True)
+    if not cur:
+        raise HTTPException(status_code=404, detail="Section not found")
+    _require_unchanged(cur["updated_at"], changes.get("expected_updated_at"))
+
+    updates: dict = {}
+    for key, val in changes.items():
+        # A null means "not supplied" everywhere except parent_id, where it moves the section to the top level
+        if key not in _SECTION_EDITABLE or (val is None and key != "parent_id"):
+            continue
+        if key == "node_type":
+            val = _norm_node_type(val)
+        elif key == "source_pdf_url":
+            val = _validate_optional_source_pdf_url(val)
+        elif isinstance(val, str):
+            val = val.strip()
+        if key in ("section_number", "title") and not val:
+            raise HTTPException(status_code=400, detail="Section number and title are required")
+        if val != cur[key]:
+            updates[key] = val
+    if "parent_id" in updates:
+        _validate_parent_ref(conn, cur["chapter_id"], section_id, updates["parent_id"])
+
+    was_visible = _section_publicly_visible(conn, section_id)
+    new = cur
+    if updates:
+        conn.execute(
+            sql.SQL("UPDATE code_sections SET {}, updated_at = now() WHERE id = %s").format(
+                sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates)
+            ),
+            (*updates.values(), section_id),
+        )
+        new = _select_section(conn, section_id)
+    summary = str(changes.get("change_summary") or "").strip()
+    text_changed = any(k in updates for k in _SECTION_TEXT_FIELDS)
+    if text_changed or summary:
+        conn.execute(
+            "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (
+                section_id, new["ordinance_ref"], new["effective_date"], summary or "Section updated",
+                cur["body"], new["body"], user["username"],
+            ),
+        )
+    now_visible = _section_publicly_visible(conn, section_id)
+    out = {k: new[k] for k in _SECTION_COLS if k != "object_key"}
+    out.update(
+        node_type=new["node_type"] or "section",
+        article=new["article"] or "",
+        has_uploaded_pdf=bool(new["object_key"]),
+        updated_at=new["updated_at"].isoformat() if new["updated_at"] else None,
+        changed_fields=sorted(updates),
+        announce="" if not now_visible else "added" if not was_visible else "updated" if text_changed else "",
+    )
+    return out
+
+
+def announce_section_update(section: dict, request: Request | None = None) -> None:
+    """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
+    if not section.get("announce"):
+        return
+    label = f"§ {section['section_number']} — {section['title']}"
+    added = section["announce"] == "added"
+    notify_topic_subscribers(
+        "codification",
+        f"[DocketHall] City Code {'Added' if added else 'Updated'}: {label}",
+        f"Municipal Code Section {section['section_number']} ({section['title']}) "
+        f"{'has been published' if added else 'was updated'}.",
+        link_path="/#codification",
+        request=request,
+    )
 
 
 @router.patch("/sections/{section_id}")
 def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Updating code sections")
     from psycopg.errors import UniqueViolation
-    clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url) if body.source_pdf_url is not None else None
-    with pool.connection() as conn, conn.transaction():
-        if "parent_id" in body.model_fields_set:
-            conn.execute(
-                "SELECT id FROM code_chapters WHERE id = (SELECT chapter_id FROM code_sections WHERE id = %s) FOR UPDATE",
-                (section_id,),
-            )
-        cur = conn.execute(
-            "SELECT chapter_id, parent_id, body, title, ordinance_ref, effective_date FROM code_sections WHERE id = %s FOR UPDATE",
-            (section_id,),
-        ).fetchone()
-        if not cur:
-            raise HTTPException(status_code=404, detail="Section not found")
-        next_parent_id = body.parent_id if "parent_id" in body.model_fields_set else cur[1]
-        if "parent_id" in body.model_fields_set:
-            _validate_parent_ref(conn, cur[0], section_id, next_parent_id)
-        next_ntype = _norm_node_type(body.node_type) if body.node_type is not None else None
-
-        try:
-            row = conn.execute(
-                "UPDATE code_sections SET "
-                "parent_id = %s, "
-                "node_type = COALESCE(%s, node_type), "
-                "section_number = COALESCE(%s, section_number), "
-                "article = COALESCE(%s, article), "
-                "title = COALESCE(%s, title), "
-                "summary = COALESCE(%s, summary), "
-                "body = COALESCE(%s, body), "
-                "ordinance_ref = COALESCE(%s, ordinance_ref), "
-                "effective_date = COALESCE(%s, effective_date), "
-                "source_pdf_url = COALESCE(%s, source_pdf_url), "
-                "sort_order = COALESCE(%s, sort_order), "
-                "is_published = COALESCE(%s, is_published), "
-                "updated_at = now() "
-                "WHERE id = %s "
-                "RETURNING id, chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, object_key, sort_order, is_published, updated_at",
-                (
-                    next_parent_id,
-                    next_ntype,
-                    body.section_number.strip() if body.section_number is not None else None,
-                    body.article.strip() if body.article is not None else None,
-                    body.title.strip() if body.title is not None else None,
-                    body.summary.strip() if body.summary is not None else None,
-                    body.body.strip() if body.body is not None else None,
-                    body.ordinance_ref.strip() if body.ordinance_ref is not None else None,
-                    body.effective_date.strip() if body.effective_date is not None else None,
-                    clean_pdf_url,
-                    body.sort_order,
-                    body.is_published,
-                    section_id,
-                ),
-            ).fetchone()
-        except UniqueViolation:
-            raise HTTPException(status_code=409, detail="Section number already exists in this chapter")
-        if body.body is not None or body.title is not None or body.ordinance_ref is not None or body.change_summary.strip():
-            conn.execute(
-                "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (
-                    section_id,
-                    row[9],
-                    row[10],
-                    body.change_summary.strip() or "Section updated",
-                    cur[2],
-                    row[8],
-                    user["username"],
-                ),
-            )
-    record_audit(user["username"], "codification.section_updated", "code_sections", row[0], f"Updated section {row[4]}: {row[6]}")
-    if row[14] and (body.body is not None or body.title is not None or body.ordinance_ref is not None or body.change_summary.strip()):
-        notify_topic_subscribers(
-            "codification",
-            f"[DocketHall] City Code Updated: § {row[4]} — {row[6]}",
-            f"Municipal Code Section {row[4]} ({row[6]}) was updated.",
-            link_path="/#codification",
-            request=request,
+    changes = body.model_dump(include=body.model_fields_set)
+    try:
+        with pool.connection() as conn, conn.transaction():
+            section = apply_section_update(conn, section_id, changes, user)
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="Section number already exists in this chapter")
+    if section["changed_fields"]:
+        record_audit(
+            user["username"], "codification.section_updated", "code_sections", section_id,
+            f"Updated section {section['section_number']}: {section['title']}",
         )
-    return {
-        "id": row[0], "chapter_id": row[1], "parent_id": row[2], "node_type": row[3] or "section",
-        "section_number": row[4], "article": row[5] or "", "title": row[6],
-        "summary": row[7], "body": row[8], "ordinance_ref": row[9], "effective_date": row[10],
-        "source_pdf_url": row[11], "has_uploaded_pdf": bool(row[12]), "sort_order": row[13],
-        "is_published": bool(row[14]), "updated_at": row[15].isoformat() if row[15] else None,
-    }
+    announce_section_update(section, request)
+    return {k: v for k, v in section.items() if k != "announce"}
 
 
 @router.delete("/sections/{section_id}")

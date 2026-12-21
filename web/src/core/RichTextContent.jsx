@@ -105,6 +105,25 @@ function renderInline(text, keyPrefix = 'in') {
   return nodes;
 }
 
+/**
+ * Colour markers may span several lines, but lines are rendered one at a time.
+ * Re-wrap each line on its own, inside any list, quote or heading marker.
+ */
+function splitMultilineColors(raw) {
+  return raw.replace(/\{color:([#a-zA-Z0-9]+)\}((?:(?!\{\/?color)[\s\S])*)\{\/color\}/g, (whole, color, inner, offset) => {
+    if (!inner.includes('\n')) return whole;
+    const startsLine = offset === 0 || raw[offset - 1] === '\n';
+    return inner.split('\n').map((line, idx) => {
+      if (!line.trim()) return line;
+      const marker = idx > 0 || startsLine
+        ? line.match(/^\s*(?:#{1,3}\s+|#{2,3}(?=[^\s#])|[-*•]\s+|\d+\.\s+|>\s?)?/)[0]
+        : '';
+      const rest = line.slice(marker.length);
+      return rest ? `${marker}{color:${color}}${rest}{/color}` : line;
+    }).join('\n');
+  });
+}
+
 function parseHeadingLine(trimmed) {
   const colored = trimmed.match(/^\{color:([#a-zA-Z0-9]+)\}(#{1,3})\s*(.+?)\{\/color\}$/);
   if (colored && (colored[2].length > 1 || /^\s/.test(trimmed.slice(colored[1].length + 8 + colored[2].length)))) {
@@ -127,7 +146,7 @@ function renderLinesWithBreaks(lines, keyPrefix) {
 }
 
 export default function RichTextContent({ text, className = '', style = {} }) {
-  const raw = String(text || '').replace(/\r\n/g, '\n');
+  const raw = splitMultilineColors(String(text || '').replace(/\r\n/g, '\n'));
   if (!raw.trim()) return null;
 
   const lines = raw.split('\n');
@@ -192,12 +211,22 @@ export default function RichTextContent({ text, className = '', style = {} }) {
 
     if (/^\d+\.\s+/.test(trimmed)) {
       const items = [];
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
-        i += 1;
+      const start = parseInt(trimmed, 10);
+      let previous = start;
+      while (i < lines.length) {
+        // Blank lines between steps do not end the list, unless the numbering starts over.
+        let next = i;
+        while (next < lines.length && !lines[next].trim()) next += 1;
+        const step = next < lines.length ? lines[next].trim().match(/^(\d+)\.\s+(.*)$/) : null;
+        if (!step) break;
+        const number = Number(step[1]);
+        if (next > i && number === 1 && previous !== 1) break;
+        items.push(step[2]);
+        previous = number;
+        i = next + 1;
       }
       blocks.push(
-        <ol key={`ol-${i}`}>
+        <ol key={`ol-${i}`} start={start === 1 ? undefined : start}>
           {items.map((item, idx) => (
             <li key={`oli-${i}-${idx}`}>{renderInline(item, `oli-${i}-${idx}`)}</li>
           ))}

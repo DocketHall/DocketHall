@@ -39,17 +39,23 @@ export default function CalendarPrefsPage() {
   const [facilities, setFacilities] = useState([]);
   const [form, setForm] = useState({ name: '', daily_fee: '$75.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' });
 
+  const [loadError, setLoadError] = useState('');
+  const [adding, setAdding] = useState(false);
+
   const load = useCallback(async () => {
-    const list = await api('/api/calendar/facilities');
-    setFacilities(Array.isArray(list) ? list : []);
+    try {
+      const list = await api('/api/calendar/facilities');
+      setFacilities(Array.isArray(list) ? list : []);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err.message || 'Facilities could not be loaded');
+    }
   }, []);
 
-  useEffect(() => {
-    load().catch((e) => showToast(e.message, 'error'));
-  }, [load, showToast]);
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    const onAiAction = () => load().catch(() => {});
+    const onAiAction = () => load();
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [load]);
@@ -67,54 +73,67 @@ export default function CalendarPrefsPage() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!form.name.trim()) return;
-            await api('/api/calendar/facilities', {
-              method: 'POST',
-              body: JSON.stringify({ ...form, sort_order: facilities.length + 1 }),
-            });
-            setForm({ name: '', daily_fee: '$0.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' });
-            showToast('Facility added', 'ok');
-            await load();
+            if (!form.name.trim() || adding) return;
+            setAdding(true);
+            try {
+              await api('/api/calendar/facilities', {
+                method: 'POST',
+                body: JSON.stringify({ ...form, sort_order: facilities.length + 1 }),
+              });
+              setForm({ name: '', daily_fee: '$0.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' });
+              showToast('Facility added', 'ok');
+              await load();
+            } catch (err) {
+              showToast(err.message, 'error');
+            } finally {
+              setAdding(false);
+            }
           }}
           style={{ display: 'grid', gap: '.65rem', marginBottom: '1rem' }}
         >
           <div className="row">
             <div className="field" style={{ flex: 2, minWidth: 200 }}>
               <label htmlFor="calendarprefspage-facility-name">Facility Name *</label>
-              <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))} />
+              <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
             </div>
             <div className="field" style={{ minWidth: 110 }}>
               <label htmlFor="calendarprefspage-daily-fee">Daily Fee</label>
-              <input id="calendarprefspage-daily-fee" placeholder="$75.00" value={form.daily_fee} onChange={(e) => setForm(f => ({ ...f, daily_fee: e.target.value }))} />
+              <input id="calendarprefspage-daily-fee" placeholder="$75.00" value={form.daily_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, daily_fee: value })); }} />
             </div>
             <div className="field" style={{ minWidth: 110 }}>
               <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
-              <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" value={form.hourly_fee} onChange={(e) => setForm(f => ({ ...f, hourly_fee: e.target.value }))} />
+              <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" value={form.hourly_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, hourly_fee: value })); }} />
             </div>
             <div className="field" style={{ minWidth: 115 }}>
               <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>
-              <input id="calendarprefspage-deposit-opt" placeholder="$100.00" value={form.deposit_amount} onChange={(e) => setForm(f => ({ ...f, deposit_amount: e.target.value }))} />
+              <input id="calendarprefspage-deposit-opt" placeholder="$100.00" value={form.deposit_amount} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, deposit_amount: value })); }} />
             </div>
             <div className="field" style={{ minWidth: 120 }}>
               <label htmlFor="calendarprefspage-capacity-optional">Capacity (optional)</label>
-              <input id="calendarprefspage-capacity-optional" placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => setForm(f => ({ ...f, capacity: e.target.value }))} />
+              <input id="calendarprefspage-capacity-optional" placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, capacity: value })); }} />
             </div>
           </div>
           <div className="row">
             <div className="field" style={{ flex: 1, minWidth: 220 }}>
               <label htmlFor="calendarprefspage-description">Description</label>
-              <input id="calendarprefspage-description" placeholder="Brief description shown on Public Portal" value={form.description} onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))} />
+              <input id="calendarprefspage-description" placeholder="Brief description shown on Public Portal" value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 220 }}>
               <label htmlFor="calendarprefspage-rental-rules-notes">Rental Rules / Notes</label>
-              <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" value={form.rules} onChange={(e) => setForm(f => ({ ...f, rules: e.target.value }))} />
+              <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" value={form.rules} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, rules: value })); }} />
             </div>
           </div>
           <div>
-            <button type="submit" className="btn sm primary">Add Reservable Facility</button>
+            <button type="submit" className="btn sm primary" disabled={adding}>Add Reservable Facility</button>
           </div>
         </form>
 
+        {loadError && (
+          <div role="alert" className="error-msg">
+            Facilities could not be loaded: {loadError}{' '}
+            <button type="button" className="btn sm" onClick={load}>Try Again</button>
+          </div>
+        )}
         <div role="region" aria-label="Reservable facilities" tabIndex={0} style={{ overflowX: 'auto' }}>
         <table aria-label="Reservable facilities">
           <thead>
@@ -134,6 +153,7 @@ export default function CalendarPrefsPage() {
                     defaultValue={fac.daily_fee}
                     onBlur={async (e) => {
                       const next = e.target.value.trim();
+                      if (!next) e.target.value = fac.daily_fee;
                       if (next && next !== fac.daily_fee) {
                         await api(`/api/calendar/facilities/${fac.id}`, {
                           method: 'PATCH',

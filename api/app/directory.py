@@ -202,6 +202,16 @@ def _validate_email_field(v: str | None) -> str | None:
     return validate_optional_email(v)
 
 
+def _required_text(value: str | None, detail: str) -> str | None:
+    """Strip a name sent in an update; None means it was not sent and stays as it is."""
+    if value is None:
+        return None
+    text = value.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail=detail)
+    return text
+
+
 class ContactIn(BaseModel):
     name: str = Field(..., max_length=160)
     title_role: str = Field("", max_length=160)
@@ -597,7 +607,7 @@ def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(req
             "WHERE id = %s "
             "RETURNING id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
             (
-                body.name.strip() if body.name is not None else None,
+                _required_text(body.name, "Name is required"),
                 body.title_role.strip() if body.title_role is not None else None,
                 body.department.strip() if body.department is not None else None,
                 body.email.strip() if body.email is not None else None,
@@ -669,7 +679,7 @@ def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permiss
             "WHERE id = %s "
             "RETURNING id, question, answer, category, sort_order, is_public, created_at, updated_at",
             (
-                body.question.strip() if body.question is not None else None,
+                _required_text(body.question, "Question is required"),
                 body.answer.strip() if body.answer is not None else None,
                 body.category.strip() if body.category is not None else None,
                 body.sort_order,
@@ -761,7 +771,7 @@ def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(
             "RETURNING id, name, category, description, address, phone, email, website_url, hours, "
             "          is_featured, sort_order, is_public, created_at, updated_at",
             (
-                body.name.strip() if body.name is not None else None,
+                _required_text(body.name, "Resource name is required"),
                 body.category.strip() if body.category is not None else None,
                 body.description.strip() if body.description is not None else None,
                 body.address.strip() if body.address is not None else None,
@@ -851,7 +861,7 @@ def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depe
             "WHERE id = %s "
             "RETURNING id, board_name, seat_name, member_name, email, term_start, term_end, is_vacant, is_public, sort_order, notes, created_at",
             (
-                body.board_name.strip() if body.board_name is not None else None,
+                _required_text(body.board_name, "Board / Commission name is required"),
                 body.seat_name.strip() if body.seat_name is not None else None,
                 body.member_name.strip() if body.member_name is not None else None,
                 body.email.strip() if body.email is not None else None,
@@ -969,15 +979,15 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
                 "website_url = COALESCE(%s, website_url), "
                 "amenities = COALESCE(%s, amenities), "
                 "ada_accessible = COALESCE(%s, ada_accessible), "
-                "latitude = COALESCE(%s, latitude), "
-                "longitude = COALESCE(%s, longitude), "
+                "latitude = CASE WHEN %s THEN %s ELSE latitude END, "
+                "longitude = CASE WHEN %s THEN %s ELSE longitude END, "
                 "sort_order = COALESCE(%s, sort_order), "
                 "is_public = COALESCE(%s, is_public), "
                 "updated_at = now() "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_LOC_COLS)),
             (
-                body.name.strip() if body.name is not None else None,
+                _required_text(body.name, "Location name is required"),
                 body.category.strip() if body.category is not None else None,
                 body.description.strip() if body.description is not None else None,
                 body.address.strip() if body.address is not None else None,
@@ -987,7 +997,9 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
                 website_url,
                 body.amenities.strip() if body.amenities is not None else None,
                 body.ada_accessible,
+                "latitude" in body.model_fields_set,
                 body.latitude,
+                "longitude" in body.model_fields_set,
                 body.longitude,
                 body.sort_order,
                 body.is_public,

@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
+import { changedFields, formPayload } from '../../core/formFields.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -94,6 +95,8 @@ const EMPTY_LOCATION = {
   email: '',
   website_url: '',
   amenities: '',
+  latitude: '',
+  longitude: '',
   ada_accessible: true,
   sort_order: 0,
   is_public: true,
@@ -108,6 +111,16 @@ const LOCATION_CATEGORIES = [
   'Utility & Drop-off',
   'Other',
 ];
+
+// Categories outside the usual list (imported or added another way) must stay selectable.
+const withCurrent = (options, current) => (!current || options.includes(current) ? options : [current, ...options]);
+
+const toCoordinate = (text) => (text === '' ? null : Number(text));
+
+function locationPayload(values) {
+  const payload = formPayload(EMPTY_LOCATION, values);
+  return { ...payload, latitude: toCoordinate(payload.latitude), longitude: toCoordinate(payload.longitude) };
+}
 
 export default function DirectoryManagePage({ initialTab = '' }) {
   const [tab, setTab] = useUrlTab('directory-manage', DIRECTORY_TABS, 'contacts', initialTab);
@@ -133,26 +146,30 @@ export default function DirectoryManagePage({ initialTab = '' }) {
   const [editLocId, setEditLocId] = useState(null);
 
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  // The records as they were opened, so that saving sends only what was changed.
+  const openedRef = useRef({});
   const showToast = useToast();
 
   const loadAll = useCallback(async () => {
-    const [cRows, fRows, rRows, bRows, lRows] = await Promise.all([
-      api('/api/directory/contacts'),
-      api('/api/directory/faqs'),
-      api('/api/directory/resources'),
-      api('/api/directory/boards'),
-      api('/api/directory/locations'),
-    ]);
-    setContacts(Array.isArray(cRows) ? cRows : []);
-    setFaqs(Array.isArray(fRows) ? fRows : []);
-    setResources(Array.isArray(rRows) ? rRows : []);
-    setBoards(Array.isArray(bRows) ? bRows : []);
-    setLocations(Array.isArray(lRows) ? lRows : []);
+    const lists = [
+      ['Staff & Council', '/api/directory/contacts', setContacts],
+      ['FAQs', '/api/directory/faqs', setFaqs],
+      ['Local Business & Resources', '/api/directory/resources', setResources],
+      ['Boards & Commissions', '/api/directory/boards', setBoards],
+      ['Locations & Parks', '/api/directory/locations', setLocations],
+    ];
+    const results = await Promise.allSettled(lists.map(([, path]) => api(path)));
+    const failed = [];
+    results.forEach((res, i) => {
+      const [label, , setRows] = lists[i];
+      if (res.status === 'fulfilled') setRows(Array.isArray(res.value) ? res.value : []);
+      else failed.push(`${label} (${res.reason?.message || 'server error'})`);
+    });
+    setLoadError(failed.join(', '));
   }, []);
 
-  useEffect(() => {
-    loadAll().catch((e) => showToast(e.message, 'error'));
-  }, [loadAll, showToast]);
+  useEffect(() => { loadAll(); }, [loadAll]);
 
   useEffect(() => {
     const onAiAction = () => loadAll().catch(() => {});
@@ -165,19 +182,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
     if (!contactForm.name.trim()) return;
     setBusy(true);
     try {
-      const payload = {
-        ...contactForm,
-        name: contactForm.name.trim(),
-        title_role: contactForm.title_role.trim(),
-        department: contactForm.department.trim(),
-        email: contactForm.email.trim(),
-        phone: contactForm.phone.trim(),
-        office_hours: contactForm.office_hours.trim(),
-        notes: contactForm.notes.trim(),
-        sort_order: Number(contactForm.sort_order) || 0,
-      };
+      const payload = formPayload(EMPTY_CONTACT, contactForm);
       if (editContactId) {
-        await api(`/api/directory/contacts/${editContactId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/directory/contacts/${editContactId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_CONTACT, openedRef.current.contact))) });
         showToast('Contact updated', 'ok');
       } else {
         await api('/api/directory/contacts', { method: 'POST', body: JSON.stringify(payload) });
@@ -198,15 +205,10 @@ export default function DirectoryManagePage({ initialTab = '' }) {
     if (!faqForm.question.trim()) return;
     setBusy(true);
     try {
-      const payload = {
-        ...faqForm,
-        question: faqForm.question.trim(),
-        answer: faqForm.answer.trim(),
-        category: faqForm.category.trim() || 'General',
-        sort_order: Number(faqForm.sort_order) || 0,
-      };
+      const payload = formPayload(EMPTY_FAQ, faqForm);
+      payload.category = payload.category || 'General';
       if (editFaqId) {
-        await api(`/api/directory/faqs/${editFaqId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/directory/faqs/${editFaqId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_FAQ, openedRef.current.faq))) });
         showToast('FAQ updated', 'ok');
       } else {
         await api('/api/directory/faqs', { method: 'POST', body: JSON.stringify(payload) });
@@ -227,20 +229,10 @@ export default function DirectoryManagePage({ initialTab = '' }) {
     if (!resourceForm.name.trim()) return;
     setBusy(true);
     try {
-      const payload = {
-        ...resourceForm,
-        name: resourceForm.name.trim(),
-        category: resourceForm.category.trim() || 'Local Business',
-        description: resourceForm.description.trim(),
-        address: resourceForm.address.trim(),
-        phone: resourceForm.phone.trim(),
-        email: resourceForm.email.trim(),
-        website_url: resourceForm.website_url.trim(),
-        hours: resourceForm.hours.trim(),
-        sort_order: Number(resourceForm.sort_order) || 0,
-      };
+      const payload = formPayload(EMPTY_RESOURCE, resourceForm);
+      payload.category = payload.category || 'Local Business';
       if (editResourceId) {
-        await api(`/api/directory/resources/${editResourceId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/directory/resources/${editResourceId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_RESOURCE, openedRef.current.resource))) });
         showToast('Resource updated', 'ok');
       } else {
         await api('/api/directory/resources', { method: 'POST', body: JSON.stringify(payload) });
@@ -262,6 +254,13 @@ export default function DirectoryManagePage({ initialTab = '' }) {
         <h1 style={{ margin: 0 }}>Directory, Local Resources &amp; FAQs</h1>
         <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory<span className="sr-only"> (opens in new tab)</span></a>
       </div>
+
+      {loadError && (
+        <div role="alert" className="error-msg">
+          Could not load: {loadError}.{' '}
+          <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
+        </div>
+      )}
 
       <div className="tabs" role="tablist" aria-label="Directory management sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'contacts'} tabIndex={tab === 'contacts' ? 0 : -1} type="button" className={`btn sm${tab === 'contacts' ? ' active' : ''}`} onClick={() => setTab('contacts')}>
@@ -289,42 +288,46 @@ export default function DirectoryManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="dir-name">Name *</label>
-                  <input id="dir-name" required value={contactForm.name} onChange={(e) => setContactForm((f) => ({ ...f, name: e.target.value }))} />
+                  <input id="dir-name" required value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="dir-role">Title / Role</label>
-                  <input id="dir-role" placeholder="e.g. Mayor, City Clerk, Building Official" value={contactForm.title_role} onChange={(e) => setContactForm((f) => ({ ...f, title_role: e.target.value }))} />
+                  <input id="dir-role" placeholder="e.g. Mayor, City Clerk, Building Official" value={contactForm.title_role} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, title_role: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="dir-dept">Department</label>
-                  <input id="dir-dept" placeholder="e.g. City Council, Administration" value={contactForm.department} onChange={(e) => setContactForm((f) => ({ ...f, department: e.target.value }))} />
+                  <input id="dir-dept" placeholder="e.g. City Council, Administration" value={contactForm.department} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, department: value })); }} />
                 </div>
               </div>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="dir-email">Email</label>
-                  <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => setContactForm((f) => ({ ...f, email: e.target.value }))} />
+                  <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 150 }}>
                   <label htmlFor="dir-phone">Phone</label>
-                  <input id="dir-phone" value={contactForm.phone} onChange={(e) => setContactForm((f) => ({ ...f, phone: e.target.value }))} />
+                  <input id="dir-phone" value={contactForm.phone} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, phone: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="dir-hours">Office Hours (optional)</label>
-                  <input id="dir-hours" placeholder="e.g. Mon–Thu 8am–4pm" value={contactForm.office_hours} onChange={(e) => setContactForm((f) => ({ ...f, office_hours: e.target.value }))} />
+                  <input id="dir-hours" placeholder="e.g. Mon–Thu 8am–4pm" value={contactForm.office_hours} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, office_hours: value })); }} />
                 </div>
                 <div className="field" style={{ width: 90 }}>
                   <label htmlFor="dir-sort">Order</label>
-                  <input id="dir-sort" type="number" value={contactForm.sort_order} onChange={(e) => setContactForm((f) => ({ ...f, sort_order: e.target.value }))} />
+                  <input id="dir-sort" type="number" value={contactForm.sort_order} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, sort_order: value })); }} />
                 </div>
+              </div>
+              <div className="field" style={{ marginBottom: '.75rem' }}>
+                <label htmlFor="dir-notes">Notes</label>
+                <input id="dir-notes" maxLength={2000} value={contactForm.notes} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, notes: value })); }} />
               </div>
               <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={contactForm.is_elected} onChange={(e) => setContactForm((f) => ({ ...f, is_elected: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
                   <span>Elected Official (City Council / Mayor)</span>
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={contactForm.is_public} onChange={(e) => setContactForm((f) => ({ ...f, is_public: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>
               </div>
@@ -343,7 +346,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Directory Entries ({contacts.length})</h2>
-            {contacts.length === 0 ? (
+            {loadError && contacts.length === 0 ? null : contacts.length === 0 ? (
               <p className="muted">No directory entries yet.</p>
             ) : (
               <div role="region" aria-label="Directory Entries" tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -367,7 +370,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>{c.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <div className="actions">
-                          <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => { setEditContactId(c.id); setContactForm({ ...c }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => { openedRef.current.contact = c; setEditContactId(c.id); setContactForm({ ...c }); }}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"
@@ -400,56 +403,56 @@ export default function DirectoryManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 200 }}>
                   <label htmlFor="res-name">Business or Organization Name *</label>
-                  <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => setResourceForm((f) => ({ ...f, name: e.target.value }))} />
+                  <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="res-cat">Category</label>
-                  <select id="res-cat" value={resourceForm.category} onChange={(e) => setResourceForm((f) => ({ ...f, category: e.target.value }))}>
-                    {RESOURCE_CATEGORIES.map((cat) => (
+                  <select id="res-cat" value={resourceForm.category} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, category: value })); }}>
+                    {withCurrent(RESOURCE_CATEGORIES, resourceForm.category).map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>
                 </div>
                 <div className="field" style={{ width: 90 }}>
                   <label htmlFor="res-sort">Order</label>
-                  <input id="res-sort" type="number" value={resourceForm.sort_order} onChange={(e) => setResourceForm((f) => ({ ...f, sort_order: e.target.value }))} />
+                  <input id="res-sort" type="number" value={resourceForm.sort_order} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, sort_order: value })); }} />
                 </div>
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="res-desc">Description</label>
-                <textarea id="res-desc" rows={2} placeholder="Services offered, who they serve, or helpful notes..." value={resourceForm.description} onChange={(e) => setResourceForm((f) => ({ ...f, description: e.target.value }))} />
+                <textarea id="res-desc" rows={2} placeholder="Services offered, who they serve, or helpful notes..." value={resourceForm.description} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, description: value })); }} />
               </div>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="res-addr">Street Address</label>
-                  <input id="res-addr" placeholder="e.g. 214 Main Street" value={resourceForm.address} onChange={(e) => setResourceForm((f) => ({ ...f, address: e.target.value }))} />
+                  <input id="res-addr" placeholder="e.g. 214 Main Street" value={resourceForm.address} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, address: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 150 }}>
                   <label htmlFor="res-phone">Phone</label>
-                  <input id="res-phone" value={resourceForm.phone} onChange={(e) => setResourceForm((f) => ({ ...f, phone: e.target.value }))} />
+                  <input id="res-phone" value={resourceForm.phone} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, phone: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 170 }}>
                   <label htmlFor="res-email">Email</label>
-                  <input id="res-email" type="email" autoComplete="email" value={resourceForm.email} onChange={(e) => setResourceForm((f) => ({ ...f, email: e.target.value }))} />
+                  <input id="res-email" type="email" autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
                 </div>
               </div>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 200 }}>
                   <label htmlFor="res-url">Website URL (https://...)</label>
-                  <input id="res-url" placeholder="https://example.com" value={resourceForm.website_url} onChange={(e) => setResourceForm((f) => ({ ...f, website_url: e.target.value }))} />
+                  <input id="res-url" placeholder="https://example.com" value={resourceForm.website_url} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, website_url: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="res-hours">Hours</label>
-                  <input id="res-hours" placeholder="e.g. Mon–Sat 8am–6pm" value={resourceForm.hours} onChange={(e) => setResourceForm((f) => ({ ...f, hours: e.target.value }))} />
+                  <input id="res-hours" placeholder="e.g. Mon–Sat 8am–6pm" value={resourceForm.hours} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, hours: value })); }} />
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={resourceForm.is_featured} onChange={(e) => setResourceForm((f) => ({ ...f, is_featured: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={resourceForm.is_featured} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_featured: checked })); }} />
                   <span>Featured on Public Portal</span>
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={resourceForm.is_public} onChange={(e) => setResourceForm((f) => ({ ...f, is_public: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={resourceForm.is_public} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>
               </div>
@@ -468,7 +471,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Local Businesses &amp; Community Resources ({resources.length})</h2>
-            {resources.length === 0 ? (
+            {loadError && resources.length === 0 ? null : resources.length === 0 ? (
               <p className="muted">No local businesses or community resources added yet.</p>
             ) : (
               <div role="region" aria-label="Local Businesses & Community Resources" tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -494,7 +497,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${r.is_public ? 'active' : 'disabled'}`}>{r.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <div className="actions">
-                          <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => { setEditResourceId(r.id); setResourceForm({ ...r }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => { openedRef.current.resource = r; setEditResourceId(r.id); setResourceForm({ ...r }); }}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"
@@ -529,9 +532,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 if (!boardForm.board_name.trim()) return;
                 setBusy(true);
                 try {
-                  const payload = { ...boardForm, sort_order: Number(boardForm.sort_order) || 0 };
+                  const payload = formPayload(EMPTY_BOARD, boardForm);
                   if (editBoardId) {
-                    await api(`/api/directory/boards/${editBoardId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+                    await api(`/api/directory/boards/${editBoardId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_BOARD, openedRef.current.board))) });
                     showToast('Board seat updated', 'ok');
                   } else {
                     await api('/api/directory/boards', { method: 'POST', body: JSON.stringify(payload) });
@@ -550,42 +553,46 @@ export default function DirectoryManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="directorymanagepage-board-commission">Board / Commission *</label>
-                  <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => setBoardForm((f) => ({ ...f, board_name: e.target.value }))} />
+                  <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="directorymanagepage-seat-role">Seat / Role</label>
-                  <input id="directorymanagepage-seat-role" placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => setBoardForm((f) => ({ ...f, seat_name: e.target.value }))} />
+                  <input id="directorymanagepage-seat-role" placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, seat_name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="directorymanagepage-member-name">Member Name</label>
-                  <input id="directorymanagepage-member-name" placeholder="Leave blank if vacant" value={boardForm.member_name} onChange={(e) => setBoardForm((f) => ({ ...f, member_name: e.target.value }))} />
+                  <input id="directorymanagepage-member-name" placeholder="Leave blank if vacant" value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
                 </div>
               </div>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 170 }}>
                   <label htmlFor="directorymanagepage-email">Email</label>
-                  <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => setBoardForm((f) => ({ ...f, email: e.target.value }))} />
+                  <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
                 </div>
                 <div className="field" style={{ width: 145 }}>
                   <label htmlFor="directorymanagepage-term-start">Term Start</label>
-                  <input id="directorymanagepage-term-start" type="date" value={boardForm.term_start} onChange={(e) => setBoardForm((f) => ({ ...f, term_start: e.target.value }))} />
+                  <input id="directorymanagepage-term-start" type="date" value={boardForm.term_start} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_start: value })); }} />
                 </div>
                 <div className="field" style={{ width: 145 }}>
                   <label htmlFor="directorymanagepage-term-end">Term End</label>
-                  <input id="directorymanagepage-term-end" type="date" value={boardForm.term_end} onChange={(e) => setBoardForm((f) => ({ ...f, term_end: e.target.value }))} />
+                  <input id="directorymanagepage-term-end" type="date" value={boardForm.term_end} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_end: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="directorymanagepage-notes">Notes</label>
-                  <input id="directorymanagepage-notes" value={boardForm.notes} onChange={(e) => setBoardForm((f) => ({ ...f, notes: e.target.value }))} />
+                  <input id="directorymanagepage-notes" value={boardForm.notes} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, notes: value })); }} />
+                </div>
+                <div className="field" style={{ width: 90 }}>
+                  <label htmlFor="directorymanagepage-order">Order</label>
+                  <input id="directorymanagepage-order" type="number" value={boardForm.sort_order} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, sort_order: value })); }} />
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '1.25rem', marginBottom: '.85rem', flexWrap: 'wrap' }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto' }} checked={boardForm.is_vacant} onChange={(e) => setBoardForm((f) => ({ ...f, is_vacant: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto' }} checked={boardForm.is_vacant} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_vacant: checked })); }} />
                   <span>Vacant Seat (Seeking Applicants)</span>
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto' }} checked={boardForm.is_public} onChange={(e) => setBoardForm((f) => ({ ...f, is_public: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto' }} checked={boardForm.is_public} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>
               </div>
@@ -608,8 +615,8 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                     <td style={{ fontSize: '.83rem' }}>{b.term_start || '—'} &rarr; {b.term_end || '—'}</td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => { setEditBoardId(b.id); setBoardForm({ ...b }); }}>Edit</button>
-                        <button type="button" className="btn sm danger" aria-label={`Remove ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Remove</button>
+                        <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => { openedRef.current.board = b; setEditBoardId(b.id); setBoardForm({ ...b }); }}>Edit</button>
+                        <button type="button" className="btn sm danger" aria-label={`Remove ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { if (!(await confirmAction(`Remove ${b.board_name} seat "${b.seat_name || b.member_name || 'member'}"?`))) return; await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Remove</button>
                       </div>
                     </td>
                   </tr>
@@ -629,23 +636,23 @@ export default function DirectoryManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
                   <label htmlFor="faq-q">Question *</label>
-                  <input id="faq-q" required placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => setFaqForm((f) => ({ ...f, question: e.target.value }))} />
+                  <input id="faq-q" required placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="faq-cat">Category</label>
-                  <input id="faq-cat" placeholder="e.g. General, Permits, Utilities" value={faqForm.category} onChange={(e) => setFaqForm((f) => ({ ...f, category: e.target.value }))} />
+                  <input id="faq-cat" placeholder="e.g. General, Permits, Utilities" value={faqForm.category} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, category: value })); }} />
                 </div>
                 <div className="field" style={{ width: 90 }}>
                   <label htmlFor="faq-sort">Order</label>
-                  <input id="faq-sort" type="number" value={faqForm.sort_order} onChange={(e) => setFaqForm((f) => ({ ...f, sort_order: e.target.value }))} />
+                  <input id="faq-sort" type="number" value={faqForm.sort_order} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, sort_order: value })); }} />
                 </div>
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="faq-a">Answer</label>
-                <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." value={faqForm.answer} onChange={(e) => setFaqForm((f) => ({ ...f, answer: e.target.value }))} />
+                <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." value={faqForm.answer} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, answer: value })); }} />
               </div>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={faqForm.is_public} onChange={(e) => setFaqForm((f) => ({ ...f, is_public: e.target.checked }))} />
+                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
               <div className="actions">
@@ -663,7 +670,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>FAQs ({faqs.length})</h2>
-            {faqs.length === 0 ? (
+            {loadError && faqs.length === 0 ? null : faqs.length === 0 ? (
               <p className="muted">No FAQs added yet.</p>
             ) : (
               <div role="region" aria-label="FAQs" tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -682,7 +689,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${fq.is_public ? 'active' : 'disabled'}`}>{fq.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <div className="actions">
-                          <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => { setEditFaqId(fq.id); setFaqForm({ ...fq }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => { openedRef.current.faq = fq; setEditFaqId(fq.id); setFaqForm({ ...fq }); }}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"
@@ -717,20 +724,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 if (!locForm.name.trim()) return;
                 setBusy(true);
                 try {
-                  const payload = {
-                    ...locForm,
-                    name: locForm.name.trim(),
-                    address: locForm.address.trim(),
-                    hours: locForm.hours.trim(),
-                    phone: locForm.phone.trim(),
-                    email: locForm.email.trim(),
-                    website_url: locForm.website_url.trim(),
-                    amenities: locForm.amenities.trim(),
-                    description: locForm.description.trim(),
-                    sort_order: Number(locForm.sort_order) || 0,
-                  };
+                  const payload = locationPayload(locForm);
                   if (editLocId) {
-                    await api(`/api/directory/locations/${editLocId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+                    await api(`/api/directory/locations/${editLocId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, locationPayload(openedRef.current.location))) });
                     showToast('Location updated', 'ok');
                   } else {
                     await api('/api/directory/locations', { method: 'POST', body: JSON.stringify(payload) });
@@ -749,48 +745,66 @@ export default function DirectoryManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 200 }}>
                   <label htmlFor="loc-name">Location Name *</label>
-                  <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => setLocForm((f) => ({ ...f, name: e.target.value }))} />
+                  <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="loc-cat">Category</label>
-                  <select id="loc-cat" value={locForm.category} onChange={(e) => setLocForm((f) => ({ ...f, category: e.target.value }))}>
-                    {LOCATION_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <select id="loc-cat" value={locForm.category} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, category: value })); }}>
+                    {withCurrent(LOCATION_CATEGORIES, locForm.category).map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <div className="field" style={{ width: 90 }}>
                   <label htmlFor="loc-sort">Order</label>
-                  <input id="loc-sort" type="number" value={locForm.sort_order} onChange={(e) => setLocForm((f) => ({ ...f, sort_order: e.target.value }))} />
+                  <input id="loc-sort" type="number" value={locForm.sort_order} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, sort_order: value })); }} />
                 </div>
               </div>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 200 }}>
                   <label htmlFor="loc-addr">Address</label>
-                  <input id="loc-addr" placeholder="e.g. 450 Lakeshore Drive" value={locForm.address} onChange={(e) => setLocForm((f) => ({ ...f, address: e.target.value }))} />
+                  <input id="loc-addr" placeholder="e.g. 450 Lakeshore Drive" value={locForm.address} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, address: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="loc-hours">Hours</label>
-                  <input id="loc-hours" placeholder="e.g. Daily 6am–10pm" value={locForm.hours} onChange={(e) => setLocForm((f) => ({ ...f, hours: e.target.value }))} />
+                  <input id="loc-hours" placeholder="e.g. Daily 6am–10pm" value={locForm.hours} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, hours: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 150 }}>
                   <label htmlFor="loc-phone">Phone</label>
-                  <input id="loc-phone" value={locForm.phone} onChange={(e) => setLocForm((f) => ({ ...f, phone: e.target.value }))} />
+                  <input id="loc-phone" value={locForm.phone} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, phone: value })); }} />
+                </div>
+              </div>
+              <div className="row" style={{ marginBottom: '.75rem' }}>
+                <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                  <label htmlFor="loc-email">Email</label>
+                  <input id="loc-email" type="email" autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
+                </div>
+                <div className="field" style={{ flex: 1, minWidth: 200 }}>
+                  <label htmlFor="loc-url">Website URL (https://...)</label>
+                  <input id="loc-url" placeholder="https://example.com" value={locForm.website_url} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, website_url: value })); }} />
+                </div>
+                <div className="field" style={{ width: 130 }}>
+                  <label htmlFor="loc-lat">Latitude</label>
+                  <input id="loc-lat" type="number" step="any" min={-90} max={90} value={locForm.latitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, latitude: value })); }} />
+                </div>
+                <div className="field" style={{ width: 130 }}>
+                  <label htmlFor="loc-lng">Longitude</label>
+                  <input id="loc-lng" type="number" step="any" min={-180} max={180} value={locForm.longitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, longitude: value })); }} />
                 </div>
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="loc-amenities">Amenities (comma-separated)</label>
-                <input id="loc-amenities" placeholder="e.g. Playground, Boat Launch, Restrooms, Paved ADA Trail" value={locForm.amenities} onChange={(e) => setLocForm((f) => ({ ...f, amenities: e.target.value }))} />
+                <input id="loc-amenities" placeholder="e.g. Playground, Boat Launch, Restrooms, Paved ADA Trail" value={locForm.amenities} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, amenities: value })); }} />
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="loc-desc">Description</label>
-                <textarea id="loc-desc" rows={2} value={locForm.description} onChange={(e) => setLocForm((f) => ({ ...f, description: e.target.value }))} />
+                <textarea id="loc-desc" rows={2} value={locForm.description} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, description: value })); }} />
               </div>
               <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={locForm.ada_accessible} onChange={(e) => setLocForm((f) => ({ ...f, ada_accessible: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={locForm.ada_accessible} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, ada_accessible: checked })); }} />
                   <span>ADA Accessible</span>
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={locForm.is_public} onChange={(e) => setLocForm((f) => ({ ...f, is_public: e.target.checked }))} />
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={locForm.is_public} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>
               </div>
@@ -809,7 +823,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Locations &amp; Parks ({locations.length})</h2>
-            {locations.length === 0 ? (
+            {loadError && locations.length === 0 ? null : locations.length === 0 ? (
               <p className="muted">No locations yet.</p>
             ) : (
               <div role="region" aria-label="Locations & Parks" tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -833,7 +847,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${loc.is_public ? 'active' : 'disabled'}`}>{loc.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <div className="actions">
-                          <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => { setEditLocId(loc.id); setLocForm({ ...loc }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => { openedRef.current.location = loc; setEditLocId(loc.id); setLocForm({ ...loc }); }}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"

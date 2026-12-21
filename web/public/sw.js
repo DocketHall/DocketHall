@@ -1,5 +1,20 @@
 const CACHE_NAME = 'dockethall-shell-v1';
 const STATIC_ASSETS = ['/manifest.webmanifest'];
+// Built files get a new name in every release. This is well above one release's count.
+const MAX_CACHED_ASSETS = 250;
+const MAX_CACHED_PAGES = 100;
+
+/** Store a response, then drop the entries of the same kind that were fetched longest ago. */
+async function store(req, res) {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put(req, res);
+  const isAsset = (r) => new URL(r.url).pathname.startsWith('/assets/');
+  const isPage = (r) => new URL(r.url).pathname.startsWith('/app');
+  const [sameKind, limit] = isAsset(req) ? [isAsset, MAX_CACHED_ASSETS] : [isPage, MAX_CACHED_PAGES];
+  // A repeated put moves an entry to the end, so files still in use are never the oldest
+  const entries = (await cache.keys()).filter(sameKind);
+  await Promise.all(entries.slice(0, Math.max(0, entries.length - limit)).map((r) => cache.delete(r)));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -28,7 +43,7 @@ self.addEventListener('fetch', (event) => {
           const cacheControl = (res && res.headers && res.headers.get('Cache-Control') || '').toLowerCase();
           if (res && res.ok && !res.redirected && !cacheControl.includes('no-store')) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+            event.waitUntil(store(req, copy).catch(() => {}));
           }
           return res;
         })

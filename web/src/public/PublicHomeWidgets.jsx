@@ -17,7 +17,7 @@
 
 
 import React, { useEffect, useState } from 'react';
-import { formatDate } from '../core/api.js';
+import { formatApiError, formatDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
@@ -41,8 +41,12 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
     setBusy(true);
     try {
       const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
-      const d = await r.json().catch(() => ({ results: [] }));
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(formatApiError(d, 'Please try again in a moment.'));
       setResults(Array.isArray(d.results) ? d.results : []);
+    } catch (err) {
+      setResults(null);
+      setHint(`Search is not available right now: ${err.message}`);
     } finally {
       setBusy(false);
     }
@@ -221,8 +225,6 @@ export function NotifyMeCard({ t = (k) => k }) {
   const [topics, setTopics] = useState([]);
   const [selected, setSelected] = useState([]);
   const [email, setEmail] = useState(initialContact.email);
-  const [phone, setPhone] = useState(initialContact.phone);
-  const [smsEnabled, setSmsEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
@@ -258,17 +260,14 @@ export function NotifyMeCard({ t = (k) => k }) {
         body: JSON.stringify({
           email: email.trim(),
           topics: selected,
-          phone: phone.trim(),
-          sms_enabled: smsEnabled,
         }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.detail || 'Subscription failed');
-      saveKnownContact({ email, phone });
-      setMsg({ text: data.message || 'Subscribed to alerts.', isError: false });
-      setEmail('');
-      setPhone('');
-      setSmsEnabled(false);
+      if (!r.ok) throw new Error(formatApiError(data, 'Subscription failed'));
+      saveKnownContact({ email });
+      const sent = data.email_sent !== false;
+      setMsg({ text: data.message || 'Subscribed to alerts.', isError: !sent });
+      if (sent) setEmail('');
     } catch (err) {
       setMsg({ text: err.message, isError: true });
     } finally {
@@ -282,13 +281,13 @@ export function NotifyMeCard({ t = (k) => k }) {
         <div style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.35rem' }}>
             <ServiceIcon id="alerts" size={20} badge />
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Public Email & SMS Alerts')}</h2>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Public Email Alerts')}</h2>
           </div>
           <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.9rem' }}>
-            {t('Subscribe to receive automatic email or text alerts whenever new city agendas, code updates, notices, or public records are published.')}
+            {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
           <fieldset style={{ border: 0, padding: 0, margin: '0 0 .75rem' }}>
-            <legend className="sr-only">Alert topics</legend>
+            <legend className="sr-only">{t('Alert topics')}</legend>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
               {topics.map((tp) => (
                 <label key={tp.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', minHeight: 24, padding: '2px 0', fontSize: '.9rem', cursor: 'pointer' }}>
@@ -316,21 +315,6 @@ export function NotifyMeCard({ t = (k) => k }) {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
-              <label htmlFor="notify-me-phone">{t('Mobile phone (optional)')}</label>
-              <input
-                id="notify-me-phone"
-                type="tel"
-                autoComplete="tel"
-                placeholder={t('Mobile phone (optional)')}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 38, padding: '2px 0', fontSize: '.86rem' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={smsEnabled} onChange={(e) => setSmsEnabled(e.target.checked)} />
-              <span>{t('SMS Alerts')}</span>
-            </label>
             <button type="submit" className="btn primary" disabled={busy}>
               {busy ? t('Subscribing…') : t('Subscribe')}
             </button>

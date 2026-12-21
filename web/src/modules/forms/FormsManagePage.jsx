@@ -15,13 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { changedFields } from '../../core/formFields.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 const FORM_TABS = ['list', 'create', 'notifications'];
@@ -47,9 +49,37 @@ const FORM_NOTIFICATION_EVENTS = [
   },
 ];
 
+function formToDraft(frm) {
+  return {
+    title: frm.title || '',
+    form_kind: frm.form_kind || 'form',
+    description: frm.description || '',
+    allow_anonymous: Boolean(frm.allow_anonymous),
+    show_poll_results: Boolean(frm.show_poll_results),
+    closes_at: frm.closes_at || '',
+    is_public: Boolean(frm.is_public),
+    sort_order: frm.sort_order || 0,
+    forward_emails: frm.forward_emails || '',
+    fields: Array.isArray(frm.fields) ? frm.fields : [],
+  };
+}
+
+function draftPayload(draft) {
+  return {
+    ...draft,
+    title: draft.title.trim(),
+    description: draft.description.trim(),
+    closes_at: draft.closes_at || null,
+    sort_order: Number(draft.sort_order) || 0,
+    forward_emails: (draft.forward_emails || '').trim(),
+  };
+}
+
 export default function FormsManagePage({ initialTab = '', initialFormId = null, initialView = '' }) {
   const [forms, setForms] = useState([]);
+  const [formsError, setFormsError] = useState('');
   const [editingId, setEditingId] = useState(null);
+  const [editingForm, setEditingForm] = useState(null);
   const [tab, setTab] = useUrlTab('forms-manage', FORM_TABS, 'list', initialTab);
   const [formDraft, setFormDraft] = useState({ ...EMPTY_FORM });
 
@@ -73,63 +103,84 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
   // Submissions viewer
   const [selectedForm, setSelectedForm] = useState(null);
   const [submissions, setSubmissions] = useState([]);
+  const [subsLoading, setSubsLoading] = useState(false);
+  const [subsError, setSubsError] = useState('');
   const subPg = usePagination(submissions, 25);
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
 
   const loadForms = useCallback(async () => {
-    const rows = await api('/api/forms');
-    setForms(Array.isArray(rows) ? rows : []);
+    try {
+      const rows = await api('/api/forms');
+      setForms(Array.isArray(rows) ? rows : []);
+      setFormsError('');
+    } catch (err) {
+      setFormsError(err.message);
+    }
   }, []);
 
-  useEffect(() => {
-    loadForms().catch((e) => showToast(e.message, 'error'));
-  }, [loadForms, showToast]);
+  useEffect(() => { loadForms(); }, [loadForms]);
 
   const populateEditDraft = useCallback((frm) => {
     setEditingId(frm.id);
-    setFormDraft({
-      title: frm.title || '',
-      form_kind: frm.form_kind || 'form',
-      description: frm.description || '',
-      allow_anonymous: Boolean(frm.allow_anonymous),
-      show_poll_results: Boolean(frm.show_poll_results),
-      closes_at: frm.closes_at || '',
-      is_public: Boolean(frm.is_public),
-      sort_order: frm.sort_order || 0,
-      forward_emails: frm.forward_emails || '',
-      fields: Array.isArray(frm.fields) ? frm.fields : [],
-    });
+    setEditingForm(frm);
+    setFormDraft(formToDraft(frm));
     resetFieldBuilder();
   }, [resetFieldBuilder]);
 
+  // The address already acted on, so that reloading the list does not open a form again.
+  const openedRef = useRef('');
+  const subsSeqRef = useRef(0);
+
   const loadSubmissions = useCallback(async (frm, pushUrl = true) => {
+    const seq = ++subsSeqRef.current;
     setSelectedForm(frm);
-    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
+    // Never leave another form's responses under this title.
+    setSubmissions([]);
+    setSubsError('');
+    setSubsLoading(true);
+    if (pushUrl && typeof location !== 'undefined') {
       const target = `/app/forms-manage/${frm.id}/submissions`;
-      if (location.pathname !== target) history.pushState(null, '', target);
+      openedRef.current = `${frm.id}/submissions`;
+      if (location.pathname !== target) pushAppUrl(target);
     }
     try {
-      const rows = await api(`/api/forms/${frm.id}/submissions`);
-      setSubmissions(Array.isArray(rows) ? rows : []);
+      const rows = await fetchAllPages(`/api/forms/${frm.id}/submissions`);
+      if (seq === subsSeqRef.current) setSubmissions(rows);
     } catch (err) {
-      showToast(err.message, 'error');
+      if (seq === subsSeqRef.current) setSubsError(err.message);
+    } finally {
+      if (seq === subsSeqRef.current) setSubsLoading(false);
     }
-  }, [showToast]);
+  }, []);
+
+  const updateSubmission = async (id, change) => {
+    await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change) });
+    setSubmissions((prev) => prev.map((row) => (row.id === id ? { ...row, ...change } : row)));
+  };
 
   const syncFromUrl = useCallback(() => {
     if (typeof location === 'undefined' || forms.length === 0) return;
-    const subMatch = location.pathname.match(/^\/app\/forms-manage\/(\d+)\/submissions$/);
-    const idMatch = location.pathname.match(/^\/app\/forms-manage\/(\d+)$/);
-    const targetId = subMatch ? Number(subMatch[1]) : (idMatch ? Number(idMatch[1]) : initialFormId);
-    const view = subMatch ? 'submissions' : initialView;
-    if (!targetId) return;
-    const frm = forms.find((f) => f.id === targetId);
+    let key = '';
+    if (/^\/app\/forms-manage(\/|$)/.test(location.pathname)) {
+      key = location.pathname.match(/^\/app\/forms-manage\/(\d+(?:\/submissions)?)$/)?.[1] || '';
+    } else if (initialFormId) {
+      key = initialView === 'submissions' ? `${initialFormId}/submissions` : String(initialFormId);
+    }
+    if (openedRef.current === key) return;
+    if (!key) {
+      if (openedRef.current.endsWith('/submissions')) setSelectedForm(null);
+      openedRef.current = '';
+      return;
+    }
+    const frm = forms.find((f) => f.id === parseInt(key, 10));
     if (!frm) return;
-    if (view === 'submissions') {
+    openedRef.current = key;
+    if (key.endsWith('/submissions')) {
       loadSubmissions(frm, false);
-    } else if (editingId !== frm.id) {
-      populateEditDraft(frm);
+    } else {
+      // Coming back to the form that is still open must not discard unsaved typing.
+      if (editingId !== frm.id) populateEditDraft(frm);
       setTab('create', { skipUrl: true });
     }
   }, [editingId, forms, initialFormId, initialView, loadSubmissions, populateEditDraft, setTab]);
@@ -191,8 +242,24 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     setFReq(Boolean(fld.required));
   };
 
+  const removeField = (idx) => {
+    if (editingFieldIdx === idx) resetFieldBuilder();
+    // The question being edited moves up when an earlier one is removed.
+    else if (editingFieldIdx !== null && idx < editingFieldIdx) setEditingFieldIdx(editingFieldIdx - 1);
+    setFormDraft((d) => ({ ...d, fields: d.fields.filter((_, i) => i !== idx) }));
+  };
+
+  const closeEditor = () => {
+    setEditingId(null);
+    setEditingForm(null);
+    setFormDraft({ ...EMPTY_FORM });
+    resetFieldBuilder();
+    setTab('list');
+  };
+
   const saveForm = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!formDraft.title.trim()) return;
     const hasPendingOptions = fOptionList.some((s) => s.trim().length > 0);
     if (!fLabel.trim() && (fType === 'select' || fType === 'radio') && hasPendingOptions) {
@@ -209,26 +276,16 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     }
     setBusy(true);
     try {
-      const payload = {
-        ...formDraft,
-        fields: nextFields,
-        title: formDraft.title.trim(),
-        description: formDraft.description.trim(),
-        closes_at: formDraft.closes_at || '',
-        sort_order: Number(formDraft.sort_order) || 0,
-        forward_emails: (formDraft.forward_emails || '').trim(),
-      };
+      const payload = draftPayload({ ...formDraft, fields: nextFields });
       if (editingId) {
-        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        const changes = changedFields(payload, draftPayload(formToDraft(editingForm)));
+        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes) });
         showToast('Form updated', 'ok');
       } else {
         await api('/api/forms', { method: 'POST', body: JSON.stringify(payload) });
         showToast('Form created', 'ok');
       }
-      setEditingId(null);
-      setFormDraft({ ...EMPTY_FORM });
-      resetFieldBuilder();
-      setTab('list');
+      closeEditor();
       await loadForms();
     } catch (err) {
       showToast(err.message, 'error');
@@ -254,6 +311,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           onClick={() => {
             if (editingId) {
               setEditingId(null);
+              setEditingForm(null);
               setFormDraft({ ...EMPTY_FORM });
               resetFieldBuilder();
             }
@@ -274,24 +332,24 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: 220 }}>
               <label htmlFor="frm-title">Title *</label>
-              <input id="frm-title" required value={formDraft.title} onChange={(e) => setFormDraft((d) => ({ ...d, title: e.target.value }))} />
+              <input id="frm-title" required value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 150 }}>
               <label htmlFor="frm-kind">Type</label>
-              <select id="frm-kind" value={formDraft.form_kind} onChange={(e) => setFormDraft((d) => ({ ...d, form_kind: e.target.value }))}>
+              <select id="frm-kind" value={formDraft.form_kind} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, form_kind: value })); }}>
                 <option value="form">Custom Form / Application</option>
                 <option value="poll">Community Opinion Poll</option>
               </select>
             </div>
             <div className="field" style={{ minWidth: 150 }}>
               <label htmlFor="frm-closes">Closes After Date</label>
-              <input id="frm-closes" type="date" value={formDraft.closes_at || ''} onChange={(e) => setFormDraft((d) => ({ ...d, closes_at: e.target.value }))} />
+              <input id="frm-closes" type="date" value={formDraft.closes_at || ''} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, closes_at: value })); }} />
             </div>
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="frm-desc">Description / Instructions</label>
-            <input id="frm-desc" value={formDraft.description} onChange={(e) => setFormDraft((d) => ({ ...d, description: e.target.value }))} />
+            <input id="frm-desc" value={formDraft.description} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, description: value })); }} />
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
@@ -300,22 +358,22 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
               id="frm-forward"
               placeholder="e.g. planner@city.gov, engineer@city.gov"
               value={formDraft.forward_emails || ''}
-              onChange={(e) => setFormDraft((d) => ({ ...d, forward_emails: e.target.value }))}
+              onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, forward_emails: value })); }}
             />
           </div>
 
           <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.is_public} onChange={(e) => setFormDraft((d) => ({ ...d, is_public: e.target.checked }))} />
+              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
               <span>Published on Public Portal</span>
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.allow_anonymous} onChange={(e) => setFormDraft((d) => ({ ...d, allow_anonymous: e.target.checked }))} />
+              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
               <span>Allow anonymous submissions</span>
             </label>
             {formDraft.form_kind === 'poll' && (
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.show_poll_results} onChange={(e) => setFormDraft((d) => ({ ...d, show_poll_results: e.target.checked }))} />
+                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
                 <span>Show live poll results to residents</span>
               </label>
             )}
@@ -329,24 +387,21 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                   <div key={`${f.key}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4, padding: '4px 8px', fontSize: '.84rem' }}>
                     <div>
                       {f.section && <span className="muted">[{f.section}] </span>}
-                      <strong>{f.label}</strong>{' '}
+                      <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
                       <span className="muted">({f.type}{f.required ? ', required' : ''})</span>
                       {Array.isArray(f.options) && f.options.length > 0 && (
                         <div className="muted" style={{ fontSize: '.78rem' }}>Options: {f.options.join(' · ')}</div>
                       )}
                     </div>
                     <div className="actions" style={{ gap: '.35rem' }}>
-                      <button type="button" className="btn sm" onClick={() => startEditField(f, idx)}>
+                      <button type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
                         Edit
                       </button>
                       <button
                         type="button"
                         className="btn sm danger"
                         aria-label={`Remove question ${f.label || idx + 1}`}
-                        onClick={() => {
-                          if (editingFieldIdx === idx) resetFieldBuilder();
-                          setFormDraft((d) => ({ ...d, fields: d.fields.filter((_, i) => i !== idx) }));
-                        }}
+                        onClick={() => removeField(idx)}
                       >
                         &times;
                       </button>
@@ -432,7 +487,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
               {busy ? 'Saving…' : (editingId ? 'Save Form' : 'Create Form')}
             </button>
             {editingId && (
-              <button type="button" className="btn" onClick={() => { setEditingId(null); setFormDraft({ ...EMPTY_FORM }); resetFieldBuilder(); setTab('list'); }}>
+              <button type="button" className="btn" onClick={closeEditor}>
                 Cancel
               </button>
             )}
@@ -445,6 +500,12 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <>
       <div className="card">
         <h2>Configured Forms &amp; Polls ({forms.length})</h2>
+        {formsError && (
+          <div role="alert" className="error-msg">
+            Forms could not be loaded: {formsError}{' '}
+            <button type="button" className="btn sm" onClick={loadForms}>Try Again</button>
+          </div>
+        )}
         <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" style={{ overflowX: 'auto' }}>
         <table aria-label="Configured Forms & Polls">
           <thead>
@@ -470,10 +531,9 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       onClick={() => {
                         populateEditDraft(frm);
                         setTab('create', { skipUrl: true });
-                        if (typeof history !== 'undefined' && typeof location !== 'undefined') {
-                          const target = `/app/forms-manage/${frm.id}`;
-                          if (location.pathname !== target) history.pushState(null, '', target);
-                        }
+                        const target = `/app/forms-manage/${frm.id}`;
+                        openedRef.current = String(frm.id);
+                        if (location.pathname !== target) pushAppUrl(target);
                         window.scrollTo({ top: 0, behavior: scrollBehavior() });
                       }}
                     >
@@ -512,16 +572,21 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 className="btn sm"
                 onClick={() => {
                   setSelectedForm(null);
-                  if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/forms-manage') {
-                    history.pushState(null, '', '/app/forms-manage');
-                  }
+                  if (location.pathname !== '/app/forms-manage') pushAppUrl('/app/forms-manage');
                 }}
               >
                 Close
               </button>
             </div>
           </div>
-          {submissions.length === 0 ? (
+          {subsError ? (
+            <div role="alert" className="error-msg">
+              Responses could not be loaded: {subsError}{' '}
+              <button type="button" className="btn sm" onClick={() => loadSubmissions(selectedForm, false)}>Try Again</button>
+            </div>
+          ) : subsLoading ? (
+            <p className="muted" role="status">Loading responses…</p>
+          ) : submissions.length === 0 ? (
             <p className="muted">No submissions yet.</p>
           ) : (
             <>
@@ -541,7 +606,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                     <td style={{ fontSize: '.84rem' }}>
                       {Object.entries(s.responses || {}).map(([k, v]) => (
                         <div key={k}>
-                          <strong>{k.replace(/_/g, ' ')}:</strong>{' '}
+                          <strong>{(selectedForm.fields || []).find((f) => f.key === k)?.label || k.replace(/_/g, ' ')}:</strong>{' '}
                           {typeof v === 'object' && v !== null ? `${v.answer || ''} — ${v.explanation || ''}` : String(v || '—')}
                         </div>
                       ))}
@@ -550,13 +615,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       <select aria-label="Status"
                         value={s.status}
                         style={{ width: 'auto', fontSize: '.82rem', padding: '2px 6px' }}
-                        onChange={async (e) => {
-                          await api(`/api/forms/submissions/${s.id}`, {
-                            method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
-                          });
-                          await loadSubmissions(selectedForm);
-                        }}
+                        onChange={(e) => updateSubmission(s.id, { status: e.target.value })}
                       >
                         <option value="new">New</option>
                         <option value="reviewed">Reviewed</option>
@@ -579,10 +638,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                           onBlur={async (e) => {
                             const val = e.target.value;
                             if (val === (s.staff_notes || '')) return;
-                            await api(`/api/forms/submissions/${s.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ staff_notes: val }),
-                            });
+                            await updateSubmission(s.id, { staff_notes: val });
                           }}
                         />
                       </div>

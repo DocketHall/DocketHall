@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
+import { changedFields, formPayload } from '../../core/formFields.js';
 import { getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -54,6 +55,9 @@ export default function PagesManagePage({ initialTab = '' }) {
   const [editLinkId, setEditLinkId] = useState(null);
 
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  // The records as they were opened, so that saving sends only what was changed.
+  const openedRef = useRef({ page: null, link: null });
   const showToast = useToast();
 
   const loadAll = useCallback(async () => {
@@ -63,11 +67,14 @@ export default function PagesManagePage({ initialTab = '' }) {
     ]);
     setPages(Array.isArray(pRows) ? pRows : []);
     setLinks(Array.isArray(lRows) ? lRows : []);
+    setLoadError('');
   }, []);
 
-  useEffect(() => {
-    loadAll().catch((e) => showToast(e.message, 'error'));
-  }, [loadAll, showToast]);
+  const retryLoad = useCallback(() => {
+    loadAll().catch((e) => setLoadError(e.message || 'Pages could not be loaded'));
+  }, [loadAll]);
+
+  useEffect(() => { retryLoad(); }, [retryLoad]);
 
   useEffect(() => {
     const onAiAction = () => loadAll().catch(() => {});
@@ -80,16 +87,10 @@ export default function PagesManagePage({ initialTab = '' }) {
     if (!pageForm.title.trim()) return;
     setBusy(true);
     try {
-      const payload = {
-        ...pageForm,
-        title: pageForm.title.trim(),
-        category: pageForm.category.trim() || 'City Services',
-        summary: pageForm.summary.trim(),
-        body: pageForm.body.trim(),
-        sort_order: Number(pageForm.sort_order) || 0,
-      };
+      const payload = formPayload(EMPTY_PAGE, pageForm);
+      payload.category = payload.category || 'City Services';
       if (editPageId) {
-        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_PAGE, openedRef.current.page))) });
         showToast('Page updated', 'ok');
       } else {
         await api('/api/pages', { method: 'POST', body: JSON.stringify(payload) });
@@ -110,15 +111,9 @@ export default function PagesManagePage({ initialTab = '' }) {
     if (!linkForm.label.trim() || !linkForm.url.trim()) return;
     setBusy(true);
     try {
-      const payload = {
-        ...linkForm,
-        label: linkForm.label.trim(),
-        description: linkForm.description.trim(),
-        url: linkForm.url.trim(),
-        sort_order: Number(linkForm.sort_order) || 0,
-      };
+      const payload = formPayload(EMPTY_LINK, linkForm);
       if (editLinkId) {
-        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_LINK, openedRef.current.link))) });
         showToast('Quick link updated', 'ok');
       } else {
         await api('/api/pages/quick-links', { method: 'POST', body: JSON.stringify(payload) });
@@ -149,7 +144,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                 const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
                 showToast(
                   res.created?.length
-                    ? `Created ${res.created.length} legal/accessibility page(s)`
+                    ? `Created ${res.created.length} hidden draft page(s). Review each one, then publish it.`
                     : 'All legal & accessibility pages already exist',
                   'ok',
                 );
@@ -166,6 +161,13 @@ export default function PagesManagePage({ initialTab = '' }) {
           <a href="/pages" target="_blank" rel="noreferrer" className="btn sm">View Public Pages &amp; Links<span className="sr-only"> (opens in new tab)</span></a>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" className="error-msg">
+          Pages and links could not be loaded: {loadError}{' '}
+          <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
+        </div>
+      )}
 
       <div className="tabs" role="tablist" aria-label="Website pages sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'pages'} tabIndex={tab === 'pages' ? 0 : -1} type="button" className={`btn sm${tab === 'pages' ? ' active' : ''}`} onClick={() => setTab('pages')}>
@@ -184,20 +186,20 @@ export default function PagesManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
                   <label htmlFor="pg-title">Page Title *</label>
-                  <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => setPageForm((f) => ({ ...f, title: e.target.value }))} />
+                  <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="pg-cat">Category</label>
-                  <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => setPageForm((f) => ({ ...f, category: e.target.value }))} />
+                  <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, category: value })); }} />
                 </div>
                 <div className="field" style={{ width: 90 }}>
                   <label htmlFor="pg-sort">Order</label>
-                  <input id="pg-sort" type="number" value={pageForm.sort_order} onChange={(e) => setPageForm((f) => ({ ...f, sort_order: e.target.value }))} />
+                  <input id="pg-sort" type="number" value={pageForm.sort_order} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, sort_order: value })); }} />
                 </div>
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="pg-sum">Short Summary</label>
-                <input id="pg-sum" value={pageForm.summary} onChange={(e) => setPageForm((f) => ({ ...f, summary: e.target.value }))} />
+                <input id="pg-sum" value={pageForm.summary} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, summary: value })); }} />
               </div>
               <div style={{ marginBottom: '.75rem' }}>
                 <RichTextEditor
@@ -210,7 +212,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                 />
               </div>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={pageForm.is_public} onChange={(e) => setPageForm((f) => ({ ...f, is_public: e.target.checked }))} />
+                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Published on Public Portal</span>
               </label>
               <div className="actions">
@@ -244,7 +246,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => { setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => { openedRef.current.page = p; setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
@@ -276,26 +278,26 @@ export default function PagesManagePage({ initialTab = '' }) {
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="ql-lbl">Button Label *</label>
-                  <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => setLinkForm((f) => ({ ...f, label: e.target.value }))} />
+                  <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
                   {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
                     <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
                   ))}
                 </div>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
                   <label htmlFor="ql-url">Target URL or Portal Path *</label>
-                  <input id="ql-url" required placeholder="e.g. /portal, /#permits, or https://..." value={linkForm.url} onChange={(e) => setLinkForm((f) => ({ ...f, url: e.target.value }))} />
+                  <input id="ql-url" required placeholder="e.g. /portal, /#permits, or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
                 </div>
                 <div className="field" style={{ width: 90 }}>
                   <label htmlFor="ql-sort">Order</label>
-                  <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => setLinkForm((f) => ({ ...f, sort_order: e.target.value }))} />
+                  <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, sort_order: value })); }} />
                 </div>
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="ql-desc">Short Description (optional)</label>
-                <input id="ql-desc" value={linkForm.description} onChange={(e) => setLinkForm((f) => ({ ...f, description: e.target.value }))} />
+                <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
               </div>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={linkForm.is_public} onChange={(e) => setLinkForm((f) => ({ ...f, is_public: e.target.checked }))} />
+                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
               <div className="actions">
@@ -329,12 +331,13 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => { setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => { openedRef.current.link = l; setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
                           aria-label={`Remove quick link ${l.label}`}
                           onClick={async () => {
+                            if (!(await confirmAction(`Remove quick link "${l.label}"?`))) return;
                             await api(`/api/pages/quick-links/${l.id}`, { method: 'DELETE' });
                             await loadAll();
                           }}

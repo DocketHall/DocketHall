@@ -16,11 +16,11 @@
  */
 
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { formatTime12h } from '../core/api.js';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatDateOnly, formatTime12h } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
-import { safeHttpUrl } from '../core/safeUrl.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
+import { hasFee, publicJson, startCheckout } from './publicJson.js';
 
 export default function CalendarPublicTab({ me = null, features = {} }) {
   const initialContact = loadKnownContact(me);
@@ -30,6 +30,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
   });
   const [data, setData] = useState({ facilities: [], items: [], booked_slots: [] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [facId, setFacId] = useState('');
   const [evDate, setEvDate] = useState('');
   const [rentalMode, setRentalMode] = useState('full_day');
@@ -47,10 +48,11 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
-  const [lastReservation, setLastReservation] = useState(null);
+  const [payMsg, setPayMsg] = useState({ text: '', isError: false });
   const [resLookupNum, setResLookupNum] = useState('');
   const [resLookupRes, setResLookupRes] = useState(null);
   const [resLookupErr, setResLookupErr] = useState('');
+  const [resLookupBusy, setResLookupBusy] = useState(false);
 
   useEffect(() => {
     fetch('/api/payments/config')
@@ -60,34 +62,44 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('session_id');
     if (params.get('payment') === 'success' && sid) {
-      fetch('/api/payments/verify-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({ session_id: sid }),
-      })
-        .then((r) => (r.ok ? r.json() : {}))
+      publicJson('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
         .then((res) => {
-          if (res?.paid) setMsg({ text: 'Payment received! Thank you.', isError: false });
+          setPayMsg(res?.paid
+            ? { text: 'Payment received! Thank you.', isError: false }
+            : { text: 'Your payment is still being processed. Check the status again in a few minutes.', isError: false });
           window.history.replaceState({}, '', window.location.pathname + window.location.hash);
         })
-        .catch(() => {});
+        .catch(() => setPayMsg({
+          text: 'We could not confirm your payment yet. Reload this page to check again before paying a second time.',
+          isError: true,
+        }));
     }
   }, []);
 
-  useEffect(() => {
+  const loadSeqRef = useRef(0);
+  const loadMonth = useCallback(() => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
-    fetch(`/api/calendar/public?month=${encodeURIComponent(month)}`)
-      .then((r) => (r.ok ? r.json() : { facilities: [], items: [], booked_slots: [] }))
+    setLoadError('');
+    publicJson(`/api/calendar/public?month=${encodeURIComponent(month)}`)
       .then((d) => {
+        if (seq !== loadSeqRef.current) return;
         setData(d);
         const facs = d.facilities || [];
         if (facs.length) {
           setFacId((prev) => (prev && facs.some((f) => String(f.id) === String(prev)) ? prev : String(facs[0].id)));
         }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (seq !== loadSeqRef.current) return;
+        // Keep the facilities so a request in progress is not lost, but never show another month's events.
+        setData((prev) => ({ ...prev, items: [] }));
+        setLoadError(err.message);
+      })
+      .finally(() => { if (seq === loadSeqRef.current) setLoading(false); });
   }, [month]);
+
+  useEffect(() => { loadMonth(); }, [loadMonth]);
 
   function shiftMonth(delta) {
     const [y, m] = month.split('-').map(Number);
@@ -128,9 +140,8 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
     setMsg({ text: '', isError: false });
     setBusy(true);
     try {
-      const r = await fetch('/api/calendar/reservations/public', {
+      const res = await publicJson('/api/calendar/reservations/public', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({
           facility_id: Number(facId),
           event_date: evDate,
@@ -143,15 +154,15 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
           requester_phone: reqPhone.trim(),
           notes: reqNotes.trim(),
         }),
-      });
-      const res = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(res.detail || 'Reservation request failed');
+      }, 'Reservation request failed');
       saveKnownContact({ name: reqName, email: reqEmail, phone: reqPhone });
       setMsg({
-        text: `Request ${res.reservation_number} submitted for ${res.facility_name} on ${res.event_date}. Staff will confirm shortly.`,
+        text: `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
+          paymentsEnabled && hasFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
+        }`,
         isError: false,
       });
-      setLastReservation(res);
+      setResLookupNum(res.reservation_number || '');
       setEvTitle('');
       setReqNotes('');
     } catch (err) {
@@ -163,6 +174,11 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {payMsg.text && (
+        <div className={payMsg.isError ? 'error-msg' : 'ok-msg'} role={payMsg.isError ? 'alert' : 'status'} style={{ margin: 0 }}>
+          {payMsg.text}
+        </div>
+      )}
       <div className="card">
         <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.75rem' }}>
           <p className="muted" style={{ margin: 0 }}>
@@ -177,6 +193,11 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
 
         {loading ? (
           <p role="status" aria-live="polite" className="muted">Loading calendar…</p>
+        ) : loadError ? (
+          <div role="alert" className="error-msg" style={{ margin: 0 }}>
+            The calendar could not be loaded: {loadError}{' '}
+            <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
+          </div>
         ) : (
           <>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '.65rem', fontSize: '.78rem', color: '#334155' }} aria-label="Calendar legend">
@@ -243,7 +264,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                     return (
                     <div
                       key={it.uid}
-                      title={`${it.category}: ${it.title}${it.start_time ? ` (${it.start_time})` : ''}`}
+                      title={`${it.category}: ${it.title}${it.start_time ? ` (${formatTime12h(it.start_time)})` : ''}`}
                       style={{
                         fontSize: '.72rem',
                         lineHeight: 1.25,
@@ -290,7 +311,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                   return (
                     <div key={it.uid} className="between" style={{ fontSize: '.86rem', padding: '.3rem .5rem', background: '#f8fafc', borderRadius: 6, gap: '.5rem' }}>
                       <div>
-                        <strong>{it.event_date}</strong>
+                        <strong>{formatDateOnly(it.event_date)}</strong>
                         {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
                       </div>
                       {rawId && (
@@ -435,39 +456,6 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                 {msg.text}
               </div>
             )}
-            {paymentsEnabled && lastReservation && /\d/.test(lastReservation.fee_amount || '') && (
-              <div style={{ marginTop: '.4rem' }}>
-                <button
-                  type="button"
-                  className="btn sm primary"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      const r = await fetch('/api/payments/checkout', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-                        body: JSON.stringify({
-                          item_type: 'reservation',
-                          item_id: lastReservation.id,
-                          reference_number: lastReservation.reservation_number || '',
-                        }),
-                      });
-                      const data = await r.json().catch(() => ({}));
-                      if (!r.ok) throw new Error(data.detail || 'Could not start checkout');
-                      const safeUrl = safeHttpUrl(data?.checkout_url);
-                      if (safeUrl) window.location.href = safeUrl;
-                    } catch (err) {
-                      setMsg({ text: err.message, isError: true });
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Pay Rental Fee Online ({lastReservation.fee_amount})
-                </button>
-              </div>
-            )}
           </form>
 
           <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
@@ -479,18 +467,23 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                 e.preventDefault();
                 setResLookupErr('');
                 setResLookupRes(null);
+                setResLookupBusy(true);
                 try {
-                  const r = await fetch(`/api/calendar/reservations/public-lookup?reservation_number=${encodeURIComponent(resLookupNum.trim())}`);
-                  const d = await r.json().catch(() => ({}));
-                  if (!r.ok) throw new Error(d.detail || 'Reservation not found');
-                  setResLookupRes(d);
+                  setResLookupRes(await publicJson(
+                    `/api/calendar/reservations/public-lookup?reservation_number=${encodeURIComponent(resLookupNum.trim())}`,
+                    {},
+                    'Reservation not found',
+                  ));
                 } catch (ex) {
-                  setResLookupErr(ex.message || 'Not found');
+                  setResLookupErr(ex.message);
+                } finally {
+                  setResLookupBusy(false);
                 }
               }}
             >
               <input
                 aria-label="Reservation number"
+                required
                 aria-invalid={Boolean(resLookupErr) || undefined}
                 aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
                 placeholder="Enter Reservation # (e.g. RES-2026-0001)"
@@ -498,22 +491,44 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                 onChange={(e) => setResLookupNum(e.target.value)}
                 style={{ flex: 1 }}
               />
-              <button type="submit" className="btn sm">Check Status</button>
+              <button type="submit" className="btn sm" disabled={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</button>
             </form>
             {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
             {resLookupRes && (
               <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
-                <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {resLookupRes.event_date}{' '}
+                <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
                 <span className="badge draft">{resLookupRes.status}</span>{' '}
                 <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
                 {resLookupRes.staff_notes && <div className="muted" style={{ marginTop: '.25rem' }}>Staff note: {resLookupRes.staff_notes}</div>}
+                {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
+                  && resLookupRes.payment_status === 'unpaid' && hasFee(resLookupRes.fee_amount) && (
+                  <div style={{ marginTop: '.5rem' }}>
+                    <button
+                      type="button"
+                      className="btn sm primary"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        setResLookupErr('');
+                        try {
+                          await startCheckout('reservation', resLookupRes.id, resLookupRes.reservation_number);
+                        } catch (err) {
+                          setResLookupErr(err.message);
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {busy ? 'Please wait…' : `Pay Rental Fee Online (${resLookupRes.fee_amount})`}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
 
-      <ProgramsPublicSection me={me} stripeEnabled={Boolean(data.stripe_enabled)} />
+      <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />
     </div>
   );
 }

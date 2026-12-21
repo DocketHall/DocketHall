@@ -1,0 +1,94 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import CodeLibraryViewer from '../CodeLibraryViewer.jsx';
+
+const section = (id, number, title) => ({ id, section_number: number, title, body: `Text of ${number}.`, children: [] });
+const chapters = [{ id: 1, code_prefix: '1XX', title: 'General', sections: [section(11, '101', 'Purpose'), section(12, '102', 'Penalty')] }];
+
+let codeOk;
+
+beforeEach(() => {
+  codeOk = true;
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    if (String(url).startsWith('/api/pdf/')) return new Response('{"items":[]}');
+    return codeOk ? new Response(JSON.stringify({ chapters })) : new Response('{}', { status: 503 });
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
+});
+
+const sectionHeading = (number) => screen.findByRole('heading', { name: new RegExp(`^Sec\\. ${number}\\.`) });
+
+async function goTo(url) {
+  await act(async () => {
+    window.history.replaceState(null, '', url);
+    fireEvent.popState(window);
+  });
+}
+
+describe('public City Code reader', () => {
+  it.each([
+    ['standalone', true, '/code', '/code?sec=101', '/code?ch=1XX'],
+    ['site tab', false, '/codification', '/codification/101', '/codification/1XX'],
+  ])('follows Back and Forward (%s)', async (_name, standalone, home, sectionUrl, chapterUrl) => {
+    window.history.replaceState(null, '', sectionUrl);
+    render(<CodeLibraryViewer standalone={standalone} />);
+    await sectionHeading('101');
+    await goTo(chapterUrl);
+    expect(await screen.findByRole('heading', { name: 'General' })).toHaveFocus();
+    await goTo(home);
+    expect(await screen.findByRole('heading', { name: 'Municipal Code of Ordinances' })).toBeInTheDocument();
+    await goTo(sectionUrl);
+    await sectionHeading('101');
+  });
+
+  it('moves focus to the heading of an opened section', async () => {
+    window.history.replaceState(null, '', '/code?sec=101');
+    render(<CodeLibraryViewer standalone />);
+    await sectionHeading('101');
+    fireEvent.click(screen.getByRole('button', { name: /Sec\. 102: Penalty/ }));
+    expect(await sectionHeading('102')).toHaveFocus();
+    expect(window.location.search).toBe('?sec=102');
+  });
+
+  it('says the code could not be loaded, and retries', async () => {
+    codeOk = false;
+    render(<CodeLibraryViewer standalone />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.queryByText(/No published code chapters/)).toBeNull();
+    codeOk = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect((await screen.findAllByRole('button', { name: /General/ })).length).toBeGreaterThan(0);
+  });
+
+  it('does not report a failed search as no matches', async () => {
+    render(<CodeLibraryViewer standalone />);
+    await screen.findAllByRole('button', { name: /General/ });
+    codeOk = false;
+    fireEvent.change(screen.getByLabelText('Search City Code'), { target: { value: 'fence' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('search did not work');
+    expect(screen.queryByText(/No code sections match/)).toBeNull();
+  });
+});

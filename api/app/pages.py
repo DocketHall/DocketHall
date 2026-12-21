@@ -412,13 +412,14 @@ def list_legal_templates(_: dict = Depends(require_permission("pages.manage"))):
 @router.post("/seed-legal-templates")
 def seed_legal_templates(user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Seeding legal template pages")
+    # Created hidden: the text has to be reviewed and its placeholders filled in before it is published.
     created: list[str] = []
     skipped: list[str] = []
     with pool.connection() as conn:
         for idx, tpl in enumerate(LEGAL_TEMPLATES):
             row = conn.execute(
                 "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, TRUE, %s) "
+                "VALUES (%s, %s, %s, %s, %s, %s, FALSE, %s) "
                 "ON CONFLICT (slug) DO NOTHING RETURNING id",
                 (tpl["slug"], tpl["title"], tpl["summary"], tpl["body"], tpl["category"], 90 + idx, user["username"]),
             ).fetchone()

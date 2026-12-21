@@ -15,13 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { changedFields, toDatetimeLocalValue } from '../../core/formFields.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from './BlogSecondaryTabs.jsx';
@@ -101,19 +103,75 @@ const BLOG_NOTIFICATION_EVENTS = [
   },
 ];
 
-function toDatetimeLocalValue(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function postToForm(p) {
+  return {
+    category_id: String(p.category_id),
+    title: p.title || '',
+    author_name: p.author_name || '',
+    lead_in: p.lead_in || '',
+    body: p.body || '',
+    tags_text: Array.isArray(p.tags) ? p.tags.join(', ') : '',
+    publish_at: toDatetimeLocalValue(p.publish_at),
+    expires_at: p.expires_at || '',
+    is_featured: Boolean(p.is_featured),
+    is_published: Boolean(p.is_published),
+    include_in_rss: Boolean(p.include_in_rss),
+    comment_policy_override: p.comment_policy_override || 'inherit',
+    notify_subscribers: Boolean(p.notify_on_publish),
+  };
 }
+
+function postPayload(form) {
+  return {
+    category_id: Number(form.category_id),
+    title: form.title.trim(),
+    author_name: form.author_name.trim(),
+    lead_in: form.lead_in.trim(),
+    body: form.body.trim(),
+    tags: form.tags_text,
+    publish_at: form.publish_at ? new Date(form.publish_at).toISOString() : null,
+    expires_at: form.expires_at || null,
+    is_featured: Boolean(form.is_featured),
+    is_published: Boolean(form.is_published),
+    include_in_rss: Boolean(form.include_in_rss),
+    comment_policy_override: form.comment_policy_override || 'inherit',
+    notify_subscribers: Boolean(form.notify_subscribers && form.is_published),
+  };
+}
+
+function categoryToForm(c) {
+  return {
+    name: c.name || '',
+    description: c.description || '',
+    header_text: c.header_text || '',
+    comment_policy: c.comment_policy || 'moderated',
+    allow_subscriptions: Boolean(c.allow_subscriptions),
+    rss_policy: c.rss_policy || 'always_ask',
+    show_on_home: Boolean(c.show_on_home),
+    sort_order: Number(c.sort_order) || 0,
+    is_public: Boolean(c.is_public),
+  };
+}
+
+function categoryPayload(form) {
+  return {
+    ...form,
+    name: form.name.trim(),
+    description: form.description.trim(),
+    header_text: form.header_text.trim(),
+    sort_order: Number(form.sort_order) || 0,
+  };
+}
+
+const ITEM_PATH_RE = /^\/app\/blog-manage\/(posts|categories)\/(\d+)$/;
 
 export default function BlogManagePage({ initialTab = '', initialItemId = null }) {
   const [tab, setTab] = useUrlTab('blog-manage', BLOG_TABS, 'posts', initialTab);
   const [categories, setCategories] = useState([]);
   const [posts, setPosts] = useState([]);
   const postsPg = usePagination(posts, 25);
+  const [postsError, setPostsError] = useState('');
+  const [commentsError, setCommentsError] = useState('');
   const [commentData, setCommentData] = useState({ items: [], counts: { pending: 0, approved: 0, rejected: 0 } });
 
   const [homeBlogEnabled, setHomeBlogEnabled] = useState(true);
@@ -153,23 +211,48 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     });
   }, []);
 
+  const postsSeqRef = useRef(0);
   const loadPosts = useCallback(async () => {
+    const seq = ++postsSeqRef.current;
     const params = new URLSearchParams();
     if (catFilter) params.set('category_id', catFilter);
     if (statusFilter) params.set('status', statusFilter);
     if (q.trim()) params.set('q', q.trim());
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const rows = await api(`/api/blog/posts${qs}`);
-    setPosts(Array.isArray(rows) ? rows : []);
+    try {
+      const rows = await fetchAllPages(`/api/blog/posts${qs}`);
+      if (seq !== postsSeqRef.current) return;
+      setPosts(rows);
+      setPostsError('');
+    } catch (err) {
+      if (seq !== postsSeqRef.current) return;
+      setPosts([]);
+      setPostsError(err.message);
+    }
   }, [catFilter, statusFilter, q]);
 
+  const commentsSeqRef = useRef(0);
   const loadComments = useCallback(async () => {
-    const qs = commentFilter ? `?status=${encodeURIComponent(commentFilter)}` : '?status=all';
-    const d = await api(`/api/blog/comments${qs}`);
-    setCommentData({
-      items: Array.isArray(d?.items) ? d.items : [],
-      counts: d?.counts || { pending: 0, approved: 0, rejected: 0 },
-    });
+    const seq = ++commentsSeqRef.current;
+    const status = encodeURIComponent(commentFilter || 'all');
+    try {
+      const items = [];
+      let counts = { pending: 0, approved: 0, rejected: 0 };
+      for (;;) {
+        const d = await api(`/api/blog/comments?status=${status}&limit=500&offset=${items.length}`);
+        const batch = Array.isArray(d?.items) ? d.items : [];
+        items.push(...batch);
+        counts = d?.counts || counts;
+        if (batch.length < 500) break;
+      }
+      if (seq !== commentsSeqRef.current) return;
+      setCommentData({ items, counts });
+      setCommentsError('');
+    } catch (err) {
+      if (seq !== commentsSeqRef.current) return;
+      setCommentData((prev) => ({ ...prev, items: [] }));
+      setCommentsError(err.message);
+    }
   }, [commentFilter]);
 
   useEffect(() => {
@@ -177,18 +260,18 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   }, [loadCategories, showToast]);
 
   useEffect(() => {
-    loadPosts().catch((e) => showToast(e.message, 'error'));
-  }, [loadPosts, showToast]);
+    loadPosts();
+  }, [loadPosts]);
 
   useEffect(() => {
-    loadComments().catch((e) => showToast(e.message, 'error'));
-  }, [loadComments, showToast]);
+    loadComments();
+  }, [loadComments]);
 
   useEffect(() => {
     const onAiAction = () => {
-      loadPosts().catch(() => {});
+      loadPosts();
       loadCategories().catch(() => {});
-      loadComments().catch(() => {});
+      loadComments();
     };
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
@@ -243,7 +326,16 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     [postForm.tags_text]
   );
 
+  // Leaving an item must also leave its address, or a reload or Back would open it again.
+  const leaveItemUrl = (section) => {
+    const m = typeof location === 'undefined' ? null : location.pathname.match(ITEM_PATH_RE);
+    if (m && m[1] === section) {
+      pushAppUrl(section === 'posts' ? '/app/blog-manage' : `/app/blog-manage/${section}`, { replace: true });
+    }
+  };
+
   const resetPostForm = () => {
+    leaveItemUrl('posts');
     setEditPostId(null);
     setEditingPostObj(null);
     setPostImageFile(null);
@@ -264,26 +356,12 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     }
     setSaving(true);
     try {
-      const payload = {
-        category_id: catId,
-        title: postForm.title.trim(),
-        author_name: postForm.author_name.trim(),
-        lead_in: postForm.lead_in.trim(),
-        body: postForm.body.trim(),
-        tags: postForm.tags_text,
-        publish_at: postForm.publish_at ? new Date(postForm.publish_at).toISOString() : null,
-        expires_at: postForm.expires_at || '',
-        is_featured: Boolean(postForm.is_featured),
-        is_published: Boolean(postForm.is_published),
-        include_in_rss: Boolean(postForm.include_in_rss),
-        comment_policy_override: postForm.comment_policy_override || 'inherit',
-        notify_subscribers: Boolean(postForm.notify_subscribers && postForm.is_published),
-      };
+      const payload = postPayload(postForm);
       let saved;
       if (editPostId) {
         saved = await api(`/api/blog/posts/${editPostId}`, {
           method: 'PATCH',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(changedFields(payload, postPayload(postToForm(editingPostObj)))),
         });
         showToast('Blog post updated', 'ok');
       } else {
@@ -296,7 +374,17 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       if (postImageFile && saved?.id) {
         const fd = new FormData();
         fd.append('file', postImageFile);
-        await api(`/api/blog/posts/${saved.id}/image`, { method: 'POST', body: fd });
+        try {
+          await api(`/api/blog/posts/${saved.id}/image`, { method: 'POST', body: fd });
+        } catch (err) {
+          // The post itself exists now: keep editing it, so that saving again does not add a second one.
+          setEditPostId(saved.id);
+          setEditingPostObj(saved);
+          setPostForm(postToForm(saved));
+          loadPosts();
+          showToast(`The post was saved, but its image was not uploaded: ${err.message}. Save again to retry.`, 'error');
+          return;
+        }
       }
       resetPostForm();
       await Promise.all([loadPosts(), loadCategories()]);
@@ -307,35 +395,26 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     }
   };
 
+  // The item address already acted on, so that later list reloads do not open a form again.
+  const openedItemRef = useRef('');
+
   const startEditPost = useCallback((p, pushUrl = true) => {
     setTab('posts', { skipUrl: true });
     if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
       const target = `/app/blog-manage/posts/${p.id}`;
-      if (location.pathname !== target) history.pushState(null, '', target);
+      openedItemRef.current = `posts/${p.id}`;
+      if (location.pathname !== target) pushAppUrl(target);
     }
     setEditPostId(p.id);
     setEditingPostObj(p);
     setPostImageFile(null);
     setPostImageInputKey((k) => k + 1);
-    setPostForm({
-      category_id: String(p.category_id),
-      title: p.title || '',
-      author_name: p.author_name || '',
-      lead_in: p.lead_in || '',
-      body: p.body || '',
-      tags_text: Array.isArray(p.tags) ? p.tags.join(', ') : '',
-      publish_at: toDatetimeLocalValue(p.publish_at),
-      expires_at: p.expires_at || '',
-      is_featured: Boolean(p.is_featured),
-      is_published: Boolean(p.is_published),
-      include_in_rss: Boolean(p.include_in_rss),
-      comment_policy_override: p.comment_policy_override || 'inherit',
-      notify_subscribers: false,
-    });
+    setPostForm(postToForm(p));
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }, [setTab]);
 
   const resetCategoryForm = () => {
+    leaveItemUrl('categories');
     setEditCatId(null);
     setEditingCatObj(null);
     setCatImageFile(null);
@@ -348,18 +427,12 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     if (!catForm.name.trim()) return;
     setSaving(true);
     try {
-      const payload = {
-        ...catForm,
-        name: catForm.name.trim(),
-        description: catForm.description.trim(),
-        header_text: catForm.header_text.trim(),
-        sort_order: Number(catForm.sort_order) || 0,
-      };
+      const payload = categoryPayload(catForm);
       let saved;
       if (editCatId) {
         saved = await api(`/api/blog/categories/${editCatId}`, {
           method: 'PATCH',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(changedFields(payload, categoryPayload(categoryToForm(editingCatObj)))),
         });
         showToast('Blog category updated', 'ok');
       } else {
@@ -372,7 +445,16 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       if (catImageFile && saved?.id) {
         const fd = new FormData();
         fd.append('file', catImageFile);
-        await api(`/api/blog/categories/${saved.id}/image`, { method: 'POST', body: fd });
+        try {
+          await api(`/api/blog/categories/${saved.id}/image`, { method: 'POST', body: fd });
+        } catch (err) {
+          setEditCatId(saved.id);
+          setEditingCatObj(saved);
+          setCatForm(categoryToForm(saved));
+          loadCategories().catch(() => {});
+          showToast(`The category was saved, but its image was not uploaded: ${err.message}. Save again to retry.`, 'error');
+          return;
+        }
       }
       resetCategoryForm();
       await Promise.all([loadCategories(), loadPosts()]);
@@ -387,40 +469,36 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     setTab('categories', { skipUrl: true });
     if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
       const target = `/app/blog-manage/categories/${c.id}`;
-      if (location.pathname !== target) history.pushState(null, '', target);
+      openedItemRef.current = `categories/${c.id}`;
+      if (location.pathname !== target) pushAppUrl(target);
     }
     setEditCatId(c.id);
     setEditingCatObj(c);
     setCatImageFile(null);
     setCatImageInputKey((k) => k + 1);
-    setCatForm({
-      name: c.name || '',
-      description: c.description || '',
-      header_text: c.header_text || '',
-      comment_policy: c.comment_policy || 'moderated',
-      allow_subscriptions: Boolean(c.allow_subscriptions),
-      rss_policy: c.rss_policy || 'always_ask',
-      show_on_home: Boolean(c.show_on_home),
-      sort_order: Number(c.sort_order) || 0,
-      is_public: Boolean(c.is_public),
-    });
+    setCatForm(categoryToForm(c));
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }, [setTab]);
 
   useEffect(() => {
     if (typeof location === 'undefined') return;
-    const pm = location.pathname.match(/^\/app\/blog-manage\/posts\/(\d+)$/);
-    const cm = location.pathname.match(/^\/app\/blog-manage\/categories\/(\d+)$/);
-    const targetPostId = pm ? Number(pm[1]) : (tab === 'posts' ? initialItemId : null);
-    const targetCatId = cm ? Number(cm[1]) : (tab === 'categories' ? initialItemId : null);
-    if (targetPostId && editPostId !== targetPostId && posts.length > 0) {
-      const found = posts.find((p) => p.id === targetPostId);
-      if (found) startEditPost(found, false);
-    } else if (targetCatId && editCatId !== targetCatId && categories.length > 0) {
-      const found = categories.find((c) => c.id === targetCatId);
-      if (found) startEditCategory(found, false);
+    const m = location.pathname.match(ITEM_PATH_RE);
+    if (!m) {
+      openedItemRef.current = '';
+      return;
     }
-  }, [categories, editCatId, editPostId, initialItemId, posts, startEditCategory, startEditPost, tab]);
+    const key = `${m[1]}/${m[2]}`;
+    if (openedItemRef.current === key) return;
+    const isPost = m[1] === 'posts';
+    const id = Number(m[2]);
+    const found = (isPost ? posts : categories).find((row) => row.id === id);
+    if (!found) return;
+    openedItemRef.current = key;
+    // Coming back to the item that is still open must not discard unsaved typing.
+    if (id === (isPost ? editPostId : editCatId)) setTab(m[1], { skipUrl: true });
+    else if (isPost) startEditPost(found, false);
+    else startEditCategory(found, false);
+  }, [categories, editCatId, editPostId, initialItemId, initialTab, posts, setTab, startEditCategory, startEditPost]);
 
   const pendingCount = commentData.counts?.pending || 0;
 
@@ -487,7 +565,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       required
                       placeholder="e.g. Spring Parks Improvement Schedule & Trail Updates"
                       value={postForm.title}
-                      onChange={(e) => setPostForm((f) => ({ ...f, title: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
                     />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 180 }}>
@@ -495,7 +573,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     <select aria-required="true"
                       id="blog-post-cat"
                       value={postForm.category_id}
-                      onChange={(e) => setPostForm((f) => ({ ...f, category_id: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, category_id: value })); }}
                     >
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>{c.name}</option>
@@ -508,7 +586,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       id="blog-post-author"
                       placeholder="e.g. City Administrator"
                       value={postForm.author_name}
-                      onChange={(e) => setPostForm((f) => ({ ...f, author_name: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, author_name: value })); }}
                     />
                   </div>
                 </div>
@@ -520,7 +598,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     rows={2}
                     placeholder="Concise 1–2 sentence introduction shown in feed cards..."
                     value={postForm.lead_in}
-                    onChange={(e) => setPostForm((f) => ({ ...f, lead_in: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, lead_in: value })); }}
                   />
                 </div>
 
@@ -543,7 +621,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       id="blog-post-tags"
                       placeholder="e.g. Public Works, Parks, Budget"
                       value={postForm.tags_text}
-                      onChange={(e) => setPostForm((f) => ({ ...f, tags_text: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
                     />
                     {parsedTagsPreview.length > 0 && (
                       <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
@@ -559,7 +637,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       id="blog-post-start"
                       type="datetime-local"
                       value={postForm.publish_at}
-                      onChange={(e) => setPostForm((f) => ({ ...f, publish_at: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, publish_at: value })); }}
                     />
                   </div>
                   <div className="field" style={{ minWidth: 160 }}>
@@ -568,7 +646,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       id="blog-post-stop"
                       type="date"
                       value={postForm.expires_at}
-                      onChange={(e) => setPostForm((f) => ({ ...f, expires_at: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, expires_at: value })); }}
                     />
                   </div>
                 </div>
@@ -594,6 +672,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                           type="button"
                           className="btn sm danger"
                           onClick={async () => {
+                            if (!(await confirmAction('Remove the cover image from this post?'))) return;
                             const updated = await api(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
                             setEditingPostObj(updated);
                             await loadPosts();
@@ -611,7 +690,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     <select
                       id="blog-post-comments"
                       value={postForm.comment_policy_override}
-                      onChange={(e) => setPostForm((f) => ({ ...f, comment_policy_override: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, comment_policy_override: value })); }}
                     >
                       <option value="inherit">
                         Inherit Category ({POLICY_LABELS[selectedCategory?.comment_policy || 'moderated']})
@@ -629,7 +708,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       type="checkbox"
                       style={{ width: 'auto', flexShrink: 0 }}
                       checked={postForm.is_published}
-                      onChange={(e) => setPostForm((f) => ({ ...f, is_published: e.target.checked }))}
+                      onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
                     />
                     <span>Published on Public Portal</span>
                   </label>
@@ -638,7 +717,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       type="checkbox"
                       style={{ width: 'auto', flexShrink: 0 }}
                       checked={postForm.is_featured}
-                      onChange={(e) => setPostForm((f) => ({ ...f, is_featured: e.target.checked }))}
+                      onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
                     />
                     <span>Pin / Feature Post</span>
                   </label>
@@ -652,7 +731,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                           ? true
                           : (selectedCategory?.rss_policy === 'exclude' ? false : postForm.include_in_rss)
                       }
-                      onChange={(e) => setPostForm((f) => ({ ...f, include_in_rss: e.target.checked }))}
+                      onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, include_in_rss: checked })); }}
                     />
                     <span>
                       Include in RSS Feed
@@ -667,9 +746,9 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         style={{ width: 'auto', flexShrink: 0 }}
                         disabled={!postForm.is_published}
                         checked={postForm.notify_subscribers && postForm.is_published}
-                        onChange={(e) => setPostForm((f) => ({ ...f, notify_subscribers: e.target.checked }))}
+                        onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}
                       />
-                      <span>Notify Blog Subscribers on Save</span>
+                      <span>Notify Blog Subscribers When Published</span>
                     </label>
                   )}
                 </div>
@@ -714,7 +793,12 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
               </div>
             </div>
 
-            {posts.length === 0 ? (
+            {postsError ? (
+              <div role="alert" className="error-msg">
+                Blog posts could not be loaded: {postsError}{' '}
+                <button type="button" className="btn sm" onClick={loadPosts}>Try Again</button>
+              </div>
+            ) : posts.length === 0 ? (
               <p className="muted">No matching blog posts yet.</p>
             ) : (
               <>
@@ -765,7 +849,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         <td><span className="badge draft">{p.category_name}</span></td>
                         <td className="muted" style={{ fontSize: '.82rem' }}>
                           <div>Start: {formatDate(p.publish_at)}</div>
-                          {p.expires_at && <div>Stop: {p.expires_at}</div>}
+                          {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
                           <div>RSS: {p.in_rss ? 'Yes' : 'No'}</div>
                         </td>
                         <td className="muted" style={{ fontSize: '.82rem' }}>
@@ -845,7 +929,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       )}
       {tab === 'comments' && (
         <BlogCommentsTab
-          commentData={commentData} commentFilter={commentFilter} setCommentFilter={setCommentFilter}
+          commentsError={commentsError} commentData={commentData} commentFilter={commentFilter} setCommentFilter={setCommentFilter}
           STATUS_BADGE={STATUS_BADGE} loadComments={loadComments} loadPosts={loadPosts}
         />
       )}

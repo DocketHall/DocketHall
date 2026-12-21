@@ -59,6 +59,7 @@ class SecurityRound94Tests(unittest.TestCase):
         with (
             patch.object(codif_routes, "is_public_card_enabled", return_value=True),
             patch.object(codif_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_pdf)})()),
+            patch.object(codif_routes, "current_user", return_value=None),
             self.assertRaises(HTTPException) as ctx_pdf,
         ):
             codif_routes.get_section_pdf(10, req)

@@ -121,7 +121,8 @@ class SecurityAuditRound15StaticGuards(unittest.TestCase):
         del_src = self._func_src("api/app/calendar_programs.py", "delete_program_registration")
         self.assertIn("status_code=409", del_src)
         self.assertIn("Cannot delete a paid program registration", del_src)
-        self.assertIn("status = 'waitlisted'", del_src)
+        self.assertIn("_promote_waitlist(", del_src)
+        self.assertIn("status = 'waitlisted'", self._func_src("api/app/calendar_programs.py", "_promote_waitlist"))
 
 
 class SecurityAuditRound15RuntimeTests(unittest.TestCase):

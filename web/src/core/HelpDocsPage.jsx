@@ -79,14 +79,13 @@ function SimpleMarkdown({ text }) {
       i += 1;
       continue;
     }
-    if (trimmed.startsWith('### ')) {
-      blocks.push(<h4 key={k++} style={{ margin: '1rem 0 .4rem' }}>{renderInline(trimmed.slice(4))}</h4>);
-      i += 1;
-    } else if (trimmed.startsWith('## ')) {
-      blocks.push(<h3 key={k++} style={{ margin: '1.15rem 0 .45rem', fontSize: '1.05rem' }}>{renderInline(trimmed.slice(3))}</h3>);
-      i += 1;
-    } else if (trimmed.startsWith('# ')) {
-      blocks.push(<h2 key={k++} style={{ margin: '1.2rem 0 .5rem', fontSize: '1.2rem' }}>{renderInline(trimmed.slice(2))}</h2>);
+    // `\s` also matches the non-breaking spaces that word processors paste after a marker.
+    const heading = trimmed.match(/^(#{1,3})\s+(.*)$/);
+    if (heading) {
+      const content = renderInline(heading[2]);
+      if (heading[1].length === 3) blocks.push(<h4 key={k++} style={{ margin: '1rem 0 .4rem' }}>{content}</h4>);
+      else if (heading[1].length === 2) blocks.push(<h3 key={k++} style={{ margin: '1.15rem 0 .45rem', fontSize: '1.05rem' }}>{content}</h3>);
+      else blocks.push(<h2 key={k++} style={{ margin: '1.2rem 0 .5rem', fontSize: '1.2rem' }}>{content}</h2>);
       i += 1;
     } else if (/^[-*]\s+/.test(trimmed)) {
       const items = [];
@@ -96,14 +95,17 @@ function SimpleMarkdown({ text }) {
       }
       blocks.push(<ul key={k++} style={{ margin: '.4rem 0 .85rem', paddingLeft: '1.35rem' }}>{items}</ul>);
     } else if (/^\d+\.\s+/.test(trimmed)) {
+      const start = parseInt(trimmed, 10);
       const items = [];
       while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
         items.push(<li key={items.length} style={{ marginBottom: '.25rem' }}>{renderInline(lines[i].trim().replace(/^\d+\.\s+/, ''))}</li>);
         i += 1;
       }
-      blocks.push(<ol key={k++} style={{ margin: '.4rem 0 .85rem', paddingLeft: '1.35rem' }}>{items}</ol>);
+      blocks.push(<ol key={k++} start={start === 1 ? undefined : start} style={{ margin: '.4rem 0 .85rem', paddingLeft: '1.35rem' }}>{items}</ol>);
     } else {
-      const para = [];
+      // Always take the current line, so that unexpected text can never stall the loop.
+      const para = [trimmed];
+      i += 1;
       while (
         i < lines.length &&
         lines[i].trim() &&
@@ -136,6 +138,9 @@ export default function HelpDocsPage({ me }) {
   const [search, setSearch] = useState('');
   const [audienceFilter, setAudienceFilter] = useState('');
   const [editing, setEditing] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const showToast = useToast();
 
@@ -143,12 +148,15 @@ export default function HelpDocsPage({ me }) {
     const rows = await api('/api/docs');
     const list = Array.isArray(rows) ? rows : [];
     setDocs(list);
+    setLoadError('');
     setSelectedId(prev => (prev && list.some(d => d.id === prev) ? prev : list[0]?.id ?? null));
   }, []);
 
-  useEffect(() => {
-    loadDocs().catch(e => showToast(e.message, 'error'));
-  }, [loadDocs, showToast]);
+  const retryLoad = useCallback(() => {
+    loadDocs().catch(e => setLoadError(e.message));
+  }, [loadDocs]);
+
+  useEffect(() => { retryLoad(); }, [retryLoad]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -180,7 +188,7 @@ export default function HelpDocsPage({ me }) {
 
   const startNew = () => {
     setForm({ ...EMPTY_FORM });
-    setSelectedId(null);
+    setEditingId(null);
     setEditing(true);
   };
 
@@ -194,18 +202,21 @@ export default function HelpDocsPage({ me }) {
       body: doc.body || '',
       is_published: doc.is_published !== false,
     });
+    setEditingId(doc.id);
     setEditing(true);
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
       const payload = {
         ...form,
-        sort_order: Number(form.sort_order) || 100,
+        sort_order: String(form.sort_order).trim() === '' ? 100 : Number(form.sort_order),
       };
-      const saved = selectedId && editing
-        ? await api(`/api/docs/${selectedId}`, { method: 'PUT', body: JSON.stringify(payload) })
+      const saved = editingId
+        ? await api(`/api/docs/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) })
         : await api('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
       showToast('Documentation saved', 'ok');
       setEditing(false);
@@ -213,11 +224,13 @@ export default function HelpDocsPage({ me }) {
       if (saved?.id) setSelectedId(saved.id);
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async (doc) => {
-    if (!(await confirmAction(`Delete "${doc.title}"?`))) return;
+    if (!(await confirmAction({ message: `Delete "${doc.title}"?`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api(`/api/docs/${doc.id}`, { method: 'DELETE' });
       showToast('Documentation deleted', 'ok');
@@ -267,7 +280,12 @@ export default function HelpDocsPage({ me }) {
             </select>
           </div>
 
-          {!grouped.length ? (
+          {loadError ? (
+            <div role="alert" className="error-msg">
+              Could not load the guides: {loadError}{' '}
+              <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
+            </div>
+          ) : !grouped.length ? (
             <p className="muted" style={{ margin: 0 }}>No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
             <div key={cat} style={{ marginBottom: '.85rem' }}>
@@ -307,7 +325,7 @@ export default function HelpDocsPage({ me }) {
         <div className="card" style={{ marginBottom: 0 }}>
           {editing ? (
             <form onSubmit={handleSave}>
-              <h2 style={{ marginTop: 0 }}>{selectedId ? 'Edit Guide' : 'New Guide'}</h2>
+              <h2 style={{ marginTop: 0 }}>{editingId ? 'Edit Guide' : 'New Guide'}</h2>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
                   <label htmlFor="doc-title">Title</label>
@@ -315,7 +333,7 @@ export default function HelpDocsPage({ me }) {
                     id="doc-title"
                     required
                     value={form.title}
-                    onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, title: value })); }}
                   />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -323,7 +341,7 @@ export default function HelpDocsPage({ me }) {
                   <input
                     id="doc-category"
                     value={form.category}
-                    onChange={(e) => setForm(f => ({ ...f, category: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, category: value })); }}
                   />
                 </div>
               </div>
@@ -333,7 +351,7 @@ export default function HelpDocsPage({ me }) {
                   <select
                     id="doc-audience"
                     value={form.audience}
-                    onChange={(e) => setForm(f => ({ ...f, audience: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, audience: value })); }}
                   >
                     {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>{v}</option>
@@ -346,7 +364,7 @@ export default function HelpDocsPage({ me }) {
                     id="doc-slug"
                     placeholder="auto-generated"
                     value={form.slug}
-                    onChange={(e) => setForm(f => ({ ...f, slug: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, slug: value })); }}
                   />
                 </div>
                 <div className="field" style={{ width: 110 }}>
@@ -355,7 +373,7 @@ export default function HelpDocsPage({ me }) {
                     id="doc-order"
                     type="number"
                     value={form.sort_order}
-                    onChange={(e) => setForm(f => ({ ...f, sort_order: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, sort_order: value })); }}
                   />
                 </div>
               </div>
@@ -365,7 +383,7 @@ export default function HelpDocsPage({ me }) {
                   id="doc-body"
                   rows={14}
                   value={form.body}
-                  onChange={(e) => setForm(f => ({ ...f, body: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, body: value })); }}
                 />
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '1rem', cursor: 'pointer' }}>
@@ -373,12 +391,12 @@ export default function HelpDocsPage({ me }) {
                   type="checkbox"
                   style={{ width: 'auto' }}
                   checked={form.is_published}
-                  onChange={(e) => setForm(f => ({ ...f, is_published: e.target.checked }))}
+                  onChange={(e) => { const { checked } = e.target; setForm(f => ({ ...f, is_published: checked })); }}
                 />
                 <span>Published</span>
               </label>
               <div className="actions">
-                <button type="submit" className="btn primary">Save Guide</button>
+                <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save Guide'}</button>
                 <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
               </div>
             </form>

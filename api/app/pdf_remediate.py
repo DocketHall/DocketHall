@@ -37,7 +37,7 @@ from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStrin
 from .agendas.schema import _bucket, _remove_storage_objects, _storage
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
-from .codification_parser.ocr_and_clean import extract_pdf_document
+from .codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
 from .db import pool
 from .pdf_check import _TenantConcurrencyLimiter
 from .registry import is_module_enabled
@@ -52,51 +52,65 @@ _PDF_OCR_SEMAPHORE = threading.Semaphore(2)
 _TENANT_OCR_LIMITER = _TenantConcurrencyLimiter(1)
 
 
-def _apply_ocr_text_layer(pdf_bytes: bytes) -> tuple[bytes, bool]:
-    """Overlay invisible selectable OCR text onto pages lacking extractable text."""
-    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True)
+_MIN_SEARCHABLE_CHARS = 20
+
+
+def _insert_hidden_text(page, text: str) -> bool:
+    """Write all of ``text`` invisibly on the page, shrinking it until it fits. False if it never does."""
+    rect = fitz.Rect(24, 24, max(100, page.rect.width - 24), max(100, page.rect.height - 24))
+    for size in (8, 6, 5, 4, 3, 2, 1):
+        # insert_textbox writes nothing and returns a negative number when the text overflows the box.
+        # render_mode=3 is invisible, so the visual layout stays intact.
+        if page.insert_textbox(rect, text, fontsize=size, fontname="helv", render_mode=3) >= 0:
+            return True
+    return False
+
+
+def _apply_ocr_text_layer(pdf_bytes: bytes) -> tuple[bytes, list[int], list[int]]:
+    """Overlay invisible selectable OCR text onto pages lacking extractable text.
+
+    Returns the PDF, the 1-based pages that gained text, and the pages still without readable text.
+    The caller must hold the OCR slot.
+    """
+    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True)
     pages_data = extracted.get("pages_text") or []
-    if not pages_data:
-        return pdf_bytes, False
+    missing = set(extracted.get("unread_pages") or [])
+    added: list[int] = []
 
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    modified = False
     try:
         for idx, page in enumerate(doc):
-            existing_txt = (page.get_text("text") or "").strip()
-            if len(existing_txt) >= 20:
+            page_txt = (pages_data[idx] or "").strip() if idx < len(pages_data) else ""
+            if not page_txt or len((page.get_text("text") or "").strip()) >= _MIN_SEARCHABLE_CHARS:
                 continue
-            page_txt = ""
-            if idx < len(pages_data):
-                page_txt = (pages_data[idx] or "").strip()
-            if not page_txt:
-                continue
-            # Insert invisible selectable text (render_mode=3) so visual layout stays intact
-            rect = fitz.Rect(24, 24, max(100, page.rect.width - 24), max(100, page.rect.height - 24))
-            page.insert_textbox(
-                rect,
-                page_txt,
-                fontsize=8,
-                fontname="helv",
-                render_mode=3,
-            )
-            modified = True
-        if not modified:
-            return pdf_bytes, False
+            if _insert_hidden_text(page, page_txt):
+                added.append(idx + 1)
+            else:
+                missing.add(idx + 1)
+        if not added:
+            return pdf_bytes, [], sorted(missing)
         out = doc.tobytes(deflate=True)
-        return out, True
     finally:
         doc.close()
+
+    # Report a page as searchable only if its text really can be read back
+    with fitz.open(stream=out, filetype="pdf") as check:
+        unreadable = [n for n in added if not (check[n - 1].get_text("text") or "").strip()]
+    missing.update(unreadable)
+    return out, [n for n in added if n not in unreadable], sorted(missing)
 
 
 def remediate_pdf_bytes(
     pdf_bytes: bytes,
     title: str = "",
-    language: str = "en-US",
+    language: str = "",
     run_ocr: bool = True,
     add_bookmarks: bool = True,
 ) -> tuple[bytes, dict[str, Any], dict[str, Any], list[str]]:
-    """Remediate PDF accessibility metadata, optional OCR text layer, and page bookmarks."""
+    """Remediate PDF accessibility metadata, optional OCR text layer, and page bookmarks.
+
+    An empty ``language`` keeps the language the document already declares.
+    """
     from .pdf_check import check_pdf_compliance
 
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
@@ -121,21 +135,24 @@ def remediate_pdf_bytes(
     text_check = next((c for c in before.get("checks", []) if c.get("id") == "text"), None)
     if run_ocr and text_check and text_check.get("status") in ("fail", "warn"):
         try:
-            working_bytes, did_ocr = _apply_ocr_text_layer(working_bytes)
-            if did_ocr:
-                actions.append("Added searchable OCR text layer to scanned page(s)")
+            working_bytes, ocr_pages, missing_pages = _apply_ocr_text_layer(working_bytes)
+            if ocr_pages:
+                actions.append(f"Added searchable OCR text layer to page(s) {format_page_list(ocr_pages)}")
+            if missing_pages:
+                actions.append(f"Page(s) {format_page_list(missing_pages)} still have no readable text and need manual work")
         except Exception:
             logger.warning("OCR text-layer remediation failed", exc_info=True)
+            actions.append("OCR could not be completed, so scanned pages still have no searchable text")
 
     reader = PdfReader(io.BytesIO(working_bytes))
     if len(reader.pages) > 500:
         raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
-    writer = PdfWriter()
-    writer.append(reader)
+    # Clone the whole document: append() copies pages only and would drop its tags and language
+    writer = PdfWriter(clone_from=reader)
 
     existing_meta = reader.metadata or {}
     clean_title = (title or "").strip() or str(existing_meta.get("/Title") or "").strip() or "Municipal Document"
-    clean_lang = (language or "").strip() or "en-US"
+    clean_lang = (language or "").strip()
 
     meta_updates: dict[str, str] = {"/Title": clean_title}
     for key in ("/Author", "/Subject", "/Creator"):
@@ -147,11 +164,17 @@ def remediate_pdf_bytes(
         actions.append(f'Set document /Title to "{clean_title}"')
 
     root_obj = writer._root_object
-    if not str(root_obj.get("/Lang") or "").strip() or (language or "").strip():
+    existing_lang = str(root_obj.get("/Lang") or "").strip()
+    if clean_lang and clean_lang != existing_lang:
         root_obj[NameObject("/Lang")] = TextStringObject(clean_lang)
         actions.append(f'Set document language /Lang to "{clean_lang}"')
+    elif not clean_lang and not existing_lang:
+        root_obj[NameObject("/Lang")] = TextStringObject("en-US")
+        actions.append('Set document language /Lang to "en-US" because the PDF did not state one. Choose a language and run this again if that is wrong.')
 
     vp = root_obj.get("/ViewerPreferences")
+    if hasattr(vp, "get_object"):
+        vp = vp.get_object()
     if isinstance(vp, DictionaryObject):
         vp_dict = vp
     else:
@@ -188,7 +211,10 @@ def remediate_pdf_bytes(
 
 
 def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
-    """Convert a PDF (with OCR fallback for scanned pages) into semantic accessible HTML."""
+    """Convert a PDF (with OCR fallback for scanned pages) into semantic accessible HTML.
+
+    The caller must hold the OCR slot.
+    """
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="File is not a valid PDF document")
 
@@ -196,6 +222,7 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
         reader_check = PdfReader(io.BytesIO(pdf_bytes))
         is_encrypted = reader_check.is_encrypted
         page_count = 0 if is_encrypted else len(reader_check.pages)
+        doc_lang = "" if is_encrypted else str(reader_check.root_object.get("/Lang") or "").strip()[:24]
     except Exception as exc:
         logger.warning("Unable to parse uploaded PDF: %s", exc)
         raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
@@ -204,7 +231,8 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     if page_count > 500:
         raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
 
-    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True)
+    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True)
+    unread_pages = extracted.get("unread_pages") or []
     pages = extracted.get("pages_text") or []
     doc_title = (title or "").strip() or "Accessible Document View"
 
@@ -222,7 +250,8 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
             body_html = "\n".join(paras)
         else:
             raw_paras = []
-            body_html = "<p><em>No extractable text on this page.</em></p>"
+            note = "The text on this page could not be read." if pnum in unread_pages else "No extractable text on this page."
+            body_html = f"<p><em>{note}</em></p>"
         structured_pages.append({"page": pnum, "paragraphs": raw_paras})
         sections.append(
             f'<section aria-label="Page {pnum}">\n'
@@ -240,6 +269,10 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     return {
         "title": doc_title,
         "page_count": len(pages),
+        "language": doc_lang,
+        "source_sha256": hashlib.sha256(pdf_bytes).hexdigest(),
+        "unread_pages": unread_pages,
+        "warnings": extracted.get("warnings") or [],
         "used_ocr": bool(extracted.get("used_ocr")),
         "html": full_html,
         "pages": structured_pages,
@@ -406,7 +439,7 @@ def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, 
 async def remediate_uploaded_pdf(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
-    language: str = Form("en-US", max_length=24),
+    language: str = Form("", max_length=24),
     run_ocr: bool = Form(True),
     _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
 ):
@@ -508,7 +541,6 @@ def audit_stored_pdfs(
                 from .agendas.helpers import _is_council_finalized
 
                 all_targets = _collect_audit_targets(conn, module_filter=module, limit=None)
-                total_available = len(all_targets)
                 for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
                     triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
                 for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
@@ -535,7 +567,9 @@ def audit_stored_pdfs(
                     return True
 
                 filtered_targets = [t for t in all_targets if _matches_triage(t)] if triage != "all" else all_targets
-                targets = filtered_targets[offset : offset + limit] if status == "all" else filtered_targets
+                total_available = len(filtered_targets)
+                # offset counts documents scanned, so a status filter can page past the per-request byte limit
+                targets = filtered_targets[offset : offset + limit] if status == "all" else filtered_targets[offset:]
                 for t in targets:
                     st = str(t["source_type"])
                     sid = int(t["source_id"])
@@ -555,6 +589,7 @@ def audit_stored_pdfs(
             bucket = _bucket()
             items: list[dict[str, Any]] = []
             bytes_read = 0
+            scanned_count = 0
             truncated = False
             status_map = {
                 "compliant": "Compliant",
@@ -566,8 +601,9 @@ def audit_stored_pdfs(
                 if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
                     truncated = True
                     break
-                if want_summary is not None and len(items) >= offset + limit:
+                if len(items) >= limit:
                     break
+                scanned_count += 1
                 try:
                     raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
                     bytes_read += len(raw)
@@ -616,8 +652,6 @@ def audit_stored_pdfs(
                     "is_finalized": key in finalized_keys,
                     "priority_score": priority_score,
                 })
-            if want_summary is not None:
-                items = items[offset : offset + limit]
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:
@@ -657,12 +691,12 @@ def audit_stored_pdfs(
         items = [it for it in items if it["companion_status"] == "stale"]
 
     items.sort(key=lambda it: (-int(it.get("priority_score") or 0), it["score"], it["title"]))
-    scanned_count = len(items)
     next_offset_val = (offset + scanned_count) if (offset + scanned_count) < total_available else None
     has_more = next_offset_val is not None
     return {
         "summary": {
             "total": total,
+            "scanned": scanned_count,
             "total_available": total_available,
             "next_offset": next_offset_val,
             "has_more": has_more,
@@ -685,7 +719,7 @@ class AuditRemediateIn(BaseModel):
     source_type: str = Field(..., max_length=1000)
     source_id: int
     title: str = Field("", max_length=240)
-    language: str = Field("en-US", max_length=24)
+    language: str = Field("", max_length=24)
     run_ocr: bool = True
 
 
@@ -766,6 +800,8 @@ def remediate_stored_pdf(
             if not row or not row[0]:
                 raise HTTPException(status_code=404, detail="Stored PDF record not found")
             old_key = row[0].lstrip("/")
+            if old_key != target["object_key"]:
+                raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
             if target.get("agenda_id") is not None:
                 _require_agenda_not_finalized(conn, int(target["agenda_id"]))
             if has_size_sha:

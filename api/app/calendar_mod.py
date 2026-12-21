@@ -16,6 +16,7 @@
 """City Calendar & Configurable Facility Reservations module."""
 from datetime import date, datetime, timedelta, timezone
 import math
+import re
 import secrets
 from typing import Literal
 import uuid
@@ -29,6 +30,7 @@ from pydantic import BaseModel, Field, field_validator
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
+from .civic_time import city_timezone, city_today
 from .db import pool
 from .registry import is_public_card_enabled, require_public_card_enabled
 from .integrations import send_direct_email, send_notification_email
@@ -234,6 +236,27 @@ class CalendarEventIn(BaseModel):
     is_public: bool = True
 
 
+_CLOCK_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\.?)?", re.IGNORECASE)
+
+
+def _parse_clock(raw: str) -> tuple[int, int] | None:
+    """Read the first time in free text ("10:30 PM", "19:00", "7 pm") as 24-hour (hour, minute).
+
+    A bare number without minutes or AM/PM is not treated as a time.
+    """
+    m = _CLOCK_RE.match((raw or "").strip())
+    if not m or (m.group(2) is None and m.group(3) is None):
+        return None
+    hour, minute = int(m.group(1)), int(m.group(2) or 0)
+    if m.group(3):
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if m.group(3).lower() == "p" else 0)
+    if hour > 23 or minute > 59:
+        return None
+    return hour, minute
+
+
 def _parse_date(val: str, label: str = "Date") -> date:
     try:
         return date.fromisoformat(val.strip())
@@ -254,7 +277,7 @@ def get_public_calendar(month: str = Query("", max_length=16)):
         except Exception:
             raise HTTPException(status_code=400, detail="month must be YYYY-MM")
     else:
-        today = date.today()
+        today = city_today()
         start_dt = date(today.year, today.month, 1)
         end_dt = date(today.year + 1, 1, 1) if today.month == 12 else date(today.year, today.month + 1, 1)
 
@@ -344,7 +367,7 @@ def get_public_calendar(month: str = Query("", max_length=16)):
             "description": "",
         })
 
-    items.sort(key=lambda x: (x["event_date"], x.get("start_time") or ""))
+    items.sort(key=lambda x: (x["event_date"], _parse_clock(x.get("start_time") or "") or (-1, 0), x.get("start_time") or ""))
     return {
         "month": start_dt.strftime("%Y-%m"),
         "facilities": facilities,
@@ -445,26 +468,41 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
             if not row:
                 raise HTTPException(status_code=404, detail="Meeting not found")
             title, ev_date, start_t, desc = row[0], row[1], row[2] or "", row[3] or ""
+            end_t = ""
             loc = "City Hall"
         else:
             row = conn.execute(
-                "SELECT title, event_date, start_time, location, description "
+                "SELECT title, event_date, start_time, location, description, end_time "
                 "FROM calendar_events WHERE id = %s AND is_public = TRUE",
                 (item_id,),
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Event not found")
             title, ev_date, start_t, loc, desc = row[0], row[1], row[2] or "", row[3] or "City Hall", row[4] or ""
+            end_t = row[5] or ""
 
-    d_str = ev_date.strftime("%Y%m%d")
-    t_clean = "".join(c for c in start_t if c.isdigit())
-    if len(t_clean) >= 4:
-        dtstart = f"DTSTART:{d_str}T{t_clean[:4]}00"
-        end_hr = min(23, int(t_clean[:2]) + 1)
-        dtend = f"DTEND:{d_str}T{end_hr:02d}{t_clean[2:4]}00"
+        tz = city_timezone(conn)
+
+    start_clock = _parse_clock(start_t)
+    if start_clock:
+        # Emit UTC instants so the event is correct whatever zone the resident's calendar uses.
+        def _utc(local: datetime) -> str:
+            return local.replace(tzinfo=tz).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+        start_local = datetime(ev_date.year, ev_date.month, ev_date.day, *start_clock)
+        end_clock = _parse_clock(end_t)
+        if end_clock:
+            end_local = datetime(ev_date.year, ev_date.month, ev_date.day, *end_clock)
+            if end_local <= start_local:
+                end_local += timedelta(days=1)
+        else:
+            end_local = start_local + timedelta(hours=1)
+        dtstart = f"DTSTART:{_utc(start_local)}"
+        dtend = f"DTEND:{_utc(end_local)}"
     else:
-        dtstart = f"DTSTART;VALUE=DATE:{d_str}"
-        dtend = f"DTEND;VALUE=DATE:{d_str}"
+        dtstart = f"DTSTART;VALUE=DATE:{ev_date.strftime('%Y%m%d')}"
+        # An all-day DTEND is exclusive.
+        dtend = f"DTEND;VALUE=DATE:{(ev_date + timedelta(days=1)).strftime('%Y%m%d')}"
 
     def _ics_esc(s: str) -> str:
         return (
@@ -511,13 +549,14 @@ def lookup_public_reservation(reservation_number: str = Query("", max_length=64)
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT reservation_number, facility_name, event_date, rental_mode, start_time, end_time, "
-            "       event_title, fee_amount, payment_status, status "
+            "       event_title, fee_amount, payment_status, status, id "
             "FROM facility_reservations WHERE UPPER(reservation_number) = %s",
             (num,),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
     return {
+        "id": row[10],
         "reservation_number": row[0],
         "facility_name": row[1],
         "event_date": row[2].isoformat() if row[2] else "",
@@ -539,9 +578,10 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
     if not body.requester_email.strip() and not body.requester_phone.strip():
         raise HTTPException(status_code=400, detail="Please provide an email address or phone number")
     ev_date = _parse_date(body.event_date, "Reservation date")
-    if ev_date < date.today():
+    today = city_today()
+    if ev_date < today:
         raise HTTPException(status_code=400, detail="Reservation date cannot be in the past")
-    if ev_date > date.today() + timedelta(days=365):
+    if ev_date > today + timedelta(days=365):
         raise HTTPException(status_code=400, detail="Reservations cannot be requested more than 365 days in advance")
 
     rental_mode = body.rental_mode
@@ -877,7 +917,13 @@ def update_reservation(
             f"[DocketHall] Reservation {updated['reservation_number']} {updated['status'].title()}",
             f"Your reservation ({updated['reservation_number']}) for {updated['facility_name']} on {updated['event_date']} "
             f"has been marked '{updated['status']}'.\nFee: {updated['fee_amount']} ({updated['payment_status']})"
-            + (f"\nNote: {updated['staff_notes']}" if updated["staff_notes"] else ""),
+            + (f"\nNote: {updated['staff_notes']}" if updated["staff_notes"] else "")
+            + (
+                "\n\nTo see whether you can pay online, enter your reservation number under "
+                "'Check Existing Reservation Status' on the city calendar page."
+                if updated["status"] == "approved" and updated["payment_status"] == "unpaid"
+                else ""
+            ),
             link_path="/#calendar",
             request=request,
         )

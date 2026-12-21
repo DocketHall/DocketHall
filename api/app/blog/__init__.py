@@ -21,11 +21,11 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from .public import router as public_router
-from .routes import router as staff_router
+from .routes import router as staff_router, run_scheduled_publishing
 from .schema import SCHEMA, bootstrap
 
 router = APIRouter()
 router.include_router(public_router, prefix="/api/blog", tags=["blog"])
 router.include_router(staff_router, prefix="/api/blog", tags=["blog"])
 
-__all__ = ["SCHEMA", "bootstrap", "router"]
+__all__ = ["SCHEMA", "bootstrap", "router", "run_scheduled_publishing"]
