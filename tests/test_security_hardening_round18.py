@@ -46,11 +46,11 @@ class SecurityAuditRound18StaticGuards(unittest.TestCase):
     def test_auth_models_bounded_and_register_validates_email(self):
         """Auth input models must enforce max_length and registration must validate email format."""
         src = self._read("api/app/auth.py")
-        self.assertIn("username: str = Field(..., max_length=128)", src)
+        self.assertIn("username: str = Field(..., max_length=254)", src)
         self.assertIn("email: str = Field(default=\"\", max_length=254)", src)
         self.assertIn("identifier: str = Field(..., max_length=254)", src)
         self.assertIn("token: str = Field(..., max_length=256)", src)
-        self.assertIn("clean_email = validate_optional_email(body.email)", src)
+        self.assertIn("clean_email = validate_optional_email(", src)
 
     def test_stripe_webhook_caps_body_and_hardens_external_payment_url(self):
         """POST /api/payments/webhook must stream with 1 MiB cap; external_payment_url must block control chars and backslashes."""

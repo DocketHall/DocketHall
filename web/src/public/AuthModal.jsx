@@ -126,11 +126,11 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
-          username: username.trim(),
-          email: registerMode ? email.trim() : undefined,
-          password,
-        }),
+        body: JSON.stringify(
+          registerMode
+            ? { email: email.trim(), password }
+            : { username: username.trim(), password }
+        ),
       });
       if (r.ok) {
         clearClientSessionCaches();
@@ -141,7 +141,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       if (r.status === 429) {
         setError('Too many attempts. Please wait a minute.');
       } else {
-        setError(data.detail || (registerMode ? 'Registration failed.' : 'Invalid username or password.'));
+        setError(data.detail || (registerMode ? 'Registration failed.' : 'Invalid email or password.'));
       }
     } catch {
       setError('Unable to reach the server.');
@@ -297,30 +297,33 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </>
         ) : (
           <>
-            <div className="field">
-              <label htmlFor="auth-username">Username</label>
-              <input
-                id="auth-username"
-                required
-                autoComplete="username"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'auth-error-msg' : undefined}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </div>
-            {mode === 'register' && (
+            {mode === 'register' ? (
               <div className="field">
-                <label htmlFor="auth-email">Email (recommended for password reset)</label>
+                <label htmlFor="auth-email">Email Address</label>
                 <input
                   id="auth-email"
                   type="email"
+                  required
                   autoComplete="email"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'auth-error-msg' : undefined}
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div className="field">
+                <label htmlFor="auth-username">Email or Username</label>
+                <input
+                  id="auth-username"
+                  required
+                  autoComplete="username"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'auth-error-msg' : undefined}
+                  placeholder="you@example.com"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                 />
               </div>
             )}

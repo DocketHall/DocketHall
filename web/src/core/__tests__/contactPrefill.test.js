@@ -20,10 +20,10 @@ describe('contactPrefill (WCAG 3.3.7 Redundant Entry)', () => {
     });
   });
 
-  it('prefers authenticated user email over stale sessionStorage email', () => {
-    saveKnownContact({ email: 'old@example.com', name: 'Jane Resident' });
-    expect(loadKnownContact({ email: 'ryan@example.com' })).toEqual({
-      name: 'Jane Resident',
+  it('prefers authenticated user email and first/last name over stale sessionStorage values', () => {
+    saveKnownContact({ email: 'old@example.com', name: 'Old Name' });
+    expect(loadKnownContact({ email: 'ryan@example.com', first_name: 'Ryan', last_name: 'Hankins' })).toEqual({
+      name: 'Ryan Hankins',
       email: 'ryan@example.com',
       phone: '',
       address: '',

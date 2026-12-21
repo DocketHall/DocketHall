@@ -70,7 +70,7 @@ def _strip_secret_config_keys(obj):
 _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "users",
-        ["id", "username", "email", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step"],
+        ["id", "username", "email", "first_name", "last_name", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step"],
         {"permissions"},
         True,
     ),

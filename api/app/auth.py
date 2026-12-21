@@ -168,6 +168,8 @@ CREATE TABLE IF NOT EXISTS users (
     id             BIGSERIAL PRIMARY KEY,
     username       TEXT NOT NULL UNIQUE,
     email          TEXT NOT NULL DEFAULT '',
+    first_name     TEXT NOT NULL DEFAULT '',
+    last_name      TEXT NOT NULL DEFAULT '',
     title          TEXT NOT NULL DEFAULT '',
     password_hash  TEXT NOT NULL,
     role           TEXT NOT NULL DEFAULT 'read_only',
@@ -180,6 +182,8 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'read_only';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_default_password BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_subject TEXT NOT NULL DEFAULT '';
@@ -392,7 +396,7 @@ def build_otpauth_uri(secret_b32: str, username: str, issuer: str = "DocketHall"
 
 
 class LoginIn(BaseModel):
-    username: str = Field(..., max_length=128)
+    username: str = Field(..., max_length=254)
     password: str = Field(..., max_length=1024)
     totp_code: str = Field(default="", max_length=16)
 
@@ -403,9 +407,9 @@ class TotpVerifyIn(BaseModel):
 
 
 class RegisterIn(BaseModel):
-    username: str = Field(..., max_length=64)
-    password: str = Field(..., max_length=1024)
     email: str = Field(default="", max_length=254)
+    username: str = Field(default="", max_length=254)
+    password: str = Field(..., max_length=1024)
 
 
 class ChangePasswordIn(BaseModel):
@@ -428,6 +432,8 @@ def current_user(request: Request) -> dict | None:
             "username": support_user,
             "role": "admin",
             "email": support_user if "@" in support_user else "",
+            "first_name": "",
+            "last_name": "",
             "is_default_password": False,
             "is_platform_support": True,
             "permissions": ["*"],
@@ -435,7 +441,8 @@ def current_user(request: Request) -> dict | None:
         }
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified, s.expires_at "
+            "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified, s.expires_at, "
+            "COALESCE(u.first_name, ''), COALESCE(u.last_name, '') "
             "FROM sessions s JOIN users u ON u.id = s.user_id "
             "WHERE s.token_hash = %s AND s.expires_at > now() AND u.is_active",
             (_token_hash(token),),
@@ -449,6 +456,8 @@ def current_user(request: Request) -> dict | None:
         "username": row[1],
         "role": row[2],
         "email": row[4] or "",
+        "first_name": row[8] or "",
+        "last_name": row[9] or "",
         "is_default_password": bool(row[5]),
         "email_verified": bool(row[6]),
         "is_platform_support": False,
@@ -616,19 +625,23 @@ def login(body: LoginIn, request: Request, response: Response):
                 login_tracker.record_failure(body.username, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")
 
+        ident = body.username.strip()
         row = conn.execute(
-            "SELECT id, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) "
-            "FROM users WHERE username = %s AND is_active FOR UPDATE",
-            (body.username,),
+            "SELECT id, username, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) "
+            "FROM users WHERE is_active "
+            "  AND (LOWER(username) = LOWER(%s) OR (email <> '' AND LOWER(email) = LOWER(%s))) "
+            "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END "
+            "LIMIT 1 FOR UPDATE",
+            (ident, ident, ident),
         ).fetchone()
-        ok = verify_password(body.password, row[1] if row else _DUMMY_HASH)
+        ok = verify_password(body.password, row[2] if row else _DUMMY_HASH)
         if not (row and ok):
             if rl_on:
                 login_tracker.record_failure(body.username, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")
 
         matched_step: int | None = None
-        if row[2] and row[3]:
+        if row[3] and row[4]:
             if not (body.totp_code or "").strip():
                 if rl_on:
                     login_tracker.record_failure(body.username, client_ip)
@@ -637,7 +650,7 @@ def login(body: LoginIn, request: Request, response: Response):
                     detail="TOTP verification code required",
                     headers={"X-TOTP-Required": "true"},
                 )
-            matched_step = verify_totp_step(row[3], body.totp_code, min_step=int(row[4] or 0))
+            matched_step = verify_totp_step(row[4], body.totp_code, min_step=int(row[5] or 0))
             if matched_step is None:
                 if rl_on:
                     login_tracker.record_failure(body.username, client_ip)
@@ -658,15 +671,16 @@ def login(body: LoginIn, request: Request, response: Response):
             )
         else:
             conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
+        canonical_username = row[1]
         from .audit import record_audit
-        record_audit(body.username, "auth.login", "user", str(row[0]), "User logged in", conn=conn)
+        record_audit(canonical_username, "auth.login", "user", str(row[0]), "User logged in", conn=conn)
 
     response.set_cookie(
         SESSION_COOKIE, token,
         max_age=int(SESSION_TTL.total_seconds()),
         httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
     )
-    return {"username": body.username}
+    return {"username": canonical_username}
 
 
 class DemoLoginIn(BaseModel):
@@ -738,24 +752,48 @@ def register(body: RegisterIn, response: Response, request: Request = None):
     require_not_demo_mode("Self-service registration")
     from psycopg.errors import UniqueViolation
 
-    username = body.username.strip()
-    if not re.match(r"^[a-zA-Z0-9._-]{2,64}$", username):
-        raise HTTPException(
-            status_code=400,
-            detail="Username must be 2-64 characters (letters, digits, ., _, -).",
-        )
+    from .blog_utils import validate_optional_email
+    from .integrations import get_app_base_url, send_direct_email
+
+    raw_email = (body.email or "").strip()
+    raw_username = (body.username or "").strip()
+    if raw_email:
+        try:
+            clean_email = validate_optional_email(raw_email)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid email address format") from exc
+        if raw_username:
+            if not re.match(r"^[a-zA-Z0-9._-]{2,64}$", raw_username) and raw_username.lower() != clean_email.lower():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Username must be 2-64 characters (letters, digits, ., _, -).",
+                )
+            username = raw_username
+        else:
+            username = clean_email
+    elif raw_username:
+        if "@" in raw_username:
+            try:
+                clean_email = validate_optional_email(raw_username)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail="Invalid email address format") from exc
+            username = clean_email
+        else:
+            if not re.match(r"^[a-zA-Z0-9._-]{2,64}$", raw_username):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Username must be 2-64 characters (letters, digits, ., _, -).",
+                )
+            username = raw_username
+            clean_email = ""
+    else:
+        raise HTTPException(status_code=400, detail="Email address is required")
+
     validate_password_strength(body.password, username, role="applicant")
     support_user, _ = _platform_support_creds()
     if support_user and username.lower() == support_user.lower():
         raise HTTPException(status_code=409, detail="Username is reserved")
 
-    from .blog_utils import validate_optional_email
-    from .integrations import get_app_base_url, send_direct_email
-
-    try:
-        clean_email = validate_optional_email(body.email)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid email address format") from exc
     base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
     pending_verify_email: tuple[list[str], str, str] | None = None
     try:

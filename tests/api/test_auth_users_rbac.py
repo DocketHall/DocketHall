@@ -65,6 +65,23 @@ def test_register_validation_and_duplicate_rejection(anon_client):
     )
     assert dup.status_code in (400, 409)
 
+    # Email-only registration uses email address as username and supports case-insensitive login
+    email_only = f"citizen_{uuid.uuid4().hex[:8]}@example.com"
+    reg_email = anon_client.post(
+        "/api/register",
+        json={"email": email_only, "password": "StrongPassword123!"},
+    )
+    assert reg_email.status_code == 201
+    assert reg_email.json()["username"] == email_only
+    anon_client.post("/api/logout")
+    login_ok = anon_client.post(
+        "/api/login",
+        json={"username": email_only.upper(), "password": "StrongPassword123!"},
+    )
+    assert login_ok.status_code == 200
+    assert login_ok.json()["username"] == email_only
+    anon_client.post("/api/logout")
+
 
 def test_my_account_summary_and_profile(applicant_client, anon_client):
     assert anon_client.get("/api/my-account/summary").status_code in (401, 403)
@@ -74,9 +91,25 @@ def test_my_account_summary_and_profile(applicant_client, anon_client):
 
     upd = applicant_client.put(
         "/api/my-account/profile",
-        json={"email": "updated_resident@example.com"},
+        json={"first_name": "Jane", "last_name": "Resident", "email": "updated_resident@example.com"},
     )
     assert upd.status_code == 200
+    assert upd.json()["first_name"] == "Jane"
+    assert upd.json()["last_name"] == "Resident"
+
+    # Updating only first/last name works without reauth
+    upd_name = applicant_client.put(
+        "/api/my-account/profile",
+        json={"first_name": "Janet", "last_name": "Citizen"},
+    )
+    assert upd_name.status_code == 200
+    assert upd_name.json()["first_name"] == "Janet"
+    assert upd_name.json()["last_name"] == "Citizen"
+
+    me = applicant_client.get("/api/me")
+    assert me.status_code == 200
+    assert me.json()["first_name"] == "Janet"
+    assert me.json()["last_name"] == "Citizen"
 
 
 def test_users_crud_and_rbac_boundaries(anon_client, applicant_client, admin_client):

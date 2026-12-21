@@ -40,50 +40,77 @@ def _require_authenticated(request: Request) -> dict:
 
 
 class ProfileUpdateIn(BaseModel):
-    email: str = Field("", max_length=254)
+    email: str | None = Field(None, max_length=254)
+    first_name: str | None = Field(None, max_length=100)
+    last_name: str | None = Field(None, max_length=100)
 
 
 @router.put("/profile")
 def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(_require_authenticated)):
     require_not_demo_mode("Updating account profile")
-    try:
-        email = validate_optional_email(body.email or "")
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if body.email is None and body.first_name is None and body.last_name is None:
+        raise HTTPException(status_code=400, detail="No profile fields to update")
+    new_email: str | None = None
+    if body.email is not None:
+        try:
+            new_email = validate_optional_email(body.email or "")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    new_first = body.first_name.strip() if body.first_name is not None else None
+    new_last = body.last_name.strip() if body.last_name is not None else None
+
     email_changed = False
     verified_after = False
+    final_email = ""
+    final_first = ""
+    final_last = ""
     try:
         with pool.connection() as conn:
-            cur_row = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
+            cur_row = conn.execute(
+                "SELECT email, COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '') "
+                "FROM users WHERE id = %s",
+                (user["id"],),
+            ).fetchone()
         cur_email = (cur_row[0] if cur_row else "") or ""
-        email_changed = email.lower() != cur_email.strip().lower()
+        final_email = cur_email if new_email is None else new_email
+        email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
         if email_changed:
             _verify_recent_reauth_for_user(request, user)
         with pool.connection() as conn, conn.transaction():
-            if email:
+            if new_email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
-                    (email, user["id"]),
+                    (new_email, user["id"]),
                 ).fetchone()
                 if dup:
                     raise HTTPException(status_code=409, detail="Email address is already in use")
             upd = conn.execute(
-                "UPDATE users SET email = %s, email_verified = CASE WHEN LOWER(email) = LOWER(%s) THEN email_verified ELSE FALSE END "
-                "WHERE id = %s RETURNING COALESCE(email_verified, FALSE)",
-                (email, email, user["id"]),
+                "UPDATE users SET "
+                "email = COALESCE(%s, email), "
+                "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
+                "first_name = COALESCE(%s, first_name), "
+                "last_name = COALESCE(%s, last_name) "
+                "WHERE id = %s RETURNING email, COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '')",
+                (new_email, email_changed, new_first, new_last, user["id"]),
             ).fetchone()
-            verified_after = bool(upd[0]) if upd else False
+            if upd:
+                final_email = upd[0] or ""
+                verified_after = bool(upd[1])
+                final_first = upd[2] or ""
+                final_last = upd[3] or ""
             if email_changed:
                 conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
-    record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated profile email")
+    record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")
     return {
         "id": user["id"],
         "username": user["username"],
         "role": user["role"],
-        "email": email,
+        "email": final_email,
         "email_verified": verified_after,
+        "first_name": final_first,
+        "last_name": final_last,
     }
 
 
@@ -363,6 +390,8 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
             "role": user["role"],
             "email": raw_user_email,
             "email_verified": can_match_email,
+            "first_name": user.get("first_name") or "",
+            "last_name": user.get("last_name") or "",
         },
         "enabled_modules": sorted(enabled),
         "stripe_enabled": stripe_enabled,

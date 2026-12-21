@@ -90,6 +90,8 @@ def _row_to_user(row) -> dict:
     email = row[7] if len(row) > 7 and row[7] else ""
     title = row[8] if len(row) > 8 and row[8] else ""
     email_verified = bool(row[9]) if len(row) > 9 else False
+    first_name = row[10] if len(row) > 10 and row[10] else ""
+    last_name = row[11] if len(row) > 11 and row[11] else ""
     return {
         "id": row[0],
         "username": row[1],
@@ -102,6 +104,8 @@ def _row_to_user(row) -> dict:
         "email": email,
         "title": title,
         "email_verified": email_verified,
+        "first_name": first_name,
+        "last_name": last_name,
     }
 
 
@@ -109,9 +113,11 @@ router = APIRouter(prefix="/api/users", tags=["users"])
 
 
 class CreateUserIn(BaseModel):
-    username: str = Field(..., min_length=2, max_length=64)
+    username: str = Field("", max_length=254)
     role: UserRole
     email: str = Field("", max_length=254)
+    first_name: str = Field("", max_length=100)
+    last_name: str = Field("", max_length=100)
     title: str = Field("", max_length=120)
     permissions: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=100)
 
@@ -120,6 +126,8 @@ class UpdateUserIn(BaseModel):
     is_active: bool | None = None
     role: UserRole | None = None
     email: str | None = Field(None, max_length=254)
+    first_name: str | None = Field(None, max_length=100)
+    last_name: str | None = Field(None, max_length=100)
     title: str | None = Field(None, max_length=120)
     permissions: list[Annotated[str, Field(max_length=500)]] | None = Field(None, max_length=100)
 
@@ -128,7 +136,8 @@ class UpdateUserIn(BaseModel):
 def list_users(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
         rows = conn.execute(
-            "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title, COALESCE(email_verified, FALSE) "
+            "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
+            "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '') "
             "FROM users ORDER BY id"
         ).fetchall()
     return [_row_to_user(r) for r in rows]
@@ -137,17 +146,23 @@ def list_users(_: dict = Depends(require_admin)):
 @router.post("", status_code=201)
 def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):
     require_not_demo_mode("Creating user accounts")
-    username = body.username.strip()
-    if not _USERNAME_RE.match(username):
+    clean_email = _validate_optional_email(body.email)
+    username = body.username.strip() or clean_email
+    if not username:
+        raise HTTPException(status_code=400, detail="Username or email address is required")
+    if "@" in username:
+        username = _validate_optional_email(username)
+        if not clean_email:
+            clean_email = username
+    elif not _USERNAME_RE.match(username):
         raise HTTPException(
             status_code=400,
-            detail="Username must be 2-64 characters (letters, digits, ., _, -).",
+            detail="Username must be 2-64 characters (letters, digits, ., _, -) or a valid email address.",
         )
     if is_reserved_platform_username(username):
         raise HTTPException(status_code=400, detail="Username is reserved")
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
-    clean_email = _validate_optional_email(body.email)
     from .integrations import get_app_base_url, send_direct_email
 
     base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
@@ -162,10 +177,20 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
                 if dup:
                     raise HTTPException(status_code=409, detail="Email address is already registered")
             row = conn.execute(
-                "INSERT INTO users (username, email, title, password_hash, role, permissions, email_verified) "
-                "VALUES (%s, %s, %s, %s, %s, %s, FALSE) "
-                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, COALESCE(email_verified, FALSE)",
-                (username, clean_email, body.title.strip(), hash_password(password), body.role, Jsonb(clean_perms)),
+                "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE) "
+                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
+                "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '')",
+                (
+                    username,
+                    clean_email,
+                    body.first_name.strip(),
+                    body.last_name.strip(),
+                    body.title.strip(),
+                    hash_password(password),
+                    body.role,
+                    Jsonb(clean_perms),
+                ),
             ).fetchone()
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
@@ -190,7 +215,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
 @router.patch("/{user_id}")
 def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Updating user accounts")
-    if body.is_active is None and body.role is None and body.email is None and body.title is None and body.permissions is None:
+    if body.is_active is None and body.role is None and body.email is None and body.first_name is None and body.last_name is None and body.title is None and body.permissions is None:
         raise HTTPException(status_code=400, detail="No fields to update")
     if user_id == admin["id"]:
         if body.is_active is False:
@@ -240,9 +265,12 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 "email = COALESCE(%s, email), "
                 "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
                 "title = COALESCE(%s, title), "
-                "permissions = COALESCE(%s, permissions) "
+                "permissions = COALESCE(%s, permissions), "
+                "first_name = COALESCE(%s, first_name), "
+                "last_name = COALESCE(%s, last_name) "
                 "WHERE id = %s "
-                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, COALESCE(email_verified, FALSE)",
+                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
+                "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '')",
                 (
                     body.is_active,
                     body.role,
@@ -250,6 +278,8 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                     email_changed,
                     body.title.strip() if body.title is not None else None,
                     perms_param,
+                    body.first_name.strip() if body.first_name is not None else None,
+                    body.last_name.strip() if body.last_name is not None else None,
                     user_id,
                 ),
             ).fetchone()

@@ -51,8 +51,8 @@ class Round111StaticTests(unittest.TestCase):
 
     def test_admin_created_users_unverified_and_step_up_reauth_present(self) -> None:
         users_src = (ROOT / "api" / "app" / "users.py").read_text(encoding="utf-8")
-        self.assertIn("VALUES (%s, %s, %s, %s, %s, %s, FALSE)", users_src)
-        self.assertNotIn("VALUES (%s, %s, %s, %s, %s, %s, TRUE)", users_src)
+        self.assertIn("VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE)", users_src)
+        self.assertNotIn("VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE)", users_src)
         self.assertGreaterEqual(users_src.count("Depends(require_admin_recent_reauth)"), 3)
 
         stripe_src = (ROOT / "api" / "app" / "payments" / "stripe_routes.py").read_text(encoding="utf-8")
