@@ -1,6 +1,5 @@
 # DocketHall UI Modernization, Consistency & WCAG 2.1 AA Implementation Checklist
 
-**Reference Inspiration:** [Google Store US (`https://store.google.com/us/?hl=en-US`)](https://store.google.com/us/?hl=en-US)  
 **Target Standard:** Full WCAG 2.1 Level A & AA Compliance (plus existing WCAG 2.2 AA & ADA Title II guards)  
 **Scope:** Public Storefront (`/`), Standalone Portals (`/portal`, `/code`), and Authenticated Resident & Staff Workspace (`/app`)
 
@@ -8,13 +7,13 @@
 
 ## Executive Summary
 
-DocketHall already shares a strong conceptual parallel with **Google Store**: residents visit City Hall online to **"shop" for municipal services**—browsing categories, comparing options (permit types, park pavilions, programs), checking prices/fees and turnaround times, adding applications or bills to their queue, and checking out or tracking status. DocketHall even contains early storefront primitives in `web/app.css` (`.store-hero`, `.btn.pill`, `.permit-apply-layout`, `.permit-summary-card`, `.step-pills`) and `web/src/modules/permits/PermitApplyPage.jsx` ("What Are You Trying to Do?").
+DocketHall already shares a strong conceptual parallel with **modern storefront**: residents visit City Hall online to **"shop" for municipal services**—browsing categories, comparing options (permit types, park pavilions, programs), checking prices/fees and turnaround times, adding applications or bills to their queue, and checking out or tracking status. DocketHall even contains early storefront primitives in `web/app.css` (`.store-hero`, `.btn.pill`, `.permit-apply-layout`, `.permit-summary-card`, `.step-pills`) and `web/src/modules/permits/PermitApplyPage.jsx` ("What Are You Trying to Do?").
 
 However, a full codebase review across all **134 non-test JSX files** and `web/app.css` identified three major areas to address:
 
 1. **WCAG 2.1 Level A & AA Gaps:** While DocketHall has strong automated guards (`web/src/core/__tests__/a11y.test.jsx`, `axeAudit.test.jsx`, `e2e/a11y-site-audit.mjs`, and tagged PDF/UA-1 enforcement), code inspection uncovered specific Level A/AA defects—including skipped heading levels (`h1` → `h3`), duplicate `<h1>` elements on `/codification`, a duplicate `<GlobalSearchBar>` rendered on `/`, color-only calendar event chips, `< 3:1` non-text borders on interactive cards, 320px reflow overflow in `LiveVotingBoardModal`, unpaused 3-second live-region polling, inconsistent required-field labeling, and loading states missing `role="status"`.
 2. **Cross-Application UI Inconsistencies:** DocketHall currently ships **four divergent top headers and auth experiences** (`/`, `/portal`, `/code`, `/app`), splits modals between **18 `<ModalDialog>` instances and 10 native `<dialog>` elements**, references undefined CSS badge classes (`.badge.final`, `.badge.review`) while overusing `.badge.draft` (amber warning color) for neutral metadata, leaves design-system classes in `web/app.css` unused (`.page-breadcrumb` has 0 usages; `.skeleton` has 1 usage; `.empty-state` is defined twice and used in only 3 files), and mixes custom pagination in `portal.jsx` with `<Pagination />` elsewhere.
-3. **Google Store UX Translation & the 9-Dots Launcher:** Adopting Google Store's clean sticky top utility bar, omnipresent search, always-visible category filter chips, merchandising-grade service spec cards, pre-login "Help Me Choose" & comparison tables, sticky action bars, doormat footer, and a **9-Dots "City Services & Apps" Launcher** will unify the entire platform into a cohesive, intuitive civic storefront.
+3. **modern storefront UX Translation & the 9-Dots Launcher:** Adopting modern storefront clean sticky top utility bar, omnipresent search, always-visible category filter chips, merchandising-grade service spec cards, pre-login "Help Me Choose" & comparison tables, sticky action bars, doormat footer, and a **9-Dots "City Services & Apps" Launcher** will unify the entire platform into a cohesive, intuitive civic storefront.
 
 ---
 
@@ -203,18 +202,18 @@ Currently, the four HTML entry points render inconsistent headers, banners, widt
 
 ---
 
-## Part 3: Google Store (`store.google.com`) UX Evaluation & Civic Storefront Blueprint
+## Part 3: Modern Civic Storefront UX Evaluation & Civic Storefront Blueprint
 
-### 3.1 Why Google Store Is a Strong UX Model for DocketHall
+### 3.1 Why a Modern Storefront Is a Strong UX Model for DocketHall
 
-Google Store excels at turning a diverse catalog of hardware, subscriptions, accessories, and support workflows into an effortless self-service journey:
+modern storefront excels at turning a diverse catalog of hardware, subscriptions, accessories, and support workflows into an effortless self-service journey:
 
-| Google Store Pattern | DocketHall "Shopping for City Services" Equivalent |
+| Storefront Pattern | DocketHall "Shopping for City Services" Equivalent |
 | --- | --- |
 | Sticky minimalist top bar with category links + right utility icons | Persistent civic header across `/`, `/portal`, `/code`, `/app` with top service categories + Search, Ask AI, My Docket, 9-Dots Launcher, Account |
 | Expandable top-bar Search omnibox | Instant `/api/public/search` omnibox reachable from *every* page (not only `/` overview) |
 | Shopping Cart / Bag with item badge | **"My Docket" Drawer** (unpaid utility bills/citations/fees, draft permit applications, pending action items) |
-| **9-Dots Google Apps Launcher** | **9-Dots "City Services & Apps" Launcher** (instant 3×3 module switcher + Staff Workspace + external municipal ecosystem links) |
+| **9-Dots Apps Launcher** | **9-Dots "City Services & Apps" Launcher** (instant 3×3 module switcher + Staff Workspace + external municipal ecosystem links) |
 | Avatar Account Popover (`Orders, Devices, Repairs, Subscriptions, Settings`) | Unified Account Popover (`My Account, My Permits, My Bills, My Complaints, Switch to Staff Workspace, Change Password, Sign Out`) |
 | Spacious Hero with 1–2 high-contrast pill CTAs | Clean City Welcome Hero with omnibox search + popular resident action pills (`Apply for a Permit`, `Pay a Bill`, `Report 311 Issue`) |
 | Always-visible Category Ribbon & Filter Chips | Visual category strip + instant filter chips showing **all** enabled city services without hiding 11+ modules behind `"Show All (15)"` |
@@ -231,7 +230,7 @@ Google Store excels at turning a diverse catalog of hardware, subscriptions, acc
 
 #### Why It Makes Sense
 1. **Solves DocketHall's Cross-Portal Trap:** Right now, if a resident or clerk is reading an ordinance on `/code`, checking permits on `/portal`, reviewing an agenda on `/agendas`, or working inside `/app/my-permits`, there is **no global module switcher** in the top header. A 9-dots waffle button in the top-right utility bar provides universal, 1-click navigation to any city service or workspace tool from *any* URL without cluttering the header.
-2. **Bridges Public Modules, Resident Self-Service, and Staff Tools:** Just as Google's 9-dots launcher groups core apps at the top and Workspace/admin tools below a divider, DocketHall's launcher can dynamically adapt to `/api/modules/public` and `/api/me`:
+2. **Bridges Public Modules, Resident Self-Service, and Staff Tools:** Just as a modern 9-dots app launcher groups core apps at the top and Workspace/admin tools below a divider, DocketHall's launcher can dynamically adapt to `/api/modules/public` and `/api/me`:
    - **Section 1 — City Services (Public 3×3 Grid using `<ServiceIcon badge />`):** *Permits*, *Pay Bills*, *Agendas*, *City Code*, *311 / Complaints*, *Calendar & Rentals*, *Public Records*, *Directory*, *Blog & News* (plus any remaining enabled public modules).
    - **Section 2 — My Workspace (Shown when signed in, or quick shortcuts):** *My Account*, *My Permits*, *Action Items*, and—for staff/admins—*Staff Workspace (`/app`)*, *Field Inspector*, *Live Meeting*, *Admin Settings*.
    - **Section 3 — Municipal Ecosystem Links (Optional tenant config in `GeneralPrefsPage`):** External links to *Main City Website*, *GIS Parcel Map*, *Public Library*, *Parks & Rec*, or *Municipal Court*, making DocketHall feel seamlessly integrated with the rest of the city's web presence.
@@ -241,7 +240,7 @@ Google Store excels at turning a diverse catalog of hardware, subscriptions, acc
 
 #### Checklist to Implement `<CivicAppLauncher />` (9-Dots Menu)
 - [ ] **Create `web/src/core/CivicAppLauncher.jsx` and mount in `<GlobalTopBar />` (`/`, `/portal`, `/code`, `/app`)**
-  - Render a `40×40px` (`border-radius: 999px` hover circle, Google Store style) trigger button with a clean `3×3` SVG grid icon (`aria-hidden="true"`), `aria-label="City services and apps"`, `aria-haspopup="dialog"`, `aria-expanded={open}`, and `aria-controls={panelId}`.
+  - Render a `40×40px` (`border-radius: 999px` hover circle, modern storefront style) trigger button with a clean `3×3` SVG grid icon (`aria-hidden="true"`), `aria-label="City services and apps"`, `aria-haspopup="dialog"`, `aria-expanded={open}`, and `aria-controls={panelId}`.
   - Open a rounded elevated popover (`width: min(360px, calc(100vw - 1.5rem))`, `max-height: min(520px, calc(100vh - 5rem))`, `overflow-y: auto`, `border-radius: 16px`, `box-shadow: 0 14px 36px rgba(15,23,42,.18)`).
   - Lay out tiles in a `3-column` CSS grid (`grid-template-columns: repeat(3, minmax(0, 1fr))`), each tile rendering `<ServiceIcon id={item.id} size={22} badge />` stacked above a crisp 1–2 word label (`Permits`, `Pay Bills`, `Agendas`, `City Code`, `Report 311`, `Calendar`, `Records`, `Directory`, `News`).
   - Highlight the currently active module tile with `aria-current="page"` and `background: var(--cd-tint)`.
@@ -250,7 +249,7 @@ Google Store excels at turning a diverse catalog of hardware, subscriptions, acc
 
 ---
 
-### 3.3 Google Store Interface Enhancements Checklist for DocketHall
+### 3.3 modern storefront Interface Enhancements Checklist for DocketHall
 
 - [ ] **1. Sticky Minimalist Global Header with Category Nav & Right Utility Bar**
   - **Files:** `web/src/core/PublicChrome.jsx`, `web/src/core/CoreShell.jsx`, `web/app.css`.
@@ -261,24 +260,24 @@ Google Store excels at turning a diverse catalog of hardware, subscriptions, acc
     - **Right Utility Cluster (Universal across `/`, `/portal`, `/code`, `/app`):**
       1. **Global Search Trigger (`🔍`)**: Expands an inline/overlay omnibox running `/api/public/search` from *any* page (`role="search"`), with `Escape` to collapse.
       2. **Help / Ask City Hall (`?` / `✨`)**: Quick access to Help Docs or `PublicAiAssistant`.
-      3. **"My Docket" / Action Gavel (`ActionGavel`)**: For staff, shows pending workflow items; **extend for signed-in residents** (and anonymous local-session lookups) to show unpaid bills in cart, draft permit applications, and open requests—acting like Google Store's shopping bag!
+      3. **"My Docket" / Action Gavel (`ActionGavel`)**: For staff, shows pending workflow items; **extend for signed-in residents** (and anonymous local-session lookups) to show unpaid bills in cart, draft permit applications, and open requests—acting like modern storefront shopping bag!
       4. **9-Dots `<CivicAppLauncher />`**.
-      5. **Account Avatar Menu (`<AccountMenu />`)**: Replace the 4–5 loose header buttons (`username (Role)`, `My Account`, `Change Password`, `Sign out`) with a clean pill/avatar button (showing user initials or `"Sign In"` pill when logged out) that opens a Google-style account card (`Signed in as Name · Role`, `My Account`, `Switch to Staff Workspace` / `View Public Storefront`, `Change Password`, `Sign Out`).
+      5. **Account Avatar Menu (`<AccountMenu />`)**: Replace the 4–5 loose header buttons (`username (Role)`, `My Account`, `Change Password`, `Sign out`) with a clean pill/avatar button (showing user initials or `"Sign In"` pill when logged out) that opens a modern popover-style account card (`Signed in as Name · Role`, `My Account`, `Switch to Staff Workspace` / `View Public Storefront`, `Change Password`, `Sign Out`).
 
 - [ ] **2. Always-Visible Storefront Services Grid & Category Filter Chips (Remove 4-Card Truncation)**
   - **File:** `web/src/home.jsx` (lines 219–227, 403–406, 815–900), `web/app.css`.
   - **Issue:** Currently `overviewTabs` slices `visibleTabs.slice(0, 4)` by default, hiding up to 11 city services (including *Pay Utility Bill*, *Calendar & Reservations*, *Forms*, *Directory*, *Notices*) behind `"Show All City Services (15) ▾"`, and **hides the category filter pills (`SERVICE_CATEGORIES`) until expanded**!
   - **Details:**
     - Show all enabled services by default on `/`, with the **`SERVICE_CATEGORIES` horizontal filter chip bar** (`All Services`, `Permits & Reservations`, `Meetings & Code`, `Pay & Report`, `City Info`) always visible right above the grid.
-    - Style active filter chips like Google Store's Material filter chips: pill shape, leading checkmark `✓` when `aria-pressed="true"`, high-contrast fill/border (`≥ 3:1`), and a live result count announcement.
+    - Style active filter chips like modern storefront Material filter chips: pill shape, leading checkmark `✓` when `aria-pressed="true"`, high-contrast fill/border (`≥ 3:1`), and a live result count announcement.
 
 - [ ] **3. Merchandising-Grade Civic "Product Cards" (Upfront Fees, Turnaround & Requirements)**
   - **Files:** `web/src/home.jsx` (service tiles), `web/src/public/CivicRecordsPublicTabs.jsx` (`PermitsPublicTab` cards, lines 122–163), `web/src/public/CalendarPublicTab.jsx` (facility rental cards), `web/src/public/ProgramsPublicSection.jsx`.
   - **Details:**
-    - Adopt Google Store's spacious card hierarchy (`background: #f8fafc` or `#ffffff`, `border-radius: 16px`, generous `1.35rem` padding, subtle hover elevation, ≥ 3:1 border contrast):
+    - Adopt modern storefront spacious card hierarchy (`background: #f8fafc` or `#ffffff`, `border-radius: 16px`, generous `1.35rem` padding, subtle hover elevation, ≥ 3:1 border contrast):
       1. **Category Eyebrow / Icon Badge** (e.g., `<ServiceIcon badge />` + category pill using `.badge.neutral`).
       2. **Clear Service Title (`<h3>`)** + 2-line plain-language summary.
-      3. **Structured Spec Row (Google Store "From $X" equivalent):**
+      3. **Structured Spec Row (modern storefront "From $X" equivalent):**
          - **Cost:** `Free` / `From $50` / `Fee Schedule`
          - **Est. Turnaround:** e.g., `Instant` or `~4 days avg` (can pull from `/api/public/transparency` permit turnaround averages!)
          - **Access:** `No login required` vs `Account required`
@@ -289,7 +288,7 @@ Google Store excels at turning a diverse catalog of hardware, subscriptions, acc
   - **Files:** `web/src/public/CivicRecordsPublicTabs.jsx` (`PermitsPublicTab`), `web/src/modules/permits/PermitApplyPage.jsx` (lines 310–430), `web/src/public/CalendarPublicTab.jsx`, `web/src/public/ComplaintsPublicTab.jsx`.
   - **Details:**
     - **Extract "What Are You Trying to Do?" into a shared `<PermitFinderWidget />`** and render it at the top of public `/permits` (`/portal`) *before* authentication—so residents can type *"6-foot cedar fence"* or click *"Build or remodel on my property"*, see the matched permit, fee, and document checklist immediately, and click **Start Application** with `type` and `use` pre-selected!
-    - **Add Side-by-Side Facility Comparison Matrix on `/calendar` (`CalendarPublicTab`):** Let residents compare municipal rental facilities (pavilions, community rooms, athletic fields) in a clean Google Store-style comparison table/cards showing **Capacity**, **Hourly Rate**, **Full-Day Rate**, **Availability Today/Selected Date**, and **Reserve** CTA (currently facility details are hidden inside `<select>` `<option>` text on line 314!).
+    - **Add Side-by-Side Facility Comparison Matrix on `/calendar` (`CalendarPublicTab`):** Let residents compare municipal rental facilities (pavilions, community rooms, athletic fields) in a clean modern storefront comparison table/cards showing **Capacity**, **Hourly Rate**, **Full-Day Rate**, **Availability Today/Selected Date**, and **Reserve** CTA (currently facility details are hidden inside `<select>` `<option>` text on line 314!).
     - **Add Quick Decision Callout on `/complaints` (`ComplaintsPublicTab`):** Clarify **311 Service Request / Work Order** (pothole, streetlight, park maintenance) vs. **Formal Ordinance / Property Code Complaint** side-by-side at the top of the tab.
 
 - [ ] **5. Sticky Contextual Sub-Navigation & Sticky Action / Checkout Bar**
@@ -304,7 +303,7 @@ Google Store excels at turning a diverse catalog of hardware, subscriptions, acc
   - **File:** `web/src/core/PublicChrome.jsx` (`PublicFooter`, lines 112–173).
   - **Issue:** Current footer is a single line with only `"Accessibility Statement"` and `"Visit Main City Website"`.
   - **Details:**
-    - Upgrade `PublicFooter` to a responsive 4-column Google Store-style doormat footer (`grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr))`) dynamically populated from enabled public modules:
+    - Upgrade `PublicFooter` to a responsive 4-column modern storefront doormat footer (`grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr))`) dynamically populated from enabled public modules:
       - **Column 1 — Permits & Services:** Permits & Fees, Facility Reservations, Forms & Polls, Programs.
       - **Column 2 — Meetings & Records:** Agendas & Minutes, City Code, Public Records & FOIA, Notices & Bids.
       - **Column 3 — Pay & Report:** Pay Utility Bill, Pay / Contest Citation, Report 311 / File Complaint, Track Status.
