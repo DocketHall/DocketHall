@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 
 const STANCE_LABELS = {
   in_favor: 'In Favor',
@@ -24,10 +25,11 @@ const STANCE_LABELS = {
 };
 
 export default function SpeakerSignupSection({ agendaId, items = [] }) {
+  const initialContact = loadKnownContact();
   const [speakers, setSpeakers] = useState([]);
-  const [speakerName, setSpeakerName] = useState('');
-  const [organization, setOrganization] = useState('');
-  const [email, setEmail] = useState('');
+  const [speakerName, setSpeakerName] = useState(initialContact.name);
+  const [organization, setOrganization] = useState(initialContact.organization);
+  const [email, setEmail] = useState(initialContact.email);
   const [itemId, setItemId] = useState('');
   const [stance, setStance] = useState('neutral');
   const [topicNote, setTopicNote] = useState('');
@@ -72,10 +74,8 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.detail || 'Could not submit speaker sign-up');
+      saveKnownContact({ name: speakerName, email, organization });
       setMsg(`Signed up! You are #${d.queue_order} in the speaker queue.`);
-      setSpeakerName('');
-      setOrganization('');
-      setEmail('');
       setTopicNote('');
       await loadSpeakers();
     } catch (ex) {

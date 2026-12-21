@@ -21,6 +21,7 @@ import { formatDate } from '../../core/api.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 
 const COMMENT_POLICY_LABELS = {
   disabled: 'Comments Closed',
@@ -59,8 +60,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  const [cName, setCName] = useState('');
-  const [cEmail, setCEmail] = useState('');
+  const initialContact = loadKnownContact();
+  const [cName, setCName] = useState(initialContact.name);
+  const [cEmail, setCEmail] = useState(initialContact.email);
   const [cBody, setCBody] = useState('');
   const [cWebsite, setCWebsite] = useState('');
   const [cBusy, setCBusy] = useState(false);
@@ -279,8 +281,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           website: cWebsite,
         }),
       });
-      setCName('');
-      setCEmail('');
+      saveKnownContact({ name: cName, email: cEmail });
       setCBody('');
       setCWebsite('');
       setCMsg({ text: res.message || 'Comment submitted.', isError: false });

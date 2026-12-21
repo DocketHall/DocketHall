@@ -63,7 +63,6 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const [firstNameInput, setFirstNameInput] = useState('');
   const [lastNameInput, setLastNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
-  const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
   const [payingKey, setPayingKey] = useState('');
@@ -76,6 +75,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       setFirstNameInput(res?.user?.first_name || '');
       setLastNameInput(res?.user?.last_name || '');
       setEmailInput(res?.user?.email || '');
+      const full = [res?.user?.first_name, res?.user?.last_name].filter(Boolean).join(' ');
+      saveKnownContact({ name: full, email: res?.user?.email || '' });
     } catch (err) {
       showToast(err.message || 'Failed to load account summary', 'error');
     } finally {
@@ -171,8 +172,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         name: [cleanFirst, cleanLast].filter(Boolean).join(' '),
         email: cleanEmail,
       });
+      window.dispatchEvent(new CustomEvent('dockethall:me-updated', {
+        detail: { first_name: cleanFirst, last_name: cleanLast, email: cleanEmail },
+      }));
       showToast('Profile updated', 'success');
-      setEditingProfile(false);
       await load();
     } catch (err) {
       showToast(err.message || 'Failed to update profile', 'error');
@@ -284,18 +287,14 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
               {sendingVerify ? 'Sending…' : 'Verify Email'}
             </button>
           )}
-          <button type="button" className="btn sm" onClick={() => setEditingProfile(v => !v)}>
-            {editingProfile ? 'Cancel' : 'Edit Profile'}
-          </button>
           <button type="button" className="btn sm" onClick={load} disabled={loading}>
             Refresh
           </button>
         </div>
       </div>
 
-      {editingProfile && (
-        <div className="card">
-          <h2 style={{ marginTop: 0 }}>Profile &amp; Contact Information</h2>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Profile</h2>
           <form onSubmit={handleSaveProfile} className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
               <label htmlFor="my-account-first-name">First Name</label>
@@ -337,7 +336,6 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </button>
           </form>
         </div>
-      )}
 
       {unpaidItems.length > 0 && (
         <div className="card" style={{ borderLeft: '4px solid #d97706', background: '#fffbeb' }}>
