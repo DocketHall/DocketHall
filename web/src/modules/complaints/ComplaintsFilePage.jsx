@@ -15,20 +15,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { useToast } from '../../core/toast.jsx';
 import { ORDINANCE_PRESETS } from './constants.jsx';
 
 export default function ComplaintsFilePage({ me, onNavigate }) {
   const showToast = useToast();
+  const initialContact = loadKnownContact(me);
 
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
-  const [complainantName, setComplainantName] = useState('');
-  const [complainantEmail, setComplainantEmail] = useState(me?.email || '');
-  const [complainantPhone, setComplainantPhone] = useState('');
-  const [complainantAddress, setComplainantAddress] = useState('');
+  const [complainantName, setComplainantName] = useState(initialContact.name);
+  const [complainantEmail, setComplainantEmail] = useState(initialContact.email);
+  const [complainantPhone, setComplainantPhone] = useState(initialContact.phone);
+  const [complainantAddress, setComplainantAddress] = useState(initialContact.address);
+
+  useEffect(() => {
+    if (me?.email) {
+      setComplainantEmail(prev => prev || me.email.trim());
+    }
+  }, [me?.email]);
 
   const [subjectProperty, setSubjectProperty] = useState('');
   const [subjectPerson, setSubjectPerson] = useState('');
@@ -44,6 +52,14 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
     if (!conduct.trim()) {
       showToast('Please describe the conduct being complained about.', 'error');
       return;
+    }
+    if (!isAnonymous) {
+      saveKnownContact({
+        name: complainantName,
+        email: complainantEmail,
+        phone: complainantPhone,
+        address: complainantAddress,
+      });
     }
     setSubmitting(true);
     try {

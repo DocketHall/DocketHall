@@ -17,6 +17,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { api } from './api.js';
+import { loadKnownContact, saveKnownContact } from './contactPrefill.js';
 import { useToast } from './toast.jsx';
 
 export default function RequestAccessibleVersionButton({
@@ -28,10 +29,11 @@ export default function RequestAccessibleVersionButton({
   className = 'btn sm',
 }) {
   const showToast = useToast();
+  const initialContact = loadKnownContact();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState(initialContact.name);
+  const [email, setEmail] = useState(initialContact.email);
   const [notes, setNotes] = useState('');
   const [doneMsg, setDoneMsg] = useState('');
   const dlgRef = useRef(null);
@@ -43,12 +45,18 @@ export default function RequestAccessibleVersionButton({
   useEffect(() => {
     const dlg = dlgRef.current;
     if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
+    if (open) {
+      const known = loadKnownContact();
+      if (known.name) setName(prev => prev || known.name);
+      if (known.email) setEmail(prev => prev || known.email);
+      if (!dlg.open) dlg.showModal();
+    }
     if (!open && dlg.open) dlg.close();
   }, [open]);
 
   async function submit(e) {
     e.preventDefault();
+    saveKnownContact({ name, email });
     setBusy(true);
     try {
       const res = await api('/api/pdf/public/remediation-requests', {

@@ -18,6 +18,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { formatDate } from '../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
@@ -216,10 +217,11 @@ export function TransparencySnapshotBar({ onSelectTab }) {
 }
 
 export function NotifyMeCard({ t = (k) => k }) {
+  const initialContact = loadKnownContact();
   const [topics, setTopics] = useState([]);
   const [selected, setSelected] = useState([]);
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState(initialContact.email);
+  const [phone, setPhone] = useState(initialContact.phone);
   const [smsEnabled, setSmsEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
@@ -262,6 +264,7 @@ export function NotifyMeCard({ t = (k) => k }) {
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.detail || 'Subscription failed');
+      saveKnownContact({ email, phone });
       setMsg({ text: data.message || 'Subscribed to alerts.', isError: false });
       setEmail('');
       setPhone('');

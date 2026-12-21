@@ -18,10 +18,12 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatTime12h } from '../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 
-export default function CalendarPublicTab({ features = {} }) {
+export default function CalendarPublicTab({ me = null, features = {} }) {
+  const initialContact = loadKnownContact(me);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -34,9 +36,13 @@ export default function CalendarPublicTab({ features = {} }) {
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('11:00');
   const [evTitle, setEvTitle] = useState('');
-  const [reqName, setReqName] = useState('');
-  const [reqEmail, setReqEmail] = useState('');
-  const [reqPhone, setReqPhone] = useState('');
+  const [reqName, setReqName] = useState(initialContact.name);
+  const [reqEmail, setReqEmail] = useState(initialContact.email);
+  const [reqPhone, setReqPhone] = useState(initialContact.phone);
+
+  useEffect(() => {
+    if (me?.email) setReqEmail((prev) => prev || me.email.trim());
+  }, [me?.email]);
   const [reqNotes, setReqNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
@@ -140,6 +146,7 @@ export default function CalendarPublicTab({ features = {} }) {
       });
       const res = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(res.detail || 'Reservation request failed');
+      saveKnownContact({ name: reqName, email: reqEmail, phone: reqPhone });
       setMsg({
         text: `Request ${res.reservation_number} submitted for ${res.facility_name} on ${res.event_date}. Staff will confirm shortly.`,
         isError: false,
@@ -466,7 +473,7 @@ export default function CalendarPublicTab({ features = {} }) {
         </div>
       )}
 
-      <ProgramsPublicSection stripeEnabled={Boolean(data.stripe_enabled)} />
+      <ProgramsPublicSection me={me} stripeEnabled={Boolean(data.stripe_enabled)} />
     </div>
   );
 }

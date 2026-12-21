@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { safeHttpUrl } from '../core/safeUrl.js';
+import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -28,10 +29,20 @@ const EMPTY_REG = {
   notes: '',
 };
 
-export default function ProgramsPublicSection({ stripeEnabled = false }) {
+export default function ProgramsPublicSection({ me = null, stripeEnabled = false }) {
+  const initialContact = loadKnownContact(me);
   const [programs, setPrograms] = useState([]);
   const [selectedProg, setSelectedProg] = useState(null);
-  const [regForm, setRegForm] = useState(EMPTY_REG);
+  const [regForm, setRegForm] = useState({
+    ...EMPTY_REG,
+    contact_email: initialContact.email,
+    contact_phone: initialContact.phone,
+  });
+  useEffect(() => {
+    if (me?.email) {
+      setRegForm((f) => (f.contact_email ? f : { ...f, contact_email: me.email.trim() }));
+    }
+  }, [me?.email]);
   const [submitting, setSubmitting] = useState(false);
   const [regMsg, setRegMsg] = useState(null);
   const [lastReg, setLastReg] = useState(null);
@@ -74,12 +85,20 @@ export default function ProgramsPublicSection({ stripeEnabled = false }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.detail || 'Registration failed');
       setLastReg(d);
+      saveKnownContact({
+        email: regForm.contact_email,
+        phone: regForm.contact_phone,
+      });
       setRegMsg({
         isError: false,
         text: `${d.registration_number}: ${d.participant_name} is ${d.status} for ${d.program_title}.`,
       });
       setSelectedProg(null);
-      setRegForm(EMPTY_REG);
+      setRegForm({
+        ...EMPTY_REG,
+        contact_email: regForm.contact_email,
+        contact_phone: regForm.contact_phone,
+      });
       await loadPrograms();
     } catch (err) {
       setRegMsg({ isError: true, text: err.message || 'Registration failed' });

@@ -31,11 +31,13 @@ const INSPECTOR_LOCAL_STORAGE_KEYS = [
 ];
 
 export const PERMIT_PREFILL_STORAGE_KEY = 'dockethall_permit_prefill';
+export const KNOWN_CONTACT_STORAGE_KEY = 'dockethall_known_contact';
 
 const SESSION_STORAGE_KEYS = [
   'dockethall_permit_draft_id',
   PERMIT_PREFILL_STORAGE_KEY,
   'civicdesk_permit_prefill',
+  KNOWN_CONTACT_STORAGE_KEY,
 ];
 
 const SHELL_CACHE_NAME = 'dockethall-shell-v1';

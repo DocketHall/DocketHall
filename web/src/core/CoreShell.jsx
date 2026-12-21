@@ -17,6 +17,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLE_LABELS, api, clearClientSessionCaches, downloadBackupArchive, hasPermission, todayIso } from './api.js';
+import { saveKnownContact } from './contactPrefill.js';
 import { loadEnabledFrontendModules } from './registry.js';
 import ServiceIcon from './ServiceIcon.jsx';
 import { DemoBanner, DocketHallLogo, PoweredByDocketHall } from './PublicChrome.jsx';
@@ -235,6 +236,7 @@ export default function CoreShell() {
         api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
       ]);
       setMe(user);
+      if (user?.email) saveKnownContact({ email: user.email });
       if (user?.session_expires_at) setSessionExpiresAt(user.session_expires_at);
       const mods = Array.isArray(modResp.modules) ? modResp.modules : [];
       setModulesMeta(mods);

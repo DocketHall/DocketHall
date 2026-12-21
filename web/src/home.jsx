@@ -20,6 +20,7 @@ import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { ROLE_LABELS, clearClientSessionCaches } from './core/api.js';
+import { saveKnownContact } from './core/contactPrefill.js';
 import { safeAppRedirectPath } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
@@ -322,6 +323,7 @@ function PublicHomePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((user) => {
         setMe(user);
+        if (user?.email) saveKnownContact({ email: user.email });
         if (user && params.has('next')) {
           const candidate = safeAppRedirectPath(params.get('next'), '');
           if (candidate) {
@@ -949,7 +951,7 @@ function PublicHomePage() {
             )}
             {activeTab === 'permits' && <PermitsPublicTab me={me} onRequireAuth={openAuth} />}
             {activeTab === 'codification' && <CodePublicTab branding={branding} initialSection={activeItemSlug} />}
-            {activeTab === 'records' && <RecordsPublicTab features={publicFeatures.records || {}} />}
+            {activeTab === 'records' && <RecordsPublicTab me={me} features={publicFeatures.records || {}} />}
             {activeTab === 'complaints' && (
               <ComplaintsPublicTab
                 me={me}
@@ -959,9 +961,10 @@ function PublicHomePage() {
                 onItemChange={(id) => selectTab('complaints', id)}
               />
             )}
-            {activeTab === 'calendar' && <CalendarPublicTab features={publicFeatures.calendar || {}} />}
+            {activeTab === 'calendar' && <CalendarPublicTab me={me} features={publicFeatures.calendar || {}} />}
             {activeTab === 'notices' && (
               <NoticesPublicTab
+                me={me}
                 features={publicFeatures.notices || {}}
                 initialItemId={activeItemSlug}
                 onItemChange={(id) => selectTab('notices', id)}
@@ -984,6 +987,7 @@ function PublicHomePage() {
             {activeTab === 'directory' && <DirectoryPublicTab features={publicFeatures.directory || {}} />}
             {activeTab === 'forms' && (
               <FormsPublicTab
+                me={me}
                 initialItemId={activeItemSlug}
                 onItemChange={(id) => selectTab('forms', id)}
               />
