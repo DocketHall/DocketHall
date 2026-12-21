@@ -43,8 +43,9 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
         && typeof location !== 'undefined'
         && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
       ) {
-        const target = next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`;
-        if (location.pathname !== target) {
+        const search = location.search || '';
+        const target = (next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`) + search;
+        if ((location.pathname + search) !== target) {
           history.pushState(null, '', target);
         }
       }
@@ -95,8 +96,9 @@ export function useUrlItemId(baseSection, initialId = null) {
         && typeof location !== 'undefined'
         && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
       ) {
-        const target = clean ? `/app/${baseSection}/${clean}` : `/app/${baseSection}`;
-        if (location.pathname !== target) {
+        const search = location.search || '';
+        const target = (clean ? `/app/${baseSection}/${clean}` : `/app/${baseSection}`) + search;
+        if ((location.pathname + search) !== target) {
           history.pushState(null, '', target);
         }
       }

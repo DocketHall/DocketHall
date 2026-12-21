@@ -137,6 +137,8 @@ def validate_pdf(pdf_path: pathlib.Path) -> dict[str, Any]:
         _walk_struct(root.get("/StructTreeRoot"), state, set())
 
     skipped_headings: list[str] = []
+    if state["headings"] and state["headings"][0] != 1:
+        skipped_headings.append(f"starts-at-H{state['headings'][0]}")
     for i in range(1, len(state["headings"])):
         prev, curr = state["headings"][i - 1], state["headings"][i]
         if curr - prev > 1:

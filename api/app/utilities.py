@@ -360,10 +360,15 @@ def calculate_utility_charges(
 
     penalty_pct = _d(settings.get("late_penalty_pct") or 0)
     after_due = total_due
-    if total_due > 0 and penalty_pct > 0:
-        after_due = (total_due * (Decimal("1") + penalty_pct / Decimal("100"))).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
+    if total_due > 0:
+        if (settings.get("late_fee_mode") or "percent") == "flat":
+            flat_fee = _d(settings.get("late_fee_flat") or 0)
+            if flat_fee > 0:
+                after_due = (total_due + flat_fee).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        elif penalty_pct > 0:
+            after_due = (total_due * (Decimal("1") + penalty_pct / Decimal("100"))).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
 
     return {
         "line_items": line_items,
@@ -809,11 +814,13 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             if total_due_dec < Decimal("0"):
                 raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
             penalty_pct = _d(settings.get("late_penalty_pct") or 0)
-            after_due_dec = (
-                (total_due_dec * (Decimal("1") + penalty_pct / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-                if total_due_dec > 0 and penalty_pct > 0
-                else total_due_dec
-            )
+            if total_due_dec > 0 and (settings.get("late_fee_mode") or "percent") == "flat":
+                flat_fee = _d(settings.get("late_fee_flat") or 0)
+                after_due_dec = (total_due_dec + flat_fee).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if flat_fee > 0 else total_due_dec
+            elif total_due_dec > 0 and penalty_pct > 0:
+                after_due_dec = (total_due_dec * (Decimal("1") + penalty_pct / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            else:
+                after_due_dec = total_due_dec
             amount_due_str = _money(total_due_dec)
             after_due_str = _money(after_due_dec)
         else:
@@ -1948,19 +1955,20 @@ def _load_tax_certification_rows(
     min_bal = float(settings.get("tax_cert_min_balance") or 0)
     admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
 
-    where_cert = "" if include_certified else "AND tax_certified_year IS NULL"
+    where_cert = "" if include_certified else "AND (tax_certified_year IS NULL OR tax_certified_year < %s)"
     order_clause = (
         "ORDER BY id ASC FOR UPDATE"
         if for_update
         else "ORDER BY parcel_id ASC, service_address ASC, account_number ASC"
     )
+    query_params = (min_bal,) if include_certified else (min_bal, year)
     rows = conn.execute(
         sql.SQL(
             f"SELECT {{}} FROM utility_accounts "
             f"WHERE previous_balance > %s {where_cert} "
             f"{order_clause}"
         ).format(sql.SQL(_ACCOUNT_COLS)),
-        (min_bal,),
+        query_params,
     ).fetchall()
     items = []
     for r in rows:
@@ -2113,8 +2121,8 @@ def mark_tax_certification_applied(
             updated_acct = conn.execute(
                 "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
                 "previous_balance = 0, updated_at = now() "
-                "WHERE id = %s AND tax_certified_year IS NULL RETURNING id",
-                (yr, it["account_id"]),
+                "WHERE id = %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id",
+                (yr, it["account_id"], yr),
             ).fetchone()
             if not updated_acct:
                 continue

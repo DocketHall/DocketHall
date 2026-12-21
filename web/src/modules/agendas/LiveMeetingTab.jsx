@@ -114,16 +114,16 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
   useEffect(() => {
     if (!timerRunning) return undefined;
     const t = setInterval(() => {
-      setRemainingSec((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSec((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(t);
   }, [timerRunning]);
+
+  useEffect(() => {
+    if (timerRunning && remainingSec <= 0) {
+      setTimerRunning(false);
+    }
+  }, [timerRunning, remainingSec]);
 
   const setDurationPreset = (secs) => {
     setTimerRunning(false);

@@ -220,7 +220,11 @@ export function PublicHeader({
               onError={(e) => { e.currentTarget.hidden = true; }}
             />
           )}
-          {branding?.city_title && <span>{branding.city_title}</span>}
+          {branding?.city_title ? (
+            <span>{branding.city_title}</span>
+          ) : (
+            !branding?.has_city_logo && <span className="sr-only">City Portal Home</span>
+          )}
         </a>
         {subtitle === 'DocketHall' ? (
           <a

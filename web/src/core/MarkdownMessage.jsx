@@ -16,7 +16,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
       out.push(
         <a
           key={`${keyPrefix}-p-${k++}`}
-          href="#/app/permits-review"
+          href="/app/permits-review"
           style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
           title="Open Permit Review Queue"
         >
@@ -27,7 +27,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
       out.push(
         <a
           key={`${keyPrefix}-cmp-${k++}`}
-          href="#/app/complaints-manage"
+          href="/app/complaints-manage"
           style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
           title="Open Complaints Management"
         >

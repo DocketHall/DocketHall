@@ -187,7 +187,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                           style={{
                             background: active ? clr : '#fff',
                             color: active ? '#fff' : '#334155',
-                            borderColor: active ? clr : '#cbd5e1',
+                            borderColor: active ? clr : '#64748b',
                           }}
                         >
                           {lbl}

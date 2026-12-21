@@ -45,7 +45,7 @@ class Round105InfraAndNginxTests(unittest.TestCase):
         self.assertNotIn("10.0.0.0/8", conf)
 
         auth_idx = conf.index("location = /_auth {")
-        auth_block = conf[auth_idx : auth_idx + 400]
+        auth_block = conf[auth_idx : auth_idx + 450]
         self.assertIn("proxy_set_header X-Real-IP         $remote_addr;", auth_block)
         self.assertIn("proxy_set_header X-Forwarded-For   $remote_addr;", auth_block)
         self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", auth_block)

@@ -18,6 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
+import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import CodeLibraryViewer from './modules/codification/CodeLibraryViewer.jsx';
@@ -41,7 +42,7 @@ function PublicCityCode() {
         <a className="btn sm primary" href="/">Sign In</a>
       </PublicHeader>
 
-      <main id="code-main" style={{ margin: '0 auto', width: '100%', maxWidth: '1440px', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
+      <main id="code-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: '1440px', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
         <CodeLibraryViewer branding={branding} standalone />
       </main>
       <PublicFooter branding={branding} />
@@ -51,6 +52,8 @@ function PublicCityCode() {
 
 createRoot(document.getElementById('code-root')).render(
   <React.StrictMode>
-    <PublicCityCode />
+    <ErrorBoundary>
+      <PublicCityCode />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

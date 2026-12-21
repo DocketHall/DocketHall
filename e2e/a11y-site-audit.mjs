@@ -77,12 +77,20 @@ async function main() {
       const ax = await inspectAxTree(page, route);
       const contrast = await auditCompositedContrast(page, route);
 
-      // Discover linked PDFs (deduplicate download/summary variants)
+      // Discover same-origin linked PDFs (deduplicate download/summary variants; prevent cross-origin SSRF)
       if (opts.checkPdfs) {
-        const pdfLinks = await page.evaluate(() =>
+        const baseOrigin = new URL(opts.url).origin;
+        const pdfLinks = await page.evaluate((origin) =>
           Array.from(document.querySelectorAll('a[href]'))
             .map((a) => a.href)
-            .filter((h) => /\.pdf(\?|$)|\/(packet|minutes)\.pdf/i.test(h))
+            .filter((h) => {
+              try {
+                return new URL(h).origin === origin && /\.pdf(\?|$)|\/(packet|minutes)\.pdf/i.test(h);
+              } catch {
+                return false;
+              }
+            }),
+          baseOrigin,
         );
         for (const u of pdfLinks) {
           const clean = u.replace(/[?&](download|summary)=1/g, '').replace(/\?$/, '');

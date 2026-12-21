@@ -17,6 +17,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
+import { clearClientSessionCaches } from '../core/api.js';
 
 export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }) {
   const dlgRef = useRef(null);
@@ -132,6 +133,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         }),
       });
       if (r.ok) {
+        clearClientSessionCaches();
         location.replace(safeNext);
         return;
       }
@@ -193,6 +195,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                       body: JSON.stringify({ role }),
                     });
                     if (r.ok) {
+                      clearClientSessionCaches();
                       const dest = role === 'resident' && (!nextUrl || nextUrl === '/app')
                         ? '/'
                         : (role === 'inspector' ? '/app#field-inspector' : (role === 'council' ? '/app#council' : safeNext));

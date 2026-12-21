@@ -18,6 +18,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
+import ErrorBoundary from './core/ErrorBoundary.jsx';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
@@ -90,7 +91,7 @@ function PublicPermitsPortal() {
         )}
       </PublicHeader>
 
-      <main id="portal-main" style={{ margin: '0 auto', width: '100%', maxWidth: '1040px' }}>
+      <main id="portal-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: '1040px' }}>
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '.75rem' }}>
             <ServiceIcon id="permits" size={22} badge />
@@ -272,6 +273,8 @@ function PermitLookupCard() {
 
 createRoot(document.getElementById('portal-root')).render(
   <React.StrictMode>
-    <PublicPermitsPortal />
+    <ErrorBoundary>
+      <PublicPermitsPortal />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

@@ -606,8 +606,9 @@ def get_permit_pdf(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id)
+        permit = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
     _check_permit_access(permit, user)
 
     from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua

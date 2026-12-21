@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners, assertA11yClean } from '../fixtures/assertions.js';
-import { loginAsAdmin } from '../fixtures/auth.js';
+import { loginAsAdmin, API_CSRF_HEADERS } from '../fixtures/auth.js';
 
 const MINIMAL_PDF = Buffer.from(
   '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n' +
@@ -26,11 +26,13 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     let typeId = catalog?.uses?.[0]?.permit_type_id || catalog?.types?.[0]?.id;
     if (!useId) {
       const pt = await page.request.post('/api/permits/admin/types', {
+        headers: API_CSRF_HEADERS,
         data: { name: 'Zoning Permit', description: 'E2E Zoning' },
       });
       const ptJson = await pt.json();
       typeId = ptJson.id;
       const pu = await page.request.post('/api/permits/admin/uses', {
+        headers: API_CSRF_HEADERS,
         data: { permit_type_id: typeId, name: 'Sheds (144 sq feet)', fee_amount: '$120.00' },
       });
       useId = (await pu.json()).id;
@@ -42,6 +44,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
 
     // Submit permit application + upload PDF
     const createRes = await page.request.post('/api/permits', {
+      headers: API_CSRF_HEADERS,
       data: {
         permit_type_id: typeId,
         permit_use_id: useId,
@@ -56,6 +59,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     const permit = await createRes.json();
 
     const upRes = await page.request.post(`/api/permits/${permit.id}/documents`, {
+      headers: API_CSRF_HEADERS,
       multipart: {
         title: 'Site Plan',
         doc_category: 'site_plan',
@@ -69,6 +73,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     await assertA11yClean(page, '/app/permits-review');
 
     const inspRes = await page.request.post(`/api/permits/${permit.id}/inspections`, {
+      headers: API_CSRF_HEADERS,
       data: {
         inspection_type: 'Setback Check',
         scheduled_date: '2026-12-28',
@@ -80,6 +85,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     expect(inspRes.status()).toBe(201);
 
     const statusRes = await page.request.patch(`/api/permits/${permit.id}`, {
+      headers: API_CSRF_HEADERS,
       data: { status: 'approved', review_notes: 'Approved after site plan & setback check.' },
     });
     expect(statusRes.status()).toBe(200);
@@ -97,6 +103,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     await assertA11yClean(page, '/app/agendas');
 
     const agRes = await page.request.post('/api/agendas', {
+      headers: API_CSRF_HEADERS,
       data: {
         title: `Oakridge Regular Meeting ${Date.now()}`,
         body: 'City Council',
@@ -108,6 +115,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     const agenda = await agRes.json();
 
     const itemRes = await page.request.post(`/api/agendas/${agenda.id}/items`, {
+      headers: API_CSRF_HEADERS,
       data: {
         title: 'Approve Wildwood Park Pavilion Maintenance',
         section: 'New Business',
@@ -139,6 +147,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     let facId = pubCal?.facilities?.[0]?.id;
     if (!facId) {
       const fRes = await page.request.post('/api/calendar/facilities', {
+        headers: API_CSRF_HEADERS,
         data: { name: 'Wildwood Pavilion', daily_fee: '$75.00', capacity: '50', is_active: true },
       });
       expect(fRes.status()).toBe(201);
@@ -154,6 +163,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
     const targetDate = new Date(Date.now() + dayOffset * 86400_000).toISOString().slice(0, 10);
 
     const book1 = await page.request.post('/api/calendar/reservations/public', {
+      headers: API_CSRF_HEADERS,
       data: {
         facility_id: facId,
         event_date: targetDate,
@@ -167,6 +177,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
 
     // Second booking on the same facility & date must be rejected (409 Conflict)
     const book2 = await page.request.post('/api/calendar/reservations/public', {
+      headers: API_CSRF_HEADERS,
       data: {
         facility_id: facId,
         event_date: targetDate,

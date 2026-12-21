@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -147,22 +148,31 @@ def trigger_system_upgrade(
         "message": "Upgrade queued for host updater...",
     }
     req_path = os.path.join(UPGRADE_DIR, "request.json")
-    try:
-        fd = os.open(req_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
+    status_path = os.path.join(UPGRADE_DIR, "status.json")
+    if os.path.lexists(req_path):
         raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
+
+    s_fd, status_tmp = tempfile.mkstemp(prefix=".status-", suffix=".tmp", dir=UPGRADE_DIR)
+    r_fd, req_tmp = tempfile.mkstemp(prefix=".request-", suffix=".tmp", dir=UPGRADE_DIR)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(req_payload, f)
-        status_path = os.path.join(UPGRADE_DIR, "status.json")
-        s_flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
-        s_fd = os.open(status_path, s_flags, 0o640)
+        os.chmod(status_tmp, 0o640)
         with os.fdopen(s_fd, "w", encoding="utf-8") as f:
             json.dump(status_payload, f)
-    except Exception:
-        if os.path.exists(req_path):
-            os.unlink(req_path)
-        raise
+        os.chmod(req_tmp, 0o600)
+        with os.fdopen(r_fd, "w", encoding="utf-8") as f:
+            json.dump(req_payload, f)
+        os.replace(status_tmp, status_path)
+        try:
+            os.link(req_tmp, req_path)
+        except FileExistsError:
+            raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
+    finally:
+        for tmp in (status_tmp, req_tmp):
+            if os.path.lexists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
     try:
         record_audit(user.get("username", "admin"), "system.upgrade_requested", "system", "upgrade", "Requested in-app DocketHall upgrade")
     except Exception:

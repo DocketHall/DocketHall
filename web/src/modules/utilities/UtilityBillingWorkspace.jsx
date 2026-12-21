@@ -83,7 +83,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       const [batchList, billList, payCfg] = await Promise.all([
         api('/api/utilities/batches'),
         api('/api/payments/bills?bill_type=utility'),
-        api('/api/payments/public/config').catch(() => ({ enabled: false })),
+        api('/api/payments/config').catch(() => ({ enabled: false })),
       ]);
       setBatches(Array.isArray(batchList) ? batchList : []);
       setBills(Array.isArray(billList) ? billList : []);
@@ -190,7 +190,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       await api(`/api/payments/bills/${paymentBill.id}/record-payment`, {
         method: 'POST',
         body: JSON.stringify({
-          amount: payAmount,
+          payment_amount: payAmount.trim(),
           payment_method: payMethod,
           payment_ref: payRef,
         }),
@@ -209,13 +209,13 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
   const handlePayOnline = async (bill) => {
     try {
-      const res = await api('/api/payments/create-checkout-session', {
+      const res = await api('/api/payments/checkout', {
         method: 'POST',
         body: JSON.stringify({ item_type: 'bill', item_id: bill.id }),
       });
       const safeUrl = safeHttpUrl(res?.checkout_url);
       if (safeUrl) {
-        window.location.href = safeUrl;
+        window.location.assign(safeUrl);
       }
     } catch (err) {
       showToast(err.message || 'Failed to start online payment', 'error');
@@ -233,6 +233,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           fixedBillType="utility"
           pageTitle="Utility Statements & Ledger"
           pageSubtitle="Manage water, sewer, and trash utility statements, late fees, and GL reconciliation."
+          sectionKey="utilities-manage"
           hideTabs
         />
       )}
@@ -270,7 +271,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 <strong>Fixed Charges & Surcharges</strong>
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary"
+                  className="btn sm"
                   onClick={() => setSettings({ ...settings, fixed_charges: [...(settings.fixed_charges || []), { label: '', amount: 0 }] })}
                 >
                   + Add Charge
@@ -302,7 +303,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   />
                   <button
                     type="button"
-                    className="btn btn-sm btn-secondary"
+                    className="btn sm"
                     aria-label={`Remove fixed charge ${fc.label || idx + 1}`}
                     onClick={() => setSettings({ ...settings, fixed_charges: settings.fixed_charges.filter((_, i) => i !== idx) })}
                   >
@@ -410,7 +411,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           </div>
 
           <div>
-            <button type="submit" className="btn btn-primary" disabled={savingSettings}>
+            <button type="submit" className="btn primary" disabled={savingSettings}>
               {savingSettings ? 'Saving…' : 'Save Rates & Statement Settings'}
             </button>
           </div>
@@ -428,13 +429,13 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
                 </p>
               </div>
-              <a className="btn btn-sm btn-secondary" href="/api/utilities/csv-template" download>
+              <a className="btn sm" href="/api/utilities/csv-template" download>
                 Download CSV Template
               </a>
             </div>
             <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <input aria-label="Upload meter readings CSV file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
-              <button type="submit" className="btn btn-primary" disabled={uploadingCsv}>
+              <button type="submit" className="btn primary" disabled={uploadingCsv}>
                 {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
               </button>
             </div>
@@ -445,12 +446,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   {batchResult.errors?.length ? ` (${batchResult.errors.length} row errors)` : ''}.
                 </div>
                 <div className="actions" style={{ gap: '.4rem' }}>
-                  <a className="btn btn-sm btn-primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
+                  <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
                     Download Combined Statements PDF ({batchResult.created_count} pages)
                   <span className="sr-only"> (opens in new tab)</span></a>
                   <button
                     type="button"
-                    className="btn btn-sm btn-secondary"
+                    className="btn sm"
                     disabled={mailingBatchId === batchResult.batch_id}
                     onClick={() => handleMailBatch(batchResult.batch_id)}
                   >
@@ -483,12 +484,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{b.bill_count}</td>
                         <td>{b.paid_count} / {b.bill_count}</td>
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                          <a className="btn btn-sm btn-secondary" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
+                          <a className="btn sm" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
                             Download All Statements PDF
                           <span className="sr-only"> (opens in new tab)</span></a>
                           <button
                             type="button"
-                            className="btn btn-sm btn-primary"
+                            className="btn sm primary"
                             aria-label={`Send via Mail Service for batch ${b.batch_id}`}
                             disabled={mailingBatchId === b.batch_id}
                             onClick={() => handleMailBatch(b.batch_id)}
@@ -543,7 +544,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         </td>
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                           <a
-                            className="btn btn-sm btn-secondary"
+                            className="btn sm"
                             aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`}
                             href={`/api/payments/bills/${b.id}/receipt.pdf`}
                             target="_blank"
@@ -555,7 +556,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                             <>
                               <button
                                 type="button"
-                                className="btn btn-sm btn-primary"
+                                className="btn sm primary"
                                 aria-label={`Record Payment for bill ${b.reference_number}`}
                                 onClick={() => {
                                   setPaymentBill(b);
@@ -567,7 +568,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                               {stripeEnabled && (
                                 <button
                                   type="button"
-                                  className="btn btn-sm btn-secondary"
+                                  className="btn sm"
                                   aria-label={`Pay Online for bill ${b.reference_number}`}
                                   onClick={() => handlePayOnline(b)}
                                 >
@@ -602,10 +603,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 <label className="field"><span>Check / Reference #</span><input value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
               </div>
               <div style={{ display: 'flex', gap: '.5rem' }}>
-                <button type="submit" className="btn btn-primary" disabled={recordingPayment}>
+                <button type="submit" className="btn primary" disabled={recordingPayment}>
                   {recordingPayment ? 'Saving…' : 'Confirm Payment'}
                 </button>
-                <button type="button" className="btn btn-secondary" onClick={() => setPaymentBill(null)}>
+                <button type="button" className="btn" onClick={() => setPaymentBill(null)}>
                   Cancel
                 </button>
               </div>

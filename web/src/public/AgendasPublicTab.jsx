@@ -105,7 +105,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   async function submitPublicComment(e) {
     e.preventDefault();
     if (!me) {
-      onRequireAuth?.('Sign in to submit an online public comment.');
+      onRequireAuth?.('/app', false, 'Sign in to submit an online public comment.');
       return;
     }
     const text = commentBody.trim();
@@ -426,7 +426,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                     <button
                       type="button"
                       className="btn sm primary"
-                      onClick={() => onRequireAuth?.('Sign in to submit an online public comment.')}
+                      onClick={() => onRequireAuth?.('/app', false, 'Sign in to submit an online public comment.')}
                     >
                       Sign In to Comment
                     </button>

@@ -97,12 +97,13 @@ def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
                 "presenter": it.get("presenter"),
                 "recommended_motion": it.get("recommended_motion"),
                 "fiscal_impact": it.get("fiscal_impact"),
-                "motion_text": it.get("motion_text"),
-                "moved_by": it.get("moved_by"),
-                "seconded_by": it.get("seconded_by"),
-                "vote_tally": it.get("vote_tally"),
-                "action_taken": it.get("action_taken"),
-                "discussion_notes": it.get("discussion_notes"),
+                "minutes_action": it.get("minutes_action"),
+                "minutes_motion_by": it.get("minutes_motion_by"),
+                "minutes_second_by": it.get("minutes_second_by"),
+                "minutes_vote": it.get("minutes_vote"),
+                "minutes_notes": it.get("minutes_notes"),
+                "minutes_roll_call": it.get("minutes_roll_call"),
+                "ordinance_number": it.get("ordinance_number"),
                 "revision_status": it.get("revision_status"),
                 "documents": [
                     {
@@ -373,6 +374,8 @@ def _upload_standalone_agenda_pdf(
                 ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
                 (new_key, orig_name, extracted_text, agenda_id),
             )
+            from ..pdf_companions import mark_companion_stale_if_changed
+            mark_companion_stale_if_changed(conn, f"agenda_{kind}", agenda_id, hashlib.sha256(raw).hexdigest())
             _log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
     if old_key and old_key != new_key:

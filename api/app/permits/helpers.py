@@ -310,7 +310,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "department": w[3],
             "assigned_to": w[4],
             "status": w[5],
-            "notes": w[6],
+            "notes": w[6] if include_internal else "",
             "completed_at": w[7].isoformat() if w[7] else None,
             "created_at": w[8].isoformat() if w[8] else None,
         })

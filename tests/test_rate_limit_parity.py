@@ -43,10 +43,13 @@ def _nginx_matches(patterns: list[tuple[str, str]], path: str) -> bool:
 # Unauthenticated mutating endpoints intentionally exempt from public_api/login rate-limit parity:
 # - /api/payments/webhook & /api/utilities/mail-webhook: signed server-to-server webhooks
 # - /api/logout: clears caller's own session cookie
+# - /api/notifications/resolve*: inline-authenticated via _require_user(request)
 _PARITY_EXEMPT_PATHS = {
     "/api/payments/webhook",
     "/api/utilities/mail-webhook",
     "/api/logout",
+    "/api/notifications/resolve",
+    "/api/notifications/resolve-all",
 }
 
 
@@ -71,40 +74,57 @@ class TestRateLimitParity(unittest.TestCase):
         nginx_patterns = _load_nginx_rate_limit_patterns()
         self.assertGreater(len(nginx_patterns), 0)
 
-        for route in app.routes:
-            if not isinstance(route, APIRoute):
-                continue
-            mut_methods = sorted(m for m in (route.methods or set()) if m in ("POST", "PUT", "PATCH", "DELETE"))
+        def _collect_dep_names(dependant) -> set[str]:
+            names: set[str] = set()
+            if dependant is None:
+                return names
+            if getattr(dependant, "call", None) is not None:
+                names.add(getattr(dependant.call, "__name__", ""))
+            for sub in getattr(dependant, "dependencies", ()) or ():
+                names.update(_collect_dep_names(sub))
+            return names
+
+        def _iter_routes():
+            for route in app.routes:
+                if isinstance(route, APIRoute):
+                    yield route.path, (route.methods or set()), route.dependant
+                elif hasattr(route, "effective_route_contexts"):
+                    for ctx in route.effective_route_contexts():
+                        if isinstance(ctx.original_route, APIRoute):
+                            yield ctx.path_format, (ctx.original_route.methods or set()), ctx.dependant
+
+        checked_count = 0
+        for route_path, methods, dependant in _iter_routes():
+            mut_methods = sorted(m for m in methods if m in ("POST", "PUT", "PATCH", "DELETE"))
             if not mut_methods:
                 continue
-            if route.path in _PARITY_EXEMPT_PATHS:
+            if route_path in _PARITY_EXEMPT_PATHS:
                 continue
 
             # Identify unauthenticated/public mutating endpoints:
             # no user/auth dependency in dependant tree, or explicit /public/ path without staff auth
-            dep_names = {
-                getattr(d.call, "__name__", "")
-                for d in route.dependant.dependencies
-            }
+            dep_names = _collect_dep_names(dependant)
             has_auth_dep = any(
                 k in name
                 for name in dep_names
-                for k in ("require_", "get_current_user", "get_staff_user", "get_council_or_staff_user")
+                for k in ("require_", "get_current_user", "get_staff_user", "get_council_or_staff_user", "_dep")
                 if name != "require_public_card_enabled"
             )
             if has_auth_dep:
                 continue
 
-            sample_path = re.sub(r"\{[^}]+\}", "123", route.path)
+            checked_count += 1
+            sample_path = re.sub(r"\{[^}]+\}", "123", route_path)
             for method in mut_methods:
                 self.assertIsNotNone(
                     match_rate_limit_rule(method, sample_path),
-                    f"Unauthenticated mutating route {method} {route.path} missing from api/app/rate_limit.py",
+                    f"Unauthenticated mutating route {method} {route_path} missing from api/app/rate_limit.py",
                 )
                 self.assertTrue(
                     _nginx_matches(nginx_patterns, sample_path),
-                    f"Unauthenticated mutating route {method} {route.path} missing from web/nginx_rate_limits.conf",
+                    f"Unauthenticated mutating route {method} {route_path} missing from web/nginx_rate_limits.conf",
                 )
+        self.assertGreater(checked_count, 0, "Expected at least one unauthenticated mutating route to be checked")
 
 
 if __name__ == "__main__":

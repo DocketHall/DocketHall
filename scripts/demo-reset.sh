@@ -5,6 +5,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SNAP_DIR="${SNAP_DIR:-/var/lib/dockethall-demo}"
 
+exec 9>"/tmp/dockethall-demo-reset.lock"
+if command -v flock >/dev/null 2>&1 && ! flock -n 9; then
+  echo "ERROR: Another demo-reset is already in progress." >&2
+  exit 1
+fi
+
 if [[ ! -f "$SNAP_DIR/demo_seed.sql" ]] || [[ ! -f "$SNAP_DIR/demo_files.tar.gz" ]]; then
   echo "ERROR: Snapshot files missing in $SNAP_DIR" >&2
   exit 1

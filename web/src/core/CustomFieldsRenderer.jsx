@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export function computeImperviousChange(existingVal, proposedVal) {
   const e = parseFloat(String(existingVal || '').replace(/,/g, ''));
@@ -14,6 +14,7 @@ export default function CustomFieldsRenderer({
   onChange,
   readOnly = false,
 }) {
+  const uid = useId();
   if (!Array.isArray(fields) || fields.length === 0) return null;
 
   const data = value && typeof value === 'object' ? value : {};
@@ -131,13 +132,15 @@ export default function CustomFieldsRenderer({
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
                 <div key={key} className="field">
-                  <label htmlFor={`cf-${key}`}>
+                  <label htmlFor={`${uid}-cf-${key}`}>
                     {f.label}
                     {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
                   </label>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                   <select
-                    id={`cf-${key}`}
+                    id={`${uid}-cf-${key}`}
+                    required={Boolean(f.required) && !readOnly}
+                    aria-required={f.required ? 'true' : undefined}
                     disabled={readOnly}
                     value={typeof fval === 'string' ? fval : ''}
                     onChange={(e) => updateField(key, e.target.value)}
@@ -224,13 +227,15 @@ export default function CustomFieldsRenderer({
             if (ftype === 'textarea') {
               return (
                 <div key={key} className="field">
-                  <label htmlFor={`cf-${key}`}>
+                  <label htmlFor={`${uid}-cf-${key}`}>
                     {f.label}
                     {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
                   </label>
                   {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                   <textarea
-                    id={`cf-${key}`}
+                    id={`${uid}-cf-${key}`}
+                    required={Boolean(f.required) && !readOnly}
+                    aria-required={f.required ? 'true' : undefined}
                     rows={3}
                     readOnly={readOnly}
                     value={typeof fval === 'string' ? fval : ''}
@@ -242,13 +247,15 @@ export default function CustomFieldsRenderer({
 
             return (
               <div key={key} className="field">
-                <label htmlFor={`cf-${key}`}>
+                <label htmlFor={`${uid}-cf-${key}`}>
                   {f.label}
                   {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
                 </label>
                 {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                 <input
-                  id={`cf-${key}`}
+                  id={`${uid}-cf-${key}`}
+                  required={Boolean(f.required) && !readOnly}
+                  aria-required={f.required ? 'true' : undefined}
                   type={ftype === 'number' ? 'number' : ftype === 'date' ? 'date' : 'text'}
                   readOnly={readOnly}
                   value={fval !== undefined && fval !== null ? String(fval) : ''}

@@ -75,7 +75,7 @@ export default function CoreShell() {
   const [modulesMeta, setModulesMeta] = useState([]);
   const [permissionsCatalog, setPermissionsCatalog] = useState([]);
   const [frontendMods, setFrontendMods] = useState({});
-  const [branding, setBranding] = useState({ cityTitle: '', hasLogo: false, logoVer: Date.now(), demoMode: false });
+  const [branding, setBranding] = useState(() => ({ cityTitle: '', hasLogo: false, logoVer: Date.now(), demoMode: false }));
   const [backupStatus, setBackupStatus] = useState({ overdue: false, reminder_days: 0, days_since_backup: 0, last_backup_at: null });
   const [backlogDueCount, setBacklogDueCount] = useState(0);
   const [hash, setHash] = useState(() => getWorkspaceRoute());
@@ -1087,7 +1087,7 @@ export default function CoreShell() {
           {me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
 
           {ActiveComponent && activeSection !== 'agendas' && (
-            <GettingStartedCard section={activeSection} onNavigate={navigate} />
+            <GettingStartedCard section={activeSection} onNavigate={navigate} userRole={me?.role} />
           )}
 
           {ActiveComponent ? (

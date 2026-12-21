@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { loginAsAdmin } from '../fixtures/auth.js';
+import { loginAsAdmin, API_CSRF_HEADERS } from '../fixtures/auth.js';
 
 const EVIDENCE_DIR = process.env.A11Y_EVIDENCE_DIR || path.resolve(process.cwd(), 'test-results/a11y');
 
@@ -23,6 +23,7 @@ test.describe('Phase 5: Live PDF Accessibility & Strict Publish Gate', () => {
 
     // Create a temporary unpublished notice, verify untagged PDF is rejected under strict policy
     const noticeRes = await page.request.post('/api/notices', {
+      headers: API_CSRF_HEADERS,
       data: {
         title: `A11y Gate Probe ${Date.now()}`,
         category: 'public_notice',
@@ -48,6 +49,7 @@ test.describe('Phase 5: Live PDF Accessibility & Strict Publish Gate', () => {
       let blockedStatus = null;
       if (settings.publish_policy === 'strict') {
         const blocked = await page.request.post(`/api/notices/${nid}/attachment`, {
+          headers: API_CSRF_HEADERS,
           multipart: {
             file: { name: 'untagged.pdf', mimeType: 'application/pdf', buffer: untaggedPdf },
           },
@@ -67,7 +69,7 @@ test.describe('Phase 5: Live PDF Accessibility & Strict Publish Gate', () => {
         publicCompanionsCount: (companionsJson.items || []).length,
       });
     } finally {
-      await page.request.delete(`/api/notices/${nid}`).catch(() => {});
+      await page.request.delete(`/api/notices/${nid}`, { headers: API_CSRF_HEADERS }).catch(() => {});
     }
   });
 });

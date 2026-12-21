@@ -34,21 +34,42 @@ def _load_json_dir(input_dir: pathlib.Path) -> dict[str, Any]:
 
 
 def build_vpat_draft(evidence: dict[str, Any], sha: str, now_iso: str) -> str:
-    def _has_pass(key: str) -> str:
-        return "Supports (automated evidence)" if key in evidence else "Needs Human Review"
+    def _has_pass(key: str, predicate=None) -> str:
+        ev = evidence.get(key)
+        if not isinstance(ev, dict) or "error" in ev:
+            return "Needs Human Review"
+        if predicate is not None and not predicate(ev):
+            return "Needs Human Review"
+        return "Supports (automated evidence)"
+
+    def _keyboard_public_ok(ev: dict[str, Any]) -> bool:
+        routes = ev.get("publicRoutes") or []
+        return bool(routes) and all(
+            not r.get("trapDetected")
+            and not (r.get("missingFocusIndicators") or [])
+            and not (r.get("axIssues") or [])
+            for r in routes
+        )
+
+    def _keyboard_admin_ok(ev: dict[str, Any]) -> bool:
+        routes = ev.get("adminRoutes") or []
+        return bool(routes) and all(not (r.get("axIssues") or []) for r in routes)
+
+    def _pdf_gate_ok(ev: dict[str, Any]) -> bool:
+        return ev.get("publishPolicy") != "strict" or ev.get("untaggedBlockedStatus") == 422
 
     contrast_ok = "Needs Human Review"
-    if "contrast-live-routes" in evidence:
+    if "contrast-live-routes" in evidence and "error" not in evidence["contrast-live-routes"]:
         fails = sum(r.get("failureCount", 0) for r in evidence["contrast-live-routes"].get("results", []))
         contrast_ok = "Supports (automated evidence)" if fails == 0 else f"Partially Supports ({fails} failure(s))"
 
     reflow_ok = "Needs Human Review"
-    if "reflow-zoom" in evidence:
+    if "reflow-zoom" in evidence and "error" not in evidence["reflow-zoom"]:
         fails = sum(1 for r in evidence["reflow-zoom"].get("results", []) if r.get("overflowPx", 0) > 2)
         reflow_ok = "Supports (automated evidence)" if fails == 0 else f"Partially Supports ({fails} overflow(s))"
 
     spacing_ok = "Needs Human Review"
-    if "text-spacing" in evidence:
+    if "text-spacing" in evidence and "error" not in evidence["text-spacing"]:
         fails = sum(1 for r in evidence["text-spacing"].get("results", []) if r.get("overflowPx", 0) > 2)
         spacing_ok = "Supports (automated evidence)" if fails == 0 else f"Partially Supports ({fails} overflow(s))"
 
@@ -62,19 +83,19 @@ def build_vpat_draft(evidence: dict[str, Any], sha: str, now_iso: str) -> str:
         "| Criterion | Title | Preliminary Status | Evidence Source |",
         "|---|---|---|---|",
         "| 1.1.1 (A) | Non-text Content | Needs Human Review | `axe`, `alt` text meaningfulness requires human check |",
-        f"| 1.3.1 (A) | Info and Relationships | {_has_pass('keyboard-and-ax-public')} | `axOracle` landmarks, headings, table `<th>` |",
+        f"| 1.3.1 (A) | Info and Relationships | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `axOracle` landmarks, headings, table `<th>` |",
         f"| 1.4.3 (AA) | Contrast (Minimum) | {contrast_ok} | `14-theme-contrast-fuzz.spec.js` |",
         f"| 1.4.10 (AA) | Reflow (320px / 400% zoom) | {reflow_ok} | `13-reflow-visual-a11y.spec.js` |",
         f"| 1.4.12 (AA) | Text Spacing | {spacing_ok} | `13-reflow-visual-a11y.spec.js` |",
-        f"| 2.1.1 (A) | Keyboard | {_has_pass('keyboard-and-ax-public')} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.1.2 (A) | No Keyboard Trap | {_has_pass('keyboard-and-ax-public')} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.4.1 (A) | Bypass Blocks (Skip Link) | {_has_pass('keyboard-and-ax-public')} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.4.7 (AA) | Focus Visible | {_has_pass('keyboard-and-ax-public')} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.4.11 (AA) | Focus Not Obscured | {_has_pass('keyboard-and-ax-public')} | `12-keyboard-focus-a11y.spec.js` |",
-        f"| 2.5.8 (AA) | Target Size (Minimum) | {_has_pass('touch-targets')} | `13-reflow-visual-a11y.spec.js` |",
-        f"| 4.1.2 (A) | Name, Role, Value | {_has_pass('keyboard-and-ax-admin')} | `axOracle` CDP AX-tree |",
-        f"| 4.1.3 (AA) | Status Messages | {_has_pass('keyboard-and-ax-admin')} | `installLiveRegionWatcher` |",
-        "| PDF/UA-1 | Strict Publish Gate & Tag Tree | " + _has_pass("pdf-live-gate") + " | `15-pdf-ua-live.spec.js` + `validate_pdf_ua_tree.py` |",
+        f"| 2.1.1 (A) | Keyboard | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
+        f"| 2.1.2 (A) | No Keyboard Trap | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
+        f"| 2.4.1 (A) | Bypass Blocks (Skip Link) | {_has_pass('keyboard-and-ax-public', lambda ev: all(r.get('skipLinkActivated') for r in (ev.get('publicRoutes') or []) if 'skipLinkActivated' in r))} | `12-keyboard-focus-a11y.spec.js` |",
+        f"| 2.4.7 (AA) | Focus Visible | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
+        f"| 2.4.11 (AA) | Focus Not Obscured | {_has_pass('keyboard-and-ax-public', _keyboard_public_ok)} | `12-keyboard-focus-a11y.spec.js` |",
+        f"| 2.5.8 (AA) | Target Size (Minimum) | {_has_pass('touch-targets', lambda ev: not (ev.get('failures') or []))} | `13-reflow-visual-a11y.spec.js` |",
+        f"| 4.1.2 (A) | Name, Role, Value | {_has_pass('keyboard-and-ax-admin', _keyboard_admin_ok)} | `axOracle` CDP AX-tree |",
+        f"| 4.1.3 (AA) | Status Messages | {_has_pass('keyboard-and-ax-admin', _keyboard_admin_ok)} | `installLiveRegionWatcher` |",
+        "| PDF/UA-1 | Strict Publish Gate & Tag Tree | " + _has_pass("pdf-live-gate", _pdf_gate_ok) + " | `15-pdf-ua-live.spec.js` + `validate_pdf_ua_tree.py` |",
         "",
     ]
     return "\n".join(lines)

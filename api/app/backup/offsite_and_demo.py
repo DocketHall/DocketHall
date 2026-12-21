@@ -29,7 +29,7 @@ from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, req
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..storage import BotoS3StorageClient
-from ..tenancy import get_current_tenant_slug
+from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 
 logger = logging.getLogger(__name__)
 
@@ -226,8 +226,9 @@ def download_offsite_snapshot(
         cfg, secret = _load_backup_policy(conn)
     client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
     clean_key = key.strip().lstrip("/")
+    stripped_key = strip_tenant_prefix(clean_key)
     if (
-        not clean_key.startswith(full_prefix)
+        (not clean_key.startswith(full_prefix) and not stripped_key.startswith(full_prefix))
         or ".." in clean_key.split("/")
         or not clean_key.lower().endswith(".zip")
     ):

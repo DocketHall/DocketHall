@@ -47,7 +47,6 @@ from .helpers import (
     _create_complaint_row,
     _fetch_activity,
     _fetch_docs,
-    _fetch_messages,
     _iso,
     _serialize_private,
     _serialize_public,
@@ -222,9 +221,15 @@ def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64
         if not row:
             raise HTTPException(status_code=404, detail=f"Complaint '{num}' not found")
         docs = _fetch_docs(conn, row[0], include_confidential=False)
-        act = _fetch_activity(conn, row[0], include_internal=False)
-        msgs = _fetch_messages(conn, row[0], include_internal=False, include_sender=False)
-    return _serialize_public(row, docs=docs, activity=act, messages=msgs)
+        raw_act = _fetch_activity(conn, row[0], include_internal=False)
+        act = [
+            {
+                **a,
+                "note": "Message exchanged with staff" if a.get("action") == "message" else a.get("note", ""),
+            }
+            for a in raw_act
+        ]
+    return _serialize_public(row, docs=docs, activity=act, messages=[])
 
 
 @router.get("/mine")

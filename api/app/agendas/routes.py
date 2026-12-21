@@ -377,6 +377,8 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         )
         from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
         prewarm_finalized_agenda_pdfs_async(agenda_id)
+        from ..webhooks import dispatch_webhook_event
+        dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"})
     if clear_finalized:
         record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{loaded['title']}'")
     if body.minutes_status is not None and body.minutes_status != prev_minutes_status:

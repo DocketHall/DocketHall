@@ -101,7 +101,7 @@ class TestRound45UtilityLifecycleLocking(unittest.TestCase):
 
         cert_src = _func_source("api/app/utilities.py", "mark_tax_certification_applied")
         self.assertIn("for_update=True", cert_src)
-        self.assertIn("AND tax_certified_year IS NULL RETURNING id", cert_src)
+        self.assertIn("AND (tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id", cert_src)
 
 
 class TestRound45ContractorHardening(unittest.TestCase):

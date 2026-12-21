@@ -48,8 +48,8 @@ def conninfo() -> str:
 
 _raw_pool = ConnectionPool(
     conninfo(),
-    min_size=1,
-    max_size=10,
+    min_size=int(os.environ.get("DB_POOL_MIN_SIZE", "1")),
+    max_size=int(os.environ.get("DB_POOL_MAX_SIZE", "10")),
     timeout=float(os.environ.get("DB_POOL_TIMEOUT", "10.0")),
     open=False,
 )

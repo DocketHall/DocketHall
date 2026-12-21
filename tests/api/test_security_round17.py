@@ -30,6 +30,7 @@ def test_mail_webhook_rate_limit_body_cap_and_uniform_error(anon_client, monkeyp
     assert r_big.status_code == 413
 
     # 3. Unconfigured secret and wrong secret return identical 401 responses (no config probing)
+    monkeypatch.setattr("app.utilities._load_print_mail_runtime", lambda _conn: (True, "lob", "", {}))
     monkeypatch.delenv("PRINT_MAIL_WEBHOOK_SECRET", raising=False)
     r_unconf = anon_client.post(
         "/api/utilities/mail-webhook",

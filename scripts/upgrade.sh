@@ -15,8 +15,17 @@ mkdir -p "$UPGRADE_DIR"
 mkdir -p "$LOG_DIR"
 chmod 700 "$LOG_DIR"
 if [ -L "$REQUEST_FILE" ]; then
+  rm -f "$REQUEST_FILE"
   echo "ERROR: Symlink request.json rejected." >&2
   exit 1
+fi
+# Open request.json with O_NOFOLLOW if present to guard against TOCTOU symlink replacement
+if [ -e "$REQUEST_FILE" ]; then
+  python3 -c '
+import os, sys
+fd = os.open(sys.argv[1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+os.close(fd)
+' "$REQUEST_FILE"
 fi
 rm -f "$REQUEST_FILE"
 
@@ -25,21 +34,31 @@ write_status() {
   local msg="$2"
   local commit="${3:-}"
   python3 -c '
-import json, os, sys, datetime
+import datetime, json, os, sys, tempfile
 data = {
     "state": sys.argv[1],
     "message": sys.argv[2],
     "commit": sys.argv[3],
     "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
 }
-flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
-fd = os.open(sys.argv[4], flags, 0o644)
+status_path = sys.argv[4]
+status_dir = os.path.dirname(status_path) or "."
+fd, tmp_path = tempfile.mkstemp(prefix=".status_", suffix=".tmp", dir=status_dir)
 try:
-    os.fchown(fd, 10001, 10001)
-except OSError:
-    pass
-with os.fdopen(fd, "w", encoding="utf-8") as f:
-    json.dump(data, f)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.chmod(tmp_path, 0o644)
+    try:
+        os.chown(tmp_path, 10001, 10001)
+    except OSError:
+        pass
+    os.replace(tmp_path, status_path)
+except Exception:
+    try:
+        os.unlink(tmp_path)
+    except OSError:
+        pass
+    raise
 ' "$state" "$msg" "$commit" "$STATUS_FILE"
 }
 

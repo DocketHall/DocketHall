@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: api/requirements*.txt
 
@@ -83,6 +83,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,6 +91,9 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@3454372f29502759871f42c44d8a179f1c52d275 # v3.8.2
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -131,10 +135,12 @@ jobs:
             --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
             "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
 
-      - name: Push api image
+      - name: Push & sign api image
         run: |
           docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
           docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}"
+          API_DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}")"
+          cosign sign --yes "$API_DIGEST"
 
       - name: Build web image (local for Trivy scan)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -157,7 +163,35 @@ jobs:
             --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
             "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}"
 
-      - name: Push web image
+      - name: Smoke-test built api + web containers
+        run: |
+          docker network create rel-smoke >/dev/null 2>&1 || true
+          docker run -d --name rel-db --network rel-smoke \
+            -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
+            postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+          for i in $(seq 1 20); do docker exec rel-db pg_isready -h 127.0.0.1 -U civicdesk >/dev/null 2>&1 && break; sleep 1; done
+          docker run -d --name api --network rel-smoke \
+            -e POSTGRES_HOST=rel-db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
+            -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
+            -e STORAGE_BACKEND=local -e ALLOW_DEFAULT_ADMIN_PASSWORD=true \
+            "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
+          docker run -d --name web --network rel-smoke -p 18080:8080 \
+            "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}"
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:18080/api/health >/dev/null && curl -sf http://127.0.0.1:18080/ >/dev/null; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+          docker rm -f web api rel-db >/dev/null 2>&1 || true
+          docker network rm rel-smoke >/dev/null 2>&1 || true
+          [ "$ok" -eq 1 ]
+
+      - name: Push & sign web image
         run: |
           docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}"
           docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}"
+          WEB_DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}")"
+          cosign sign --yes "$WEB_DIGEST"

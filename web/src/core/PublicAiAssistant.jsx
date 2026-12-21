@@ -27,6 +27,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   const [error, setError] = useState('');
   const endRef = useRef(null);
   const panelRef = useRef(null);
+  const launcherBtnRef = useRef(null);
+  const wasOpenRef = useRef(false);
   const streamAbortRef = useRef(null);
   useEffect(() => () => streamAbortRef.current?.abort(), []);
 
@@ -69,8 +71,16 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   }, [messages, loading, open, embedded]);
 
   useEffect(() => {
-    if (embedded || !open) return undefined;
-    return attachDialogA11y(panelRef.current, () => setOpen(false));
+    if (embedded) return undefined;
+    if (open) {
+      wasOpenRef.current = true;
+      return attachDialogA11y(panelRef.current, () => setOpen(false));
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      requestAnimationFrame(() => launcherBtnRef.current?.focus?.());
+    }
+    return undefined;
   }, [open, embedded]);
 
   if (!status.loaded) {
@@ -190,6 +200,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         streaming: false,
       }));
     } catch (err) {
+      if (err?.name === 'AbortError' || streamAbortRef.current?.signal?.aborted) return;
       setMessages((prev) => {
         const last = prev[prev.length - 1];
         if (last?.role === 'assistant' && !last.text) {
@@ -214,6 +225,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         }}
       >
         <button
+          ref={launcherBtnRef}
           type="button"
           className="btn primary"
           onClick={() => setOpen(true)}

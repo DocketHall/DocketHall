@@ -104,9 +104,10 @@ class SecurityAuditRound10StaticGuards(unittest.TestCase):
     def test_nginx_rate_limits_and_crawler_tenant_header_scrubbing(self):
         """nginx.conf must scrub X-Tenant-Slug on crawler rewrites and rate-limit public routes."""
         nginx_src = self._read("web/nginx.conf")
-        # Crawler share-card block must scrub X-Tenant-Slug
-        crawler_idx = nginx_src.index("facebookexternalhit")
-        crawler_block = nginx_src[max(0, crawler_idx - 450) : crawler_idx]
+        # Crawler share-card block in nginx_rate_limits.conf must scrub X-Tenant-Slug
+        rl_src = self._read("web/nginx_rate_limits.conf")
+        share_idx = rl_src.index("public/share-card")
+        crawler_block = rl_src[share_idx : share_idx + 600]
         self.assertIn('proxy_set_header X-Tenant-Slug     "";', crawler_block)
 
         # Missing public endpoints must be covered by limit_req locations

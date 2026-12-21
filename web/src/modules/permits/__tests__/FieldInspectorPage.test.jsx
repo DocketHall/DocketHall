@@ -47,6 +47,8 @@ describe('FieldInspectorPage', () => {
     await waitFor(() => {
       expect(screen.getByText(/Framing — PRM-2026-0055/i)).toBeInTheDocument();
     });
-    expect(localStorage.getItem('dockethall_inspector_queue_cache_v1')).toBeTruthy();
+    const cacheKey = Object.keys(localStorage).find((k) => k.startsWith('dockethall_inspector_queue_cache_v2_'));
+    expect(cacheKey).toBeTruthy();
+    expect(localStorage.getItem(cacheKey)).toBeTruthy();
   });
 });

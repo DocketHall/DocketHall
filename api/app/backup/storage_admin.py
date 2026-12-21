@@ -119,6 +119,11 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
         "FROM property_surveys WHERE object_key <> ''",
         "Property survey: {label}",
     ),
+    (
+        "SELECT source_object_key, source_type || ':' || source_id::text "
+        "FROM accessible_html_companions WHERE source_object_key <> ''",
+        "Accessible HTML companion: {label}",
+    ),
 ]
 
 
@@ -257,15 +262,16 @@ def _validate_tenant_key(key: str) -> str:
 _AGENDA_PDF_CACHE_RE = re.compile(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$")
 
 
-def _scan_storage(conn, grace_hours: int) -> tuple[dict, list[dict]]:
-    refs, backup_prefix = _collect_referenced_keys(conn)
-    existing_agenda_ids: set[int] = set()
-    try:
-        with conn.transaction():
-            for row in conn.execute("SELECT id FROM agendas").fetchall():
-                existing_agenda_ids.add(int(row[0]))
-    except UndefinedTable:
-        logger.debug("Skipping agendas table lookup in storage scan", exc_info=True)
+def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
+    with pool.connection() as conn:
+        refs, backup_prefix = _collect_referenced_keys(conn)
+        existing_agenda_ids: set[int] = set()
+        try:
+            with conn.transaction():
+                for row in conn.execute("SELECT id FROM agendas").fetchall():
+                    existing_agenda_ids.add(int(row[0]))
+        except UndefinedTable:
+            logger.debug("Skipping agendas table lookup in storage scan", exc_info=True)
     cutoff = datetime.now(timezone.utc) - timedelta(hours=max(0, grace_hours))
     items: list[dict] = []
     summary = {
@@ -290,10 +296,11 @@ def _scan_storage(conn, grace_hours: int) -> tuple[dict, list[dict]]:
             lm = lm.replace(tzinfo=timezone.utc)
 
         ref_labels = list(refs.get(key, []))
-        if key.startswith(backup_prefix) or key.startswith("backups/"):
+        rel_key = _strip_tenant_prefix(key)
+        if rel_key.startswith(backup_prefix) or rel_key.startswith("backups/"):
             if "Offsite backup snapshot" not in ref_labels:
                 ref_labels.append("Offsite backup snapshot")
-        cache_m = _AGENDA_PDF_CACHE_RE.match(_strip_tenant_prefix(key))
+        cache_m = _AGENDA_PDF_CACHE_RE.match(rel_key)
         if cache_m and int(cache_m.group(1)) in existing_agenda_ids:
             if "Finalized agenda PDF cache" not in ref_labels:
                 ref_labels.append("Finalized agenda PDF cache")
@@ -335,8 +342,7 @@ def list_storage_objects(
     _: dict = Depends(require_infra_admin),
 ):
     """List object storage files, their reference status, and orphan summary."""
-    with pool.connection() as conn:
-        summary, items = _scan_storage(conn, grace_hours)
+    summary, items = _scan_storage(grace_hours)
 
     if status != "all":
         items = [it for it in items if it["status"] == status]
@@ -366,7 +372,8 @@ def delete_storage_object(
     def _check_refs(conn_obj) -> list[str]:
         refs, backup_prefix = _collect_referenced_keys(conn_obj)
         labels = list(refs.get(clean_key, []))
-        if clean_key.startswith(backup_prefix) or clean_key.startswith("backups/"):
+        rel_clean = _strip_tenant_prefix(clean_key)
+        if rel_clean.startswith(backup_prefix) or rel_clean.startswith("backups/"):
             labels.append("Offsite backup snapshot")
         if labels and not force:
             raise HTTPException(
@@ -410,8 +417,7 @@ def purge_orphaned_storage(
         raise HTTPException(status_code=400, detail="grace_hours must be at least 1 when dry_run is false")
     if not body.dry_run:
         require_recent_reauth(request)
-    with pool.connection() as conn:
-        _, items = _scan_storage(conn, body.grace_hours)
+    _, items = _scan_storage(body.grace_hours)
     orphans = [it for it in items if it["status"] == "orphaned"]
     total_bytes = sum(it["size_bytes"] for it in orphans)
 

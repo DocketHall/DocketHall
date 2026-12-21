@@ -132,11 +132,16 @@ class LocalStorageClient:
         out = []
         for dirpath, _, filenames in os.walk(root):
             for fname in filenames:
+                if fname.startswith(".tmp-"):
+                    continue
                 full = os.path.join(dirpath, fname)
                 rel = os.path.relpath(full, root).replace(os.sep, "/")
                 if norm_prefix and not rel.startswith(norm_prefix):
                     continue
-                st = os.stat(full)
+                try:
+                    st = os.stat(full)
+                except FileNotFoundError:
+                    continue
                 out.append(SimpleNamespace(
                     object_name=rel,
                     size=st.st_size,

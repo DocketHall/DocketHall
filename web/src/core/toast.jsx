@@ -25,7 +25,7 @@ let nextToastId = 1;
 function ToastItem({ toast, onDismiss }) {
   const pausedRef = useRef(false);
   const remainingRef = useRef(toast.duration);
-  const startRef = useRef(Date.now());
+  const startRef = useRef(0);
   const timerRef = useRef(null);
 
   const clearTimer = useCallback(() => {

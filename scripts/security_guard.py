@@ -237,6 +237,14 @@ def check_file(path: Path) -> list[str]:
     tree = ast.parse(src, filename=str(path))
     findings: list[str] = []
 
+    router_prefixes: dict[str, str] = {}
+    for top_node in tree.body:
+        if isinstance(top_node, ast.Assign) and len(top_node.targets) == 1 and isinstance(top_node.targets[0], ast.Name):
+            if isinstance(top_node.value, ast.Call) and _call_name(top_node.value) == "APIRouter":
+                for kw in top_node.value.keywords:
+                    if kw.arg == "prefix" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                        router_prefixes[top_node.targets[0].id] = kw.value.value
+
     # 1. Backup route auth & demo-mode guards
     infra_funcs = BACKUP_INFRA_ROUTES.get(rel, set())
     no_demo_funcs = BACKUP_NO_DEMO_ROUTES.get(rel, set())
@@ -410,8 +418,10 @@ def check_file(path: Path) -> list[str]:
                 if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute):
                     if dec.func.attr in ("get", "post", "put", "patch", "delete"):
                         if dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
-                            if "/public" in dec.args[0].value:
-                                public_paths.append(dec.args[0].value)
+                            rname = dec.func.value.id if isinstance(dec.func.value, ast.Name) else ""
+                            full_path = router_prefixes.get(rname, "") + dec.args[0].value
+                            if "/public" in full_path:
+                                public_paths.append(full_path)
             if public_paths:
                 path_params = set()
                 for p in public_paths:
@@ -453,6 +463,10 @@ def check_file(path: Path) -> list[str]:
         "_storage",
         "staged_object",
         "send_direct_email",
+        "tenancy.resolve_tenant_for_request",
+        "resolve_tenant_for_request",
+        "observability.send_error_alert",
+        "send_error_alert",
     }
     for node in ast.walk(tree):
         if isinstance(node, ast.AsyncFunctionDef):

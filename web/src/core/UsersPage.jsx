@@ -175,8 +175,14 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               type="button"
               className="btn sm"
               onClick={async () => {
-                await navigator.clipboard.writeText(pwBanner.password);
-                setCopied(true);
+                try {
+                  if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(pwBanner.password);
+                    setCopied(true);
+                  }
+                } catch {
+                  // Clipboard access may be blocked in non-HTTPS or restricted contexts
+                }
               }}
             >
               {copied ? 'Copied' : 'Copy'}

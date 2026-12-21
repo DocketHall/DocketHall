@@ -79,7 +79,7 @@ class TestRound42UtilityBillingHardening(unittest.TestCase):
         cert_src = ast.get_source_segment(src, _find_func(tree, "mark_tax_certification_applied")) or ""
         self.assertIn("for_update=True", cert_src)
         self.assertIn("FOR UPDATE", cert_src)
-        self.assertIn("tax_certified_year IS NULL RETURNING id", cert_src)
+        self.assertIn("(tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id", cert_src)
 
         apply_src = ast.get_source_segment(src, _find_func(tree, "apply_for_utility_account")) or ""
         self.assertIn('has_permission(user, "utilities.manage")', apply_src)

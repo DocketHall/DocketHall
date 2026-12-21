@@ -32,7 +32,21 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req)),
+        .catch(async () => {
+          const cached = await caches.match(req);
+          if (cached) return cached;
+          const accept = (req.headers.get('Accept') || '').toLowerCase();
+          if (req.mode === 'navigate' || accept.includes('text/html')) {
+            return new Response(
+              '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Offline — DocketHall</title></head>'
+              + '<body style="font-family:system-ui,sans-serif;padding:2rem;max-width:34rem;margin:auto">'
+              + '<h1>You are offline</h1><p>Reconnect to the network and reload to access this page.</p>'
+              + '</body></html>',
+              { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+            );
+          }
+          return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+        }),
     );
   }
 });

@@ -345,7 +345,7 @@ export default function RichTextEditor({
                       type="color"
                       value={selectedColor}
                       onChange={(e) => setSelectedColor(e.target.value)}
-                      style={{ width: 28, height: 24, padding: 0, border: '1px solid #cbd5e1', borderRadius: 4, cursor: 'pointer' }}
+                      style={{ width: 28, height: 24, padding: 0, border: '1px solid #64748b', borderRadius: 4, cursor: 'pointer' }}
                     />
                     <button type="button" className="rte-btn" onClick={() => applyTextColor(selectedColor)}>Apply</button>
                   </div>

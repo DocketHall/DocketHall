@@ -3,6 +3,8 @@ import { expect } from '@playwright/test';
 const ADMIN_USER = process.env.CIVICDESK_ADMIN_USER || 'admin';
 const ADMIN_PASS = process.env.CIVICDESK_ADMIN_PASS || 'admin';
 
+export const API_CSRF_HEADERS = { 'X-Requested-With': 'fetch' };
+
 let cachedAdminCookies = null;
 
 /**

@@ -818,12 +818,15 @@ def _sse_ai_stream(
     tenant_schema = get_current_tenant_schema()
 
     def _safe_put(item: tuple[str, dict] | None) -> None:
+        deadline = time.monotonic() + 60.0
         while not cancel_ev.is_set():
             try:
                 q.put(item, timeout=0.5)
                 return
             except queue.Full:
-                continue
+                if time.monotonic() >= deadline:
+                    cancel_ev.set()
+                    raise TimeoutError("AI SSE stream consumer stalled")
 
     def _on_event(ev_name: str, data: dict) -> None:
         _safe_put((ev_name, data))

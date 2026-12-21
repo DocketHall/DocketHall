@@ -303,46 +303,53 @@ def _query_reconciliation_rows(
             p_params.append(payment_status.strip())
         if clean_from:
             p_clauses.append(
-                sql.SQL("COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) >= %s::date")
+                sql.SQL("COALESCE(paid_ts, p.created_at) >= %s::date")
             )
             p_params.append(clean_from)
         if clean_to:
             p_clauses.append(
-                sql.SQL("COALESCE(CASE WHEN p.payment_status = 'paid' THEN p.updated_at END, p.created_at) < (%s::date + INTERVAL '1 day')")
+                sql.SQL("COALESCE(paid_ts, p.created_at) < (%s::date + INTERVAL '1 day')")
             )
             p_params.append(clean_to)
-        try:
-            with pool.connection() as conn:
-                prows = conn.execute(
-                    sql.SQL(
-                        "SELECT p.permit_number, COALESCE(u.gl_account_code, ''), p.parcel_id, "
-                        "p.applicant_name, p.property_address, p.permit_type_name || ' - ' || p.permit_use_name, "
-                        "p.fee_amount, p.payment_status, "
-                        "CASE WHEN p.payment_status = 'paid' THEN p.updated_at ELSE NULL END "
-                        "FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id "
-                        "WHERE {} ORDER BY p.id DESC LIMIT 1000"
-                    ).format(sql.SQL(" AND ").join(p_clauses)),
-                    tuple(p_params),
-                ).fetchall()
-            for r in prows:
-                paid_val = r[6] if r[7] == "paid" else ""
-                items.append({
-                    "reference_number": r[0],
-                    "bill_type": "permit",
-                    "gl_account_code": r[1] or "",
-                    "account_number": r[2] or "",
-                    "payer_name": r[3] or "",
-                    "service_address": r[4] or "",
-                    "description": r[5] or "Permit Fee",
-                    "amount_due": r[6] or "",
-                    "amount_paid": paid_val,
-                    "payment_status": r[7] or "unpaid",
-                    "paid_at": r[8].isoformat() if r[8] else None,
-                    "payment_method": "permit",
-                    "payment_ref": r[0],
-                })
-        except Exception:
-            pass
+        with pool.connection() as conn:
+            prows = conn.execute(
+                sql.SQL(
+                    "WITH permit_paid AS ("
+                    "  SELECT p.id, p.permit_number, COALESCE(u.gl_account_code, '') AS gl_code, p.parcel_id, "
+                    "  p.applicant_name, p.property_address, p.permit_type_name || ' - ' || p.permit_use_name AS descr, "
+                    "  p.fee_amount, p.payment_status, p.created_at, p.updated_at, "
+                    "  (SELECT COALESCE(SUM(CASE WHEN e.entry_type = 'payment' THEN e.amount_cents WHEN e.entry_type = 'refund' THEN -e.amount_cents ELSE 0 END), 0) "
+                    "   FROM permit_fee_entries e WHERE e.permit_id = p.id) AS ledger_paid_cents, "
+                    "  (SELECT MAX(e.paid_at) FROM permit_fee_entries e WHERE e.permit_id = p.id AND e.paid_at IS NOT NULL) AS ledger_paid_at "
+                    "  FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id"
+                    "), normalized AS ("
+                    "  SELECT *, CASE WHEN ledger_paid_at IS NOT NULL THEN ledger_paid_at WHEN payment_status = 'paid' THEN updated_at ELSE NULL END AS paid_ts "
+                    "  FROM permit_paid"
+                    ") "
+                    "SELECT permit_number, gl_code, parcel_id, applicant_name, property_address, descr, "
+                    "fee_amount, payment_status, paid_ts, ledger_paid_cents "
+                    "FROM normalized p WHERE {} ORDER BY p.id DESC LIMIT 1000"
+                ).format(sql.SQL(" AND ").join(p_clauses)),
+                tuple(p_params),
+            ).fetchall()
+        for r in prows:
+            ledger_c = int(r[9] or 0)
+            paid_val = f"${ledger_c / 100:.2f}" if ledger_c > 0 else (r[6] if r[7] == "paid" else "")
+            items.append({
+                "reference_number": r[0],
+                "bill_type": "permit",
+                "gl_account_code": r[1] or "",
+                "account_number": r[2] or "",
+                "payer_name": r[3] or "",
+                "service_address": r[4] or "",
+                "description": r[5] or "Permit Fee",
+                "amount_due": r[6] or "",
+                "amount_paid": paid_val,
+                "payment_status": r[7] or "unpaid",
+                "paid_at": r[8].isoformat() if r[8] else None,
+                "payment_method": "permit",
+                "payment_ref": r[0],
+            })
     return items
 
 
@@ -366,7 +373,7 @@ def get_gl_reconciliation(
         g["count"] += 1
         billed_c = _parse_cents(b.get("amount_due") or "")
         paid_c = _parse_cents(b.get("amount_paid") or "")
-        if paid_c == 0 and b.get("payment_status") == "paid":
+        if b.get("payment_status") == "paid" and paid_c < billed_c:
             paid_c = billed_c
         g["billed_cents"] += billed_c
         g["collected_cents"] += paid_c

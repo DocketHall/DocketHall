@@ -46,7 +46,13 @@ if [ "$PURGE" = true ]; then
   while docker ps -q --filter "label=com.docker.stack.namespace=$STACK_NAME" | grep -q .; do sleep 2; done
   sleep 3
   docker volume rm "${STACK_NAME}_records_data" "${STACK_NAME}_pgdata" "${STACK_NAME}_seaweedfs_data" "${STACK_NAME}_upgrade_data" 2>/dev/null || true
-  docker secret rm "${CIVICDESK_SECRET_PREFIX}postgres_password" 2>/dev/null || true
+  for sec in \
+    postgres_password session_secret secrets_encryption_key \
+    platform_admin_token smtp_password gemini_api_key \
+    platform_support_password admin_initial_password \
+    s3_access_key s3_secret_key seaweedfs_s3_config; do
+    docker secret rm "${CIVICDESK_SECRET_PREFIX}${sec}" 2>/dev/null || true
+  done
   docker config rm "${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_v1" "${CIVICDESK_SECRET_PREFIX}civicdesk_db_init_v2" 2>/dev/null || true
   echo "Purged volumes, secrets and configs."
 fi

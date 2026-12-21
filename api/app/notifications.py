@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from . import auth, integrations
 from .db import pool
-from .registry import is_module_enabled
+from .registry import get_enabled_module_ids
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -40,10 +40,12 @@ CREATE TABLE IF NOT EXISTS user_notification_resolutions (
 
 
 def bootstrap() -> None:
-    with pool.connection() as conn:
+    from .locks import AdvisoryLock
+
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.NOTIFICATIONS_SCHEMA,))
         with conn.cursor() as cur:
             cur.execute(SCHEMA)
-        conn.commit()
 
 
 class ResolveOneIn(BaseModel):
@@ -107,13 +109,14 @@ def list_pending_notifications(request: Request):
     can_manage_notices = auth.has_permission(user, "notices.manage")
     can_manage_citations = auth.has_permission(user, "citations.manage")
 
-    permits_enabled = is_module_enabled("permits")
-    agendas_enabled = is_module_enabled("agendas")
-    complaints_enabled = is_module_enabled("complaints")
-    calendar_enabled = is_module_enabled("calendar")
-    records_enabled = is_module_enabled("records")
-    communications_enabled = is_module_enabled("communications")
-    citations_enabled = is_module_enabled("citations")
+    enabled_modules = set(get_enabled_module_ids())
+    permits_enabled = "permits" in enabled_modules
+    agendas_enabled = "agendas" in enabled_modules
+    complaints_enabled = "complaints" in enabled_modules
+    calendar_enabled = "calendar" in enabled_modules
+    records_enabled = "records" in enabled_modules
+    communications_enabled = "communications" in enabled_modules
+    citations_enabled = "citations" in enabled_modules
 
     items: list[dict] = []
     with pool.connection() as conn:

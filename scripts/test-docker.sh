@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NET_NAME="dockethall-test-net"
-PG_NAME="dockethall-test-pg"
+NET_NAME="dockethall-test-net-$$"
+PG_NAME="dockethall-test-pg-$$"
 
 cleanup() {
   docker stop "$PG_NAME" >/dev/null 2>&1 || true
@@ -20,10 +20,18 @@ docker run -d --rm --name "$PG_NAME" --network "$NET_NAME" \
   -e POSTGRES_PASSWORD=testpassword \
   postgres:16-alpine >/dev/null
 
+pg_ready=0
 for _ in $(seq 1 20); do
-  docker exec "$PG_NAME" pg_isready -U civicdesk -d civicdesk_test >/dev/null 2>&1 && break
+  if docker exec "$PG_NAME" pg_isready -h 127.0.0.1 -U civicdesk -d civicdesk_test >/dev/null 2>&1; then
+    pg_ready=1
+    break
+  fi
   sleep 1
 done
+if [ "$pg_ready" -ne 1 ]; then
+  echo "PostgreSQL test container failed to become ready within 20s" >&2
+  exit 1
+fi
 
 docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
 

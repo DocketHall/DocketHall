@@ -33,7 +33,10 @@ export default function ModalDialog({
 }) {
   const ref = useRef(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     return attachDialogA11y(ref.current, () => onCloseRef.current?.());

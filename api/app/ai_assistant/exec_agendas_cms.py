@@ -225,9 +225,19 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
 
     if name == "create_notice":
         title = str(args.get("title") or "").strip()
-        raw_cat = str(args.get("category") or "notice").strip().lower()
-        cat_map = {"notice": "notice", "news": "news", "bid": "bid", "bid / rfp": "bid", "rfp": "bid", "job": "job", "job posting": "job"}
-        cat = cat_map.get(raw_cat, "notice")
+        raw_cat = str(args.get("category") or "public_notice").strip().lower()
+        cat_map = {
+            "notice": "public_notice",
+            "public_notice": "public_notice",
+            "public notice": "public_notice",
+            "news": "news",
+            "bid": "bid",
+            "bid / rfp": "bid",
+            "rfp": "bid",
+            "job": "job",
+            "job posting": "job",
+        }
+        cat = cat_map.get(raw_cat, "public_notice")
         summary = str(args.get("summary") or "").strip()
         body_txt = str(args.get("body") or summary or title).strip()
         is_pub = bool(args.get("is_public", True))
@@ -320,9 +330,19 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             params_u.append(str(args["title"]).strip())
         if args.get("category"):
             raw_cat = str(args["category"]).strip().lower()
-            cat_map = {"notice": "notice", "news": "news", "bid": "bid", "bid / rfp": "bid", "rfp": "bid", "job": "job", "job posting": "job"}
+            cat_map = {
+                "notice": "public_notice",
+                "public_notice": "public_notice",
+                "public notice": "public_notice",
+                "news": "news",
+                "bid": "bid",
+                "bid / rfp": "bid",
+                "rfp": "bid",
+                "job": "job",
+                "job posting": "job",
+            }
             sets.append(sql.SQL("category = %s"))
-            params_u.append(cat_map.get(raw_cat, "notice"))
+            params_u.append(cat_map.get(raw_cat, "public_notice"))
         if "summary" in args and args["summary"] is not None:
             sets.append(sql.SQL("summary = %s"))
             params_u.append(str(args["summary"]).strip())
@@ -528,41 +548,50 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             return ({"ok": False, "error": "query is required"}, None)
         can_see_drafts = has_permission(user, "agendas.manage")
         vis_clause = sql.SQL("TRUE") if can_see_drafts else sql.SQL("(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))")
+        min_vis_clause = sql.SQL("TRUE") if can_see_drafts else sql.SQL("COALESCE(a.minutes_status, 'draft') = 'approved'")
         terms = _extract_search_terms(q) or [q]
         like_q = f"%{q}%"
         term_likes = [f"%{t}%" for t in terms]
         term_conds_a = sql.SQL(" AND ").join(
-            sql.SQL("(a.title ILIKE %s OR a.body ILIKE %s OR a.uploaded_packet_text ILIKE %s OR a.uploaded_minutes_text ILIKE %s)")
+            sql.SQL(
+                "(a.title ILIKE %s OR a.body ILIKE %s OR a.uploaded_packet_text ILIKE %s "
+                "OR ({} AND a.uploaded_minutes_text ILIKE %s))"
+            ).format(min_vis_clause)
             for _ in term_likes
         )
         term_params_a = [p for lk in term_likes for p in (lk, lk, lk, lk)]
         term_conds_ai = sql.SQL(" AND ").join(
-            sql.SQL("(ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s OR ai.minutes_notes ILIKE %s)")
+            sql.SQL(
+                "(ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
+                "OR ({} AND ai.minutes_notes ILIKE %s))"
+            ).format(min_vis_clause)
             for _ in term_likes
         )
         term_params_ai = [p for lk in term_likes for p in (lk, lk, lk, lk)]
         rows = conn.execute(
             sql.SQL(
                 "SELECT a.id, a.title, a.body, a.meeting_date, a.status, "
-                "  a.uploaded_packet_name, a.uploaded_minutes_name, "
+                "  a.uploaded_packet_name, "
+                "  CASE WHEN {} THEN a.uploaded_minutes_name ELSE '' END AS uploaded_minutes_name, "
                 "  CASE WHEN a.uploaded_packet_text != '' THEN "
                 "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
                 "                'MaxWords=45, MinWords=15, StartSel=**, StopSel=**, MaxFragments=2, FragmentDelimiter= ... ') "
                 "  ELSE '' END AS packet_snip, "
-                "  CASE WHEN a.uploaded_minutes_text != '' THEN "
+                "  CASE WHEN {} AND a.uploaded_minutes_text != '' THEN "
                 "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
                 "                'MaxWords=45, MinWords=15, StartSel=**, StopSel=**, MaxFragments=2, FragmentDelimiter= ... ') "
                 "  ELSE '' END AS minutes_snip, "
-                "  a.uploaded_packet_text, a.uploaded_minutes_text "
+                "  a.uploaded_packet_text, "
+                "  CASE WHEN {} THEN a.uploaded_minutes_text ELSE '' END AS uploaded_minutes_text "
                 "FROM agendas a "
                 "WHERE {} AND ( "
                 "  a.title ILIKE %s OR a.body ILIKE %s "
-                "  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || coalesce(a.uploaded_minutes_text, '')) @@ websearch_to_tsquery('english', %s) "
+                "  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || (CASE WHEN {} THEN coalesce(a.uploaded_minutes_text, '') ELSE '' END)) @@ websearch_to_tsquery('english', %s) "
                 "  OR ({}) "
                 "  OR EXISTS (SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id AND ({})) "
                 ") "
                 "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT %s"
-            ).format(vis_clause, term_conds_a, term_conds_ai),
+            ).format(min_vis_clause, min_vis_clause, min_vis_clause, vis_clause, min_vis_clause, term_conds_a, term_conds_ai),
             (q, q, like_q, like_q, q, *term_params_a, *term_params_ai, lim),
         ).fetchall()
 
@@ -584,6 +613,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             item_rows = conn.execute(
                 sql.SQL(
                     "SELECT ai.title, ai.section, ai.description FROM agenda_items ai "
+                    "JOIN agendas a ON a.id = ai.agenda_id "
                     "WHERE ai.agenda_id = %s AND ({}) "
                     "ORDER BY ai.position ASC, ai.id ASC LIMIT 4"
                 ).format(term_conds_ai),

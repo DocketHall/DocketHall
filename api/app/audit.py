@@ -44,7 +44,10 @@ CREATE INDEX IF NOT EXISTS core_audit_target_idx ON core_audit_log(target_type, 
 
 
 def bootstrap() -> None:
-    with pool.connection() as conn:
+    from .locks import AdvisoryLock
+
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUDIT_SCHEMA,))
         conn.execute(SCHEMA)
 
 
