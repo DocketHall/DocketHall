@@ -6,6 +6,13 @@ import AxeBuilder from '@axe-core/playwright';
  * on any WCAG 2.1/2.2 AA violations across all impact levels.
  */
 export async function assertA11yClean(page, contextLabel = 'page') {
+  // Wait for finite CSS transitions (e.g. .btn color/background changes on route/tab switch)
+  // so axe-core evaluates resting colors rather than mid-transition frames.
+  await page.evaluate(() => Promise.all(
+    document.getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getComputedTiming?.().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => {})),
+  )).catch(() => {});
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
