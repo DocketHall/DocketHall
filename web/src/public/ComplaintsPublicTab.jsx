@@ -237,7 +237,15 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             }
           }}
         >
-          <h3 style={{ margin: 0 }}>Report a Public Works / 311 Issue</h3>
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Report a Public Works / 311 Issue</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.6rem' }}>
+            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
+              <strong>311 Service Request:</strong> Potholes, streetlights, park or trail maintenance, and city infrastructure.
+            </div>
+            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
+              <strong>Formal Code Complaint:</strong> Zoning, property maintenance, nuisance, noise, or ordinance violations.
+            </div>
+          </div>
           {woErr && <div id="pub-311-err" className="error-msg" role="alert">{woErr}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
             <div className="field" style={{ margin: 0 }}>
@@ -334,7 +342,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
       ) : subView === 'file' ? (
         <form className="card" onSubmit={handleFileComplaint} style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <h3 style={{ margin: 0 }}>File a Complaint (No Fee)</h3>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>File a Complaint (No Fee)</h2>
             {!me && (
               <span className="muted" style={{ fontSize: 13 }}>
                 Want to track your non-anonymous complaints later?{' '}
@@ -549,7 +557,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             {selected && (
               <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ margin: 0 }}>{selected.complaint_number}</h3>
+                  <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{selected.complaint_number}</h2>
                   <button type="button" className="btn sm" onClick={() => { setSelected(null); onItemChange?.(''); }}>Close</button>
                 </div>
                 <div><StatusBadge status={selected.status} /></div>

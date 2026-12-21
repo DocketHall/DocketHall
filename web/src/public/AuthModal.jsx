@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import ModalDialog from '../core/ModalDialog.jsx';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
 import { clearClientSessionCaches } from '../core/api.js';
 
 export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }) {
-  const dlgRef = useRef(null);
   const [mode, setMode] = useState(initialResetToken ? 'reset' : (initialRegister ? 'register' : 'login'));
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -60,12 +60,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     setInfo('');
   }, [initialRegister, initialResetToken, open]);
 
-  useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    if (!open && dlg.open) dlg.close();
-  }, [open]);
+  if (!open) return null;
 
   const rawNext = safeAppRedirectPath(nextUrl);
   const safeNext = rawNext.includes('#') ? rawNext : `${rawNext}${location.hash || ''}`;
@@ -160,8 +155,12 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           : 'Sign In to DocketHall';
 
   return (
-    <dialog ref={dlgRef} aria-labelledby="auth-modal-title" onCancel={(e) => { e.preventDefault(); onClose(); }} style={{ maxWidth: 400, width: '92%' }}>
-      <h2 id="auth-modal-title" style={{ marginTop: 0 }}>{heading}</h2>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="auth-modal-title" onClose={onClose}>
+      <div className="modal-card sm">
+      <div className="modal-header">
+        <h2 id="auth-modal-title">{heading}</h2>
+        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
+      </div>
       {reason && mode === 'login' && (
         <p className="muted" style={{ marginTop: 0, fontSize: '.9rem' }}>{reason}</p>
       )}
@@ -362,7 +361,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </button>
         </div>
       </form>
-      <div style={{ marginTop: '.75rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.35rem' }}>
+      <div style={{ marginTop: '.75rem', fontSize: '.82rem', color: '#475569' }}>
+        Fields marked with * are required.
+      </div>
+      <div style={{ marginTop: '.6rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.35rem' }}>
         {mode === 'login' && (
           <button
             type="button"
@@ -402,6 +404,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </button>
         )}
       </div>
-    </dialog>
+      </div>
+    </ModalDialog>
   );
 }

@@ -19,6 +19,9 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { ROLE_LABELS, api, clearClientSessionCaches, downloadBackupArchive, hasPermission, todayIso } from './api.js';
 import { saveKnownContact } from './contactPrefill.js';
 import { loadEnabledFrontendModules } from './registry.js';
+import CivicAppLauncher from './CivicAppLauncher.jsx';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
+import ModalDialog from './ModalDialog.jsx';
 import ServiceIcon from './ServiceIcon.jsx';
 import { DemoBanner, DocketHallLogo, PoweredByDocketHall } from './PublicChrome.jsx';
 import ActionGavel from './ActionGavel.jsx';
@@ -170,7 +173,6 @@ export default function CoreShell() {
   const [sessionExpiresAt, setSessionExpiresAt] = useState(null);
   const [sessionWarnMinutes, setSessionWarnMinutes] = useState(null);
   const [extendingSession, setExtendingSession] = useState(false);
-  const pwDlgRef = useRef(null);
   const mainRef = useRef(null);
   const hasNavigatedRef = useRef(false);
   const showToast = useToast();
@@ -270,13 +272,6 @@ export default function CoreShell() {
       }
     })().catch(() => {});
   }, [applyBranding, refreshBackupBanner, updateBacklogCount]);
-
-  useEffect(() => {
-    const dlg = pwDlgRef.current;
-    if (!dlg) return;
-    if (pwOpen && !dlg.open) dlg.showModal();
-    if (!pwOpen && dlg.open) dlg.close();
-  }, [pwOpen]);
 
   useEffect(() => {
     if (!sessionExpiresAt) {
@@ -577,7 +572,7 @@ export default function CoreShell() {
     <>
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={branding.demoMode} />
-      <header>
+      <header className="global-header">
         <a
           href="/"
           className="brand"
@@ -589,7 +584,7 @@ export default function CoreShell() {
               id="brand-logo"
               alt="City Logo"
               src={`/api/branding/logo?t=${branding.logoVer}`}
-              style={{ height: '64px', width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
+              style={{ height: '44px', width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
               onError={(e) => { e.currentTarget.hidden = true; }}
             />
           )}
@@ -616,6 +611,7 @@ export default function CoreShell() {
             {me ? `${[me.first_name, me.last_name].filter(Boolean).join(' ') || me.username} (${ROLE_LABELS[me.role] || me.role})` : ''}
           </span>
           <ActionGavel me={me} onNavigate={navigate} />
+          <CivicAppLauncher me={me} />
           {me && (
             <button
               type="button"
@@ -930,6 +926,7 @@ export default function CoreShell() {
                     type="button"
                     className="nav-parent"
                     aria-expanded={isOpen}
+                    aria-controls={isOpen ? `submenu-${mod.id}` : undefined}
                     onClick={() => setOpenSubmenus(prev => ({ ...prev, [mod.id]: !isOpen }))}
                     title={mod.name}
                   >
@@ -940,7 +937,7 @@ export default function CoreShell() {
                     <span className="nav-arrow" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                   </button>
                   {isOpen && (
-                    <div className="nav-submenu">
+                    <div id={`submenu-${mod.id}`} className="nav-submenu">
                       {visibleItems.map(it => {
                         const cleanHash = hash.split('?')[0];
                         const isItemActive = cleanHash === it.section || (activeSection === it.section && !mod.items.some((other) => other.section === cleanHash));
@@ -1013,6 +1010,7 @@ export default function CoreShell() {
                       type="button"
                       className="nav-parent"
                       aria-expanded={grpOpen}
+                      aria-controls={grpOpen ? `submenu-${grp.id}` : undefined}
                       onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
                       style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569' }}
                     >
@@ -1020,7 +1018,7 @@ export default function CoreShell() {
                       <span className="nav-arrow" aria-hidden="true">{grpOpen ? '▾' : '▸'}</span>
                     </button>
                     {grpOpen && (
-                      <div className="nav-submenu">
+                      <div id={`submenu-${grp.id}`} className="nav-submenu">
                         {visibleItems.map(it => (
                           <button
                             key={it.section}
@@ -1113,7 +1111,7 @@ export default function CoreShell() {
           )}
 
           {ActiveComponent ? (
-            <Suspense fallback={<div className="muted">Loading…</div>}>
+            <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
               <ActiveComponent {...resolved.props} />
             </Suspense>
           ) : me ? (
@@ -1122,7 +1120,7 @@ export default function CoreShell() {
               <p className="muted">You are signed in as a read-only user. No management actions are available for your account.</p>
             </div>
           ) : (
-            <div className="muted">Loading…</div>
+            <LoadingSkeleton variant="detail" label="Loading workspace…" />
           )}
         </main>
       </div>
@@ -1148,48 +1146,55 @@ export default function CoreShell() {
         </div>
       </footer>
 
-      <dialog ref={pwDlgRef} aria-labelledby="pw-dialog-title" onCancel={(e) => { e.preventDefault(); setPwOpen(false); }} onClose={() => setPwOpen(false)}>
-        <h2 id="pw-dialog-title">Change Password</h2>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setPwMsg({ text: '', isError: true });
-            if (newPw !== confirmPw) {
-              setPwMsg({ text: 'New passwords do not match.', isError: true });
-              return;
-            }
-            try {
-              await api('/api/change-password', {
-                method: 'POST',
-                body: JSON.stringify({ current_password: curPw, new_password: newPw }),
-              });
-              setCurPw(''); setNewPw(''); setConfirmPw('');
-              setMe(prev => (prev ? { ...prev, is_default_password: newPw === 'admin' } : prev));
-              setPwMsg({ text: 'Password updated.', isError: false });
-            } catch (err) {
-              setPwMsg({ text: err.message, isError: true });
-            }
-          }}
-        >
-          <div className="field">
-            <label htmlFor="cur-pw">Current password</label>
-            <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
+      {pwOpen && (
+        <ModalDialog className="modal-backdrop" ariaLabelledBy="pw-dialog-title" onClose={() => setPwOpen(false)}>
+          <div className="modal-card sm">
+          <div className="modal-header">
+            <h2 id="pw-dialog-title">Change Password</h2>
+            <button type="button" className="btn sm" aria-label="Close dialog" onClick={() => setPwOpen(false)}><span aria-hidden="true">✕</span></button>
           </div>
-          <div className="field">
-            <label htmlFor="new-pw">New password (min 8 chars)</label>
-            <input id="new-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setPwMsg({ text: '', isError: true });
+              if (newPw !== confirmPw) {
+                setPwMsg({ text: 'New passwords do not match.', isError: true });
+                return;
+              }
+              try {
+                await api('/api/change-password', {
+                  method: 'POST',
+                  body: JSON.stringify({ current_password: curPw, new_password: newPw }),
+                });
+                setCurPw(''); setNewPw(''); setConfirmPw('');
+                setMe(prev => (prev ? { ...prev, is_default_password: newPw === 'admin' } : prev));
+                setPwMsg({ text: 'Password updated.', isError: false });
+              } catch (err) {
+                setPwMsg({ text: err.message, isError: true });
+              }
+            }}
+          >
+            <div className="field">
+              <label htmlFor="cur-pw">Current password</label>
+              <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="new-pw">New password (min 8 chars)</label>
+              <input id="new-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="confirm-pw">Confirm new password</label>
+              <input id="confirm-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
+            </div>
+            {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}
+            <div className="modal-footer">
+              <button type="button" className="btn" onClick={() => setPwOpen(false)}>Close</button>
+              <button type="submit" className="btn primary">Update Password</button>
+            </div>
+          </form>
           </div>
-          <div className="field">
-            <label htmlFor="confirm-pw">Confirm new password</label>
-            <input id="confirm-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
-          </div>
-          {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role="alert">{pwMsg.text}</div>}
-          <div className="dialog-actions">
-            <button type="button" className="btn" onClick={() => setPwOpen(false)}>Close</button>
-            <button type="submit" className="btn primary">Update Password</button>
-          </div>
-        </form>
-      </dialog>
+        </ModalDialog>
+      )}
     </>
   );
 }

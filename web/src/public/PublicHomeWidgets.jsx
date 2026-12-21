@@ -148,7 +148,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                     textAlign: 'left',
                     padding: '.5rem .65rem',
                     borderRadius: 6,
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid var(--cd-border-interactive, #64748b)',
                     background: '#f8fafc',
                     cursor: 'pointer',
                   }}
@@ -160,7 +160,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                       {item.subtitle && <div className="muted" style={{ fontSize: '.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.subtitle}</div>}
                     </div>
                   </div>
-                  <span className="badge draft" style={{ flexShrink: 0 }}>{item.module_label}</span>
+                  <span className="badge neutral" style={{ flexShrink: 0 }}>{item.module_label}</span>
                 </button>
               ))}
             </div>
@@ -202,7 +202,7 @@ export function TransparencySnapshotBar({ onSelectTab }) {
               textAlign: 'left',
               padding: '.6rem .75rem',
               borderRadius: 8,
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--cd-border-interactive, #64748b)',
               background: '#f8fafc',
               cursor: 'pointer',
             }}
@@ -279,7 +279,7 @@ export function NotifyMeCard({ t = (k) => k }) {
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ flex: 1, minWidth: 260 }}>
+        <div style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.35rem' }}>
             <ServiceIcon id="alerts" size={20} badge />
             <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Public Email & SMS Alerts')}</h2>
@@ -303,27 +303,31 @@ export function NotifyMeCard({ t = (k) => k }) {
               ))}
             </div>
           </fieldset>
-          <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'center', maxWidth: 680 }}>
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              aria-label="Email address for public alerts"
-              placeholder={t('Enter your email address…')}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={{ flex: 1, minWidth: 200 }}
-            />
-            <input
-              type="tel"
-              autoComplete="tel"
-              aria-label="Mobile phone for SMS alerts"
-              placeholder={t('Mobile phone (optional)')}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              style={{ flex: 1, minWidth: 180 }}
-            />
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 24, padding: '2px 0', fontSize: '.86rem' }}>
+          <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'flex-end', maxWidth: 680 }}>
+            <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
+              <label htmlFor="notify-me-email">{t('Email address')} *</label>
+              <input
+                id="notify-me-email"
+                type="email"
+                autoComplete="email"
+                required
+                placeholder={t('Enter your email address…')}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+              <label htmlFor="notify-me-phone">{t('Mobile phone (optional)')}</label>
+              <input
+                id="notify-me-phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder={t('Mobile phone (optional)')}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', minHeight: 38, padding: '2px 0', fontSize: '.86rem' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={smsEnabled} onChange={(e) => setSmsEnabled(e.target.checked)} />
               <span>{t('SMS Alerts')}</span>
             </label>
@@ -388,12 +392,13 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
               {p.has_image && (
                 <img
                   src={`${p.image_url}?v=${p.updated_at || ''}`}
-                  alt={p.title}
+                  alt={p.image_alt || ''}
+                  aria-hidden={p.image_alt ? undefined : 'true'}
                   className="blog-cover-img"
                 />
               )}
               <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.35rem' }}>
-                <span className="badge draft">{p.category_name}</span>
+                <span className="badge neutral">{p.category_name}</span>
                 {p.is_featured && (
                   <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Featured</span>
                 )}
@@ -424,7 +429,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
               >
                 <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge draft" style={{ fontSize: '.74rem' }}>#{t}</span>
+                    <span key={t} className="badge neutral" style={{ fontSize: '.74rem' }}>#{t}</span>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
                     <span className="muted" style={{ fontSize: '.82rem' }}>
@@ -466,12 +471,13 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
                 {p.has_image && (
                   <img
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
-                    alt={p.title}
+                    alt={p.image_alt || ''}
+                    aria-hidden={p.image_alt ? undefined : 'true'}
                     style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 6, marginBottom: '.55rem' }}
                   />
                 )}
                 <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginBottom: '.3rem' }}>
-                  <span className="badge draft">{p.category_name}</span>
+                  <span className="badge neutral">{p.category_name}</span>
                   <span className="muted" style={{ fontSize: '.78rem' }}>{formatDate(p.publish_at)}</span>
                 </div>
                 <h3 style={{ margin: '0 0 .25rem', fontWeight: 600, fontSize: '.98rem', color: '#0f172a' }}>

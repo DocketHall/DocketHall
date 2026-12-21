@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { api } from './api.js';
+import ModalDialog from './ModalDialog.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
 import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
 import { useToast } from './toast.jsx';
@@ -37,15 +38,7 @@ export default function PdfComplianceButton({
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
-  const dlgRef = useRef(null);
   const titleId = useId();
-
-  useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
-    if (result && !dlg.open) dlg.showModal();
-    if (!result && dlg.open) dlg.close();
-  }, [result]);
 
   const runCheck = async () => {
     setBusy(true);
@@ -73,14 +66,13 @@ export default function PdfComplianceButton({
         {busy ? 'Checking…' : label}
       </button>
 
-      <dialog
-        ref={dlgRef}
-        aria-labelledby={titleId}
-        onCancel={(e) => { e.preventDefault(); setResult(null); }}
-        style={{ maxWidth: 620 }}
-      >
-        {result && (
-          <div>
+      {result && (
+        <ModalDialog
+          className="modal-backdrop"
+          ariaLabelledBy={titleId}
+          onClose={() => setResult(null)}
+        >
+          <div className="modal-card md">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '.75rem' }}>
               <h2 id={titleId} style={{ margin: 0 }}>PDF Accessibility Check</h2>
               <span className={`badge ${result.summary === 'Compliant' ? 'active' : (result.summary === 'Needs Attention' ? 'draft' : 'disabled')}`}>
@@ -117,15 +109,15 @@ export default function PdfComplianceButton({
             <div style={{ marginTop: '.75rem' }}>
               <PdfExportChecklist />
             </div>
-            <div className="dialog-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
               <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={url} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close
               </button>
             </div>
           </div>
-        )}
-      </dialog>
+        </ModalDialog>
+      )}
     </>
   );
 }

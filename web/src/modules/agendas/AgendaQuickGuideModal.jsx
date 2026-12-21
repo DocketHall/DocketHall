@@ -15,28 +15,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
+import ModalDialog from '../../core/ModalDialog.jsx';
 
 export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
-  const dlgRef = useRef(null);
-
-  useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    if (!open && dlg.open) dlg.close();
-  }, [open]);
+  if (!open) return null;
 
   return (
-    <dialog
-      ref={dlgRef}
-      aria-labelledby="agenda-quick-guide-title"
-      onCancel={(e) => { e.preventDefault(); onClose?.(); }}
-      style={{ maxWidth: 680, width: '94%' }}
+    <ModalDialog
+      className="modal-backdrop"
+      ariaLabelledBy="agenda-quick-guide-title"
+      onClose={onClose}
     >
-      <div className="between" style={{ marginBottom: '.75rem' }}>
-        <h2 id="agenda-quick-guide-title" style={{ margin: 0 }}>Clerk &amp; Councilmember Quick Guide</h2>
-        <button type="button" className="btn sm" onClick={onClose}>Close</button>
+      <div className="modal-card md" style={{ maxWidth: 'min(680px, calc(100vw - 1.5rem))' }}>
+      <div className="modal-header">
+        <h2 id="agenda-quick-guide-title">Clerk &amp; Councilmember Quick Guide</h2>
+        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}>Close</button>
       </div>
 
       <div style={{ display: 'grid', gap: '.85rem', fontSize: '.92rem', lineHeight: 1.5 }}>
@@ -76,9 +70,10 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
         </div>
       </div>
 
-      <div className="actions" style={{ marginTop: '1rem', justifyContent: 'flex-end' }}>
+      <div className="modal-footer">
         <button type="button" className="btn primary" onClick={onClose}>Got it</button>
       </div>
-    </dialog>
+      </div>
+    </ModalDialog>
   );
 }

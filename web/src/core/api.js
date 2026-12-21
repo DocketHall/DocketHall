@@ -24,6 +24,10 @@ export const ROLE_LABELS = {
   read_only: 'Read-Only',
 };
 
+export function isStaffRole(role) {
+  return Boolean(role && role !== 'applicant' && role !== 'read_only');
+}
+
 const INSPECTOR_LOCAL_STORAGE_KEYS = [
   'dockethall_inspector_queue_cache_v1',
   'dockethall_inspector_parcels_v1',

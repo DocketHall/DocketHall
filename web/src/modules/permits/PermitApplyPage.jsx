@@ -355,7 +355,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                   textAlign: 'left',
                   padding: '.6rem .75rem',
                   borderRadius: 8,
-                  border: activeBucket === b.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border)',
+                  border: activeBucket === b.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border-interactive, #64748b)',
                   background: activeBucket === b.id ? 'var(--cd-tint)' : '#f8fafc',
                   color: '#1f2933',
                   cursor: 'pointer',

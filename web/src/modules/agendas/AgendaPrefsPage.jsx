@@ -398,7 +398,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           Reusable templates available when creating a new agenda. You can also save any agenda as a template from its detail page.
         </p>
         {tplLoading ? (
-          <div className="muted">Loading…</div>
+          <div role="status" aria-live="polite" className="muted">Loading…</div>
         ) : !templates.length ? (
           <div className="muted">No saved meeting templates.</div>
         ) : (
@@ -483,7 +483,7 @@ function DocumentTemplatesCard() {
         Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>.
       </p>
       {loading ? (
-        <div className="muted">Loading…</div>
+        <div role="status" aria-live="polite" className="muted">Loading…</div>
       ) : (
         <div className="stack" style={{ gap: '.75rem', marginBottom: '1rem' }}>
           {docTemplates.map((t) => (

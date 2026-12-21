@@ -18,10 +18,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
+import { clearClientSessionCaches } from './core/api.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
+import Pagination, { usePagination } from './core/Pagination.jsx';
 import ServiceIcon from './core/ServiceIcon.jsx';
-import { PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
+import StatusBadge from './core/StatusBadge.jsx';
+import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
+import AuthModal from './public/AuthModal.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from './core/safeUrl.js';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 
@@ -31,8 +35,8 @@ function PublicPermitsPortal() {
   const [me, setMe] = useState(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
-  const [rowsPerPage, setRowsPerPage] = useState(50);
-  const [page, setPage] = useState(1);
+  const [authState, setAuthState] = useState({ open: false, register: false, nextUrl: '/portal', reason: '' });
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     const cancelBranding = fetchBrandingWithRetry((b) => {
@@ -61,9 +65,7 @@ function PublicPermitsPortal() {
       .sort((a, b) => a.typeName.localeCompare(b.typeName) || a.name.localeCompare(b.name));
   }, [catalog, search, typeFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
-  const safePage = Math.min(page, totalPages);
-  const pagedRows = rows.slice((safePage - 1) * rowsPerPage, safePage * rowsPerPage);
+  const pg = usePagination(rows, 50);
 
   const s = catalog.settings || {};
 
@@ -72,26 +74,34 @@ function PublicPermitsPortal() {
     return me ? target : `/?register=1&next=${encodeURIComponent(target)}`;
   };
 
+  const handleSignOut = async () => {
+    await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).catch(() => null);
+    clearClientSessionCaches();
+    setMe(null);
+  };
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f5f7fa' }}>
-      <a className="skip-link" href="#portal-main" onClick={(e) => { const el = document.getElementById('portal-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip To Main Content</a>
+      <a className="skip-link" href="#portal-main" onClick={(e) => { const el = document.getElementById('portal-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
+      <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />
-      <PublicHeader branding={branding} subtitle="Permits Portal" logoHeight={56}>
-        {me ? (
-          <>
-            <span>Signed in as <strong>{me.username}</strong></span>
-            <ActionGavel me={me} />
-            <a className="btn sm primary" href="/app/my-permits">My Permits</a>
-          </>
-        ) : (
-          <>
-            <a className="btn sm" href="/">Sign In</a>
-            <a className="btn sm primary" href="/?register=1">Register</a>
-          </>
-        )}
+      <PublicHeader
+        branding={branding}
+        subtitle="Permits Portal"
+        logoHeight={44}
+        activeId="permits"
+        me={me}
+        searchOpen={searchOpen}
+        onSearchToggle={() => setSearchOpen((v) => !v)}
+        onSignIn={() => setAuthState({ open: true, register: false, nextUrl: `${location.pathname}${location.search}`, reason: '' })}
+        onRegister={() => setAuthState({ open: true, register: true, nextUrl: `${location.pathname}${location.search}`, reason: '' })}
+        onSignOut={handleSignOut}
+      >
+        {me && <ActionGavel me={me} />}
       </PublicHeader>
+      <HeaderSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
 
-      <main id="portal-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: '1040px' }}>
+      <main id="portal-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: 'var(--cd-container-max, 1200px)' }}>
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '.75rem' }}>
             <ServiceIcon id="permits" size={22} badge />
@@ -133,32 +143,30 @@ function PublicPermitsPortal() {
         <div className="card">
           <h2>Search Permits and Apply Online</h2>
           <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
-            <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+            <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
               <label htmlFor="portal-search">Search Permit Type or Use</label>
               <input
                 id="portal-search"
                 type="search"
                 placeholder="Enter search terms here..."
                 value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                onChange={(e) => { setSearch(e.target.value); pg.setPage(1); }}
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '190px' }}>
+            <div className="field" style={{ flex: 1, minWidth: 'min(100%, 190px)' }}>
               <label htmlFor="portal-type-filter">Filter By: Permit Type</label>
-              <select id="portal-type-filter" value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>
+              <select id="portal-type-filter" value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); pg.setPage(1); }}>
                 <option value="">All Permit Types</option>
                 {(catalog.types || []).map(t => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </select>
             </div>
-            <div className="field">
-              <label htmlFor="portal-rows">Rows Per Page</label>
-              <select id="portal-rows" value={rowsPerPage} onChange={(e) => { setRowsPerPage(Number(e.target.value)); setPage(1); }}>
-                {[25, 50, 100, 200].map(n => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </div>
           </div>
+
+          <p className="muted" role="status" aria-live="polite" style={{ margin: '0 0 .6rem', fontSize: '.84rem' }}>
+            Showing {rows.length} matching permit type{rows.length === 1 ? '' : 's'}
+          </p>
 
           <div role="region" tabIndex={0} aria-label="Search Permits and Apply Online" style={{ overflowX: 'auto' }}>
           <table aria-label="Search Permits and Apply Online">
@@ -166,9 +174,9 @@ function PublicPermitsPortal() {
               <tr><th scope="col">Permit Type</th><th scope="col">Permit Application / Use</th><th scope="col">Requirements</th><th scope="col">Apply Online</th></tr>
             </thead>
             <tbody>
-              {!pagedRows.length ? (
+              {!pg.pageItems.length ? (
                 <tr><td colSpan={4} className="muted">No matching permits found.</td></tr>
-              ) : pagedRows.map(r => (
+              ) : pg.pageItems.map(r => (
                 <tr key={r.id}>
                   <td><strong>{r.typeName}</strong></td>
                   <td>{r.name}</td>
@@ -190,18 +198,28 @@ function PublicPermitsPortal() {
           </table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="actions" style={{ justifyContent: 'center', marginTop: '1rem' }}>
-              <button type="button" className="btn sm" disabled={safePage <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>&laquo; Prev</button>
-              <span className="muted" style={{ fontSize: '.88rem' }}>Page {safePage} of {totalPages}</span>
-              <button type="button" className="btn sm" disabled={safePage >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>Next &raquo;</button>
-            </div>
-          )}
+          <Pagination
+            page={pg.page}
+            totalPages={pg.totalPages}
+            totalItems={pg.totalItems}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPageSizeChange={pg.setPageSize}
+            pageSizeOptions={[25, 50, 100, 200]}
+          />
         </div>
 
         <PermitLookupCard />
       </main>
       <PublicFooter branding={branding} />
+      <AuthModal
+        open={authState.open}
+        initialRegister={authState.register}
+        nextUrl={authState.nextUrl}
+        reason={authState.reason}
+        demoMode={Boolean(branding.demo_mode)}
+        onClose={() => setAuthState((st) => ({ ...st, open: false }))}
+      />
     </div>
   );
 }
@@ -210,10 +228,15 @@ function PermitLookupCard() {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState('');
 
   const searchPermits = async (e) => {
     e.preventDefault();
-    if (q.trim().length < 2) return;
+    if (q.trim().length < 2) {
+      setHint('Enter at least 2 characters to search.');
+      return;
+    }
+    setHint('');
     setBusy(true);
     try {
       const r = await fetch(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`);
@@ -231,19 +254,23 @@ function PermitLookupCard() {
         Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
       </p>
       <form onSubmit={searchPermits} className="row" style={{ alignItems: 'flex-end', marginBottom: '.75rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
           <label htmlFor="permit-lookup-q">Permit # or Property Address</label>
           <input
             id="permit-lookup-q"
+            aria-describedby={hint ? 'permit-lookup-hint' : undefined}
+            aria-invalid={Boolean(hint)}
             placeholder="e.g. PRM-2026- or 123 Lake Ave"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
           />
         </div>
-        <button type="submit" className="btn primary" disabled={busy || q.trim().length < 2}>
+        <button type="submit" className="btn primary" disabled={busy}>
           {busy ? 'Searching…' : 'Check Status'}
         </button>
       </form>
+      {hint && <div id="permit-lookup-hint" role="status" className="error-msg" style={{ marginBottom: '.65rem' }}>{hint}</div>}
+      <div role="status" aria-live="polite">
       {Array.isArray(rows) && (
         rows.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>No matching permits found.</p>
@@ -259,7 +286,7 @@ function PermitLookupCard() {
                   <td><strong>{p.permit_number}</strong></td>
                   <td>{p.permit_type_name} — {p.permit_use_name}</td>
                   <td>{p.property_address || '—'}</td>
-                  <td><span className="badge draft">{String(p.status || '').replace('_', ' ')}</span></td>
+                  <td><StatusBadge status={p.status} /></td>
                 </tr>
               ))}
             </tbody>
@@ -267,6 +294,7 @@ function PermitLookupCard() {
           </div>
         )
       )}
+      </div>
     </div>
   );
 }

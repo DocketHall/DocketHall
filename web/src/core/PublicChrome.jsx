@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import AccountMenu from './AccountMenu.jsx';
+import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
 
 const ALERT_THEMES = {
@@ -104,26 +106,72 @@ export function PoweredByDocketHall() {
   );
 }
 
-export function PublicFooter({ branding }) {
+export function PublicFooter({ branding, onSelectTab }) {
   const footerText = (branding?.footer_text || '').trim();
   const websiteUrl = safeHttpUrl(branding?.city_website_url);
   const hasSite = Boolean(websiteUrl);
   const websiteLabel = (branding?.city_website_label || '').trim() || 'Visit Main City Website';
-  return (
-    <footer
-      style={{
-        marginTop: 'auto',
-        borderTop: '1px solid #e2e8f0',
-        background: '#fff',
-        padding: '1rem 1.25rem 4.5rem',
-        fontSize: '.88rem',
-        color: '#475569',
-      }}
+  const navLink = (label, tab, href) => (
+    <a
+      href={href}
+      onClick={onSelectTab ? (e) => { e.preventDefault(); onSelectTab(tab); } : undefined}
     >
+      {label}
+    </a>
+  );
+  return (
+    <footer className="doormat-footer">
+      <div className="doormat-grid" role="navigation" aria-label="Footer sitemap">
+        <div className="doormat-col">
+          <h3>Permits &amp; Services</h3>
+          <ul>
+            <li>{navLink('Permits & Fees', 'permits', '/permits')}</li>
+            <li>{navLink('Facility Reservations', 'calendar', '/calendar')}</li>
+            <li>{navLink('Forms & Polls', 'forms', '/forms')}</li>
+            <li>{navLink('News & Blog', 'blog', '/blog')}</li>
+          </ul>
+        </div>
+        <div className="doormat-col">
+          <h3>Meetings &amp; Records</h3>
+          <ul>
+            <li>{navLink('Agendas & Minutes', 'agendas', '/agendas')}</li>
+            <li><a href="/code">City Code</a></li>
+            <li>{navLink('Public Records & FOIA', 'records', '/records')}</li>
+            <li>{navLink('Notices & Bids', 'notices', '/notices')}</li>
+          </ul>
+        </div>
+        <div className="doormat-col">
+          <h3>Pay &amp; Report</h3>
+          <ul>
+            <li>{navLink('Pay Utility Bill', 'pay', '/pay')}</li>
+            <li>{navLink('Pay / Contest Citation', 'pay', '/pay')}</li>
+            <li>{navLink('Report 311 / Complaint', 'complaints', '/complaints')}</li>
+            <li><a href="/portal">Track Permit Status</a></li>
+          </ul>
+        </div>
+        <div className="doormat-col">
+          <h3>City Hall &amp; Support</h3>
+          <ul>
+            <li>{navLink('Directory & Contacts', 'directory', '/directory')}</li>
+            <li>{navLink('Performance Dashboard', 'transparency', '/transparency')}</li>
+            <li><a href="/pages/accessibility-statement">Accessibility Statement</a></li>
+            {hasSite && (
+              <li>
+                <a href={websiteUrl} target="_blank" rel="noreferrer">
+                  {websiteLabel} <span aria-hidden="true">&rarr;</span>
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
+              </li>
+            )}
+          </ul>
+        </div>
+      </div>
       <div
         style={{
-          maxWidth: 1180,
+          maxWidth: 'var(--cd-container-max, 1200px)',
           margin: '0 auto',
+          paddingTop: '1rem',
+          borderTop: '1px solid #e2e8f0',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -134,36 +182,6 @@ export function PublicFooter({ branding }) {
         <div style={{ whiteSpace: 'pre-wrap' }}>
           {footerText || (branding?.city_title ? `${branding.city_title} Public Portal` : 'DocketHall Public Portal')}
         </div>
-        <nav aria-label="Footer links" style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <a
-            href="/pages/accessibility-statement"
-            style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
-          >
-            Accessibility Statement
-          </a>
-          {hasSite && (
-            <a
-              href={websiteUrl}
-              target="_blank"
-              rel="noreferrer"
-              style={{ color: 'var(--cd-primary)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
-            >
-              {websiteLabel} <span aria-hidden="true">&rarr;</span>
-              <span className="sr-only"> (opens in new tab)</span>
-            </a>
-          )}
-        </nav>
-      </div>
-      <div
-        style={{
-          maxWidth: 1180,
-          margin: '.7rem auto 0',
-          paddingTop: '.65rem',
-          borderTop: '1px solid #f1f5f9',
-          display: 'flex',
-          justifyContent: 'center',
-        }}
-      >
         <PoweredByDocketHall />
       </div>
     </footer>
@@ -200,11 +218,21 @@ export function PublicHeader({
   brandHref = '/',
   onBrandClick,
   subtitle = 'DocketHall',
-  logoHeight = 52,
+  logoHeight = 44,
+  activeId = '',
+  me = null,
+  showLauncher = true,
+  onSelectApp,
+  categoryNav,
+  onSearchToggle,
+  searchOpen = false,
+  onSignIn,
+  onRegister,
+  onSignOut,
   children,
 }) {
   return (
-    <header>
+    <header className="global-header">
       <div className="brand" style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
         <a
           href={brandHref}
@@ -245,11 +273,115 @@ export function PublicHeader({
           </span>
         )}
       </div>
-      <div className="user-bar">
+      {categoryNav}
+      <div className="user-bar" style={{ gap: '.4rem' }}>
         <DirectoryHeaderLink branding={branding} />
+        {onSearchToggle && (
+          <button
+            type="button"
+            className="icon-pill-btn"
+            aria-label={searchOpen ? 'Close search' : 'Search city services'}
+            aria-expanded={searchOpen}
+            title="Search city services"
+            onClick={onSearchToggle}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </button>
+        )}
         {children}
+        {showLauncher && (
+          <CivicAppLauncher activeId={activeId} me={me} onSelectApp={onSelectApp} />
+        )}
+        {(onSignIn || onRegister || onSignOut) && (
+          <AccountMenu me={me} onSignIn={onSignIn} onRegister={onRegister} onSignOut={onSignOut} />
+        )}
       </div>
     </header>
+  );
+}
+
+/**
+ * Reusable expandable header search overlay calling /api/public/search from any page.
+ */
+export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
+  const inputRef = useRef(null);
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    inputRef.current?.focus();
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const runSearch = async (e) => {
+    e.preventDefault();
+    const term = q.trim();
+    if (term.length < 2) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
+      const d = await r.json().catch(() => ({ results: [] }));
+      setResults(Array.isArray(d.results) ? d.results : []);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="header-search-overlay" role="dialog" aria-label="Search city services">
+      <div className="header-search-inner">
+        <form role="search" onSubmit={runSearch} style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
+          <label htmlFor="header-omnibox-input" className="sr-only">Search permits, agendas, code, bills, and records</label>
+          <input
+            ref={inputRef}
+            id="header-omnibox-input"
+            type="search"
+            placeholder="Search permits, agendas, city code, bills, or records…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            style={{ flex: 1 }}
+          />
+          <button type="submit" className="btn sm primary" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
+          <button type="button" className="btn sm" aria-label="Close search" onClick={onClose}>Close</button>
+        </form>
+        {Array.isArray(results) && (
+          <div role="status" aria-live="polite" style={{ marginTop: '.65rem', maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+            {results.length === 0 ? (
+              <p className="muted" style={{ margin: 0, fontSize: '.88rem' }}>No results found for “{q.trim()}”.</p>
+            ) : results.slice(0, 8).map((item, idx) => (
+              <button
+                key={`${item.module_id}-${item.id || idx}`}
+                type="button"
+                className="account-menu-item"
+                style={{ justifyContent: 'space-between', border: '1px solid #e2e8f0' }}
+                onClick={() => {
+                  onClose?.();
+                  if (onSelectResult) onSelectResult(item);
+                  else if (safeHttpUrl(item.href)) window.location.href = safeHttpUrl(item.href);
+                }}
+              >
+                <span><strong>{item.title}</strong></span>
+                <span className="badge neutral">{item.module_label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

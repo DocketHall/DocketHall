@@ -1125,7 +1125,8 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
             </div>
           </div>
           <div className="table-scroll" role="region" aria-label="Valuation fee brackets" tabIndex={0} style={{ marginBottom: '.85rem' }}>
-            <table>
+            <table aria-label="Valuation fee brackets">
+              <caption className="sr-only">Valuation fee brackets</caption>
               <thead>
                 <tr>
                   <th scope="col">Max Valuation ($)</th>

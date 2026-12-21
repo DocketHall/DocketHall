@@ -1,0 +1,147 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { ROLE_LABELS } from './api.js';
+
+function getInitials(user) {
+  const name = String(user?.full_name || user?.username || user?.email || 'U').trim();
+  const parts = name.split(/[\s.@_-]+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+
+/**
+ * Unified Account Avatar Popover replacing loose header auth links/buttons.
+ */
+export default function AccountMenu({
+  me,
+  onSignIn,
+  onRegister,
+  onSignOut,
+  onChangePassword,
+  inWorkspace = false,
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const btnRef = useRef(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        btnRef.current?.focus();
+      }
+    };
+    const onPointerDown = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [open]);
+
+  if (!me) {
+    return (
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}>
+        {onSignIn ? (
+          <button type="button" className="btn sm pill" onClick={onSignIn}>Sign In</button>
+        ) : (
+          <a className="btn sm pill" href="/">Sign In</a>
+        )}
+        {onRegister && (
+          <button type="button" className="btn sm pill primary" onClick={onRegister}>Create Account</button>
+        )}
+      </div>
+    );
+  }
+
+  const displayName = me.full_name || me.username || 'Account';
+  const roleLabel = ROLE_LABELS[me.role] || me.role || '';
+  const isStaff = Boolean(me.role && me.role !== 'applicant' && me.role !== 'read_only');
+
+  return (
+    <div ref={wrapRef} className="account-menu-wrap">
+      <button
+        ref={btnRef}
+        type="button"
+        className="account-menu-btn"
+        aria-label={`Account menu for ${displayName}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="account-avatar" aria-hidden="true">{getInitials(me)}</span>
+        <span>{me.username}</span>
+      </button>
+
+      {open && (
+        <div id={panelId} role="dialog" aria-label="Account menu" className="account-menu-popover">
+          <div style={{ padding: '.35rem .5rem .65rem', borderBottom: '1px solid #e2e8f0', marginBottom: '.45rem' }}>
+            <div style={{ fontWeight: 700, fontSize: '.92rem', color: '#0f172a' }}>{displayName}</div>
+            {roleLabel && <div className="muted" style={{ fontSize: '.78rem' }}>{roleLabel}</div>}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '.15rem' }}>
+            <a className="account-menu-item" href="/app#my-account" onClick={() => setOpen(false)}>
+              My Account
+            </a>
+            <a className="account-menu-item" href="/app#my-permits" onClick={() => setOpen(false)}>
+              My Permits
+            </a>
+            {inWorkspace ? (
+              <a className="account-menu-item" href="/" onClick={() => setOpen(false)}>
+                View Public Storefront
+              </a>
+            ) : (
+              <a className="account-menu-item" href="/app" onClick={() => setOpen(false)}>
+                {isStaff ? 'Go to Staff Workspace' : 'Go to Workspace'}
+              </a>
+            )}
+            {onChangePassword && (
+              <button
+                type="button"
+                className="account-menu-item"
+                onClick={() => { setOpen(false); onChangePassword(); }}
+              >
+                Change Password
+              </button>
+            )}
+            {onSignOut && (
+              <button
+                type="button"
+                className="account-menu-item danger"
+                onClick={() => { setOpen(false); onSignOut(); }}
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

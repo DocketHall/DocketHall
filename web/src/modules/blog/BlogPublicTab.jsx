@@ -698,7 +698,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           )}
         </div>
       ) : loading ? (
-        <div className="card"><p className="muted" style={{ margin: 0 }}>Loading blog articles…</p></div>
+        <div className="card"><p role="status" aria-live="polite" className="muted" style={{ margin: 0 }}>Loading blog articles…</p></div>
       ) : posts.length === 0 ? (
         <div className="card"><p className="muted" style={{ margin: 0 }}>No published blog posts match your filters yet.</p></div>
       ) : (
@@ -710,12 +710,13 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 {p.has_image && (
                   <img
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
-                    alt={p.title}
+                    alt={p.image_alt || ''}
+                    aria-hidden={p.image_alt ? undefined : 'true'}
                     style={{ width: '100%', height: 180, objectFit: 'cover', borderRadius: 6, marginBottom: '.75rem' }}
                   />
                 )}
                 <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.4rem' }}>
-                  <span className="badge draft">{p.category_name}</span>
+                  <span className="badge neutral">{p.category_name}</span>
                   {p.is_featured && (
                     <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Featured</span>
                   )}

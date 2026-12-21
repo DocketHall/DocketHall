@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 export default function ImportAgendaDialog({ open, currentAgendaId, agendasList = [], onClose, onImported }) {
-  const dlgRef = useRef(null);
   const [others, setOthers] = useState([]);
   const [sourceId, setSourceId] = useState('');
   const [srcData, setSrcData] = useState(null);
@@ -44,28 +44,24 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
   }, []);
 
   useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
-    if (open) {
-      if (!dlg.open) dlg.showModal();
-      api('/api/agendas')
-        .catch(() => agendasList)
-        .then((all) => {
-          const list = (Array.isArray(all) ? all : []).filter(a => a.id !== currentAgendaId);
-          setOthers(list);
-          if (list.length) {
-            const firstId = String(list[0].id);
-            setSourceId(firstId);
-            loadSource(list[0].id);
-          } else {
-            setSourceId('');
-            setSrcData(null);
-          }
-        });
-    } else if (dlg.open) {
-      dlg.close();
-    }
+    if (!open) return;
+    api('/api/agendas')
+      .catch(() => agendasList)
+      .then((all) => {
+        const list = (Array.isArray(all) ? all : []).filter(a => a.id !== currentAgendaId);
+        setOthers(list);
+        if (list.length) {
+          const firstId = String(list[0].id);
+          setSourceId(firstId);
+          loadSource(list[0].id);
+        } else {
+          setSourceId('');
+          setSrcData(null);
+        }
+      });
   }, [open, currentAgendaId, agendasList, loadSource]);
+
+  if (!open) return null;
 
   const sections = [];
   if (srcData?.items?.length) {
@@ -81,8 +77,12 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
   }
 
   return (
-    <dialog ref={dlgRef} aria-labelledby="import-agenda-dialog-title" style={{ maxWidth: '640px' }} onCancel={(e) => { e.preventDefault(); onClose?.(); }}>
-      <h2 id="import-agenda-dialog-title">Import Items from Another Agenda</h2>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="import-agenda-dialog-title" onClose={onClose}>
+      <div className="modal-card md">
+      <div className="modal-header">
+        <h2 id="import-agenda-dialog-title">Import Items from Another Agenda</h2>
+        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
+      </div>
       <p className="muted" style={{ marginTop: 0 }}>
         Move or copy individual items or whole sections from another agenda into this one.
       </p>
@@ -106,7 +106,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
 
       <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.65rem', marginBottom: '.5rem' }}>
         {!others.length && <p className="muted">Create another agenda first to import items from it.</p>}
-        {loading && <p className="muted">Loading…</p>}
+        {loading && <p role="status" aria-live="polite" className="muted">Loading…</p>}
         {err && <p role="alert" className="error-msg">{err}</p>}
         {!loading && srcData && !(srcData.items || []).length && <p className="muted">This agenda has no items.</p>}
         {!loading && sections.map(({ secName, secItems }) => (
@@ -173,9 +173,10 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
         ))}
       </div>
 
-      <div className="dialog-actions">
+      <div className="modal-footer">
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </div>
-    </dialog>
+      </div>
+    </ModalDialog>
   );
 }
