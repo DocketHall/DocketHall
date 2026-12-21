@@ -255,7 +255,7 @@ def save_ai_config(
                 "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
                 (store_m_key, Jsonb({"model": DEFAULT_MUSE_MODEL}), user["username"]),
             )
-    record_audit(user["username"], "ai.configure", f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
+    record_audit(user["username"], "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
     active_source = (
         ("integrations" if new_m_key else m_src)
         if _is_muse_model(model)
@@ -293,7 +293,7 @@ def delete_ai_config(
             conn.execute("UPDATE core_integrations SET api_key = '' WHERE provider = 'gemini_ai'")
         else:
             conn.execute("DELETE FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai')")
-    record_audit(user["username"], "ai.clear_config", f"Removed AI Assistant key ({provider or 'all'})")
+    record_audit(user["username"], "ai.clear_config", "ai_config", provider or "all", f"Removed AI Assistant key ({provider or 'all'})")
     return {"configured": False, "gemini_configured": False, "meta_configured": False, "model": DEFAULT_GEMINI_MODEL, "source": "none"}
 
 
@@ -663,7 +663,7 @@ def _run_ai_command(
         if on_event is not None:
             on_event("delta", {"text": advisory})
     if not public_mode:
-        record_audit(username, "ai.command", f"Prompt: {prompt[:120]} | Proposed: {len(pending_actions)}")
+        record_audit(username, "ai.command", "ai_command", "", f"Prompt: {prompt[:120]} | Proposed: {len(pending_actions)}")
     return {
         "reply": final_text or "I couldn't find an answer or propose an action for that request.",
         "actions": [] if public_mode else actions,
@@ -787,7 +787,7 @@ def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> 
         parts.append("Done: " + "; ".join(a["summary"] for a in actions))
     if errors:
         parts.append("Errors: " + "; ".join(errors))
-    record_audit(user["username"], "ai.confirm", f"Confirmed {len(actions)} action(s), {len(errors)} error(s)")
+    record_audit(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {len(actions)} action(s), {len(errors)} error(s)")
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}
 
 
@@ -1078,7 +1078,7 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
             "VALUES (%s, %s, %s, %s, %s) RETURNING id, created_at",
             (permit_id, check_type, model, report, user["username"]),
         ).fetchone()
-    record_audit(user["username"], "ai.permit_evaluate", f"{pnum} ({check_type})")
+    record_audit(user["username"], "ai.permit_evaluate", "permit", pnum, f"{pnum} ({check_type})")
     return {
         "review": {
             "id": row[0],

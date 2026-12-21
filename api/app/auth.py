@@ -17,6 +17,7 @@
 import base64
 import hashlib
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -70,14 +71,38 @@ def _platform_support_creds() -> tuple[str, str]:
 
 
 _PROCESS_FALLBACK_SIGNING_SECRET = secrets.token_hex(32)
+_FALLBACK_SIGNING_WARNED = False
+_logger = logging.getLogger(__name__)
 
 
 def _platform_signing_key() -> bytes:
+    global _FALLBACK_SIGNING_WARNED
     _, pw = _platform_support_creds()
     secret = _read_env_or_file("SESSION_SECRET") or _read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
     if is_managed_hosting() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1" and len(secret) < 16:
         raise RuntimeError("SESSION_SECRET must be set to at least 16 characters when MANAGED_HOSTING=true")
     if not secret:
+        if not _FALLBACK_SIGNING_WARNED:
+            _FALLBACK_SIGNING_WARNED = True
+            replicas_raw = os.environ.get("API_REPLICAS", "1").strip()
+            try:
+                replicas = int(replicas_raw)
+            except ValueError:
+                replicas = 1
+            multi_tenant = os.environ.get("MULTI_TENANT", "").strip().lower() in ("1", "true", "yes")
+            if replicas > 1 or multi_tenant:
+                _logger.warning(
+                    "Neither SESSION_SECRET nor PLATFORM_ADMIN_TOKEN is set while API_REPLICAS=%s "
+                    "or MULTI_TENANT=%s; using an ephemeral per-process signing key that will break "
+                    "across replicas and restarts.",
+                    replicas_raw,
+                    multi_tenant,
+                )
+            else:
+                _logger.warning(
+                    "Neither SESSION_SECRET nor PLATFORM_ADMIN_TOKEN is set; using an ephemeral "
+                    "per-process signing key. Set SESSION_SECRET for persistent signed tokens."
+                )
         secret = _PROCESS_FALLBACK_SIGNING_SECRET
     return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode("utf-8")).digest()
 

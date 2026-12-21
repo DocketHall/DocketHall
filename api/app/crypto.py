@@ -26,6 +26,7 @@ from .db import _read_secret
 logger = logging.getLogger(__name__)
 
 _ENC_PREFIX = "enc:v1:"
+_DEV_FALLBACK_WARNED = False
 
 
 def _normalize_fernet_key(raw_key: str) -> bytes:
@@ -57,6 +58,14 @@ def _get_multi_fernet() -> MultiFernet:
     if is_prod:
         raise RuntimeError("SECRETS_ENCRYPTION_KEY or SECRETS_ENCRYPTION_KEY_FILE must be configured in production")
 
+    global _DEV_FALLBACK_WARNED
+    if not _DEV_FALLBACK_WARNED:
+        _DEV_FALLBACK_WARNED = True
+        logger.warning(
+            "SECRETS_ENCRYPTION_KEY and SESSION_SECRET are both unset; using the static "
+            "development fallback key. Do NOT use this in production—set "
+            "SECRETS_ENCRYPTION_KEY (or ENVIRONMENT=production to enforce it)."
+        )
     fallback = hashlib.sha256(b"dockethall-dev-secrets-v1").digest()
     return MultiFernet([Fernet(base64.urlsafe_b64encode(fallback))])
 

@@ -574,7 +574,7 @@ def create_contact(body: ContactIn, user: dict = Depends(require_permission("dir
                 body.is_public,
             ),
         ).fetchone()
-    record_audit(user["username"], "directory.contact_create", name)
+    record_audit(user["username"], "directory.contact_create", "directory_contact", row[0], name)
     return _row_to_contact(row)
 
 
@@ -612,7 +612,7 @@ def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(req
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Directory contact not found")
-    record_audit(user["username"], "directory.contact_update", f"Updated contact #{contact_id}")
+    record_audit(user["username"], "directory.contact_update", "directory_contact", contact_id, f"Updated contact #{contact_id}")
     return _row_to_contact(row)
 
 
@@ -623,7 +623,7 @@ def delete_contact(contact_id: int, user: dict = Depends(require_permission("dir
         row = conn.execute("DELETE FROM city_directory_entries WHERE id = %s RETURNING id, name", (contact_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Directory contact not found")
-    record_audit(user["username"], "directory.contact_delete", f"Deleted contact #{contact_id}: {row[1]}")
+    record_audit(user["username"], "directory.contact_delete", "directory_contact", contact_id, f"Deleted contact #{contact_id}: {row[1]}")
     return {"deleted": True, "id": contact_id}
 
 
@@ -650,7 +650,7 @@ def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.m
             "RETURNING id, question, answer, category, sort_order, is_public, created_at, updated_at",
             (q_text, body.answer.strip(), body.category.strip() or "General", body.sort_order, body.is_public),
         ).fetchone()
-    record_audit(user["username"], "directory.faq_create", q_text[:80])
+    record_audit(user["username"], "directory.faq_create", "directory_faq", row[0], q_text[:80])
     return _row_to_faq(row)
 
 
@@ -679,7 +679,7 @@ def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permiss
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="FAQ not found")
-    record_audit(user["username"], "directory.faq_update", f"Updated FAQ #{faq_id}")
+    record_audit(user["username"], "directory.faq_update", "directory_faq", faq_id, f"Updated FAQ #{faq_id}")
     return _row_to_faq(row)
 
 
@@ -690,7 +690,7 @@ def delete_faq(faq_id: int, user: dict = Depends(require_permission("directory.m
         row = conn.execute("DELETE FROM city_faqs WHERE id = %s RETURNING id", (faq_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="FAQ not found")
-    record_audit(user["username"], "directory.faq_delete", f"Deleted FAQ #{faq_id}")
+    record_audit(user["username"], "directory.faq_delete", "directory_faq", faq_id, f"Deleted FAQ #{faq_id}")
     return {"deleted": True, "id": faq_id}
 
 
@@ -734,7 +734,7 @@ def create_resource(body: ResourceIn, user: dict = Depends(require_permission("d
                 body.is_public,
             ),
         ).fetchone()
-    record_audit(user["username"], "directory.resource_create", name)
+    record_audit(user["username"], "directory.resource_create", "directory_resource", row[0], name)
     return _row_to_resource(row)
 
 
@@ -777,7 +777,7 @@ def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Community resource not found")
-    record_audit(user["username"], "directory.resource_update", f"Updated resource #{resource_id}")
+    record_audit(user["username"], "directory.resource_update", "directory_resource", resource_id, f"Updated resource #{resource_id}")
     return _row_to_resource(row)
 
 
@@ -788,7 +788,7 @@ def delete_resource(resource_id: int, user: dict = Depends(require_permission("d
         row = conn.execute("DELETE FROM city_community_resources WHERE id = %s RETURNING id, name", (resource_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Community resource not found")
-    record_audit(user["username"], "directory.resource_delete", f"Deleted resource #{resource_id}: {row[1]}")
+    record_audit(user["username"], "directory.resource_delete", "directory_resource", resource_id, f"Deleted resource #{resource_id}: {row[1]}")
     return {"deleted": True, "id": resource_id}
 
 
@@ -828,7 +828,7 @@ def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permis
                 body.notes.strip(),
             ),
         ).fetchone()
-    record_audit(user["username"], "directory.board_create", f"{bname}: {body.seat_name.strip() or body.member_name.strip()}")
+    record_audit(user["username"], "directory.board_create", "directory_board", row[0], f"{bname}: {body.seat_name.strip() or body.member_name.strip()}")
     return _row_to_board(row)
 
 
@@ -866,7 +866,7 @@ def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depe
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Board member not found")
-    record_audit(user["username"], "directory.board_update", f"Updated board seat #{board_id}")
+    record_audit(user["username"], "directory.board_update", "directory_board", board_id, f"Updated board seat #{board_id}")
     return _row_to_board(row)
 
 
@@ -877,7 +877,7 @@ def delete_board_member(board_id: int, user: dict = Depends(require_permission("
         row = conn.execute("DELETE FROM city_board_members WHERE id = %s RETURNING id", (board_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Board member not found")
-    record_audit(user["username"], "directory.board_delete", f"Deleted board seat #{board_id}")
+    record_audit(user["username"], "directory.board_delete", "directory_board", board_id, f"Deleted board seat #{board_id}")
     return {"deleted": True, "id": board_id}
 
 
@@ -947,7 +947,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
                 body.is_public,
             ),
         ).fetchone()
-    record_audit(user["username"], "directory.location_create", f"Added location: {name}")
+    record_audit(user["username"], "directory.location_create", "directory_location", row[0], f"Added location: {name}")
     return _row_to_location(row)
 
 
@@ -996,7 +996,7 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Location not found")
-    record_audit(user["username"], "directory.location_update", f"Updated location #{loc_id}")
+    record_audit(user["username"], "directory.location_update", "directory_location", loc_id, f"Updated location #{loc_id}")
     return _row_to_location(row)
 
 
@@ -1007,5 +1007,5 @@ def delete_location(loc_id: int, user: dict = Depends(require_permission("direct
         row = conn.execute("DELETE FROM city_locations WHERE id = %s RETURNING id, name", (loc_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Location not found")
-    record_audit(user["username"], "directory.location_delete", f"Deleted location #{loc_id}: {row[1]}")
+    record_audit(user["username"], "directory.location_delete", "directory_location", loc_id, f"Deleted location #{loc_id}: {row[1]}")
     return {"deleted": True, "id": loc_id}

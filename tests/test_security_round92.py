@@ -144,17 +144,22 @@ class SecurityRound92Tests(unittest.TestCase):
         conn1 = _TrackingConn([None, None])  # slug exists? None; INSERT; CREATE SCHEMA
         conn2 = _TrackingConn([])            # agenda_preferences
         conn3 = _TrackingConn([])            # UPDATE status = 'active'
-        conns = [conn1, conn2, conn3]
+        conns = [conn1, conn3]
 
         @contextmanager
         def _ctx():
             yield conns.pop(0)
+
+        @contextmanager
+        def _pool_ctx():
+            yield conn2
 
         def _boot(slug, schema):
             events.append("bootstrap")
 
         with (
             patch.object(tenancy, "raw_connection", _ctx),
+            patch.object(tenancy.pool, "connection", _pool_ctx),
             patch.object(tenancy, "_bootstrap_schema_cb", _boot),
             patch.object(tenancy, "record_audit"),
         ):
