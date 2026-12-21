@@ -99,6 +99,11 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
 
     expect(await screen.findByTestId('staff-permits-view')).toBeInTheDocument();
 
+    const header = within(container.querySelector('header'));
+    const myAccountHeaderBtn = header.getByRole('button', { name: 'My Account' });
+    expect(myAccountHeaderBtn).toHaveClass('btn', 'sm', 'primary');
+    expect(myAccountHeaderBtn).not.toHaveAttribute('aria-current');
+
     const sidebar = within(container.querySelector('nav'));
 
     // Administration split into two groups
