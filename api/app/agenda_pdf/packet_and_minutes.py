@@ -538,29 +538,11 @@ def _resolve_minutes_base_url() -> str:
     """Resolve the public base URL for minutes verification QR codes, respecting multi-tenant hosts."""
     app_base = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
     try:
-        from ..tenancy import get_current_tenant_slug, is_multi_tenant
-        if not is_multi_tenant():
-            return app_base
-        slug = (get_current_tenant_slug() or "default").strip().lower()
-        if slug == "default":
-            return app_base
-        scheme = "http" if app_base.lower().startswith("http://") else "https"
-        try:
-            from ..db import raw_connection
-            with raw_connection() as conn:
-                row = conn.execute(
-                    "SELECT custom_domain FROM public.platform_tenants WHERE slug = %s AND status = 'active'",
-                    (slug,),
-                ).fetchone()
-            if row and (row[0] or "").strip():
-                return f"{scheme}://{row[0].strip().lower()}"
-        except Exception:
-            logger.debug("Could not query tenant custom_domain for minutes QR URL", exc_info=True)
-        base_domain = os.environ.get("TENANT_BASE_DOMAIN", "").strip().lower().lstrip(".")
-        if base_domain:
-            return f"{scheme}://{slug.replace('_', '-')}.{base_domain}"
-        return ""
+        from ..tenancy import resolve_tenant_base_url
+
+        return resolve_tenant_base_url()
     except Exception:
+        logger.debug("Could not resolve tenant base URL for minutes QR URL", exc_info=True)
         return app_base
 
 

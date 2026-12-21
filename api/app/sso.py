@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import secrets
+import threading
 import time
 from typing import Literal
 from urllib.parse import urlencode
@@ -211,6 +212,7 @@ def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code
 
 
 _JWKS_CACHE: dict[str, tuple[float, dict]] = {}
+_JWKS_CACHE_LOCK = threading.Lock()
 _JWKS_CACHE_TTL_SECONDS = 1800
 
 
@@ -220,7 +222,8 @@ def _fetch_o365_jwks(tenant_id: str, *, force_refresh: bool = False) -> dict:
         raise ValueError("Missing tenant_id")
     now = time.monotonic()
     if not force_refresh:
-        cached = _JWKS_CACHE.get(tid)
+        with _JWKS_CACHE_LOCK:
+            cached = _JWKS_CACHE.get(tid)
         if cached and (now - cached[0]) < _JWKS_CACHE_TTL_SECONDS:
             return cached[1]
     jwks_url = f"https://login.microsoftonline.com/{tid}/discovery/v2.0/keys"
@@ -229,7 +232,8 @@ def _fetch_o365_jwks(tenant_id: str, *, force_refresh: bool = False) -> dict:
         if len(raw) > _MAX_OIDC_RESP_BYTES:
             raise ValueError("OIDC JWKS response too large")
         data = json.loads(raw.decode("utf-8"))
-    _JWKS_CACHE[tid] = (now, data)
+    with _JWKS_CACHE_LOCK:
+        _JWKS_CACHE[tid] = (now, data)
     return data
 
 

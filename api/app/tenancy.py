@@ -26,7 +26,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .db import raw_connection
+from .db import pool, raw_connection
 
 _SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 _SCHEMA_RE = re.compile(r"^(public|tenant_[a-z][a-z0-9_]{1,39})$")
@@ -373,21 +373,14 @@ def create_tenant(body: TenantCreateIn):
             _bootstrap_schema_cb(slug, schema)
         if display_name:
             with tenant_context(slug, schema):
-                with raw_connection() as conn:
-                    conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
-                    try:
-                        conn.execute(
-                            "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
-                            "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
-                            "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
-                            "ELSE agenda_preferences.city_title END",
-                            (display_name,),
-                        )
-                    except Exception:
-                        conn.rollback()
-                        raise
-                    finally:
-                        conn.execute("SET search_path TO public")
+                with pool.connection() as conn:
+                    conn.execute(
+                        "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
+                        "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
+                        "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
+                        "ELSE agenda_preferences.city_title END",
+                        (display_name,),
+                    )
     except Exception:
         with raw_connection() as conn:
             conn.execute(
@@ -395,7 +388,6 @@ def create_tenant(body: TenantCreateIn):
                 (slug,),
             )
             conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))
-        raise
         raise
 
     with raw_connection() as conn:

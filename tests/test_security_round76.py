@@ -115,11 +115,11 @@ class SecurityRound76Tests(unittest.TestCase):
                 mock_conn = MagicMock()
                 mock_conn.__enter__.return_value = mock_conn
                 mock_conn.execute.return_value.fetchone.return_value = ("oakridge.gov",)
-                with patch("app.db.raw_connection", return_value=mock_conn):
+                with patch("app.tenancy.raw_connection", return_value=mock_conn):
                     self.assertEqual(_resolve_minutes_base_url(), "https://oakridge.gov")
 
                 mock_conn.execute.return_value.fetchone.return_value = ("",)
-                with patch("app.db.raw_connection", return_value=mock_conn):
+                with patch("app.tenancy.raw_connection", return_value=mock_conn):
                     self.assertEqual(_resolve_minutes_base_url(), "https://oak-ridge.example.com")
 
     def test_remediate_stored_pdf_checks_remaining_references_before_deleting_old_key(self):
