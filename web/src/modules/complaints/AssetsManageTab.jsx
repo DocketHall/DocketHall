@@ -15,10 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { changedFields } from '../records/shared/editDiff.js';
+import { LoadError } from '../records/shared/ListStatus.jsx';
 
 const ASSET_CATEGORIES = [
   'Streets & Sidewalks',
@@ -45,34 +47,44 @@ const EMPTY_ASSET = {
   notes: '',
 };
 
-export default function AssetsManageTab({ onWorkOrderCreated }) {
+const assetToForm = (a) => Object.fromEntries(
+  Object.entries(EMPTY_ASSET).map(([key, empty]) => [key, a[key] || empty]),
+);
+
+export default function AssetsManageTab() {
   const showToast = useToast();
   const [summary, setSummary] = useState(null);
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const seqRef = useRef(0);
   const [catFilter, setCatFilter] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
+  const [baseForm, setBaseForm] = useState(EMPTY_ASSET);
   const [form, setForm] = useState(EMPTY_ASSET);
   const [saving, setSaving] = useState(false);
   const [generatingPm, setGeneratingPm] = useState(false);
 
   const loadAssets = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
+    setLoadError('');
     try {
       const qs = new URLSearchParams();
       if (catFilter) qs.set('category', catFilter);
       if (dueOnly) qs.set('due_only', 'true');
       const res = await api(`/api/complaints/assets?${qs.toString()}`);
+      if (seq !== seqRef.current) return;
       setSummary(res.summary || null);
       setAssets(res.items || []);
     } catch (err) {
-      showToast(err.message || 'Failed to load municipal assets', 'error');
+      if (seq === seqRef.current) setLoadError(err.message || 'Failed to load municipal assets');
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) setLoading(false);
     }
-  }, [catFilter, dueOnly, showToast]);
+  }, [catFilter, dueOnly]);
 
   useEffect(() => {
     loadAssets();
@@ -82,10 +94,10 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = {
-        ...form,
-        maintenance_interval_days: Number(form.maintenance_interval_days || 0),
-      };
+      const payload = editingId ? changedFields(baseForm, form) : { ...form };
+      if ('maintenance_interval_days' in payload) {
+        payload.maintenance_interval_days = Number(payload.maintenance_interval_days || 0);
+      }
       if (editingId) {
         await api(`/api/complaints/assets/${editingId}`, {
           method: 'PATCH',
@@ -111,21 +123,8 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
 
   function startEdit(a) {
     setEditingId(a.id);
-    setForm({
-      asset_tag: a.asset_tag || '',
-      name: a.name || '',
-      category: a.category || 'Streets & Sidewalks',
-      location: a.location || '',
-      status: a.status || 'operational',
-      condition: a.condition || 'good',
-      manufacturer: a.manufacturer || '',
-      model_serial: a.model_serial || '',
-      installed_date: a.installed_date || '',
-      warranty_expires: a.warranty_expires || '',
-      maintenance_interval_days: a.maintenance_interval_days || 0,
-      last_maintained_at: a.last_maintained_at || '',
-      notes: a.notes || '',
-    });
+    setBaseForm(assetToForm(a));
+    setForm(assetToForm(a));
   }
 
   async function deleteAsset(a) {
@@ -147,9 +146,6 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
         body: JSON.stringify({}),
       });
       showToast(`Generated ${res.created_count || 0} preventive maintenance work order(s)`, 'ok');
-      if (res.created_count > 0) {
-        onWorkOrderCreated?.();
-      }
       await loadAssets();
     } catch (err) {
       showToast(err.message || 'Failed to generate PM work orders', 'error');
@@ -172,7 +168,6 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
         }),
       });
       showToast(`Created work order ${wo.work_order_number} for ${a.asset_tag}`, 'ok');
-      onWorkOrderCreated?.(wo);
       await loadAssets();
     } catch (err) {
       showToast(err.message || 'Failed to create work order', 'error');
@@ -222,25 +217,25 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '.6rem' }}>
             <div>
               <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Tag (auto if blank)</label>
-              <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => setForm((f) => ({ ...f, asset_tag: e.target.value }))} placeholder="e.g. HYD-014" />
+              <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-asset-name" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Name *</label>
-              <input id="assetsmanagetab-asset-name" className="input" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Oak & Main Fire Hydrant" />
+              <input id="assetsmanagetab-asset-name" className="input" required value={form.name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, name: value })); }} placeholder="e.g. Oak & Main Fire Hydrant" />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-category" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Category</label>
-              <select id="assetsmanagetab-category" className="input" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
+              <select id="assetsmanagetab-category" className="input" value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
                 {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
               <label htmlFor="assetsmanagetab-location" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Location</label>
-              <input id="assetsmanagetab-location" className="input" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="Address or intersection" />
+              <input id="assetsmanagetab-location" className="input" value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="Address or intersection" />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-status" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Status</label>
-              <select id="assetsmanagetab-status" className="input" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+              <select id="assetsmanagetab-status" className="input" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="operational">Operational</option>
                 <option value="needs_maintenance">Needs Maintenance</option>
                 <option value="out_of_service">Out of Service</option>
@@ -249,7 +244,7 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
             </div>
             <div>
               <label htmlFor="assetsmanagetab-condition" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Condition</label>
-              <select id="assetsmanagetab-condition" className="input" value={form.condition} onChange={(e) => setForm((f) => ({ ...f, condition: e.target.value }))}>
+              <select id="assetsmanagetab-condition" className="input" value={form.condition} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, condition: value })); }}>
                 <option value="excellent">Excellent</option>
                 <option value="good">Good</option>
                 <option value="fair">Fair</option>
@@ -259,28 +254,28 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
             </div>
             <div>
               <label htmlFor="assetsmanagetab-pm-interval-days-0-none" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>PM Interval (Days, 0 = none)</label>
-              <input id="assetsmanagetab-pm-interval-days-0-none" className="input" type="number" min={0} max={3650} value={form.maintenance_interval_days} onChange={(e) => setForm((f) => ({ ...f, maintenance_interval_days: e.target.value }))} />
+              <input id="assetsmanagetab-pm-interval-days-0-none" className="input" type="number" min={0} max={3650} value={form.maintenance_interval_days} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, maintenance_interval_days: value })); }} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-last-maintained" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Last Maintained</label>
-              <input id="assetsmanagetab-last-maintained" className="input" type="date" value={form.last_maintained_at} onChange={(e) => setForm((f) => ({ ...f, last_maintained_at: e.target.value }))} />
+              <input id="assetsmanagetab-last-maintained" className="input" type="date" value={form.last_maintained_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_maintained_at: value })); }} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-installed-date" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Installed Date</label>
-              <input id="assetsmanagetab-installed-date" className="input" type="date" value={form.installed_date} onChange={(e) => setForm((f) => ({ ...f, installed_date: e.target.value }))} />
+              <input id="assetsmanagetab-installed-date" className="input" type="date" value={form.installed_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, installed_date: value })); }} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-manufacturer" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Manufacturer</label>
-              <input id="assetsmanagetab-manufacturer" className="input" value={form.manufacturer} onChange={(e) => setForm((f) => ({ ...f, manufacturer: e.target.value }))} />
+              <input id="assetsmanagetab-manufacturer" className="input" value={form.manufacturer} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, manufacturer: value })); }} />
             </div>
             <div>
               <label htmlFor="assetsmanagetab-model-serial" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Model / Serial #</label>
-              <input id="assetsmanagetab-model-serial" className="input" value={form.model_serial} onChange={(e) => setForm((f) => ({ ...f, model_serial: e.target.value }))} />
+              <input id="assetsmanagetab-model-serial" className="input" value={form.model_serial} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, model_serial: value })); }} />
             </div>
           </div>
           <div>
             <label htmlFor="assetsmanagetab-notes" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Notes</label>
-            <input id="assetsmanagetab-notes" className="input" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Maintenance specifications or warranty notes" />
+            <input id="assetsmanagetab-notes" className="input" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} placeholder="Maintenance specifications or warranty notes" />
           </div>
           <div className="actions">
             <button type="submit" className="btn sm primary" disabled={saving}>
@@ -310,9 +305,10 @@ export default function AssetsManageTab({ onWorkOrderCreated }) {
           </div>
         </div>
 
+        {loadError && <LoadError message={loadError} onRetry={loadAssets} />}
         {loading ? (
-          <p className="muted">Loading assets…</p>
-        ) : assets.length === 0 ? (
+          <p className="muted" role="status">Loading assets…</p>
+        ) : assets.length === 0 ? !loadError && (
           <div className="empty-state">No municipal assets match the current filter.</div>
         ) : (
           <div role="region" aria-label="Asset Inventory" tabIndex={0} style={{ overflowX: 'auto' }}>

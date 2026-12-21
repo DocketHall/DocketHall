@@ -15,14 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { checkPdfFileBeforeUpload, getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import { downloadCsv } from '../../core/csv.js';
+import { changedFields } from '../records/shared/editDiff.js';
+import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
+import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
+import { fetchAllPages, usePagedList } from '../records/shared/usePagedList.js';
+import { usePdfUpload } from '../records/shared/usePdfUpload.js';
+
+const PAGE_SIZE = 200;
+const RESPONSES_PAGE_SIZE = 500;
 
 const NOTICE_TABS = ['list', 'create', 'notifications'];
 
@@ -49,6 +58,20 @@ const EMPTY_FORM = {
   is_published: true,
 };
 
+const noticeToForm = (n) => ({
+  title: n.title || '',
+  category: n.category || 'news',
+  summary: n.summary || '',
+  body: n.body || '',
+  department: n.department || '',
+  contact_info: n.contact_info || '',
+  attachment_url: n.attachment_url || '',
+  deadline_at: n.deadline_at || '',
+  expires_at: n.expires_at || '',
+  is_pinned: Boolean(n.is_pinned),
+  is_published: Boolean(n.is_published),
+});
+
 const NOTICE_NOTIFICATION_EVENTS = [
   {
     key: 'notices_responses',
@@ -62,117 +85,156 @@ const NOTICE_NOTIFICATION_EVENTS = [
   },
 ];
 
-export default function NoticesManagePage({ initialTab = '', initialNoticeId = null }) {
-  const [items, setItems] = useState([]);
-  const pg = usePagination(items, 25);
+export default function NoticesManagePage({ me = null, initialTab = '', initialNoticeId = null }) {
   const [catFilter, setCatFilter] = useState('');
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  // Values the open post was loaded with, so a save sends only edits.
+  const [baseForm, setBaseForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [tab, setTab] = useUrlTab('notices-manage', NOTICE_TABS, 'list', initialTab);
   const [attachFile, setAttachFile] = useState(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const attachFileRef = useRef(null);
   const [pdfWarn, setPdfWarn] = useState('');
   const [saving, setSaving] = useState(false);
   const [respPanel, setRespPanel] = useState(null);
   const showToast = useToast();
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
-  const loadItems = useCallback(async () => {
+  const loadPage = useCallback(async (offset) => {
     const params = new URLSearchParams();
     if (catFilter) params.set('category', catFilter);
     if (q.trim()) params.set('q', q.trim());
+    if (offset) params.set('offset', String(offset));
     const qs = params.toString() ? `?${params.toString()}` : '';
     const rows = await api(`/api/notices${qs}`);
-    setItems(Array.isArray(rows) ? rows : []);
+    return Array.isArray(rows) ? rows : [];
   }, [catFilter, q]);
+  const list = usePagedList(loadPage, { pageSize: PAGE_SIZE, delay: q ? 150 : 0 });
+  const { items, reload: loadItems } = list;
+  const pg = usePagination(items, 25);
 
   useEffect(() => {
-    loadItems().catch((e) => showToast(e.message, 'error'));
-  }, [loadItems, showToast]);
-
-  useEffect(() => {
-    const onAiAction = () => loadItems().catch(() => {});
+    const onAiAction = () => loadItems();
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadItems]);
 
+  // A chosen file belongs to one post: it must never follow staff to another one.
+  function clearAttachment() {
+    attachFileRef.current = null;
+    setAttachFile(null);
+    setPdfWarn('');
+    setFileInputKey((k) => k + 1);
+  }
+
+  async function handleFileChosen(e) {
+    const f = e.target.files?.[0] || null;
+    attachFileRef.current = f;
+    setAttachFile(f);
+    setPdfWarn('');
+    const res = await checkPdfFileBeforeUpload(f);
+    if (attachFileRef.current !== f || !res || res.compliant) return;
+    const textCheck = (res.checks || []).find((c) => c.id === 'text');
+    if (textCheck && textCheck.status === 'fail') {
+      setPdfWarn('WCAG 2.1 AA Warning: This PDF has no selectable text layer (scanned image). Run OCR before publishing.');
+    } else {
+      setPdfWarn(`WCAG 2.1 AA Warning: Uploaded PDF scored ${res.score}% (${res.summary}). Check Title, Language, and Tagged PDF settings.`);
+    }
+  }
+
+  function stopEditing() {
+    setEditingId(null);
+    setBaseForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM });
+    clearAttachment();
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
+    if (saving || !form.title.trim()) return;
     setSaving(true);
+    const payload = Object.fromEntries(
+      Object.entries(form).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]),
+    );
+    let id = editingId;
+    let base = baseForm;
     try {
-      const payload = {
-        ...form,
-        title: form.title.trim(),
-        summary: form.summary.trim(),
-        body: form.body.trim(),
-        department: form.department.trim(),
-        contact_info: form.contact_info.trim(),
-        attachment_url: form.attachment_url.trim(),
-        deadline_at: form.deadline_at || '',
-        expires_at: form.expires_at || '',
-      };
-      let saved;
-      if (editingId) {
-        saved = await api(`/api/notices/${editingId}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
-        showToast('Post updated', 'ok');
-      } else {
-        saved = await api('/api/notices', {
+      if (!id) {
+        // With a file to attach, the post stays a draft until the file is accepted.
+        const created = await api('/api/notices', {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(attachFile ? { ...payload, is_published: false } : payload),
         });
-        showToast('Post created', 'ok');
+        if (attachFile) {
+          id = created.id;
+          base = noticeToForm(created);
+          setEditingId(id);
+          setBaseForm(base);
+          pushAppUrl(`/app/notices-manage/${id}`);
+        }
       }
-      if (attachFile && saved?.id) {
-        const fd = new FormData();
-        fd.append('file', attachFile);
-        await api(`/api/notices/${saved.id}/attachment`, { method: 'POST', body: fd });
-        setAttachFile(null);
+      if (attachFile) {
+        const { attachment_url: url } = await uploadFile(`/api/notices/${id}/attachment`, attachFile);
+        payload.attachment_url = url;
+        base = { ...base, attachment_url: url };
+        setBaseForm(base);
+        setForm((f) => ({ ...f, attachment_url: url }));
+        clearAttachment();
       }
-      setForm({ ...EMPTY_FORM });
-      setEditingId(null);
+      if (id) {
+        const changes = changedFields(base, payload);
+        if (Object.keys(changes).length) {
+          await api(`/api/notices/${id}`, { method: 'PATCH', body: JSON.stringify(changes) });
+        }
+      }
+      showToast(editingId ? 'Post updated' : 'Post created', 'ok');
+      stopEditing();
       setTab('list');
-      await loadItems();
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(id && !editingId ? `Saved as a draft, not published. ${err.message}` : err.message, 'error');
     } finally {
       setSaving(false);
     }
+    await loadItems();
   };
 
-  const startEdit = useCallback((n, pushUrl = true) => {
-    setEditingId(n.id);
-    setTab('create', { skipUrl: true });
-    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
-      const target = `/app/notices-manage/${n.id}`;
-      if (location.pathname !== target) history.pushState(null, '', target);
+  function startEdit(n, pushUrl = true) {
+    if (editingId !== n.id) {
+      clearAttachment();
+      setEditingId(n.id);
+      setBaseForm(noticeToForm(n));
+      setForm(noticeToForm(n));
     }
-    setForm({
-      title: n.title || '',
-      category: n.category || 'news',
-      summary: n.summary || '',
-      body: n.body || '',
-      department: n.department || '',
-      contact_info: n.contact_info || '',
-      attachment_url: n.attachment_url || '',
-      deadline_at: n.deadline_at || '',
-      expires_at: n.expires_at || '',
-      is_pinned: Boolean(n.is_pinned),
-      is_published: Boolean(n.is_published),
-    });
+    setTab('create', { skipUrl: true });
+    const target = `/app/notices-manage/${n.id}`;
+    if (pushUrl && location.pathname !== target) pushAppUrl(target);
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
-  }, [setTab]);
+  }
 
-  useEffect(() => {
-    if (typeof location === 'undefined' || items.length === 0) return;
-    const m = location.pathname.match(/^\/app\/notices-manage\/(\d+)$/);
-    const targetId = m ? Number(m[1]) : initialNoticeId;
-    if (!targetId || editingId === targetId) return;
-    const found = items.find((n) => n.id === targetId);
-    if (found) startEdit(found, false);
-  }, [editingId, initialNoticeId, items, startEdit]);
+  useDetailFromUrl({
+    initialId: initialNoticeId,
+    selectedId: editingId,
+    items,
+    ready: list.loaded || Boolean(list.error),
+    onOpen: (n) => startEdit(n, false),
+    onClose: () => { if (editingId) stopEditing(); },
+    fetchOne: (id) => api(`/api/notices/${id}`),
+    onError: (err) => showToast(err.message || 'That post could not be opened', 'error'),
+  });
+
+  async function openResponses(n) {
+    try {
+      const rows = await fetchAllPages(
+        async (offset) => (await api(`/api/notices/${n.id}/responses?limit=${RESPONSES_PAGE_SIZE}&offset=${offset}`)).items || [],
+        RESPONSES_PAGE_SIZE,
+      );
+      setRespPanel({ notice: n, items: rows });
+    } catch (err) {
+      showToast(err.message || 'Failed to load responses', 'error');
+    }
+  }
 
   return (
     <section id="section-notices-manage">
@@ -183,16 +245,13 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
 
       <div className="tabs" role="tablist" aria-label="Public notices sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
-          All Posts ({items.length})
+          All Posts ({items.length}{list.hasMore ? '+' : ''})
         </button>
         <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'create' ? ' active' : ''}`}
           onClick={() => {
-            if (editingId) {
-              setEditingId(null);
-              setForm({ ...EMPTY_FORM });
-            }
+            if (editingId) stopEditing();
             setTab('create');
           }}
         >
@@ -215,7 +274,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 required
                 placeholder="e.g. Public Hearing: Zoning Ordinance Amendment / Street Sweeping RFP"
                 value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }}
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -223,7 +282,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               <select
                 id="notice-cat"
                 value={form.category}
-                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}
               >
                 {NOTICE_CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>{c.label}</option>
@@ -236,7 +295,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 id="notice-dept"
                 placeholder="e.g. Public Works, City Clerk"
                 value={form.department}
-                onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, department: value })); }}
               />
             </div>
           </div>
@@ -247,7 +306,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               id="notice-summary"
               placeholder="1–2 sentence overview for residents or vendors..."
               value={form.summary}
-              onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
+              onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, summary: value })); }}
             />
           </div>
 
@@ -258,7 +317,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               rows={4}
               placeholder="Full announcement, hearing time/location, bid specifications, or job qualifications..."
               value={form.body}
-              onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
+              onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
             />
             {getLinkTextWarnings(form.body).map((w) => (
               <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
@@ -272,7 +331,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 id="notice-contact"
                 placeholder="e.g. clerk@city.gov or City Hall dropbox"
                 value={form.contact_info}
-                onChange={(e) => setForm((f) => ({ ...f, contact_info: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_info: value })); }}
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 200 }}>
@@ -281,27 +340,15 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 id="notice-url"
                 placeholder="https://... or upload below"
                 value={form.attachment_url}
-                onChange={(e) => setForm((f) => ({ ...f, attachment_url: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, attachment_url: value })); }}
               />
               <input
+                key={fileInputKey}
                 type="file"
                 aria-label="Upload notice attachment"
                 accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
                 style={{ marginTop: 4, fontSize: '.8rem' }}
-                onChange={async (e) => {
-                  const f = e.target.files?.[0] || null;
-                  setAttachFile(f);
-                  setPdfWarn('');
-                  const res = await checkPdfFileBeforeUpload(f);
-                  if (res && !res.compliant) {
-                    const textCheck = (res.checks || []).find((c) => c.id === 'text');
-                    if (textCheck && textCheck.status === 'fail') {
-                      setPdfWarn('WCAG 2.1 AA Warning: This PDF has no selectable text layer (scanned image). Run OCR before publishing.');
-                    } else {
-                      setPdfWarn(`WCAG 2.1 AA Warning: Uploaded PDF scored ${res.score}% (${res.summary}). Check Title, Language, and Tagged PDF settings.`);
-                    }
-                  }
-                }}
+                onChange={handleFileChosen}
               />
               {pdfWarn && (
                 <div className="muted" role="alert" style={{ color: '#92400e', fontSize: '.8rem', marginTop: 4 }}>
@@ -315,7 +362,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 id="notice-deadline"
                 type="date"
                 value={form.deadline_at}
-                onChange={(e) => setForm((f) => ({ ...f, deadline_at: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, deadline_at: value })); }}
               />
             </div>
             <div className="field" style={{ minWidth: 150 }}>
@@ -324,7 +371,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 id="notice-expires"
                 type="date"
                 value={form.expires_at}
-                onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, expires_at: value })); }}
               />
             </div>
           </div>
@@ -335,7 +382,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 type="checkbox"
                 style={{ width: 'auto', flexShrink: 0 }}
                 checked={form.is_published}
-                onChange={(e) => setForm((f) => ({ ...f, is_published: e.target.checked }))}
+                onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_published: checked })); }}
               />
               <span>Published on Public Portal</span>
             </label>
@@ -344,7 +391,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 type="checkbox"
                 style={{ width: 'auto', flexShrink: 0 }}
                 checked={form.is_pinned}
-                onChange={(e) => setForm((f) => ({ ...f, is_pinned: e.target.checked }))}
+                onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_pinned: checked })); }}
               />
               <span>Pin to top</span>
             </label>
@@ -358,7 +405,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
               <button
                 type="button"
                 className="btn"
-                onClick={() => { setEditingId(null); setForm({ ...EMPTY_FORM }); setTab('list'); }}
+                onClick={() => { stopEditing(); setTab('list'); }}
               >
                 Cancel
               </button>
@@ -372,7 +419,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
       <>
       <div className="card">
         <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>All Posts ({items.length})</h2>
+          <h2 style={{ margin: 0 }}>All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
               <option value="">All Categories</option>
@@ -389,7 +436,10 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           </div>
         </div>
 
-        {items.length === 0 ? (
+        {list.error && <LoadError message={list.error} onRetry={loadItems} />}
+        {list.loading && !items.length ? (
+          <p className="muted" role="status">Loading posts…</p>
+        ) : items.length === 0 ? !list.error && (
           <p className="muted">No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</p>
         ) : (
           <>
@@ -431,14 +481,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                           type="button"
                           className="btn sm"
                           aria-label={`Responses for ${n.title}`}
-                          onClick={async () => {
-                            try {
-                              const d = await api(`/api/notices/${n.id}/responses`);
-                              setRespPanel({ notice: n, items: d.items || [] });
-                            } catch (e) {
-                              showToast(e.message || 'Failed to load responses', 'error');
-                            }
-                          }}
+                          onClick={() => openResponses(n)}
                         >
                           Responses
                         </button>
@@ -484,6 +527,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
             onPageChange={pg.setPage}
             onPageSizeChange={pg.setPageSize}
           />
+          <LoadMore list={list} noun="posts" />
           </>
         )}
       </div>
@@ -499,15 +543,10 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
                 <button
                   type="button"
                   className="btn sm"
-                  onClick={() => {
-                    const rows = [['Name', 'Email', 'Phone', 'Organization', 'Note', 'Submitted']];
-                    respPanel.items.forEach((r) => rows.push([r.applicant_name, r.applicant_email, r.applicant_phone, r.organization, r.cover_note, r.created_at || '']));
-                    const csv = rows.map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-                    a.download = `notice-${respPanel.notice.id}-responses.csv`;
-                    a.click();
-                  }}
+                  onClick={() => downloadCsv(`notice-${respPanel.notice.id}-responses.csv`, [
+                    ['Name', 'Email', 'Phone', 'Organization', 'Note', 'Submitted'],
+                    ...respPanel.items.map((r) => [r.applicant_name, r.applicant_email, r.applicant_phone, r.organization, r.cover_note, r.created_at]),
+                  ])}
                 >
                   Export CSV
                 </button>
@@ -549,6 +588,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         events={NOTICE_NOTIFICATION_EVENTS}
       />
       )}
+      {overrideDialog}
     </section>
   );
 }

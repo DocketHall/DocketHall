@@ -43,13 +43,15 @@ class SecurityAuditRound14StaticGuards(unittest.TestCase):
         pdf_src = self._func_src("api/app/agendas/item_documents.py", "view_document_as_pdf")
         self.assertIn('"Cache-Control": "private, no-store"', pdf_src)
 
-        for fn_name in (
-            "upload_council_submission_document",
-            "approve_council_submission_document",
-            "accept_council_submission",
+        # Attachments are checked against the agenda the accepted item is on now, by _lock_accepted_item.
+        for fn_name, guard in (
+            ("_lock_accepted_item", "_require_agenda_not_finalized("),
+            ("upload_council_submission_document", "_lock_accepted_item(conn"),
+            ("approve_council_submission_document", "_lock_accepted_item(conn"),
+            ("accept_council_submission", "_require_agenda_not_finalized("),
         ):
             fn_src = self._func_src("api/app/agendas/council_submissions.py", fn_name)
-            self.assertIn("_require_agenda_not_finalized(", fn_src, f"{fn_name} missing finalized agenda guard")
+            self.assertIn(guard, fn_src, f"{fn_name} missing finalized agenda guard")
 
     def test_permit_documents_enforce_inspection_ownership_survey_perm_and_delete_authz(self):
         """Permit document uploads must scope inspection_id to permit_id, gate parcel creation, and restrict deletes."""

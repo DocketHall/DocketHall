@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatApiError } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 
 const STANCE_LABELS = {
@@ -36,17 +37,18 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [loadErr, setLoadErr] = useState(false);
 
   const loadSpeakers = useCallback(async () => {
     if (!agendaId) return;
     try {
       const r = await fetch(`/api/agendas/public/${agendaId}/speakers`);
-      if (r.ok) {
-        const d = await r.json();
-        setSpeakers(Array.isArray(d) ? d : []);
-      }
+      if (!r.ok) throw new Error('Speaker list unavailable');
+      const d = await r.json();
+      setSpeakers(Array.isArray(d) ? d : []);
+      setLoadErr(false);
     } catch {
-      // ignore
+      setLoadErr(true);
     }
   }, [agendaId]);
 
@@ -73,7 +75,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.detail || 'Could not submit speaker sign-up');
+      if (!r.ok) throw new Error(formatApiError(d, 'Could not submit speaker sign-up'));
       saveKnownContact({ name: speakerName, email, organization });
       setMsg(`Signed up! You are #${d.queue_order} in the speaker queue.`);
       setTopicNote('');
@@ -88,6 +90,12 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
   return (
     <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
       <h4 style={{ margin: '0 0 .5rem' }}>Public Speaker Sign-Up ({speakers.length})</h4>
+      {loadErr && (
+        <p role="alert" style={{ color: '#b91c1c', fontSize: '.85rem', margin: '0 0 .5rem' }}>
+          The speaker list could not be loaded.{' '}
+          <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
+        </p>
+      )}
       {speakers.length > 0 && (
         <div style={{ display: 'grid', gap: '.35rem', marginBottom: '.75rem' }}>
           {speakers.map((s) => (

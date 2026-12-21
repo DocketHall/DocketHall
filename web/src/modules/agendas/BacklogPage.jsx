@@ -22,6 +22,7 @@ import { api, formatSize, todayIso } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
+import LoadError from './LoadError.jsx';
 
 const MONTHS = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -57,6 +58,7 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   const [recMonth, setRecMonth] = useState('1');
   const [notes, setNotes] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const showToast = useToast();
 
   useEffect(() => {
@@ -76,8 +78,9 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!context) return;
+    if (!context || busy) return;
     setErr('');
+    setBusy(true);
     try {
       await api('/api/agendas/backlog', {
         method: 'POST',
@@ -98,6 +101,8 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
       onClose?.();
     } catch (error) {
       setErr(error.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -161,7 +166,7 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
         {err && <div className="error-msg" role="alert">{err}</div>}
         <div className="modal-footer">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary">Create Todo</button>
+          <button type="submit" className="btn primary" disabled={busy}>Create Todo</button>
         </div>
       </form>
       </div>
@@ -188,6 +193,9 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
   const [description, setDescription] = useState('');
   const [folder, setFolder] = useState('');
   const [formErr, setFormErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
 
   const [tab, setTab] = useState('list');
   const [search, setSearch] = useState('');
@@ -210,11 +218,16 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
     setAgendas((Array.isArray(ags) ? ags : []).filter(a => !isAgendaFinalized(a, cats)));
     setBodies(Array.isArray(prefs.bodies) ? prefs.bodies : []);
     setSections(Array.isArray(prefs.sections) ? prefs.sections : []);
-  }, [onBacklogCount]);
+    setLoaded(true);
+    setLoadErr('');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'The backlog could not be loaded.')), [loadAll]);
 
   useEffect(() => {
-    loadAll().catch(e => showToast(e.message, 'error'));
-  }, [loadAll, showToast]);
+    loadFirst();
+  }, [loadFirst]);
 
   useEffect(() => {
     const onAiAction = () => loadAll().catch(() => {});
@@ -248,7 +261,9 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setFormErr('');
+    setBusy(true);
     try {
       await api('/api/agendas/backlog', {
         method: 'POST',
@@ -274,6 +289,8 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
       await loadAll();
     } catch (err) {
       setFormErr(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -382,7 +399,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
             <label htmlFor="backlog-desc">Description / Notes</label>
             <textarea id="backlog-desc" rows={2} placeholder="Details, follow-up notes, or context..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <button type="submit" className="btn primary">Add to Backlog</button>
+          <button type="submit" className="btn primary" disabled={busy}>Add to Backlog</button>
           {formErr && <div className="error-msg" role="alert">{formErr}</div>}
         </form>
       </div>
@@ -422,7 +439,10 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
           </div>
         </div>
 
-        {!filteredItems.length ? (
+        {!loaded ? (loadErr
+          ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
+          : <p className="muted" role="status">Loading…</p>
+        ) : !filteredItems.length ? (
           <p className="muted">No matching todos or backlog items.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
@@ -447,7 +467,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                       e.preventDefault();
                       setDragOverId(null);
                       for (const f of Array.from(e.dataTransfer.files)) {
-                        try { await uploadDoc(it.id, f); } catch (err) { showToast(err.message, 'error'); }
+                        try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${err.message}`, 'error'); }
                       }
                     }
                   }}
@@ -618,7 +638,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         onChange={async (e) => {
                           const f = e.target.files?.[0];
                           if (f) {
-                            try { await uploadDoc(it.id, f); } catch (err) { showToast(err.message, 'error'); }
+                            try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${err.message}`, 'error'); }
                           }
                           e.target.value = '';
                         }}

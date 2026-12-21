@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import LoadError from './LoadError.jsx';
 
 export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker }) {
   const showToast = useToast();
@@ -25,14 +26,16 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   const [walkinName, setWalkinName] = useState('');
   const [walkinItemId, setWalkinItemId] = useState('');
   const [adding, setAdding] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
 
   const loadSpeakers = useCallback(async () => {
     if (!agendaId) return;
     try {
       const list = await api(`/api/agendas/${agendaId}/speakers`);
       setSpeakers(Array.isArray(list) ? list : []);
-    } catch {
-      // ignore
+      setLoadErr('');
+    } catch (err) {
+      setLoadErr(err.message || 'The speaker queue could not be loaded.');
     }
   }, [agendaId]);
 
@@ -83,6 +86,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 
+      {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={loadSpeakers} />}
       {speakers.length > 0 && (
         <div style={{ display: 'grid', gap: '.35rem', maxHeight: 200, overflowY: 'auto', marginBottom: '.55rem' }}>
           {speakers.map((s) => (

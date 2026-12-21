@@ -384,11 +384,7 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">CSV file: {_esc(doc["filename"])}</p>',
-    ]
+def _render_csv_body_html(data: bytes) -> str:
     text = data.decode("utf-8", errors="replace")
     rows = []
     rows_truncated = False
@@ -398,7 +394,15 @@ def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
                 rows_truncated = True
                 break
             rows.append(r)
-    parts.append(_render_table_html(rows, "(Empty CSV)", truncated=rows_truncated))
+    return _render_table_html(rows, "(Empty CSV)", truncated=rows_truncated)
+
+
+def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+    parts = [
+        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
+        f'<p class="meta">CSV file: {_esc(doc["filename"])}</p>',
+        _render_csv_body_html(data),
+    ]
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 

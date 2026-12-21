@@ -39,15 +39,21 @@ def _iso(v) -> str:
     return v.isoformat() if v else ""
 
 
-def _fetch_docs(conn, complaint_id: int, include_confidential: bool) -> list[dict]:
+def _fetch_docs(
+    conn, complaint_id: int, include_confidential: bool, include_pending: bool = False
+) -> list[dict]:
+    """Case documents. Resident uploads awaiting review are left out unless asked for:
+    only case staff and the filer may see those."""
     sql = """
         SELECT id, complaint_id, doc_category, is_confidential, title, filename,
-               content_type, size_bytes, uploaded_by, created_at
+               content_type, size_bytes, uploaded_by, created_at, pending_review
         FROM complaint_documents
         WHERE complaint_id = %s
     """
     if not include_confidential:
         sql += " AND is_confidential = FALSE"
+    if not include_pending:
+        sql += " AND pending_review = FALSE"
     sql += " ORDER BY id ASC"
     rows = conn.execute(sql, (complaint_id,)).fetchall()
     return [
@@ -56,6 +62,7 @@ def _fetch_docs(conn, complaint_id: int, include_confidential: bool) -> list[dic
             "complaint_id": r[1],
             "doc_category": r[2],
             "is_confidential": r[3],
+            "pending_review": r[10],
             "title": r[4],
             "filename": r[5],
             "content_type": r[6],
@@ -65,6 +72,23 @@ def _fetch_docs(conn, complaint_id: int, include_confidential: bool) -> list[dic
         }
         for r in rows
     ]
+
+
+# Activity notes that never carry private text, so they may be shown as stored.
+_PUBLIC_NOTE_ACTIONS = {"submitted", "updated", "notice_of_violation"}
+MESSAGE_ACTIVITY_NOTE = "Message exchanged with staff"
+
+
+def _public_activity_note(action: str, note: str) -> str:
+    """Activity note as shown outside City Hall. Messages, inspector notes and file names
+    are private, and rows written by earlier versions contain them, so redact on read."""
+    if action in _PUBLIC_NOTE_ACTIONS:
+        return note or ""
+    return {
+        "message": MESSAGE_ACTIVITY_NOTE,
+        "reinspection": "Reinspection recorded",
+        "document_uploaded": "Document added",
+    }.get(action, "Case updated")
 
 
 def _mask_activity_actor(
@@ -122,7 +146,7 @@ def _fetch_activity(
             "action": r[2],
             "actor_username": _mask_activity_actor(r[2], r[3] or "", include_internal, include_complainant_private, complainant_username),
             "is_internal": r[4],
-            "note": r[5],
+            "note": r[5] if include_internal else _public_activity_note(r[2], r[5]),
             "created_at": _iso(r[6]),
         }
         for r in rows
@@ -160,17 +184,21 @@ def _fetch_messages(
     ]
 
 
-def _batch_fetch_docs(conn, complaint_ids: list[int], include_confidential: bool) -> dict[int, list[dict]]:
+def _batch_fetch_docs(
+    conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool = False
+) -> dict[int, list[dict]]:
     if not complaint_ids:
         return {}
     sql_q = """
         SELECT id, complaint_id, doc_category, is_confidential, title, filename,
-               content_type, size_bytes, uploaded_by, created_at
+               content_type, size_bytes, uploaded_by, created_at, pending_review
         FROM complaint_documents
         WHERE complaint_id = ANY(%s)
     """
     if not include_confidential:
         sql_q += " AND is_confidential = FALSE"
+    if not include_pending:
+        sql_q += " AND pending_review = FALSE"
     sql_q += " ORDER BY id ASC"
     out: dict[int, list[dict]] = {}
     for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
@@ -179,6 +207,7 @@ def _batch_fetch_docs(conn, complaint_ids: list[int], include_confidential: bool
             "complaint_id": r[1],
             "doc_category": r[2],
             "is_confidential": r[3],
+            "pending_review": r[10],
             "title": r[4],
             "filename": r[5],
             "content_type": r[6],
@@ -217,7 +246,7 @@ def _batch_fetch_activity(
                 r[2], r[3] or "", include_internal, include_complainant_private, cnames.get(r[1], "")
             ),
             "is_internal": r[4],
-            "note": r[5],
+            "note": r[5] if include_internal else _public_activity_note(r[2], r[5]),
             "created_at": _iso(r[6]),
         })
     return out
@@ -453,6 +482,43 @@ def _serialize_private(
     return base
 
 
+def _load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -> dict:
+    """Full case detail for the staff workspace; every staff action returns this shape."""
+    if row is None:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
+            (complaint_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+    visibility = {"include_complainant_private": can_view_private, "complainant_username": row[6] or ""}
+    out = _serialize_private(
+        row,
+        docs=_fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=True),
+        activity=_fetch_activity(conn, complaint_id, include_internal=True, **visibility),
+        messages=_fetch_messages(conn, complaint_id, include_internal=True, **visibility),
+        include_internal=True,
+        include_complainant_private=can_view_private,
+        reinspections=_fetch_reinspections(conn, complaint_id),
+        linked_code_section=_fetch_linked_code_section(conn, row[32]),
+    )
+    out["restricted_document_count"] = _restricted_doc_counts(conn, [complaint_id], can_view_private).get(complaint_id, 0)
+    return out
+
+
+def _restricted_doc_counts(conn, complaint_ids: list[int], can_view_private: bool) -> dict[int, int]:
+    """Confidential files hidden from this viewer, so staff know evidence exists."""
+    if can_view_private or not complaint_ids:
+        return {}
+    return dict(
+        conn.execute(
+            "SELECT complaint_id, COUNT(*) FROM complaint_documents "
+            "WHERE complaint_id = ANY(%s) AND is_confidential GROUP BY complaint_id",
+            (complaint_ids,),
+        ).fetchall()
+    )
+
+
 class ComplaintCreateIn(BaseModel):
     intake_channel: str = Field(default="written", max_length=32)
     is_anonymous: bool = False
@@ -508,6 +574,10 @@ class ReinspectionIn(BaseModel):
     resolve_if_compliant: bool = False
 
 
+class ComplaintDocumentPatch(BaseModel):
+    is_confidential: bool
+
+
 class NoticeOfViolationIn(BaseModel):
     issuing_official: str = Field(..., max_length=200)
     violation_datetime: str = Field(default="", max_length=64)
@@ -542,13 +612,13 @@ def _create_complaint_row(
     cphone = "" if is_anon else body.complainant_phone.strip()
     caddr = "" if is_anon else body.complainant_address.strip()
 
-    staff_on_behalf = (
-        allow_staff_channel
-        and (
-            channel == "oral"
-            or (bool(cname) and user is not None and cname.lower() != user["username"].lower())
-        )
+    # Staff log paper complaints for others, often unsigned. Link a filing to the staff
+    # member only when the complainant details are recognizably their own.
+    is_own_filing = user is not None and (
+        cname.lower() == user["username"].lower()
+        or (bool(cemail) and cemail.lower() == (user.get("email") or "").lower())
     )
+    staff_on_behalf = allow_staff_channel and (channel == "oral" or not is_own_filing)
     if is_anon or staff_on_behalf or not user:
         uid = None
         uname = ""

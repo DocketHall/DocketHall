@@ -61,7 +61,7 @@ class SpeakerPatch(BaseModel):
 
 class LiveBoardPatch(BaseModel):
     live_item_id: int | None = None
-    live_board_active: bool = True
+    live_board_active: bool | None = None
 
 
 def _row_to_speaker(r, include_contact: bool = False) -> dict:
@@ -206,7 +206,7 @@ def get_public_live_board(agenda_id: int, response: Response):
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Agenda not found")
         ag = conn.execute(
-            "SELECT id, title, meeting_date, meeting_time, status, live_item_id, live_board_active "
+            "SELECT id, title, meeting_date, meeting_time, status, live_item_id, live_board_active, minutes_status "
             "FROM agendas WHERE id = %s",
             (agenda_id,),
         ).fetchone()
@@ -229,7 +229,11 @@ def get_public_live_board(agenda_id: int, response: Response):
     items_summary = []
     active_item = None
     live_item_id = ag[5]
+    # Recorded votes are draft minutes: public only while the board is broadcasting or once approved.
+    show_votes = bool(ag[6]) or ag[7] == "approved"
     for r in item_rows:
+        if not show_votes:
+            r = (*r[:5], "", "", "", "", [])
         rc = r[9] if isinstance(r[9], list) else []
         it_obj = {
             "id": r[0],
@@ -251,25 +255,9 @@ def get_public_live_board(agenda_id: int, response: Response):
             "minutes_action": it_obj["minutes_action"],
             "minutes_vote": it_obj["minutes_vote"],
         })
-        if live_item_id and it_obj["id"] == live_item_id:
+        # Show the first item until the clerk selects one.
+        if active_item is None or it_obj["id"] == live_item_id:
             active_item = it_obj
-
-    if not active_item and item_rows:
-        r0 = item_rows[0]
-        rc0 = r0[9] if isinstance(r0[9], list) else []
-        active_item = {
-            "id": r0[0],
-            "position": r0[1],
-            "title": r0[2],
-            "section": r0[3] or "",
-            "recommended_motion": r0[4] or "",
-            "minutes_action": r0[5] or "",
-            "minutes_motion_by": r0[6] or "",
-            "minutes_second_by": r0[7] or "",
-            "minutes_vote": r0[8] or "",
-            "minutes_roll_call": rc0,
-            "tally": _tally_roll_call(rc0),
-        }
 
     speakers = [_row_to_speaker(r, include_contact=False) for r in speaker_rows]
     active_speaker = next((s for s in speakers if s["status"] == "speaking"), None)
@@ -405,9 +393,10 @@ def update_live_board(
             if not it:
                 raise HTTPException(status_code=400, detail="Item does not belong to this agenda")
         row = conn.execute(
-            "UPDATE agendas SET live_item_id = %s, live_board_active = %s, updated_at = now() "
+            "UPDATE agendas SET live_item_id = CASE WHEN %s THEN %s ELSE live_item_id END, "
+            "live_board_active = COALESCE(%s, live_board_active), updated_at = now() "
             "WHERE id = %s RETURNING id, live_item_id, live_board_active",
-            (body.live_item_id, body.live_board_active, agenda_id),
+            ("live_item_id" in body.model_fields_set, body.live_item_id, body.live_board_active, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")

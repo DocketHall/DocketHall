@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import ast
 import pathlib
-import sys
 import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -180,7 +179,7 @@ class TestRound35Storage404DateValidationAndRateLimit(unittest.TestCase):
                 "records.py",
                 (
                     "download_public_file",
-                    "download_foia_fulfillment_file",
+                    "_foia_file_response",
                     "download_record_file",
                     "check_record_file_compliance",
                 ),
@@ -210,48 +209,20 @@ class TestRound35WorkflowAndPrivilegeHygiene(unittest.TestCase):
     """Finding 7: AI decide_council_submission requires pending status; run-retention requires infra admin."""
 
     def test_decide_council_submission_requires_pending(self):
-        src, tree = _parse_file("ai_tools_ext/exec_civic.py")
-        fn_src = ast.get_source_segment(src, _find_func(tree, "execute_civic_ext_tool")) or ""
-        self.assertIn('if sub[6] != "pending":', fn_src)
+        src, tree = _parse_file("ai_assistant/rest_actions.py")
+        fn_src = ast.get_source_segment(src, _find_func(tree, "_decide_council_submission")) or ""
+        self.assertIn("accept_council_submission(", fn_src)
+        self.assertIn("decline_council_submission(", fn_src)
+        rest_src, rest_tree = _parse_file("agendas/council_submissions.py")
+        for name in ("accept_council_submission", "decline_council_submission"):
+            route_src = ast.get_source_segment(rest_src, _find_func(rest_tree, name)) or ""
+            self.assertIn('!= "pending":', route_src)
 
     def test_run_retention_requires_infra_admin(self):
         src, tree = _parse_file("backup/offsite_and_demo.py")
         fn_src = ast.get_source_segment(src, _find_func(tree, "trigger_retention_policies")) or ""
         self.assertIn("Depends(require_infra_admin)", fn_src)
         self.assertNotIn('require_permission("settings.manage")', fn_src)
-
-    @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
-    def test_decide_council_submission_rejects_already_decided(self):
-        if str(API_ROOT) not in sys.path:
-            sys.path.insert(0, str(API_ROOT))
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
-
-        class _FakeResult:
-            def __init__(self, row):
-                self._row = row
-
-            def fetchone(self):
-                return self._row
-
-        class _FakeConn:
-            def __init__(self):
-                self.queries = []
-
-            def execute(self, q, params=()):
-                self.queries.append((q, params))
-                return _FakeResult((9, "Old Proposal", "Desc", "New Business", "", "", "accepted"))
-
-        conn = _FakeConn()
-        res, act = execute_civic_ext_tool(
-            conn,
-            "decide_council_submission",
-            {"submission_id": 9, "decision": "decline"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
-        self.assertFalse(res["ok"])
-        self.assertIsNone(act)
-        self.assertEqual(len(conn.queries), 1)
 
 
 if __name__ == "__main__":

@@ -15,34 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { LoadError } from '../records/shared/ListStatus.jsx';
+import { usePagedList } from '../records/shared/usePagedList.js';
 import { StatusBadge } from './constants.jsx';
 
 export default function MyComplaintsPage({ onNavigate }) {
   const showToast = useToast();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const loadMine = useCallback(async () => (await api('/api/complaints/mine')).items || [], []);
+  const mine = usePagedList(loadMine, { pageSize: Infinity });
+  const { items, setItems, loading } = mine;
   const [replyById, setReplyById] = useState({});
   const [sendingId, setSendingId] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const data = await api('/api/complaints/mine');
-        if (active) setItems(data.items || []);
-      } catch (err) {
-        if (active) showToast(err.message || 'Failed to load your complaints', 'error');
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [showToast]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -59,9 +45,10 @@ export default function MyComplaintsPage({ onNavigate }) {
       </div>
 
       <div className="card">
+        {mine.error && <LoadError message={mine.error} onRetry={mine.reload} />}
         {loading ? (
-          <p className="muted">Loading your complaints...</p>
-        ) : items.length === 0 ? (
+          <p className="muted" role="status">Loading your complaints...</p>
+        ) : items.length === 0 ? !mine.error && (
           <p className="muted">You have not filed any tracked complaints yet.</p>
         ) : (
           <div style={{ display: 'grid', gap: 12 }}>
@@ -126,7 +113,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                       style={{ flex: 1 }}
                       placeholder="Reply to city staff..."
                       value={replyById[c.id] || ''}
-                      onChange={(e) => setReplyById((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}
                     />
                     <button
                       type="submit"

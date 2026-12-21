@@ -16,7 +16,6 @@
 """Staff agenda management and supporting document object storage."""
 """Agenda preferences, branding, logos, and templates routes."""
 import io
-import json
 import urllib.parse
 import uuid
 
@@ -24,12 +23,15 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from PIL import Image as PILImage
+from psycopg import sql
+from psycopg.types.json import Jsonb
 
 from ..audit import record_audit
 from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode
 from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
 
 PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+from ..civic_time import city_timezone, is_valid_timezone
 from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
@@ -58,9 +60,11 @@ def get_preferences(_: dict = Depends(get_staff_user)):
 @router.get("/preferences/branding")
 def get_preferences_branding():
     with pool.connection() as conn:
-        prefs = _load_preferences(conn)
+        prefs = _general_preferences(conn)
     return {
         "city_title": prefs.get("city_title", ""),
+        "city_timezone": prefs["city_timezone"],
+        "city_timezone_effective": prefs["city_timezone_effective"],
         "has_city_logo": bool(prefs.get("has_city_logo", False)),
         "has_hero_image": bool(prefs.get("has_hero_image", False)),
         "alert_enabled": bool(prefs.get("alert_enabled", False)),
@@ -107,100 +111,84 @@ def _validate_optional_http_url(url: str, field_label: str) -> str:
     return clean
 
 
+def _general_preferences(conn) -> dict:
+    row = conn.execute("SELECT city_timezone FROM agenda_preferences WHERE id = 1").fetchone()
+    return {
+        **_load_preferences(conn),
+        "city_timezone": (row[0] if row else "") or "",
+        # What dates and deadlines use now, including the default when none is chosen.
+        "city_timezone_effective": city_timezone(conn).key,
+    }
+
+
+def _clean_timezone(value: str) -> str:
+    clean = (value or "").strip()
+    if clean and not is_valid_timezone(clean):
+        raise HTTPException(status_code=400, detail="Time zone must be a name such as America/Chicago")
+    return clean
+
+
+_GENERAL_TEXT_FIELDS = (
+    "city_title", "alert_title", "alert_message", "alert_link_label", "footer_text",
+    "city_website_label", "directory_label", "home_heading", "home_intro_body", "home_blog_heading",
+)
+_GENERAL_URL_FIELDS = {
+    "alert_link_url": "Alert link URL",
+    "city_website_url": "Main city website URL",
+    "directory_url": "Contact / Directory URL",
+}
+_GENERAL_COLOR_FIELDS = {
+    "theme_primary": "Primary color",
+    "theme_secondary": "Secondary color",
+    "theme_tint": "Highlight tint color",
+    "theme_bg": "Page background color",
+    "theme_surface": "Card & sidebar color",
+    "theme_header_bg": "Header background color",
+}
+
+
+def _general_preference_updates(body: GeneralPreferencesIn) -> dict:
+    """Validated column values for the fields that were sent; omitted or null fields are left out."""
+    sent = {f: getattr(body, f) for f in body.model_fields_set if getattr(body, f) is not None}
+    out: dict = {}
+    for field, value in sent.items():
+        if field in _GENERAL_TEXT_FIELDS:
+            out[field] = value.strip()
+        elif field in _GENERAL_URL_FIELDS:
+            out[field] = _validate_optional_http_url(value, _GENERAL_URL_FIELDS[field])
+        elif field in _GENERAL_COLOR_FIELDS:
+            out[field] = _validate_hex_color(value, DEFAULT_THEME_COLORS[field], _GENERAL_COLOR_FIELDS[field])
+        elif field == "city_timezone":
+            out[field] = _clean_timezone(value)
+        elif field == "home_hidden_cards":
+            out[field] = Jsonb([c.strip().lower() for c in value if c and c.strip()])
+        elif field == "home_blog_count":
+            if not 1 <= int(value) <= 20:
+                raise HTTPException(status_code=400, detail="Main page blog entry count must be between 1 and 20")
+            out[field] = int(value)
+        else:
+            out[field] = value
+    return out
+
+
+def _save_preference_columns(conn, updates: dict) -> None:
+    """Write only the named columns. Keys come from the request models, never from raw input."""
+    conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+    if updates:
+        assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(col)) for col in updates)
+        conn.execute(
+            sql.SQL("UPDATE agenda_preferences SET {}, updated_at = now() WHERE id = 1").format(assignments),
+            tuple(updates.values()),
+        )
+
+
 @router.put("/preferences/general")
 def update_general_preferences(body: GeneralPreferencesIn, user: dict = Depends(get_staff_user)):
+    """Change only the settings that were sent, so one form never resets another's (such as an active alert)."""
     require_not_demo_mode("Updating site branding and general preferences")
-    alert_url = _validate_optional_http_url(body.alert_link_url, "Alert link URL")
-    city_url = _validate_optional_http_url(body.city_website_url, "Main city website URL")
-    directory_url = _validate_optional_http_url(body.directory_url, "Contact / Directory URL")
-    theme_primary = _validate_hex_color(body.theme_primary, DEFAULT_THEME_COLORS["theme_primary"], "Primary color")
-    theme_secondary = _validate_hex_color(body.theme_secondary, DEFAULT_THEME_COLORS["theme_secondary"], "Secondary color")
-    theme_tint = _validate_hex_color(body.theme_tint, DEFAULT_THEME_COLORS["theme_tint"], "Highlight tint color")
-    theme_bg = _validate_hex_color(body.theme_bg, DEFAULT_THEME_COLORS["theme_bg"], "Page background color")
-    theme_surface = _validate_hex_color(body.theme_surface, DEFAULT_THEME_COLORS["theme_surface"], "Card & sidebar color")
-    theme_header_bg = _validate_hex_color(body.theme_header_bg, DEFAULT_THEME_COLORS["theme_header_bg"], "Header background color")
-    if body.home_blog_count is not None and not (1 <= int(body.home_blog_count) <= 20):
-        raise HTTPException(status_code=400, detail="Main page blog entry count must be between 1 and 20")
-    clean_blog_heading = body.home_blog_heading.strip() if body.home_blog_heading is not None else None
-    hidden_cards_json = (
-        json.dumps([c.strip().lower() for c in body.home_hidden_cards if c and c.strip()])
-        if body.home_hidden_cards is not None
-        else None
-    )
+    updates = _general_preference_updates(body)
     with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO agenda_preferences "
-            "(id, city_title, alert_enabled, alert_level, alert_title, alert_message, "
-            " alert_link_url, alert_link_label, footer_text, city_website_url, city_website_label, "
-            " theme_primary, theme_secondary, theme_tint, theme_bg, theme_surface, theme_header_bg, "
-            " directory_url, directory_label, home_heading, home_intro_body, "
-            " home_blog_enabled, home_blog_count, home_blog_style, home_blog_position, home_blog_heading, home_hidden_cards, updated_at) "
-            "VALUES (1, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
-            "        COALESCE(%s, TRUE), COALESCE(%s, 3), COALESCE(%s, 'cards'), "
-            "        COALESCE(%s, 'below_services'), COALESCE(%s, ''), COALESCE(%s::jsonb, '[]'::jsonb), now()) "
-            "ON CONFLICT (id) DO UPDATE SET "
-            "city_title = EXCLUDED.city_title, "
-            "alert_enabled = EXCLUDED.alert_enabled, "
-            "alert_level = EXCLUDED.alert_level, "
-            "alert_title = EXCLUDED.alert_title, "
-            "alert_message = EXCLUDED.alert_message, "
-            "alert_link_url = EXCLUDED.alert_link_url, "
-            "alert_link_label = EXCLUDED.alert_link_label, "
-            "footer_text = EXCLUDED.footer_text, "
-            "city_website_url = EXCLUDED.city_website_url, "
-            "city_website_label = EXCLUDED.city_website_label, "
-            "theme_primary = EXCLUDED.theme_primary, "
-            "theme_secondary = EXCLUDED.theme_secondary, "
-            "theme_tint = EXCLUDED.theme_tint, "
-            "theme_bg = EXCLUDED.theme_bg, "
-            "theme_surface = EXCLUDED.theme_surface, "
-            "theme_header_bg = EXCLUDED.theme_header_bg, "
-            "directory_url = EXCLUDED.directory_url, "
-            "directory_label = EXCLUDED.directory_label, "
-            "home_heading = EXCLUDED.home_heading, "
-            "home_intro_body = EXCLUDED.home_intro_body, "
-            "home_blog_enabled = COALESCE(%s, agenda_preferences.home_blog_enabled), "
-            "home_blog_count = COALESCE(%s, agenda_preferences.home_blog_count), "
-            "home_blog_style = COALESCE(%s, agenda_preferences.home_blog_style), "
-            "home_blog_position = COALESCE(%s, agenda_preferences.home_blog_position), "
-            "home_blog_heading = COALESCE(%s, agenda_preferences.home_blog_heading), "
-            "home_hidden_cards = COALESCE(%s::jsonb, agenda_preferences.home_hidden_cards), "
-            "updated_at = now()",
-            (
-                body.city_title.strip(),
-                bool(body.alert_enabled),
-                body.alert_level,
-                body.alert_title.strip(),
-                body.alert_message.strip(),
-                alert_url,
-                body.alert_link_label.strip(),
-                body.footer_text.strip(),
-                city_url,
-                body.city_website_label.strip(),
-                theme_primary,
-                theme_secondary,
-                theme_tint,
-                theme_bg,
-                theme_surface,
-                theme_header_bg,
-                directory_url,
-                body.directory_label.strip(),
-                body.home_heading.strip(),
-                body.home_intro_body.strip(),
-                body.home_blog_enabled,
-                int(body.home_blog_count) if body.home_blog_count is not None else None,
-                body.home_blog_style,
-                body.home_blog_position,
-                clean_blog_heading,
-                hidden_cards_json,
-                body.home_blog_enabled,
-                int(body.home_blog_count) if body.home_blog_count is not None else None,
-                body.home_blog_style,
-                body.home_blog_position,
-                clean_blog_heading,
-                hidden_cards_json,
-            ),
-        )
+        _save_preference_columns(conn, updates)
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
             record_audit(
@@ -208,10 +196,10 @@ def update_general_preferences(body: GeneralPreferencesIn, user: dict = Depends(
                 "branding.preferences_update",
                 "preferences",
                 "1",
-                "Updated site branding and general preferences",
+                f"Updated site branding and general preferences ({', '.join(sorted(updates)) or 'no changes'})",
                 conn=conn,
             )
-        return _load_preferences(conn)
+        return _general_preferences(conn)
 
 
 def update_home_text(
@@ -590,79 +578,44 @@ def delete_preferences_hero(user: dict = Depends(get_staff_user)):
 
 @router.put("/preferences")
 def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):
+    """Change only the agenda settings that were sent."""
     require_not_demo_mode("Updating agenda preferences")
-    clean_bodies: list[str] = []
-    seen: set[str] = set()
-    for b in body.bodies:
-        name = b.strip()
-        if name and name not in seen:
-            clean_bodies.append(name)
-            seen.add(name)
-    if not clean_bodies:
-        raise HTTPException(status_code=400, detail="At least one governing body is required")
-
-    clean_sections: list[str] = []
-    seen_sec: set[str] = set()
-    for s in body.sections:
-        sname = s.strip()
-        if sname and sname not in seen_sec:
-            clean_sections.append(sname)
-            seen_sec.add(sname)
-
-    clean_categories: list[dict] = []
+    updates: dict = {}
     seen_cat: set[str] = set()
-    for c in body.categories:
-        cname = c.name.strip()
-        if cname and cname not in seen_cat:
-            clean_categories.append({"name": cname, "warn_on_leave": bool(c.warn_on_leave)})
-            seen_cat.add(cname)
-    if not clean_categories:
-        raise HTTPException(status_code=400, detail="At least one agenda category is required")
+    for field in body.model_fields_set:
+        value = getattr(body, field)
+        if field in ("bodies", "sections"):
+            names = list(dict.fromkeys(v.strip() for v in value if v.strip()))
+            if field == "bodies" and not names:
+                raise HTTPException(status_code=400, detail="At least one governing body is required")
+            updates[field] = Jsonb(names)
+        elif field == "categories":
+            clean_categories: list[dict] = []
+            for c in value:
+                cname = c.name.strip()
+                if cname and cname not in seen_cat:
+                    clean_categories.append({"name": cname, "warn_on_leave": bool(c.warn_on_leave)})
+                    seen_cat.add(cname)
+            if not clean_categories:
+                raise HTTPException(status_code=400, detail="At least one agenda category is required")
+            updates[field] = Jsonb(clean_categories)
+        elif field == "posting_notice_hours":
+            updates[field] = max(0, int(value))
+        else:
+            updates[field] = value.strip() if isinstance(value, str) else value
 
-    vals = (
-        body.include_item_cover_sheets,
-        body.include_page_numbers,
-        body.city_name.strip(),
-        body.meeting_location.strip(),
-        body.meeting_time.strip(),
-        body.other_notes.strip(),
-        body.footer_disclosures.strip(),
-        json.dumps(clean_bodies),
-        json.dumps(clean_sections),
-        json.dumps(clean_categories),
-        max(0, int(body.posting_notice_hours)),
-    )
     with pool.connection() as conn:
-        in_use = conn.execute(
-            "SELECT status, COUNT(*) FROM agendas WHERE status <> '' GROUP BY status"
-        ).fetchall()
-        for cat_name, count in in_use:
-            if cat_name not in seen_cat:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
-                )
-        conn.execute(
-            "INSERT INTO agenda_preferences "
-            "(id, include_item_cover_sheets, include_page_numbers, "
-            " city_name, meeting_location, meeting_time, other_notes, "
-            " footer_disclosures, bodies, sections, categories, posting_notice_hours, updated_at) "
-            "VALUES (1, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, now()) "
-            "ON CONFLICT (id) DO UPDATE SET "
-            "include_item_cover_sheets = EXCLUDED.include_item_cover_sheets, "
-            "include_page_numbers = EXCLUDED.include_page_numbers, "
-            "city_name = EXCLUDED.city_name, "
-            "meeting_location = EXCLUDED.meeting_location, "
-            "meeting_time = EXCLUDED.meeting_time, "
-            "other_notes = EXCLUDED.other_notes, "
-            "footer_disclosures = EXCLUDED.footer_disclosures, "
-            "bodies = EXCLUDED.bodies, "
-            "sections = EXCLUDED.sections, "
-            "categories = EXCLUDED.categories, "
-            "posting_notice_hours = EXCLUDED.posting_notice_hours, "
-            "updated_at = now()",
-            vals,
-        )
+        if "categories" in updates:
+            in_use = conn.execute(
+                "SELECT status, COUNT(*) FROM agendas WHERE status <> '' GROUP BY status"
+            ).fetchall()
+            for cat_name, count in in_use:
+                if cat_name not in seen_cat:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
+                    )
+        _save_preference_columns(conn, updates)
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
             record_audit(

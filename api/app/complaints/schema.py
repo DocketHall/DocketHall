@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS complaint_documents (
     complaint_id    BIGINT NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
     doc_category    TEXT NOT NULL DEFAULT 'evidence',
     is_confidential BOOLEAN NOT NULL DEFAULT FALSE,
+    pending_review  BOOLEAN NOT NULL DEFAULT FALSE,
     title           TEXT NOT NULL DEFAULT '',
     filename        TEXT NOT NULL,
     content_type    TEXT NOT NULL DEFAULT 'application/octet-stream',
@@ -149,6 +150,7 @@ CREATE TABLE IF NOT EXISTS complaint_documents (
     uploaded_by     TEXT NOT NULL DEFAULT '',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE complaint_documents ADD COLUMN IF NOT EXISTS pending_review BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS complaint_documents_cid_idx ON complaint_documents(complaint_id);
 
 CREATE TABLE IF NOT EXISTS complaint_activity_log (

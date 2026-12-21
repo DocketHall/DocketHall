@@ -27,6 +27,7 @@ import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTex
 
 function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subjectLabel, onTransfer, onNavigate }) {
   const showToast = useToast();
+  const [busy, setBusy] = useState(false);
   if (!otherAgendas.length) return null;
 
   return (
@@ -34,6 +35,7 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
       className={`btn sm ${className}`}
       style={{ width: 'auto' }}
       aria-label={ariaLabel}
+      disabled={busy}
       defaultValue=""
       onChange={async (e) => {
         const raw = e.target.value;
@@ -46,9 +48,10 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
           e.target.value = '';
           return;
         }
+        const select = e.target;
+        setBusy(true);
         try {
           await onTransfer(targetId, mode === 'copy');
-          if (mode === 'copy') e.target.value = '';
           showToast(
             `${mode === 'copy' ? 'Copied' : 'Moved'} ${subjectLabel} to "${targetTitle}"`,
             'ok',
@@ -56,7 +59,9 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
           );
         } catch (err) {
           showToast(err.message, 'error');
-          e.target.value = '';
+        } finally {
+          select.value = '';
+          setBusy(false);
         }
       }}
     >
@@ -98,38 +103,42 @@ function ItemCard({
   const showToast = useToast();
 
   const handleUploadFiles = async (files, explicitTitle = '') => {
+    if (uploading) return;
     setDocErr('');
     setUploading(true);
-    try {
-      let latest = null;
-      for (const f of files) {
-        const fd = new FormData();
-        fd.append('file', f);
-        if (files.length === 1 && explicitTitle) fd.append('title', explicitTitle);
-        latest = await api(`/api/agendas/${agenda.id}/items/${item.id}/documents`, {
-          method: 'POST',
-          body: fd,
-        });
+    let latest = null;
+    const uploaded = [];
+    const failed = [];
+    for (const f of files) {
+      const fd = new FormData();
+      fd.append('file', f);
+      if (files.length === 1 && explicitTitle) fd.append('title', explicitTitle);
+      try {
+        latest = await api(`/api/agendas/${agenda.id}/items/${item.id}/documents`, { method: 'POST', body: fd });
+        uploaded.push(f);
+      } catch (err) {
+        failed.push(`"${f.name}": ${err.message}`);
       }
+    }
+    if (latest) onAgendaUpdated(latest);
+    if (failed.length) {
+      setDocErr(`${uploaded.length ? `Uploaded ${uploaded.length} of ${files.length} files. ` : ''}Not uploaded: ${failed.join('; ')}`);
+    } else {
       setDocTitle('');
       if (fileInputRef.current) fileInputRef.current.value = '';
-      if (latest) onAgendaUpdated(latest);
-      for (const f of files) {
-        const res = await checkPdfFileBeforeUpload(f);
-        if (res && !res.compliant) {
-          const textFail = (res.checks || []).some((c) => c.id === 'text' && c.status === 'fail');
-          showToast(
-            textFail
-              ? `Accessibility warning: "${f.name}" has no selectable text layer (scanned PDF).`
-              : `Accessibility warning: "${f.name}" scored ${res.score}% (${res.summary}). Use Check PDF for details.`,
-            'error',
-          );
-        }
+    }
+    setUploading(false);
+    for (const f of uploaded) {
+      const res = await checkPdfFileBeforeUpload(f).catch(() => null);
+      if (res && !res.compliant) {
+        const textFail = (res.checks || []).some((c) => c.id === 'text' && c.status === 'fail');
+        showToast(
+          textFail
+            ? `Accessibility warning: "${f.name}" has no selectable text layer (scanned PDF).`
+            : `Accessibility warning: "${f.name}" scored ${res.score}% (${res.summary}). Use Check PDF for details.`,
+          'error',
+        );
       }
-    } catch (err) {
-      setDocErr(err.message);
-    } finally {
-      setUploading(false);
     }
   };
 
@@ -660,6 +669,7 @@ export default function AgendaItemsTab({
   const [fiscal, setFiscal] = useState('');
   const [revision, setRevision] = useState('');
   const [formErr, setFormErr] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const [collapsedItems, setCollapsedItems] = useState(() => new Set());
   const [collapsedSections, setCollapsedSections] = useState(() => new Set());
@@ -691,7 +701,9 @@ export default function AgendaItemsTab({
 
   const handleAddItem = async (e) => {
     e.preventDefault();
+    if (adding) return;
     setFormErr('');
+    setAdding(true);
     try {
       const updated = await api(`/api/agendas/${agenda.id}/items`, {
         method: 'POST',
@@ -709,6 +721,8 @@ export default function AgendaItemsTab({
       onAgendaUpdated(updated);
     } catch (err) {
       setFormErr(err.message);
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -739,7 +753,7 @@ export default function AgendaItemsTab({
               <label htmlFor="item-desc">Summary / Notes (optional)</label>
               <input id="item-desc" placeholder="Brief summary or notes" value={desc} onChange={(e) => setDesc(e.target.value)} />
             </div>
-            <button type="submit" className="btn primary">Add Item</button>
+            <button type="submit" className="btn primary" disabled={adding}>Add Item</button>
           </div>
           <div className="row" style={{ marginTop: '.55rem' }}>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>

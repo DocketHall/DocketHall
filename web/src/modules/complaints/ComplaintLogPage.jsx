@@ -19,55 +19,53 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, formatDate, formatSize } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import { pushAppUrl } from '../../core/useUrlTab.js';
+import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
+import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
+import { usePagedList } from '../records/shared/usePagedList.js';
 import { COMPLAINT_STATUSES, StatusBadge } from './constants.jsx';
+
+const LOG_PAGE_SIZE = 100;
 
 export default function ComplaintLogPage({ initialId = null }) {
   const showToast = useToast();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState(null);
+
+  const loadPage = useCallback(async (offset) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (statusFilter) params.set('status', statusFilter);
+    if (offset) params.set('offset', String(offset));
+    const qs = params.toString();
+    const data = await api(`/api/complaints/public-log${qs ? `?${qs}` : ''}`);
+    return data.items || [];
+  }, [q, statusFilter]);
+  const log = usePagedList(loadPage, { pageSize: LOG_PAGE_SIZE, delay: q ? 150 : 0 });
+  const { items } = log;
   const pg = usePagination(items, 25);
 
-  const selectCase = useCallback((c, pushUrl = true) => {
+  function selectCase(c, pushUrl = true) {
     setSelected(c);
-    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
-      const target = c ? `/app/complaints-log/${c.id}` : '/app/complaints-log';
-      if (location.pathname !== target) history.pushState(null, '', target);
-    }
-  }, []);
-
-  const loadLog = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (statusFilter) params.set('status', statusFilter);
-      const qs = params.toString();
-      const data = await api(`/api/complaints/public-log${qs ? `?${qs}` : ''}`);
-      const list = data.items || [];
-      setItems(list);
-      setSelected((prev) => (prev ? list.find((r) => r.id === prev.id) || null : null));
-    } catch (err) {
-      showToast(err.message || 'Failed to load complaint log', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [q, statusFilter, showToast]);
+    const target = c ? `/app/complaints-log/${c.id}` : '/app/complaints-log';
+    if (pushUrl && location.pathname !== target) pushAppUrl(target);
+  }
 
   useEffect(() => {
-    loadLog();
-  }, [loadLog]);
+    setSelected((prev) => (prev ? items.find((r) => r.id === prev.id) || prev : null));
+  }, [items]);
 
-  useEffect(() => {
-    if (typeof location === 'undefined' || items.length === 0) return;
-    const m = location.pathname.match(/^\/app\/complaints-log\/(\d+)$/);
-    const targetId = m ? Number(m[1]) : initialId;
-    if (!targetId || selected?.id === targetId) return;
-    const found = items.find((c) => c.id === targetId);
-    if (found) selectCase(found, false);
-  }, [initialId, items, selectCase, selected?.id]);
+  useDetailFromUrl({
+    initialId,
+    selectedId: selected?.id,
+    items,
+    ready: log.loaded,
+    onOpen: (c) => selectCase(c, false),
+    onClose: () => setSelected(null),
+    fetchOne: () => Promise.reject(new Error('That complaint is not among the most recent entries. Search for its number.')),
+    onError: (err) => showToast(err.message, 'error'),
+  });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -102,12 +100,14 @@ export default function ComplaintLogPage({ initialId = null }) {
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
         <div className="card" role="region" aria-label="Complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
-          {loading ? (
+          {log.error && <LoadError message={log.error} onRetry={log.reload} />}
+          {log.loading && !items.length ? (
             <p role="status" aria-live="polite" className="muted">Loading complaint log...</p>
-          ) : items.length === 0 ? (
+          ) : items.length === 0 ? !log.error && (
             <p className="muted">No complaints in the log book match the current filters.</p>
           ) : (
             <>
+            <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Complaint Log Book" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -160,6 +160,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               page={pg.page}
               totalPages={pg.totalPages}
@@ -168,6 +169,7 @@ export default function ComplaintLogPage({ initialId = null }) {
               onPageChange={pg.setPage}
               onPageSizeChange={pg.setPageSize}
             />
+            <LoadMore list={log} noun="complaints" />
             </>
           )}
         </div>
@@ -247,7 +249,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                   {selected.documents.map((d) => (
                     <li key={d.id}>
                       <a
-                        href={`/api/complaints/documents/${d.id}/download`}
+                        href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`}
                         target="_blank"
                         rel="noreferrer"
                       >

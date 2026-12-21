@@ -72,7 +72,8 @@ class SecurityAuditRound13StaticGuards(unittest.TestCase):
         src = self._read("api/app/notices.py")
         self.assertIn('sql.SQL("publish_at <= now()")', src)
         self.assertIn("WHERE id = %s AND is_published = TRUE AND publish_at <= now()", src)
-        self.assertIn("AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)", src)
+        self.assertIn("AND (expires_at IS NULL OR expires_at >= %s)", src)
+        self.assertIn("(notice_id, city_today(conn))", src)
         self.assertIn("The response deadline for this posting has passed", src)
 
     def test_public_intake_models_have_length_and_coordinate_bounds(self):

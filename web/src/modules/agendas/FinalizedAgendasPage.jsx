@@ -18,22 +18,27 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatTime12h } from '../../core/api.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
-import { useToast } from '../../core/toast.jsx';
+import LoadError from './LoadError.jsx';
 
 export default function FinalizedAgendasPage({ onNavigate }) {
   const [agendas, setAgendas] = useState([]);
   const [search, setSearch] = useState('');
   const [bodyFilter, setBodyFilter] = useState('');
-  const showToast = useToast();
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
 
   const loadData = useCallback(async () => {
     const ags = await api('/api/agendas/council');
     setAgendas(Array.isArray(ags) ? ags : []);
+    setLoaded(true);
+    setLoadErr('');
   }, []);
 
+  const loadFirst = useCallback(() => loadData().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadData]);
+
   useEffect(() => {
-    loadData().catch(e => showToast(e.message, 'error'));
-  }, [loadData, showToast]);
+    loadFirst();
+  }, [loadFirst]);
 
   useEffect(() => {
     const onAiAction = () => loadData().catch(() => {});
@@ -95,7 +100,9 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
           </thead>
           <tbody>
-            {!filtered.length ? (
+            {!loaded ? (
+              <tr><td colSpan={6} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : 'Loading…'}</td></tr>
+            ) : !filtered.length ? (
               <tr><td colSpan={6} className="muted">No finalized agendas match your filter.</td></tr>
             ) : filtered.map(a => (
               <tr key={a.id}>

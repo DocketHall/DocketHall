@@ -16,36 +16,58 @@
  */
 
 
-import React from 'react';
+import React, { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
+import { downloadCsv } from '../../core/csv.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import { LoadError, LoadMore } from './shared/ListStatus.jsx';
+import { fetchAllPages } from './shared/usePagedList.js';
 
-export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, setEditingFoia, showToast }) {
+const EXPORT_PAGE_SIZE = 500;
+
+export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }) {
+  const { items: foiaItems, setItems: setFoiaItems } = list;
   const pg = usePagination(foiaItems, 25);
+  const [exporting, setExporting] = useState(false);
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const all = await fetchAllPages(
+        (offset) => api(`/api/records/requests?limit=${EXPORT_PAGE_SIZE}&offset=${offset}`),
+        EXPORT_PAGE_SIZE,
+      );
+      downloadCsv('foia-requests.csv', [
+        ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status'],
+        ...all.map((f) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status]),
+      ]);
+    } catch (err) {
+      showToast(err.message || 'The export failed', 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
         <div className="card">
           <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h3 style={{ margin: 0 }}>Public Records / FOIA Requests ({foiaItems.length})</h3>
+            <h3 style={{ margin: 0 }}>Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h3>
             {foiaItems.length > 0 && (
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => {
-                  const rows = [['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status']];
-                  foiaItems.forEach((f) => rows.push([f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to || '', f.due_date || '', f.status]));
-                  const csv = rows.map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-                  a.download = 'foia-requests.csv';
-                  a.click();
-                }}
+                disabled={exporting}
+                onClick={exportCsv}
               >
-                Export FOIA CSV
+                {exporting ? 'Exporting…' : 'Export FOIA CSV'}
               </button>
             )}
           </div>
-          {!foiaItems.length ? (
+          {list.error && <LoadError message={list.error} onRetry={list.reload} />}
+          {list.loading && !foiaItems.length ? (
+            <p className="muted mb-0" role="status">Loading requests…</p>
+          ) : !foiaItems.length ? !list.error && (
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
             <>
@@ -71,7 +93,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                     <td style={{ padding: 6 }}>
                       {fr.fulfillment_filename && (
                         <div style={{ fontSize: 11, marginBottom: 3 }}>
-                          <a href={`/api/records/requests/public-download/${encodeURIComponent(fr.request_number)}`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
+                          <a href={`/api/records/requests/${fr.id}/fulfillment-file`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </div>
                       )}
                       {canManage && (
@@ -81,13 +103,18 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
                             type="file"
                             className="sr-only"
                             onChange={async (e) => {
-                              const f = e.target.files?.[0];
+                              const input = e.target;
+                              const f = input.files?.[0];
                               if (!f) return;
                               const fd = new FormData();
                               fd.append('file', f);
-                              const updated = await api(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
-                              setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                              showToast('Fulfillment packet uploaded', 'ok');
+                              try {
+                                const updated = await api(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
+                                setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
+                                showToast('Fulfillment packet uploaded', 'ok');
+                              } finally {
+                                input.value = '';
+                              }
                             }}
                           />
                         </label>
@@ -161,6 +188,7 @@ export default function FoiaRequestsTab({ foiaItems, setFoiaItems, canManage, se
               onPageChange={pg.setPage}
               onPageSizeChange={pg.setPageSize}
             />
+            <LoadMore list={list} noun="requests" />
             </>
           )}
         </div>

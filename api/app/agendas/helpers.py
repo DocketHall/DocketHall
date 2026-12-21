@@ -74,6 +74,16 @@ def _is_council_finalized(conn, agenda_id: int) -> bool:
     return row is not None
 
 
+def _final_category_names(conn) -> list[str]:
+    """Return the configured category names that mean an agenda is final."""
+    row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
+    return [
+        c["name"]
+        for c in (row[0] if row and isinstance(row[0], list) else [])
+        if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
+    ]
+
+
 def _require_agenda_not_finalized(
     conn,
     agenda_id: int,
@@ -87,15 +97,42 @@ def _require_agenda_not_finalized(
     ).fetchone()
     if not ag:
         raise HTTPException(status_code=404, detail=not_found_detail)
-    cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
-    final_cats = {
-        c["name"]
-        for c in (cat_row[0] if cat_row and isinstance(cat_row[0], list) else [])
-        if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
-    }
     ag_status = str(ag[0] or "")
-    if ag[1] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
+    if ag[1] is not None or ag_status.lower().startswith("finalized") or ag_status in _final_category_names(conn):
         raise HTTPException(status_code=400, detail=conflict_detail)
+
+
+def _require_minutes_editable(conn, agenda_id: int, user: dict) -> None:
+    """Raise 403 if the agenda's minutes are approved and the user is not an administrator."""
+    row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+    if row and row[0] == "approved" and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+
+
+def _clear_item_minutes(conn, item_id: int) -> str:
+    """Drop the outcome recorded for an item that leaves its meeting; return it as text for the log."""
+    row = conn.execute(
+        "SELECT minutes_action, minutes_vote, minutes_motion_by, minutes_second_by, minutes_notes, minutes_roll_call "
+        "FROM agenda_items WHERE id = %s FOR UPDATE",
+        (item_id,),
+    ).fetchone()
+    if not row:
+        return ""
+    conn.execute(
+        "UPDATE agenda_items SET minutes_action = '', minutes_vote = '', minutes_motion_by = '', "
+        "minutes_second_by = '', minutes_notes = '', minutes_roll_call = '[]'::jsonb, video_timestamp = '' "
+        "WHERE id = %s",
+        (item_id,),
+    )
+    parts = [
+        f"{label}: {value}"
+        for label, value in zip(("Action", "Vote", "Motion", "Second", "Notes"), row[:5], strict=True)
+        if value
+    ]
+    roll_call = row[5] if isinstance(row[5], list) else []
+    if roll_call:
+        parts.append("Roll call: " + ", ".join(f"{e.get('member')} {e.get('vote')}" for e in roll_call))
+    return "Recorded outcome cleared on move. " + "; ".join(parts) if parts else ""
 
 
 def _touch_agenda(conn, agenda_id: int, *, mark_amended: bool = True) -> None:
@@ -185,7 +222,7 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "       created_at, updated_at, minutes_attendance, minutes_notes, "
         "       media_url, media_type, minutes_status, amended_at, "
         "       uploaded_packet_key, uploaded_packet_name, "
-        "       uploaded_minutes_key, uploaded_minutes_name "
+        "       uploaded_minutes_key, uploaded_minutes_name, live_item_id, live_board_active "
         "FROM agendas WHERE id = %s",
         (agenda_id,),
     ).fetchone()
@@ -292,6 +329,8 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "has_uploaded_minutes": bool(row[17]),
         "uploaded_minutes_key": row[17] or "",
         "uploaded_minutes_name": row[18] or "",
+        "live_item_id": row[19],
+        "live_board_active": bool(row[20]),
         "items": items,
         "activity_log": [
             {
@@ -478,9 +517,9 @@ def _add_months(d: date, months: int) -> date:
 
 
 def _advance_due_date(
-    d: date | None, recurrence: str, recurrence_month: int | None
+    d: date | None, recurrence: str, recurrence_month: int | None, today: date
 ) -> date | None:
-    base = d or date.today()
+    base = d or today
     if recurrence == "monthly":
         return _add_months(base, 1)
     if recurrence == "quarterly":

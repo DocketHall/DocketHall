@@ -19,54 +19,76 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
+import LoadError from './LoadError.jsx';
 
-export default function ImportAgendaDialog({ open, currentAgendaId, agendasList = [], onClose, onImported }) {
+export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onImported }) {
   const [others, setOthers] = useState([]);
   const [sourceId, setSourceId] = useState('');
   const [srcData, setSrcData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
+  const [listErr, setListErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const showToast = useToast();
 
-  const loadSource = useCallback(async (id) => {
-    if (!id) { setSrcData(null); return; }
-    setLoading(true);
-    setErr('');
+  const loadList = useCallback(async () => {
+    setListErr('');
     try {
-      const data = await api(`/api/agendas/${id}`);
-      setSrcData(data);
+      const all = await api('/api/agendas');
+      const list = (Array.isArray(all) ? all : []).filter(a => a.id !== currentAgendaId);
+      setOthers(list);
+      setSourceId(list.length ? String(list[0].id) : '');
+      setReloads(n => n + 1);
     } catch (error) {
-      setErr(error.message);
-      setSrcData(null);
-    } finally {
-      setLoading(false);
+      setListErr(error.message || 'Agendas could not be loaded.');
     }
-  }, []);
+  }, [currentAgendaId]);
 
   useEffect(() => {
-    if (!open) return;
-    api('/api/agendas')
-      .catch(() => agendasList)
-      .then((all) => {
-        const list = (Array.isArray(all) ? all : []).filter(a => a.id !== currentAgendaId);
-        setOthers(list);
-        if (list.length) {
-          const firstId = String(list[0].id);
-          setSourceId(firstId);
-          loadSource(list[0].id);
-        } else {
-          setSourceId('');
-          setSrcData(null);
-        }
+    if (open) loadList();
+  }, [open, loadList]);
+
+  useEffect(() => {
+    if (!open || !sourceId) return undefined;
+    let stale = false;
+    setSrcData(null);
+    setErr('');
+    setLoading(true);
+    api(`/api/agendas/${sourceId}`)
+      .then((data) => { if (!stale) setSrcData(data); })
+      .catch((error) => { if (!stale) setErr(error.message); })
+      .finally(() => { if (!stale) setLoading(false); });
+    return () => { stale = true; };
+  }, [open, sourceId, reloads]);
+
+  // Never offer items of an agenda other than the one selected.
+  const source = !loading && srcData && String(srcData.id) === sourceId ? srcData : null;
+
+  const importHere = async (path, body, label) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api(`/api/agendas/${source.id}/${path}`, {
+        method: 'POST',
+        body: JSON.stringify({ ...body, target_agenda_id: currentAgendaId }),
       });
-  }, [open, currentAgendaId, agendasList, loadSource]);
+      showToast(`${body.copy ? 'Copied' : 'Moved'} ${label} here`, 'ok');
+      await onImported?.();
+      setReloads(n => n + 1);
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (!open) return null;
 
   const sections = [];
-  if (srcData?.items?.length) {
+  if (source?.items?.length) {
     const map = new Map();
-    for (const it of srcData.items) {
+    for (const it of source.items) {
       const s = it.section || '';
       if (!map.has(s)) map.set(s, []);
       map.get(s).push(it);
@@ -90,11 +112,9 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
         <label htmlFor="import-source-agenda">Source Agenda</label>
         <select
           id="import-source-agenda"
+          disabled={busy}
           value={sourceId}
-          onChange={(e) => {
-            setSourceId(e.target.value);
-            loadSource(Number(e.target.value));
-          }}
+          onChange={(e) => setSourceId(e.target.value)}
         >
           {!others.length ? (
             <option value="">(No other agendas available)</option>
@@ -105,11 +125,12 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
       </div>
 
       <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.65rem', marginBottom: '.5rem' }}>
-        {!others.length && <p className="muted">Create another agenda first to import items from it.</p>}
+        {listErr && <LoadError message={listErr} onRetry={loadList} />}
+        {!listErr && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
         {loading && <p role="status" aria-live="polite" className="muted">Loading…</p>}
         {err && <p role="alert" className="error-msg">{err}</p>}
-        {!loading && srcData && !(srcData.items || []).length && <p className="muted">This agenda has no items.</p>}
-        {!loading && sections.map(({ secName, secItems }) => (
+        {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
+        {sections.map(({ secName, secItems }) => (
           <div key={secName || '__none__'} style={{ border: '1px solid #d9e2ec', borderRadius: '8px', padding: '.65rem .8rem', background: '#f8fafc' }}>
             {secName && (
               <div className="between" style={{ marginBottom: '.45rem' }}>
@@ -120,19 +141,8 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
                       key={String(copy)}
                       type="button"
                       className={copy ? 'btn sm' : 'btn sm primary'}
-                      onClick={async () => {
-                        try {
-                          await api(`/api/agendas/${srcData.id}/sections/move`, {
-                            method: 'POST',
-                            body: JSON.stringify({ section: secName, target_agenda_id: currentAgendaId, copy }),
-                          });
-                          showToast(`${copy ? 'Copied' : 'Moved'} section "${secName}" here`, 'ok');
-                          await onImported?.();
-                          await loadSource(srcData.id);
-                        } catch (error) {
-                          showToast(error.message, 'error');
-                        }
-                      }}
+                      disabled={busy}
+                      onClick={() => importHere('sections/move', { section: secName, copy }, `section "${secName}"`)}
                     >
                       {copy ? 'Copy Section Here' : 'Move Section Here'}
                     </button>
@@ -149,19 +159,8 @@ export default function ImportAgendaDialog({ open, currentAgendaId, agendasList 
                       key={String(copy)}
                       type="button"
                       className="btn sm"
-                      onClick={async () => {
-                        try {
-                          await api(`/api/agendas/${srcData.id}/items/${it.id}/move`, {
-                            method: 'POST',
-                            body: JSON.stringify({ target_agenda_id: currentAgendaId, copy }),
-                          });
-                          showToast(`${copy ? 'Copied' : 'Moved'} "${it.title}" here`, 'ok');
-                          await onImported?.();
-                          await loadSource(srcData.id);
-                        } catch (error) {
-                          showToast(error.message, 'error');
-                        }
-                      }}
+                      disabled={busy}
+                      onClick={() => importHere(`items/${it.id}/move`, { copy }, `"${it.title}"`)}
                     >
                       {copy ? 'Copy Here' : 'Move Here'}
                     </button>

@@ -20,6 +20,7 @@ import hashlib
 import io
 import logging
 import os
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -310,6 +311,22 @@ def generate_document_from_template(
             return _load_agenda(conn, agenda_id)
 
 
+_NOT_PASSED_RE = re.compile(
+    r"^\s*(failed|defeated|denied|rejected|tabled|postponed|continued|deferred|referred|withdrawn|"
+    r"no action|informational|(motion )?(not|did not) )",
+    re.IGNORECASE,
+)
+
+
+def _item_did_not_pass(minutes_action: str | None, roll_call: list | None) -> bool:
+    """Return True if the recorded outcome contradicts adoption. The clerk's action text wins over the tally."""
+    if (minutes_action or "").strip():
+        return bool(_NOT_PASSED_RE.match(minutes_action))
+    votes = [str(e.get("vote") or "").lower() for e in (roll_call or []) if isinstance(e, dict)]
+    ayes, nays = votes.count("aye"), votes.count("nay")
+    return ayes + nays > 0 and ayes <= nays
+
+
 @router.post("/{agenda_id}/items/{item_id}/adopt-to-code")
 def adopt_ordinance_to_code(
     agenda_id: int,
@@ -330,22 +347,28 @@ def adopt_ordinance_to_code(
 
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT i.title, i.description, i.ordinance_number, a.meeting_date "
+            "SELECT i.title, i.ordinance_number, a.meeting_date, a.minutes_status, "
+            "       i.minutes_action, i.minutes_roll_call "
             "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
-            "WHERE i.id = %s AND i.agenda_id = %s",
+            "WHERE i.id = %s AND i.agenda_id = %s FOR UPDATE OF a, i",
             (item_id, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda item not found")
 
-        item_title, item_desc, item_ord_num, meeting_date = row
+        item_title, item_ord_num, meeting_date, minutes_status, minutes_action, roll_call = row
+        if _item_did_not_pass(minutes_action, roll_call):
+            raise HTTPException(
+                status_code=409,
+                detail="The recorded outcome shows this item did not pass. Correct the minutes before adopting it.",
+            )
         ord_num = body.ordinance_number.strip() or (item_ord_num or "").strip()
         if not ord_num:
             raise HTTPException(status_code=400, detail="ordinance_number is required to tag City Code")
 
         eff_date = body.effective_date.strip() or (str(meeting_date) if meeting_date else "")
-        sec_title = body.section_title.strip() or (item_title or "").strip()
-        sec_body = body.body.strip() or (item_desc or "").strip()
+        sec_title = body.section_title.strip()
+        sec_body = body.body.strip()
         summary = body.change_summary.strip() or f"Adopted via {ord_num}"
 
         chap = conn.execute("SELECT id FROM code_chapters WHERE id = %s", (body.chapter_id,)).fetchone()
@@ -353,17 +376,18 @@ def adopt_ordinance_to_code(
             raise HTTPException(status_code=404, detail="Code chapter not found")
 
         existing = conn.execute(
-            "SELECT id, body FROM code_sections WHERE chapter_id = %s AND section_number = %s",
+            "SELECT id, body, is_published FROM code_sections WHERE chapter_id = %s AND section_number = %s",
             (body.chapter_id, sec_num),
         ).fetchone()
         if existing:
-            sec_id, prev_body = existing
-            new_body = sec_body if sec_body else prev_body
+            sec_id, prev_body, prev_published = existing
+            new_body = sec_body or prev_body
+            published = body.is_published if "is_published" in body.model_fields_set else prev_published
             conn.execute(
                 "UPDATE code_sections SET title = COALESCE(NULLIF(%s, ''), title), "
                 "body = %s, ordinance_ref = %s, effective_date = %s, is_published = %s, updated_at = now() "
                 "WHERE id = %s",
-                (sec_title, new_body, ord_num, eff_date, body.is_published, sec_id),
+                (sec_title, new_body, ord_num, eff_date, published, sec_id),
             )
             conn.execute(
                 "INSERT INTO code_revisions "
@@ -373,6 +397,9 @@ def adopt_ordinance_to_code(
             )
             action = "updated"
         else:
+            if not sec_body:
+                raise HTTPException(status_code=400, detail="Enter the adopted code text for a new section")
+            sec_title = sec_title or (item_title or "").strip()
             inserted = conn.execute(
                 "INSERT INTO code_sections "
                 "(chapter_id, node_type, section_number, title, body, ordinance_ref, effective_date, is_published) "
@@ -388,12 +415,14 @@ def adopt_ordinance_to_code(
             )
             action = "created"
 
-        conn.execute(
-            "UPDATE agenda_items SET ordinance_number = %s, "
-            "minutes_action = COALESCE(NULLIF(minutes_action, ''), 'Adopted') "
-            "WHERE id = %s AND agenda_id = %s",
-            (ord_num, item_id, agenda_id),
-        )
+        # Approved minutes are the official record, so codifying must not change them.
+        if minutes_status != "approved":
+            conn.execute(
+                "UPDATE agenda_items SET ordinance_number = %s, "
+                "minutes_action = COALESCE(NULLIF(minutes_action, ''), 'Adopted') "
+                "WHERE id = %s AND agenda_id = %s",
+                (ord_num, item_id, agenda_id),
+            )
         _log_agenda_event(
             conn,
             agenda_id,

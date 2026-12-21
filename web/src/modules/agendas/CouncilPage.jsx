@@ -21,12 +21,47 @@ import { api, formatSize } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
+import LoadError from './LoadError.jsx';
+
+async function uploadFiles(subId, files) {
+  const failed = [];
+  for (const file of files) {
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      await api(`/api/agendas/council/submissions/${subId}/documents`, { method: 'POST', body: fd });
+    } catch (err) {
+      failed.push({ file, message: err.message });
+    }
+  }
+  return failed;
+}
+
+const describeFailures = (failed) => failed.map((f) => `"${f.file.name}" (${f.message})`).join(', ');
+
+/** A submission's fields in the form they are sent. */
+function toPayload(s) {
+  return {
+    title: (s.title || '').trim(),
+    description: (s.description || '').trim(),
+    section: (s.section || '').trim(),
+    recommended_motion: (s.recommended_motion || '').trim(),
+    fiscal_impact: (s.fiscal_impact || '').trim(),
+    target_agenda_id: s.target_agenda_id ? Number(s.target_agenda_id) : null,
+    target_date: s.target_date || null,
+    target_note: (s.target_note || '').trim(),
+  };
+}
 
 export default function CouncilPage({ onNavigate }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [targets, setTargets] = useState([]);
   const [submissions, setSubmissions] = useState([]);
-  const [editingId, setEditingId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const editingId = editing?.id ?? null;
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [section, setSection] = useState('');
   const [targetAgendaId, setTargetAgendaId] = useState('');
@@ -49,11 +84,15 @@ export default function CouncilPage({ onNavigate }) {
     ]);
     setTargets(Array.isArray(tgts) ? tgts : []);
     setSubmissions(Array.isArray(subs) ? subs : []);
+    setLoaded(true);
+    setLoadErr('');
   }, []);
 
+  const loadFirst = useCallback(() => loadData().catch((e) => setLoadErr(e.message || 'Submissions could not be loaded.')), [loadData]);
+
   useEffect(() => {
-    loadData().catch(e => showToast(e.message, 'error'));
-  }, [loadData, showToast]);
+    loadFirst();
+  }, [loadFirst]);
 
   useEffect(() => {
     const onAiAction = () => { loadData().catch(() => {}); };
@@ -78,19 +117,14 @@ export default function CouncilPage({ onNavigate }) {
   const uploadSubmissionFiles = async (subId, files) => {
     const list = Array.from(files || []);
     if (!list.length) return;
-    let uploaded = 0;
-    for (const file of list) {
-      const fd = new FormData();
-      fd.append('file', file);
-      await api(`/api/agendas/council/submissions/${subId}/documents`, { method: 'POST', body: fd });
-      uploaded += 1;
-    }
-    showToast(`Uploaded ${uploaded} attachment(s)`, 'ok');
+    const failed = await uploadFiles(subId, list);
+    if (failed.length < list.length) showToast(`Uploaded ${list.length - failed.length} attachment(s)`, 'ok');
+    if (failed.length) showToast(`Not uploaded: ${describeFailures(failed)}`, 'error');
     await loadData();
   };
 
   const resetForm = () => {
-    setEditingId(null);
+    setEditing(null);
     setTitle('');
     setSection('');
     setTargetAgendaId('');
@@ -104,40 +138,46 @@ export default function CouncilPage({ onNavigate }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setMsg({ text: '', isError: false });
+    setBusy(true);
     try {
-      const payload = {
-        title: title.trim(),
-        description: description.trim(),
-        section: section.trim(),
-        recommended_motion: motion.trim(),
-        fiscal_impact: fiscal.trim(),
-        target_agenda_id: targetAgendaId ? Number(targetAgendaId) : null,
-        target_date: targetDate || null,
-        target_note: targetNote.trim(),
-      };
-      const isEdit = editingId !== null;
-      const saved = isEdit
-        ? await api(`/api/agendas/council/submissions/${editingId}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          })
-        : await api('/api/agendas/council/submissions', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          });
-      const subId = saved?.id || editingId;
-      for (const file of queuedFiles) {
-        const fd = new FormData();
-        fd.append('file', file);
-        await api(`/api/agendas/council/submissions/${subId}/documents`, { method: 'POST', body: fd });
+      const payload = toPayload({
+        title,
+        description,
+        section,
+        recommended_motion: motion,
+        fiscal_impact: fiscal,
+        target_agenda_id: targetAgendaId,
+        target_date: targetDate,
+        target_note: targetNote,
+      });
+      let current = editing;
+      if (!current) {
+        current = await api('/api/agendas/council/submissions', { method: 'POST', body: JSON.stringify(payload) });
+      } else {
+        const saved = toPayload(current);
+        const changed = Object.fromEntries(Object.entries(payload).filter(([name, value]) => value !== saved[name]));
+        if (Object.keys(changed).length) {
+          await api(`/api/agendas/council/submissions/${current.id}`, { method: 'PATCH', body: JSON.stringify(changed) });
+        }
       }
-      resetForm();
-      setMsg({ text: isEdit ? 'Proposed agenda item updated.' : 'Agenda item submitted for staff review.', isError: false });
-      showToast(isEdit ? 'Submission updated' : 'Submitted to staff', 'ok');
-      await loadData();
+      const failed = await uploadFiles(current.id, queuedFiles);
+      if (failed.length) {
+        // The item itself is saved: keep it open so trying again only sends the missing files.
+        setEditing({ ...current, ...payload });
+        setQueuedFiles(failed.map((f) => f.file));
+        setMsg({ text: `The item was saved, but these attachments were not uploaded: ${describeFailures(failed)}. Remove them or save again to retry.`, isError: true });
+      } else {
+        resetForm();
+        setMsg({ text: editing ? 'Proposed agenda item updated.' : 'Agenda item submitted for staff review.', isError: false });
+        showToast(editing ? 'Submission updated' : 'Submitted to staff', 'ok');
+      }
+      loadData().catch((err) => showToast(err.message, 'error'));
     } catch (err) {
       setMsg({ text: err.message, isError: true });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -179,6 +219,9 @@ export default function CouncilPage({ onNavigate }) {
               <label htmlFor="cs-target-agenda">Requested Agenda (optional)</label>
               <select id="cs-target-agenda" value={targetAgendaId} onChange={(e) => setTargetAgendaId(e.target.value)}>
                 <option value="">Any upcoming agenda</option>
+                {editing?.target_agenda_id && !targets.some(a => a.id === editing.target_agenda_id) && (
+                  <option value={editing.target_agenda_id}>{editing.target_agenda_title || 'Previously requested agenda'} (no longer open)</option>
+                )}
                 {targets.map(a => (
                   <option key={a.id} value={a.id}>{a.meeting_date ? `${a.title} (${a.meeting_date})` : a.title}</option>
                 ))}
@@ -260,7 +303,7 @@ export default function CouncilPage({ onNavigate }) {
             )}
           </div>
           <div className="actions">
-            <button type="submit" className="btn primary">{editingId !== null ? 'Save Changes' : 'Submit Item'}</button>
+            <button type="submit" className="btn primary" disabled={busy}>{editingId !== null ? 'Save Changes' : 'Submit Item'}</button>
             {editingId !== null && (
               <button type="button" className="btn" onClick={() => { resetForm(); setMsg({ text: '', isError: false }); }}>
                 Cancel Edit
@@ -279,7 +322,9 @@ export default function CouncilPage({ onNavigate }) {
             <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
           </thead>
           <tbody>
-            {!submissions.length ? (
+            {!loaded ? (
+              <tr><td colSpan={4} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : 'Loading…'}</td></tr>
+            ) : !submissions.length ? (
               <tr><td colSpan={4} className="muted">No submissions yet.</td></tr>
             ) : submissions.map(s => {
               const reqText = s.target_agenda_title || s.target_date || s.target_note || 'Any upcoming agenda';
@@ -363,7 +408,7 @@ export default function CouncilPage({ onNavigate }) {
                             className="btn sm"
                             aria-label={`Edit submission ${s.title}`}
                             onClick={() => {
-                              setEditingId(s.id);
+                              setEditing(s);
                               setTitle(s.title || '');
                               setSection(s.section || '');
                               setTargetAgendaId(s.target_agenda_id ? String(s.target_agenda_id) : '');

@@ -1,0 +1,225 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Records, FOIA requests and public notices."""
+
+import uuid
+from datetime import date, timedelta
+
+import pytest
+
+
+@pytest.fixture()
+def sent_emails(monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        "app.integrations.send_direct_email",
+        lambda to, subject, body, **kw: sent.append({"to": to, "subject": subject, "body": body, **kw}),
+    )
+    return sent
+
+
+def _viewer(api_app):
+    """A user who may view internal records but not manage them."""
+    from app.db import pool
+    from fastapi.testclient import TestClient
+
+    name = f"viewer_{uuid.uuid4().hex[:8]}"
+    client = TestClient(api_app, headers={"X-Requested-With": "test"})
+    client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"})
+    with pool.connection() as conn:
+        conn.execute(
+            "UPDATE users SET role = 'non_admin_staff', permissions = '[\"records.view\"]'::jsonb WHERE username = %s", (name,)
+        )
+    return client
+
+
+def test_record_notes_reach_the_editor_and_survive_other_edits(admin_client, anon_client, api_app):
+    title = f"Lease {uuid.uuid4().hex[:8]}"
+    rec = admin_client.post("/api/records", json={"title": title, "notes": "Internal only", "is_public": True}).json()
+    listed = admin_client.get("/api/records", params={"q": title}).json()["items"][0]
+    assert listed["notes"] == "Internal only"
+    assert admin_client.get(f"/api/records/{rec['id']}").json()["notes"] == "Internal only"
+    patched = admin_client.patch(f"/api/records/{rec['id']}", json={"tags": "lease"})
+    assert patched.json()["notes"] == "Internal only"
+
+    viewer = _viewer(api_app)
+    for body in (
+        viewer.get("/api/records", params={"q": title}),
+        viewer.get(f"/api/records/{rec['id']}"),
+        anon_client.get("/api/records/public", params={"q": title}),
+    ):
+        assert body.status_code == 200, body.text
+        assert title in body.text
+        assert "Internal only" not in body.text
+
+
+def _foia(anon_client):
+    res = anon_client.post(
+        "/api/records/requests/public",
+        json={"requester_name": "Sam", "requester_email": "sam@example.com", "subject": "Paving bids"},
+    )
+    assert res.status_code == 201, res.text
+    return res.json()["request_number"]
+
+
+def test_requester_is_emailed_once_when_the_packet_is_ready(admin_client, anon_client, sent_emails):
+    number = _foia(anon_client)
+    rid = admin_client.get("/api/records/requests", params={"q": number}).json()[0]["id"]
+    for _ in range(2):
+        res = admin_client.post(
+            f"/api/records/requests/{rid}/fulfillment-file", files={"file": ("packet.txt", b"records", "text/plain")}
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["status"] == "ready"
+    assert len(sent_emails) == 1
+    assert sent_emails[0]["to"] == ["sam@example.com"]
+    assert number in sent_emails[0]["subject"]
+
+
+def test_staff_open_the_packet_whatever_its_status(admin_client, anon_client, applicant_client):
+    number = _foia(anon_client)
+    rid = admin_client.get("/api/records/requests", params={"q": number}).json()[0]["id"]
+    url = f"/api/records/requests/{rid}/fulfillment-file"
+    assert admin_client.get(url).status_code == 404
+    admin_client.post(url, files={"file": ("packet.txt", b"records", "text/plain")})
+    admin_client.patch(f"/api/records/requests/{rid}", json={"status": "in_review"})
+    assert anon_client.get(f"/api/records/requests/public-download/{number}").status_code == 404
+    res = admin_client.get(url)
+    assert res.status_code == 200
+    assert res.content == b"records"
+    assert anon_client.get(url).status_code == 401
+    assert applicant_client.get(url).status_code == 403
+
+
+def test_new_foia_request_email_links_to_the_requests_tab(anon_client, monkeypatch):
+    links = []
+    monkeypatch.setattr(
+        "app.integrations.send_notification_email", lambda *a, link_path="", **kw: links.append(link_path)
+    )
+    _foia(anon_client)
+    assert links == ["/app#records-repo/foia"]
+
+
+def _notice(admin_client, **extra):
+    res = admin_client.post("/api/notices", json={"title": f"Bid {uuid.uuid4().hex[:6]}", "category": "bid", **extra})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+@pytest.mark.parametrize("new_url", ["", "https://example.com/other.pdf"])
+def test_removing_an_attachment_stops_serving_the_file(admin_client, anon_client, new_url):
+    from app.db import pool
+
+    n = _notice(admin_client)
+    up = admin_client.post(f"/api/notices/{n['id']}/attachment", files={"file": ("specs.txt", b"specs", "text/plain")})
+    assert up.status_code == 200, up.text
+    public = f"/api/notices/public/{n['id']}/attachment"
+    admin_client.patch(f"/api/notices/{n['id']}", json={"title": "Renamed"})
+    admin_client.patch(f"/api/notices/{n['id']}", json={"attachment_url": up.json()["attachment_url"]})
+    assert anon_client.get(public).status_code == 200
+    assert admin_client.patch(f"/api/notices/{n['id']}", json={"attachment_url": new_url}).status_code == 200
+    assert anon_client.get(public).status_code == 404
+    with pool.connection() as conn:
+        assert conn.execute("SELECT attachment_key FROM city_notices WHERE id = %s", (n["id"],)).fetchone()[0] == ""
+
+
+def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypatch):
+    """At 7 PM Central the UTC date is already tomorrow; a bid due today is still open."""
+    due = date.today()
+    n = _notice(admin_client, deadline_at=due.isoformat(), expires_at=due.isoformat())
+    respond = f"/api/notices/public/{n['id']}/respond"
+
+    def set_city_day(day):
+        monkeypatch.setattr("app.notices.city_today", lambda conn=None: day)
+
+    def listed():
+        return n["id"] in [x["id"] for x in anon_client.get("/api/notices/public").json()]
+
+    set_city_day(due - timedelta(days=1))
+    assert anon_client.post(respond, json={"applicant_name": "Vendor"}).status_code == 201
+    assert listed()
+    set_city_day(due + timedelta(days=1))
+    assert anon_client.post(respond, json={"applicant_name": "Vendor"}).status_code == 404
+    assert not listed()
+    admin_client.patch(f"/api/notices/{n['id']}", json={"expires_at": ""})
+    late = anon_client.post(respond, json={"applicant_name": "Vendor"})
+    assert late.status_code == 400
+    assert "deadline" in late.json()["detail"]
+
+
+def test_one_notice_can_be_opened_by_staff_only(admin_client, anon_client):
+    n = _notice(admin_client, is_published=False)
+    assert admin_client.get(f"/api/notices/{n['id']}").json()["title"] == n["title"]
+    assert anon_client.get(f"/api/notices/{n['id']}").status_code == 401
+    assert admin_client.get("/api/notices/99999999").status_code == 404
+    page = admin_client.get("/api/notices", params={"limit": 1, "offset": 1}).json()
+    assert len(page) <= 1
+
+
+@pytest.mark.parametrize("name", ["new.txt", "new.docx"])
+def test_replacing_a_notice_pdf_retires_its_accessible_copy(admin_client, anon_client, name):
+    import io
+    import zipfile
+
+    from app.db import pool
+
+    n = _notice(admin_client)
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO accessible_html_companions (source_type, source_id, title, html_content, status, source_sha256) "
+            "VALUES ('notice', %s, 'Old copy', '<p>Old text</p>', 'approved', 'old')",
+            (n["id"],),
+        )
+    public = f"/api/pdf/public/companions/notice/{n['id']}"
+    assert anon_client.get(public).status_code == 200
+    data = b"replacement"
+    if name.endswith(".docx"):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("[Content_Types].xml", "<Types/>")
+            z.writestr("word/document.xml", "<w:document/>")
+        data = buf.getvalue()
+    up = admin_client.post(f"/api/notices/{n['id']}/attachment", files={"file": (name, data, "application/octet-stream")})
+    assert up.status_code == 200, up.text
+    assert anon_client.get(public).status_code == 404
+
+
+def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeypatch):
+    day = date.today()
+    title = f"Permit {uuid.uuid4().hex[:8]}"
+    rec = admin_client.post(
+        "/api/records",
+        json={
+            "title": title, "is_public": True, "auto_unpublish_on_expire": True,
+            "expiration_date": day.isoformat(), "renewal_notice_days": 0,
+        },
+    ).json()
+    up = admin_client.post(f"/api/records/{rec['id']}/files", files={"file": ("p.txt", b"text", "text/plain")})
+    download = f"/api/records/public/files/{up.json()['files'][0]['id']}/download"
+
+    def view(city_day):
+        monkeypatch.setattr("app.records.city_today", lambda conn=None: city_day)
+        expiring = admin_client.get("/api/records", params={"q": title, "expiring_only": True}).json()["items"]
+        return (
+            title in anon_client.get("/api/records/public", params={"q": title}).text,
+            anon_client.get(download).status_code,
+            admin_client.get(f"/api/records/{rec['id']}").json()["expiry_flag"],
+            len(expiring),
+        )
+
+    assert view(day - timedelta(days=1)) == (True, 200, "", 0)
+    assert view(day) == (True, 200, "expiring_soon", 1)
+    assert view(day + timedelta(days=1)) == (False, 404, "expired", 1)

@@ -36,7 +36,6 @@ describe('AgendaMinutesTab workflow', () => {
 
   beforeEach(() => {
     mockApi.mockReset();
-    global.fetch = vi.fn();
     global.confirm = vi.fn(() => true);
   });
 
@@ -112,11 +111,6 @@ describe('AgendaMinutesTab workflow', () => {
       }
       return {};
     });
-    global.fetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({ has_uploaded_minutes: true, uploaded_minutes_name: 'signed_minutes.pdf' }),
-    });
-
     const { rerender } = render(
       <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onReload={onReload} />,
     );
@@ -126,9 +120,9 @@ describe('AgendaMinutesTab workflow', () => {
     fireEvent.change(fileInput, { target: { files: [pdfFile] } });
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
+      expect(mockApi).toHaveBeenCalledWith(
         '/api/agendas/10/minutes-pdf',
-        expect.objectContaining({ method: 'POST' }),
+        expect.objectContaining({ method: 'POST', body: expect.any(FormData) }),
       );
       expect(onReload).toHaveBeenCalled();
     });

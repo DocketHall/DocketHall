@@ -21,12 +21,18 @@ import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
+import { changedFields, rebaseEdit } from '../records/shared/editDiff.js';
+import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
+import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
+import { usePagedList } from '../records/shared/usePagedList.js';
 import AssetsManageTab from './AssetsManageTab.jsx';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
 
+const QUEUE_PAGE_SIZE = 500;
+const EMPTY_STATS = { total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null };
 const COMPLAINT_TABS = ['queue', 'reinspection', 'work_orders', 'assets', 'intake'];
 import {
   ASSISTING_AGENCIES,
@@ -35,93 +41,151 @@ import {
   StatusBadge,
 } from './constants.jsx';
 
+const EMPTY_INTAKE = {
+  intake_channel: 'oral',
+  is_anonymous: false,
+  complainant_name: '',
+  complainant_phone: '',
+  subject_property_address: '',
+  subject_person_name: '',
+  ordinance_section: '',
+  date_observed: '',
+  conduct_description: '',
+};
+
+const emptyNov = (me) => ({
+  issuing_official: me?.username || '',
+  violation_datetime: '',
+  required_action: '',
+  compliance_deadline: '',
+});
+
+const emptyReinspection = (me) => ({
+  inspect_date: '',
+  inspector: me?.username || '',
+  outcome: 'scheduled',
+  notes: '',
+  resolve_if_compliant: false,
+});
+
+const caseToForm = (c) => ({
+  status: c.status || 'submitted',
+  assigned_to: c.assigned_to || '',
+  assisting_agency: c.assisting_agency || 'City Staff',
+  ordinance_section: c.ordinance_section || '',
+  subject_property_address: c.subject_property_address || '',
+  subject_person_name: c.subject_person_name || '',
+  investigation_report: c.investigation_report || '',
+  internal_notes: c.internal_notes || '',
+  council_meeting_date: c.council_meeting_date || '',
+  final_resolution: c.final_resolution || '',
+  code_section_id: c.code_section_id || 0,
+  enforcement_stage: c.enforcement_stage || 'intake',
+  reinspection_date: c.reinspection_date || '',
+  citation_amount: c.citation_amount || '',
+});
+
+const workOrderToForm = (wo) => ({
+  assigned_crew: wo.assigned_crew || '',
+  priority: wo.priority || 'normal',
+  asset_id: wo.asset_id || '',
+  estimated_cost: wo.estimated_cost || '',
+  completion_notes: wo.completion_notes || '',
+});
+
+function DocStatusBadges({ doc }) {
+  const badge = (label, background, color) => (
+    <span className="badge" style={{ background, color, marginLeft: 6 }}>{label}</span>
+  );
+  return (
+    <>
+      {doc.pending_review && badge('Awaiting review', '#fef3c7', '#92400e')}
+      {doc.is_confidential && badge('Confidential', '#fee2e2', '#991b1b')}
+      {!doc.pending_review && !doc.is_confidential && badge('Public', '#dcfce7', '#166534')}
+    </>
+  );
+}
+
 export default function ComplaintsManagePage({ me, initialId = null, initialTab = '' }) {
   const showToast = useToast();
   const canViewPrivate = hasPermission(me, 'complaints.view_private');
-  const [items, setItems] = useState([]);
-  const pg = usePagination(items, 25);
-  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   const [tab, setTab] = useUrlTab('complaints-manage', COMPLAINT_TABS, 'queue', initialTab);
-  const [oralForm, setOralForm] = useState({
-    intake_channel: 'oral',
-    is_anonymous: false,
-    complainant_name: '',
-    complainant_phone: '',
-    subject_property_address: '',
-    subject_person_name: '',
-    ordinance_section: '',
-    date_observed: '',
-    conduct_description: '',
-  });
+  const [oralForm, setOralForm] = useState(EMPTY_INTAKE);
+  const [savingOral, setSavingOral] = useState(false);
 
   const [selected, setSelected] = useState(null);
-  const [editForm, setEditForm] = useState(null);
+  // The open case's form plus the values it was opened with, so a save sends only edits.
+  const [edit, setEdit] = useState(null);
+  const editForm = edit?.form;
+  const setEditForm = (form) => setEdit((prev) => ({ ...prev, form }));
+  const selectedIdRef = useRef(null);
   const [saving, setSaving] = useState(false);
 
   const [showNov, setShowNov] = useState(false);
-  const [novForm, setNovForm] = useState({
-    issuing_official: me?.username || '',
-    violation_datetime: '',
-    required_action: '',
-    compliance_deadline: '',
-  });
+  const [novForm, setNovForm] = useState(() => emptyNov(me));
+  const [issuingNov, setIssuingNov] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [docConfidential, setDocConfidential] = useState(false);
   const [docCategory, setDocCategory] = useState('investigation_report');
-  const [stats, setStats] = useState({ total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null });
+  const [stats, setStats] = useState(EMPTY_STATS);
   const [msgText, setMsgText] = useState('');
   const [msgInternal, setMsgInternal] = useState(false);
   const [sendingMsg, setSendingMsg] = useState(false);
 
   const [codeSections, setCodeSections] = useState([]);
-  const [woList, setWoList] = useState([]);
   const [editingWo, setEditingWo] = useState(null);
   const [savingWo, setSavingWo] = useState(false);
-  const [reinspQueue, setReinspQueue] = useState([]);
-  const [reinspForm, setReinspForm] = useState({
-    inspect_date: '',
-    inspector: me?.username || '',
-    outcome: 'scheduled',
-    notes: '',
-    resolve_if_compliant: false,
-  });
+  const [creatingWo, setCreatingWo] = useState(false);
+  const [reinspForm, setReinspForm] = useState(() => emptyReinspection(me));
+  const [savingReinsp, setSavingReinsp] = useState(false);
 
-  const reqSeqRef = useRef(0);
+  const loadQueuePage = useCallback(async (offset) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (statusFilter) params.set('status', statusFilter);
+    if (offset) params.set('offset', String(offset));
+    const qs = params.toString();
+    const data = await api(`/api/complaints${qs ? `?${qs}` : ''}`);
+    if (data.stats) setStats(data.stats);
+    return data.items || [];
+  }, [q, statusFilter]);
+  const queue = usePagedList(loadQueuePage, { pageSize: QUEUE_PAGE_SIZE, delay: q ? 150 : 0 });
+  const { items, reload: loadAll } = queue;
+  const pg = usePagination(items, 25);
 
-  const loadAll = useCallback(async () => {
-    const seq = ++reqSeqRef.current;
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (statusFilter) params.set('status', statusFilter);
-      const qs = params.toString();
-      const data = await api(`/api/complaints${qs ? `?${qs}` : ''}`);
-      if (seq !== reqSeqRef.current) return;
-      const list = data.items || [];
-      setItems(list);
-      if (data.stats) setStats(data.stats);
-      setSelected((prev) => {
-        if (!prev) return null;
-        return list.find((r) => r.id === prev.id) || null;
-      });
-    } catch (err) {
-      if (seq === reqSeqRef.current) showToast(err.message || 'Failed to load complaints', 'error');
-    } finally {
-      if (seq === reqSeqRef.current) setLoading(false);
-    }
-  }, [q, statusFilter, showToast]);
+  const loadWorkOrders = useCallback(async () => {
+    const rows = await api('/api/complaints/work-orders');
+    return Array.isArray(rows) ? rows : [];
+  }, []);
+  // These two lists are always complete, so they never offer another page.
+  const workOrders = usePagedList(loadWorkOrders, { pageSize: Infinity, enabled: tab === 'work_orders' });
+  const { items: woList, setItems: setWoList } = workOrders;
+
+  const loadReinspections = useCallback(async () => {
+    const rows = await api('/api/complaints/reinspections/queue');
+    return Array.isArray(rows) ? rows : [];
+  }, []);
+  const reinspections = usePagedList(loadReinspections, { pageSize: Infinity, enabled: tab === 'reinspection' });
+
+  /** Show newer server data for the open case without losing unsaved edits. */
+  const applyCase = useCallback((updated, sent = {}) => {
+    if (!updated?.id || selectedIdRef.current !== updated.id) return;
+    setSelected(updated);
+    setEdit((prev) => (prev
+      ? rebaseEdit({ base: { ...prev.base, ...sent }, form: prev.form }, caseToForm(updated))
+      : prev));
+  }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => loadAll(), q ? 150 : 0);
-    return () => clearTimeout(t);
-  }, [loadAll, q]);
+    const fresh = items.find((r) => r.id === selectedIdRef.current);
+    if (fresh) applyCase(fresh);
+  }, [items, applyCase]);
 
   useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {});
+    const onAiAction = () => loadAll();
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);
@@ -147,91 +211,94 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (tab !== 'reinspection') return;
-    api('/api/complaints/reinspections/queue')
-      .then((rows) => setReinspQueue(Array.isArray(rows) ? rows : []))
-      .catch(() => setReinspQueue([]));
-  }, [tab, items]);
-
-  useEffect(() => {
-    if (tab !== 'work_orders') return;
-    api('/api/complaints/work-orders')
-      .then((rows) => setWoList(Array.isArray(rows) ? rows : []))
-      .catch(() => setWoList([]));
-  }, [tab]);
-
-  useEffect(() => {
-    if (typeof location === 'undefined' || items.length === 0) return;
-    const m = location.pathname.match(/^\/app\/complaints-manage\/(\d+)$/);
-    const targetId = m ? Number(m[1]) : initialId;
-    if (!targetId || selected?.id === targetId) return;
-    const target = items.find((c) => c.id === targetId);
-    if (target) openCase(target, false);
-  }, [initialId, items, selected?.id]);
+  // Drafts belong to one case: a reply or notice must never follow staff to another one.
+  function resetCaseDrafts() {
+    setShowNov(false);
+    setNovForm(emptyNov(me));
+    setReinspForm(emptyReinspection(me));
+    setMsgText('');
+    setMsgInternal(false);
+    setDocConfidential(false);
+    setDocCategory('investigation_report');
+  }
 
   function openCase(c, pushUrl = true) {
-    setSelected(c);
-    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
-      const target = `/app/complaints-manage/${c.id}`;
-      if (location.pathname !== target) history.pushState(null, '', target);
+    if (selectedIdRef.current !== c.id) {
+      resetCaseDrafts();
+      selectedIdRef.current = c.id;
+      setSelected(c);
+      const form = caseToForm(c);
+      setEdit({ base: form, form });
     }
-    setShowNov(false);
-    setEditForm({
-      status: c.status || 'submitted',
-      assigned_to: c.assigned_to || '',
-      assisting_agency: c.assisting_agency || 'City Staff',
-      ordinance_section: c.ordinance_section || '',
-      subject_property_address: c.subject_property_address || '',
-      subject_person_name: c.subject_person_name || '',
-      investigation_report: c.investigation_report || '',
-      internal_notes: c.internal_notes || '',
-      council_meeting_date: c.council_meeting_date || '',
-      final_resolution: c.final_resolution || '',
-      code_section_id: c.code_section_id || 0,
-      enforcement_stage: c.enforcement_stage || 'intake',
-      reinspection_date: c.reinspection_date || '',
-      citation_amount: c.citation_amount || '',
-    });
+    if (tab !== 'queue') setTab('queue', { skipUrl: true });
+    const target = `/app/complaints-manage/${c.id}`;
+    if (pushUrl && location.pathname !== target) pushAppUrl(target);
+  }
+
+  function closeCase(pushUrl = true) {
+    selectedIdRef.current = null;
+    setSelected(null);
+    setEdit(null);
+    resetCaseDrafts();
+    if (pushUrl && location.pathname !== '/app/complaints-manage') pushAppUrl('/app/complaints-manage');
+  }
+
+  const fetchCase = (id) => api(`/api/complaints/${id}`);
+
+  useDetailFromUrl({
+    initialId,
+    selectedId: selected?.id,
+    items,
+    ready: queue.loaded || Boolean(queue.error),
+    onOpen: (c) => openCase(c, false),
+    onClose: () => closeCase(false),
+    fetchOne: fetchCase,
+    onError: (err) => showToast(err.message || 'That complaint could not be opened', 'error'),
+  });
+
+  async function openById(id) {
+    try {
+      openCase(items.find((x) => x.id === id) || await fetchCase(id));
+    } catch (err) {
+      showToast(err.message || 'That complaint could not be opened', 'error');
+    }
   }
 
   async function handleLogOral(e) {
     e.preventDefault();
+    if (savingOral) return;
+    setSavingOral(true);
     try {
       const created = await api('/api/complaints', {
         method: 'POST',
         body: JSON.stringify(oralForm),
       });
       showToast(`Logged ${created.complaint_number}`, 'ok');
-      setTab('queue');
-      setOralForm({
-        intake_channel: 'oral',
-        is_anonymous: false,
-        complainant_name: '',
-        complainant_phone: '',
-        subject_property_address: '',
-        subject_person_name: '',
-        ordinance_section: '',
-        date_observed: '',
-        conduct_description: '',
-      });
-      await loadAll();
+      setOralForm(EMPTY_INTAKE);
       openCase(created);
+      await loadAll();
     } catch (err) {
       showToast(err.message || 'Failed to log complaint', 'error');
+    } finally {
+      setSavingOral(false);
     }
   }
 
   async function handleSaveCase(e) {
     e.preventDefault();
-    if (!selected || !editForm) return;
+    if (!selected || !edit) return;
+    const changes = changedFields(edit.base, edit.form);
+    if (!Object.keys(changes).length) {
+      showToast('No changes to save', 'ok');
+      return;
+    }
     setSaving(true);
     try {
       const updated = await api(`/api/complaints/${selected.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(editForm),
+        body: JSON.stringify(changes),
       });
-      setSelected(updated);
+      applyCase(updated, changes);
       showToast('Complaint updated', 'ok');
       await loadAll();
     } catch (err) {
@@ -243,19 +310,24 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
 
   async function handleIssueNov(e) {
     e.preventDefault();
-    if (!selected) return;
+    if (!selected || issuingNov) return;
+    setIssuingNov(true);
     try {
       const updated = await api(`/api/complaints/${selected.id}/nov`, {
         method: 'POST',
         body: JSON.stringify(novForm),
       });
-      setSelected(updated);
-      openCase(updated);
-      setShowNov(false);
+      if (selectedIdRef.current === updated.id) {
+        applyCase(updated);
+        setShowNov(false);
+        setNovForm(emptyNov(me));
+      }
       showToast('Notice of Violation issued', 'ok');
       await loadAll();
     } catch (err) {
       showToast(err.message || 'Failed to issue Notice of Violation', 'error');
+    } finally {
+      setIssuingNov(false);
     }
   }
 
@@ -263,19 +335,17 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     if (!selected || !fileList || fileList.length === 0) return;
     setUploading(true);
     try {
-      let latest = selected;
       for (const f of Array.from(fileList)) {
         const fd = new FormData();
         fd.append('file', f);
         fd.append('doc_category', docCategory);
         fd.append('is_confidential', String(docConfidential));
         fd.append('title', f.name);
-        latest = await api(`/api/complaints/${selected.id}/documents`, {
+        applyCase(await api(`/api/complaints/${selected.id}/documents`, {
           method: 'POST',
           body: fd,
-        });
+        }));
       }
-      setSelected(latest);
       showToast('Document uploaded', 'ok');
       await loadAll();
     } catch (err) {
@@ -285,13 +355,53 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     }
   }
 
+  async function handleDocVisibility(d, confidential) {
+    if (!confidential && !(await confirmAction({
+      message: `Show ${d.filename} in the public Complaint Log Book? Anyone will be able to download it. Check first that it does not identify the complainant.`,
+      confirmLabel: 'Make Public',
+      danger: true,
+    }))) return;
+    applyCase(await api(`/api/complaints/${selected.id}/documents/${d.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_confidential: confidential }),
+    }));
+    showToast(confidential ? 'Document is now confidential' : 'Document is now public', 'ok');
+    await loadAll();
+  }
+
+  async function handleDeleteDoc(d) {
+    if (!(await confirmAction({ message: `Delete ${d.filename}? The file cannot be recovered.`, confirmLabel: 'Delete', danger: true }))) return;
+    applyCase(await api(`/api/complaints/${selected.id}/documents/${d.id}`, { method: 'DELETE' }));
+    showToast('Document deleted', 'ok');
+    await loadAll();
+  }
+
+  async function handleCreateWorkOrder() {
+    setCreatingWo(true);
+    try {
+      const wo = await api('/api/complaints/work-orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          source_complaint_id: selected.id,
+          category: 'Other',
+          location: selected.subject_property_address || '',
+          description: `From ${selected.complaint_number}: ${selected.conduct_description}`,
+          assigned_crew: 'Public Works',
+        }),
+      });
+      showToast(`Created Work Order ${wo.work_order_number}`, 'ok');
+      setTab('work_orders');
+    } finally {
+      setCreatingWo(false);
+    }
+  }
+
   async function handleDeleteCase(c) {
     if (!(await confirmAction(`Delete complaint ${c.complaint_number}?`))) return;
     try {
       await api(`/api/complaints/${c.id}`, { method: 'DELETE' });
       showToast('Complaint deleted', 'ok');
-      setSelected(null);
-      setEditForm(null);
+      closeCase();
       await loadAll();
     } catch (err) {
       showToast(err.message || 'Failed to delete complaint', 'error');
@@ -332,20 +442,16 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       )}
 
       {tab === 'work_orders' && (
-        <WorkOrdersTab woList={woList} setWoList={setWoList} setEditingWo={setEditingWo} showToast={showToast} />
+        <WorkOrdersTab list={workOrders} woList={woList} setWoList={setWoList} setEditingWo={setEditingWo} showToast={showToast} />
       )}
       {tab === 'assets' && (
-        <AssetsManageTab
-          onWorkOrderCreated={() => {
-            api('/api/complaints/work-orders').then((d) => setWoList(d.items || [])).catch(() => {});
-          }}
-        />
+        <AssetsManageTab />
       )}
       {tab === 'reinspection' && (
-        <ReinspectionQueueTab reinspQueue={reinspQueue} items={items} openCase={openCase} setTab={setTab} />
+        <ReinspectionQueueTab list={reinspections} onOpen={openById} />
       )}
       {tab === 'intake' && (
-        <OralIntakeTab oralForm={oralForm} setOralForm={setOralForm} handleLogOral={handleLogOral} />
+        <OralIntakeTab oralForm={oralForm} setOralForm={setOralForm} handleLogOral={handleLogOral} saving={savingOral} />
       )}
 
       {tab === 'queue' && (
@@ -396,12 +502,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
 
       <div className={`complaints-split-layout${selected ? '' : ' single'}`}>
         <div className="card" role="region" aria-label="Complaints queue" tabIndex={0} style={{ overflowX: 'auto' }}>
-          {loading ? (
-            <p className="muted">Loading complaints...</p>
-          ) : items.length === 0 ? (
+          {queue.error && <LoadError message={queue.error} onRetry={loadAll} />}
+          {queue.loading && !items.length ? (
+            <p className="muted" role="status">Loading complaints...</p>
+          ) : items.length === 0 ? !queue.error && (
             <p className="muted">No complaints match the current filters.</p>
           ) : (
             <>
+            <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Complaints and code enforcement cases" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -438,6 +546,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination
               page={pg.page}
               totalPages={pg.totalPages}
@@ -446,6 +555,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               onPageChange={pg.setPage}
               onPageSizeChange={pg.setPageSize}
             />
+            <LoadMore list={queue} noun="complaints" />
             </>
           )}
         </div>
@@ -457,12 +567,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => {
-                  setSelected(null);
-                  if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/complaints-manage') {
-                    history.pushState(null, '', '/app/complaints-manage');
-                  }
-                }}
+                onClick={() => closeCase()}
               >
                 Close
               </button>
@@ -659,21 +764,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <button
                     type="button"
                     className="btn"
-                    onClick={async () => {
-                      const wo = await api('/api/complaints/work-orders', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                          source_complaint_id: selected.id,
-                          category: 'Other',
-                          location: selected.subject_property_address || '',
-                          description: `From ${selected.complaint_number}: ${selected.conduct_description}`,
-                          assigned_crew: 'Public Works',
-                        }),
-                      });
-                      setTab('work_orders');
-                      setWoList((prev) => [wo, ...prev]);
-                      showToast(`Created Work Order ${wo.work_order_number}`, 'ok');
-                    }}
+                    disabled={creatingWo}
+                    onClick={handleCreateWorkOrder}
                   >
                     Create Work Order
                   </button>
@@ -732,8 +824,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     onChange={(e) => setNovForm({ ...novForm, required_action: e.target.value })}
                   />
                 </label>
-                <button type="submit" className="btn danger">
-                  Confirm &amp; Issue Notice of Violation
+                <button type="submit" className="btn danger" disabled={issuingNov}>
+                  {issuingNov ? 'Issuing…' : 'Confirm & Issue Notice of Violation'}
                 </button>
               </form>
             )}
@@ -747,23 +839,31 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  if (savingReinsp) return;
+                  setSavingReinsp(true);
                   try {
                     const updated = await api(`/api/complaints/${selected.id}/reinspections`, {
                       method: 'POST',
                       body: JSON.stringify(reinspForm),
                     });
-                    setSelected(updated);
-                    openCase(updated);
-                    setReinspForm({ inspect_date: '', inspector: me?.username || '', outcome: 'scheduled', notes: '', resolve_if_compliant: false });
+                    if (selectedIdRef.current === updated.id) {
+                      applyCase(updated);
+                      setReinspForm(emptyReinspection(me));
+                    }
                     showToast('Reinspection recorded', 'ok');
                     await loadAll();
                   } catch (err) {
                     showToast(err.message || 'Failed to log reinspection', 'error');
+                  } finally {
+                    setSavingReinsp(false);
                   }
                 }}
               >
-                <input aria-label="Inspect date"
+                <input
+                  aria-label={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
+                  title={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
                   type="date"
+                  required={reinspForm.outcome === 'extended'}
                   className="input"
                   style={{ width: 'auto' }}
                   value={reinspForm.inspect_date}
@@ -797,14 +897,19 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     <span>Resolve case</span>
                   </label>
                 )}
-                <button type="submit" className="btn sm primary">Log</button>
+                {reinspForm.outcome === 'extended' && (
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    The date is the new deadline (current: {selected.nov_compliance_deadline || selected.reinspection_date || 'none'}).
+                  </span>
+                )}
+                <button type="submit" className="btn sm primary" disabled={savingReinsp}>Log</button>
               </form>
               {(selected.reinspections || []).length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {selected.reinspections.map((ri) => (
                     <div key={ri.id} style={{ fontSize: 12, padding: '4px 8px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <span>
-                        <strong>{ri.inspect_date || 'TBD'}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
+                        <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{ri.inspect_date || 'TBD'}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                         {ri.notes ? ` — ${ri.notes}` : ''}
                       </span>
                       <button
@@ -813,7 +918,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                         aria-label={`Remove reinspection on ${ri.inspect_date || 'TBD'}`}
                         onClick={async () => {
                           const updated = await api(`/api/complaints/${selected.id}/reinspections/${ri.id}`, { method: 'DELETE' });
-                          setSelected(updated);
+                          applyCase(updated);
                           await loadAll();
                         }}
                       >
@@ -863,6 +968,12 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   }}
                 />
               </div>
+              {selected.restricted_document_count > 0 && (
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
+                  permission to view confidential complainant data.
+                </p>
+              )}
               {(selected.documents || []).map((d) => (
                 <div key={d.id} style={{ fontSize: 13 }}>
                   <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
@@ -871,11 +982,22 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <span className="muted">
                     ({d.doc_category}, {formatSize(d.size_bytes)})
                   </span>
-                  {d.is_confidential && (
-                    <span className="badge" style={{ background: '#fee2e2', color: '#991b1b', marginLeft: 6 }}>
-                      Confidential
-                    </span>
-                  )}
+                  <DocStatusBadges doc={d} />
+                  <span className="actions" style={{ display: 'inline-flex', marginLeft: 6 }}>
+                    {(d.is_confidential || d.pending_review) && (
+                      <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>
+                        Make Public
+                      </button>
+                    )}
+                    {(!d.is_confidential || d.pending_review) && (
+                      <button type="button" className="btn sm" aria-label={`Make confidential: ${d.filename}`} onClick={() => handleDocVisibility(d, true)}>
+                        Make Confidential
+                      </button>
+                    )}
+                    <button type="button" className="btn sm danger" aria-label={`Delete document ${d.filename}`} onClick={() => handleDeleteDoc(d)}>
+                      Delete
+                    </button>
+                  </span>
                 </div>
               ))}
               </div>
@@ -914,9 +1036,11 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                       method: 'POST',
                       body: JSON.stringify({ body: msgText.trim(), is_internal: msgInternal }),
                     });
-                    setSelected(updated);
-                    setMsgText('');
-                    setMsgInternal(false);
+                    if (selectedIdRef.current === updated.id) {
+                      applyCase(updated);
+                      setMsgText('');
+                      setMsgInternal(false);
+                    }
                     showToast(msgInternal ? 'Internal note added' : 'Message sent', 'ok');
                     await loadAll();
                   } catch (err) {
@@ -972,15 +1096,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 e.preventDefault();
                 setSavingWo(true);
                 try {
+                  const original = woList.find((x) => x.id === editingWo.id) || {};
                   const updated = await api(`/api/complaints/work-orders/${editingWo.id}`, {
                     method: 'PATCH',
-                    body: JSON.stringify({
-                      assigned_crew: editingWo.assigned_crew,
-                      priority: editingWo.priority,
-                      asset_id: editingWo.asset_id,
-                      estimated_cost: editingWo.estimated_cost,
-                      completion_notes: editingWo.completion_notes,
-                    }),
+                    body: JSON.stringify(changedFields(workOrderToForm(original), editingWo)),
                   });
                   setWoList((prev) => prev.map((x) => (x.id === editingWo.id ? updated : x)));
                   setEditingWo(null);
@@ -996,11 +1115,11 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               <div className="row">
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="wo-edit-crew">Assigned Crew</label>
-                  <input id="wo-edit-crew" value={editingWo.assigned_crew} onChange={(e) => setEditingWo((f) => ({ ...f, assigned_crew: e.target.value }))} />
+                  <input id="wo-edit-crew" value={editingWo.assigned_crew} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, assigned_crew: value })); }} />
                 </div>
                 <div className="field" style={{ minWidth: 140 }}>
                   <label htmlFor="wo-edit-prio">Priority</label>
-                  <select id="wo-edit-prio" value={editingWo.priority} onChange={(e) => setEditingWo((f) => ({ ...f, priority: e.target.value }))}>
+                  <select id="wo-edit-prio" value={editingWo.priority} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, priority: value })); }}>
                     <option value="low">Low</option>
                     <option value="normal">Normal</option>
                     <option value="high">High</option>
@@ -1011,16 +1130,16 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               <div className="row">
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="wo-edit-asset">Asset ID (optional)</label>
-                  <input id="wo-edit-asset" value={editingWo.asset_id} onChange={(e) => setEditingWo((f) => ({ ...f, asset_id: e.target.value }))} />
+                  <input id="wo-edit-asset" value={editingWo.asset_id} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, asset_id: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="wo-edit-cost">Estimated Cost (optional)</label>
-                  <input id="wo-edit-cost" value={editingWo.estimated_cost} onChange={(e) => setEditingWo((f) => ({ ...f, estimated_cost: e.target.value }))} />
+                  <input id="wo-edit-cost" value={editingWo.estimated_cost} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, estimated_cost: value })); }} />
                 </div>
               </div>
               <div className="field">
                 <label htmlFor="wo-edit-notes">Completion / Staff Notes</label>
-                <textarea id="wo-edit-notes" rows={3} value={editingWo.completion_notes} onChange={(e) => setEditingWo((f) => ({ ...f, completion_notes: e.target.value }))} />
+                <textarea id="wo-edit-notes" rows={3} value={editingWo.completion_notes} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, completion_notes: value })); }} />
               </div>
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
                 <button type="button" className="btn" disabled={savingWo} onClick={() => setEditingWo(null)}>Cancel</button>

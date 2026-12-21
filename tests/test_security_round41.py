@@ -336,7 +336,9 @@ class TestRound41FinalizedAgendaImmutability(unittest.TestCase):
 
         helpers_src, helpers_tree = _parse_file("agendas/helpers.py")
         req_src = ast.get_source_segment(helpers_src, _find_func(helpers_tree, "_require_agenda_not_finalized")) or ""
-        self.assertIn('c.get("warn_on_leave")', req_src)
+        self.assertIn("_final_category_names(conn)", req_src)
+        cat_src = ast.get_source_segment(helpers_src, _find_func(helpers_tree, "_final_category_names")) or ""
+        self.assertIn('c.get("warn_on_leave")', cat_src)
 
         ai_ag_src, _ = _parse_file("ai_assistant/exec_agendas_cms.py")
         self.assertEqual(ai_ag_src.count('c.get("warn_on_leave") or c.get("is_final")'), 2)

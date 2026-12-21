@@ -14,7 +14,13 @@ if str(API_ROOT) not in sys.path:
 class SecurityRound81Tests(unittest.TestCase):
     def test_enforcement_passes_include_complainant_private_and_audits_uploads(self):
         enf_src = (ROOT / "api" / "app" / "complaints" / "enforcement.py").read_text(encoding="utf-8")
-        self.assertGreaterEqual(enf_src.count("include_complainant_private="), 4)
+        # Staff responses go through _load_staff_case, which always applies the private-data gate.
+        gated = enf_src.count("include_complainant_private=") + enf_src.count("_load_staff_case(conn, complaint_id, ")
+        self.assertGreaterEqual(gated, 4)
+        helpers = (ROOT / "api" / "app" / "complaints" / "helpers.py").read_text(encoding="utf-8")
+        case_src = helpers.split("def _load_staff_case(", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("include_complainant_private=can_view_private", case_src)
+        self.assertIn("include_confidential=can_view_private", case_src)
         self.assertIn('"complaint.document_uploaded"', enf_src)
         self.assertIn("'document_uploaded'", enf_src)
         self.assertIn("with conn.transaction():", enf_src.split("def post_complaint_message", 1)[1])

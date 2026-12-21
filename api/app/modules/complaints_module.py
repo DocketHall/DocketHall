@@ -52,7 +52,7 @@ COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "complaint_documents",
         [
-            "id", "complaint_id", "doc_category", "is_confidential", "title", "filename",
+            "id", "complaint_id", "doc_category", "is_confidential", "pending_review", "title", "filename",
             "content_type", "size_bytes", "sha256", "object_key", "uploaded_by", "created_at",
         ],
         set(),

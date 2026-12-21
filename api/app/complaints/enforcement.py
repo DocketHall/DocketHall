@@ -29,10 +29,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..agendas import _bucket, _storage
+from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import strip_image_metadata
+from ..civic_time import city_today
 from ..storage import staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
@@ -42,7 +43,7 @@ from ..integrations import send_notification_email
 from .schema import *
 from .schema import _SAFE_FILENAME_RE, _load_complaint_settings
 from .helpers import *
-from .helpers import _SELECT_COLS, _hash_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _serialize_private, _serialize_public
+from .helpers import _SELECT_COLS, _hash_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _load_staff_case, _serialize_private, _serialize_public
 
 router = APIRouter()
 
@@ -63,11 +64,11 @@ def issue_notice_of_violation(
         dl = date.fromisoformat(deadline_str)
     except ValueError:
         raise HTTPException(status_code=400, detail="Deadline must be YYYY-MM-DD")
-    today = date.today()
-    if dl < today:
-        raise HTTPException(status_code=400, detail="Compliance deadline cannot be in the past")
 
     with pool.connection() as conn:
+        today = city_today(conn)
+        if dl < today:
+            raise HTTPException(status_code=400, detail="Compliance deadline cannot be in the past")
         settings = _load_complaint_settings(conn)
         max_days = settings["max_compliance_days"]
         if max_days > 0 and dl > today + timedelta(days=max_days):
@@ -114,22 +115,7 @@ def issue_notice_of_violation(
                 f"Issued Notice of Violation by {official} (deadline {deadline_str})",
                 conn=conn,
             )
-            can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-            docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-            act = _fetch_activity(
-                conn,
-                complaint_id,
-                include_internal=True,
-                include_complainant_private=can_view_private,
-                complainant_username=row[6] or "",
-            )
-    res = _serialize_private(
-        row,
-        docs=docs,
-        activity=act,
-        include_internal=True,
-        include_complainant_private=can_view_private,
-    )
+            res = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
     send_notification_email(
         "complaints_escalated",
         f"[DocketHall] Notice of Violation Issued: {res['complaint_number']}",
@@ -147,8 +133,8 @@ def _preflight_complaint_upload(
     complaint_id: int,
     user: dict | None,
     upload_token: str,
-    is_confidential: bool,
-) -> tuple[bool, bool, bool]:
+) -> tuple[bool, bool, bool, bool]:
+    """Returns (is_staff, is_owner, is_filer, pending_review); a filer holds the token issued on filing."""
     with pool.connection() as conn:
         exists = conn.execute(
             "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes'), complaint_number, upload_token_hash "
@@ -179,7 +165,9 @@ def _preflight_complaint_upload(
             status_code=429,
             detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
         )
-    return is_staff, is_owner, bool(is_confidential) if (is_staff or is_owner) else False
+    # What residents attach stays off the public log until staff review it.
+    pending_review = not is_staff or is_owner or has_valid_token
+    return is_staff, is_owner, has_valid_token, pending_review
 
 
 @router.post("/{complaint_id}/documents")
@@ -198,8 +186,8 @@ async def upload_complaint_document(
     if cat not in VALID_DOC_CATEGORIES:
         cat = "other"
 
-    is_staff, is_owner, effective_confidential = await run_in_threadpool(
-        _preflight_complaint_upload, complaint_id, user, upload_token, is_confidential
+    is_staff, is_owner, is_filer, pending_review = await run_in_threadpool(
+        _preflight_complaint_upload, complaint_id, user, upload_token
     )
 
     raw = await file.read(MAX_COMPLAINT_DOC_BYTES + 1)
@@ -209,6 +197,7 @@ async def upload_complaint_document(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
     def _store(raw: bytes) -> dict:
+        uploader = user["username"] if user else "public"
         safe_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "attachment")).strip("._") or "attachment"
         ctype = validate_document_upload(safe_name, raw)
         ext = os.path.splitext(safe_name)[1].lower()
@@ -220,7 +209,6 @@ async def upload_complaint_document(
         sha = hashlib.sha256(raw).hexdigest()
         object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 
-        uploader = user["username"] if user else "public"
         with staged_object(
             _storage(),
             _bucket(),
@@ -247,17 +235,22 @@ async def upload_complaint_document(
                                 status_code=429,
                                 detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
                             )
+                    if is_filer and conn.execute(
+                        "SELECT is_anonymous FROM complaints WHERE id = %s", (complaint_id,)
+                    ).fetchone()[0]:
+                        uploader = "anonymous"
                     conn.execute(
                         """
                         INSERT INTO complaint_documents
-                            (complaint_id, doc_category, is_confidential, title, filename,
+                            (complaint_id, doc_category, is_confidential, pending_review, title, filename,
                              content_type, size_bytes, sha256, object_key, uploaded_by)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             complaint_id,
                             cat,
-                            effective_confidential,
+                            is_confidential,
+                            pending_review,
                             title.strip() or safe_name,
                             safe_name,
                             ctype,
@@ -273,37 +266,40 @@ async def upload_complaint_document(
                         INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
                         VALUES (%s, 'document_uploaded', %s, %s, %s)
                         """,
-                        (complaint_id, uploader, effective_confidential, f"Uploaded {cat}: {safe_name}"),
+                        (complaint_id, uploader, is_confidential or pending_review, f"Uploaded {cat}: {safe_name}"),
                     )
                     record_audit(
                         uploader,
                         "complaint.document_uploaded",
                         "complaints",
                         str(complaint_id),
-                        f"Uploaded {cat} document '{safe_name}' (confidential={effective_confidential})",
+                        f"Uploaded {cat} document '{safe_name}' (confidential={is_confidential})",
                         conn=conn,
                     )
+                    if is_staff:
+                        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
                     row = conn.execute(
                         sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
                         (complaint_id,),
                     ).fetchone()
                     can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-                    docs = _fetch_docs(conn, complaint_id, include_confidential=(can_view_private or is_owner))
+                    sees_private = can_view_private or is_owner
+                    docs = _fetch_docs(conn, complaint_id, include_confidential=sees_private, include_pending=sees_private)
                     act = _fetch_activity(
                         conn,
                         complaint_id,
-                        include_internal=is_staff,
+                        include_internal=False,
                         include_complainant_private=(can_view_private or is_owner),
                         complainant_username=row[6] or "",
                     )
 
-        if is_staff or is_owner:
+        if is_owner:
             return _serialize_private(
                 row,
                 docs=docs,
                 activity=act,
-                include_internal=is_staff,
-                include_complainant_private=(can_view_private or is_owner),
+                include_internal=False,
+                include_complainant_private=True,
             )
         return _serialize_public(row, docs=docs, activity=act)
 
@@ -316,7 +312,8 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
     with pool.connection() as conn:
         row = conn.execute(
             """
-            SELECT d.object_key, d.filename, d.content_type, d.is_confidential, c.complainant_user_id, c.complaint_number
+            SELECT d.object_key, d.filename, d.content_type, d.is_confidential, c.complainant_user_id, c.complaint_number,
+                   d.pending_review
             FROM complaint_documents d
             JOIN complaints c ON c.id = d.complaint_id
             WHERE d.id = %s
@@ -326,7 +323,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    object_key, filename, ctype, is_conf, owner_uid, c_number = row
+    object_key, filename, ctype, is_conf, owner_uid, c_number, pending_review = row
     is_staff = bool(user and (has_permission(user, "complaints.manage") or has_permission(user, "complaints.view_private")))
     is_owner = bool(user and owner_uid and user["id"] == owner_uid)
     if not (is_staff or is_owner):
@@ -337,6 +334,8 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
             complaint_number.strip().upper(), (c_number or "").upper()
         ):
             raise HTTPException(status_code=403, detail="Complaint number or authorization required")
+        if pending_review:
+            raise HTTPException(status_code=404, detail="Document not found")
     if is_conf:
         can_view_private = bool(user and has_permission(user, "complaints.view_private"))
         if not (can_view_private or is_owner):
@@ -362,6 +361,69 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
             "Cache-Control": "private, no-store",
         },
     )
+
+
+def _lock_document(conn, complaint_id: int, doc_id: int, user: dict) -> tuple:
+    row = conn.execute(
+        "SELECT is_confidential, filename, object_key, pending_review FROM complaint_documents "
+        "WHERE id = %s AND complaint_id = %s FOR UPDATE",
+        (doc_id, complaint_id),
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if row[0] and not has_permission(user, "complaints.view_private"):
+        raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+    return row
+
+
+@router.patch("/{complaint_id}/documents/{doc_id}")
+def update_complaint_document(
+    complaint_id: int,
+    doc_id: int,
+    body: ComplaintDocumentPatch,
+    user: dict = Depends(require_permission("complaints.manage")),
+):
+    """Make a document public or confidential; either decision completes its review."""
+    require_not_demo_mode("Changing complaint documents")
+    with pool.connection() as conn, conn.transaction():
+        doc = _lock_document(conn, complaint_id, doc_id, user)
+        if doc[3] or doc[0] != body.is_confidential:
+            conn.execute(
+                "UPDATE complaint_documents SET is_confidential = %s, pending_review = FALSE WHERE id = %s",
+                (body.is_confidential, doc_id),
+            )
+            record_audit(
+                user["username"],
+                "complaint.document_visibility",
+                "complaints",
+                str(complaint_id),
+                f"Marked '{doc[1]}' {'confidential' if body.is_confidential else 'public'}",
+                conn=conn,
+            )
+        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+
+
+@router.delete("/{complaint_id}/documents/{doc_id}")
+def delete_complaint_document(
+    complaint_id: int,
+    doc_id: int,
+    user: dict = Depends(require_permission("complaints.manage")),
+):
+    require_not_demo_mode("Deleting complaint documents")
+    with pool.connection() as conn, conn.transaction():
+        doc = _lock_document(conn, complaint_id, doc_id, user)
+        conn.execute("DELETE FROM complaint_documents WHERE id = %s", (doc_id,))
+        record_audit(
+            user["username"],
+            "complaint.document_deleted",
+            "complaints",
+            str(complaint_id),
+            f"Deleted document '{doc[1]}'",
+            conn=conn,
+        )
+        case = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+    _remove_storage_objects([doc[2]])
+    return case
 
 
 MAX_PUBLIC_COMPLAINT_MESSAGES = 50
@@ -426,26 +488,21 @@ def post_complaint_message(
                     "internal_note" if internal else "message",
                     user["username"],
                     internal,
-                    text[:120],
+                    "Internal note added" if internal else MESSAGE_ACTIVITY_NOTE,
                 ),
             )
             can_priv = can_view_private or row[5] == user["id"]
-            docs = _fetch_docs(conn, complaint_id, include_confidential=can_priv)
-            act = _fetch_activity(
-                conn,
-                complaint_id,
-                include_internal=is_mgr,
-                include_complainant_private=can_priv,
-                complainant_username=row[6] or "",
-            )
-            msgs = _fetch_messages(
-                conn,
-                complaint_id,
-                include_internal=is_mgr,
-                include_sender=True,
-                include_complainant_private=can_priv,
-                complainant_username=row[6] or "",
-            )
+            if is_mgr:
+                case = _load_staff_case(conn, complaint_id, can_priv, row=row)
+            else:
+                case = _serialize_private(
+                    row,
+                    docs=_fetch_docs(conn, complaint_id, include_confidential=can_priv, include_pending=can_priv),
+                    activity=_fetch_activity(conn, complaint_id, include_internal=False),
+                    messages=_fetch_messages(conn, complaint_id, include_internal=False),
+                    include_internal=False,
+                    include_complainant_private=can_priv,
+                )
 
     if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
         from ..integrations import send_direct_email
@@ -466,14 +523,7 @@ def post_complaint_message(
             request=request,
         )
 
-    return _serialize_private(
-        row,
-        docs=docs,
-        activity=act,
-        messages=msgs,
-        include_internal=is_mgr,
-        include_complainant_private=(can_view_private or row[5] == user["id"]),
-    )
+    return case
 
 
 @router.delete("/{complaint_id}")

@@ -1,0 +1,86 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { publicFetch } from '../records/shared/publicFetch.js';
+
+const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can see them. Staff may add them to the public Complaint Log Book after review.';
+
+/** Explains who can see attachments and lets the filer ask for confidential handling. */
+export function EvidencePrivacy({ id, confidential, onChange }) {
+  return (
+    <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
+      <div id={id} className="muted" style={{ fontSize: 12 }}>{EVIDENCE_NOTICE}</div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+        <input
+          type="checkbox"
+          style={{ width: 'auto', flexShrink: 0 }}
+          checked={confidential}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span>Keep my attachments confidential (for example, because they identify me)</span>
+      </label>
+    </div>
+  );
+}
+
+/**
+ * Attach files to a complaint that is already filed.
+ * @returns {Promise<{ file: File, message: string }[]>} the files that were not accepted
+ */
+export async function uploadEvidence(complaint, files, confidential) {
+  const failed = [];
+  for (const file of files) {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('doc_category', 'evidence');
+    fd.append('title', file.name);
+    fd.append('is_confidential', String(confidential));
+    if (complaint.upload_token) fd.append('upload_token', complaint.upload_token);
+    try {
+      await publicFetch(`/api/complaints/${complaint.id}/documents`, { body: fd, fallback: 'The file was not accepted.' });
+    } catch (err) {
+      failed.push({ file, message: err.message });
+    }
+  }
+  return failed;
+}
+
+/** Shown instead of the form once the complaint exists, so retrying cannot file it twice. */
+export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, onFinish }) {
+  return (
+    <div className="card" style={{ display: 'grid', gap: 12 }}>
+      <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Complaint {complaint.complaint_number} is filed</h2>
+      <div className="error-msg" role="alert">
+        City staff have your complaint, but these attachments were not added:
+        <ul style={{ margin: '.35rem 0 0', paddingLeft: '1.2rem' }}>
+          {failed.map((f, i) => <li key={`${f.file.name}-${i}`}>{f.file.name}: {f.message}</li>)}
+        </ul>
+      </div>
+      <label>
+        <div className="muted" style={{ fontSize: 12 }}>Choose different files (optional)</div>
+        <input type="file" multiple disabled={busy} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
+      </label>
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={busy} onClick={onRetry}>
+          {busy ? 'Uploading…' : 'Try the Attachments Again'}
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={onFinish}>Finish Without Them</button>
+      </div>
+    </div>
+  );
+}
