@@ -94,6 +94,7 @@ def test_busy_ocr_service_is_reported_and_slot_is_returned(monkeypatch):
     monkeypatch.setattr(ocr_and_clean, "_tesseract_available", lambda: True)
     pdf = scanned_pdf("One", "Two")
     monkeypatch.setattr(ocr_and_clean, "OCR_SLOT_WAIT_SECONDS", 0.0)
+    monkeypatch.setattr(ocr_and_clean, "_ocr_single_image", lambda path, timeout=45: "Words")
     assert pdf_remediate._TENANT_OCR_LIMITER.acquire("default")
     try:
         out = extract_pdf_document(pdf)
