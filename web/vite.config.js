@@ -2,6 +2,49 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 
+const PUBLIC_ENTRIES = new Set([
+  resolve(__dirname, 'src/home.jsx'),
+  resolve(__dirname, 'src/portal.jsx'),
+  resolve(__dirname, 'src/code.jsx'),
+]);
+
+const publicReachable = new Set();
+
+function trackPublicChunksPlugin() {
+  return {
+    name: 'track-public-chunks',
+    buildEnd() {
+      publicReachable.clear();
+      const queue = [];
+      for (const id of this.getModuleIds()) {
+        if (PUBLIC_ENTRIES.has(id)) {
+          publicReachable.add(id);
+          queue.push(id);
+        }
+      }
+      while (queue.length > 0) {
+        const cur = queue.pop();
+        const info = this.getModuleInfo(cur);
+        if (!info) continue;
+        for (const dep of [...(info.importedIds || []), ...(info.dynamicallyImportedIds || [])]) {
+          if (!publicReachable.has(dep)) {
+            publicReachable.add(dep);
+            queue.push(dep);
+          }
+        }
+      }
+    },
+    generateBundle(_, bundle) {
+      for (const htmlName of ['index.html', 'portal.html', 'code.html']) {
+        const asset = bundle[htmlName];
+        if (asset && typeof asset.source === 'string' && asset.source.includes('/assets/app/')) {
+          this.error(`Public entrypoint ${htmlName} must not reference auth-gated /assets/app/ chunks`);
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react({
@@ -9,6 +52,7 @@ export default defineConfig({
         plugins: ['babel-plugin-react-compiler'],
       },
     }),
+    trackPublicChunksPlugin(),
   ],
   build: {
     outDir: 'dist',
@@ -48,16 +92,12 @@ export default defineConfig({
           const ids = chunkInfo.moduleIds || [];
           const hasPublic = ids.some(
             (id) =>
+              publicReachable.has(id) ||
+              id.includes('preload-helper') ||
               id.includes('/src/home.jsx') ||
               id.includes('/src/portal.jsx') ||
               id.includes('/src/code.jsx') ||
               id.includes('/src/public/') ||
-              id.includes('/src/modules/complaints/constants.jsx') ||
-              id.includes('/src/modules/permits/paymentUrl.js') ||
-              id.includes('BlogPublicTab') ||
-              id.includes('GalleryPublicTab') ||
-              id.includes('CodeLibraryViewer') ||
-              id.includes('codeHelpers') ||
               id.includes('node_modules')
           );
           const hasInternalModule = ids.some(

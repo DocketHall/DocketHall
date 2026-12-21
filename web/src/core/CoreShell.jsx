@@ -1087,7 +1087,7 @@ export default function CoreShell() {
           {me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
 
           {ActiveComponent && activeSection !== 'agendas' && (
-            <GettingStartedCard section={activeSection} onNavigate={navigate} />
+            <GettingStartedCard section={activeSection} onNavigate={navigate} userRole={me?.role} />
           )}
 
           {ActiveComponent ? (

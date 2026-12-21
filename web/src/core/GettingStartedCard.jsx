@@ -302,7 +302,8 @@ const SECTION_GUIDES = {
   },
 };
 
-export default function GettingStartedCard({ section, onNavigate }) {
+export default function GettingStartedCard({ section, onNavigate, userRole = '' }) {
+  const canUseSetupWizard = userRole === 'admin';
   const guide = SECTION_GUIDES[section];
   const storageKey = `dockethall.quickStartDismissed.${section}`;
 
@@ -329,13 +330,15 @@ export default function GettingStartedCard({ section, onNavigate }) {
           <div className="muted" style={{ fontSize: '.85rem' }}>{guide.subtitle}</div>
         </div>
         <div className="actions">
-          <button
-            type="button"
-            className="btn sm primary"
-            onClick={() => setWizardOpen(true)}
-          >
-            Setup Wizard
-          </button>
+          {canUseSetupWizard && (
+            <button
+              type="button"
+              className="btn sm primary"
+              onClick={() => setWizardOpen(true)}
+            >
+              Setup Wizard
+            </button>
+          )}
           <button
             type="button"
             className="btn sm"
@@ -367,7 +370,9 @@ export default function GettingStartedCard({ section, onNavigate }) {
           </li>
         ))}
       </ol>
-      <SetupWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />
+      {canUseSetupWizard && (
+        <SetupWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />
+      )}
     </div>
   );
 }

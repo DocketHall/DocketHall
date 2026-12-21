@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import SetupWizardModal from '../SetupWizardModal.jsx';
+import GettingStartedCard from '../GettingStartedCard.jsx';
 
 const mockApi = vi.fn();
 
@@ -47,5 +48,18 @@ describe('SetupWizardModal', () => {
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/pages/seed-legal-templates', { method: 'POST' });
     });
+  });
+});
+
+describe('GettingStartedCard Setup Wizard visibility', () => {
+  it('hides Setup Wizard button for citizen (applicant) accounts', () => {
+    render(<GettingStartedCard section="my-account" onNavigate={vi.fn()} userRole="applicant" />);
+    expect(screen.getByText(/Getting Started with My Account/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Setup Wizard/i })).not.toBeInTheDocument();
+  });
+
+  it('shows Setup Wizard button for admin accounts', () => {
+    render(<GettingStartedCard section="my-account" onNavigate={vi.fn()} userRole="admin" />);
+    expect(screen.getByRole('button', { name: /Setup Wizard/i })).toBeInTheDocument();
   });
 });
