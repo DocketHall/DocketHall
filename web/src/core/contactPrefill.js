@@ -20,7 +20,7 @@ export const KNOWN_CONTACT_STORAGE_KEY = 'dockethall_known_contact';
 /**
  * Load known contact details from sessionStorage and merge with authenticated
  * user metadata (WCAG 2.2 SC 3.3.7 Redundant Entry).
- * @param {{ email?: string } | null} [me]
+ * @param {{ email?: string, first_name?: string, last_name?: string } | null} [me]
  * @returns {{ name: string, email: string, phone: string, address: string, organization: string }}
  */
 export function loadKnownContact(me = null) {
@@ -36,8 +36,9 @@ export function loadKnownContact(me = null) {
   } catch { /* ignore storage errors */ }
 
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
+  const fullName = [str(me?.first_name), str(me?.last_name)].filter(Boolean).join(' ');
   return {
-    name: str(stored.name),
+    name: fullName || str(stored.name),
     email: str(me?.email) || str(stored.email),
     phone: str(stored.phone),
     address: str(stored.address),

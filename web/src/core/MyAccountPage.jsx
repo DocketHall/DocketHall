@@ -23,6 +23,7 @@ import { useUrlTab } from './useUrlTab.js';
 import { safeHttpUrl } from './safeUrl.js';
 import ContractorProfileCard from '../modules/permits/ContractorProfileCard.jsx';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
+import { saveKnownContact } from './contactPrefill.js';
 
 const ACCOUNT_TABS = ['all', 'permits', 'contractor', 'complaints', 'reservations', 'records', 'bills', 'forms'];
 
@@ -59,9 +60,11 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useUrlTab('my-account', ACCOUNT_TABS, 'all', initialTab);
+  const [firstNameInput, setFirstNameInput] = useState('');
+  const [lastNameInput, setLastNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [savingEmail, setSavingEmail] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
   const [payingKey, setPayingKey] = useState('');
 
@@ -70,6 +73,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     try {
       const res = await api('/api/my-account/summary');
       setData(res);
+      setFirstNameInput(res?.user?.first_name || '');
+      setLastNameInput(res?.user?.last_name || '');
       setEmailInput(res?.user?.email || '');
     } catch (err) {
       showToast(err.message || 'Failed to load account summary', 'error');
@@ -147,21 +152,32 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     }
   };
 
-  const handleSaveEmail = async (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    setSavingEmail(true);
+    setSavingProfile(true);
     try {
+      const cleanFirst = firstNameInput.trim();
+      const cleanLast = lastNameInput.trim();
+      const cleanEmail = emailInput.trim();
       await api('/api/my-account/profile', {
         method: 'PUT',
-        body: JSON.stringify({ email: emailInput.trim() }),
+        body: JSON.stringify({
+          first_name: cleanFirst,
+          last_name: cleanLast,
+          email: cleanEmail,
+        }),
       });
-      showToast('Profile email updated', 'success');
-      setEditingEmail(false);
+      saveKnownContact({
+        name: [cleanFirst, cleanLast].filter(Boolean).join(' '),
+        email: cleanEmail,
+      });
+      showToast('Profile updated', 'success');
+      setEditingProfile(false);
       await load();
     } catch (err) {
-      showToast(err.message || 'Failed to update email', 'error');
+      showToast(err.message || 'Failed to update profile', 'error');
     } finally {
-      setSavingEmail(false);
+      setSavingProfile(false);
     }
   };
 
@@ -190,6 +206,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   }
 
   const user = data?.user || me || {};
+  const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ');
   const counts = data?.counts || {};
   const enabled = new Set(data?.enabled_modules || []);
   const permits = data?.permits || [];
@@ -221,7 +238,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         <div>
           <h1 style={{ marginBottom: '.25rem' }}>My Account</h1>
           <div className="muted" style={{ fontSize: '.9rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem' }}>
-            <span>Signed in as <strong>{user.username}</strong> ({ROLE_LABELS[user.role] || user.role})</span>
+            <span>
+              Signed in as <strong>{displayName || user.username}</strong>
+              {displayName && displayName !== user.username ? ` (${user.username})` : ''} ({ROLE_LABELS[user.role] || user.role})
+            </span>
             {user.email ? (
               <>
                 <span>&middot;</span>
@@ -264,8 +284,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
               {sendingVerify ? 'Sending…' : 'Verify Email'}
             </button>
           )}
-          <button type="button" className="btn sm" onClick={() => setEditingEmail(v => !v)}>
-            {editingEmail ? 'Cancel' : (user.email ? 'Update Email' : 'Add Email')}
+          <button type="button" className="btn sm" onClick={() => setEditingProfile(v => !v)}>
+            {editingProfile ? 'Cancel' : 'Edit Profile'}
           </button>
           <button type="button" className="btn sm" onClick={load} disabled={loading}>
             Refresh
@@ -273,10 +293,34 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         </div>
       </div>
 
-      {editingEmail && (
+      {editingProfile && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Account Contact Email</h2>
-          <form onSubmit={handleSaveEmail} className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <h2 style={{ marginTop: 0 }}>Profile &amp; Contact Information</h2>
+          <form onSubmit={handleSaveProfile} className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
+              <label htmlFor="my-account-first-name">First Name</label>
+              <input
+                id="my-account-first-name"
+                type="text"
+                autoComplete="given-name"
+                maxLength={100}
+                value={firstNameInput}
+                onChange={e => setFirstNameInput(e.target.value)}
+                placeholder="Jane"
+              />
+            </div>
+            <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
+              <label htmlFor="my-account-last-name">Last Name</label>
+              <input
+                id="my-account-last-name"
+                type="text"
+                autoComplete="family-name"
+                maxLength={100}
+                value={lastNameInput}
+                onChange={e => setLastNameInput(e.target.value)}
+                placeholder="Doe"
+              />
+            </div>
             <div className="field" style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
               <label htmlFor="my-account-email">Email address</label>
               <input
@@ -288,8 +332,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 placeholder="you@example.com"
               />
             </div>
-            <button type="submit" className="btn primary" disabled={savingEmail}>
-              {savingEmail ? 'Saving…' : 'Save Email'}
+            <button type="submit" className="btn primary" disabled={savingProfile}>
+              {savingProfile ? 'Saving…' : 'Save Profile'}
             </button>
           </form>
         </div>
@@ -338,7 +382,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                       href={buildItemPaymentUrl(data.external_payment_url, {
                         reference_number: item.reference_number || (item.label.split(' ').slice(1).join(' ')),
                         fee_amount: item.fee_amount,
-                        applicant_name: user.username,
+                        applicant_name: displayName || user.username,
                         applicant_email: user.email,
                         service_address: item.service_address || '',
                       })}

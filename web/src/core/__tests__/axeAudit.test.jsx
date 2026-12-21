@@ -206,14 +206,14 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     await expectNoAxeViolations(container, 'AuthModal (Sign In)');
 
     // Trigger form validation / server error alert state
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'resident1' } });
+    fireEvent.change(screen.getByLabelText('Email or Username'), { target: { value: 'resident1' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong-pass' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Sign In' }).closest('form'));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Invalid username or password');
-    expect(screen.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Username')).toHaveAttribute('aria-describedby', 'auth-error-msg');
+    expect(screen.getByLabelText('Email or Username')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Email or Username')).toHaveAttribute('aria-describedby', 'auth-error-msg');
     await expectNoAxeViolations(container, 'AuthModal (Error Alert)');
 
     // Switch to Register mode
