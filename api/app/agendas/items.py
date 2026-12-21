@@ -36,10 +36,12 @@ from .schema import (
 )
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _clear_item_minutes,
     _load_agenda,
     _log_agenda_event,
     _renumber_items,
     _require_agenda_not_finalized,
+    _require_minutes_editable,
     _touch_agenda,
 )
 
@@ -428,10 +430,12 @@ def move_item(
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
         _require_agenda_not_finalized(conn, agenda_id)
+        _require_minutes_editable(conn, agenda_id, user)
         next_pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
         ).fetchone()[0]
+        cleared = _clear_item_minutes(conn, item_id)
         conn.execute(
             "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
             (body.target_agenda_id, next_pos, item_id),
@@ -439,7 +443,7 @@ def move_item(
         _renumber_items(conn, agenda_id)
         _touch_agenda(conn, agenda_id)
         _touch_agenda(conn, body.target_agenda_id)
-        _log_agenda_event(conn, agenda_id, f'moved item "{item[0]}" to {target[0]}', user["username"])
+        _log_agenda_event(conn, agenda_id, f'moved item "{item[0]}" to {target[0]}', user["username"], cleared)
         _log_agenda_event(conn, body.target_agenda_id, f'received item "{item[0]}"', user["username"])
         return _load_agenda(conn, agenda_id)
 
@@ -456,6 +460,7 @@ def move_item_to_backlog(
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
         _require_agenda_not_finalized(conn, agenda_id)
+        _require_minutes_editable(conn, agenda_id, user)
         it = conn.execute(
             "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -467,13 +472,14 @@ def move_item_to_backlog(
         ).fetchone()[0]
         target_body = (body.target_body.strip() if body and body.target_body is not None else ag[0])
         target_date = body.target_date if body else None
+        cleared = _clear_item_minutes(conn, item_id)
         conn.execute(
             "UPDATE agenda_items SET agenda_id = NULL, position = %s, target_body = %s, target_date = %s WHERE id = %s",
             (next_pos, target_body, target_date, item_id),
         )
         _renumber_items(conn, agenda_id)
         _touch_agenda(conn, agenda_id)
-        _log_agenda_event(conn, agenda_id, f'moved item "{it[0]}" to backlog', user["username"])
+        _log_agenda_event(conn, agenda_id, f'moved item "{it[0]}" to backlog', user["username"], cleared)
         return _load_agenda(conn, agenda_id)
 
 
@@ -545,8 +551,9 @@ def move_section(
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
         _require_agenda_not_finalized(conn, agenda_id)
+        _require_minutes_editable(conn, agenda_id, user)
         rows = conn.execute(
-            "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id FOR UPDATE",
+            "SELECT id, title FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id FOR UPDATE",
             (agenda_id, section_name),
         ).fetchall()
         if not rows:
@@ -555,7 +562,11 @@ def move_section(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
         ).fetchone()[0]
-        for offset, (iid,) in enumerate(rows):
+        cleared = []
+        for offset, (iid, ititle) in enumerate(rows):
+            outcome = _clear_item_minutes(conn, iid)
+            if outcome:
+                cleared.append(f'"{ititle}": {outcome}')
             conn.execute(
                 "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
                 (body.target_agenda_id, next_pos + offset, iid),
@@ -568,6 +579,7 @@ def move_section(
             agenda_id,
             f'moved section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
             user["username"],
+            " | ".join(cleared),
         )
         _log_agenda_event(
             conn,

@@ -30,6 +30,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
 from .blog_utils import strip_image_metadata, validate_optional_email
+from .civic_time import city_today
 
 from .agendas import _bucket, _remove_storage_objects, _storage
 from .audit import record_audit
@@ -140,6 +141,10 @@ def _validate_attachment_url(url: str) -> str:
     raise HTTPException(status_code=400, detail="Attachment URL must start with https://, http://, or /")
 
 
+def _uploaded_attachment_url(notice_id: int) -> str:
+    return f"/api/notices/public/{notice_id}/attachment"
+
+
 def _parse_optional_date(val: str | None) -> date | None:
     if val is None:
         return None
@@ -199,13 +204,15 @@ _COLS = (
 def list_public_notices(
     category: str | None = Query(None, max_length=64),
     q: str = Query("", max_length=200),
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
 ):
     clauses = [
         sql.SQL("is_published = TRUE"),
         sql.SQL("publish_at <= now()"),
-        sql.SQL("(expires_at IS NULL OR expires_at >= CURRENT_DATE)"),
+        sql.SQL("(expires_at IS NULL OR expires_at >= %s)"),
     ]
-    params: list = []
+    params: list = [city_today()]
     if category and category in NOTICE_CATEGORIES:
         clauses.append(sql.SQL("category = %s"))
         params.append(category)
@@ -218,9 +225,9 @@ def list_public_notices(
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM city_notices {} "
-                "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT 100"
+                "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_COLS), where),
-            tuple(params),
+            (*params, limit, offset),
         ).fetchall()
     return [_row_to_notice(r) for r in rows]
 
@@ -229,6 +236,8 @@ def list_public_notices(
 def list_all_notices(
     category: str | None = Query(None, max_length=64),
     q: str = Query("", max_length=200),
+    limit: int = Query(200, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("notices.manage")),
 ):
     clauses = []
@@ -245,9 +254,9 @@ def list_all_notices(
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM city_notices {} "
-                "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT 200"
+                "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_COLS), where),
-            tuple(params),
+            (*params, limit, offset),
         ).fetchall()
     return [_row_to_notice(r) for r in rows]
 
@@ -321,12 +330,14 @@ def update_notice(
     clear_pub = body.publish_at is not None and not body.publish_at.strip()
     with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT is_published, scheduled_publish_at FROM city_notices WHERE id = %s FOR UPDATE",
+            "SELECT is_published, scheduled_publish_at, attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
             (notice_id,),
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Notice not found")
         was_published = bool(prev[0])
+        new_url = _validate_attachment_url(body.attachment_url) if body.attachment_url is not None else None
+        drop_file = bool(prev[2]) and new_url is not None and new_url != _uploaded_attachment_url(notice_id)
         target_published = body.is_published if body.is_published is not None else was_published
         if target_published:
             next_sched = None
@@ -348,6 +359,8 @@ def update_notice(
                 "department = COALESCE(%s, department), "
                 "contact_info = COALESCE(%s, contact_info), "
                 "attachment_url = COALESCE(%s, attachment_url), "
+                "attachment_key = CASE WHEN %s THEN '' ELSE attachment_key END, "
+                "attachment_filename = CASE WHEN %s THEN '' ELSE attachment_filename END, "
                 "publish_at = COALESCE(%s, publish_at), "
                 "scheduled_publish_at = %s, "
                 "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
@@ -364,7 +377,9 @@ def update_notice(
                 body.body.strip() if body.body is not None else None,
                 body.department.strip() if body.department is not None else None,
                 body.contact_info.strip() if body.contact_info is not None else None,
-                _validate_attachment_url(body.attachment_url) if body.attachment_url is not None else None,
+                new_url,
+                drop_file,
+                drop_file,
                 pub_dt,
                 next_sched,
                 clear_exp,
@@ -378,6 +393,11 @@ def update_notice(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
+        if drop_file:
+            from .pdf_companions import mark_companion_stale_if_changed
+            mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
+    if drop_file:
+        _remove_storage_objects([prev[2]])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     if not was_published and row[12]:
         send_notification_email(
@@ -486,7 +506,7 @@ async def upload_notice_attachment(
         else:
             cleaned = raw
         obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
-        public_url = f"/api/notices/public/{notice_id}/attachment"
+        public_url = _uploaded_attachment_url(notice_id)
         with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
@@ -503,9 +523,8 @@ async def upload_notice_attachment(
                     ).format(sql.SQL(_COLS)),
                     (obj_key, orig, public_url, notice_id),
                 ).fetchone()
-                if ext == ".pdf":
-                    from .pdf_companions import mark_companion_stale_if_changed
-                    mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(cleaned).hexdigest())
+                from .pdf_companions import mark_companion_stale_if_changed
+                mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(cleaned).hexdigest())
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
         record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {orig} to notice #{notice_id}")
@@ -520,8 +539,8 @@ def download_notice_attachment(notice_id: int):
         row = conn.execute(
             "SELECT attachment_key, attachment_filename FROM city_notices "
             "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
-            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
-            (notice_id,),
+            "AND (expires_at IS NULL OR expires_at >= %s)",
+            (notice_id, city_today(conn)),
         ).fetchone()
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Attachment not found")
@@ -584,12 +603,13 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
     if not name:
         raise HTTPException(status_code=400, detail="Your name is required")
     with pool.connection() as conn, conn.transaction():
+        today = city_today(conn)
         n = conn.execute(
             "SELECT id, category, is_published, title, "
-            "(publish_at <= now()), (expires_at IS NULL OR expires_at >= CURRENT_DATE), "
-            "(deadline_at IS NOT NULL AND deadline_at < CURRENT_DATE) "
+            "(publish_at <= now()), (expires_at IS NULL OR expires_at >= %s), "
+            "(deadline_at IS NOT NULL AND deadline_at < %s) "
             "FROM city_notices WHERE id = %s FOR UPDATE",
-            (notice_id,),
+            (today, today, notice_id),
         ).fetchone()
         if not n or not n[2] or not n[4] or not n[5]:
             raise HTTPException(status_code=404, detail="Posting not found")
@@ -665,3 +685,15 @@ def list_notice_responses(
             for r in rows
         ]
     }
+
+
+@router.get("/{notice_id}")
+def get_notice(notice_id: int, _: dict = Depends(require_permission("notices.manage"))):
+    """One notice, for links to posts the list is not currently showing."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM city_notices WHERE id = %s").format(sql.SQL(_COLS)), (notice_id,)
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Notice not found")
+    return _row_to_notice(row)

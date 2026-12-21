@@ -26,6 +26,7 @@ from psycopg import sql
 
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..civic_time import city_today
 from ..db import pool
 
 logger = logging.getLogger(__name__)
@@ -33,9 +34,21 @@ logger = logging.getLogger(__name__)
 
 from .schema import *
 from .helpers import *
-from .helpers import _SELECT_COLS, _fetch_activity, _fetch_docs, _fetch_linked_code_section, _fetch_reinspections, _serialize_private, _serialize_public
+from .helpers import _SELECT_COLS, _fetch_linked_code_section, _load_staff_case, _serialize_public
 
 router = APIRouter()
+
+
+def _same_amount(old: str, new: str) -> bool:
+    """True when two fines are equal however they are written ("50", "$50.00")."""
+    def _num(v: str) -> float | None:
+        try:
+            return float((v or "").strip().lstrip("$").replace(",", ""))
+        except ValueError:
+            return None
+
+    return _num(old) is not None and _num(old) == _num(new)
+
 
 @router.patch("/{complaint_id}")
 def update_complaint(
@@ -106,15 +119,21 @@ def update_complaint(
     params.append(complaint_id)
     with pool.connection() as conn:
         with conn.transaction():
+            prev = conn.execute(
+                "SELECT status, citation_amount, final_resolution, investigation_report FROM complaints WHERE id = %s FOR UPDATE",
+                (complaint_id,),
+            ).fetchone()
+            if not prev:
+                raise HTTPException(status_code=404, detail="Complaint not found")
             row = conn.execute(
                 sql.SQL("UPDATE complaints SET {} WHERE id = %s RETURNING {}").format(
                     sql.SQL(", ").join(sets), sql.SQL(_SELECT_COLS)
                 ),
                 params,
             ).fetchone()
-            if not row:
-                raise HTTPException(status_code=404, detail="Complaint not found")
-            if body.citation_amount is not None and body.citation_amount.strip():
+            status_changed = body.status is not None and row[16] != prev[0]
+            # Re-saving the same fine must not reset a bill that has since gained a late fee.
+            if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev[1], body.citation_amount):
                 try:
                     with conn.transaction():
                         from ..payments import upsert_citation_bill
@@ -130,11 +149,11 @@ def update_complaint(
                 except Exception:
                     logger.warning("Failed to upsert citation bill for complaint #%s", complaint_id, exc_info=True)
             note_parts = []
-            if body.status is not None:
-                note_parts.append(f"Status set to {body.status}")
-            if body.final_resolution is not None and body.final_resolution.strip():
+            if status_changed:
+                note_parts.append(f"Status set to {row[16]}")
+            if row[28] and row[28] != prev[2]:
                 note_parts.append("Final resolution updated")
-            if body.investigation_report is not None:
+            if row[19] != prev[3]:
                 note_parts.append("Investigation report updated")
             if body.hearing_requested:
                 note_parts.append("Public hearing requested")
@@ -154,38 +173,20 @@ def update_complaint(
                 f"Updated complaint {row[1]}" + (f": {'; '.join(note_parts)}" if note_parts else ""),
                 conn=conn,
             )
-            can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-            docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-            act = _fetch_activity(
-                conn,
-                complaint_id,
-                include_internal=True,
-                include_complainant_private=can_view_private,
-                complainant_username=row[6] or "",
-            )
-            reinsps = _fetch_reinspections(conn, complaint_id)
-            code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
-    if body.status is not None and row[8]:
+            result = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+    if status_changed and row[8]:
         try:
             from ..integrations import send_direct_email
             send_direct_email(
                 [row[8]],
-                f"[DocketHall] Code Complaint {row[1]} Status Updated: {body.status}",
-                f"Your complaint {row[1]} status has been updated to: {body.status}.\n\n{body.final_resolution or ''}".strip(),
+                f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
+                f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),
                 link_path="/app#my-complaints" if row[5] else "/#complaints",
                 request=request,
             )
         except Exception:
             pass
-    return _serialize_private(
-        row,
-        docs=docs,
-        activity=act,
-        include_internal=True,
-        include_complainant_private=can_view_private,
-        reinspections=reinsps,
-        linked_code_section=code_sec,
-    )
+    return result
 
 
 @router.get("/reinspections/queue")
@@ -203,7 +204,7 @@ def list_reinspection_queue(_: dict = Depends(require_permission("complaints.man
             "  NULLIF(nov_compliance_deadline, '')"
             ") ASC NULLS LAST, id ASC"
         ).fetchall()
-    today_str = date.today().isoformat()
+        today_str = city_today(conn).isoformat()
     return [
         {
             "id": r[0],
@@ -223,6 +224,20 @@ def list_reinspection_queue(_: dict = Depends(require_permission("complaints.man
     ]
 
 
+def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspection_date: str) -> str:
+    """Validate and normalize the new date for a "Deadline Extended" entry."""
+    try:
+        parsed = date.fromisoformat(new_deadline).isoformat()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Enter the new deadline (YYYY-MM-DD) to extend it") from exc
+    current = nov_deadline or reinspection_date
+    if not current:
+        raise HTTPException(status_code=400, detail="This case has no deadline or reinspection date to extend")
+    if parsed < today or parsed <= current:
+        raise HTTPException(status_code=400, detail=f"The new deadline must be after the current one ({current})")
+    return parsed
+
+
 @router.post("/{complaint_id}/reinspections", status_code=201)
 def add_reinspection(
     complaint_id: int,
@@ -232,12 +247,19 @@ def add_reinspection(
     outcome = body.outcome.strip().lower()
     if outcome not in VALID_REINSPECTION_OUTCOMES:
         raise HTTPException(status_code=400, detail="Invalid reinspection outcome")
-    insp_date = body.inspect_date.strip() or date.today().isoformat()
+    insp_date = body.inspect_date.strip()
     with pool.connection() as conn:
         with conn.transaction():
-            exists = conn.execute("SELECT id FROM complaints WHERE id = %s", (complaint_id,)).fetchone()
-            if not exists:
+            today = city_today(conn).isoformat()
+            existing = conn.execute(
+                "SELECT nov_compliance_deadline, reinspection_date FROM complaints WHERE id = %s FOR UPDATE",
+                (complaint_id,),
+            ).fetchone()
+            if not existing:
                 raise HTTPException(status_code=404, detail="Complaint not found")
+            if outcome == "extended":
+                insp_date = _check_extension(insp_date, today, existing[0], existing[1])
+            insp_date = insp_date or today
             conn.execute(
                 "INSERT INTO complaint_reinspections (complaint_id, inspect_date, inspector, outcome, notes) "
                 "VALUES (%s, %s, %s, %s, %s)",
@@ -247,6 +269,15 @@ def add_reinspection(
                 conn.execute(
                     "UPDATE complaints SET reinspection_date = %s, enforcement_stage = 'reinspection', updated_at = now() WHERE id = %s",
                     (insp_date, complaint_id),
+                )
+            elif outcome == "extended":
+                # Move whichever date the case is waiting on; leaving either behind keeps it overdue.
+                conn.execute(
+                    "UPDATE complaints SET "
+                    "nov_compliance_deadline = CASE WHEN nov_compliance_deadline <> '' THEN %s ELSE '' END, "
+                    "reinspection_date = CASE WHEN reinspection_date <> '' AND reinspection_date < %s THEN %s ELSE reinspection_date END, "
+                    "updated_at = now() WHERE id = %s",
+                    (insp_date, insp_date, insp_date, complaint_id),
                 )
             elif outcome == "in_compliance" and body.resolve_if_compliant:
                 conn.execute(
@@ -261,7 +292,7 @@ def add_reinspection(
             conn.execute(
                 "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
                 "VALUES (%s, 'reinspection', %s, FALSE, %s)",
-                (complaint_id, user["username"], f"Reinspection ({insp_date}): {outcome.replace('_', ' ')} — {body.notes.strip()}".strip(" —")),
+                (complaint_id, user["username"], f"Reinspection ({insp_date}): {outcome.replace('_', ' ')}"),
             )
             record_audit(
                 user["username"],
@@ -271,30 +302,7 @@ def add_reinspection(
                 f"Added reinspection ({outcome}) on {insp_date}",
                 conn=conn,
             )
-            row = conn.execute(
-            sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
-            (complaint_id,),
-        ).fetchone()
-            can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-            docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-            act = _fetch_activity(
-                conn,
-                complaint_id,
-                include_internal=True,
-                include_complainant_private=can_view_private,
-                complainant_username=row[6] or "",
-            )
-            reinsps = _fetch_reinspections(conn, complaint_id)
-            code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
-    return _serialize_private(
-        row,
-        docs=docs,
-        activity=act,
-        include_internal=True,
-        include_complainant_private=can_view_private,
-        reinspections=reinsps,
-        linked_code_section=code_sec,
-    )
+            return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 @router.delete("/{complaint_id}/reinspections/{reinsp_id}")
@@ -309,12 +317,6 @@ def delete_reinspection(
             "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING id",
             (reinsp_id, complaint_id),
         ).fetchone()
-        row = conn.execute(
-            sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
-            (complaint_id,),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Complaint not found")
         if del_row:
             record_audit(
                 user["username"],
@@ -324,26 +326,7 @@ def delete_reinspection(
                 f"Deleted reinspection #{reinsp_id} from complaint #{complaint_id}",
                 conn=conn,
             )
-        can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-        docs = _fetch_docs(conn, complaint_id, include_confidential=can_view_private)
-        act = _fetch_activity(
-            conn,
-            complaint_id,
-            include_internal=True,
-            include_complainant_private=can_view_private,
-            complainant_username=row[6] or "",
-        )
-        reinsps = _fetch_reinspections(conn, complaint_id)
-        code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
-    return _serialize_private(
-        row,
-        docs=docs,
-        activity=act,
-        include_internal=True,
-        include_complainant_private=can_view_private,
-        reinspections=reinsps,
-        linked_code_section=code_sec,
-    )
+        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 @router.get("/{complaint_id}/nov-pdf")

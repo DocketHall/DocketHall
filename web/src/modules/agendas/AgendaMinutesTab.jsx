@@ -15,97 +15,46 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
-
-function computeRollCallSummary(rollCall) {
-  let ayes = 0;
-  let nays = 0;
-  let abstains = 0;
-  let absents = 0;
-  for (const r of rollCall || []) {
-    if (r.vote === 'aye') ayes += 1;
-    else if (r.vote === 'nay') nays += 1;
-    else if (r.vote === 'abstain') abstains += 1;
-    else if (r.vote === 'absent') absents += 1;
-  }
-  const parts = [`${ayes}-${nays}`];
-  if (abstains > 0) parts.push(`${abstains} Abstain`);
-  if (absents > 0) parts.push(`${absents} Absent`);
-  const tally = ayes + nays + abstains > 0 ? parts.join(' · ') : '';
-  const defaultAction = ayes + nays > 0 ? (ayes > nays ? 'Passed' : 'Failed') : '';
-  return { tally, defaultAction };
-}
+import LoadError from './LoadError.jsx';
+import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
+import { useRecordEdits } from './useRecordEdits.js';
 
 function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
-  const [action, setAction] = useState(item.minutes_action || '');
-  const [motionBy, setMotionBy] = useState(item.minutes_motion_by || '');
-  const [secondBy, setSecondBy] = useState(item.minutes_second_by || '');
-  const [vote, setVote] = useState(item.minutes_vote || '');
-  const [notes, setNotes] = useState(item.minutes_notes || '');
-  const [ordinanceNum, setOrdinanceNum] = useState(item.ordinance_number || '');
-  const [rollCall, setRollCall] = useState(Array.isArray(item.minutes_roll_call) ? item.minutes_roll_call : []);
+  const { values, changed, setValues, markSaved } = useRecordEdits(item.id, itemMinutes(item));
+  const [addedMembers, setAddedMembers] = useState([]);
   const [newMember, setNewMember] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
-
-  useEffect(() => {
-    setAction(item.minutes_action || '');
-    setMotionBy(item.minutes_motion_by || '');
-    setSecondBy(item.minutes_second_by || '');
-    setVote(item.minutes_vote || '');
-    setNotes(item.minutes_notes || '');
-    setOrdinanceNum(item.ordinance_number || '');
-    const existing = Array.isArray(item.minutes_roll_call) ? item.minutes_roll_call : [];
-    if (existing.length > 0) {
-      setRollCall(existing);
-    } else if (rosterMembers && rosterMembers.length > 0) {
-      setRollCall(rosterMembers.map((m) => ({ member: m, vote: '' })));
-    } else {
-      setRollCall([]);
-    }
-  }, [item, rosterMembers]);
-
-  function setMemberVote(memberName, nextVote) {
-    const nextRc = rollCall.some((r) => r.member === memberName)
-      ? rollCall.map((r) => (r.member === memberName ? { ...r, vote: r.vote === nextVote ? '' : nextVote } : r))
-      : [...rollCall, { member: memberName, vote: nextVote }];
-    setRollCall(nextRc);
-    const { tally, defaultAction } = computeRollCallSummary(nextRc);
-    if (tally) setVote(tally);
-    if (!action && defaultAction) setAction(defaultAction);
-  }
+  const rollCall = rollCallRows(values.minutes_roll_call, [...rosterMembers, ...addedMembers]);
 
   function addMemberToRollCall() {
     const m = newMember.trim();
     if (!m) return;
     if (!rollCall.some((r) => r.member.toLowerCase() === m.toLowerCase())) {
-      setRollCall((prev) => [...prev, { member: m, vote: '' }]);
+      setAddedMembers((prev) => [...prev, m]);
     }
     setNewMember('');
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!Object.keys(changed).length) {
+      setMsg({ text: 'No changes to save.', isError: false });
+      return;
+    }
     setBusy(true);
     setMsg({ text: '', isError: false });
     try {
-      const cleanedRc = rollCall.filter((r) => r.member && r.vote);
       const updated = await api(`/api/agendas/${agendaId}/items/${item.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          minutes_action: action.trim(),
-          minutes_motion_by: motionBy.trim(),
-          minutes_second_by: secondBy.trim(),
-          minutes_vote: vote.trim(),
-          minutes_notes: notes.trim(),
-          ordinance_number: ordinanceNum.trim(),
-          minutes_roll_call: cleanedRc,
-        }),
+        body: JSON.stringify(trimmed(changed)),
       });
       onSaved?.(updated);
+      markSaved(changed);
       setMsg({ text: 'Saved.', isError: false });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
@@ -123,8 +72,8 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
           <input id={`agendaminutestab-ord-res-${item.id}`}
             style={{ width: 150 }}
             placeholder="e.g. Ord. 2026-04"
-            value={ordinanceNum}
-            onChange={(e) => setOrdinanceNum(e.target.value)}
+            value={values.ordinance_number}
+            onChange={(e) => setValues({ ordinance_number: e.target.value })}
           />
         </div>
       </div>
@@ -132,19 +81,19 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
         <div className="row" style={{ marginBottom: '.6rem' }}>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
             <label htmlFor={`agendaminutestab-action-taken-${item.id}`}>Action Taken</label>
-            <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={action} onChange={(e) => setAction(e.target.value)} />
+            <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
           </div>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
             <label htmlFor={`agendaminutestab-motion-by-${item.id}`}>Motion By</label>
-            <input id={`agendaminutestab-motion-by-${item.id}`} placeholder="e.g. Councilmember Lee" value={motionBy} onChange={(e) => setMotionBy(e.target.value)} />
+            <input id={`agendaminutestab-motion-by-${item.id}`} placeholder="e.g. Councilmember Lee" value={values.minutes_motion_by} onChange={(e) => setValues({ minutes_motion_by: e.target.value })} />
           </div>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
             <label htmlFor={`agendaminutestab-seconded-by-${item.id}`}>Seconded By</label>
-            <input id={`agendaminutestab-seconded-by-${item.id}`} placeholder="e.g. Councilmember Patel" value={secondBy} onChange={(e) => setSecondBy(e.target.value)} />
+            <input id={`agendaminutestab-seconded-by-${item.id}`} placeholder="e.g. Councilmember Patel" value={values.minutes_second_by} onChange={(e) => setValues({ minutes_second_by: e.target.value })} />
           </div>
           <div className="field" style={{ minWidth: '150px', flex: 1 }}>
             <label htmlFor={`agendaminutestab-vote-tally-${item.id}`}>Vote Tally</label>
-            <input id={`agendaminutestab-vote-tally-${item.id}`} placeholder="e.g. 5-0" value={vote} onChange={(e) => setVote(e.target.value)} />
+            <input id={`agendaminutestab-vote-tally-${item.id}`} placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
           </div>
         </div>
 
@@ -183,7 +132,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                           type="button"
                           className="btn sm"
                           aria-pressed={active}
-                          onClick={() => setMemberVote(rc.member, vk)}
+                          onClick={() => setValues(voteChange(values, rollCall, rc.member, vk, { fillOutcome: true }))}
                           style={{
                             background: active ? clr : '#fff',
                             color: active ? '#fff' : '#334155',
@@ -203,7 +152,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
 
         <div className="field" style={{ marginBottom: '.6rem' }}>
           <label htmlFor={`agendaminutestab-minutes-discussion-notes-${item.id}`}>Minutes / Discussion Notes</label>
-          <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>
         <div className="actions">
           <button type="submit" className="btn sm primary" disabled={busy}>Save Item Minutes</button>
@@ -215,10 +164,15 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
 }
 
 export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, onNavigate }) {
-  const [attendance, setAttendance] = useState(agenda.minutes_attendance || '');
-  const [notes, setNotes] = useState(agenda.minutes_notes || '');
-  const [minutesStatus, setMinutesStatus] = useState(agenda.minutes_status || 'draft');
+  const { values, changed, setValues, markSaved } = useRecordEdits(agenda.id, {
+    minutes_attendance: agenda.minutes_attendance || '',
+    minutes_notes: agenda.minutes_notes || '',
+    minutes_status: agenda.minutes_status || 'draft',
+  });
+  const [savingMeta, setSavingMeta] = useState(false);
   const [rosterMembers, setRosterMembers] = useState([]);
+  const [rosterErr, setRosterErr] = useState('');
+  const [ordinancesErr, setOrdinancesErr] = useState('');
   const [ordinances, setOrdinances] = useState([]);
   const [showOrdinances, setShowOrdinances] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -234,18 +188,22 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   const [sentTargetInfo, setSentTargetInfo] = useState(null);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
-  useEffect(() => {
+  const loadRoster = useCallback(() => {
+    setRosterErr('');
     api('/api/agendas/council-members')
       .then((d) => setRosterMembers(d.members || []))
-      .catch(() => setRosterMembers([]));
+      .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
   }, []);
+  useEffect(() => { loadRoster(); }, [loadRoster]);
 
-  useEffect(() => {
-    setAttendance(agenda.minutes_attendance || '');
-    setNotes(agenda.minutes_notes || '');
-    setMinutesStatus(agenda.minutes_status || 'draft');
-    setMsg({ text: '', isError: false });
-  }, [agenda]);
+  async function saveMeta(fields) {
+    const updated = await api(`/api/agendas/${agenda.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(trimmed(fields)),
+    });
+    onAgendaUpdated?.(updated);
+    markSaved(fields);
+  }
 
   async function openSendForApprovalModal() {
     setSendModalOpen(true);
@@ -306,10 +264,10 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     setGenerating(true);
     setMsg({ text: '', isError: false });
     try {
-      const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
-      onAgendaUpdated?.(updated);
-      setNotes(updated.minutes_notes || '');
-      setMinutesStatus(updated.minutes_status || 'draft');
+      // The draft is added to the saved notes, so save what was typed first.
+      const { minutes_status: _status, ...typed } = changed;
+      if (Object.keys(typed).length) await saveMeta(typed);
+      onAgendaUpdated?.(await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' }));
       setMsg({ text: 'Auto-generated draft minutes from motions and roll-call votes.', isError: false });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
@@ -318,17 +276,19 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     }
   }
 
-  async function toggleOrdinances() {
-    const next = !showOrdinances;
-    setShowOrdinances(next);
-    if (next) {
-      try {
-        const d = await api('/api/agendas/ordinance-history');
-        setOrdinances(d.items || []);
-      } catch {
-        setOrdinances([]);
-      }
+  async function loadOrdinances() {
+    setOrdinancesErr('');
+    try {
+      const d = await api('/api/agendas/ordinance-history');
+      setOrdinances(d.items || []);
+    } catch (err) {
+      setOrdinancesErr(err.message || 'The passage history could not be loaded.');
     }
+  }
+
+  function toggleOrdinances() {
+    if (!showOrdinances) loadOrdinances();
+    setShowOrdinances(!showOrdinances);
   }
 
   async function handleUploadMinutesPdf(file) {
@@ -338,17 +298,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     const fd = new FormData();
     fd.append('file', file);
     try {
-      const res = await fetch(`/api/agendas/${agenda.id}/minutes-pdf`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'X-Requested-With': 'fetch' },
-        body: fd,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'Upload failed');
-      }
-      const data = await res.json();
+      const data = await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'POST', body: fd });
       if (onReload) {
         await onReload();
       } else {
@@ -383,20 +333,19 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
 
   const handleMetaSave = async (e) => {
     e.preventDefault();
+    if (!Object.keys(changed).length) {
+      setMsg({ text: 'No changes to save.', isError: false });
+      return;
+    }
     setMsg({ text: '', isError: false });
+    setSavingMeta(true);
     try {
-      const updated = await api(`/api/agendas/${agenda.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          minutes_attendance: attendance.trim(),
-          minutes_notes: notes.trim(),
-          minutes_status: minutesStatus,
-        }),
-      });
-      onAgendaUpdated?.(updated);
+      await saveMeta(changed);
       setMsg({ text: 'Saved.', isError: false });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
+    } finally {
+      setSavingMeta(false);
     }
   };
 
@@ -424,29 +373,29 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                 Pre-Made Minutes PDF
               </span>
             )}
-            <span className={`badge ${minutesStatus === 'approved' ? 'active' : 'draft'}`}>
-              {minutesStatus === 'approved' ? 'Approved Minutes' : 'Draft (PDF Watermarked)'}
+            <span className={`badge ${agenda.minutes_status === 'approved' ? 'active' : 'draft'}`}>
+              {agenda.minutes_status === 'approved' ? 'Approved Minutes' : 'Draft (PDF Watermarked)'}
             </span>
           </div>
         </div>
         <form onSubmit={handleMetaSave}>
           <div className="field" style={{ marginBottom: '.65rem', maxWidth: 360 }}>
             <label htmlFor="minutes-status">Minutes Approval Status</label>
-            <select id="minutes-status" value={minutesStatus} onChange={(e) => setMinutesStatus(e.target.value)}>
+            <select id="minutes-status" value={values.minutes_status} onChange={(e) => setValues({ minutes_status: e.target.value })}>
               <option value="draft">Draft (adds diagonal DRAFT watermark to PDF)</option>
               <option value="approved">Approved (final public minutes, no watermark)</option>
             </select>
           </div>
           <div className="field" style={{ marginBottom: '.65rem' }}>
             <label htmlFor="minutes-attendance">Attendance / Roll Call</label>
-            <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." value={attendance} onChange={(e) => setAttendance(e.target.value)} />
+            <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." value={values.minutes_attendance} onChange={(e) => setValues({ minutes_attendance: e.target.value })} />
           </div>
           <div className="field" style={{ marginBottom: '.65rem' }}>
             <label htmlFor="minutes-notes">General Meeting Notes / Call to Order &amp; Adjournment</label>
-            <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
           </div>
           <div className="actions" style={{ flexWrap: 'wrap' }}>
-            <button type="submit" className="btn sm primary">Save Attendance &amp; Notes</button>
+            <button type="submit" className="btn sm primary" disabled={savingMeta}>Save Attendance &amp; Notes</button>
             <button type="button" className="btn sm" onClick={handleGenerateDraft} disabled={generating}>
               {generating ? 'Generating…' : 'Auto-Generate Draft Minutes'}
             </button>
@@ -582,7 +531,9 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       {showOrdinances && (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Ordinance &amp; Resolution Passage History</h3>
-          {!ordinances.length ? (
+          {ordinancesErr ? (
+            <LoadError message={ordinancesErr} onRetry={loadOrdinances} />
+          ) : !ordinances.length ? (
             <p className="muted" style={{ margin: 0 }}>No ordinances or resolutions recorded yet.</p>
           ) : (
             <div role="region" tabIndex={0} aria-label="Ordinance & Resolution Passage History" style={{ overflowX: 'auto' }}>
@@ -608,6 +559,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         </div>
       )}
 
+      {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
       {!items.length ? (
         <div className="card muted">No agenda items yet.</div>
       ) : items.map(item => {

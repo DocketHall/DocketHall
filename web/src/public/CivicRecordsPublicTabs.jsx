@@ -16,25 +16,26 @@
  */
 
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatSize } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import CodeLibraryViewer from '../modules/codification/CodeLibraryViewer.jsx';
+import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
+import { publicFetch } from '../modules/records/shared/publicFetch.js';
+import { usePagedList } from '../modules/records/shared/usePagedList.js';
+import { usePublicResource } from '../modules/records/shared/usePublicResource.js';
+
+const EMPTY_CATALOG = { settings: {}, types: [], uses: [] };
+const RECORDS_PAGE_SIZE = 200;
 
 export function PermitsPublicTab({ me, onRequireAuth }) {
-  const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
+  const catalogRes = usePublicResource('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
+  const catalog = catalogRes.data || EMPTY_CATALOG;
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
-
-  useEffect(() => {
-    fetch('/api/permits/public/catalog')
-      .then((r) => (r.ok ? r.json() : { settings: {}, types: [], uses: [] }))
-      .then(setCatalog)
-      .catch(() => {});
-  }, []);
 
   const typesById = useMemo(() => {
     const map = {};
@@ -115,10 +116,15 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
             </select>
           </div>
         </div>
+        {catalogRes.error && <LoadError message={catalogRes.error} onRetry={catalogRes.reload} />}
+        {catalogRes.data && (
         <p className="muted" role="status" aria-live="polite" style={{ margin: '0 0 .75rem', fontSize: '.84rem' }}>
           Showing {filteredUses.length} matching permit type{filteredUses.length === 1 ? '' : 's'}
         </p>
-        {!filteredUses.length ? (
+        )}
+        {catalogRes.loading ? (
+          <p className="muted" role="status">Loading permit types…</p>
+        ) : !filteredUses.length ? !catalogRes.error && (
           <p className="muted" role="status">No matching permit types found.</p>
         ) : (
           <div className="card-grid-auto" role="region" aria-label="Public permit types and fees">
@@ -190,12 +196,10 @@ export function CodePublicTab({ branding = {}, initialSection = '' }) {
 
 export function RecordsPublicTab({ me = null, features = {} }) {
   const initialContact = loadKnownContact(me);
-  const [items, setItems] = useState([]);
   const [companionIds, setCompanionIds] = useState(() => new Set());
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [year, setYear] = useState('');
-  const [loading, setLoading] = useState(true);
   const [showFoia, setShowFoia] = useState(false);
   const [foiaForm, setFoiaForm] = useState({
     requester_name: initialContact.name,
@@ -211,6 +215,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
   }, [me?.email]);
   const [foiaResult, setFoiaResult] = useState(null);
   const [foiaErr, setFoiaErr] = useState('');
+  const [foiaSubmitting, setFoiaSubmitting] = useState(false);
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
   const [foiaLookupRes, setFoiaLookupRes] = useState(null);
 
@@ -221,24 +226,17 @@ export function RecordsPublicTab({ me = null, features = {} }) {
       .catch(() => setCompanionIds(new Set()));
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (category) params.set('category', category);
-      const qs = params.toString();
-      fetch(`/api/records/public${qs ? `?${qs}` : ''}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : []))
-        .then((d) => setItems(Array.isArray(d) ? d : (d.items || [])))
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
+  const loadPage = useCallback(async (offset) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (category) params.set('category', category);
+    if (offset) params.set('offset', String(offset));
+    const qs = params.toString();
+    const d = await publicFetch(`/api/records/public${qs ? `?${qs}` : ''}`, { fallback: 'Public records could not be loaded.' });
+    return Array.isArray(d) ? d : (d.items || []);
   }, [q, category]);
+  const list = usePagedList(loadPage, { pageSize: RECORDS_PAGE_SIZE, delay: q ? 200 : 0 });
+  const { items } = list;
 
   const yearOptions = useMemo(() => {
     const set = new Set();
@@ -288,47 +286,44 @@ export function RecordsPublicTab({ me = null, features = {} }) {
             style={{ gap: '.6rem', alignItems: 'flex-end', marginBottom: '.75rem' }}
             onSubmit={async (e) => {
               e.preventDefault();
+              if (foiaSubmitting) return;
               setFoiaErr('');
+              setFoiaSubmitting(true);
               try {
-                const r = await fetch('/api/records/requests/public', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-                  body: JSON.stringify(foiaForm),
-                });
-                const d = await r.json().catch(() => ({}));
-                if (!r.ok) {
-                  setFoiaErr(d.detail || 'Unable to submit public records request.');
-                  return;
-                }
-                setFoiaResult(d);
+                setFoiaResult(await publicFetch('/api/records/requests/public', {
+                  body: foiaForm,
+                  fallback: 'Unable to submit public records request.',
+                }));
                 saveKnownContact({
                   name: foiaForm.requester_name,
                   email: foiaForm.requester_email,
                   phone: foiaForm.requester_phone,
                 });
                 setFoiaForm((f) => ({ ...f, subject: '', description: '' }));
-              } catch {
-                setFoiaErr('Network error submitting public records request. Please try again.');
+              } catch (err) {
+                setFoiaErr(err.message);
+              } finally {
+                setFoiaSubmitting(false);
               }
             }}
           >
             <div className="field" style={{ flex: '1 1 160px', minWidth: 0 }}>
               <label htmlFor="foia-req-name">Your Name *</label>
-              <input id="foia-req-name" required autoComplete="name" placeholder="Your Name" value={foiaForm.requester_name} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_name: e.target.value }))} />
+              <input id="foia-req-name" required autoComplete="name" placeholder="Your Name" value={foiaForm.requester_name} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, requester_name: value })); }} />
             </div>
             <div className="field" style={{ flex: '1 1 170px', minWidth: 0 }}>
               <label htmlFor="foia-req-email">Email</label>
-              <input id="foia-req-email" type="email" autoComplete="email" placeholder="you@example.com" value={foiaForm.requester_email} onChange={(e) => setFoiaForm((f) => ({ ...f, requester_email: e.target.value }))} />
+              <input id="foia-req-email" type="email" autoComplete="email" placeholder="you@example.com" value={foiaForm.requester_email} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, requester_email: value })); }} />
             </div>
             <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
               <label htmlFor="foia-req-subject">Records Subject *</label>
-              <input id="foia-req-subject" required placeholder="Records Subject" value={foiaForm.subject} onChange={(e) => setFoiaForm((f) => ({ ...f, subject: e.target.value }))} />
+              <input id="foia-req-subject" required placeholder="Records Subject" value={foiaForm.subject} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, subject: value })); }} />
             </div>
             <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
               <label htmlFor="foia-req-details">Details / Date Range</label>
-              <input id="foia-req-details" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => setFoiaForm((f) => ({ ...f, description: e.target.value }))} />
+              <input id="foia-req-details" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, description: value })); }} />
             </div>
-            <button type="submit" className="btn sm primary">Submit Request</button>
+            <button type="submit" className="btn sm primary" disabled={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</button>
           </form>
           {foiaErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{foiaErr}</div>}
           {foiaResult && (
@@ -343,8 +338,14 @@ export function RecordsPublicTab({ me = null, features = {} }) {
               className="btn sm"
               onClick={async () => {
                 if (!foiaLookupNum.trim()) return;
-                const r = await fetch(`/api/records/requests/public-lookup?request_number=${encodeURIComponent(foiaLookupNum.trim())}`);
-                setFoiaLookupRes(r.ok ? await r.json() : { error: 'Not found' });
+                try {
+                  setFoiaLookupRes(await publicFetch(
+                    `/api/records/requests/public-lookup?request_number=${encodeURIComponent(foiaLookupNum.trim())}`,
+                    { fallback: 'The status could not be checked. Please try again.' },
+                  ));
+                } catch (err) {
+                  setFoiaLookupRes({ error: err.message });
+                }
               }}
             >
               Check Status
@@ -365,9 +366,10 @@ export function RecordsPublicTab({ me = null, features = {} }) {
         </div>
       )}
 
-      {loading ? (
+      {list.error && <LoadError message={list.error} onRetry={list.reload} />}
+      {list.loading && !items.length ? (
         <p className="muted" role="status">Loading public records…</p>
-      ) : !visibleItems.length ? (
+      ) : !visibleItems.length ? !list.error && (
         <p className="muted" role="status">No public repository documents match your search.</p>
       ) : (
         <>
@@ -452,28 +454,19 @@ export function RecordsPublicTab({ me = null, features = {} }) {
         />
         </>
       )}
+      <LoadMore list={list} noun="records" />
     </div>
   );
 }
 
 export function TransparencyPublicTab() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    fetch('/api/public/performance')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setData(d))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
-  }, []);
+  const { data, error, loading, reload } = usePublicResource('/api/public/performance', { fallback: 'Performance metrics are currently unavailable.' });
 
   if (loading) {
-    return <div className="card"><p className="muted">Loading public performance dashboard…</p></div>;
+    return <div className="card"><p className="muted" role="status">Loading public performance dashboard…</p></div>;
   }
   if (!data) {
-    return <div className="card"><p className="muted">Performance metrics are currently unavailable.</p></div>;
+    return <div className="card"><LoadError message={error} onRetry={reload} /></div>;
   }
 
   const s = data.summary || {};

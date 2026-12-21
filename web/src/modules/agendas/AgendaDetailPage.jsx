@@ -29,19 +29,24 @@ import AgendaContentsTab from './AgendaContentsTab.jsx';
 import AgendaMinutesTab from './AgendaMinutesTab.jsx';
 import LiveMeetingTab from './LiveMeetingTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
+import LoadError from './LoadError.jsx';
+import { confirmCategoryChange } from './agendaStatus.js';
+import { useRecordEdits } from './useRecordEdits.js';
 
 function AgendaCommentsPanel({ agendaId }) {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState('');
   const toast = useToast();
 
   const loadComments = useCallback(async () => {
     setLoading(true);
+    setLoadErr('');
     try {
-      const d = await api(`/api/agendas/${agendaId}/comments`);
-      setComments(d.items || []);
-    } catch {
-      setComments([]);
+      const list = await api(`/api/agendas/${agendaId}/comments`);
+      setComments(Array.isArray(list) ? list : []);
+    } catch (e) {
+      setLoadErr(e.message || 'Comments could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -64,9 +69,14 @@ function AgendaCommentsPanel({ agendaId }) {
     }
   }
 
-  async function removeComment(commentId) {
+  async function removeComment(c) {
+    if (!(await confirmAction({
+      message: `Delete the public comment by ${c.author_name || c.author_email || 'this resident'}? This cannot be undone. Use Hide to remove it from the public page but keep the record.`,
+      confirmLabel: 'Delete Comment',
+      danger: true,
+    }))) return;
     try {
-      await api(`/api/agendas/${agendaId}/comments/${commentId}`, { method: 'DELETE' });
+      await api(`/api/agendas/${agendaId}/comments/${c.id}`, { method: 'DELETE' });
       toast('Comment deleted');
       loadComments();
     } catch (e) {
@@ -82,6 +92,8 @@ function AgendaCommentsPanel({ agendaId }) {
       </div>
       {loading ? (
         <p className="muted">Loading comments…</p>
+      ) : loadErr ? (
+        <LoadError message={loadErr} onRetry={loadComments} />
       ) : !comments.length ? (
         <p className="muted" style={{ margin: 0 }}>No online public comments have been submitted for this meeting.</p>
       ) : (
@@ -102,7 +114,7 @@ function AgendaCommentsPanel({ agendaId }) {
                   ) : (
                     <button type="button" className="btn sm" aria-label={`Approve comment by ${c.author_name || c.id}`} onClick={() => setStatus(c.id, 'approved')}>Approve</button>
                   )}
-                  <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} onClick={() => removeComment(c.id)}>Delete</button>
+                  <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} onClick={() => removeComment(c)}>Delete</button>
                 </div>
               </div>
               <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
@@ -114,8 +126,15 @@ function AgendaCommentsPanel({ agendaId }) {
   );
 }
 
-export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
+/** Remounted per agenda, so a late response or unsaved edit never carries over to another one. */
+export default function AgendaDetailPage(props) {
+  return <AgendaDetail key={props.agendaId} {...props} />;
+}
+
+function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
   const [agenda, setAgenda] = useState(null);
+  const [loadErr, setLoadErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const [agendasList, setAgendasList] = useState([]);
   const [configuredBodies, setConfiguredBodies] = useState([]);
   const [configuredSections, setConfiguredSections] = useState([]);
@@ -128,11 +147,13 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
   const [backlogMatches, setBacklogMatches] = useState([]);
   const [popupDismissed, setPopupDismissed] = useState(false);
 
-  const [editBody, setEditBody] = useState('');
-  const [editDate, setEditDate] = useState('');
-  const [editTime, setEditTime] = useState('');
-  const [editMediaUrl, setEditMediaUrl] = useState('');
-  const [editMediaType, setEditMediaType] = useState('');
+  const { values: details, changed, setValues: setDetails, markSaved } = useRecordEdits(agendaId, {
+    body: agenda?.body || '',
+    meeting_date: agenda?.meeting_date || '',
+    meeting_time: toTimeInputValue(agenda?.meeting_time),
+    media_url: agenda?.media_url || '',
+    media_type: agenda?.media_type || '',
+  });
   const [saveMsg, setSaveMsg] = useState({ text: '', isError: false });
   const [importOpen, setImportOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -158,15 +179,6 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
-  const applyAgendaState = useCallback((ag, defTime = defaultMeetingTime) => {
-    setAgenda(ag);
-    setEditBody(ag.body || '');
-    setEditDate(ag.meeting_date || '');
-    setEditTime(toTimeInputValue(ag.meeting_time || defTime));
-    setEditMediaUrl(ag.media_url || '');
-    setEditMediaType(ag.media_type || '');
-  }, [defaultMeetingTime]);
-
   const loadAll = useCallback(async () => {
     const [ag, prefs, allAgs, backlog, forAgendaBacklog] = await Promise.all([
       api(`/api/agendas/${agendaId}`),
@@ -175,8 +187,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
       api('/api/agendas/backlog'),
       api(`/api/agendas/backlog/for-agenda/${agendaId}`),
     ]);
-    const defTime = prefs.meeting_time || '';
-    setDefaultMeetingTime(defTime);
+    setDefaultMeetingTime(prefs.meeting_time || '');
     setPostingNoticeHours(Number(prefs.posting_notice_hours ?? 72));
     setConfiguredBodies(Array.isArray(prefs.bodies) ? prefs.bodies : []);
     setConfiguredSections(Array.isArray(prefs.sections) ? prefs.sections : []);
@@ -192,15 +203,16 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
     onBacklogCount?.(Array.isArray(backlog) ? backlog : []);
     setBacklogMatches(Array.isArray(forAgendaBacklog) ? forAgendaBacklog : []);
     setPopupDismissed(false);
-    applyAgendaState(ag, defTime);
-  }, [agendaId, applyAgendaState, onBacklogCount]);
+    setAgenda(ag);
+    setLoadErr('');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agendaId]);
+
+  const loadFirst = useCallback(() => loadAll().catch((err) => setLoadErr(err.message || 'The agenda could not be loaded.')), [loadAll]);
 
   useEffect(() => {
-    loadAll().catch((err) => {
-      showToast(err.message, 'error');
-      onNavigate('#agendas');
-    });
-  }, [loadAll, onNavigate, showToast]);
+    loadFirst();
+  }, [loadFirst]);
 
   useEffect(() => {
     const onAiAction = () => loadAll().catch(() => {});
@@ -211,10 +223,36 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
   if (!agenda) {
     return (
       <section id="section-agendas">
-        <div className="muted">Loading agenda…</div>
+        {loadErr ? (
+          <>
+            <button type="button" className="btn sm" style={{ marginBottom: '.75rem' }} onClick={() => onNavigate('#agendas')}>&larr; All Agendas</button>
+            <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
+          </>
+        ) : <div className="muted">Loading agenda…</div>}
       </section>
     );
   }
+
+  /** Run one action at a time, so a double click never creates things twice. */
+  const runOnce = async (action) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      showToast(err.message || 'Request failed', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const assignBacklogItem = (it, copy) => runOnce(async () => {
+    await api(`/api/agendas/backlog/${it.id}/assign`, {
+      method: 'POST', body: JSON.stringify({ target_agenda_id: agenda.id, copy }),
+    });
+    showToast(`${copy ? 'Copied' : 'Added'} "${it.title}" to agenda`, 'ok');
+    await loadAll();
+  });
 
   const handleStandalonePdfUpload = async (kind, file) => {
     if (!file) return;
@@ -224,16 +262,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
     const fd = new FormData();
     fd.append('file', file);
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'X-Requested-With': 'fetch' },
-        body: fd,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'Upload failed');
-      }
+      await api(endpoint, { method: 'POST', body: fd });
       setSaveMsg({ text: `Uploaded standalone ${label} PDF (${file.name}).`, isError: false });
       await loadAll();
     } catch (err) {
@@ -248,6 +277,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
     onNavigate(`#agendas/${agenda.id}${suffix}`);
   };
 
+  const unreadableTime = agenda.meeting_time && !toTimeInputValue(agenda.meeting_time) ? agenda.meeting_time : '';
   const bodyOpts = [...configuredBodies];
   if (agenda.body && !bodyOpts.includes(agenda.body)) bodyOpts.unshift(agenda.body);
 
@@ -267,7 +297,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
               value={agenda.title}
               required
               title="Click to edit meeting name"
-              onSave={async (next) => applyAgendaState(await api(`/api/agendas/${agenda.id}`, {
+              onSave={async (next) => setAgenda(await api(`/api/agendas/${agenda.id}`, {
                 method: 'PATCH', body: JSON.stringify({ title: next }),
               }))}
             />
@@ -286,32 +316,13 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
             aria-label="Agenda Category"
             value={agenda.status || ''}
             onChange={async (e) => {
-              const targetCat = e.target.value;
-              const fromCfg = configuredCategories.find(c => c.name === agenda.status);
-              const toCfg = configuredCategories.find(c => c.name === targetCat);
-              const isMovingToFinal = Boolean(toCfg?.warn_on_leave || targetCat.toLowerCase().startsWith('finalized'));
-              const wasFinal = Boolean(fromCfg?.warn_on_leave || (agenda.status || '').toLowerCase().startsWith('finalized'));
-              if (fromCfg?.warn_on_leave) {
-                const destLabel = targetCat ? ` and moving it to "${targetCat}"` : '';
-                if (!(await confirmAction(`Warning: "${agenda.title}" is in "${agenda.status}". Removing it from "${agenda.status}"${destLabel} may affect published/distributed materials. Continue?`))) {
-                  return;
-                }
-              }
-              if (isMovingToFinal && !wasFinal && postingNoticeHours > 0 && agenda.meeting_date) {
-                const timePart = toTimeInputValue(agenda.meeting_time || defaultMeetingTime) || '00:00';
-                const meetingDt = new Date(`${agenda.meeting_date}T${timePart}:00`);
-                const hoursLeft = (meetingDt.getTime() - Date.now()) / (1000 * 60 * 60);
-                if (!Number.isNaN(hoursLeft) && hoursLeft < postingNoticeHours) {
-                  const desc = hoursLeft < 0 ? 'already in the past' : `only ${Math.max(0, Math.round(hoursLeft))} hour(s) away`;
-                  if (!(await confirmAction(`Open-Meeting Posting Warning: This meeting is ${desc}, which is less than the configured ${postingNoticeHours}-hour posting notice window. Finalize anyway?`))) {
-                    return;
-                  }
-                }
-              }
-              const updated = await api(`/api/agendas/${agenda.id}`, {
-                method: 'PATCH', body: JSON.stringify({ status: targetCat }),
-              });
-              applyAgendaState(updated);
+              const nextStatus = e.target.value;
+              if (!(await confirmCategoryChange({
+                agenda, nextStatus, categories: configuredCategories, noticeHours: postingNoticeHours, defaultMeetingTime,
+              }))) return;
+              await runOnce(async () => setAgenda(await api(`/api/agendas/${agenda.id}`, {
+                method: 'PATCH', body: JSON.stringify({ status: nextStatus }),
+              })));
             }}
           >
             <option value="">(No Category)</option>
@@ -432,11 +443,11 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                   type="button"
                   className="btn sm"
                   style={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                  onClick={async () => {
+                  onClick={() => runOnce(async () => {
                     setMoreOpen(false);
                     const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
                     onNavigate(`#agendas/${cloned.id}`);
-                  }}
+                  })}
                 >
                   Clone Agenda
                 </button>
@@ -513,42 +524,47 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
         style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy) return;
+          if (!Object.keys(changed).length) {
+            setSaveMsg({ text: 'No changes to save.', isError: false });
+            return;
+          }
+          const payload = { ...changed };
+          if ('media_url' in changed || 'media_type' in changed) {
+            payload.media_url = details.media_url.trim();
+            payload.media_type = payload.media_url ? (details.media_type || 'video') : '';
+          }
           setSaveMsg({ text: '', isError: false });
+          setBusy(true);
           try {
-            const updated = await api(`/api/agendas/${agenda.id}`, {
-              method: 'PATCH',
-              body: JSON.stringify({
-                body: editBody,
-                meeting_date: editDate,
-                meeting_time: editTime,
-                media_url: editMediaUrl,
-                media_type: editMediaUrl.trim() ? (editMediaType || 'video') : '',
-              }),
-            });
-            applyAgendaState(updated);
+            setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload) }));
+            markSaved(changed);
             setSaveMsg({ text: 'Saved.', isError: false });
           } catch (err) {
             setSaveMsg({ text: err.message, isError: true });
+          } finally {
+            setBusy(false);
           }
         }}
       >
         <div className="field">
           <label htmlFor="detail-body-select">Governing Body</label>
-          <select id="detail-body-select" required value={editBody} onChange={(e) => setEditBody(e.target.value)}>
+          <select id="detail-body-select" required value={details.body} onChange={(e) => setDetails({ body: e.target.value })}>
             {bodyOpts.map(b => <option key={b} value={b}>{b}</option>)}
           </select>
         </div>
         <div className="field">
           <label htmlFor="detail-date-input">Meeting Date</label>
-          <input id="detail-date-input" type="date" required value={editDate} onChange={(e) => setEditDate(e.target.value)} />
+          <input id="detail-date-input" type="date" required value={details.meeting_date} onChange={(e) => setDetails({ meeting_date: e.target.value })} />
         </div>
         <div className="field">
           <label htmlFor="detail-time-input">Meeting Time</label>
-          <input id="detail-time-input" type="time" value={editTime} onChange={(e) => setEditTime(e.target.value)} />
+          <input id="detail-time-input" type="time" aria-describedby={unreadableTime ? 'detail-time-hint' : undefined} value={details.meeting_time} onChange={(e) => setDetails({ meeting_time: e.target.value })} />
+          {unreadableTime && <span id="detail-time-hint" className="muted" style={{ fontSize: '.8rem' }}>Currently &ldquo;{unreadableTime}&rdquo;; kept unless you pick a time.</span>}
         </div>
         <div className="field" style={{ minWidth: 120 }}>
           <label htmlFor="detail-media-type">Media Type</label>
-          <select id="detail-media-type" value={editMediaType} onChange={(e) => setEditMediaType(e.target.value)}>
+          <select id="detail-media-type" value={details.media_type} onChange={(e) => setDetails({ media_type: e.target.value })}>
             <option value="">None</option>
             <option value="video">Video</option>
             <option value="audio">Audio</option>
@@ -561,11 +577,11 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
             className="input"
             type="url"
             placeholder="https://youtube.com/... or recording URL"
-            value={editMediaUrl}
-            onChange={(e) => setEditMediaUrl(e.target.value)}
+            value={details.media_url}
+            onChange={(e) => setDetails({ media_url: e.target.value })}
           />
         </div>
-        <button type="submit" className="btn sm primary">Save Details</button>
+        <button type="submit" className="btn sm primary" disabled={busy}>Save Details</button>
         {saveMsg.text && <span role={saveMsg.isError ? 'alert' : 'status'} className={saveMsg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{saveMsg.text}</span>}
       </form>
 
@@ -597,13 +613,8 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                     <button
                       type="button"
                       className="btn sm primary"
-                      onClick={async () => {
-                        await api(`/api/agendas/backlog/${it.id}/assign`, {
-                          method: 'POST', body: JSON.stringify({ target_agenda_id: agenda.id, copy: isRec }),
-                        });
-                        showToast(`Added "${it.title}" to agenda`, 'ok');
-                        await loadAll();
-                      }}
+                      disabled={busy}
+                      onClick={() => assignBacklogItem(it, isRec)}
                     >
                       Add to Agenda
                     </button>
@@ -611,13 +622,8 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
                       <button
                         type="button"
                         className="btn sm"
-                        onClick={async () => {
-                          await api(`/api/agendas/backlog/${it.id}/assign`, {
-                            method: 'POST', body: JSON.stringify({ target_agenda_id: agenda.id, copy: true }),
-                          });
-                          showToast(`Copied "${it.title}" to agenda`, 'ok');
-                          await loadAll();
-                        }}
+                        disabled={busy}
+                        onClick={() => assignBacklogItem(it, true)}
                       >
                         Copy
                       </button>
@@ -669,7 +675,7 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
           agendasList={agendasList}
           configuredBodies={configuredBodies}
           configuredSections={configuredSections}
-          onAgendaUpdated={(updated) => applyAgendaState(updated)}
+          onAgendaUpdated={setAgenda}
           onNavigate={onNavigate}
           onOpenImportDialog={() => setImportOpen(true)}
           onRefreshAgenda={loadAll}
@@ -724,11 +730,11 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
           {activeTab === 'live' ? (
             <LiveMeetingTab
               agenda={agenda}
-              onAgendaUpdated={(updated) => applyAgendaState(updated)}
+              onAgendaUpdated={setAgenda}
               onSwitchTab={(t) => setTab(t)}
             />
           ) : (
-            <AgendaMinutesTab agenda={agenda} onAgendaUpdated={(updated) => applyAgendaState(updated)} onReload={loadAll} onNavigate={onNavigate} />
+            <AgendaMinutesTab agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
           )}
         </>
       )}
@@ -738,7 +744,6 @@ export default function AgendaDetailPage({ agendaId, tab = 'edit', onNavigate, o
       <ImportAgendaDialog
         open={importOpen}
         currentAgendaId={agenda.id}
-        agendasList={agendasList}
         onClose={() => setImportOpen(false)}
         onImported={loadAll}
       />

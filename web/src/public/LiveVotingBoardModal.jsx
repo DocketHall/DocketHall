@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { formatApiError } from '../core/api.js';
 import ModalDialog from '../core/ModalDialog.jsx';
 
 function voteStyle(vote) {
@@ -23,6 +24,7 @@ function voteStyle(vote) {
   if (v === 'aye') return { bg: '#dcfce7', color: '#166534', border: '#16a34a', label: 'AYE' };
   if (v === 'nay') return { bg: '#fee2e2', color: '#991b1b', border: '#dc2626', label: 'NAY' };
   if (v === 'abstain') return { bg: '#fef3c7', color: '#92400e', border: '#d97706', label: 'ABSTAIN' };
+  if (v === 'absent') return { bg: '#334155', color: '#f1f5f9', border: '#94a3b8', label: 'ABSENT' };
   return { bg: '#1e293b', color: '#e2e8f0', border: '#94a3b8', label: 'PENDING' };
 }
 
@@ -31,15 +33,20 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
 
+  const requestRef = useRef(0);
+
   const loadBoard = useCallback(async () => {
     if (!agendaId) return;
+    const request = ++requestRef.current;
     try {
       const r = await fetch(`/api/agendas/public/${agendaId}/live-board`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.detail || 'Live board unavailable');
+      if (!r.ok) throw new Error(formatApiError(d, 'Live board unavailable'));
+      if (request !== requestRef.current) return;
       setBoard(d);
       setError('');
     } catch (err) {
+      if (request !== requestRef.current) return;
       setError(err.message || 'Unable to load live voting board');
     }
   }, [agendaId]);
@@ -54,6 +61,8 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
     }, 3000);
     return () => clearInterval(timer);
   }, [open, agendaId, paused, loadBoard]);
+
+  useEffect(() => { setBoard(null); }, [agendaId]);
 
   if (!open) return null;
 
@@ -118,6 +127,12 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
         <div role="alert" style={{ padding: '.6rem .8rem', background: '#450a0a', color: '#fecaca', borderRadius: 8, marginBottom: '.85rem' }}>
           {error}
         </div>
+      )}
+
+      {board && !board.live_board_active && !active?.minutes_vote && (
+        <p style={{ margin: '0 0 .85rem', color: '#cbd5e1', fontSize: '.9rem' }}>
+          Votes appear here while the clerk is broadcasting the meeting.
+        </p>
       )}
 
       {active && (

@@ -14,9 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
-import csv
 import io
-import itertools
 import logging
 import os
 import re
@@ -30,7 +28,8 @@ from reportlab.lib import colors
 logger = logging.getLogger(__name__)
 _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MAX_PACKET_PAGES = 1500
-_MAX_CSV_CELL_CHARS = 1000
+# Closes the generated part of the meeting notes; kept in the text so a new draft replaces only that part.
+MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
 
 
@@ -41,6 +40,7 @@ from .doc_renderers import (
     _extract_docx_paragraphs,
     _html_to_pdf_bytes,
     _image_bytes_to_png_b64,
+    _render_csv_body_html,
     _render_csv_pdf,
     _render_docx_pdf,
     _render_image_pdf,
@@ -284,15 +284,7 @@ def _render_full_html_packet(
                         'style="max-width: 100%; max-height: 8in;" /></p>'
                     )
                 elif dtype == "CSV":
-                    txt = raw.decode("utf-8", errors="replace")
-                    rows = list(itertools.islice(csv.reader(io.StringIO(txt)), 200))
-                    if rows:
-                        parts.append('<table style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">')
-                        for r_idx, row in enumerate(rows):
-                            tag = "th" if r_idx == 0 else "td"
-                            cells = "".join(f'<{tag} style="border: 1px solid #cbd5e1; padding: 3pt 4pt; text-align: left;">{_esc(str(c)[:_MAX_CSV_CELL_CHARS])}</{tag}>' for c in row[:10])
-                            parts.append(f"<tr>{cells}</tr>")
-                        parts.append("</table>")
+                    parts.append(_render_csv_body_html(raw))
                 elif dtype == "XLSX":
                     parts.append(f'<p class="meta">Spreadsheet: {_esc(doc["filename"])}</p>')
                     parts.append(_render_xlsx_body_html(raw, heading_tag="h4"))
@@ -573,7 +565,8 @@ def build_minutes_pdf(
         parts.append(f'<p>{_esc_multiline(agenda["minutes_attendance"])}</p>')
     if agenda.get("minutes_notes"):
         parts.append("<h2>General Meeting Notes</h2>")
-        parts.append(f'<p>{_esc_multiline(agenda["minutes_notes"])}</p>')
+        notes = "\n".join(ln for ln in agenda["minutes_notes"].splitlines() if ln.strip() != MINUTES_DRAFT_END)
+        parts.append(f'<p>{_esc_multiline(notes)}</p>')
 
     items = agenda.get("items", [])
     if not items:

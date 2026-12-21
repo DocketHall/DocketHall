@@ -15,13 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatTime12h, toTimeInputValue } from '../../core/api.js';
-import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import LoadError from './LoadError.jsx';
 
 const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
 
@@ -48,6 +48,23 @@ const AGENDA_NOTIFICATION_EVENTS = [
   },
 ];
 
+/** Preferences in the form the page edits and sends them. */
+function toForm(prefs) {
+  return {
+    include_item_cover_sheets: !!prefs.include_item_cover_sheets,
+    include_page_numbers: !!prefs.include_page_numbers,
+    city_name: (prefs.city_name || '').trim(),
+    meeting_location: (prefs.meeting_location || '').trim(),
+    meeting_time: toTimeInputValue(prefs.meeting_time),
+    other_notes: (prefs.other_notes || '').trim(),
+    footer_disclosures: (prefs.footer_disclosures || '').trim(),
+    bodies: Array.isArray(prefs.bodies) ? prefs.bodies : [],
+    sections: Array.isArray(prefs.sections) ? prefs.sections : [],
+    categories: (prefs.categories || []).map((c) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave })),
+    posting_notice_hours: Math.max(0, Number.parseInt(prefs.posting_notice_hours ?? 72, 10) || 0),
+  };
+}
+
 export default function AgendaPrefsPage({ initialTab = '' }) {
   const [tab, setTab] = useUrlTab('preferences-agenda', AGENDA_PREF_TABS, 'cover', initialTab);
   const [coverSheets, setCoverSheets] = useState(true);
@@ -68,74 +85,93 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
   const [templates, setTemplates] = useState([]);
   const [tplLoading, setTplLoading] = useState(true);
   const [msg, setMsg] = useState({ text: '', isError: false });
-  const showToast = useToast();
+  const savedRef = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [storedTime, setStoredTime] = useState('');
+  const [tplErr, setTplErr] = useState('');
 
   const loadTemplates = useCallback(async () => {
     setTplLoading(true);
+    setTplErr('');
     try {
       const list = await api('/api/agendas/templates');
       setTemplates(Array.isArray(list) ? list : []);
+    } catch (e) {
+      setTplErr(e.message || 'Templates could not be loaded.');
     } finally {
       setTplLoading(false);
     }
   }, []);
 
-  useEffect(() => {
+  const fillForm = (prefs) => {
+    const form = toForm(prefs);
+    savedRef.current = form;
+    setCoverSheets(form.include_item_cover_sheets);
+    setPageNumbers(form.include_page_numbers);
+    setCityName(form.city_name);
+    setMeetingLocation(form.meeting_location);
+    setMeetingTime(form.meeting_time);
+    setStoredTime(prefs.meeting_time || '');
+    setOtherNotes(form.other_notes);
+    setFooterDisclosures(form.footer_disclosures);
+    setBodies(form.bodies);
+    setSections(form.sections);
+    setCategories(form.categories);
+    setPostingNoticeHours(String(form.posting_notice_hours));
+  };
+
+  const loadPrefs = useCallback(() => {
+    setLoadErr('');
     api('/api/agendas/preferences')
       .then((prefs) => {
-        setCoverSheets(!!prefs.include_item_cover_sheets);
-        setPageNumbers(!!prefs.include_page_numbers);
-        setCityName(prefs.city_name || '');
-        setMeetingLocation(prefs.meeting_location || '');
-        setMeetingTime(toTimeInputValue(prefs.meeting_time));
-        setOtherNotes(prefs.other_notes || '');
-        setFooterDisclosures(prefs.footer_disclosures || '');
-        setBodies(Array.isArray(prefs.bodies) ? prefs.bodies : []);
-        setSections(Array.isArray(prefs.sections) ? prefs.sections : []);
-        setPostingNoticeHours(String(prefs.posting_notice_hours ?? 72));
-        setCategories(
-          Array.isArray(prefs.categories) && prefs.categories.length
-            ? prefs.categories.map(c => ({ name: c.name, warn_on_leave: !!c.warn_on_leave }))
-            : [
-                { name: 'In-Progress Agendas', warn_on_leave: false },
-                { name: 'Finalized Agendas', warn_on_leave: true },
-              ],
-        );
+        fillForm(prefs);
+        setLoaded(true);
       })
-      .catch(e => showToast(e.message, 'error'));
-    loadTemplates().catch(() => {});
-  }, [loadTemplates, showToast]);
+      .catch(e => setLoadErr(e.message || 'Preferences could not be loaded.'));
+  }, []);
+
+  useEffect(() => {
+    loadPrefs();
+    loadTemplates();
+  }, [loadPrefs, loadTemplates]);
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const form = toForm({
+      include_item_cover_sheets: coverSheets,
+      include_page_numbers: pageNumbers,
+      city_name: cityName,
+      meeting_location: meetingLocation,
+      meeting_time: meetingTime,
+      other_notes: otherNotes,
+      footer_disclosures: footerDisclosures,
+      bodies,
+      sections,
+      categories,
+      posting_notice_hours: postingNoticeHours,
+    });
+    const changed = Object.fromEntries(Object.entries(form).filter(
+      ([name, value]) => JSON.stringify(value) !== JSON.stringify(savedRef.current[name]),
+    ));
+    if (!Object.keys(changed).length) {
+      setMsg({ text: 'No changes to save.', isError: false });
+      return;
+    }
     setMsg({ text: '', isError: false });
+    setSaving(true);
     try {
-      const saved = await api('/api/agendas/preferences', {
-        method: 'PUT',
-        body: JSON.stringify({
-          include_item_cover_sheets: coverSheets,
-          include_page_numbers: pageNumbers,
-          city_name: cityName.trim(),
-          meeting_location: meetingLocation.trim(),
-          meeting_time: meetingTime.trim(),
-          other_notes: otherNotes.trim(),
-          footer_disclosures: footerDisclosures.trim(),
-          bodies,
-          sections,
-          categories,
-          posting_notice_hours: Math.max(0, Number.parseInt(postingNoticeHours || '0', 10) || 0),
-        }),
-      });
-      setBodies([...(saved.bodies || [])]);
-      setSections([...(saved.sections || [])]);
-      if (Array.isArray(saved.categories)) {
-        setCategories(saved.categories.map(c => ({ name: c.name, warn_on_leave: !!c.warn_on_leave })));
-      }
+      fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed) }));
       setMsg({ text: 'Preferences saved.', isError: false });
     } catch (err) {
       setMsg({ text: err.message, isError: true });
+    } finally {
+      setSaving(false);
     }
   };
+
+  const unreadableTime = Boolean(storedTime && !toTimeInputValue(storedTime));
 
   return (
     <section id="section-preferences-agenda">
@@ -155,7 +191,13 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         </button>
       </div>
 
-      {(tab === 'cover' || tab === 'structure') && (
+      {(tab === 'cover' || tab === 'structure') && !loaded && (
+        <div className="card">
+          {loadErr ? <LoadError message={loadErr} onRetry={loadPrefs} /> : <div role="status" className="muted">Loading…</div>}
+        </div>
+      )}
+
+      {(tab === 'cover' || tab === 'structure') && loaded && (
       <div className="card">
         <form onSubmit={handleSave}>
           {tab === 'cover' && (
@@ -184,7 +226,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
             </div>
             <div className="field" style={{ minWidth: '150px' }}>
               <label htmlFor="pref-meeting-time">Meeting Time</label>
-              <input id="pref-meeting-time" type="time" value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
+              <input id="pref-meeting-time" type="time" aria-describedby={unreadableTime ? 'pref-meeting-time-hint' : undefined} value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
+              {unreadableTime && <span id="pref-meeting-time-hint" className="muted" style={{ fontSize: '.8rem' }}>Currently &ldquo;{storedTime}&rdquo;; kept unless you pick a time.</span>}
             </div>
           </div>
           <div className="field" style={{ marginBottom: '.75rem' }}>
@@ -325,7 +368,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                       aria-label={`Warn when removing ${cat.name}`}
                       style={{ width: 'auto' }}
                       checked={!!cat.warn_on_leave}
-                      onChange={(e) => setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: e.target.checked } : c)))}
+                      onChange={(e) => { const { checked } = e.target; setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: checked } : c))); }}
                     />
                     <span>Warn when removing</span>
                   </label>
@@ -384,7 +427,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </>
           )}
 
-          <button type="submit" className="btn primary">Save Preferences</button>
+          <button type="submit" className="btn primary" disabled={saving}>Save Preferences</button>
           {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
         </form>
       </div>
@@ -399,6 +442,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         </p>
         {tplLoading ? (
           <div role="status" aria-live="polite" className="muted">Loading…</div>
+        ) : tplErr ? (
+          <LoadError message={tplErr} onRetry={loadTemplates} />
         ) : !templates.length ? (
           <div className="muted">No saved meeting templates.</div>
         ) : (

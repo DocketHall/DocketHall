@@ -262,11 +262,68 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
     return agenda
 
 
+def finalize_agenda(conn, agenda_id: int, user: dict, *, status: str | None = None) -> tuple[dict, bool]:
+    """Finalize an agenda in the caller's transaction. Returns (agenda, newly_finalized).
+
+    When newly_finalized is True, call notify_agenda_finalized() after the transaction commits.
+    `status` defaults to the city's finalized category.
+    """
+    prev = conn.execute(
+        "SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)
+    ).fetchone()
+    if not prev:
+        raise HTTPException(status_code=404, detail="Agenda not found")
+    categories = _load_preferences(conn)["categories"]
+    final_names = [
+        c["name"] for c in categories if c["warn_on_leave"] or c["name"].lower().startswith("finalized")
+    ]
+    prev_status = prev[0] or ""
+    if prev[1] is not None or prev_status.lower().startswith("finalized"):
+        return _load_agenda(conn, agenda_id), False
+    next_status = status or (final_names[0] if final_names else "Finalized Agendas")
+    conn.execute(
+        "UPDATE agendas SET status = %s, finalized_at = now(), scheduled_publish_at = NULL, updated_at = now() "
+        "WHERE id = %s",
+        (next_status, agenda_id),
+    )
+    _log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"])
+    loaded = _load_agenda(conn, agenda_id)
+    record_audit(
+        user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'", conn=conn
+    )
+    return loaded, True
+
+
+def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = None) -> None:
+    """Tell staff, public subscribers and webhooks about a newly finalized agenda. Call after commit."""
+    agenda_id = agenda["id"]
+    send_notification_email(
+        "agendas_finalized",
+        f"[DocketHall] Agenda Finalized: {agenda['title']}",
+        f"Agenda '{agenda['title']}' ({agenda['body']}, {agenda['meeting_date']}) was finalized by {user['username']}.",
+        link_path=f"/app#agendas/{agenda_id}",
+        request=request,
+    )
+    notify_topic_subscribers(
+        "agendas",
+        f"[DocketHall] New Meeting Agenda Published: {agenda['title']}",
+        f"A finalized agenda for {agenda['body']} ({agenda['title']}, {agenda['meeting_date']}) has been published.",
+        link_path="/#agendas",
+        request=request,
+    )
+    from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
+    prewarm_finalized_agenda_pdfs_async(agenda_id)
+    from ..webhooks import dispatch_webhook_event
+    dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"})
+
+
 @router.patch("/{agenda_id}")
 def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)
+            "SELECT status, finalized_at, minutes_status, title, body, meeting_date, meeting_time "
+            "FROM agendas WHERE id = %s FOR UPDATE",
+            (agenda_id,),
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Agenda not found")
@@ -274,7 +331,8 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
 
         prefs = _load_preferences(conn) if (body.body is not None or body.status is not None) else None
         if body.body is not None:
-            if body.body.strip() not in prefs["bodies"]:
+            # An agenda may keep a body that has since been removed from the preferences.
+            if body.body.strip() != prev[4] and body.body.strip() not in prefs["bodies"]:
                 raise HTTPException(
                     status_code=400, detail="Body must be one of the configured agenda bodies"
                 )
@@ -316,6 +374,17 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                     sched_pub_dt = sched_pub_dt.replace(tzinfo=timezone.utc)
             except ValueError:
                 raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time")
+        new_details = {
+            "title": (body.title or "").strip() or prev[3],
+            "governing body": body.body.strip() if body.body is not None else prev[4],
+            "meeting date": body.meeting_date or prev[5],
+            "meeting time": body.meeting_time.strip() if body.meeting_time is not None else prev[6],
+        }
+        amended = [
+            f"{label}: {old or '(none)'} → {new or '(none)'}"
+            for (label, new), old in zip(new_details.items(), prev[3:7], strict=True)
+            if new != old
+        ] if is_prev_final and not clear_finalized else []
         row = conn.execute(
             "UPDATE agendas SET "
             "title = COALESCE(%s, title), "
@@ -323,9 +392,9 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             "meeting_date = COALESCE(%s, meeting_date), "
             "meeting_time = COALESCE(%s, meeting_time), "
             "status = COALESCE(%s, status), "
-            "finalized_at = CASE WHEN %s THEN now() WHEN %s THEN NULL ELSE finalized_at END, "
-            "amended_at = CASE WHEN %s THEN NULL ELSE amended_at END, "
-            "scheduled_publish_at = CASE WHEN %s THEN NULL WHEN %s THEN %s ELSE scheduled_publish_at END, "
+            "finalized_at = CASE WHEN %s THEN NULL ELSE finalized_at END, "
+            "amended_at = CASE WHEN %s THEN NULL WHEN %s THEN now() ELSE amended_at END, "
+            "scheduled_publish_at = CASE WHEN %s THEN %s ELSE scheduled_publish_at END, "
             "minutes_attendance = COALESCE(%s, minutes_attendance), "
             "minutes_notes = COALESCE(%s, minutes_notes), "
             "media_url = COALESCE(%s, media_url), "
@@ -338,11 +407,10 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                 body.body.strip() if body.body is not None else None,
                 body.meeting_date,
                 body.meeting_time.strip() if body.meeting_time is not None else None,
-                next_status,
-                set_finalized,
+                None if set_finalized else next_status,
                 clear_finalized,
                 clear_finalized,
-                set_finalized,
+                bool(amended),
                 set_sched_pub,
                 sched_pub_dt,
                 body.minutes_attendance.strip() if body.minutes_attendance is not None else None,
@@ -355,30 +423,20 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if next_status is not None and next_status != prev_status:
+        if amended:
+            _log_agenda_event(conn, agenda_id, "details_amended", user["username"], "; ".join(amended))
+            record_audit(
+                user["username"], "agenda.details_amended", "agendas", agenda_id,
+                f"Amended finalized agenda #{agenda_id}: {'; '.join(amended)}", conn=conn,
+            )
+        if set_finalized:
+            finalize_agenda(conn, agenda_id, user, status=next_status)
+        elif next_status is not None and next_status != prev_status:
             action = f"moved to {next_status}" if next_status else f"removed from {prev_status}"
             _log_agenda_event(conn, agenda_id, action, user["username"])
         loaded = _load_agenda(conn, agenda_id)
     if set_finalized:
-        record_audit(user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'")
-        send_notification_email(
-            "agendas_finalized",
-            f"[DocketHall] Agenda Finalized: {loaded['title']}",
-            f"Agenda '{loaded['title']}' ({loaded['body']}, {loaded['meeting_date']}) was finalized by {user['username']}.",
-            link_path=f"/app#agendas/{agenda_id}",
-            request=request,
-        )
-        notify_topic_subscribers(
-            "agendas",
-            f"[DocketHall] New Meeting Agenda Published: {loaded['title']}",
-            f"A finalized agenda for {loaded['body']} ({loaded['title']}, {loaded['meeting_date']}) has been published.",
-            link_path="/#agendas",
-            request=request,
-        )
-        from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
-        prewarm_finalized_agenda_pdfs_async(agenda_id)
-        from ..webhooks import dispatch_webhook_event
-        dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"})
+        notify_agenda_finalized(loaded, user, request)
     if clear_finalized:
         record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{loaded['title']}'")
     if body.minutes_status is not None and body.minutes_status != prev_minutes_status:
@@ -393,34 +451,26 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
     """Auto-finalize agendas whose scheduled_publish_at timestamp has arrived."""
     if is_demo_mode() or not is_module_enabled("agendas"):
         return 0
+    system = {"username": "system"}
+    published = []
     with pool.connection() as conn, conn.transaction():
-        rows = conn.execute(
-            "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = COALESCE(finalized_at, now()), "
-            "scheduled_publish_at = NULL, updated_at = now() "
-            "WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at <= now() AND finalized_at IS NULL "
-            "RETURNING id, title, body, meeting_date"
+        due = conn.execute(
+            "SELECT id FROM agendas WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at <= now() "
+            "AND finalized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED"
         ).fetchall()
-        for r in rows:
-            _log_agenda_event(conn, r[0], "scheduled_publish", "system", "Auto-published on schedule")
-    for r in rows:
-        record_audit("system", "agenda.scheduled_publish", "agendas", r[0], f"Auto-published '{r[1]}'")
-        send_notification_email(
-            "agendas_finalized",
-            f"[DocketHall] Agenda Published: {r[1]}",
-            f"Scheduled agenda '{r[1]}' ({r[2]}, {r[3]}) was published automatically.",
-            link_path=f"/app#agendas/{r[0]}",
-            request=request,
-        )
-        notify_topic_subscribers(
-            "agendas",
-            f"[DocketHall] New Meeting Agenda: {r[1]}",
-            f"The agenda for {r[1]} ({r[2]}, {r[3]}) has been published.",
-            link_path="/#agendas",
-            request=request,
-        )
-        from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
-        prewarm_finalized_agenda_pdfs_async(r[0])
-    return len(rows)
+        for (agenda_id,) in due:
+            agenda, newly_finalized = finalize_agenda(conn, agenda_id, system)
+            _log_agenda_event(conn, agenda_id, "scheduled_publish", "system", "Auto-published on schedule")
+            if newly_finalized:
+                published.append(agenda)
+            else:
+                # Already in a finalized category, but never stamped: record it so it is not picked up again.
+                conn.execute(
+                    "UPDATE agendas SET finalized_at = now(), scheduled_publish_at = NULL WHERE id = %s", (agenda_id,)
+                )
+    for agenda in published:
+        notify_agenda_finalized(agenda, system, request)
+    return len(due)
 
 
 @router.post("/{agenda_id}/clone", status_code=201)

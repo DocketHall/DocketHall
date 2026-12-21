@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..blog_utils import validate_optional_email
+from ..civic_time import city_today
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..registry import is_public_card_enabled, require_public_card_enabled
@@ -48,6 +49,9 @@ from .helpers import (
     _fetch_activity,
     _fetch_docs,
     _iso,
+    _load_staff_case,
+    _public_activity_note,
+    _restricted_doc_counts,
     _serialize_private,
     _serialize_public,
 )
@@ -78,11 +82,13 @@ def update_complaint_settings(
 ):
     from psycopg.types.json import Jsonb
 
-    max_days = max(0, min(3650, int(body.max_compliance_days)))
-    presets = [str(p).strip() for p in (body.ordinance_presets or []) if str(p).strip()]
-    if not presets:
-        presets = list(_DEFAULT_ORDINANCE_PRESETS)
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        # Settings left out of the request keep their saved value.
+        merged = {**_load_complaint_settings(conn), **body.model_dump(include=body.model_fields_set)}
+        max_days = max(0, min(3650, int(merged["max_compliance_days"])))
+        presets = [str(p).strip() for p in merged["ordinance_presets"] if str(p).strip()]
+        if not presets:
+            presets = list(_DEFAULT_ORDINANCE_PRESETS)
         conn.execute(
             "INSERT INTO complaint_settings "
             "(id, code_citation, privacy_statute, max_compliance_days, ordinance_presets, updated_at) "
@@ -93,7 +99,7 @@ def update_complaint_settings(
             "max_compliance_days = EXCLUDED.max_compliance_days, "
             "ordinance_presets = EXCLUDED.ordinance_presets, "
             "updated_at = now()",
-            (body.code_citation.strip(), body.privacy_statute.strip(), max_days, Jsonb(presets)),
+            (merged["code_citation"].strip(), merged["privacy_statute"].strip(), max_days, Jsonb(presets)),
         )
         res = _load_complaint_settings(conn)
     record_audit(user["username"], "complaints.settings.update", "complaint_settings", "1", "Updated complaint settings")
@@ -166,7 +172,7 @@ def public_complaint_log(
                 "SELECT id, complaint_id, doc_category, is_confidential, title, filename, "
                 "       content_type, size_bytes, uploaded_by, created_at "
                 "FROM complaint_documents "
-                "WHERE complaint_id = ANY(%s) AND is_confidential = FALSE "
+                "WHERE complaint_id = ANY(%s) AND is_confidential = FALSE AND pending_review = FALSE "
                 "ORDER BY id ASC",
                 (ids,),
             ).fetchall()
@@ -197,7 +203,7 @@ def public_complaint_log(
                     "action": ar[2],
                     "actor_username": "",
                     "is_internal": ar[4],
-                    "note": ar[5],
+                    "note": _public_activity_note(ar[2], ar[5]),
                     "created_at": _iso(ar[6]),
                 })
         items = [
@@ -221,14 +227,7 @@ def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64
         if not row:
             raise HTTPException(status_code=404, detail=f"Complaint '{num}' not found")
         docs = _fetch_docs(conn, row[0], include_confidential=False)
-        raw_act = _fetch_activity(conn, row[0], include_internal=False)
-        act = [
-            {
-                **a,
-                "note": "Message exchanged with staff" if a.get("action") == "message" else a.get("note", ""),
-            }
-            for a in raw_act
-        ]
+        act = _fetch_activity(conn, row[0], include_internal=False)
     return _serialize_public(row, docs=docs, activity=act, messages=[])
 
 
@@ -243,7 +242,7 @@ def my_complaints(user: dict = Depends(require_permission("complaints.submit", "
             (user["id"],),
         ).fetchall()
         ids = [r[0] for r in rows]
-        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=True)
+        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=True, include_pending=True)
         act_by_cid = _batch_fetch_activity(conn, ids, include_internal=False)
         msgs_by_cid = _batch_fetch_messages(conn, ids, include_internal=False, include_sender=True)
         items = [
@@ -263,6 +262,8 @@ def my_complaints(user: dict = Depends(require_permission("complaints.submit", "
 def list_complaints_staff(
     q: str = Query("", max_length=120),
     status: str = Query("", max_length=32),
+    limit: int = Query(500, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     user: dict = Depends(require_permission("complaints.manage")),
 ):
     """Staff complaint queue; confidential complainant fields require complaints.view_private."""
@@ -295,15 +296,15 @@ def list_complaints_staff(
     where_sql = sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT 500").format(
+            sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
                 sql.SQL(_SELECT_COLS), where_sql
             ),
-            params,
+            (*params, limit, offset),
         ).fetchall()
         ids = [r[0] for r in rows]
         cnames = {r[0]: (r[6] or "") for r in rows}
         sec_ids = [r[32] for r in rows if len(r) > 32 and r[32]]
-        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=can_view_private)
+        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=can_view_private, include_pending=True)
         act_by_cid = _batch_fetch_activity(
             conn,
             ids,
@@ -334,7 +335,10 @@ def list_complaints_staff(
             )
             for r in rows
         ]
-        today_str = date.today().isoformat()
+        hidden_docs = _restricted_doc_counts(conn, ids, can_view_private)
+        for item in items:
+            item["restricted_document_count"] = hidden_docs.get(item["id"], 0)
+        today_str = city_today(conn).isoformat()
         agg = conn.execute(
             "SELECT "
             "  COUNT(*), "
@@ -359,6 +363,13 @@ def list_complaints_staff(
             "avg_resolution_days": avg_resolution_days,
         },
     }
+
+
+@router.get("/{complaint_id:int}")
+def get_complaint_staff(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+    """One case for the staff workspace, whatever page or filter the queue is showing."""
+    with pool.connection() as conn:
+        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 # ------------------------------------------------------------------ Public Works 311 Service Requests & Work Orders

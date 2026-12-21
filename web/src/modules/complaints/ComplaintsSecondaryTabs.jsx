@@ -19,13 +19,17 @@
 import React from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
-import { ORDINANCE_PRESETS } from './constants.jsx';
+import { LoadError } from '../records/shared/ListStatus.jsx';
+import { useOrdinancePresets } from './useOrdinancePresets.js';
 
-export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
+export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Public Works &amp; 311 Work Orders ({woList.length})</h3>
-          {!woList.length ? (
+          {list.error && <LoadError message={list.error} onRetry={list.reload} />}
+          {list.loading && !woList.length ? (
+            <p className="muted" role="status" style={{ margin: 0 }}>Loading work orders…</p>
+          ) : !woList.length ? !list.error && (
             <p className="muted" style={{ margin: 0 }}>No Public Works work orders yet.</p>
           ) : (
             <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" style={{ overflowX: 'auto' }}>
@@ -109,11 +113,15 @@ export function WorkOrdersTab({ woList, setWoList, setEditingWo, showToast }) {
   );
 }
 
-export function ReinspectionQueueTab({ reinspQueue, items, openCase, setTab }) {
+export function ReinspectionQueueTab({ list, onOpen }) {
+  const reinspQueue = list.items;
   return (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Reinspection &amp; NOV Compliance Queue</h3>
-          {reinspQueue.length === 0 ? (
+          {list.error && <LoadError message={list.error} onRetry={list.reload} />}
+          {list.loading && !reinspQueue.length ? (
+            <p className="muted" role="status" style={{ margin: 0 }}>Loading the reinspection queue…</p>
+          ) : reinspQueue.length === 0 ? !list.error && (
             <p className="muted" style={{ margin: 0 }}>No open cases with scheduled reinspections or NOV deadlines.</p>
           ) : (
             <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" style={{ overflowX: 'auto' }}>
@@ -144,13 +152,7 @@ export function ReinspectionQueueTab({ reinspQueue, items, openCase, setTab }) {
                         type="button"
                         className="btn sm"
                         aria-label={`Open reinspection ${rq.complaint_number || rq.id}`}
-                        onClick={() => {
-                          const match = items.find((x) => x.id === rq.id);
-                          if (match) {
-                            openCase(match);
-                            setTab('queue');
-                          }
-                        }}
+                        onClick={() => onOpen(rq.id)}
                       >
                         Open
                       </button>
@@ -165,7 +167,8 @@ export function ReinspectionQueueTab({ reinspQueue, items, openCase, setTab }) {
   );
 }
 
-export function OralIntakeTab({ oralForm, setOralForm, handleLogOral }) {
+export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving }) {
+  const presets = useOrdinancePresets();
   return (
         <form className="card" onSubmit={handleLogOral} style={{ display: 'grid', gap: 10 }}>
           <h3 style={{ margin: 0 }}>Log Oral, Anonymous, or Written Complaint</h3>
@@ -215,7 +218,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral }) {
                 onChange={(e) => setOralForm({ ...oralForm, ordinance_section: e.target.value })}
               />
               <datalist id="staff-ordinance-presets">
-                {ORDINANCE_PRESETS.map((o) => <option key={o} value={o} />)}
+                {presets.map((o) => <option key={o} value={o} />)}
               </datalist>
             </label>
           </div>
@@ -230,7 +233,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral }) {
             />
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" className="btn primary">Save Complaint</button>
+            <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save Complaint'}</button>
           </div>
         </form>
   );

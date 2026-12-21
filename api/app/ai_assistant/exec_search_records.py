@@ -24,6 +24,7 @@ from psycopg import sql
 
 from ..auth import has_permission
 from ..blog_utils import validate_optional_email
+from ..civic_time import CITY_TODAY_SQL, city_today
 from ..registry import is_public_card_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
@@ -67,14 +68,14 @@ def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
 
     fid = int(args.get("file_id"))
     pub_only = not has_permission(user, "records.manage")
-    pub_vis_d = " AND d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < CURRENT_DATE::text)"
+    pub_vis_d = " AND d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < %s)"
     with pool.connection() as conn:
         frow = conn.execute(
             "SELECT f.filename, f.content_type, f.object_key "
             "FROM repository_files f "
             "JOIN repository_documents d ON d.id = f.document_id "
             "WHERE f.id = %s" + (pub_vis_d if pub_only else ""),
-            (fid,),
+            (fid, city_today(conn).isoformat()) if pub_only else (fid,),
         ).fetchone()
     if not frow:
         return ({"ok": False, "error": f"File id {fid} not found"}, None)
@@ -86,8 +87,9 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         q = str(args.get("query") or "").strip()
         terms = _extract_search_terms(q)
         pub_only = not has_permission(user, "records.manage")
-        pub_vis_expr = "is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < CURRENT_DATE::text)"
-        pub_vis_d = "d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < CURRENT_DATE::text)"
+        today = city_today(conn).isoformat()
+        pub_vis_expr = f"is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < '{today}')"
+        pub_vis_d = f"d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < '{today}')"
         pub_sql_d = sql.SQL(f" AND {pub_vis_d}") if pub_only else sql.SQL("")
         if not terms:
             rows = conn.execute(
@@ -323,7 +325,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         notices_pub = (
             sql.SQL("")
             if has_permission(user, "notices.manage")
-            else sql.SQL(" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)")
+            else sql.SQL(f" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})")
         )
         if is_public_user and not is_public_card_enabled("notices"):
             notices = []
@@ -338,7 +340,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         blog_pub = (
             sql.SQL("")
             if has_permission(user, "blog.manage")
-            else sql.SQL(" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)")
+            else sql.SQL(f" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)")
         )
         if is_public_user and not is_public_card_enabled("blog"):
             posts = []
@@ -654,7 +656,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         q = str(args.get("query") or "").strip()
         like = f"%{q}%"
         is_mgr = has_permission(user, "forms.manage")
-        pub_and = "" if is_mgr else " AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE)"
+        pub_and = "" if is_mgr else f" AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL})"
         rows = conn.execute(
             "SELECT id, slug, title, form_kind, description, fields, allow_anonymous, closes_at, is_public, forward_emails "
             "FROM city_forms "
@@ -769,7 +771,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         from ..calendar_mod import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
         fname_req = str(args.get("facility_name") or "").strip()
         ev_date = date.fromisoformat(str(args["event_date"]).strip())
-        if ev_date < date.today():
+        if ev_date < city_today(conn):
             return {"ok": False, "error": "Reservation date cannot be in the past."}, None
         ev_title = str(args.get("event_title") or "Park / Facility Reservation").strip()
         req_name = str(args.get("requester_name") or username).strip() or username

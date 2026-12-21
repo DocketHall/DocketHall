@@ -202,7 +202,10 @@ class AgendaCategoryIn(BaseModel):
 
 
 class GeneralPreferencesIn(BaseModel):
+    """Site-wide settings. Only the fields sent are changed."""
+
     city_title: str = Field(default="", max_length=500)
+    city_timezone: str | None = Field(default=None, max_length=64)
     alert_enabled: bool = False
     alert_level: Literal["danger", "warning", "info"] = "danger"
     alert_title: str = Field(default="", max_length=500)

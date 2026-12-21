@@ -17,7 +17,7 @@
 
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, formatDate, formatTime12h } from '../core/api.js';
+import { api, formatApiError, formatDate, formatDateOnly, formatTime12h } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { scrollBehavior } from '../core/a11y.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
@@ -53,12 +53,15 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const [agendas, setAgendas] = useState([]);
   const [companionKeys, setCompanionKeys] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState('');
   const [q, setQ] = useState('');
   const [bodyFilter, setBodyFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
   const [selectedAgendaId, setSelectedAgendaId] = useState(null);
   const [agendaDetail, setAgendaDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailErr, setDetailErr] = useState('');
+  const detailRequestRef = React.useRef(0);
   const [commentItemId, setCommentItemId] = useState('');
   const [commentBody, setCommentBody] = useState('');
   const [commentSubmitting, setCommentSubmitting] = useState(false);
@@ -69,20 +72,23 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const listHeadingRef = React.useRef(null);
 
   const openAgendaDetail = useCallback(async (agendaId) => {
+    const request = ++detailRequestRef.current;
     setSelectedAgendaId(agendaId);
+    setAgendaDetail(null);
     setDetailLoading(true);
+    setDetailErr('');
+    setCommentItemId('');
     setCommentErr('');
     setCommentMsg('');
     window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
     requestAnimationFrame(() => detailHeadingRef.current?.focus?.());
     try {
       const d = await api(`/api/agendas/public/${agendaId}`);
-      setAgendaDetail(d);
+      if (request === detailRequestRef.current) setAgendaDetail(d);
     } catch (e) {
-      setAgendaDetail(null);
-      setCommentErr(e.message || 'Unable to load agenda items and comments.');
+      if (request === detailRequestRef.current) setDetailErr(e.message || 'Unable to load agenda items and comments.');
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequestRef.current) setDetailLoading(false);
     }
   }, []);
 
@@ -109,12 +115,13 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       return;
     }
     const text = commentBody.trim();
-    if (!text || !selectedAgendaId) return;
+    if (!text || !selectedAgendaId || commentSubmitting) return;
+    const agendaId = selectedAgendaId;
     setCommentSubmitting(true);
     setCommentErr('');
     setCommentMsg('');
     try {
-      const created = await api(`/api/agendas/public/${selectedAgendaId}/comments`, {
+      const created = await api(`/api/agendas/public/${agendaId}/comments`, {
         method: 'POST',
         body: JSON.stringify({
           agenda_item_id: commentItemId ? Number(commentItemId) : null,
@@ -123,9 +130,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       });
       setCommentBody('');
       setCommentMsg('Your public comment has been submitted.');
-      setAgendaDetail((prev) => (prev ? {
+      setAgendaDetail((prev) => (prev?.id === agendaId ? {
         ...prev,
-        public_comments: [...(prev.public_comments || []), created],
+        public_comments: [created, ...(prev.public_comments || [])],
       } : prev));
     } catch (err) {
       setCommentErr(err.message || 'Failed to submit comment.');
@@ -134,17 +141,28 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
     }
   }
 
+  const loadAgendas = useCallback(async () => {
+    setLoading(true);
+    setLoadErr('');
+    try {
+      const r = await fetch('/api/agendas/public');
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(formatApiError(d, 'Agendas could not be loaded.'));
+      setAgendas(d.items || []);
+    } catch (e) {
+      setLoadErr(e.message || 'Agendas could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    fetch('/api/agendas/public')
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setAgendas(d.items || []))
-      .catch(() => setAgendas([]))
-      .finally(() => setLoading(false));
+    loadAgendas();
     fetch('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .then((d) => setCompanionKeys(new Set((d.items || []).map((c) => `${c.source_type}:${c.source_id}`))))
       .catch(() => setCompanionKeys(new Set()));
-  }, []);
+  }, [loadAgendas]);
 
   const bodyOptions = useMemo(() => {
     const set = new Set();
@@ -202,6 +220,11 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           </div>
           {loading ? (
             <p className="muted" role="status">Loading agendas…</p>
+          ) : loadErr ? (
+            <div role="alert">
+              <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{loadErr}</p>
+              <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
+            </div>
           ) : !filtered.length ? (
             <p className="muted" role="status">No finalized agendas are currently published.</p>
           ) : (
@@ -233,9 +256,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                       <a className="btn sm" href={`/api/pdf/public/companions/agenda_packet/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
                     )}
                     <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
-                    <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
-                      {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
-                    <span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+                    {a.minutes_status === 'approved' && (
+                      <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">Minutes<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+                    )}
                     {companionKeys.has(`agenda_minutes:${a.id}`) && (
                       <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML (Minutes)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
                     )}
@@ -350,7 +373,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
                 {agendaDetail && (
                   <p className="muted" style={{ margin: '.15rem 0 0', fontSize: '.85rem' }}>
-                    {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDate(agendaDetail.meeting_date)}` : ''}
+                    {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDateOnly(agendaDetail.meeting_date)}` : ''}
                   </p>
                 )}
               </div>
@@ -362,7 +385,10 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           {detailLoading ? (
             <p className="muted">Loading agenda items…</p>
           ) : !agendaDetail ? (
-            <p className="muted">{commentErr || 'Unable to load agenda.'}</p>
+            <div role="alert">
+              <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{detailErr || 'Unable to load agenda.'}</p>
+              <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId)}>Try Again</button>
+            </div>
           ) : (
             <div style={{ display: 'grid', gap: '1rem' }}>
               <div>

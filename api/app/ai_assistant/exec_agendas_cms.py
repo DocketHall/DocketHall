@@ -21,6 +21,7 @@ from datetime import date
 from psycopg import sql
 
 from ..auth import has_permission
+from ..civic_time import CITY_TODAY_SQL
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _wrap_untrusted
@@ -282,7 +283,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             clauses.append(
                 sql.SQL(
                     "is_published = TRUE AND publish_at <= now() "
-                    "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)"
+                    f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})"
                 )
             )
         elif st == "draft":
@@ -417,7 +418,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             clauses_b.append(
                 sql.SQL(
                     "is_published = TRUE AND publish_at <= now() "
-                    "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
+                    f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
                     "AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)"
                 )
             )
@@ -637,27 +638,5 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
                 ],
             })
         return ({"ok": True, "agendas": agendas_out}, None)
-
-    if name == "finalize_agenda":
-        ag_id = int(args["agenda_id"])
-        cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
-        fin_status = "Finalized Agendas"
-        if cat_row and isinstance(cat_row[0], list):
-            for c in cat_row[0]:
-                if isinstance(c, dict) and (c.get("warn_on_leave") or str(c.get("name", "")).lower().startswith("finalized")):
-                    fin_status = c["name"]
-                    break
-        row = conn.execute(
-            "UPDATE agendas SET status = %s, finalized_at = COALESCE(finalized_at, now()), updated_at = now() "
-            "WHERE id = %s RETURNING id, title, status",
-            (fin_status, ag_id),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-        return (
-            {"ok": True, "agenda_id": row[0], "title": row[1], "status": row[2]},
-            {"tool": name, "summary": f"Finalized agenda #{row[0]}: {row[1]}", "route": f"/app/agendas/{row[0]}"},
-        )
-
 
     return None

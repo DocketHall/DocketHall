@@ -19,11 +19,13 @@ import { useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { useToast } from '../../core/toast.jsx';
-import { ORDINANCE_PRESETS } from './constants.jsx';
+import { AttachmentRetry, EvidencePrivacy, uploadEvidence } from './EvidenceUpload.jsx';
+import { useOrdinancePresets } from './useOrdinancePresets.js';
 
 export default function ComplaintsFilePage({ me, onNavigate }) {
   const showToast = useToast();
   const initialContact = loadKnownContact(me);
+  const presets = useOrdinancePresets();
 
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
@@ -44,8 +46,41 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   const [dateObserved, setDateObserved] = useState('');
   const [conduct, setConduct] = useState('');
   const [files, setFiles] = useState([]);
+  const [filesConfidential, setFilesConfidential] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submittedRec, setSubmittedRec] = useState(null);
+  // A complaint that is filed but still missing attachments: { complaint, failed, files }
+  const [pending, setPending] = useState(null);
+
+  function finish(created) {
+    setPending(null);
+    setSubmittedRec(created);
+    showToast(`Complaint ${created.complaint_number} submitted`, 'ok');
+    setConduct('');
+    setSubjectProperty('');
+    setSubjectPerson('');
+    setOrdinance('');
+    setDateObserved('');
+    setFiles([]);
+    setFilesConfidential(false);
+    setFileInputKey((k) => k + 1);
+  }
+
+  async function attachFiles(created, list) {
+    const failed = await uploadEvidence(created, list, filesConfidential);
+    if (failed.length) setPending({ complaint: created, failed, files: failed.map((x) => x.file) });
+    else finish(created);
+  }
+
+  async function retryAttachments() {
+    setSubmitting(true);
+    try {
+      await attachFiles(pending.complaint, pending.files);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -81,25 +116,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         }),
       });
 
-      for (const f of files) {
-        const fd = new FormData();
-        fd.append('file', f);
-        fd.append('doc_category', 'evidence');
-        fd.append('title', f.name);
-        if (created.upload_token) fd.append('upload_token', created.upload_token);
-        await api(`/api/complaints/${created.id}/documents`, {
-          method: 'POST',
-          body: fd,
-        });
-      }
-
-      setSubmittedRec(created);
-      showToast(`Complaint ${created.complaint_number} submitted`, 'ok');
-      setConduct('');
-      setSubjectProperty('');
-      setSubjectPerson('');
-      setDateObserved('');
-      setFiles([]);
+      await attachFiles(created, files);
     } catch (err) {
       showToast(err.message || 'Failed to submit complaint', 'error');
     } finally {
@@ -157,6 +174,16 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         </div>
       )}
 
+      {pending ? (
+        <AttachmentRetry
+          complaint={pending.complaint}
+          failed={pending.failed}
+          busy={submitting}
+          onRetry={retryAttachments}
+          onReplace={(list) => setPending((p) => ({ ...p, files: list.length ? list : p.failed.map((x) => x.file) }))}
+          onFinish={() => finish(pending.complaint)}
+        />
+      ) : (
       <form className="card" onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
         <div
           style={{
@@ -283,7 +310,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
               placeholder="Select or enter code section"
             />
             <datalist id="ordinance-presets">
-              {ORDINANCE_PRESETS.map((opt) => (
+              {presets.map((opt) => (
                 <option key={opt} value={opt} />
               ))}
             </datalist>
@@ -315,8 +342,10 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         <label>
           <div className="muted" style={{ fontSize: 12 }}>Supporting Photos or Documents (optional)</div>
           <input
+            key={fileInputKey}
             type="file"
             multiple
+            aria-describedby="complaint-evidence-notice"
             onChange={(e) => setFiles(Array.from(e.target.files || []))}
           />
           {files.length > 0 && (
@@ -325,6 +354,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             </div>
           )}
         </label>
+        <EvidencePrivacy id="complaint-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
 
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="submit" className="btn primary" disabled={submitting}>
@@ -332,6 +362,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
           </button>
         </div>
       </form>
+      )}
     </div>
   );
 }

@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { ORDINANCE_PRESETS } from './constants.jsx';
+import { changedFields } from '../records/shared/editDiff.js';
+import { LoadError } from '../records/shared/ListStatus.jsx';
 
 const COMPLAINT_NOTIFICATION_EVENTS = [
   {
@@ -39,43 +40,51 @@ const COMPLAINT_NOTIFICATION_EVENTS = [
   },
 ];
 
+const settingsToForm = (s) => ({
+  code_citation: s.code_citation || '',
+  privacy_statute: s.privacy_statute || '',
+  max_compliance_days: String(s.max_compliance_days ?? 60),
+  ordinance_presets: (s.ordinance_presets || []).join('\n'),
+});
+
 export default function ComplaintPrefsPage() {
-  const [codeCitation, setCodeCitation] = useState('');
-  const [privacyStatute, setPrivacyStatute] = useState('');
-  const [maxComplianceDays, setMaxComplianceDays] = useState(60);
-  const [presetsText, setPresetsText] = useState(ORDINANCE_PRESETS.join('\n'));
+  // null until the saved settings arrive, so blanks can never be saved over them.
+  const [edit, setEdit] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const showToast = useToast();
 
-  useEffect(() => {
-    api('/api/complaints/settings')
-      .then((s) => {
-        if (!s) return;
-        setCodeCitation(s.code_citation || '');
-        setPrivacyStatute(s.privacy_statute || '');
-        setMaxComplianceDays(s.max_compliance_days ?? 60);
-        if (Array.isArray(s.ordinance_presets) && s.ordinance_presets.length) {
-          setPresetsText(s.ordinance_presets.join('\n'));
-        }
-      })
-      .catch(() => {});
+  const load = useCallback(async () => {
+    setLoadError('');
+    try {
+      const form = settingsToForm(await api('/api/complaints/settings'));
+      setEdit({ base: form, form });
+    } catch (err) {
+      setLoadError(err.message || 'Complaint settings could not be loaded.');
+    }
   }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const setField = (key) => (e) => {
+    const { value } = e.target;
+    setEdit((prev) => ({ ...prev, form: { ...prev.form, [key]: value } }));
+  };
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const presets = presetsText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const saved = await api('/api/complaints/settings', {
+      const changes = changedFields(edit.base, edit.form);
+      if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days) || 0;
+      if ('ordinance_presets' in changes) {
+        changes.ordinance_presets = changes.ordinance_presets.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      }
+      const form = settingsToForm(await api('/api/complaints/settings', {
         method: 'PUT',
-        body: JSON.stringify({
-          code_citation: codeCitation.trim(),
-          privacy_statute: privacyStatute.trim(),
-          max_compliance_days: Number(maxComplianceDays) || 0,
-          ordinance_presets: presets.length ? presets : ORDINANCE_PRESETS,
-        }),
-      });
-      setPresetsText((saved.ordinance_presets || ORDINANCE_PRESETS).join('\n'));
+        body: JSON.stringify(changes),
+      }));
+      setEdit({ base: form, form });
       showToast('Complaint settings saved', 'ok');
     } catch (err) {
       showToast(err.message, 'error');
@@ -92,6 +101,9 @@ export default function ComplaintPrefsPage() {
         <p className="muted" style={{ marginTop: 0 }}>
           Customize optional local code/statute citations, Notice of Violation compliance window, and ordinance categories.
         </p>
+        {loadError && <LoadError message={loadError} onRetry={load} />}
+        {!edit && !loadError && <p className="muted" role="status">Loading settings…</p>}
+        {edit && (
         <form onSubmit={handleSaveSettings}>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 200 }}>
@@ -99,8 +111,8 @@ export default function ComplaintPrefsPage() {
               <input
                 id="cp-code-citation"
                 placeholder="e.g. City Code Chapter 10"
-                value={codeCitation}
-                onChange={(e) => setCodeCitation(e.target.value)}
+                value={edit.form.code_citation}
+                onChange={setField('code_citation')}
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 200 }}>
@@ -108,8 +120,8 @@ export default function ComplaintPrefsPage() {
               <input
                 id="cp-privacy-statute"
                 placeholder="e.g. applicable state public-records law"
-                value={privacyStatute}
-                onChange={(e) => setPrivacyStatute(e.target.value)}
+                value={edit.form.privacy_statute}
+                onChange={setField('privacy_statute')}
               />
             </div>
             <div className="field" style={{ width: 190 }}>
@@ -119,8 +131,8 @@ export default function ComplaintPrefsPage() {
                 type="number"
                 min={0}
                 max={3650}
-                value={maxComplianceDays}
-                onChange={(e) => setMaxComplianceDays(e.target.value)}
+                value={edit.form.max_compliance_days}
+                onChange={setField('max_compliance_days')}
               />
             </div>
           </div>
@@ -129,14 +141,15 @@ export default function ComplaintPrefsPage() {
             <textarea
               id="cp-presets"
               rows={6}
-              value={presetsText}
-              onChange={(e) => setPresetsText(e.target.value)}
+              value={edit.form.ordinance_presets}
+              onChange={setField('ordinance_presets')}
             />
           </div>
           <button type="submit" className="btn primary" disabled={saving}>
             {saving ? 'Saving…' : 'Save Complaint Settings'}
           </button>
         </form>
+        )}
       </div>
       <ModuleNotificationsCard
         moduleId="complaints"

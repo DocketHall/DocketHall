@@ -23,10 +23,17 @@ import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import FoiaRequestsTab from './FoiaRequestsTab.jsx';
+import { changedFields, rebaseEdit } from './shared/editDiff.js';
+import { LoadError, LoadMore } from './shared/ListStatus.jsx';
+import { useDetailFromUrl } from './shared/useDetailFromUrl.js';
+import { usePagedList } from './shared/usePagedList.js';
+import { usePdfUpload } from './shared/usePdfUpload.js';
+
+const PAGE_SIZE = 200;
 
 const RECORDS_TABS = ['repository', 'foia', 'add', 'notifications'];
 
@@ -65,6 +72,23 @@ const EMPTY_FORM = {
   auto_unpublish_on_expire: false,
 };
 
+const recordToForm = (rec) => ({
+  doc_number: rec.doc_number || '',
+  category: rec.category || 'Contract',
+  title: rec.title || '',
+  counterparty: rec.counterparty || '',
+  effective_date: rec.effective_date || '',
+  expiration_date: rec.expiration_date || '',
+  renewal_notice_days: rec.renewal_notice_days ?? 30,
+  status: rec.status || 'active',
+  tags: rec.tags || '',
+  notes: rec.notes || '',
+  is_public: Boolean(rec.is_public),
+  auto_unpublish_on_expire: Boolean(rec.auto_unpublish_on_expire),
+});
+
+const renewalDays = (value) => (value === '' ? 30 : Number(value));
+
 function ExpiryBadge({ flag }) {
   if (flag === 'expired') {
     return (
@@ -93,10 +117,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const showToast = useToast();
   const canManage = hasPermission(me, 'records.manage');
 
-  const [items, setItems] = useState([]);
-  const pg = usePagination(items, 25);
   const [expiringCount, setExpiringCount] = useState(0);
-  const [loading, setLoading] = useState(true);
 
   const [q, setQ] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -108,98 +129,93 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const [savingNew, setSavingNew] = useState(false);
 
   const [selected, setSelected] = useState(null);
-  const [editForm, setEditForm] = useState(null);
+  // The open record's form plus the values it was opened with, so a save sends only edits.
+  const [edit, setEdit] = useState(null);
+  const editForm = edit?.form;
+  const setEditForm = (form) => setEdit((prev) => ({ ...prev, form }));
+  const selectedIdRef = useRef(null);
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
   const [savingEdit, setSavingEdit] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [foiaItems, setFoiaItems] = useState([]);
   const [editingFoia, setEditingFoia] = useState(null);
   const [savingFoia, setSavingFoia] = useState(false);
 
-  const reqSeqRef = useRef(0);
+  const loadPage = useCallback(async (offset) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (categoryFilter) params.set('category', categoryFilter);
+    if (statusFilter) params.set('status', statusFilter);
+    if (expiringOnly) params.set('expiring_only', 'true');
+    if (offset) params.set('offset', String(offset));
+    const qs = params.toString();
+    const data = await api(`/api/records${qs ? `?${qs}` : ''}`);
+    setExpiringCount(data.expiring_count || 0);
+    return data.items || [];
+  }, [q, categoryFilter, statusFilter, expiringOnly]);
+  const list = usePagedList(loadPage, { pageSize: PAGE_SIZE, delay: q ? 150 : 0 });
+  const { items, reload: loadRecords } = list;
+  const pg = usePagination(items, 25);
 
-  const loadRecords = useCallback(async () => {
-    const seq = ++reqSeqRef.current;
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (categoryFilter) params.set('category', categoryFilter);
-      if (statusFilter) params.set('status', statusFilter);
-      if (expiringOnly) params.set('expiring_only', 'true');
-      const qs = params.toString();
-      const data = await api(`/api/records${qs ? `?${qs}` : ''}`);
-      if (seq !== reqSeqRef.current) return;
-      const list = data.items || [];
-      setItems(list);
-      setExpiringCount(data.expiring_count || 0);
-      setSelected((prev) => {
-        if (!prev) return null;
-        const fresh = list.find((r) => r.id === prev.id);
-        return fresh || null;
-      });
-    } catch (err) {
-      if (seq === reqSeqRef.current) showToast(err.message || 'Failed to load records', 'error');
-    } finally {
-      if (seq === reqSeqRef.current) setLoading(false);
-    }
-  }, [q, categoryFilter, statusFilter, expiringOnly, showToast]);
+  const loadFoiaPage = useCallback(async (offset) => {
+    const rows = await api(`/api/records/requests${offset ? `?offset=${offset}` : ''}`);
+    return Array.isArray(rows) ? rows : [];
+  }, []);
+  const foiaList = usePagedList(loadFoiaPage, { pageSize: PAGE_SIZE, enabled: tab === 'foia' });
+  const { items: foiaItems, setItems: setFoiaItems, reload: loadFoia } = foiaList;
 
-  useEffect(() => {
-    const t = setTimeout(() => loadRecords(), q ? 150 : 0);
-    return () => clearTimeout(t);
-  }, [loadRecords, q]);
-
-  useEffect(() => {
-    const onAiAction = () => {
-      loadRecords().catch(() => {});
-      if (tab === 'foia') {
-        api('/api/records/requests')
-          .then((rows) => setFoiaItems(Array.isArray(rows) ? rows : []))
-          .catch(() => {});
-      }
-    };
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadRecords, tab]);
-
-  useEffect(() => {
-    if (tab !== 'foia') return;
-    api('/api/records/requests')
-      .then((rows) => setFoiaItems(Array.isArray(rows) ? rows : []))
-      .catch(() => setFoiaItems([]));
-  }, [tab]);
-
-  const openDetail = useCallback((rec, pushUrl = true) => {
-    setSelected(rec);
-    if (pushUrl && typeof history !== 'undefined' && typeof location !== 'undefined') {
-      const target = `/app/records-repo/${rec.id}`;
-      if (location.pathname !== target) history.pushState(null, '', target);
-    }
-    setEditForm({
-      doc_number: rec.doc_number || '',
-      category: rec.category || 'Contract',
-      title: rec.title || '',
-      counterparty: rec.counterparty || '',
-      effective_date: rec.effective_date || '',
-      expiration_date: rec.expiration_date || '',
-      renewal_notice_days: rec.renewal_notice_days ?? 30,
-      status: rec.status || 'active',
-      tags: rec.tags || '',
-      notes: rec.notes || '',
-      is_public: Boolean(rec.is_public),
-      auto_unpublish_on_expire: Boolean(rec.auto_unpublish_on_expire),
-    });
+  /** Show newer server data for the open record without losing unsaved edits. */
+  const applyRecord = useCallback((updated, sent = {}) => {
+    if (!updated?.id || selectedIdRef.current !== updated.id) return;
+    setSelected(updated);
+    setEdit((prev) => (prev
+      ? rebaseEdit({ base: { ...prev.base, ...sent }, form: prev.form }, recordToForm(updated))
+      : prev));
   }, []);
 
   useEffect(() => {
-    if (typeof location === 'undefined' || items.length === 0) return;
-    const m = location.pathname.match(/^\/app\/records-repo\/(\d+)$/);
-    const targetId = m ? Number(m[1]) : initialId;
-    if (!targetId || selected?.id === targetId) return;
-    const found = items.find((r) => r.id === targetId);
-    if (found) openDetail(found, false);
-  }, [initialId, items, openDetail, selected?.id]);
+    const fresh = items.find((x) => x.id === selectedIdRef.current);
+    if (fresh) applyRecord(fresh);
+  }, [items, applyRecord]);
+
+  useEffect(() => {
+    const onAiAction = () => {
+      loadRecords();
+      if (tab === 'foia') loadFoia();
+    };
+    window.addEventListener('dockethall:ai-action', onAiAction);
+    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
+  }, [loadRecords, loadFoia, tab]);
+
+  function openDetail(rec, pushUrl = true) {
+    if (selectedIdRef.current !== rec.id) {
+      selectedIdRef.current = rec.id;
+      setSelected(rec);
+      const form = recordToForm(rec);
+      setEdit({ base: form, form });
+    }
+    if (tab !== 'repository') setTab('repository', { skipUrl: true });
+    const target = `/app/records-repo/${rec.id}`;
+    if (pushUrl && location.pathname !== target) pushAppUrl(target);
+  }
+
+  function closeDetail(pushUrl = true) {
+    selectedIdRef.current = null;
+    setSelected(null);
+    setEdit(null);
+    if (pushUrl && location.pathname !== '/app/records-repo') pushAppUrl('/app/records-repo');
+  }
+
+  useDetailFromUrl({
+    initialId,
+    selectedId: selected?.id,
+    items,
+    ready: list.loaded || Boolean(list.error),
+    onOpen: (rec) => openDetail(rec, false),
+    onClose: () => closeDetail(false),
+    fetchOne: (id) => api(`/api/records/${id}`),
+    onError: (err) => showToast(err.message || 'That record could not be opened', 'error'),
+  });
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -213,14 +229,13 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         method: 'POST',
         body: JSON.stringify({
           ...newForm,
-          renewal_notice_days: newForm.renewal_notice_days === '' ? 30 : Number(newForm.renewal_notice_days),
+          renewal_notice_days: renewalDays(newForm.renewal_notice_days),
         }),
       });
       showToast('Record created', 'ok');
       setNewForm({ ...EMPTY_FORM });
-      setTab('repository');
-      await loadRecords();
       openDetail(created);
+      await loadRecords();
     } catch (err) {
       showToast(err.message || 'Failed to create record', 'error');
     } finally {
@@ -230,18 +245,24 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
   async function handleSaveEdit(e) {
     e.preventDefault();
-    if (!selected || !editForm) return;
+    if (!selected || !edit) return;
+    const changes = changedFields(edit.base, edit.form);
+    if (!Object.keys(changes).length) {
+      showToast('No changes to save', 'ok');
+      return;
+    }
     setSavingEdit(true);
     try {
       const updated = await api(`/api/records/${selected.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          ...editForm,
-          renewal_notice_days: editForm.renewal_notice_days === '' ? 30 : Number(editForm.renewal_notice_days),
-        }),
+        body: JSON.stringify(
+          'renewal_notice_days' in changes
+            ? { ...changes, renewal_notice_days: renewalDays(changes.renewal_notice_days) }
+            : changes,
+        ),
       });
       showToast('Record updated', 'ok');
-      setSelected(updated);
+      applyRecord(updated, changes);
       await loadRecords();
     } catch (err) {
       showToast(err.message || 'Failed to update record', 'error');
@@ -255,10 +276,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
     try {
       await api(`/api/records/${rec.id}`, { method: 'DELETE' });
       showToast('Record deleted', 'ok');
-      if (selected?.id === rec.id) {
-        setSelected(null);
-        setEditForm(null);
-      }
+      if (selectedIdRef.current === rec.id) closeDetail();
       await loadRecords();
     } catch (err) {
       showToast(err.message || 'Failed to delete record', 'error');
@@ -269,17 +287,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
     if (!selected || !fileList || fileList.length === 0) return;
     setUploading(true);
     try {
-      let latest = selected;
       for (const file of Array.from(fileList)) {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('title', file.name);
-        latest = await api(`/api/records/${selected.id}/files`, {
-          method: 'POST',
-          body: fd,
-        });
+        applyRecord(await uploadFile(`/api/records/${selected.id}/files`, file, { title: file.name }));
       }
-      setSelected(latest);
       showToast('File(s) uploaded', 'ok');
       await loadRecords();
     } catch (err) {
@@ -296,7 +306,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       const updated = await api(`/api/records/${selected.id}/files/${fileId}`, {
         method: 'DELETE',
       });
-      setSelected(updated);
+      applyRecord(updated);
       showToast('File removed', 'ok');
       await loadRecords();
     } catch (err) {
@@ -315,7 +325,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
       <div className="tabs" role="tablist" aria-label="Public records sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'repository'} tabIndex={tab === 'repository' ? 0 : -1} type="button" className={`btn sm${tab === 'repository' ? ' active' : ''}`} onClick={() => setTab('repository')}>
-          Document Repository ({items.length})
+          Document Repository ({items.length}{list.hasMore ? '+' : ''})
         </button>
         <button role="tab" aria-selected={tab === 'foia'} tabIndex={tab === 'foia' ? 0 : -1} type="button" className={`btn sm${tab === 'foia' ? ' active' : ''}`} onClick={() => setTab('foia')}>
           FOIA / Data Requests
@@ -333,7 +343,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       </div>
 
       {tab === 'foia' && (
-        <FoiaRequestsTab foiaItems={foiaItems} setFoiaItems={setFoiaItems} canManage={canManage} setEditingFoia={setEditingFoia} showToast={showToast} />
+        <FoiaRequestsTab list={foiaList} canManage={canManage} setEditingFoia={setEditingFoia} showToast={showToast} />
       )}
 
       {tab === 'add' && canManage && (
@@ -557,12 +567,14 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
         <div className="card" role="region" aria-label="Public records repository" tabIndex={0} style={{ overflowX: 'auto' }}>
-          {loading ? (
-            <p className="muted">Loading repository records...</p>
-          ) : items.length === 0 ? (
+          {list.error && <LoadError message={list.error} onRetry={loadRecords} />}
+          {list.loading && !items.length ? (
+            <p className="muted" role="status">Loading repository records...</p>
+          ) : items.length === 0 ? !list.error && (
             <p className="muted">No repository records match the current filters.</p>
           ) : (
             <>
+            <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Public records and contracts" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
@@ -614,6 +626,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 })}
               </tbody>
             </table>
+            </div>
             <Pagination
               page={pg.page}
               totalPages={pg.totalPages}
@@ -622,6 +635,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               onPageChange={pg.setPage}
               onPageSizeChange={pg.setPageSize}
             />
+            <LoadMore list={list} noun="records" />
             </>
           )}
         </div>
@@ -633,13 +647,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => {
-                  setSelected(null);
-                  setEditForm(null);
-                  if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/records-repo') {
-                    history.pushState(null, '', '/app/records-repo');
-                  }
-                }}
+                onClick={() => closeDetail()}
               >
                 Close
               </button>
@@ -826,7 +834,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     multiple
                     disabled={uploading}
                     onChange={(e) => {
-                      uploadFiles(e.target.files);
+                      uploadFiles(Array.from(e.target.files || []));
                       e.target.value = '';
                     }}
                   />
@@ -913,14 +921,12 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 e.preventDefault();
                 setSavingFoia(true);
                 try {
-                  const updated = await api(`/api/records/requests/${editingFoia.id}`, {
+                  const { id, request_number: _number, ...form } = editingFoia;
+                  const row = foiaItems.find((x) => x.id === id) || {};
+                  const base = Object.fromEntries(Object.keys(form).map((k) => [k, row[k] || '']));
+                  const updated = await api(`/api/records/requests/${id}`, {
                     method: 'PATCH',
-                    body: JSON.stringify({
-                      assigned_to: editingFoia.assigned_to,
-                      due_date: editingFoia.due_date,
-                      fee_estimate: editingFoia.fee_estimate,
-                      response_notes: editingFoia.response_notes,
-                    }),
+                    body: JSON.stringify(changedFields(base, form)),
                   });
                   setFoiaItems((prev) => prev.map((x) => (x.id === editingFoia.id ? updated : x)));
                   setEditingFoia(null);
@@ -936,20 +942,20 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <div className="row">
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
                   <label htmlFor="foia-edit-assigned">Assigned To</label>
-                  <input id="foia-edit-assigned" value={editingFoia.assigned_to} onChange={(e) => setEditingFoia((f) => ({ ...f, assigned_to: e.target.value }))} />
+                  <input id="foia-edit-assigned" value={editingFoia.assigned_to} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, assigned_to: value })); }} />
                 </div>
                 <div className="field" style={{ minWidth: 150 }}>
                   <label htmlFor="foia-edit-due">Due Date</label>
-                  <input id="foia-edit-due" type="date" value={editingFoia.due_date} onChange={(e) => setEditingFoia((f) => ({ ...f, due_date: e.target.value }))} />
+                  <input id="foia-edit-due" type="date" value={editingFoia.due_date} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, due_date: value })); }} />
                 </div>
               </div>
               <div className="field">
                 <label htmlFor="foia-edit-fee">Fee Estimate</label>
-                <input id="foia-edit-fee" value={editingFoia.fee_estimate} onChange={(e) => setEditingFoia((f) => ({ ...f, fee_estimate: e.target.value }))} placeholder="e.g. $25.00" />
+                <input id="foia-edit-fee" value={editingFoia.fee_estimate} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, fee_estimate: value })); }} placeholder="e.g. $25.00" />
               </div>
               <div className="field">
                 <label htmlFor="foia-edit-notes">Response Notes</label>
-                <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => setEditingFoia((f) => ({ ...f, response_notes: e.target.value }))} />
+                <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
               </div>
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
                 <button type="button" className="btn" disabled={savingFoia} onClick={() => setEditingFoia(null)}>Cancel</button>
@@ -959,6 +965,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
           </div>
         </ModalDialog>
       )}
+      {overrideDialog}
     </div>
   );
 }

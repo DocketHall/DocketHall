@@ -28,6 +28,7 @@ from fastapi.responses import Response, StreamingResponse
 from ..agenda_pdf import render_single_document_pdf
 from ..auth import require_not_demo_mode
 from ..audit import record_audit
+from ..civic_time import city_today
 from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
@@ -45,6 +46,7 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _add_months,
     _advance_due_date,
+    _clear_item_minutes,
     _doc_type_label,
     _log_agenda_event,
     _renumber_docs,
@@ -134,7 +136,7 @@ def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
         ag_body = ag[1] or ""
-        ag_date: date = ag[2] or date.today()
+        ag_date: date = ag[2] or city_today(conn)
         linked_ids = {
             r[0]
             for r in conn.execute(
@@ -257,7 +259,7 @@ def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(
             and body.advance_recurring
             and next_rec in ("monthly", "quarterly", "yearly", "first_agenda_month")
         ):
-            next_due = _advance_due_date(next_due, next_rec, next_month)
+            next_due = _advance_due_date(next_due, next_rec, next_month, city_today(conn))
             next_status = "open"
             completed_at_clear = True
         elif body.todo_status == "done" and cur_status != "done":
@@ -517,6 +519,101 @@ def view_backlog_document_as_pdf(doc_id: int, _: dict = Depends(get_staff_user))
     )
 
 
+def _place_backlog_item(
+    conn,
+    item_id: int,
+    target_agenda_id: int,
+    user: dict,
+    *,
+    copy: bool,
+    section: str,
+    prepared: list[tuple[tuple, list[tuple]]] | None,
+) -> int:
+    """Move or copy a backlog item onto an agenda. `prepared` holds the storage copies a copy needs."""
+    item = conn.execute(
+        "SELECT title, recurrence, target_date, recurrence_month "
+        "FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
+        (item_id,),
+    ).fetchone()
+    if not item:
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    title, recurrence, due, recurrence_month = item
+    _require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
+    locked = conn.execute(
+        "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
+        (item_id,),
+    ).fetchone()
+    if not locked:
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    if (copy or locked[0] != "none") and prepared is None:
+        raise HTTPException(status_code=409, detail="Backlog item changed concurrently; please retry")
+    next_pos = conn.execute(
+        "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+        (target_agenda_id,),
+    ).fetchone()[0]
+    if prepared is not None:
+        src, new_docs = prepared[0]
+        placed_id = _insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
+        conn.execute(
+            "INSERT INTO backlog_agenda_links (backlog_item_id, agenda_id) "
+            "VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (item_id, target_agenda_id),
+        )
+        if recurrence in ("monthly", "quarterly", "yearly", "first_agenda_month"):
+            meeting_date = conn.execute(
+                "SELECT meeting_date FROM agendas WHERE id = %s", (target_agenda_id,)
+            ).fetchone()[0]
+            conn.execute(
+                "UPDATE agenda_items SET target_date = %s WHERE id = %s",
+                (_advance_due_date(meeting_date or due, recurrence, recurrence_month, city_today(conn)), item_id),
+            )
+    else:
+        placed_id = item_id
+        _clear_item_minutes(conn, item_id)
+        conn.execute(
+            "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
+            (target_agenda_id, next_pos, item_id),
+        )
+    if section:
+        conn.execute("UPDATE agenda_items SET section = %s WHERE id = %s", (section, placed_id))
+    _log_agenda_event(conn, target_agenda_id, f'added "{title}" from Todos & Backlog', user["username"])
+    _touch_agenda(conn, target_agenda_id)
+    return placed_id
+
+
+def _backlog_copy_sources(conn, item_id: int, copy: bool) -> list[tuple[tuple, list[tuple]]] | None:
+    """Return what must be copied to assign the item, or None if the item itself moves."""
+    item = conn.execute(
+        "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
+        (item_id,),
+    ).fetchone()
+    if not item:
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    # A recurring todo stays in the backlog; the agenda receives an instance of it.
+    return _fetch_copy_sources(conn, [item_id]) if copy or item[0] != "none" else None
+
+
+def assign_backlog_item_to_agenda(
+    conn, item_id: int, agenda_id: int, user: dict, *, copy: bool = False, section: str = ""
+) -> int:
+    """Assign a backlog item inside the caller's transaction and return the agenda item's id.
+
+    Recurring items keep their backlog entry (with the next due date) and add a copy, including
+    attachments. Raises HTTPException if the item or agenda is missing or the agenda is finalized.
+    """
+    sources = _backlog_copy_sources(conn, item_id, copy)
+    _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
+    prepared, copied_keys = (None, []) if sources is None else _copy_sources_in_storage(sources, agenda_id)
+    try:
+        return _place_backlog_item(
+            conn, item_id, agenda_id, user, copy=copy, section=section.strip(), prepared=prepared
+        )
+    except Exception:
+        if copied_keys:
+            _remove_storage_objects(copied_keys)
+        raise
+
+
 @router.post("/backlog/{item_id}/assign")
 def assign_backlog_item(
     item_id: int,
@@ -524,75 +621,19 @@ def assign_backlog_item(
     user: dict = Depends(get_staff_user),
 ):
     with pool.connection() as conn:
-        item = conn.execute(
-            "SELECT title, recurrence, target_date, recurrence_month "
-            "FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
-            (item_id,),
-        ).fetchone()
-        if not item:
-            raise HTTPException(status_code=404, detail="Backlog item not found")
-        target = conn.execute(
-            "SELECT title, meeting_date FROM agendas WHERE id = %s", (body.target_agenda_id,)
-        ).fetchone()
-        if not target:
-            raise HTTPException(status_code=404, detail="Target agenda not found")
+        sources = _backlog_copy_sources(conn, item_id, body.copy)
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-        next_pos = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-            (body.target_agenda_id,),
-        ).fetchone()[0]
-        is_recurring = item[1] != "none"
-        if body.copy or is_recurring:
-            sources = _fetch_copy_sources(conn, [item_id])
-        else:
-            sources = []
-    if body.copy or is_recurring:
-        prepared, copied_keys = _copy_sources_in_storage(sources, body.target_agenda_id)
-        try:
-            with pool.connection() as conn, conn.transaction():
-                _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-                next_pos = conn.execute(
-                    "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-                    (body.target_agenda_id,),
-                ).fetchone()[0]
-                src, new_docs = prepared[0]
-                _insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
-                conn.execute(
-                    "INSERT INTO backlog_agenda_links (backlog_item_id, agenda_id) "
-                    "VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                    (item_id, body.target_agenda_id),
-                )
-                if is_recurring and item[1] in ("monthly", "quarterly", "yearly", "first_agenda_month"):
-                    next_due = _advance_due_date(target[1] or item[2], item[1], item[3])
-                    conn.execute(
-                        "UPDATE agenda_items SET target_date = %s WHERE id = %s",
-                        (next_due, item_id),
-                    )
-                _log_agenda_event(conn, body.target_agenda_id, f'added "{item[0]}" from Todos & Backlog', user["username"])
-                _touch_agenda(conn, body.target_agenda_id)
-                return _load_backlog(conn)
-        except Exception:
-            if copied_keys:
-                _remove_storage_objects(copied_keys)
-            raise
-    with pool.connection() as conn, conn.transaction():
-        item = conn.execute(
-            "SELECT title FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
-            (item_id,),
-        ).fetchone()
-        if not item:
-            raise HTTPException(status_code=404, detail="Backlog item not found")
-        _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-        next_pos = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-            (body.target_agenda_id,),
-        ).fetchone()[0]
-        conn.execute(
-            "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
-            (body.target_agenda_id, next_pos, item_id),
-        )
-        _log_agenda_event(conn, body.target_agenda_id, f'added "{item[0]}" from Todos & Backlog', user["username"])
-        _touch_agenda(conn, body.target_agenda_id)
-        return _load_backlog(conn)
-
-
+    # Copy attachments without holding a database connection.
+    prepared, copied_keys = (
+        (None, []) if sources is None else _copy_sources_in_storage(sources, body.target_agenda_id)
+    )
+    try:
+        with pool.connection() as conn, conn.transaction():
+            _place_backlog_item(
+                conn, item_id, body.target_agenda_id, user, copy=body.copy, section="", prepared=prepared
+            )
+            return _load_backlog(conn)
+    except Exception:
+        if copied_keys:
+            _remove_storage_objects(copied_keys)
+        raise

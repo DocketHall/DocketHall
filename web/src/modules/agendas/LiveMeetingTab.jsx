@@ -16,10 +16,14 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LiveVotingBoardModal from '../../public/LiveVotingBoardModal.jsx';
+import LoadError from './LoadError.jsx';
 import SpeakerQueuePanel from './SpeakerQueuePanel.jsx';
+import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
+import { useRecordEdits } from './useRecordEdits.js';
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -28,23 +32,13 @@ function formatClock(sec) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-function summarizeRollCall(rc) {
-  let ayes = 0;
-  let nays = 0;
-  let abstains = 0;
-  for (const r of rc || []) {
-    if (r.vote === 'aye') ayes += 1;
-    else if (r.vote === 'nay') nays += 1;
-    else if (r.vote === 'abstain') abstains += 1;
-  }
-  if (ayes === 0 && nays === 0 && abstains === 0) return '';
-  return abstains > 0 ? `${ayes}-${nays}-${abstains}` : `${ayes}-${nays}`;
-}
-
 export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }) {
   const items = agenda.items || [];
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(() => (agenda.live_board_active
+    ? Math.max(0, items.findIndex((it) => it.id === agenda.live_item_id))
+    : 0));
   const [roster, setRoster] = useState([]);
+  const [rosterErr, setRosterErr] = useState('');
 
   // Speaker timer state
   const [durationSec, setDurationSec] = useState(180);
@@ -54,62 +48,53 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
   // Current item minutes state
   const item = items[idx] || null;
-  const [action, setAction] = useState('');
-  const [motionBy, setMotionBy] = useState('');
-  const [secondBy, setSecondBy] = useState('');
-  const [vote, setVote] = useState('');
-  const [notes, setNotes] = useState('');
-  const [rollCall, setRollCall] = useState([]);
+  const { values, changed, dirtyIds, setValues, markSaved } = useRecordEdits(item?.id ?? 'none', itemMinutes(item));
+  const rollCall = rollCallRows(values.minutes_roll_call, roster);
   const [saving, setSaving] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [boardErr, setBoardErr] = useState(null);
   const [boardOpen, setBoardOpen] = useState(false);
   const [broadcasting, setBroadcasting] = useState(Boolean(agenda.live_board_active));
   const showToast = useToast();
 
-  const syncLiveBoard = useCallback(async (nextItemId, activeFlag) => {
+  const syncLiveBoard = useCallback(async (patch) => {
     try {
-      await api(`/api/agendas/${agenda.id}/live-board`, {
+      const live = await api(`/api/agendas/${agenda.id}/live-board`, {
         method: 'PATCH',
-        body: JSON.stringify({ live_item_id: nextItemId ?? null, live_board_active: activeFlag }),
+        body: JSON.stringify(patch),
       });
-    } catch {
-      // ignore background live board sync failures
+      setBoardErr(null);
+      if ('live_board_active' in patch) setBroadcasting(patch.live_board_active);
+      // Kept on the agenda so the broadcast is still known after switching tabs.
+      onAgendaUpdated?.((cur) => ({ ...cur, ...patch, ...live, id: cur.id }));
+      return true;
+    } catch (err) {
+      setBoardErr({ message: err.message || 'The public voting board could not be updated.', patch });
+      return false;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agenda.id]);
 
   const activeItemId = item?.id ?? null;
   useEffect(() => {
-    if (!broadcasting) return;
-    syncLiveBoard(activeItemId, true);
-  }, [broadcasting, activeItemId, syncLiveBoard]);
+    if (broadcasting) syncLiveBoard({ live_item_id: activeItemId });
+  // Toggling the broadcast sends its own update; this one follows the clerk from item to item.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeItemId, syncLiveBoard]);
 
-  useEffect(() => {
+  const loadRoster = useCallback(() => {
+    setRosterErr('');
     api('/api/agendas/council-members')
       .then((d) => setRoster(d.members || []))
-      .catch(() => setRoster([]));
+      .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
   }, []);
+  useEffect(() => { loadRoster(); }, [loadRoster]);
 
   useEffect(() => {
     if (idx >= items.length && items.length > 0) {
       setIdx(items.length - 1);
     }
   }, [idx, items.length]);
-
-  useEffect(() => {
-    if (!item) return;
-    setAction(item.minutes_action || '');
-    setMotionBy(item.minutes_motion_by || '');
-    setSecondBy(item.minutes_second_by || '');
-    setVote(item.minutes_vote || '');
-    setNotes(item.minutes_notes || '');
-    const existing = Array.isArray(item.minutes_roll_call) ? item.minutes_roll_call : [];
-    if (existing.length > 0) {
-      setRollCall(existing);
-    } else if (roster.length > 0) {
-      setRollCall(roster.map((m) => ({ member: m, vote: '' })));
-    } else {
-      setRollCall([]);
-    }
-  }, [item, roster]);
 
   useEffect(() => {
     if (!timerRunning) return undefined;
@@ -131,57 +116,75 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
     setRemainingSec(secs);
   };
 
-  const setMemberVote = (member, nextVote) => {
-    const nextRc = rollCall.some((r) => r.member === member)
-      ? rollCall.map((r) => (r.member === member ? { ...r, vote: r.vote === nextVote ? '' : nextVote } : r))
-      : [...rollCall, { member, vote: nextVote }];
-    setRollCall(nextRc);
-    const autoSummary = summarizeRollCall(nextRc);
-    if (autoSummary) setVote(autoSummary);
-  };
-
-  const saveCurrentItem = useCallback(async (advanceNext = false) => {
+  const saveCurrentItem = async (advanceNext = false) => {
     if (!item) return;
+    const next = () => { if (advanceNext && idx < items.length - 1) setIdx(idx + 1); };
+    if (!Object.keys(changed).length) {
+      if (!advanceNext) showToast('No changes to save', 'ok');
+      next();
+      return;
+    }
     setSaving(true);
     try {
-      const cleanedRc = rollCall.filter((r) => r.member && r.vote);
-      const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}/minutes`, {
+      const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          minutes_action: action.trim(),
-          minutes_motion_by: motionBy.trim(),
-          minutes_second_by: secondBy.trim(),
-          minutes_vote: vote.trim(),
-          minutes_notes: notes.trim(),
-          minutes_roll_call: cleanedRc,
-        }),
+        body: JSON.stringify(trimmed(changed)),
       });
       onAgendaUpdated?.(updated);
+      markSaved(changed);
       showToast(`Saved vote/action for Item ${item.position}`, 'ok');
-      if (advanceNext && idx < items.length - 1) {
-        setIdx((i) => i + 1);
-      }
+      next();
     } catch (err) {
       showToast(err.message || 'Save failed', 'error');
     } finally {
       setSaving(false);
     }
-  }, [agenda.id, item, action, motionBy, secondBy, vote, notes, rollCall, idx, items.length, onAgendaUpdated, showToast]);
+  };
 
   const stampMeetingEvent = async (label) => {
     const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const line = `${label} at ${stamp}.`;
     const cur = (agenda.minutes_notes || '').trim();
-    const nextNotes = cur ? `${cur}\n${line}` : line;
+    setWorking(true);
     try {
       const updated = await api(`/api/agendas/${agenda.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ minutes_notes: nextNotes }),
+        body: JSON.stringify({ minutes_notes: cur ? `${cur}\n${line}` : line }),
       });
       onAgendaUpdated?.(updated);
       showToast(line, 'ok');
     } catch (err) {
       showToast(err.message || 'Failed to record timestamp', 'error');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const toggleBroadcast = async () => {
+    const next = !broadcasting;
+    setWorking(true);
+    if (await syncLiveBoard({ live_item_id: activeItemId, live_board_active: next })) {
+      showToast(next ? 'Live Voting Board is broadcasting' : 'Live Voting Board paused', 'ok');
+    }
+    setWorking(false);
+  };
+
+  const compileDraft = async () => {
+    const unsaved = items.filter((it) => dirtyIds.includes(String(it.id))).map((it) => it.position);
+    if (unsaved.length && !(await confirmAction({
+      message: `Item(s) ${unsaved.join(', ')} have unsaved votes or notes that will not be in the draft and will be lost when you leave this page. Continue?`,
+      confirmLabel: 'Continue Without Saving',
+    }))) return;
+    setWorking(true);
+    try {
+      const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
+      onAgendaUpdated?.(updated);
+      showToast('Generated draft minutes from live votes', 'ok');
+      onSwitchTab?.('minutes');
+    } catch (err) {
+      showToast(err.message || 'Could not generate the draft minutes', 'error');
+    } finally {
+      setWorking(false);
     }
   };
 
@@ -221,21 +224,17 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             </button>
           </div>
           <div className="actions">
-            <button type="button" className="btn sm" onClick={() => stampMeetingEvent('Meeting called to order')}>
+            <button type="button" className="btn sm" disabled={working} onClick={() => stampMeetingEvent('Meeting called to order')}>
               Call to Order
             </button>
-            <button type="button" className="btn sm" onClick={() => stampMeetingEvent('Meeting adjourned')}>
+            <button type="button" className="btn sm" disabled={working} onClick={() => stampMeetingEvent('Meeting adjourned')}>
               Adjourn
             </button>
             <button
               type="button"
               className={`btn sm${broadcasting ? ' active' : ''}`}
-              onClick={() => {
-                const next = !broadcasting;
-                setBroadcasting(next);
-                syncLiveBoard(item?.id ?? null, next);
-                showToast(next ? 'Live Voting Board is broadcasting' : 'Live Voting Board paused', 'ok');
-              }}
+              disabled={working}
+              onClick={toggleBroadcast}
             >
               {broadcasting ? '● Live Board On' : 'Broadcast Board'}
             </button>
@@ -245,17 +244,16 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             <button
               type="button"
               className="btn sm primary"
-              onClick={async () => {
-                const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
-                onAgendaUpdated?.(updated);
-                showToast('Generated draft minutes from live votes', 'ok');
-                onSwitchTab?.('minutes');
-              }}
+              disabled={working}
+              onClick={compileDraft}
             >
               Compile Draft Minutes
             </button>
           </div>
         </div>
+        {boardErr && (
+          <LoadError message={`Live Voting Board: ${boardErr.message}`} onRetry={() => syncLiveBoard(boardErr.patch)} />
+        )}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem', alignItems: 'start' }}>
@@ -377,11 +375,11 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             <div className="row" style={{ marginBottom: '.6rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
                 <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
-                <input id="livemeetingtab-action-outcome" list="live-action-datalist" placeholder="e.g. Approved" value={action} onChange={(e) => setAction(e.target.value)} />
+                <input id="livemeetingtab-action-outcome" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 140 }}>
                 <label htmlFor="livemeetingtab-vote-tally">Vote Tally</label>
-                <input id="livemeetingtab-vote-tally" placeholder="e.g. 5-0" value={vote} onChange={(e) => setVote(e.target.value)} />
+                <input id="livemeetingtab-vote-tally" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
               </div>
             </div>
             <div className="row" style={{ marginBottom: '.6rem' }}>
@@ -390,8 +388,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 <input id="livemeetingtab-motion-by"
                   list="live-roster-datalist"
                   placeholder="Councilmember…"
-                  value={motionBy}
-                  onChange={(e) => setMotionBy(e.target.value)}
+                  value={values.minutes_motion_by}
+                  onChange={(e) => setValues({ minutes_motion_by: e.target.value })}
                 />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
@@ -399,8 +397,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 <input id="livemeetingtab-second-by"
                   list="live-roster-datalist"
                   placeholder="Councilmember…"
-                  value={secondBy}
-                  onChange={(e) => setSecondBy(e.target.value)}
+                  value={values.minutes_second_by}
+                  onChange={(e) => setValues({ minutes_second_by: e.target.value })}
                 />
               </div>
               <datalist id="live-roster-datalist">
@@ -408,6 +406,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               </datalist>
             </div>
 
+            {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
             {rollCall.length > 0 && (
               <div style={{ marginBottom: '.65rem' }}>
                 <div style={{ fontWeight: 600, fontSize: '.86rem', marginBottom: '.35rem' }}>Roll-Call Vote</div>
@@ -423,7 +422,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                             aria-pressed={rc.vote === vk}
                             aria-label={`${rc.member}: vote ${vk}`}
                             className={`btn sm${rc.vote === vk ? ' primary' : ''}`}
-                            onClick={() => setMemberVote(rc.member, vk)}
+                            onClick={() => setValues(voteChange(values, rollCall, rc.member, vk))}
                             style={{ textTransform: 'capitalize', padding: '.25rem .5rem', fontSize: '.78rem', minHeight: '24px', minWidth: '24px' }}
                           >
                             {vk}
@@ -438,7 +437,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
             <div className="field" style={{ marginBottom: '.7rem' }}>
               <label htmlFor="livemeetingtab-item-discussion-minutes-note">Item Discussion / Minutes Notes</label>
-              <textarea id="livemeetingtab-item-discussion-minutes-note" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes for this item…" />
+              <textarea id="livemeetingtab-item-discussion-minutes-note" rows={2} value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} placeholder="Notes for this item…" />
             </div>
 
             <div className="actions">
@@ -450,6 +449,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   Save &amp; Next Item &rarr;
                 </button>
               )}
+              {Object.keys(changed).length > 0 && <span className="muted" style={{ fontSize: '.84rem' }}>Unsaved changes</span>}
             </div>
           </div>
         )}

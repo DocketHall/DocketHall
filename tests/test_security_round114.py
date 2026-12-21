@@ -93,13 +93,15 @@ class TestSecurityRound114(unittest.TestCase):
                     ]
                     self.assertTrue(strict_kw, f"{rel_path}:{fn_name} must pass strict=True to strip_image_metadata")
 
-    def test_html_packet_csv_uses_bounded_islice(self):
-        src = (ROOT / "api/app/agenda_pdf/packet_and_minutes.py").read_text(encoding="utf-8")
-        tree = ast.parse(src)
-        fn = _find_func(tree, "_render_full_html_packet")
-        seg = ast.get_source_segment(src, fn) or ""
-        self.assertIn("itertools.islice(csv.reader(", seg)
-        self.assertNotIn("list(csv.reader(", seg)
+    def test_html_packet_csv_rows_are_bounded(self):
+        for path, func, bound in (
+            ("packet_and_minutes.py", "_render_full_html_packet", "_render_csv_body_html("),
+            ("doc_renderers.py", "_render_csv_body_html", "if len(rows) >= _MAX_TABLE_ROWS:"),
+        ):
+            src = (ROOT / "api/app/agenda_pdf" / path).read_text(encoding="utf-8")
+            seg = ast.get_source_segment(src, _find_func(ast.parse(src), func)) or ""
+            self.assertIn(bound, seg)
+            self.assertNotIn("list(csv.reader(", seg)
 
 
 if __name__ == "__main__":

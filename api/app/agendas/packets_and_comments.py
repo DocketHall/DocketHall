@@ -21,6 +21,7 @@ import io
 import json
 import logging
 import os
+import re
 import uuid
 from typing import Literal
 
@@ -30,6 +31,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
+from ..agenda_pdf.packet_and_minutes import MINUTES_DRAFT_END
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode
 from ..db import pool
@@ -847,13 +849,27 @@ def check_agenda_document_pdf_compliance(
     return _run_guarded_pdf_compliance(_run)
 
 
+_GENERATED_DRAFT_RE = re.compile(
+    r"^DRAFT MINUTES — (?:(?!^DRAFT MINUTES — ).)*?^" + re.escape(MINUTES_DRAFT_END) + r"[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def _notes_outside_draft(notes: str) -> str:
+    """Return the meeting notes without a previously generated draft, keeping everything typed by staff."""
+    kept = [part.strip() for part in _GENERATED_DRAFT_RE.split(notes or "")]
+    return "\n".join(part for part in kept if part)
+
+
 @router.post("/{agenda_id}/generate-minutes-draft")
 def generate_minutes_draft(
     agenda_id: int,
     user: dict = Depends(get_staff_user),
 ):
-    """Auto-populate draft minutes text from attendance, motions, roll-call votes, and ordinances."""
-    with pool.connection() as conn:
+    """Auto-populate draft minutes from attendance, motions and votes, below the notes already recorded."""
+    with pool.connection() as conn, conn.transaction():
+        # Lock first so a concurrent approval is seen rather than undone.
+        conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         ag = _load_agenda(conn, agenda_id)
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
@@ -884,7 +900,10 @@ def generate_minutes_draft(
             if it.get("minutes_notes"):
                 lines.append(f"   Notes: {it['minutes_notes']}")
             lines.append("")
-        draft_text = "\n".join(lines).strip()
+        draft_text = "\n".join(lines).strip() + f"\n\n{MINUTES_DRAFT_END}"
+        kept_notes = _notes_outside_draft(ag.get("minutes_notes") or "")
+        if kept_notes:
+            draft_text = f"{kept_notes}\n\n{draft_text}"
         conn.execute(
             "UPDATE agendas SET minutes_notes = %s, minutes_status = 'draft', updated_at = now() WHERE id = %s",
             (draft_text, agenda_id),

@@ -16,14 +16,22 @@
  */
 
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { formatDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
-import { COMPLAINT_STATUSES, ORDINANCE_PRESETS, StatusBadge } from '../modules/complaints/constants.jsx';
+import { COMPLAINT_STATUSES, StatusBadge } from '../modules/complaints/constants.jsx';
+import { AttachmentRetry, EvidencePrivacy, uploadEvidence } from '../modules/complaints/EvidenceUpload.jsx';
+import { useOrdinancePresets } from '../modules/complaints/useOrdinancePresets.js';
+import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
+import { publicFetch } from '../modules/records/shared/publicFetch.js';
+import { usePagedList } from '../modules/records/shared/usePagedList.js';
+
+const LOG_PAGE_SIZE = 100;
 
 export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, initialItemId = '', onItemChange }) {
   const initialContact = loadKnownContact(me);
+  const presets = useOrdinancePresets();
   const [subView, setSubView] = useState('log'); // 'log' | 'file' | '311'
   const [woForm, setWoForm] = useState({
     category: 'Pothole / Street',
@@ -37,13 +45,11 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   const [woDone, setWoDone] = useState(null);
   const [woLookupNum, setWoLookupNum] = useState('');
   const [woLookupRes, setWoLookupRes] = useState(null);
-  const [items, setItems] = useState([]);
-  const pg = usePagination(items, 25);
+  const [woSubmitting, setWoSubmitting] = useState(false);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState(null);
   const [trackErr, setTrackErr] = useState('');
-  const [loading, setLoading] = useState(true);
 
   // Public complaint filing state
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -69,49 +75,81 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   const [compLat, setCompLat] = useState('');
   const [compLng, setCompLng] = useState('');
   const [files, setFiles] = useState([]);
+  const [filesConfidential, setFilesConfidential] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  // A complaint that is filed but still missing attachments: { complaint, failed, files }
+  const [pending, setPending] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState({ text: '', isError: false });
 
-  const logAbortRef = useRef(null);
-
-  const loadLog = useCallback(() => {
-    logAbortRef.current?.abort();
-    const ctrl = new AbortController();
-    logAbortRef.current = ctrl;
-    setLoading(true);
+  const loadPage = useCallback(async (offset) => {
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (statusFilter) params.set('status', statusFilter);
+    if (offset) params.set('offset', String(offset));
     const qs = params.toString();
-    fetch(`/api/complaints/public-log${qs ? `?${qs}` : ''}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => {
-        if (!ctrl.signal.aborted) setItems(d.items || []);
-      })
-      .catch((err) => {
-        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) setItems([]);
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setLoading(false);
-      });
+    const d = await publicFetch(`/api/complaints/public-log${qs ? `?${qs}` : ''}`, { fallback: 'The complaint log could not be loaded.' });
+    return d.items || [];
   }, [q, statusFilter]);
+  const log = usePagedList(loadPage, { pageSize: LOG_PAGE_SIZE, delay: q ? 150 : 0 });
+  const { items } = log;
+  const pg = usePagination(items, 25);
+
+  const selectedKey = selected ? [selected.complaint_number, String(selected.id)] : null;
+  const isOpen = Boolean(selectedKey?.includes(String(initialItemId)));
+  useEffect(() => {
+    if (!initialItemId) setSelected(null);
+  }, [initialItemId]);
 
   useEffect(() => {
-    const t = setTimeout(() => loadLog(), q ? 150 : 0);
-    return () => {
-      clearTimeout(t);
-      logAbortRef.current?.abort();
-    };
-  }, [loadLog, q]);
-
-  useEffect(() => {
-    if (!initialItemId) {
-      setSelected(null);
-      return;
-    }
+    if (!initialItemId || isOpen) return undefined;
     const match = items.find((c) => c.complaint_number === initialItemId || String(c.id) === String(initialItemId));
-    if (match) setSelected(match);
-  }, [initialItemId, items]);
+    if (match) {
+      setSelected(match);
+      return undefined;
+    }
+    if (!log.loaded || /^\d+$/.test(String(initialItemId))) return undefined;
+    // Linked complaints can be older than the entries loaded so far.
+    let active = true;
+    publicFetch(`/api/complaints/public-lookup?number=${encodeURIComponent(initialItemId)}`, { fallback: 'Complaint not found' })
+      .then((d) => { if (active) setSelected(d); })
+      .catch((err) => { if (active) setTrackErr(err.message); });
+    return () => { active = false; };
+  }, [initialItemId, isOpen, items, log.loaded]);
+
+  function finishFiling(created) {
+    setPending(null);
+    setFormMsg({
+      text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law.`,
+      isError: false,
+    });
+    setConduct('');
+    setSubjectProperty('');
+    setSubjectPerson('');
+    setOrdinance('');
+    setDateObserved('');
+    setCompLat('');
+    setCompLng('');
+    setFiles([]);
+    setFilesConfidential(false);
+    setFileInputKey((k) => k + 1);
+    log.reload();
+  }
+
+  async function attachFiles(created, list) {
+    const failed = await uploadEvidence(created, list, filesConfidential);
+    if (failed.length) setPending({ complaint: created, failed, files: failed.map((x) => x.file) });
+    else finishFiling(created);
+  }
+
+  async function retryAttachments() {
+    setSubmitting(true);
+    try {
+      await attachFiles(pending.complaint, pending.files);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleFileComplaint(e) {
     e.preventDefault();
@@ -130,11 +168,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
     }
     setSubmitting(true);
     try {
-      const r = await fetch('/api/complaints/public', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
+      const created = await publicFetch('/api/complaints/public', {
+        fallback: 'Failed to submit complaint',
+        body: {
           intake_channel: isAnonymous ? 'anonymous' : 'written',
           is_anonymous: isAnonymous,
           is_real_property_complaint: isRealProperty,
@@ -149,36 +185,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           conduct_description: conduct,
           latitude: compLat !== '' ? Number(compLat) : null,
           longitude: compLng !== '' ? Number(compLng) : null,
-        }),
+        },
       });
-      if (!r.ok) {
-        const err = await r.json().catch(() => ({}));
-        throw new Error(err.detail || 'Failed to submit complaint');
-      }
-      const created = await r.json();
-      for (const f of files) {
-        const fd = new FormData();
-        fd.append('file', f);
-        fd.append('doc_category', 'evidence');
-        fd.append('title', f.name);
-        if (created.upload_token) fd.append('upload_token', created.upload_token);
-        await fetch(`/api/complaints/${created.id}/documents`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'X-Requested-With': 'fetch' },
-          body: fd,
-        });
-      }
-      setFormMsg({
-        text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law.`,
-        isError: false,
-      });
-      setConduct('');
-      setSubjectProperty('');
-      setSubjectPerson('');
-      setDateObserved('');
-      setFiles([]);
-      loadLog();
+      await attachFiles(created, files);
     } catch (err) {
       setFormMsg({ text: err.message || 'Failed to submit complaint', isError: true });
     } finally {
@@ -213,27 +222,24 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           style={{ display: 'grid', gap: 10 }}
           onSubmit={async (e) => {
             e.preventDefault();
+            if (woSubmitting) return;
             setWoErr('');
+            setWoSubmitting(true);
             const payload = {
               ...woForm,
               latitude: woForm.latitude !== '' ? Number(woForm.latitude) : null,
               longitude: woForm.longitude !== '' ? Number(woForm.longitude) : null,
             };
             try {
-              const r = await fetch('/api/complaints/work-orders/public', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-                body: JSON.stringify(payload),
-              });
-              const data = await r.json().catch(() => ({}));
-              if (!r.ok) {
-                setWoErr(data.detail || 'Unable to submit 311 service request.');
-                return;
-              }
-              setWoDone(data);
+              setWoDone(await publicFetch('/api/complaints/work-orders/public', {
+                body: payload,
+                fallback: 'Unable to submit 311 service request.',
+              }));
               setWoForm({ category: 'Pothole / Street', location: '', description: '', reporter_name: '', reporter_email: '', latitude: '', longitude: '' });
-            } catch {
-              setWoErr('Network error submitting 311 service request. Please try again.');
+            } catch (err) {
+              setWoErr(err.message);
+            } finally {
+              setWoSubmitting(false);
             }
           }}
         >
@@ -250,7 +256,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
             <div className="field" style={{ margin: 0 }}>
               <label htmlFor="pub-311-category">Category</label>
-              <select id="pub-311-category" value={woForm.category} onChange={(e) => setWoForm((f) => ({ ...f, category: e.target.value }))}>
+              <select id="pub-311-category" value={woForm.category} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, category: value })); }}>
                 <option value="Pothole / Street">Pothole / Street</option>
                 <option value="Streetlight">Streetlight Outage</option>
                 <option value="Water / Sewer">Water / Sewer</option>
@@ -261,20 +267,20 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             </div>
             <div className="field" style={{ margin: 0 }}>
               <label htmlFor="pub-311-location">Location / Nearest Address</label>
-              <input id="pub-311-location" placeholder="e.g. 123 Main St" value={woForm.location} onChange={(e) => setWoForm((f) => ({ ...f, location: e.target.value }))} />
+              <input id="pub-311-location" placeholder="e.g. 123 Main St" value={woForm.location} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, location: value })); }} />
             </div>
             <div className="field" style={{ margin: 0 }}>
               <label htmlFor="pub-311-name">Your Name (optional)</label>
-              <input id="pub-311-name" autoComplete="name" placeholder="Your Name" value={woForm.reporter_name} onChange={(e) => setWoForm((f) => ({ ...f, reporter_name: e.target.value }))} />
+              <input id="pub-311-name" autoComplete="name" placeholder="Your Name" value={woForm.reporter_name} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, reporter_name: value })); }} />
             </div>
             <div className="field" style={{ margin: 0 }}>
               <label htmlFor="pub-311-email">Email (optional)</label>
-              <input id="pub-311-email" type="email" autoComplete="email" placeholder="you@example.com" value={woForm.reporter_email} onChange={(e) => setWoForm((f) => ({ ...f, reporter_email: e.target.value }))} />
+              <input id="pub-311-email" type="email" autoComplete="email" placeholder="you@example.com" value={woForm.reporter_email} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, reporter_email: value })); }} />
             </div>
           </div>
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor="pub-311-desc">Maintenance Issue Description *</label>
-            <textarea id="pub-311-desc" required rows={3} aria-invalid={Boolean(woErr) || undefined} aria-describedby={woErr ? 'pub-311-err' : undefined} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => setWoForm((f) => ({ ...f, description: e.target.value }))} />
+            <textarea id="pub-311-desc" required rows={3} aria-invalid={Boolean(woErr) || undefined} aria-describedby={woErr ? 'pub-311-err' : undefined} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, description: value })); }} />
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <button
@@ -303,14 +309,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             </button>
             <div className="field" style={{ margin: 0, maxWidth: 155 }}>
               <label htmlFor="pub-311-lat">Latitude (optional)</label>
-              <input id="pub-311-lat" placeholder="e.g. 45.068000" value={woForm.latitude} onChange={(e) => setWoForm((f) => ({ ...f, latitude: e.target.value }))} />
+              <input id="pub-311-lat" placeholder="e.g. 45.068000" value={woForm.latitude} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, latitude: value })); }} />
             </div>
             <div className="field" style={{ margin: 0, maxWidth: 155 }}>
               <label htmlFor="pub-311-lng">Longitude (optional)</label>
-              <input id="pub-311-lng" placeholder="e.g. -92.971000" value={woForm.longitude} onChange={(e) => setWoForm((f) => ({ ...f, longitude: e.target.value }))} />
+              <input id="pub-311-lng" placeholder="e.g. -92.971000" value={woForm.longitude} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, longitude: value })); }} />
             </div>
           </div>
-          <div className="actions"><button type="submit" className="btn primary">Submit 311 Request</button></div>
+          <div className="actions"><button type="submit" className="btn primary" disabled={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</button></div>
           {woDone && (
             <div role="status" style={{ padding: '.6rem .8rem', background: '#dcfce7', borderRadius: 6, fontSize: '.9rem' }}>
               Submitted Work Order <strong>{woDone.work_order_number}</strong> ({woDone.category}).
@@ -326,8 +332,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               className="btn sm"
               onClick={async () => {
                 if (!woLookupNum.trim()) return;
-                const r = await fetch(`/api/complaints/work-orders/public-lookup?work_order_number=${encodeURIComponent(woLookupNum.trim())}`);
-                setWoLookupRes(r.ok ? await r.json() : { error: 'Work order not found' });
+                try {
+                  setWoLookupRes(await publicFetch(
+                    `/api/complaints/work-orders/public-lookup?work_order_number=${encodeURIComponent(woLookupNum.trim())}`,
+                    { fallback: 'The status could not be checked. Please try again.' },
+                  ));
+                } catch (err) {
+                  setWoLookupRes({ error: err.message });
+                }
               }}
             >
               Check 311 Status
@@ -339,6 +351,15 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             )}
           </div>
         </form>
+      ) : subView === 'file' && pending ? (
+        <AttachmentRetry
+          complaint={pending.complaint}
+          failed={pending.failed}
+          busy={submitting}
+          onRetry={retryAttachments}
+          onReplace={(list) => setPending((p) => ({ ...p, files: list.length ? list : p.failed.map((x) => x.file) }))}
+          onFinish={() => finishFiling(pending.complaint)}
+        />
       ) : subView === 'file' ? (
         <form className="card" onSubmit={handleFileComplaint} style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -396,7 +417,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <div className="muted" style={{ fontSize: 12 }}>Ordinance Provision (if known)</div>
               <input className="input" list="pub-ord-presets" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
               <datalist id="pub-ord-presets">
-                {ORDINANCE_PRESETS.map((o) => <option key={o} value={o} />)}
+                {presets.map((o) => <option key={o} value={o} />)}
               </datalist>
             </label>
             <label>
@@ -444,8 +465,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           </label>
           <label>
             <div className="muted" style={{ fontSize: 12 }}>Supporting Photos or Documents (optional)</div>
-            <input type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} />
+            <input key={fileInputKey} type="file" multiple aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
           </label>
+          <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
           {formMsg.text && <div id="pub-complaint-msg" className={formMsg.isError ? 'error-msg' : 'ok-msg'} role={formMsg.isError ? 'alert' : 'status'}>{formMsg.text}</div>}
           <div>
             <button type="submit" className="btn primary" disabled={submitting}>
@@ -462,10 +484,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               const num = (e.currentTarget.elements.trackNum?.value || '').trim();
               if (!num) return;
               try {
-                const r = await fetch(`/api/complaints/public-lookup?number=${encodeURIComponent(num)}`);
-                const d = await r.json().catch(() => ({}));
-                if (!r.ok) throw new Error(d.detail || 'Complaint not found');
+                const d = await publicFetch(`/api/complaints/public-lookup?number=${encodeURIComponent(num)}`, { fallback: 'Complaint not found' });
                 setSelected(d);
+                onItemChange?.(d.complaint_number);
               } catch (err) {
                 setTrackErr(err.message || 'Complaint not found');
               }
@@ -486,9 +507,10 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           </div>
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
             <div role="region" aria-label="Public complaint log" style={{ minWidth: 0 }}>
-              {loading ? (
+              {log.error && <LoadError message={log.error} onRetry={log.reload} />}
+              {log.loading && !items.length ? (
                 <p className="muted" role="status">Loading complaint log…</p>
-              ) : !items.length ? (
+              ) : !items.length ? !log.error && (
                 <p className="muted" role="status">No complaints in the public log match your filters.</p>
               ) : (
                 <>
@@ -551,6 +573,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                   onPageChange={pg.setPage}
                   onPageSizeChange={pg.setPageSize}
                 />
+                <LoadMore list={log} noun="complaints" />
                 </>
               )}
             </div>
@@ -596,7 +619,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                     <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
                       {selected.documents.map((d) => (
                         <li key={d.id}>
-                          <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>
+                          <a href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </li>
                       ))}
                     </ul>

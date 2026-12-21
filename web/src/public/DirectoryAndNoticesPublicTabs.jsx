@@ -16,51 +16,30 @@
  */
 
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
+import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
+import { publicFetch } from '../modules/records/shared/publicFetch.js';
+import { usePagedList } from '../modules/records/shared/usePagedList.js';
+import { usePublicResource } from '../modules/records/shared/usePublicResource.js';
+
+const NOTICES_PAGE_SIZE = 100;
 
 export function DirectoryPublicTab({ features = {} }) {
-  const [data, setData] = useState({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
-  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [subTab, setSubTab] = useState('all');
   const [resourceCat, setResourceCat] = useState('');
 
-  const loadAbortRef = useRef(null);
-
-  const load = useCallback(() => {
-    loadAbortRef.current?.abort();
-    const ctrl = new AbortController();
-    loadAbortRef.current = ctrl;
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (resourceCat) params.set('resource_category', resourceCat);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    fetch(`/api/directory/public${qs}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : { contacts: [], faqs: [], resources: [], boards: [], locations: [] }))
-      .then((d) => {
-        if (!ctrl.signal.aborted) {
-          setData({ contacts: d.contacts || [], faqs: d.faqs || [], resources: d.resources || [], boards: d.boards || [], locations: d.locations || [] });
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
-          setData({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
-          setLoading(false);
-        }
-      });
-  }, [q, resourceCat]);
-
-  useEffect(() => {
-    const t = setTimeout(() => load(), q ? 150 : 0);
-    return () => {
-      clearTimeout(t);
-      loadAbortRef.current?.abort();
-    };
-  }, [load, q]);
+  const params = new URLSearchParams();
+  if (q.trim()) params.set('q', q.trim());
+  if (resourceCat) params.set('resource_category', resourceCat);
+  const qs = params.toString();
+  const directory = usePublicResource(`/api/directory/public${qs ? `?${qs}` : ''}`, {
+    delay: q ? 150 : 0,
+    fallback: 'The directory could not be loaded.',
+  });
+  const data = { contacts: [], faqs: [], resources: [], boards: [], locations: [], ...directory.data };
 
   const elected = data.contacts.filter((c) => c.is_elected);
   const staff = data.contacts.filter((c) => !c.is_elected);
@@ -120,7 +99,9 @@ export function DirectoryPublicTab({ features = {} }) {
           ))}
         </div>
 
-        {loading ? (
+        {directory.error ? (
+          <LoadError message={directory.error} onRetry={directory.reload} />
+        ) : directory.loading ? (
           <p role="status" aria-live="polite" className="muted">Loading directory, resources &amp; FAQs…</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -307,9 +288,7 @@ export function DirectoryPublicTab({ features = {} }) {
 
 export function NoticesPublicTab({ me = null, features = {}, initialItemId = '', onItemChange }) {
   const initialContact = loadKnownContact(me);
-  const [items, setItems] = useState([]);
   const [companionIds, setCompanionIds] = useState(() => new Set());
-  const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
   const [expandedId, setExpandedId] = useState(() => (initialItemId ? Number(initialItemId) || null : null));
@@ -327,41 +306,20 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
     }
   }, [me?.email]);
   const [respMsg, setRespMsg] = useState('');
+  const [respErr, setRespErr] = useState('');
+  const [responding, setResponding] = useState(false);
 
-  const noticesAbortRef = useRef(null);
-
-  const load = useCallback(() => {
-    noticesAbortRef.current?.abort();
-    const ctrl = new AbortController();
-    noticesAbortRef.current = ctrl;
-    setLoading(true);
+  const loadPage = useCallback(async (offset) => {
     const params = new URLSearchParams();
     if (cat) params.set('category', cat);
     if (q.trim()) params.set('q', q.trim());
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    fetch(`/api/notices/public${qs}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (!ctrl.signal.aborted) {
-          setItems(Array.isArray(rows) ? rows : []);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
-          setItems([]);
-          setLoading(false);
-        }
-      });
+    if (offset) params.set('offset', String(offset));
+    const qs = params.toString();
+    const rows = await publicFetch(`/api/notices/public${qs ? `?${qs}` : ''}`, { fallback: 'Notices could not be loaded.' });
+    return Array.isArray(rows) ? rows : [];
   }, [cat, q]);
-
-  useEffect(() => {
-    const t = setTimeout(() => load(), q ? 150 : 0);
-    return () => {
-      clearTimeout(t);
-      noticesAbortRef.current?.abort();
-    };
-  }, [load, q]);
+  const list = usePagedList(loadPage, { pageSize: NOTICES_PAGE_SIZE, delay: q ? 150 : 0 });
+  const { items } = list;
 
   useEffect(() => {
     fetch('/api/pdf/public/companions?source_type=notice')
@@ -406,9 +364,10 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
           </div>
         </div>
 
-        {loading ? (
-          <p className="muted">Loading notices…</p>
-        ) : items.length === 0 ? (
+        {list.error && <LoadError message={list.error} onRetry={list.reload} />}
+        {list.loading && !items.length ? (
+          <p className="muted" role="status">Loading notices…</p>
+        ) : items.length === 0 ? !list.error && (
           <p className="muted">No active notices, news, bids, or job postings right now.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
@@ -483,6 +442,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                           style={{ marginLeft: '.4rem' }}
                           onClick={() => {
                             setRespMsg('');
+                            setRespErr('');
                             setRespondId(respondId === n.id ? null : n.id);
                           }}
                         >
@@ -494,17 +454,12 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                           style={{ marginTop: '.65rem', padding: '.75rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc', display: 'grid', gap: '.5rem' }}
                           onSubmit={async (e) => {
                             e.preventDefault();
+                            if (responding) return;
                             setRespMsg('');
+                            setRespErr('');
+                            setResponding(true);
                             try {
-                              const r = await fetch(`/api/notices/public/${n.id}/respond`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-                                body: JSON.stringify(respForm),
-                              });
-                              if (!r.ok) {
-                                const d = await r.json().catch(() => ({}));
-                                throw new Error(d.detail || 'Submission failed');
-                              }
+                              await publicFetch(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
                               saveKnownContact({
                                 name: respForm.applicant_name,
                                 email: respForm.applicant_email,
@@ -514,24 +469,27 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                               setRespForm((f) => ({ ...f, cover_note: '' }));
                               setRespMsg(n.category === 'job' ? 'Application submitted!' : 'Plan-holder registration recorded!');
                             } catch (err2) {
-                              setRespMsg(err2.message || 'Submission failed');
+                              setRespErr(err2.message || 'Submission failed');
+                            } finally {
+                              setResponding(false);
                             }
                           }}
                         >
                           <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
                           <div className="row" style={{ gap: '.5rem' }}>
-                            <input required autoComplete="name" aria-label="Full name" placeholder="Full Name *" value={respForm.applicant_name} onChange={(e) => setRespForm((f) => ({ ...f, applicant_name: e.target.value }))} style={{ flex: 1 }} />
-                            <input type="email" autoComplete="email" aria-label="Email address" placeholder="Email" value={respForm.applicant_email} onChange={(e) => setRespForm((f) => ({ ...f, applicant_email: e.target.value }))} style={{ flex: 1 }} />
-                            <input type="tel" autoComplete="tel" aria-label="Phone number" placeholder="Phone" value={respForm.applicant_phone} onChange={(e) => setRespForm((f) => ({ ...f, applicant_phone: e.target.value }))} style={{ flex: 1 }} />
+                            <input required autoComplete="name" aria-label="Full name" placeholder="Full Name *" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} style={{ flex: 1 }} />
+                            <input type="email" autoComplete="email" aria-label="Email address" placeholder="Email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} style={{ flex: 1 }} />
+                            <input type="tel" autoComplete="tel" aria-label="Phone number" placeholder="Phone" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} style={{ flex: 1 }} />
                           </div>
                           {n.category === 'bid' && (
-                            <input autoComplete="organization" aria-label="Company or organization" placeholder="Company / Organization" value={respForm.organization} onChange={(e) => setRespForm((f) => ({ ...f, organization: e.target.value }))} />
+                            <input autoComplete="organization" aria-label="Company or organization" placeholder="Company / Organization" value={respForm.organization} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, organization: value })); }} />
                           )}
-                          <textarea rows={2} aria-label={n.category === 'job' ? 'Qualifications or cover note' : 'Notes or trade categories'} placeholder={n.category === 'job' ? 'Qualifications / cover note…' : 'Notes or trade categories…'} value={respForm.cover_note} onChange={(e) => setRespForm((f) => ({ ...f, cover_note: e.target.value }))} />
+                          <textarea rows={2} aria-label={n.category === 'job' ? 'Qualifications or cover note' : 'Notes or trade categories'} placeholder={n.category === 'job' ? 'Qualifications / cover note…' : 'Notes or trade categories…'} value={respForm.cover_note} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, cover_note: value })); }} />
                           <div className="actions">
-                            <button type="submit" className="btn sm primary">Submit</button>
+                            <button type="submit" className="btn sm primary" disabled={responding}>{responding ? 'Submitting…' : 'Submit'}</button>
                             {respMsg && <span role="status" className="muted" style={{ fontSize: '.86rem' }}>{respMsg}</span>}
                           </div>
+                          {respErr && <div className="error-msg" role="alert">{respErr}</div>}
                         </form>
                       )}
                       {isOpen && (
@@ -547,8 +505,8 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
             })}
           </div>
         )}
+        <LoadMore list={list} noun="notices" />
       </div>
     </div>
   );
 }
-

@@ -18,10 +18,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, formatDate, formatTime12h, toTimeInputValue } from '../../core/api.js';
+import { api, formatDate, formatTime12h, todayIso, toTimeInputValue } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage, { isAgendaFinalized } from './BacklogPage.jsx';
+import LoadError from './LoadError.jsx';
+import { confirmCategoryChange } from './agendaStatus.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
@@ -29,6 +31,18 @@ const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
 function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, onReloadAll, showToast }) {
   const pg = usePagination(sec.rows, 25);
+  const [busy, setBusy] = useState(false);
+  const runOnce = async (action) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div style={{ marginBottom: '1.25rem' }}>
       <h2 style={{ marginBottom: '.5rem' }}>{sec.name} ({sec.rows.length})</h2>
@@ -74,10 +88,11 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                           type="button"
                           className="btn sm"
                           aria-label={`Clone agenda ${a.title}`}
-                          onClick={async () => {
+                          disabled={busy}
+                          onClick={() => runOnce(async () => {
                             const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
                             onNavigate(`#agendas/${cloned.id}`);
-                          }}
+                          })}
                         >
                           Clone
                         </button>
@@ -85,7 +100,8 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                           type="button"
                           className="btn sm danger"
                           aria-label={`Remove agenda ${a.title}`}
-                          onClick={async () => {
+                          disabled={busy}
+                          onClick={() => runOnce(async () => {
                             if (!(await confirmAction(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                             const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
                             if (res?.moved_to_backlog > 0) {
@@ -94,7 +110,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                               showToast('Agenda removed', 'ok');
                             }
                             await onReloadAll();
-                          }}
+                          })}
                         >
                           Remove
                         </button>
@@ -314,6 +330,11 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const [meetingTime, setMeetingTime] = useState('');
   const [templateId, setTemplateId] = useState('');
   const [formErr, setFormErr] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  const [subsErr, setSubsErr] = useState('');
+  const [notice, setNotice] = useState({ hours: 72, time: '' });
 
   const [tab, setTab] = useUrlTab('agendas', AGENDA_LIST_TABS, 'agendas', initialTab);
   const [stageFilter, setStageFilter] = useState('all');
@@ -328,8 +349,9 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
     try {
       const subs = await api('/api/agendas/council/submissions');
       setSubmissions(Array.isArray(subs) ? subs : []);
-    } catch {
-      setSubmissions([]);
+      setSubsErr('');
+    } catch (err) {
+      setSubsErr(err.message || 'Proposals could not be loaded.');
     }
   }, []);
 
@@ -352,6 +374,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
           { name: 'Finalized Agendas', warn_on_leave: true },
         ];
     setCategories(cats);
+    setNotice({ hours: Number(prefs.posting_notice_hours ?? 72), time: prefs.meeting_time || '' });
     if (prefs.meeting_time) {
       setMeetingTime(prev => prev || toTimeInputValue(prefs.meeting_time));
     }
@@ -359,15 +382,21 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
     const bl = Array.isArray(backlog) ? backlog : [];
     onBacklogCount?.(bl);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     setDueBacklogCount(bl.filter(b => b.todo_status !== 'done' && b.target_date && b.target_date <= today).length);
 
+    setLoaded(true);
+    setLoadErr('');
+
     await loadSubs();
-  }, [loadSubs, onBacklogCount]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadSubs]);
+
+  const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadAll]);
 
   useEffect(() => {
-    loadAll().catch(e => showToast(e.message, 'error'));
-  }, [loadAll, showToast]);
+    loadFirst();
+  }, [loadFirst]);
 
   useEffect(() => {
     const onAiAction = () => loadAll().catch(() => {});
@@ -414,7 +443,9 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (creating) return;
     setFormErr('');
+    setCreating(true);
     try {
       const created = await api('/api/agendas', {
         method: 'POST',
@@ -432,18 +463,16 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       onNavigate(`#agendas/${created.id}`);
     } catch (err) {
       setFormErr(err.message);
+    } finally {
+      setCreating(false);
     }
   };
 
   const handleStatusChange = async (a, nextCat) => {
     if (nextCat === a.status) return;
-    const fromCfg = categories.find(c => c.name === a.status);
-    if (fromCfg?.warn_on_leave) {
-      const destLabel = nextCat ? ` and moving it to "${nextCat}"` : '';
-      if (!(await confirmAction(`Warning: "${a.title}" is in "${a.status}". Removing it from "${a.status}"${destLabel} may affect published/distributed materials. Continue?`))) {
-        return;
-      }
-    }
+    if (!(await confirmCategoryChange({
+      agenda: a, nextStatus: nextCat, categories, noticeHours: notice.hours, defaultMeetingTime: notice.time,
+    }))) return;
     try {
       await api(`/api/agendas/${a.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextCat }) });
       await loadAll();
@@ -541,7 +570,11 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         </button>
       </div>
 
-      {tab === 'queue' && (
+      {!loaded && (loadErr
+        ? <div className="card"><LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /></div>
+        : <div className="card muted" role="status">Loading agendas…</div>)}
+
+      {loaded && tab === 'queue' && (
         <>
           <div className="card">
             <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -553,7 +586,9 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                 + Submit Proposal
               </button>
             </div>
-            {submissions.length === 0 ? (
+            {subsErr ? (
+              <LoadError message={subsErr} onRetry={loadSubs} />
+            ) : submissions.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>No pending council or staff proposals.</p>
             ) : (
               <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" style={{ overflowX: 'auto' }}>
@@ -574,7 +609,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         </>
       )}
 
-      {tab === 'create' && (
+      {loaded && tab === 'create' && (
       <div className="card">
         <div className="between" style={{ marginBottom: '.65rem' }}>
           <h2 style={{ margin: 0 }}>New Agenda</h2>
@@ -613,7 +648,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                   const tpl = templates.find(t => String(t.id) === id);
                   if (tpl) {
                     if (tpl.body && bodies.includes(tpl.body)) setBody(tpl.body);
-                    if (tpl.meeting_time) setMeetingTime(toTimeInputValue(tpl.meeting_time));
+                    if (tpl.meeting_time) setMeetingTime(prev => toTimeInputValue(tpl.meeting_time) || prev);
                   }
                 }}
               >
@@ -623,14 +658,14 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                 ))}
               </select>
             </div>
-            <button type="submit" className="btn primary">Create Agenda</button>
+            <button type="submit" className="btn primary" disabled={creating}>Create Agenda</button>
           </div>
           {formErr && <div className="error-msg" role="alert">{formErr}</div>}
         </form>
       </div>
       )}
 
-      {tab === 'agendas' && (
+      {loaded && tab === 'agendas' && (
       <div className="card">
         <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
           <button type="button" aria-pressed={stageFilter === 'all'} className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
@@ -670,7 +705,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                     <input
                       type="checkbox"
                       checked={selectedBodies.includes(b)}
-                      onChange={(e) => setSelectedBodies(prev => (e.target.checked ? [...prev, b] : prev.filter(x => x !== b)))}
+                      onChange={(e) => { const { checked } = e.target; setSelectedBodies(prev => (checked ? [...prev, b] : prev.filter(x => x !== b))); }}
                     />
                     <span>{b}</span>
                   </label>
@@ -690,7 +725,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                     <input
                       type="checkbox"
                       checked={selectedCats.includes(c)}
-                      onChange={(e) => setSelectedCats(prev => (e.target.checked ? [...prev, c] : prev.filter(x => x !== c)))}
+                      onChange={(e) => { const { checked } = e.target; setSelectedCats(prev => (checked ? [...prev, c] : prev.filter(x => x !== c))); }}
                     />
                     <span>{c}</span>
                   </label>

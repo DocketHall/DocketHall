@@ -33,7 +33,8 @@ from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_optional_email
 from .pdf_check import check_pdf_compliance
-from .auth import require_not_demo_mode, require_permission
+from .auth import has_permission, require_not_demo_mode, require_permission
+from .civic_time import city_today
 from .db import pool
 from .registry import require_public_card_enabled
 from .storage import (
@@ -182,7 +183,7 @@ def _hydrate_records(conn, rows: list[tuple], *, include_internal: bool = True) 
             "created_at": f[7].isoformat() if f[7] else None,
         })
 
-    today = date.today()
+    today = city_today(conn)
     out = []
     for r in rows:
         exp_str = (r[6] or "").strip()
@@ -220,14 +221,14 @@ def _hydrate_records(conn, rows: list[tuple], *, include_internal: bool = True) 
     return out
 
 
-def _get_record_or_404(conn, doc_id: int) -> dict:
+def _get_record_or_404(conn, doc_id: int, *, include_internal: bool = True) -> dict:
     row = conn.execute(
         sql.SQL("SELECT {} FROM repository_documents WHERE id = %s").format(sql.SQL(_COLS)),
         (doc_id,),
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Repository record not found")
-    return _hydrate_records(conn, [row])[0]
+    return _hydrate_records(conn, [row], include_internal=include_internal)[0]
 
 
 def _validate_optional_iso_date(val: str | None, field_name: str) -> str:
@@ -247,7 +248,7 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
     if rec.get("auto_unpublish_on_expire") and rec.get("expiration_date"):
         try:
             exp_d = date.fromisoformat(rec["expiration_date"])
-            if exp_d < (today or date.today()):
+            if exp_d < (today or city_today()):
                 return False
         except ValueError:
             logger.warning("Malformed expiration_date on auto-unpublishing record; failing closed")
@@ -286,11 +287,11 @@ def list_public_records(
             )
         )
         params.extend([like, like, like, like])
-    today_iso = date.today().isoformat()
+    today = city_today()
     clauses.append(
         sql.SQL("(NOT auto_unpublish_on_expire OR expiration_date = '' OR expiration_date >= %s)")
     )
-    params.append(today_iso)
+    params.append(today.isoformat())
     where_sql = sql.SQL(" AND ").join(clauses)
     params.extend([safe_limit, safe_offset])
     with pool.connection() as conn:
@@ -301,7 +302,6 @@ def list_public_records(
             params,
         ).fetchall()
         items = _hydrate_records(conn, rows, include_internal=False)
-    today = date.today()
     return [x for x in items if _is_publicly_visible(x, today)]
 
 
@@ -316,6 +316,7 @@ def download_public_file(file_id: int):
         ).fetchone()
         if not row or not _is_publicly_visible(
             {"is_public": bool(row[3]), "auto_unpublish_on_expire": bool(row[4]), "expiration_date": row[5] or ""},
+            city_today(conn),
         ):
             raise HTTPException(status_code=404, detail="File not found")
     obj = get_object_or_404(_bucket(), row[2], detail="File not found")
@@ -399,9 +400,10 @@ def submit_public_foia_request(body: FoiaRequestIn):
     subj = body.subject.strip()
     if not name or not subj:
         raise HTTPException(status_code=400, detail="Your name and request subject are required")
-    yr = date.today().year
+    today = city_today()
+    yr = today.year
     from .sla import get_sla_target_days
-    due = (date.today() + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
+    due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
     tmp = f"PRR-{yr}-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn:
         with conn.transaction():
@@ -424,7 +426,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
             "records_foia",
             f"[DocketHall] New FOIA Request {full[1]}: {subj}",
             f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
-            link_path="/app#records",
+            link_path="/app#records-repo/foia",
         )
     except Exception:
         logger.warning("Records notification or storage cleanup failed", exc_info=True)
@@ -464,6 +466,19 @@ def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
     }
 
 
+def _email_foia_requester(row) -> None:
+    """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
+    if not row[3] or "@" not in row[3]:
+        return
+    from .integrations import send_direct_email
+    send_direct_email(
+        [row[3]],
+        f"[DocketHall] Public Records Request {row[1]} — {row[8].replace('_', ' ').title()}",
+        f"Hello {row[2]},\n\nYour public records request ({row[1]}: {row[5]}) is now marked '{row[8]}'.\n\n{row[12] or ''}",
+        link_path="/#records",
+    )
+
+
 @router.post("/requests/{req_id}/fulfillment-file")
 async def upload_foia_fulfillment_file(
     req_id: int,
@@ -490,7 +505,7 @@ async def upload_foia_fulfillment_file(
         with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
-                    "SELECT fulfillment_object_key FROM public_records_requests WHERE id = %s FOR UPDATE",
+                    "SELECT fulfillment_object_key, status FROM public_records_requests WHERE id = %s FOR UPDATE",
                     (req_id,),
                 ).fetchone()
                 if not locked:
@@ -507,6 +522,8 @@ async def upload_foia_fulfillment_file(
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
         record_audit(user["username"], "records.foia_upload", "public_records_requests", row[0], f"{row[1]}: {orig_name}")
+        if row[8] != locked[1]:
+            _email_foia_requester(row)
         return _row_to_foia(row)
 
     return await run_in_threadpool(_store_foia)
@@ -522,13 +539,33 @@ def download_foia_fulfillment_file(request_number: str):
         ).fetchone()
     if not row or not row[0] or row[2] not in ("ready", "fulfilled"):
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
-    obj = get_object_or_404(_bucket(), row[0], detail="Fulfillment file not available")
+    return _foia_file_response(row[0], row[1])
+
+
+@router.get("/requests/{req_id}/fulfillment-file")
+def download_foia_fulfillment_file_staff(
+    req_id: int,
+    _: dict = Depends(require_permission("records.view", "records.manage")),
+):
+    """Staff copy of the packet, available whatever the request status or public card settings."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT fulfillment_object_key, fulfillment_filename FROM public_records_requests WHERE id = %s",
+            (req_id,),
+        ).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(status_code=404, detail="Fulfillment file not available")
+    return _foia_file_response(row[0], row[1])
+
+
+def _foia_file_response(object_key: str, filename: str) -> Response:
+    obj = get_object_or_404(_bucket(), object_key, detail="Fulfillment file not available")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="Fulfillment file exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
-    safe_fn = _SAFE_FILENAME_RE.sub("_", row[1] or "records").strip("._") or "records"
+    safe_fn = _SAFE_FILENAME_RE.sub("_", filename or "records").strip("._") or "records"
     return Response(
         content=data,
         media_type="application/octet-stream",
@@ -606,14 +643,8 @@ def update_foia_request(
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
     record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row[1]} -> {row[8]}")
-    if row[3] and "@" in row[3] and norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
-        from .integrations import send_direct_email
-        send_direct_email(
-            [row[3]],
-            f"[DocketHall] Public Records Request {row[1]} — {row[8].replace('_', ' ').title()}",
-            f"Hello {row[2]},\n\nYour public records request ({row[1]}: {row[5]}) is now marked '{row[8]}'.\n\n{row[12] or ''}",
-            link_path="/#records",
-        )
+    if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
+        _email_foia_requester(row)
     return _row_to_foia(row)
 
 
@@ -645,7 +676,7 @@ def list_records(
     expiring_only: bool = False,
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
-    _: dict = Depends(require_permission("records.view", "records.manage")),
+    user: dict = Depends(require_permission("records.view", "records.manage")),
 ):
     cat = category.strip()
     st = status.strip()
@@ -653,8 +684,9 @@ def list_records(
     exp_pred = (
         "status IN ('active', 'pending') "
         "AND expiration_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
-        "AND expiration_date::date <= (CURRENT_DATE + renewal_notice_days)"
+        "AND expiration_date::date <= (%s::date + renewal_notice_days)"
     )
+    today = city_today()
     clauses = [sql.SQL("TRUE")]
     params: list = []
     if cat:
@@ -665,6 +697,7 @@ def list_records(
         params.append(st)
     if expiring_only:
         clauses.append(sql.SQL(exp_pred))
+        params.append(today)
     if q.strip():
         clauses.append(
             sql.SQL(
@@ -676,7 +709,9 @@ def list_records(
     where_sql = sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
         expiring_count = int(
-            conn.execute(sql.SQL("SELECT COUNT(*) FROM repository_documents WHERE {}").format(sql.SQL(exp_pred))).fetchone()[0]
+            conn.execute(
+                sql.SQL("SELECT COUNT(*) FROM repository_documents WHERE {}").format(sql.SQL(exp_pred)), (today,)
+            ).fetchone()[0]
             or 0
         )
         rows = conn.execute(
@@ -685,7 +720,7 @@ def list_records(
             ),
             (*params, limit, offset),
         ).fetchall()
-        items = _hydrate_records(conn, rows, include_internal=False)
+        items = _hydrate_records(conn, rows, include_internal=has_permission(user, "records.manage"))
     return {"items": items, "expiring_count": expiring_count}
 
 
@@ -964,3 +999,13 @@ def delete_record_file(
         rec = _get_record_or_404(conn, doc_id)
     _remove_storage_objects([row[0]])
     return rec
+
+
+@router.get("/{doc_id}")
+def get_record(
+    doc_id: int,
+    user: dict = Depends(require_permission("records.view", "records.manage")),
+):
+    """One record, for links to records the list is not currently showing."""
+    with pool.connection() as conn:
+        return _get_record_or_404(conn, doc_id, include_internal=has_permission(user, "records.manage"))
