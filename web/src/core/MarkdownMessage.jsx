@@ -64,7 +64,8 @@ function linkifyChildren(children, allowStaffLinks, prefix = 'lnk') {
       return renderTextWithLinks(child, `${prefix}-${idx}`, allowStaffLinks);
     }
     if (React.isValidElement(child) && child.props?.children != null) {
-      const tag = typeof child.type === 'string' ? child.type : '';
+      // Links and code from the message itself are rendered by our own components, so look at the source tag.
+      const tag = typeof child.type === 'string' ? child.type : (child.props.node?.tagName || '');
       if (tag === 'a' || tag === 'code' || tag === 'pre') {
         return child;
       }

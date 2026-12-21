@@ -33,6 +33,7 @@ from ..blog_utils import (
     is_post_publicly_visible,
     validate_comment_input,
 )
+from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
 from ..registry import require_public_card_enabled
 from ..integrations import get_app_base_url, send_notification_email
@@ -69,6 +70,7 @@ def list_public_blog(
     q: str = Query("", max_length=120),
     home_only: bool = False,
     limit: int = 50,
+    offset: int = Query(0, ge=0),
 ):
     """Return public blog categories, published in-schedule posts, and available tags."""
     safe_limit = max(1, min(int(limit or 50), 100))
@@ -82,7 +84,7 @@ def list_public_blog(
                 "SELECT {}, "
                 "(SELECT COUNT(*) FROM blog_posts bp "
                 " WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE "
-                " AND bp.publish_at <= now() AND (bp.expires_at IS NULL OR bp.expires_at >= CURRENT_DATE)) "
+                f" AND bp.publish_at <= now() AND (bp.expires_at IS NULL OR bp.expires_at >= {CITY_TODAY_SQL})) "
                 "FROM blog_categories WHERE is_public = TRUE "
                 "ORDER BY sort_order ASC, name ASC"
             ).format(sql.SQL(_CAT_COLS))
@@ -93,7 +95,7 @@ def list_public_blog(
             sql.SQL("c.is_public = TRUE"),
             sql.SQL("p.is_published = TRUE"),
             sql.SQL("p.publish_at <= now()"),
-            sql.SQL("(p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)"),
+            sql.SQL(f"(p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"),
         ]
         params: list = []
         if home_only:
@@ -101,6 +103,13 @@ def list_public_blog(
         if cat_filter:
             clauses.append(sql.SQL("LOWER(c.slug) = %s"))
             params.append(cat_filter)
+        if tag_filter:
+            clauses.append(sql.SQL(
+                "EXISTS (SELECT 1 FROM jsonb_array_elements_text("
+                "CASE WHEN jsonb_typeof(p.tags) = 'array' THEN p.tags ELSE '[]'::jsonb END) t(tag) "
+                "WHERE LOWER(t.tag) = %s)"
+            ))
+            params.append(tag_filter)
         if q_clean:
             like = f"%{q_clean}%"
             clauses.append(sql.SQL("(p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s)"))
@@ -113,24 +122,19 @@ def list_public_blog(
                 "JOIN blog_categories c ON c.id = p.category_id "
                 "{} "
                 "{} "
-                "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT %s"
+                "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN), where),
-            tuple(params + [safe_limit * 2 if tag_filter else safe_limit]),
+            tuple(params + [safe_limit + 1, offset]),
         ).fetchall()
 
         tag_rows = conn.execute(
             "SELECT p.tags FROM blog_posts p "
             "JOIN blog_categories c ON c.id = p.category_id "
             "WHERE c.is_public = TRUE AND p.is_published = TRUE "
-            "AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)"
+            f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
         ).fetchall()
 
-    posts = [_row_to_post(r, public=True) for r in post_rows]
-    if tag_filter:
-        posts = [
-            p for p in posts
-            if any(str(t).lower() == tag_filter for t in p["tags"])
-        ][:safe_limit]
+    posts = [_row_to_post(r, public=True) for r in post_rows[:safe_limit]]
 
     all_tags_map: dict[str, str] = {}
     for (tlist,) in tag_rows:
@@ -143,6 +147,7 @@ def list_public_blog(
     return {
         "categories": categories,
         "posts": posts,
+        "has_more": len(post_rows) > safe_limit,
         "tags": sorted(all_tags_map.values(), key=lambda s: s.lower()),
     }
 
@@ -174,7 +179,7 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
         if not post_row:
             raise HTTPException(status_code=404, detail="Blog post not found")
         if not can_preview and not is_post_publicly_visible(
-            bool(post_row[11]), bool(post_row[24]), post_row[12], post_row[13]
+            bool(post_row[11]), bool(post_row[24]), post_row[12], post_row[13], today=post_row[28]
         ):
             raise HTTPException(status_code=404, detail="Blog post not found")
 
@@ -218,13 +223,14 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT p.id, p.title, p.slug, p.is_published, p.publish_at, p.expires_at, "
-            "       p.comment_policy_override, c.comment_policy, c.is_public "
-            "FROM blog_posts p "
+            "       p.comment_policy_override, c.comment_policy, c.is_public, "
+            + CITY_TODAY_SQL +
+            " FROM blog_posts p "
             "JOIN blog_categories c ON c.id = p.category_id "
             "WHERE p.id = %s FOR UPDATE OF p",
             (post_id,),
         ).fetchone()
-        if not row or not is_post_publicly_visible(bool(row[3]), bool(row[8]), row[4], row[5]):
+        if not row or not is_post_publicly_visible(bool(row[3]), bool(row[8]), row[4], row[5], today=row[9]):
             raise HTTPException(status_code=404, detail="Blog post not found")
 
         policy = effective_comment_policy(row[7], row[6])
@@ -317,13 +323,14 @@ def get_post_image(post_id: int, request: Request):
     """Serve the featured cover image for a blog post."""
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT p.image_key, p.image_filename, p.is_published, c.is_public, p.publish_at, p.expires_at "
-            "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
+            "SELECT p.image_key, p.image_filename, p.is_published, c.is_public, p.publish_at, p.expires_at, "
+            + CITY_TODAY_SQL +
+            " FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
             (post_id,),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Post not found")
-    visible = is_post_publicly_visible(bool(row[2]), bool(row[3]), row[4], row[5])
+    visible = is_post_publicly_visible(bool(row[2]), bool(row[3]), row[4], row[5], today=row[6])
     return _serve_blog_image(row[0], row[1], visible, request)
 
 
@@ -340,7 +347,7 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
             sql.SQL("c.is_public = TRUE"),
             sql.SQL("p.is_published = TRUE"),
             sql.SQL("p.publish_at <= now()"),
-            sql.SQL("(p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE)"),
+            sql.SQL(f"(p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"),
             sql.SQL("c.rss_policy <> 'exclude'"),
             sql.SQL("(c.rss_policy = 'include' OR p.include_in_rss = TRUE)"),
         ]

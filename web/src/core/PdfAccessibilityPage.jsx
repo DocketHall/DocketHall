@@ -18,8 +18,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTabListKeyDown } from './a11y.js';
 import { api } from './api.js';
+import { confirmAction } from './ConfirmDialog.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
+import { safeHttpUrl } from './safeUrl.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 
@@ -40,6 +42,47 @@ function triageBadge(status) {
 function extractRiskTokens(text) {
   const matches = String(text || '').match(TOKEN_RE) || [];
   return Array.from(new Set(matches.map((m) => m.trim()))).slice(0, 18);
+}
+
+const EMPTY_CHECKLIST = {
+  numbers_dates_checked: false,
+  headings_tables_order_checked: false,
+  alt_text_checked: false,
+  visual_keyboard_checked: false,
+  review_note: '',
+};
+
+const SUMMED_COUNTS = [
+  'total', 'scanned', 'compliant', 'needs_attention', 'non_compliant',
+  'active_needing_attention', 'companions_approved', 'companions_stale', 'archived_exempt',
+];
+
+/** Add one more page of audit results to the totals shown so far. */
+function addSummaries(prev, next) {
+  if (!prev) return next;
+  const out = { ...next };
+  for (const k of SUMMED_COUNTS) out[k] = (prev[k] || 0) + (next[k] || 0);
+  out.average_score = out.total
+    ? Math.round(((prev.average_score || 0) * (prev.total || 0) + (next.average_score || 0) * (next.total || 0)) / out.total)
+    : next.average_score;
+  return out;
+}
+
+/** A saved companion in the shape the preview dialog shows. */
+function savedPreview(companion) {
+  return {
+    saved: true,
+    title: companion.title,
+    page_count: companion.source_page_count,
+    used_ocr: companion.used_ocr,
+    html: companion.html_content,
+  };
+}
+
+function htmlToText(html) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  return Array.from(doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,th,td,caption')).map((el) => el.textContent).join(' ')
+    || doc.body.textContent;
 }
 
 export default function PdfAccessibilityPage() {
@@ -68,18 +111,12 @@ export default function PdfAccessibilityPage() {
   const [companionBusy, setCompanionBusy] = useState(false);
   const [splitView, setSplitView] = useState(false);
   const [uploadBlobUrl, setUploadBlobUrl] = useState('');
-  const [checklist, setChecklist] = useState({
-    numbers_dates_checked: false,
-    headings_tables_order_checked: false,
-    alt_text_checked: false,
-    visual_keyboard_checked: false,
-    review_note: '',
-  });
+  const [checklist, setChecklist] = useState(EMPTY_CHECKLIST);
 
   // Ad-hoc upload remediation state
   const fileRef = useRef(null);
   const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadLang, setUploadLang] = useState('en-US');
+  const [uploadLang, setUploadLang] = useState('');
   const [uploadOcr, setUploadOcr] = useState(true);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [uploadCheck, setUploadCheck] = useState(null);
@@ -88,11 +125,13 @@ export default function PdfAccessibilityPage() {
 
   // Remediation requests state
   const [requests, setRequests] = useState([]);
+  const [requestsErr, setRequestsErr] = useState('');
   const [loadingReqs, setLoadingReqs] = useState(false);
   const [reqNoteById, setReqNoteById] = useState({});
 
   // Policy settings state
-  const [policy, setPolicy] = useState('advisory');
+  const [policy, setPolicy] = useState(null); // null until loaded, so an unread policy is never saved over
+  const [settingsErr, setSettingsErr] = useState('');
   const [slaDays, setSlaDays] = useState(5);
   const [settingsBusy, setSettingsBusy] = useState(false);
 
@@ -100,18 +139,26 @@ export default function PdfAccessibilityPage() {
     if (uploadBlobUrl) URL.revokeObjectURL(uploadBlobUrl);
   }, [uploadBlobUrl]);
 
-  const loadAudit = useCallback(async () => {
+  const auditSeqRef = useRef(0);
+  const loadAudit = useCallback(async (offset = 0) => {
+    const seq = ++auditSeqRef.current;
     setLoadingAudit(true);
     setAuditErr('');
     try {
       const qs = new URLSearchParams({ module: moduleFilter, status: statusFilter, triage: triageFilter });
+      if (offset) qs.set('offset', String(offset));
       const res = await api(`/api/pdf/audit?${qs.toString()}`);
-      setAuditSummary(res.summary || null);
-      setAuditItems(res.items || []);
+      if (seq !== auditSeqRef.current) return;
+      setAuditSummary((prev) => (offset ? addSummaries(prev, res.summary || {}) : (res.summary || null)));
+      setAuditItems((prev) => {
+        if (!offset) return res.items || [];
+        const seen = new Set(prev.map((it) => `${it.source_type}:${it.source_id}`));
+        return [...prev, ...(res.items || []).filter((it) => !seen.has(`${it.source_type}:${it.source_id}`))];
+      });
     } catch (err) {
-      setAuditErr(err.message || 'Failed to run PDF accessibility audit');
+      if (seq === auditSeqRef.current) setAuditErr(err.message || 'Failed to run PDF accessibility audit');
     } finally {
-      setLoadingAudit(false);
+      if (seq === auditSeqRef.current) setLoadingAudit(false);
     }
   }, [moduleFilter, statusFilter, triageFilter]);
 
@@ -120,20 +167,22 @@ export default function PdfAccessibilityPage() {
     try {
       const res = await api('/api/pdf/remediation-requests');
       setRequests(res.items || []);
+      setRequestsErr('');
     } catch (err) {
-      showToast(err.message || 'Failed to load accessibility requests', 'error');
+      setRequestsErr(err.message || 'Failed to load accessibility requests');
     } finally {
       setLoadingReqs(false);
     }
-  }, [showToast]);
+  }, []);
 
   const loadSettings = useCallback(async () => {
     try {
       const res = await api('/api/pdf/settings');
       setPolicy(res.publish_policy || 'strict');
       setSlaDays(Number(res.remediation_sla_days || 5));
-    } catch {
-      // ignore if endpoint unavailable in mock
+      setSettingsErr('');
+    } catch (err) {
+      setSettingsErr(err.message || 'The policy settings could not be loaded.');
     }
   }, []);
 
@@ -148,8 +197,8 @@ export default function PdfAccessibilityPage() {
 
   const riskTokens = useMemo(() => {
     if (!htmlPreview) return [];
-    const plain = (htmlPreview.pages || []).map((p) => (p.paragraphs || []).join(' ')).join(' ');
-    return extractRiskTokens(plain);
+    if (htmlPreview.saved) return extractRiskTokens(htmlToText(htmlPreview.html));
+    return extractRiskTokens((htmlPreview.pages || []).map((p) => (p.paragraphs || []).join(' ')).join(' '));
   }, [htmlPreview]);
 
   const checklistReady = (
@@ -199,7 +248,6 @@ export default function PdfAccessibilityPage() {
           source_type: item.source_type,
           source_id: item.source_id,
           title: item.title,
-          language: 'en-US',
           run_ocr: true,
         }),
       });
@@ -216,48 +264,62 @@ export default function PdfAccessibilityPage() {
     }
   }
 
-  async function openStoredHtml(item) {
+  async function convertStoredPdf(item) {
+    setCompanionBusy(true);
     try {
-      const res = await api(`/api/pdf/audit/${item.source_type}/${item.source_id}/html`);
-      setPreviewTarget(item);
-      setCompanion(null);
-      setSplitView(false);
-      setChecklist({
-        numbers_dates_checked: false,
-        headings_tables_order_checked: false,
-        alt_text_checked: false,
-        visual_keyboard_checked: false,
-        review_note: '',
-      });
-      setHtmlPreview(res);
-      try {
-        const existing = await api(`/api/pdf/companions/${item.source_type}/${item.source_id}`);
-        setCompanion(existing);
-      } catch {
-        setCompanion(null);
-      }
+      setHtmlPreview(await api(`/api/pdf/audit/${item.source_type}/${item.source_id}/html`));
     } catch (err) {
       showToast(err.message || 'Failed to generate accessible HTML', 'error');
+    } finally {
+      setCompanionBusy(false);
     }
+  }
+
+  /** Open the saved version when there is one, because that is what gets approved and published. */
+  async function openStoredHtml(item) {
+    let existing = null;
+    try {
+      const res = await api(`/api/pdf/companions/${item.source_type}/${item.source_id}`);
+      if (res?.html_content) existing = res;
+    } catch (err) {
+      if (err.status !== 404) {
+        showToast(err.message || 'Failed to open the saved accessible HTML', 'error');
+        return;
+      }
+    }
+    setPreviewTarget(item);
+    setCompanion(existing);
+    setSplitView(false);
+    setChecklist(EMPTY_CHECKLIST);
+    if (existing) setHtmlPreview(savedPreview(existing));
+    else await convertStoredPdf(item);
   }
 
   async function saveCompanionDraft() {
     if (!previewTarget || !htmlPreview?.html) return;
+    if (companion?.status === 'approved' && !(await confirmAction({
+      title: 'Replace the published version?',
+      message: 'Saving this conversion replaces the published accessible version. Residents cannot open it again until the new version is reviewed and approved.',
+      confirmLabel: 'Replace with draft',
+      danger: true,
+    }))) return;
     setCompanionBusy(true);
     try {
       const saved = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}`, {
         method: 'PUT',
         body: JSON.stringify({
           title: htmlPreview.title || previewTarget.title || '',
-          language: 'en-US',
+          language: htmlPreview.language || 'en-US',
           html_content: htmlPreview.html,
-          source_object_key: previewTarget.object_key || '',
+          source_sha256: htmlPreview.source_sha256 || '',
           source_page_count: htmlPreview.page_count || 0,
           generation_method: 'ocr_deterministic',
           used_ocr: Boolean(htmlPreview.used_ocr),
         }),
       });
       setCompanion(saved);
+      setHtmlPreview(savedPreview(saved));
+      setChecklist(EMPTY_CHECKLIST);
       showToast('Saved accessible HTML companion as draft', 'ok');
       await loadAudit();
     } catch (err) {
@@ -268,18 +330,23 @@ export default function PdfAccessibilityPage() {
   }
 
   async function approveCompanion() {
-    if (!previewTarget || !companion || !checklistReady) return;
+    if (!previewTarget || !companion || !htmlPreview?.saved || !checklistReady) return;
     setCompanionBusy(true);
     try {
       const approved = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}/approve`, {
         method: 'POST',
-        body: JSON.stringify(checklist),
+        body: JSON.stringify({ ...checklist, expected_updated_at: companion.updated_at || '' }),
       });
       setCompanion(approved);
       showToast('Approved and published accessible HTML companion', 'ok');
       await loadAudit();
     } catch (err) {
       showToast(err.message || 'Failed to approve companion', 'error');
+      if (err.status === 409) {
+        // The source PDF or the saved version changed: show what is stored now, unapproved
+        await openStoredHtml(previewTarget);
+        await loadAudit();
+      }
     } finally {
       setCompanionBusy(false);
     }
@@ -321,7 +388,7 @@ export default function PdfAccessibilityPage() {
       const fd = new FormData();
       fd.append('file', f);
       fd.append('title', uploadTitle.trim());
-      fd.append('language', uploadLang.trim() || 'en-US');
+      fd.append('language', uploadLang.trim());
       fd.append('run_ocr', uploadOcr ? 'true' : 'false');
       const res = await api('/api/pdf/remediate', { method: 'POST', body: fd });
       setUploadResult(res);
@@ -367,9 +434,11 @@ export default function PdfAccessibilityPage() {
         method: 'PATCH',
         body: JSON.stringify({
           status: nextStatus,
-          resolution_note: reqNoteById[reqItem.id] || '',
+          // Only an edited note is sent, so a status change alone never clears the stored one
+          ...(reqItem.id in reqNoteById ? { resolution_note: reqNoteById[reqItem.id] } : {}),
         }),
       });
+      setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
       showToast(`Updated request #${reqItem.id} to ${nextStatus}`, 'ok');
       await loadRequests();
       await loadAudit();
@@ -446,7 +515,7 @@ export default function PdfAccessibilityPage() {
                 Sorted by risk priority (active, resident-facing, missing/stale companion, compliance score).
               </p>
             </div>
-            <button type="button" className="btn sm" onClick={loadAudit} disabled={loadingAudit}>
+            <button type="button" className="btn sm" onClick={() => loadAudit()} disabled={loadingAudit}>
               {loadingAudit ? 'Scanning…' : 'Rescan PDFs'}
             </button>
           </div>
@@ -529,8 +598,21 @@ export default function PdfAccessibilityPage() {
 
           {auditErr && <div role="alert" style={{ color: '#991b1b', marginBottom: '.75rem' }}>{auditErr}</div>}
 
-          {!loadingAudit && auditItems.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No stored PDFs match the current filter.</p>
+          {!loadingAudit && auditSummary?.total_available > 0 && (
+            <div className="between" role="status" style={{ marginBottom: '.75rem', gap: '.5rem', flexWrap: 'wrap', fontSize: '.86rem' }}>
+              <span>
+                Checked {auditSummary.scanned} of {auditSummary.total_available} stored PDFs. {auditItems.length} match the filters.
+              </span>
+              {auditSummary.has_more && (
+                <button type="button" className="btn sm" onClick={() => loadAudit(auditSummary.next_offset)}>
+                  Check More PDFs
+                </button>
+              )}
+            </div>
+          )}
+
+          {auditItems.length === 0 && (loadingAudit || auditErr) ? null : auditItems.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>{auditSummary?.has_more ? 'No match in the PDFs checked so far.' : 'No stored PDFs match the current filter.'}</p>
           ) : (
             <div role="region" aria-label="PDF accessibility audit results" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="PDF accessibility audit results" className="table responsive-cards" style={{ width: '100%' }}>
@@ -685,12 +767,12 @@ export default function PdfAccessibilityPage() {
                 />
               </div>
               <div>
-                <label htmlFor="pdfaccessibilitypage-language" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Language</label>
+                <label htmlFor="pdfaccessibilitypage-language" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Language (optional)</label>
                 <input id="pdfaccessibilitypage-language"
                   type="text"
                   value={uploadLang}
                   onChange={(e) => setUploadLang(e.target.value)}
-                  placeholder="en-US"
+                  placeholder="Keep the PDF's own"
                 />
               </div>
             </div>
@@ -780,7 +862,12 @@ export default function PdfAccessibilityPage() {
               {loadingReqs ? 'Loading…' : 'Refresh'}
             </button>
           </div>
-          {requests.length === 0 ? (
+          {requestsErr ? (
+            <div className="error-msg" role="alert">
+              {requestsErr}{' '}
+              <button type="button" className="btn sm" onClick={loadRequests}>Try again</button>
+            </div>
+          ) : requests.length === 0 && loadingReqs ? null : requests.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No accessibility remediation requests yet.</p>
           ) : (
             <div style={{ display: 'grid', gap: '.65rem' }}>
@@ -796,6 +883,13 @@ export default function PdfAccessibilityPage() {
                     {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''} · SLA: {r.sla_target_days}d
                     {r.due_at ? ` · Due ${r.due_at.slice(0, 10)}` : ''}
                   </div>
+                  {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (
+                    <p style={{ margin: '0 0 .45rem', fontSize: '.86rem' }}>
+                      <a href={safeHttpUrl(r.document_url)} target="_blank" rel="noreferrer">
+                        Open the document<span className="sr-only"> {r.document_title} (opens in new tab)</span>
+                      </a>
+                    </p>
+                  )}
                   {r.notes && <p style={{ margin: '0 0 .45rem', fontSize: '.86rem' }}>{r.notes}</p>}
                   <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
                     <input
@@ -803,7 +897,7 @@ export default function PdfAccessibilityPage() {
                       aria-label={`Resolution note for request ${r.id}`}
                       placeholder="Resolution note (optional)"
                       value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
-                      onChange={(e) => setReqNoteById((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
                       style={{ flex: '1 1 200px', fontSize: '.82rem' }}
                     />
                     {r.status !== 'in_progress' && r.status !== 'fulfilled' && (
@@ -832,14 +926,21 @@ export default function PdfAccessibilityPage() {
       {tab === 'settings' && (
         <div className="card">
           <h2 style={{ marginTop: 0 }}>PDF Accessibility Policy &amp; Turnaround SLA</h2>
-          <form onSubmit={saveSettings} style={{ display: 'grid', gap: '.85rem', maxWidth: 520 }}>
+          {settingsErr && (
+            <div className="error-msg" role="alert">
+              {settingsErr}{' '}
+              <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
+            </div>
+          )}
+          {!settingsErr && policy === null && <p className="muted" role="status">Loading policy settings…</p>}
+          {policy !== null && <form onSubmit={saveSettings} style={{ display: 'grid', gap: '.85rem', maxWidth: 520 }}>
             <div>
               <label htmlFor="pdf-publish-policy" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>
                 Publishing guardrail for untagged PDFs
               </label>
               <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)}>
-                <option value="advisory">Advisory mode (default) — warn on untagged PDFs, allow publish</option>
-                <option value="strict">Strict mode — require tagged PDF, approved companion, or archived_exempt reason for non-admins</option>
+                <option value="advisory">Advisory mode — warn on untagged PDFs, allow publish</option>
+                <option value="strict">Strict mode (default) — require tagged PDF, approved companion, or archived_exempt reason for non-admins</option>
               </select>
             </div>
             <div>
@@ -861,7 +962,7 @@ export default function PdfAccessibilityPage() {
                 {settingsBusy ? 'Saving…' : 'Save Policy Settings'}
               </button>
             </div>
-          </form>
+          </form>}
         </div>
       )}
 
@@ -939,14 +1040,44 @@ export default function PdfAccessibilityPage() {
                     {splitView ? 'Single View' : 'Side-by-Side PDF'}
                   </button>
                 )}
-                {previewTarget && (
-                  <button type="button" className="btn sm" disabled={companionBusy} onClick={saveCompanionDraft}>
-                    {companion ? 'Update Draft' : 'Save Companion Draft'}
+                {previewTarget && htmlPreview.saved && (
+                  <button type="button" className="btn sm" disabled={companionBusy} onClick={() => convertStoredPdf(previewTarget)}>
+                    {companionBusy ? 'Working…' : 'Convert the PDF Again'}
                   </button>
+                )}
+                {previewTarget && !htmlPreview.saved && (
+                  <>
+                    {companion && (
+                      <button type="button" className="btn sm" disabled={companionBusy} onClick={() => setHtmlPreview(savedPreview(companion))}>
+                        Back to Saved Version
+                      </button>
+                    )}
+                    <button type="button" className="btn sm primary" disabled={companionBusy} onClick={saveCompanionDraft}>
+                      {companion ? 'Replace Saved Version' : 'Save Companion Draft'}
+                    </button>
+                  </>
                 )}
                 <button type="button" className="btn sm" onClick={() => setHtmlPreview(null)}>Close</button>
               </div>
             </div>
+
+            {previewTarget && (
+              <p style={{ margin: '0 0 .65rem', fontSize: '.84rem' }}>
+                {htmlPreview.saved
+                  ? 'This is the saved version. It is what residents see once approved.'
+                  : `This is a new conversion and is not saved.${companion ? ' The saved version has not changed.' : ''}`}
+              </p>
+            )}
+            {htmlPreview.saved && companion?.status === 'stale' && (
+              <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>
+                The PDF changed after this version was saved, so it cannot be approved. Convert the PDF again and review the result.
+              </div>
+            )}
+            {htmlPreview.warnings?.length > 0 && (
+              <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>
+                {htmlPreview.warnings.map((w, i) => <div key={i}>{w}</div>)}
+              </div>
+            )}
 
             <div
               role="note"
@@ -980,7 +1111,17 @@ export default function PdfAccessibilityPage() {
                   style={{ width: '100%', height: '55vh', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}
                 />
               )}
-              <div
+              {htmlPreview.saved ? (
+                <iframe
+                  title="Saved accessible version"
+                  sandbox=""
+                  srcDoc={htmlPreview.html}
+                  style={{ width: '100%', height: '55vh', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px', background: '#fff' }}
+                />
+              ) : <div
+                role="region"
+                aria-label="Converted text"
+                tabIndex={0}
                 style={{
                   maxHeight: '55vh',
                   overflowY: 'auto',
@@ -1005,29 +1146,29 @@ export default function PdfAccessibilityPage() {
                     </section>
                   ))}
                 </article>
-              </div>
+              </div>}
             </div>
 
-            {previewTarget && companion && companion.status !== 'approved' && (
+            {previewTarget && htmlPreview.saved && companion && !['approved', 'stale'].includes(companion.status) && (
               <div style={{ marginTop: '.75rem', padding: '.7rem .85rem', borderRadius: '8px', border: '1px solid var(--border, #e2e8f0)', background: '#f8fafc' }}>
                 <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.4rem' }}>
                   Human QA Sign-Off Checklist (required before publishing)
                 </strong>
                 <div style={{ display: 'grid', gap: '.3rem', fontSize: '.84rem', marginBottom: '.55rem' }}>
                   <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
-                    <input type="checkbox" checked={checklist.numbers_dates_checked} onChange={(e) => setChecklist((c) => ({ ...c, numbers_dates_checked: e.target.checked }))} />
+                    <input type="checkbox" checked={checklist.numbers_dates_checked} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, numbers_dates_checked: checked })); }} />
                     Numbers, dates, and dollar amounts verified against the source PDF
                   </label>
                   <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
-                    <input type="checkbox" checked={checklist.headings_tables_order_checked} onChange={(e) => setChecklist((c) => ({ ...c, headings_tables_order_checked: e.target.checked }))} />
+                    <input type="checkbox" checked={checklist.headings_tables_order_checked} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, headings_tables_order_checked: checked })); }} />
                     Headings, lists, and table headers read in the right order
                   </label>
                   <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
-                    <input type="checkbox" checked={checklist.alt_text_checked} onChange={(e) => setChecklist((c) => ({ ...c, alt_text_checked: e.target.checked }))} />
+                    <input type="checkbox" checked={checklist.alt_text_checked} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, alt_text_checked: checked })); }} />
                     Meaningful images/charts have alt text (or are marked decorative)
                   </label>
                   <label style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
-                    <input type="checkbox" checked={checklist.visual_keyboard_checked} onChange={(e) => setChecklist((c) => ({ ...c, visual_keyboard_checked: e.target.checked }))} />
+                    <input type="checkbox" checked={checklist.visual_keyboard_checked} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, visual_keyboard_checked: checked })); }} />
                     Spot-checked visually / with keyboard (optional screen-reader check)
                   </label>
                 </div>
@@ -1037,7 +1178,7 @@ export default function PdfAccessibilityPage() {
                     aria-label="Optional reviewer note"
                     placeholder="Optional reviewer note"
                     value={checklist.review_note}
-                    onChange={(e) => setChecklist((c) => ({ ...c, review_note: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
                     style={{ flex: '1 1 220px', fontSize: '.84rem' }}
                   />
                   <button type="button" className="btn sm primary" disabled={companionBusy || !checklistReady} onClick={approveCompanion}>

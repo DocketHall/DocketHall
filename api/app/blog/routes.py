@@ -22,14 +22,14 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ..agendas import _bucket, _storage, _remove_storage_objects
 from ..audit import record_audit
-from ..auth import require_not_demo_mode, require_permission
+from ..auth import is_demo_mode, require_not_demo_mode, require_permission
 from ..blog_utils import (
     COMMENT_STATUSES,
     detect_safe_image_type,
@@ -37,8 +37,10 @@ from ..blog_utils import (
     post_included_in_rss,
     strip_image_metadata,
 )
+from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
 from ..integrations import send_notification_email
+from ..registry import is_public_card_enabled
 from ..storage import staged_object
 from ..subscriptions import notify_topic_subscribers
 from ..tenancy import tenant_object_key
@@ -259,11 +261,25 @@ def delete_category_image(category_id: int, user: dict = Depends(require_permiss
     return _row_to_category(row)
 
 
+# Same rules as blog_utils.compute_post_status, applied in SQL so paging counts stay right.
+_POST_STATUS_SQL = {
+    "draft": "p.is_published = FALSE",
+    "scheduled": "p.is_published = TRUE AND p.publish_at > now()",
+    "expired": f"p.is_published = TRUE AND p.publish_at <= now() AND p.expires_at < {CITY_TODAY_SQL}",
+    "published": (
+        "p.is_published = TRUE AND p.publish_at <= now() "
+        f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
+    ),
+}
+
+
 @router.get("/posts")
 def list_posts(
     category_id: int | None = None,
     status: str = "",
     q: str = "",
+    limit: int = Query(default=300, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("blog.manage")),
 ):
     """List all blog posts (including drafts, scheduled, and expired) for staff."""
@@ -276,6 +292,9 @@ def list_posts(
         like = f"%{q.strip()}%"
         clauses.append(sql.SQL("(p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s)"))
         params.extend([like, like, like, like])
+    status_sql = _POST_STATUS_SQL.get(status.strip().lower())
+    if status_sql:
+        clauses.append(sql.SQL(status_sql))
     where = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)) if clauses else sql.SQL("")
     with pool.connection() as conn:
         rows = conn.execute(
@@ -284,22 +303,18 @@ def list_posts(
                 "JOIN blog_categories c ON c.id = p.category_id "
                 "{} "
                 "{} "
-                "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT 300"
+                "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN), where),
-            tuple(params),
+            tuple(params + [limit, offset]),
         ).fetchall()
-    posts = [_row_to_post(r) for r in rows]
-    st_clean = status.strip().lower()
-    if st_clean in ("draft", "scheduled", "expired", "published"):
-        posts = [p for p in posts if p["computed_status"] == st_clean]
-    return posts
+    return [_row_to_post(r) for r in rows]
 
 
 def _maybe_notify_on_publish(
     post: dict,
     *,
     send_subscribers: bool,
-    request: Request,
+    request: Request | None,
 ) -> None:
     if post["computed_status"] != "published" or not post["category_is_public"]:
         return
@@ -322,6 +337,46 @@ def _maybe_notify_on_publish(
         )
 
 
+def run_scheduled_publishing(request: Request | None = None) -> int:
+    """Announce scheduled posts whose publish time has arrived.
+
+    Each post is claimed (its pending flag cleared) before anything is sent, so overlapping
+    or repeated runs never notify twice.
+    """
+    if is_demo_mode() or not is_public_card_enabled("blog"):
+        return 0
+    with pool.connection() as conn, conn.transaction():
+        claimed = conn.execute(
+            "WITH due AS ("
+            "  SELECT id, pending_announcement FROM blog_posts "
+            "  WHERE pending_announcement <> '' AND is_published = TRUE AND publish_at <= %s "
+            "  FOR UPDATE SKIP LOCKED"
+            ") UPDATE blog_posts p SET pending_announcement = '' FROM due WHERE p.id = due.id "
+            "RETURNING p.id, due.pending_announcement",
+            (datetime.now(timezone.utc),),
+        ).fetchall()
+        posts = [
+            (
+                _row_to_post(
+                    conn.execute(
+                        sql.SQL(
+                            "SELECT {} FROM blog_posts p "
+                            "JOIN blog_categories c ON c.id = p.category_id "
+                            "{} WHERE p.id = %s"
+                        ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
+                        (post_id,),
+                    ).fetchone()
+                ),
+                pending,
+            )
+            for post_id, pending in claimed
+        ]
+    for post, pending in posts:
+        record_audit("system", "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live")
+        _maybe_notify_on_publish(post, send_subscribers=pending == "subscribers", request=request)
+    return len(posts)
+
+
 @router.post("/posts", status_code=201)
 def create_post(
     body: PostIn,
@@ -336,6 +391,9 @@ def create_post(
     tags = normalize_tags(body.tags)
     pub_dt = _parse_publish_at(body.publish_at) or datetime.now(timezone.utc)
     exp_date = _parse_expires_at(body.expires_at)
+    pending = ""
+    if body.is_published and pub_dt > datetime.now(timezone.utc):
+        pending = "subscribers" if body.notify_subscribers else "staff"
 
     with pool.connection() as conn:
         cat = conn.execute(
@@ -350,8 +408,9 @@ def create_post(
         row_id = conn.execute(
             "INSERT INTO blog_posts "
             "(category_id, slug, title, lead_in, body, tags, author_name, is_featured, "
-            " is_published, publish_at, expires_at, include_in_rss, comment_policy_override, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            " is_published, publish_at, expires_at, include_in_rss, comment_policy_override, created_by, "
+            " pending_announcement) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (
                 body.category_id,
                 slug,
@@ -367,6 +426,7 @@ def create_post(
                 in_rss,
                 body.comment_policy_override,
                 user["username"],
+                pending,
             ),
         ).fetchone()[0]
         full_row = conn.execute(
@@ -395,14 +455,18 @@ def update_post(
     require_not_demo_mode("Updating blog posts")
     if body.title is not None and not body.title.strip():
         raise HTTPException(status_code=400, detail="Post title cannot be empty")
-    pub_dt = _parse_publish_at(body.publish_at) if body.publish_at is not None else None
-    clear_exp = body.expires_at is not None and not body.expires_at.strip()
-    exp_date = _parse_expires_at(body.expires_at) if (body.expires_at is not None and not clear_exp) else None
+    # A date that was sent as null or blank is being cleared: no start date means "now",
+    # no stop date means "never". A date that was not sent stays as it is.
+    pub_dt = None
+    if "publish_at" in body.model_fields_set:
+        pub_dt = _parse_publish_at(body.publish_at) or datetime.now(timezone.utc)
+    set_exp = "expires_at" in body.model_fields_set
+    exp_date = _parse_expires_at(body.expires_at)
     tags_json = Jsonb(normalize_tags(body.tags)) if body.tags is not None else None
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT is_published, category_id FROM blog_posts WHERE id = %s",
+            "SELECT is_published, category_id, pending_announcement FROM blog_posts WHERE id = %s FOR UPDATE",
             (post_id,),
         ).fetchone()
         if not prev:
@@ -436,7 +500,7 @@ def update_post(
             "is_featured = COALESCE(%s, is_featured), "
             "is_published = COALESCE(%s, is_published), "
             "publish_at = COALESCE(%s, publish_at), "
-            "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
+            "expires_at = CASE WHEN %s THEN %s ELSE expires_at END, "
             "include_in_rss = COALESCE(%s, include_in_rss), "
             "comment_policy_override = COALESCE(%s, comment_policy_override), "
             "updated_at = now() "
@@ -451,7 +515,7 @@ def update_post(
                 body.is_featured,
                 body.is_published,
                 pub_dt,
-                clear_exp,
+                set_exp,
                 exp_date,
                 rss_val,
                 body.comment_policy_override,
@@ -467,10 +531,21 @@ def update_post(
             (post_id,),
         ).fetchone()
 
-    post = _row_to_post(full_row)
+        post = _row_to_post(full_row)
+        was_pending = prev[2] or ""
+        if "notify_subscribers" in body.model_fields_set:
+            send_subscribers = body.notify_subscribers
+        else:
+            send_subscribers = was_pending == "subscribers"
+        pending = ""
+        if post["computed_status"] == "scheduled":
+            pending = "subscribers" if send_subscribers else "staff"
+        if pending != was_pending:
+            conn.execute("UPDATE blog_posts SET pending_announcement = %s WHERE id = %s", (pending, post_id))
+            post["notify_on_publish"] = pending == "subscribers"
     record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
-    if (not was_published and post["is_published"]) or (body.notify_subscribers and post["is_published"]):
-        _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request)
+    if post["is_published"] and (not was_published or was_pending or body.notify_subscribers):
+        _maybe_notify_on_publish(post, send_subscribers=send_subscribers, request=request)
     return post
 
 
@@ -569,6 +644,8 @@ def delete_post_image(post_id: int, user: dict = Depends(require_permission("blo
 def list_comments(
     status: str = "pending",
     post_id: int | None = None,
+    limit: int = Query(default=300, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("blog.manage")),
 ):
     """List blog comments for staff moderation filtered by status or post."""
@@ -589,8 +666,8 @@ def list_comments(
             "FROM blog_comments cm "
             "JOIN blog_posts p ON p.id = cm.post_id "
             "JOIN blog_categories c ON c.id = p.category_id "
-            f"{where} ORDER BY cm.created_at DESC, cm.id DESC LIMIT 300",
-            tuple(params),
+            f"{where} ORDER BY cm.created_at DESC, cm.id DESC LIMIT %s OFFSET %s",
+            tuple(params + [limit, offset]),
         ).fetchall()
         cnt_rows = conn.execute(
             "SELECT status, COUNT(*) FROM blog_comments GROUP BY status"

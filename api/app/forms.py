@@ -23,7 +23,7 @@ import time
 from typing import Any, Literal
 
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
@@ -33,6 +33,7 @@ from .blog_utils import validate_optional_email
 
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
+from .civic_time import city_today
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import require_public_card_enabled
@@ -321,9 +322,11 @@ def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> d
         or 0
     )
     tallies: dict[str, dict[str, int]] = {}
+    labels: dict[str, str] = {}
     for f in fields:
         if f.get("type") in ("radio", "select") and isinstance(f.get("options"), list):
             tallies[f["key"]] = {opt: 0 for opt in f["options"]}
+            labels[f["key"]] = str(f.get("label") or f["key"])
     if total > 0 and tallies:
         keys = list(tallies.keys())
         agg_rows = conn.execute(
@@ -337,7 +340,7 @@ def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> d
             counts = tallies.get(k)
             if counts is not None and ans in counts:
                 counts[ans] = int(cnt)
-    return {"total_votes": total, "tallies": tallies}
+    return {"total_votes": total, "tallies": tallies, "labels": labels}
 
 
 def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None, include_forward: bool = False) -> dict:
@@ -468,9 +471,10 @@ def list_public_forms():
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM city_forms "
-                "WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE) "
+                "WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= %s) "
                 "ORDER BY sort_order ASC, id ASC"
-            ).format(sql.SQL(_FORM_COLS))
+            ).format(sql.SQL(_FORM_COLS)),
+            (city_today(conn),),
         ).fetchall()
         out = []
         for r in rows:
@@ -513,10 +517,10 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         f_row = conn.execute(
             sql.SQL(
                 "SELECT {} FROM city_forms "
-                "WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE) "
+                "WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= %s) "
                 "FOR UPDATE"
             ).format(sql.SQL(_FORM_COLS)),
-            (form_id,),
+            (form_id, city_today(conn)),
         ).fetchone()
         if not f_row:
             raise HTTPException(status_code=404, detail="Form or poll not found or closed")
@@ -699,8 +703,10 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
 def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Updating forms")
     fields = _clean_fields(body.fields) if body.fields is not None else None
-    clear_closes = body.closes_at is not None and not body.closes_at.strip()
-    closes = _parse_optional_date(body.closes_at) if (body.closes_at is not None and body.closes_at.strip()) else None
+    if body.title is not None and not body.title.strip():
+        raise HTTPException(status_code=400, detail="Form title cannot be empty")
+    closes = _parse_optional_date(body.closes_at)
+    clear_closes = "closes_at" in body.model_fields_set and closes is None
     with pool.connection() as conn:
         row = conn.execute(
             sql.SQL(
@@ -751,12 +757,17 @@ def delete_form(form_id: int, user: dict = Depends(require_permission("forms.man
 
 
 @router.get("/{form_id}/submissions")
-def list_form_submissions(form_id: int, _: dict = Depends(require_permission("forms.manage"))):
+def list_form_submissions(
+    form_id: int,
+    limit: int = Query(300, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    _: dict = Depends(require_permission("forms.manage")),
+):
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, form_id, submitter_name, submitter_email, responses, status, staff_notes, created_at "
-            "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT 300",
-            (form_id,),
+            "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
+            (form_id, limit, offset),
         ).fetchall()
     return [
         {

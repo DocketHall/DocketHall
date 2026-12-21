@@ -16,8 +16,9 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { safeHttpUrl } from '../core/safeUrl.js';
+import { formatDateOnly } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
+import { hasFee, publicJson, startCheckout } from './publicJson.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -32,6 +33,7 @@ const EMPTY_REG = {
 export default function ProgramsPublicSection({ me = null, stripeEnabled = false }) {
   const initialContact = loadKnownContact(me);
   const [programs, setPrograms] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [selectedProg, setSelectedProg] = useState(null);
   const [regForm, setRegForm] = useState({
     ...EMPTY_REG,
@@ -51,16 +53,15 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const [lookupNum, setLookupNum] = useState('');
   const [lookupRes, setLookupRes] = useState(null);
   const [lookupErr, setLookupErr] = useState('');
+  const [lookupBusy, setLookupBusy] = useState(false);
 
   const loadPrograms = useCallback(async () => {
     try {
-      const r = await fetch('/api/calendar/programs/public');
-      if (r.ok) {
-        const d = await r.json();
-        setPrograms(Array.isArray(d) ? d : []);
-      }
-    } catch {
-      // ignore public load errors
+      const d = await publicJson('/api/calendar/programs/public');
+      setPrograms(Array.isArray(d) ? d : []);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err.message);
     }
   }, []);
 
@@ -68,7 +69,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     loadPrograms();
   }, [loadPrograms]);
 
-  if (!programs.length && !lastReg) return null;
+  if (!programs.length && !lastReg && !loadError) return null;
 
   async function submitRegistration(e) {
     e.preventDefault();
@@ -77,14 +78,12 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     setRegMsg(null);
     setLastReg(null);
     try {
-      const r = await fetch(`/api/calendar/programs/${selectedProg.id}/register`, {
+      const d = await publicJson(`/api/calendar/programs/${selectedProg.id}/register`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify(regForm),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.detail || 'Registration failed');
+      }, 'Registration failed');
       setLastReg(d);
+      setLookupNum(d.registration_number || '');
       saveKnownContact({
         email: regForm.contact_email,
         phone: regForm.contact_phone,
@@ -110,24 +109,14 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   async function startPayment(reg) {
     setPaying(true);
     try {
-      const r = await fetch('/api/payments/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
-          item_type: 'program_registration',
-          item_id: reg.id,
-          reference_number: reg.registration_number || '',
-        }),
-      });
-      const d = await r.json().catch(() => ({}));
-      const safeUrl = safeHttpUrl(d?.checkout_url);
-      if (!r.ok || !safeUrl) throw new Error(d.detail || 'Unable to start payment');
-      window.location.href = safeUrl;
+      await startCheckout('program_registration', reg.id, reg.registration_number);
     } catch (err) {
       setRegMsg({ isError: true, text: err.message || 'Payment failed' });
       setPaying(false);
     }
   }
+
+  const canPay = (reg) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasFee(reg.fee_amount);
 
   return (
     <div className="card" style={{ marginTop: '1rem' }}>
@@ -150,7 +139,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           }}
         >
           <div>{regMsg.text}</div>
-          {!regMsg.isError && lastReg && stripeEnabled && lastReg.payment_status === 'unpaid' && lastReg.status === 'confirmed' && (
+          {!regMsg.isError && canPay(lastReg) && (
             <button
               type="button"
               className="btn sm primary"
@@ -161,6 +150,13 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
               {paying ? 'Redirecting…' : `Pay Registration Fee (${lastReg.fee_amount})`}
             </button>
           )}
+        </div>
+      )}
+
+      {loadError && (
+        <div role="alert" className="error-msg">
+          Programs could not be loaded: {loadError}{' '}
+          <button type="button" className="btn sm" onClick={loadPrograms}>Try Again</button>
         </div>
       )}
 
@@ -188,7 +184,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                   <span className="badge">{p.category}</span>
                 </div>
                 <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
-                  {p.start_date}{p.end_date ? ` – ${p.end_date}` : ''}
+                  {formatDateOnly(p.start_date)}{p.end_date ? ` – ${formatDateOnly(p.end_date)}` : ''}
                   {p.schedule_summary ? ` · ${p.schedule_summary}` : ''}
                 </div>
                 {(p.location || p.age_group || p.instructor) && (
@@ -246,32 +242,32 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.55rem' }}>
             <div>
               <label htmlFor="prog-part-name">Participant Name *</label>
-              <input id="prog-part-name" autoComplete="name" required value={regForm.participant_name} onChange={(e) => setRegForm((f) => ({ ...f, participant_name: e.target.value }))} />
+              <input id="prog-part-name" autoComplete="name" required value={regForm.participant_name} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, participant_name: value })); }} />
             </div>
             <div>
               <label htmlFor="prog-part-age">Participant Age</label>
-              <input id="prog-part-age" value={regForm.participant_age} onChange={(e) => setRegForm((f) => ({ ...f, participant_age: e.target.value }))} placeholder="Optional" />
+              <input id="prog-part-age" value={regForm.participant_age} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, participant_age: value })); }} placeholder="Optional" />
             </div>
             <div>
               <label htmlFor="prog-guardian">Parent / Guardian (if youth)</label>
-              <input id="prog-guardian" value={regForm.guardian_name} onChange={(e) => setRegForm((f) => ({ ...f, guardian_name: e.target.value }))} />
+              <input id="prog-guardian" value={regForm.guardian_name} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, guardian_name: value })); }} />
             </div>
             <div>
               <label htmlFor="prog-email">Contact Email *</label>
-              <input id="prog-email" type="email" autoComplete="email" required value={regForm.contact_email} onChange={(e) => setRegForm((f) => ({ ...f, contact_email: e.target.value }))} />
+              <input id="prog-email" type="email" autoComplete="email" required value={regForm.contact_email} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, contact_email: value })); }} />
             </div>
             <div>
               <label htmlFor="prog-phone">Contact Phone</label>
-              <input id="prog-phone" type="tel" autoComplete="tel" value={regForm.contact_phone} onChange={(e) => setRegForm((f) => ({ ...f, contact_phone: e.target.value }))} />
+              <input id="prog-phone" type="tel" autoComplete="tel" value={regForm.contact_phone} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, contact_phone: value })); }} />
             </div>
             <div>
               <label htmlFor="prog-emerg">Emergency Contact</label>
-              <input id="prog-emerg" value={regForm.emergency_contact} onChange={(e) => setRegForm((f) => ({ ...f, emergency_contact: e.target.value }))} placeholder="Name & phone" />
+              <input id="prog-emerg" value={regForm.emergency_contact} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, emergency_contact: value })); }} placeholder="Name & phone" />
             </div>
           </div>
           <div>
             <label htmlFor="prog-notes">Notes / Allergies</label>
-            <textarea id="prog-notes" rows={2} value={regForm.notes} onChange={(e) => setRegForm((f) => ({ ...f, notes: e.target.value }))} />
+            <textarea id="prog-notes" rows={2} value={regForm.notes} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, notes: value })); }} />
           </div>
           <div>
             <button type="submit" className="btn sm primary" disabled={submitting}>
@@ -290,31 +286,43 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             e.preventDefault();
             setLookupErr('');
             setLookupRes(null);
+            setLookupBusy(true);
             try {
-              const r = await fetch(`/api/calendar/programs/registrations/public-lookup?registration_number=${encodeURIComponent(lookupNum.trim())}`);
-              const d = await r.json().catch(() => ({}));
-              if (!r.ok) throw new Error(d.detail || 'Registration not found');
-              setLookupRes(d);
+              setLookupRes(await publicJson(
+                `/api/calendar/programs/registrations/public-lookup?registration_number=${encodeURIComponent(lookupNum.trim())}`,
+                {},
+                'Registration not found',
+              ));
             } catch (ex) {
-              setLookupErr(ex.message || 'Not found');
+              setLookupErr(ex.message);
+            } finally {
+              setLookupBusy(false);
             }
           }}
         >
           <input
             aria-label="Registration number"
+            required
             placeholder="Enter Registration # (e.g. REG-2026-0001)"
             value={lookupNum}
             onChange={(e) => setLookupNum(e.target.value)}
             style={{ flex: 1 }}
           />
-          <button type="submit" className="btn sm">Check Status</button>
+          <button type="submit" className="btn sm" disabled={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</button>
         </form>
         {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
         {lookupRes && (
           <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
-            <strong>{lookupRes.registration_number}</strong> — {lookupRes.participant_name} in {lookupRes.program_title}{' '}
+            <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <span className="badge draft">{lookupRes.status}</span>{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
+            {canPay(lookupRes) && (
+              <div style={{ marginTop: '.5rem' }}>
+                <button type="button" className="btn sm primary" disabled={paying} onClick={() => startPayment(lookupRes)}>
+                  {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

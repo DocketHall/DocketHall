@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
@@ -211,6 +211,8 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const [fullChapters, setFullChapters] = useState([]);
   const [searchResults, setSearchResults] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [q, setQ] = useState('');
   const [viewMode, setViewMode] = useState('overview'); // 'overview' | 'chapter' | 'section' | 'search'
   const [activeChapterId, setActiveChapterId] = useState(null);
@@ -224,6 +226,17 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const [expandedSections, setExpandedSections] = useState({});
   const [copiedKey, setCopiedKey] = useState('');
   const [companionIds, setCompanionIds] = useState(() => new Set());
+
+  const headingRef = useRef(null);
+  const qRef = useRef('');
+  const [focusRequest, setFocusRequest] = useState(0);
+  useEffect(() => {
+    qRef.current = q.trim();
+  }, [q]);
+  // Move focus into the page that was just opened, once its heading is on screen
+  useEffect(() => {
+    if (focusRequest) headingRef.current?.focus({ preventScroll: true });
+  }, [focusRequest]);
 
   const cityTitle = (branding?.city_title || '').trim();
 
@@ -277,6 +290,8 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
       const el = document.getElementById(anchorId);
       if (el) {
         el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+        el.tabIndex = -1;
+        el.focus({ preventScroll: true });
         el.classList.add('code-lib-flash');
         setTimeout(() => el.classList.remove('code-lib-flash'), 1800);
       }
@@ -291,79 +306,118 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
       .catch(() => setCompanionIds(new Set()));
   }, []);
 
-  // Load initial full tree & handle standalone deep-link (?ch=..., ?sec=..., #sub-...)
-  useEffect(() => {
-    setLoading(true);
-    fetch('/api/codification/public')
-      .then((r) => (r.ok ? r.json() : { chapters: [] }))
-      .then((data) => {
-        const list = Array.isArray(data?.chapters) ? data.chapters : [];
-        setFullChapters(list);
-
-        const targetSec = (
-          (standalone ? new URLSearchParams(window.location.search).get('sec') : '') ||
-          initialSection ||
-          ''
-        ).trim().toLowerCase();
-        const hashAnchor = standalone && window.location.hash ? window.location.hash.replace(/^#/, '') : '';
-
-        if (targetSec) {
-          for (const ch of list) {
-            const flat = flattenTreeSections(ch.sections || [], ch, []);
-            const found = flat.find(
-              (s) => String(s.section_number || '').trim().toLowerCase() === targetSec || String(s.id) === targetSec,
-            );
-            if (found) {
-              setViewMode('section');
-              setActiveChapterId(ch.id);
-              setActiveSectionId(found.id);
-              setActiveAnchorId(hashAnchor);
-              setExpandedChapters((prev) => ({ ...prev, [ch.id]: true }));
-              const expandMap = { [found.id]: true };
-              for (const anc of found.ancestors || []) expandMap[anc.id] = true;
-              setExpandedSections((prev) => ({ ...prev, ...expandMap }));
-              if (hashAnchor) scrollToAnchor(hashAnchor);
-              return;
-            }
-          }
+  /** Show what the address bar names: a section, a chapter, or the overview. */
+  const showFromUrl = useCallback((list) => {
+    const params = new URLSearchParams(window.location.search);
+    let target = initialSection || '';
+    if (standalone) {
+      target = params.get('sec') || initialSection || '';
+    } else {
+      const m = window.location.pathname.match(/^\/codification(?:\/([^/]+))?\/?$/);
+      if (m) {
+        try {
+          target = decodeURIComponent(m[1] || '');
+        } catch {
+          target = '';
         }
+      }
+    }
+    target = target.trim().toLowerCase();
+    const hashAnchor = window.location.hash.replace(/^#/, '');
+    setInlineAllChildren(false);
 
-        const chTarget = standalone
-          ? (new URLSearchParams(window.location.search).get('ch') || '').trim().toLowerCase()
-          : targetSec;
-        if (chTarget) {
-          const foundCh = list.find(
-            (c) => String(c.code_prefix || '').trim().toLowerCase() === chTarget || String(c.id) === chTarget,
-          );
-          if (foundCh) {
-            setViewMode('chapter');
-            setActiveChapterId(foundCh.id);
-            setExpandedChapters((prev) => ({ ...prev, [foundCh.id]: true }));
-          }
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    if (target) {
+      for (const ch of list) {
+        const found = flattenTreeSections(ch.sections || [], ch, []).find(
+          (s) => String(s.section_number || '').trim().toLowerCase() === target || String(s.id) === target,
+        );
+        if (!found) continue;
+        setViewMode('section');
+        setActiveChapterId(ch.id);
+        setActiveSectionId(found.id);
+        setActiveAnchorId(hashAnchor);
+        setExpandedChapters((prev) => ({ ...prev, [ch.id]: true }));
+        const expandMap = { [found.id]: true };
+        for (const anc of found.ancestors || []) expandMap[anc.id] = true;
+        setExpandedSections((prev) => ({ ...prev, ...expandMap }));
+        if (hashAnchor) scrollToAnchor(hashAnchor);
+        return;
+      }
+    }
+
+    const chTarget = standalone ? (params.get('ch') || '').trim().toLowerCase() : target;
+    const foundCh = chTarget && list.find(
+      (c) => String(c.code_prefix || '').trim().toLowerCase() === chTarget || String(c.id) === chTarget,
+    );
+    setActiveSectionId(null);
+    setActiveAnchorId('');
+    if (foundCh) {
+      setViewMode('chapter');
+      setActiveChapterId(foundCh.id);
+      setExpandedChapters((prev) => ({ ...prev, [foundCh.id]: true }));
+    } else {
+      setViewMode(qRef.current ? 'search' : 'overview');
+      setActiveChapterId(null);
+    }
   }, [initialSection, standalone, scrollToAnchor]);
+
+  const loadCode = useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      const r = await fetch('/api/codification/public');
+      if (!r.ok) throw new Error('City Code request failed');
+      const data = await r.json();
+      setFullChapters(Array.isArray(data?.chapters) ? data.chapters : []);
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCode();
+  }, [loadCode]);
+
+  // Follow the address once the code has loaded, and again on Back and Forward
+  useEffect(() => {
+    if (!fullChapters.length) return undefined;
+    showFromUrl(fullChapters);
+    const onPop = () => {
+      if (!standalone && !window.location.pathname.startsWith('/codification')) return;
+      showFromUrl(fullChapters);
+      setFocusRequest((n) => n + 1);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [fullChapters, showFromUrl, standalone]);
 
   // Debounced backend search when q changes
   useEffect(() => {
     const term = q.trim();
     if (!term) {
       setSearchResults(null);
+      setSearchFailed(false);
       setViewMode((prev) => (prev === 'search' ? 'overview' : prev));
       return undefined;
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       fetch(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : { chapters: [] }))
+        .then((r) => {
+          if (!r.ok) throw new Error('City Code search failed');
+          return r.json();
+        })
         .then((d) => {
           const list = Array.isArray(d?.chapters) ? d.chapters : [];
           setSearchResults(list);
+          setSearchFailed(false);
           setViewMode('search');
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!controller.signal.aborted) setSearchFailed(true);
+        });
     }, 200);
     return () => {
       clearTimeout(timer);
@@ -410,6 +464,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     setActiveAnchorId('');
     setInlineAllChildren(false);
     updateUrl('overview');
+    setFocusRequest((n) => n + 1);
   }, [updateUrl]);
 
   const openChapter = useCallback((chap) => {
@@ -421,6 +476,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     setInlineAllChildren(false);
     setExpandedChapters((prev) => ({ ...prev, [chap.id]: true }));
     updateUrl('chapter', chap.code_prefix);
+    setFocusRequest((n) => n + 1);
   }, [updateUrl]);
 
   const openSection = useCallback((secOrTarget, anchorId = '') => {
@@ -441,6 +497,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     if (anchorId) {
       scrollToAnchor(anchorId);
     } else if (typeof window !== 'undefined') {
+      setFocusRequest((n) => n + 1);
       const readerEl = document.getElementById('code-lib-reader-top');
       readerEl?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }
@@ -579,7 +636,9 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
             {loading ? (
               <p className="muted" style={{ fontSize: '.85rem', padding: '.5rem' }}>Loading code…</p>
             ) : !tocChapters.length ? (
-              <p className="muted" style={{ fontSize: '.85rem', padding: '.5rem' }}>No matching sections.</p>
+              <p className="muted" style={{ fontSize: '.85rem', padding: '.5rem' }}>
+                {loadFailed ? 'The contents could not be loaded.' : 'No matching sections.'}
+              </p>
             ) : (
               <div className="code-lib-toc-tree">
                 {tocChapters.map((ch) => {
@@ -692,10 +751,16 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
             </div>
           )}
 
+          {searchFailed && (
+            <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+              The search did not work. Check your connection and change the search to try again.
+            </div>
+          )}
+
           {/* MODE 1: SEARCH RESULTS */}
           {viewMode === 'search' && (
             <div>
-              <ReaderHeading style={{ marginTop: 0, fontSize: '1.3rem' }}>
+              <ReaderHeading ref={headingRef} tabIndex={-1} style={{ marginTop: 0, fontSize: '1.3rem' }}>
                 Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
               </ReaderHeading>
               {!flatSearchHitsByChapter.length ? (
@@ -746,7 +811,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           {viewMode === 'overview' && (
             <div>
               <div className="code-lib-cover">
-                <ReaderHeading style={{ margin: '0 0 .35rem' }}>
+                <ReaderHeading ref={headingRef} tabIndex={-1} style={{ margin: '0 0 .35rem' }}>
                   {cityTitle ? `Code of Ordinances — ${cityTitle}` : 'Municipal Code of Ordinances'}
                 </ReaderHeading>
                 <p className="muted" style={{ margin: 0 }}>
@@ -756,6 +821,11 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
 
               {loading ? (
                 <p className="muted">Loading Code of Ordinances…</p>
+              ) : loadFailed ? (
+                <div className="error-msg" role="alert">
+                  The Code of Ordinances could not be loaded. Check your connection and try again.{' '}
+                  <button type="button" className="btn sm" onClick={loadCode}>Try again</button>
+                </div>
               ) : !fullChapters.length ? (
                 <p className="muted">No published code chapters are currently available.</p>
               ) : (
@@ -818,7 +888,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   <div className="muted" style={{ fontSize: '.85rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>
                     Chapter {activeChapter.code_prefix}
                   </div>
-                  <ReaderHeading style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>{activeChapter.title}</ReaderHeading>
+                  <ReaderHeading ref={headingRef} tabIndex={-1} style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>{activeChapter.title}</ReaderHeading>
                   {activeChapter.description && <p className="muted" style={{ margin: '.35rem 0 0' }}>{activeChapter.description}</p>}
                 </div>
                 <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
@@ -861,7 +931,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                     {activeSection.chapter_prefix} — {activeSection.chapter_title}
                     {activeSection.article ? ` · ${activeSection.article}` : ''}
                   </div>
-                  <ReaderHeading style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>
+                  <ReaderHeading ref={headingRef} tabIndex={-1} style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>
                     {activeSection.node_type === 'article' || activeSection.node_type === 'division'
                       ? `${activeSection.section_number} — ${activeSection.title}`
                       : `Sec. ${activeSection.section_number}. — ${activeSection.title}`}

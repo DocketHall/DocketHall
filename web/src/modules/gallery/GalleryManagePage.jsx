@@ -15,9 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
 import { useConfirmDialog, confirmAction } from '../../core/ConfirmDialog.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { changedFields, toDatetimeLocalValue } from '../../core/formFields.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 const EMPTY_ALBUM = {
@@ -39,21 +42,67 @@ const EMPTY_PHOTO_FORM = {
   set_as_cover: false,
 };
 
+function albumPayload(form) {
+  return {
+    title: form.title.trim(),
+    description: (form.description || '').trim(),
+    sort_order: Number(form.sort_order) || 0,
+    is_public: Boolean(form.is_public),
+    allow_likes: Boolean(form.allow_likes),
+  };
+}
+
+function photoToForm(p) {
+  return {
+    id: p.id,
+    title: p.title || '',
+    alt_text: p.alt_text || '',
+    caption: p.caption || '',
+    credit: p.credit || '',
+    is_published: Boolean(p.is_published),
+    publish_at: toDatetimeLocalValue(p.publish_at),
+    expires_at: (p.expires_at || '').slice(0, 10),
+  };
+}
+
+function photoPayload(form) {
+  return {
+    title: form.title.trim(),
+    alt_text: form.alt_text.trim(),
+    caption: form.caption.trim(),
+    credit: form.credit.trim(),
+    is_published: Boolean(form.is_published),
+    publish_at: form.publish_at ? new Date(form.publish_at).toISOString() : null,
+    expires_at: form.expires_at || null,
+  };
+}
+
+function photoStatus(p) {
+  if (!p.is_published) return 'Draft';
+  if (p.publish_at && new Date(p.publish_at) > new Date()) return `Scheduled for ${formatDate(p.publish_at)}`;
+  return 'Published';
+}
+
 export default function GalleryManagePage() {
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const [albums, setAlbums] = useState([]);
   const [selectedAlbumId, setSelectedAlbumId] = useState(null);
   const [photos, setPhotos] = useState([]);
+  const photosPg = usePagination(photos, 50);
+  const [albumsError, setAlbumsError] = useState('');
+  const [photosError, setPhotosError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   // Album create/edit
   const [editingAlbumId, setEditingAlbumId] = useState(null);
+  const [editingAlbum, setEditingAlbum] = useState(null);
   const [albumForm, setAlbumForm] = useState({ ...EMPTY_ALBUM });
 
   // Photo upload
   const [photoFile, setPhotoFile] = useState(null);
+  const [photoInputKey, setPhotoInputKey] = useState(0);
   const [photoForm, setPhotoForm] = useState({ ...EMPTY_PHOTO_FORM });
 
   // Photo edit
@@ -65,34 +114,43 @@ export default function GalleryManagePage() {
       const list = await api('/api/gallery/albums');
       const arr = Array.isArray(list) ? list : [];
       setAlbums(arr);
+      setAlbumsError('');
       if (selectedAlbumId && !arr.some((a) => a.id === selectedAlbumId)) {
         setSelectedAlbumId(null);
       }
     } catch (err) {
-      showToast(err.message || 'Failed to load photo albums', 'error');
+      setAlbumsError(err.message || 'Request failed');
     } finally {
       setLoading(false);
     }
-  }, [selectedAlbumId, showToast]);
+  }, [selectedAlbumId]);
 
+  const photosSeqRef = useRef(0);
   const loadPhotos = useCallback(async (albumId) => {
+    const seq = ++photosSeqRef.current;
+    setPhotosError('');
     if (!albumId) {
       setPhotos([]);
       return;
     }
     try {
-      const list = await api(`/api/gallery/photos?album_id=${albumId}`);
-      setPhotos(Array.isArray(list) ? list : []);
+      const list = await fetchAllPages(`/api/gallery/photos?album_id=${albumId}`);
+      if (seq === photosSeqRef.current) setPhotos(list);
     } catch (err) {
-      showToast(err.message || 'Failed to load album photos', 'error');
+      if (seq !== photosSeqRef.current) return;
+      setPhotos([]);
+      setPhotosError(err.message || 'Request failed');
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     loadAlbums();
   }, [loadAlbums]);
 
   useEffect(() => {
+    // Never leave another album's photos under this album's title.
+    setPhotos([]);
+    setEditingPhoto(null);
     loadPhotos(selectedAlbumId);
   }, [selectedAlbumId, loadPhotos]);
 
@@ -106,17 +164,11 @@ export default function GalleryManagePage() {
     }
     setBusy(true);
     try {
-      const payload = {
-        title: albumForm.title.trim(),
-        description: albumForm.description.trim(),
-        sort_order: Number(albumForm.sort_order) || 0,
-        is_public: Boolean(albumForm.is_public),
-        allow_likes: Boolean(albumForm.allow_likes),
-      };
+      const payload = albumPayload(albumForm);
       if (editingAlbumId) {
         await api(`/api/gallery/albums/${editingAlbumId}`, {
           method: 'PATCH',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(changedFields(payload, albumPayload(editingAlbum))),
         });
         showToast('Album updated', 'ok');
       } else {
@@ -171,7 +223,7 @@ export default function GalleryManagePage() {
       fd.append('caption', photoForm.caption.trim());
       fd.append('credit', photoForm.credit.trim());
       fd.append('is_published', photoForm.is_published ? 'true' : 'false');
-      if (photoForm.publish_at) fd.append('publish_at', photoForm.publish_at);
+      if (photoForm.publish_at) fd.append('publish_at', new Date(photoForm.publish_at).toISOString());
       if (photoForm.expires_at) fd.append('expires_at', photoForm.expires_at);
       fd.append('set_as_cover', photoForm.set_as_cover ? 'true' : 'false');
       await api(`/api/gallery/albums/${selectedAlbumId}/photos`, {
@@ -180,6 +232,7 @@ export default function GalleryManagePage() {
       });
       showToast('Photo uploaded to album', 'ok');
       setPhotoFile(null);
+      setPhotoInputKey((k) => k + 1);
       setPhotoForm({ ...EMPTY_PHOTO_FORM });
       await Promise.all([loadPhotos(selectedAlbumId), loadAlbums()]);
     } catch (err) {
@@ -200,18 +253,11 @@ export default function GalleryManagePage() {
     try {
       await api(`/api/gallery/photos/${editingPhoto.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          title: editingPhoto.title.trim(),
-          alt_text: editingPhoto.alt_text.trim(),
-          caption: editingPhoto.caption.trim(),
-          credit: editingPhoto.credit.trim(),
-          is_published: Boolean(editingPhoto.is_published),
-          expires_at: editingPhoto.expires_at || '',
-        }),
+        body: JSON.stringify(changedFields(photoPayload(editingPhoto), photoPayload(photoToForm(editingPhoto.original)))),
       });
       showToast('Photo details updated', 'ok');
       setEditingPhoto(null);
-      await loadPhotos(selectedAlbumId);
+      await Promise.all([loadPhotos(selectedAlbumId), loadAlbums()]);
     } catch (err) {
       showToast(err.message || 'Failed to update photo', 'error');
     } finally {
@@ -286,7 +332,7 @@ export default function GalleryManagePage() {
                 required
                 placeholder="e.g. Summer Concert Series 2026"
                 value={albumForm.title}
-                onChange={(e) => setAlbumForm((f) => ({ ...f, title: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
               />
             </div>
             <div className="field" style={{ width: 120 }}>
@@ -295,7 +341,7 @@ export default function GalleryManagePage() {
                 id="gal-album-sort"
                 type="number"
                 value={albumForm.sort_order}
-                onChange={(e) => setAlbumForm((f) => ({ ...f, sort_order: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, sort_order: value })); }}
               />
             </div>
           </div>
@@ -305,7 +351,7 @@ export default function GalleryManagePage() {
               id="gal-album-desc"
               placeholder="Short summary shown under the album title"
               value={albumForm.description}
-              onChange={(e) => setAlbumForm((f) => ({ ...f, description: e.target.value }))}
+              onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, description: value })); }}
             />
           </div>
           <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
@@ -314,7 +360,7 @@ export default function GalleryManagePage() {
                 type="checkbox"
                 style={{ width: 'auto' }}
                 checked={albumForm.is_public}
-                onChange={(e) => setAlbumForm((f) => ({ ...f, is_public: e.target.checked }))}
+                onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, is_public: checked })); }}
               />
               Show on Public Gallery
             </label>
@@ -323,7 +369,7 @@ export default function GalleryManagePage() {
                 type="checkbox"
                 style={{ width: 'auto' }}
                 checked={albumForm.allow_likes}
-                onChange={(e) => setAlbumForm((f) => ({ ...f, allow_likes: e.target.checked }))}
+                onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, allow_likes: checked })); }}
               />
               Allow Thumbs-Up Favorites
             </label>
@@ -352,6 +398,11 @@ export default function GalleryManagePage() {
         <h2 style={{ marginTop: 0 }}>Albums ({albums.length})</h2>
         {loading ? (
           <p className="muted">Loading albums…</p>
+        ) : albumsError ? (
+          <div role="alert" className="error-msg">
+            Albums could not be loaded: {albumsError}{' '}
+            <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
+          </div>
         ) : albums.length === 0 ? (
           <p className="muted">No photo albums yet. Create one above to start uploading pictures.</p>
         ) : (
@@ -386,6 +437,7 @@ export default function GalleryManagePage() {
                   <button
                     type="button"
                     className={`btn sm${selectedAlbumId === alb.id ? ' primary' : ''}`}
+                    aria-label={`${selectedAlbumId === alb.id ? 'Managing Photos' : 'Manage Photos'}: ${alb.title}`}
                     onClick={() => setSelectedAlbumId(alb.id)}
                   >
                     {selectedAlbumId === alb.id ? 'Managing Photos' : 'Manage Photos'}
@@ -396,6 +448,7 @@ export default function GalleryManagePage() {
                     aria-label={`Edit album ${alb.title}`}
                     onClick={() => {
                       setEditingAlbumId(alb.id);
+                      setEditingAlbum(alb);
                       setAlbumForm({
                         title: alb.title,
                         description: alb.description || '',
@@ -407,7 +460,7 @@ export default function GalleryManagePage() {
                   >
                     Edit
                   </button>
-                  <button type="button" className="btn sm danger" onClick={() => deleteAlbum(alb)}>
+                  <button type="button" className="btn sm danger" aria-label={`Delete album ${alb.title}`} onClick={() => deleteAlbum(alb)}>
                     Delete
                   </button>
                 </div>
@@ -426,6 +479,7 @@ export default function GalleryManagePage() {
               <div className="field" style={{ flex: 1, minWidth: 220 }}>
                 <label htmlFor="gal-photo-file">Image File (PNG, JPEG, GIF, WebP) *</label>
                 <input aria-required="true"
+                  key={photoInputKey}
                   id="gal-photo-file"
                   type="file"
                   accept="image/png,image/jpeg,image/gif,image/webp"
@@ -438,7 +492,7 @@ export default function GalleryManagePage() {
                   id="gal-photo-title"
                   placeholder="e.g. Lakefront Pavilion Ribbon Cutting"
                   value={photoForm.title}
-                  onChange={(e) => setPhotoForm((f) => ({ ...f, title: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, title: value })); }}
                 />
               </div>
             </div>
@@ -449,7 +503,7 @@ export default function GalleryManagePage() {
                 required
                 placeholder="Describe what is visible in the photo, e.g. Mayor and residents cutting a red ribbon at the park pavilion"
                 value={photoForm.alt_text}
-                onChange={(e) => setPhotoForm((f) => ({ ...f, alt_text: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, alt_text: value })); }}
               />
             </div>
             <div className="row">
@@ -459,7 +513,7 @@ export default function GalleryManagePage() {
                   id="gal-photo-caption"
                   placeholder="Displayed below the photo in slideshow view"
                   value={photoForm.caption}
-                  onChange={(e) => setPhotoForm((f) => ({ ...f, caption: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, caption: value })); }}
                 />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -468,7 +522,7 @@ export default function GalleryManagePage() {
                   id="gal-photo-credit"
                   placeholder="e.g. Photo by Jane Doe"
                   value={photoForm.credit}
-                  onChange={(e) => setPhotoForm((f) => ({ ...f, credit: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, credit: value })); }}
                 />
               </div>
             </div>
@@ -479,7 +533,7 @@ export default function GalleryManagePage() {
                   id="gal-photo-start"
                   type="datetime-local"
                   value={photoForm.publish_at}
-                  onChange={(e) => setPhotoForm((f) => ({ ...f, publish_at: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, publish_at: value })); }}
                 />
               </div>
               <div className="field" style={{ minWidth: 170 }}>
@@ -488,7 +542,7 @@ export default function GalleryManagePage() {
                   id="gal-photo-stop"
                   type="date"
                   value={photoForm.expires_at}
-                  onChange={(e) => setPhotoForm((f) => ({ ...f, expires_at: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, expires_at: value })); }}
                 />
               </div>
             </div>
@@ -498,7 +552,7 @@ export default function GalleryManagePage() {
                   type="checkbox"
                   style={{ width: 'auto' }}
                   checked={photoForm.is_published}
-                  onChange={(e) => setPhotoForm((f) => ({ ...f, is_published: e.target.checked }))}
+                  onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, is_published: checked })); }}
                 />
                 Published
               </label>
@@ -507,7 +561,7 @@ export default function GalleryManagePage() {
                   type="checkbox"
                   style={{ width: 'auto' }}
                   checked={photoForm.set_as_cover}
-                  onChange={(e) => setPhotoForm((f) => ({ ...f, set_as_cover: e.target.checked }))}
+                  onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, set_as_cover: checked })); }}
                 />
                 Set as Album Cover
               </label>
@@ -526,7 +580,7 @@ export default function GalleryManagePage() {
                   <input
                     id="edit-photo-title"
                     value={editingPhoto.title}
-                    onChange={(e) => setEditingPhoto((p) => ({ ...p, title: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, title: value })); }}
                   />
                 </div>
                 <div className="field" style={{ flex: 1 }}>
@@ -534,7 +588,7 @@ export default function GalleryManagePage() {
                   <input
                     id="edit-photo-credit"
                     value={editingPhoto.credit}
-                    onChange={(e) => setEditingPhoto((p) => ({ ...p, credit: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, credit: value })); }}
                   />
                 </div>
               </div>
@@ -544,7 +598,7 @@ export default function GalleryManagePage() {
                   id="edit-photo-alt"
                   required
                   value={editingPhoto.alt_text}
-                  onChange={(e) => setEditingPhoto((p) => ({ ...p, alt_text: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, alt_text: value })); }}
                 />
               </div>
               <div className="row">
@@ -553,7 +607,16 @@ export default function GalleryManagePage() {
                   <input
                     id="edit-photo-caption"
                     value={editingPhoto.caption}
-                    onChange={(e) => setEditingPhoto((p) => ({ ...p, caption: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, caption: value })); }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-photo-start">Start Display Date/Time</label>
+                  <input
+                    id="edit-photo-start"
+                    type="datetime-local"
+                    value={editingPhoto.publish_at}
+                    onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, publish_at: value })); }}
                   />
                 </div>
                 <div className="field">
@@ -562,10 +625,19 @@ export default function GalleryManagePage() {
                     id="edit-photo-stop"
                     type="date"
                     value={editingPhoto.expires_at || ''}
-                    onChange={(e) => setEditingPhoto((p) => ({ ...p, expires_at: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, expires_at: value })); }}
                   />
                 </div>
               </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', marginBottom: '.75rem' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={editingPhoto.is_published}
+                  onChange={(e) => { const { checked } = e.target; setEditingPhoto((p) => ({ ...p, is_published: checked })); }}
+                />
+                Show This Photo to the Public
+              </label>
               <div className="actions">
                 <button type="submit" className="btn sm primary" disabled={busy}>Save Photo</button>
                 <button type="button" className="btn sm" onClick={() => setEditingPhoto(null)}>Cancel</button>
@@ -573,11 +645,16 @@ export default function GalleryManagePage() {
             </form>
           )}
 
-          {photos.length === 0 ? (
+          {photosError ? (
+            <div role="alert" className="error-msg">
+              Photos could not be loaded: {photosError}{' '}
+              <button type="button" className="btn sm" onClick={() => loadPhotos(selectedAlbumId)}>Try Again</button>
+            </div>
+          ) : photos.length === 0 ? (
             <p className="muted">No photos in this album yet.</p>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.75rem' }}>
-              {photos.map((p) => {
+              {photosPg.pageItems.map((p) => {
                 const isCover = selectedAlbum.cover_photo_id === p.id;
                 return (
                   <div key={p.id} className="item-card" style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
@@ -594,19 +671,19 @@ export default function GalleryManagePage() {
                     {p.caption && <div style={{ fontSize: '.82rem' }}>{p.caption}</div>}
                     {p.credit && <div className="muted" style={{ fontSize: '.76rem' }}>Credit: {p.credit}</div>}
                     <div className="muted" style={{ fontSize: '.75rem' }}>
-                      👍 {p.likes_count || 0} · {p.is_published ? 'Published' : 'Draft'}
+                      👍 {p.likes_count || 0} · {photoStatus(p)}
                       {p.expires_at ? ` · Stops ${formatDate(p.expires_at)}` : ''}
                     </div>
                     <div className="actions" style={{ marginTop: 'auto', flexWrap: 'wrap' }}>
                       {!isCover && (
-                        <button type="button" className="btn sm" onClick={() => setAlbumCover(p.id)}>
+                        <button type="button" className="btn sm" aria-label={`Set ${p.title || 'photo'} as album cover`} onClick={() => setAlbumCover(p.id)}>
                           Set Cover
                         </button>
                       )}
-                      <button type="button" className="btn sm" onClick={() => copyMarkdown(p)}>
+                      <button type="button" className="btn sm" aria-label={`Copy ${p.title || 'photo'} for blog`} onClick={() => copyMarkdown(p)}>
                         Copy for Blog
                       </button>
-                      <button type="button" className="btn sm" aria-label={`Edit photo ${p.title || p.id}`} onClick={() => setEditingPhoto({ ...p, expires_at: p.expires_at ? p.expires_at.slice(0, 10) : '' })}>
+                      <button type="button" className="btn sm" aria-label={`Edit photo ${p.title || p.id}`} onClick={() => setEditingPhoto({ ...photoToForm(p), original: p })}>
                         Edit
                       </button>
                       <button type="button" className="btn sm danger" aria-label={`Delete photo ${p.title || p.id}`} onClick={() => deletePhoto(p)}>
@@ -618,6 +695,10 @@ export default function GalleryManagePage() {
               })}
             </div>
           )}
+          <Pagination
+            page={photosPg.page} totalPages={photosPg.totalPages} totalItems={photosPg.totalItems} pageSize={photosPg.pageSize}
+            onPageChange={photosPg.setPage} onPageSizeChange={photosPg.setPageSize}
+          />
         </div>
       )}
       {confirmDialog}

@@ -40,7 +40,7 @@ describe('FormsManagePage workflow', () => {
           },
         ];
       }
-      if (path === '/api/forms/5/submissions') {
+      if (path.startsWith('/api/forms/5/submissions?')) {
         return [
           {
             id: 100,
@@ -64,7 +64,7 @@ describe('FormsManagePage workflow', () => {
     fireEvent.click(screen.getByRole('button', { name: /responses/i }));
 
     await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith('/api/forms/5/submissions');
+      expect(mockApi).toHaveBeenCalledWith('/api/forms/5/submissions?limit=500&offset=0');
       expect(screen.getByText(/More shade trees/i)).toBeInTheDocument();
     });
   });

@@ -42,7 +42,7 @@ from ..codification_parser import (
 from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
-from .routes import _norm_node_type, _validate_optional_source_pdf_url
+from .routes import _norm_node_type, _require_unchanged, _validate_optional_source_pdf_url
 from .schema import (
     MAX_CODE_PDF_BYTES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
@@ -54,6 +54,7 @@ logger = logging.getLogger(__name__)
 
 MAX_IMPORT_FILES = 50
 MAX_IMPORT_URLS = 50
+MAX_OVERRIDE_TREE_BYTES = 20 * 1024 * 1024
 
 
 from .url_discovery import (
@@ -65,6 +66,37 @@ _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000
 
 
+def _attach_source_pdf(
+    conn,
+    sec_id: int,
+    sec_num: str,
+    source_ref: str,
+    old_key: str,
+    user: dict,
+    stats: dict,
+) -> None:
+    """Attach the uploaded PDF a section was parsed from, applying the same policy as a direct PDF upload."""
+    from ..pdf_companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
+
+    pdf = (stats.get("_pdf_by_ref") or {}).get(source_ref)
+    if pdf is None:
+        stats["warnings"].append(f"Section {sec_num}: imported without its original PDF because the file was not included.")
+        return
+    fname, raw = pdf
+    try:
+        enforce_pdf_upload_policy(
+            conn, user, "codification", sec_id, raw, filename=fname, override_reason=stats.get("_override_reason", "")
+        )
+    except HTTPException as exc:
+        stats["warnings"].append(f"Section {sec_num}: text imported, but {fname} was not attached. {exc.detail}")
+        return
+    new_key = stats["_stage_pdf"](fname, raw)
+    conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (new_key, sec_id))
+    mark_companion_stale_if_changed(conn, "codification", sec_id, source_ref)
+    if old_key:
+        stats["_old_keys"].append(old_key)
+
+
 def _upsert_section_tree(
     conn,
     chap_id: int,
@@ -73,7 +105,7 @@ def _upsert_section_tree(
     overwrite_existing: bool,
     user: dict,
     stats: dict,
-    raw_by_key: dict[tuple[str, str], tuple[str, bytes]],
+    raw_by_key: dict,
     ch_key: str,
     is_published: bool = True,
     depth: int = 0,
@@ -127,6 +159,11 @@ def _upsert_section_tree(
             sec_id = existing_sec[0]
         elif existing_sec:
             sec_id = existing_sec[0]
+            if sec.get("text_incomplete") and (existing_sec[5] or "").strip():
+                stats["warnings"].append(
+                    f"Section {sec_num}: kept the existing text because some pages of the PDF could not be read."
+                )
+                body, child_nodes, ntype = "", [], existing_sec[2]
             from .routes import _validate_parent_ref
             _validate_parent_ref(conn, chap_id, sec_id, parent_id)
             next_title = existing_sec[3] if (existing_sec[3] and title.startswith("Section ")) else (title or existing_sec[3])
@@ -168,14 +205,9 @@ def _upsert_section_tree(
             else:
                 stats["children_created"] += 1
 
-        if parent_id is None:
-            staged_keys = stats.get("_staged_keys") or {}
-            pre_staged_key = staged_keys.get((ch_key, sec_num.lower()))
-            if pre_staged_key:
-                old_obj = existing_sec[8] if existing_sec else ""
-                conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (pre_staged_key, sec_id))
-                if old_obj and old_obj != pre_staged_key:
-                    stats.setdefault("_old_keys", []).append(old_obj)
+        source_ref = str(sec.get("source_ref") or "")
+        if source_ref and (overwrite_existing or not existing_sec):
+            _attach_source_pdf(conn, sec_id, sec_num, source_ref, existing_sec[8] if existing_sec else "", user, stats)
 
         if child_nodes:
             _upsert_section_tree(
@@ -200,13 +232,18 @@ def _append_parsed_to_chapters(
     merged_chapters: list[dict],
     chap_by_key: dict[str, dict],
     target_chap_info: dict | None,
-    raw_by_key: dict[tuple[str, str], tuple[str, bytes]] | None = None,
+    pdf_by_ref: dict[str, tuple[str, bytes]] | None = None,
     raw_bytes: bytes | None = None,
     safe_fname: str = "",
     source_pdf_url: str = "",
     fallback_title: str = "",
 ) -> None:
     is_single = parsed.get("kind") == "section"
+    source_ref = ""
+    if is_single and pdf_by_ref is not None and raw_bytes is not None:
+        # A content hash still identifies the file after a section is renumbered in the preview
+        source_ref = hashlib.sha256(raw_bytes).hexdigest()
+        pdf_by_ref[source_ref] = (safe_fname or "section.pdf", raw_bytes)
     for ch in parsed.get("chapters", []):
         ch_prefix = target_chap_info["code_prefix"] if target_chap_info else ch["code_prefix"]
         ch_title = target_chap_info["title"] if target_chap_info else ch["title"]
@@ -223,9 +260,11 @@ def _append_parsed_to_chapters(
             sec_copy = {**sec, "title": sec_title, "source_filename": source_label}
             if source_pdf_url:
                 sec_copy["source_pdf_url"] = source_pdf_url
+            if source_ref:
+                sec_copy["source_ref"] = source_ref
+            if is_single and parsed.get("unread_pages"):
+                sec_copy["text_incomplete"] = True
             bucket_chap["sections"].append(sec_copy)
-            if is_single and raw_by_key is not None and raw_bytes is not None and safe_fname:
-                raw_by_key[(ch_key, sec_copy["section_number"].lower())] = (safe_fname, raw_bytes)
 
 
 def _commit_chapters_tree(
@@ -236,7 +275,7 @@ def _commit_chapters_tree(
     publish_immediately: bool,
     user: dict,
     stats: dict,
-    raw_by_key: dict[tuple[str, str], tuple[str, bytes]],
+    raw_by_key: dict,
 ) -> None:
     existing_chaps = {
         r[1].strip().lower(): (r[0], r[1], r[2])
@@ -282,11 +321,14 @@ async def upload_section_pdf(
     section_id: int,
     file: UploadFile = File(...),
     auto_extract: bool = Form(True),
+    replace_text: bool = Form(False),
     split_children: bool = Form(True),
     enable_ocr: bool = Form(True),
     override_reason: str = Form("", max_length=500),
+    expected_updated_at: str = Form("", max_length=64),
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    """Attach a PDF to a section. Its text fills an empty section; existing text is replaced only with ``replace_text``."""
     require_not_demo_mode("Uploading code section PDFs")
     raw = await file.read(MAX_CODE_PDF_BYTES + 1)
     if len(raw) > MAX_CODE_PDF_BYTES:
@@ -300,8 +342,10 @@ async def upload_section_pdf(
         from ..pdf_companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
 
         with pool.connection() as pre_conn:
-            if not pre_conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone():
+            current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
+            if not current:
                 raise HTTPException(status_code=404, detail="Section not found")
+            _require_unchanged(current[1], expected_updated_at)
             enforce_pdf_upload_policy(
                 pre_conn,
                 user,
@@ -323,13 +367,17 @@ async def upload_section_pdf(
             used_ocr = False
             ocr_pages: list[int] = []
             pages = 0
+            unread_pages: list[int] = []
+            warnings: list[str] = []
 
-            if auto_extract:
+            if auto_extract and (replace_text or not (current[0] or "").strip()):
                 try:
                     parsed = parse_code_pdf(raw, orig_name, split_children, enable_ocr)
                     pages = int(parsed.get("pages") or 0)
                     used_ocr = bool(parsed.get("used_ocr"))
                     ocr_pages = list(parsed.get("ocr_pages") or [])
+                    unread_pages = list(parsed.get("unread_pages") or [])
+                    warnings = list(parsed.get("warnings") or [])
                     all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
                     if len(all_secs) == 1:
                         parsed_body = (all_secs[0].get("body") or "").strip()
@@ -338,33 +386,41 @@ async def upload_section_pdf(
                         parsed_art = all_secs[0].get("article") or ""
                         parsed_children = list(all_secs[0].get("children") or [])
                     else:
-                        doc_info = extract_pdf_document(raw, enable_ocr)
-                        pages = int(doc_info.get("page_count") or pages)
-                        used_ocr = bool(doc_info.get("used_ocr"))
-                        ocr_pages = list(doc_info.get("ocr_pages") or [])
-                        parsed_body = clean_pdf_pages(doc_info["pages_text"])
+                        parsed_body = clean_pdf_pages(parsed.get("pages_text") or [])
                         meta = extract_ordinance_metadata(parsed_body, orig_name)
                         parsed_ord = meta["ordinance_ref"]
                         parsed_eff = meta["effective_date"]
                 except Exception:
+                    logger.warning("Could not extract text from PDF uploaded to section %s", section_id, exc_info=True)
                     parsed_body = ""
+                    parsed_children = []
+                    warnings = ["The PDF was attached, but its text could not be extracted."]
 
             children_created = 0
             with pool.connection() as conn:
                 old = conn.execute(
-                    "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type "
+                    "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type, updated_at "
                     "FROM code_sections WHERE id = %s FOR UPDATE",
                     (section_id,),
                 ).fetchone()
                 if not old:
                     raise HTTPException(status_code=404, detail="Section not found")
+                _require_unchanged(old[7], expected_updated_at)
                 chap_id = old[0]
                 old_key = old[1] or ""
+                final_body = old[2] or ""
+                text_kept = False
+                if final_body.strip() and (parsed_body or parsed_children) and (unread_pages or not replace_text):
+                    text_kept = True
+                    parsed_body, parsed_children = "", []
+                    if unread_pages:
+                        warnings.append("The existing section text was kept because the PDF could not be read in full.")
                 if parsed_body or parsed_children:
                     next_ord = old[3] or parsed_ord
                     next_eff = old[4] or parsed_eff
                     next_art = old[5] or parsed_art
                     next_ntype = "series" if parsed_children else (old[6] or "section")
+                    final_body = parsed_body
                     conn.execute(
                         "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
                         (obj_key, next_ntype, parsed_body, next_ord, next_eff, next_art, section_id),
@@ -378,6 +434,7 @@ async def upload_section_pdf(
                         stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
                         _upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
                         children_created = stats["children_created"]
+                        warnings.extend(stats["warnings"])
                 else:
                     next_ord = old[3]
                     next_eff = old[4]
@@ -395,6 +452,9 @@ async def upload_section_pdf(
                     conn=conn,
                 )
                 mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
+                updated_at = conn.execute(
+                    "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
+                ).fetchone()[0].isoformat()
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
         return {
@@ -404,8 +464,12 @@ async def upload_section_pdf(
             "pages": pages,
             "used_ocr": used_ocr,
             "ocr_pages": ocr_pages,
+            "unread_pages": unread_pages,
+            "warnings": warnings,
+            "text_kept": text_kept,
             "children_created": children_created,
-            "body": parsed_body,
+            "body": final_body,
+            "updated_at": updated_at,
             "ordinance_ref": next_ord,
             "effective_date": next_eff,
         }
@@ -475,6 +539,8 @@ async def extract_section_pdf_text(
             "pages": doc_info["page_count"],
             "used_ocr": doc_info["used_ocr"],
             "ocr_pages": doc_info["ocr_pages"],
+            "unread_pages": doc_info.get("unread_pages") or [],
+            "warnings": doc_info.get("warnings") or [],
             "ordinance_ref": meta["ordinance_ref"],
             "effective_date": meta["effective_date"],
             "subsection_count": count_subsections(combined),
@@ -491,7 +557,8 @@ async def extract_section_pdf_text(
 
 
 class SectionBodyIn(BaseModel):
-    body: str | None = Field(default=None, max_length=200000)
+    body: str | None = Field(default=None, max_length=500000)
+    expected_updated_at: str | None = Field(default=None, max_length=64)
 
 
 @router.post("/sections/{section_id}/reformat")
@@ -505,24 +572,27 @@ def reformat_section_body(
         require_not_demo_mode("Reformatting code sections")
     with pool.connection() as conn:
         q = (
-            "SELECT body, ordinance_ref, effective_date FROM code_sections WHERE id = %s FOR UPDATE"
+            "SELECT body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s FOR UPDATE"
             if apply
-            else "SELECT body, ordinance_ref, effective_date FROM code_sections WHERE id = %s"
+            else "SELECT body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s"
         )
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
         cur_body, cur_ord, cur_eff = row[0] or "", row[1] or "", row[2] or ""
+        updated_at = row[-1]
+        if apply and payload is not None:
+            _require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
         cleaned = clean_pdf_pages([source_body])
         meta = extract_ordinance_metadata(cleaned)
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if apply and (cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff):
-            conn.execute(
-                "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
+            updated_at = conn.execute(
+                "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (cleaned, next_ord, next_eff, section_id),
-            )
+            ).fetchone()[0]
             conn.execute(
                 "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
                 "VALUES (%s, %s, %s, 'Reformatted code text', %s, %s, %s)",
@@ -542,6 +612,7 @@ def reformat_section_body(
         "ordinance_ref": next_ord,
         "effective_date": next_eff,
         "subsection_count": count_subsections(cleaned),
+        "updated_at": updated_at.isoformat(),
         "applied": apply,
     }
 
@@ -557,28 +628,31 @@ def split_section_into_children_endpoint(
         require_not_demo_mode("Splitting code sections")
     with pool.connection() as conn:
         q = (
-            "SELECT chapter_id, section_number, body, ordinance_ref, effective_date FROM code_sections WHERE id = %s FOR UPDATE"
+            "SELECT chapter_id, section_number, body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s FOR UPDATE"
             if apply
-            else "SELECT chapter_id, section_number, body, ordinance_ref, effective_date FROM code_sections WHERE id = %s"
+            else "SELECT chapter_id, section_number, body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s"
         )
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row[0], row[1], row[2] or "", row[3] or "", row[4] or ""
+        updated_at = row[-1]
+        if apply and payload is not None:
+            _require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
         cleaned = clean_pdf_pages([source_body])
         preamble, children, scheme = split_section_body_into_children(cleaned, parent_number=sec_num)
 
         created = 0
         updated = 0
+        meta = extract_ordinance_metadata(cleaned)
+        next_ord = cur_ord or meta["ordinance_ref"]
+        next_eff = cur_eff or meta["effective_date"]
         if apply and len(children) >= 2:
-            meta = extract_ordinance_metadata(cleaned)
-            next_ord = cur_ord or meta["ordinance_ref"]
-            next_eff = cur_eff or meta["effective_date"]
-            conn.execute(
-                "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
+            updated_at = conn.execute(
+                "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (preamble, next_ord, next_eff, section_id),
-            )
+            ).fetchone()[0]
             conn.execute(
                 "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s)",
@@ -601,6 +675,8 @@ def split_section_into_children_endpoint(
         "id": section_id,
         "scheme": scheme,
         "preamble": preamble,
+        "ordinance_ref": next_ord,
+        "effective_date": next_eff,
         "children_count": len(children),
         "children": [
             {"section_number": c["section_number"], "title": c["title"], "body_length": len(c.get("body") or "")}
@@ -608,6 +684,7 @@ def split_section_into_children_endpoint(
         ],
         "children_created": created,
         "children_updated": updated,
+        "updated_at": updated_at.isoformat(),
         "applied": bool(apply and len(children) >= 2),
     }
 
@@ -633,10 +710,15 @@ def _preview_nodes(nodes: list[dict]) -> tuple[list[dict], int]:
             "source_filename": s.get("source_filename", ""),
             "children": kids,
         }
-        if s.get("source_pdf_url"):
-            item["source_pdf_url"] = s["source_pdf_url"]
+        for key in ("source_pdf_url", "source_ref"):
+            if s.get(key):
+                item[key] = s[key]
         out.append(item)
     return (out, count)
+
+
+def _public_stats(stats: dict) -> dict:
+    return {k: v for k, v in stats.items() if not k.startswith("_")}
 
 
 def _build_preview_payload(
@@ -695,8 +777,12 @@ async def import_code_pdfs(
     enable_ocr: bool = Form(True),
     publish_immediately: bool = Form(True),
     override_tree_json: str | None = Form(None, max_length=2 * 1024 * 1024),
+    override_tree: UploadFile | None = File(None),
+    override_reason: str = Form("", max_length=500),
     user: dict = Depends(require_permission("codification.manage")),
 ):
+    """Preview or commit uploaded PDFs. A reviewed tree goes in ``override_tree`` (a JSON file part, so it
+    is not held to the 1 MB form-field limit) or, when small, in ``override_tree_json``."""
     require_not_demo_mode("Bulk PDF code import")
     if not files:
         raise HTTPException(status_code=400, detail="Please upload at least one PDF or .zip file")
@@ -714,14 +800,21 @@ async def import_code_pdfs(
             raise HTTPException(status_code=413, detail="Uploaded files exceed maximum cumulative import size limit")
         uploaded_inputs.append((orig_label, safe_fname, raw))
 
+    tree_json: str | bytes | None = override_tree_json
+    if override_tree is not None:
+        tree_json = await override_tree.read(MAX_OVERRIDE_TREE_BYTES + 1)
+    if tree_json and len(tree_json) > MAX_OVERRIDE_TREE_BYTES:
+        raise HTTPException(status_code=413, detail="The reviewed import tree exceeds the maximum size")
+
     def _process_import() -> dict:
         merged_chapters: list[dict] = []
         chap_by_key: dict[str, dict] = {}
         warnings: list[str] = []
+        failed: list[dict] = []
         files_processed = 0
         ocr_files = 0
         ocr_pages_total = 0
-        raw_by_key: dict[tuple[str, str], tuple[str, bytes]] = {}
+        pdf_by_ref: dict[str, tuple[str, bytes]] = {}
         target_chap_info = _resolve_target_chapter(target_chapter_id)
 
         pdf_entries: list[tuple[str, str, bytes]] = []
@@ -754,38 +847,47 @@ async def import_code_pdfs(
             total_pdf_bytes += len(raw)
             pdf_entries.append((orig_label, safe_fname, raw))
 
-        for orig_label, safe_fname, raw in pdf_entries:
-            parsed = parse_code_pdf(raw, orig_label, split_children, enable_ocr)
-            files_processed += 1
-            if parsed.get("used_ocr"):
-                ocr_files += 1
-                ocr_pages_total += len(parsed.get("ocr_pages") or [])
-            warnings.extend(parsed.get("warnings") or [])
-            _append_parsed_to_chapters(
-                parsed,
-                orig_label,
-                merged_chapters,
-                chap_by_key,
-                target_chap_info,
-                raw_by_key=raw_by_key,
-                raw_bytes=raw,
-                safe_fname=safe_fname,
-            )
-
-        if commit and override_tree_json:
-            if len(override_tree_json) > 2 * 1024 * 1024:
-                raise HTTPException(status_code=413, detail="override_tree_json exceeds maximum size")
+        if commit and tree_json:
+            # The admin already reviewed this tree, so the files only supply the PDFs to attach
             try:
-                custom_chapters = json.loads(override_tree_json)
+                custom_chapters = json.loads(tree_json)
                 if not isinstance(custom_chapters, list):
-                    raise ValueError("override_tree_json must be a JSON array")
+                    raise ValueError("override tree must be a JSON array")
                 merged_chapters = [ch for ch in custom_chapters if isinstance(ch, dict) and isinstance(ch.get("sections"), list)]
             except Exception:
-                logger.warning("Invalid override_tree_json payload during bulk PDF import", exc_info=True)
+                logger.warning("Invalid override tree payload during bulk PDF import", exc_info=True)
                 raise HTTPException(status_code=400, detail="Invalid override_tree_json")
+            files_processed = len(pdf_entries)
+            pdf_by_ref = {hashlib.sha256(raw).hexdigest(): (safe_fname, raw) for _, safe_fname, raw in pdf_entries}
+        else:
+            for orig_label, safe_fname, raw in pdf_entries:
+                try:
+                    parsed = parse_code_pdf(raw, orig_label, split_children, enable_ocr)
+                except ValueError as exc:
+                    failed.append({"filename": orig_label, "error": str(exc)})
+                    continue
+                except Exception:
+                    logger.warning("Failed parsing codification PDF %s", orig_label, exc_info=True)
+                    failed.append({"filename": orig_label, "error": "Could not read this PDF. The file may be damaged."})
+                    continue
+                files_processed += 1
+                if parsed.get("used_ocr"):
+                    ocr_files += 1
+                    ocr_pages_total += len(parsed.get("ocr_pages") or [])
+                warnings.extend(parsed.get("warnings") or [])
+                _append_parsed_to_chapters(
+                    parsed,
+                    orig_label,
+                    merged_chapters,
+                    chap_by_key,
+                    target_chap_info,
+                    pdf_by_ref=pdf_by_ref,
+                    raw_bytes=raw,
+                    safe_fname=safe_fname,
+                )
 
         if not commit:
-            return _build_preview_payload(merged_chapters, files_processed, ocr_files, ocr_pages_total, warnings)
+            return _build_preview_payload(merged_chapters, files_processed, ocr_files, ocr_pages_total, warnings, failed=failed)
 
         stats: dict = {
             "chapters_created": 0,
@@ -796,26 +898,27 @@ async def import_code_pdfs(
             "children_updated": 0,
             "warnings": warnings,
         }
-        staged_keys: dict[tuple[str, str], str] = {}
         old_keys_to_remove: list[str] = []
         with ExitStack() as stack:
             storage_client = _storage()
             bucket = _bucket()
-            for k, (raw_name, raw_bytes) in raw_by_key.items():
+
+            def _stage_pdf(raw_name: str, raw_bytes: bytes) -> str:
                 obj_key = tenant_object_key(f"codification/bulk/{uuid.uuid4().hex[:12]}_{raw_name}")
-                stack.enter_context(
+                return stack.enter_context(
                     staged_object(storage_client, bucket, obj_key, io.BytesIO(raw_bytes), length=len(raw_bytes), content_type="application/pdf")
                 )
-                staged_keys[k] = obj_key
-            stats["_staged_keys"] = staged_keys
 
+            stats.update({
+                "_pdf_by_ref": pdf_by_ref,
+                "_stage_pdf": _stage_pdf,
+                "_old_keys": old_keys_to_remove,
+                "_override_reason": override_reason,
+            })
             with pool.connection() as conn:
                 _commit_chapters_tree(
                     conn, merged_chapters, target_chap_info, overwrite_existing, publish_immediately, user, stats, {}
                 )
-                old_keys_to_remove = stats.pop("_old_keys", [])
-                stats.pop("_staged_keys", None)
-                stats.pop("_node_counter", None)
                 record_audit(
                     user["username"],
                     "codification.import_pdfs",
@@ -833,7 +936,8 @@ async def import_code_pdfs(
             "files_processed": files_processed,
             "ocr_files": ocr_files,
             "ocr_pages": ocr_pages_total,
-            **stats,
+            "failed": failed,
+            **_public_stats(stats),
         }
 
     return await run_in_threadpool(_process_import)
@@ -877,7 +981,7 @@ def import_code_tree(
             f"Imported code tree: created={stats['sections_created']}, updated={stats['sections_updated']}",
             conn=conn,
         )
-    return {"mode": "committed", **stats}
+    return {"mode": "committed", **_public_stats(stats)}
 
 
 
@@ -968,7 +1072,7 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
         "ocr_files": ocr_files,
         "ocr_pages": ocr_pages_total,
         "failed": failed,
-        **stats,
+        **_public_stats(stats),
     }
 
 

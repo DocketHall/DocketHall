@@ -21,6 +21,7 @@ import os
 import re
 from urllib.parse import unquote, urljoin, urlparse
 import zipfile
+import zlib
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -206,8 +207,12 @@ def _unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tupl
             if info.file_size > MAX_CODE_PDF_BYTES or total_bytes + info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
                 warnings.append(f"{zip_name}/{base}: skipped (exceeds zip extraction size limit)")
                 continue
-            with zf.open(info, "r") as fh:
-                data = fh.read(MAX_CODE_PDF_BYTES + 1)
+            try:
+                with zf.open(info, "r") as fh:
+                    data = fh.read(MAX_CODE_PDF_BYTES + 1)
+            except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError):
+                warnings.append(f"{zip_name}/{base}: skipped (damaged, encrypted, or unsupported entry)")
+                continue
             if len(data) > MAX_CODE_PDF_BYTES or total_bytes + len(data) > MAX_ZIP_UNCOMPRESSED_BYTES:
                 warnings.append(f"{zip_name}/{base}: skipped (exceeds size limit)")
                 continue
@@ -222,6 +227,10 @@ def _unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tupl
 
 
 _MAX_DISCOVER_URL_LINES = 200
+_MAX_DISCOVERED_ITEMS = 500
+# /import-urls accepts nothing longer than these
+_MAX_ITEM_URL_CHARS = 2048
+_MAX_ITEM_TEXT_CHARS = 300
 
 
 class DiscoverUrlsIn(BaseModel):
@@ -273,7 +282,16 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:
             "title": info["title"] or fname.rsplit(".", 1)[0],
         })
 
-    return {"page_title": page_title, "items": items, "warnings": warnings}
+    usable = [it for it in items if len(it["url"]) <= _MAX_ITEM_URL_CHARS]
+    if len(usable) < len(items):
+        warnings.append(f"Skipped {len(items) - len(usable)} link(s) with an address over {_MAX_ITEM_URL_CHARS} characters")
+    if len(usable) > _MAX_DISCOVERED_ITEMS:
+        warnings.append(f"Showing the first {_MAX_DISCOVERED_ITEMS} of {len(usable)} PDF links")
+        usable = usable[:_MAX_DISCOVERED_ITEMS]
+    for it in usable:
+        it["title"] = it["title"][:_MAX_ITEM_TEXT_CHARS]
+        it["link_text"] = it["link_text"][:_MAX_ITEM_TEXT_CHARS]
+    return {"page_title": page_title[:_MAX_ITEM_TEXT_CHARS], "items": usable, "warnings": warnings}
 
 
 @router.post("/discover-urls")

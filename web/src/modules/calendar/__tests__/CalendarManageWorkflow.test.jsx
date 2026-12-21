@@ -5,10 +5,9 @@ import CalendarManagePage from '../CalendarManagePage.jsx';
 
 const mockApi = vi.fn();
 
-vi.mock('../../../core/api.js', () => ({
+vi.mock('../../../core/api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
-  formatDate: (d) => d || '—',
-  formatTime12h: (t) => t || '—',
 }));
 
 vi.mock('../../../core/toast.jsx', () => ({
@@ -41,7 +40,7 @@ describe('CalendarManagePage reservation workflow', () => {
 
     mockApi.mockImplementation(async (path, opts) => {
       if (path.startsWith('/api/calendar/reservations?')) return reservations;
-      if (path === '/api/calendar/events') return [];
+      if (path.startsWith('/api/calendar/events?')) return [];
       if (path === '/api/calendar/reservations/12' && opts?.method === 'PATCH') {
         const body = JSON.parse(opts.body);
         reservations = [{ ...reservations[0], ...body }];

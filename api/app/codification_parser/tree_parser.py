@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
 import os
 import re
 
@@ -88,8 +89,12 @@ from .ocr_and_clean import (
     infer_section_info_from_filename,
 )
 
+def _is_toc_block(paragraph: str) -> bool:
+    return bool(_TOC_DOTS_RE.search(paragraph) and len(paragraph) < 220)
+
+
 def _strip_toc_blocks(paragraphs: list[str]) -> list[str]:
-    return [p for p in paragraphs if not (_TOC_DOTS_RE.search(p) and len(p) < 220)]
+    return [p for p in paragraphs if not _is_toc_block(p)]
 
 
 def _split_heading_and_body(rest: str) -> tuple[str, str]:
@@ -362,8 +367,17 @@ def split_section_body_into_children(
     return (raw, [], "")
 
 
-def _detect_multi_section_book(paragraphs: list[str], filename: str = "") -> list[dict] | None:
-    """Split a full Municipal Code book into Chapters -> optional Article/Division -> Sections."""
+def _detect_multi_section_book(
+    paragraphs: list[str],
+    filename: str = "",
+    warnings: list[str] | None = None,
+) -> list[dict] | None:
+    """Split a full Municipal Code book into Chapters -> optional Article/Division -> Sections.
+
+    Text under an article or division heading is kept as that container's body, and text directly
+    under a chapter heading becomes a "Preamble" section. Anything left out is named in ``warnings``.
+    """
+    warnings = warnings if warnings is not None else []
     work = _strip_toc_blocks(paragraphs)
     chapter_hits = sum(1 for p in work if _CHAPTER_LINE_RE.match(p))
     article_hits = sum(1 for p in work if _ARTICLE_LINE_RE.match(p))
@@ -389,6 +403,9 @@ def _detect_multi_section_book(paragraphs: list[str], filename: str = "") -> lis
     current_division_node: dict | None = None
     current_section: dict | None = None
     section_body_blocks: list[str] = []
+    current_preamble: dict | None = None
+    front_matter: list[str] = []
+    empty_headings: list[str] = []
     seen_sec_nums_by_chap: dict[str, Counter[str]] = {}
 
     def ensure_chapter(prefix: str, title: str = "") -> dict:
@@ -434,24 +451,68 @@ def _detect_multi_section_book(paragraphs: list[str], filename: str = "") -> lis
         current_section = None
         section_body_blocks = []
 
+    def section_heading(p: str) -> re.Match | None:
+        return _PREFIXED_SEC_LINE_RE.match(p) or (_DOTTED_3PART_LINE_RE.match(p) if dotted3_hits >= 2 else None)
+
+    listed_numbers = {m.group(1).lower() for p in work if (m := section_heading(p))}
+
+    def is_only_heading(p: str) -> bool:
+        """A contents entry repeats a heading found elsewhere; the only heading for a section is the section itself."""
+        m = section_heading(p)
+        return bool(m) and m.group(1).lower() not in listed_numbers
+
+    def keep_loose_text(p: str) -> None:
+        nonlocal current_preamble
+        container = current_division_node or current_article_node
+        if container is None:
+            if current_chapter is None:
+                front_matter.append(p)
+                return
+            if current_preamble is None:
+                current_preamble = {
+                    "section_number": unique_num(current_chapter, "Preamble"),
+                    "node_type": "section",
+                    "article": "",
+                    "title": "Preamble",
+                    "summary": "",
+                    "body": "",
+                    "ordinance_ref": "",
+                    "effective_date": "",
+                    "subsection_count": 0,
+                    "children": [],
+                }
+                current_chapter["sections"].append(current_preamble)
+            container = current_preamble
+        container["body"] = f"{container['body']}\n\n{p}".strip()
+        container.update(extract_ordinance_metadata(container["body"]))
+        container["subsection_count"] = count_subsections(container["body"])
+
     def prune_empty_containers(nodes: list[dict]) -> list[dict]:
         kept: list[dict] = []
         for n in nodes:
             if n.get("children"):
                 n["children"] = prune_empty_containers(n["children"])
-            if n.get("node_type") in ("article", "division") and not n.get("children"):
+            if n.get("node_type") in ("article", "division") and not n.get("children") and not n.get("body"):
+                empty_headings.append(n["title"])
                 continue
             kept.append(n)
         return kept
 
-    for p in work:
+    for p in paragraphs:
+        if _is_toc_block(p) and not is_only_heading(p):
+            # Leader dots inside a section are usually a fee or rate schedule, not a contents list
+            if current_section is not None:
+                section_body_blocks.append(p)
+            continue
+
         cm = _CHAPTER_LINE_RE.match(p)
         if cm:
             flush_section()
             current_article_node = None
             current_division_node = None
+            current_preamble = None
             ch_id = cm.group(1).strip()
-            ch_title = _smart_title(cm.group(2) or "") or f"Chapter {ch_id}"
+            ch_title = _smart_title((cm.group(2) or "").lstrip("-–—.: ")) or f"Chapter {ch_id}"
             ensure_chapter(f"Ch. {ch_id}", ch_title)
             continue
 
@@ -462,7 +523,7 @@ def _detect_multi_section_book(paragraphs: list[str], filename: str = "") -> lis
                 ensure_chapter("General", "General Provisions")
             kind_kw = am.group(1).upper()
             art_id = am.group(2).strip()
-            art_name = _smart_title(am.group(3) or "")
+            art_name = _smart_title((am.group(3) or "").lstrip("-–—.: "))
             if kind_kw in ("ARTICLE", "PART"):
                 current_division_node = None
                 short_kw = "Art." if kind_kw == "ARTICLE" else "Part"
@@ -503,13 +564,15 @@ def _detect_multi_section_book(paragraphs: list[str], filename: str = "") -> lis
                     current_chapter["sections"].append(current_division_node)
             continue
 
-        sm = _PREFIXED_SEC_LINE_RE.match(p) or (dotted3_hits >= 2 and _DOTTED_3PART_LINE_RE.match(p))
+        sm = section_heading(p)
         if sm:
             sec_num = sm.group(1).strip()
             sec_rest = (sm.group(2) or "").strip() if len(sm.groups()) >= 2 else ""
             if sec_rest and sec_rest[0].islower():
                 if current_section is not None:
                     section_body_blocks.append(p)
+                else:
+                    keep_loose_text(p)
                 continue
             flush_section()
             sec_title, inline_body = _split_heading_and_body(sec_rest)
@@ -540,12 +603,31 @@ def _detect_multi_section_book(paragraphs: list[str], filename: str = "") -> lis
 
         if current_section is not None:
             section_body_blocks.append(p)
+        else:
+            keep_loose_text(p)
 
     flush_section()
     for ch in chapters:
         ch["sections"] = prune_empty_containers(ch["sections"])
+        if not ch["sections"]:
+            empty_headings.append(ch["title"])
     chapters = [ch for ch in chapters if ch["sections"]]
+    label = filename or "PDF"
+    if front_matter:
+        excerpt = front_matter[0] if len(front_matter[0]) <= 120 else f"{front_matter[0][:120]}…"
+        warnings.append(
+            f"{label}: {len(front_matter)} paragraph(s) before the first chapter were not imported, "
+            f'starting with "{excerpt}". Add them by hand if they are part of the code.'
+        )
+    if empty_headings:
+        names = "; ".join(empty_headings[:10]) + ("; …" if len(empty_headings) > 10 else "")
+        warnings.append(f"{label}: headings with no text under them were left out: {names}")
     return chapters or None
+
+
+def _placeholder_section_number(raw_bytes: bytes) -> str:
+    """Number for a PDF that shows none: distinct per document, and the same when that document is re-imported."""
+    return f"Unnumbered {hashlib.sha256(raw_bytes).hexdigest()[:8]}"
 
 
 def parse_code_pdf(
@@ -557,17 +639,24 @@ def parse_code_pdf(
     """Parse a PDF (single section OR multi-chapter Code book) into a recursive chapters & sections tree."""
     doc_info = extract_pdf_document(raw_bytes, enable_ocr=enable_ocr)
     pages_text = doc_info["pages_text"]
-    warnings: list[str] = list(doc_info["warnings"])
+    label = filename or "PDF"
+    warnings: list[str] = [f"{label}: {w}" for w in doc_info["warnings"]]
+    unread_pages = list(doc_info.get("unread_pages") or [])
+    no_number_warning = f"{label}: no section number was found, so a placeholder number was assigned. Please set the correct number."
 
     if not any(p.strip() for p in pages_text):
         warnings.append(f"{filename or 'PDF'}: no selectable text extracted (scanned image PDF — enable OCR or view original PDF).")
         info = infer_section_info_from_filename(filename)
+        if not info["section_number"]:
+            warnings.append(no_number_warning)
         return {
             "kind": "section",
             "pages": doc_info["page_count"],
             "used_ocr": doc_info["used_ocr"],
             "ocr_pages": doc_info["ocr_pages"],
             "ocr_reason": doc_info["ocr_reason"],
+            "unread_pages": unread_pages,
+            "pages_text": pages_text,
             "detected_scheme": "",
             "chapters": [
                 {
@@ -575,7 +664,7 @@ def parse_code_pdf(
                     "title": info["chapter_title"] or f"Chapter {info['chapter_prefix']}",
                     "sections": [
                         {
-                            "section_number": info["section_number"] or "100",
+                            "section_number": info["section_number"] or _placeholder_section_number(raw_bytes),
                             "node_type": "section",
                             "article": "",
                             "title": info["title"] or "Untitled Section",
@@ -595,7 +684,7 @@ def parse_code_pdf(
     cleaned = clean_pdf_pages(pages_text)
     paragraphs = [p for p in cleaned.split("\n\n") if p.strip()]
 
-    book_chapters = _detect_multi_section_book(paragraphs, filename=filename)
+    book_chapters = _detect_multi_section_book(paragraphs, filename=filename, warnings=warnings)
     if book_chapters:
         return {
             "kind": "book",
@@ -603,6 +692,8 @@ def parse_code_pdf(
             "used_ocr": doc_info["used_ocr"],
             "ocr_pages": doc_info["ocr_pages"],
             "ocr_reason": doc_info["ocr_reason"],
+            "unread_pages": unread_pages,
+            "pages_text": pages_text,
             "detected_scheme": "book",
             "chapters": book_chapters,
             "warnings": warnings,
@@ -644,7 +735,10 @@ def parse_code_pdf(
         article = f"{am.group(1).title()} {am.group(2).strip()} — {art_name}" if art_name else f"{am.group(1).title()} {am.group(2).strip()}"
 
     body = "\n\n".join(paragraphs).strip()
-    sec_num = sec_num or "100"
+    if not sec_num:
+        sec_num = _placeholder_section_number(raw_bytes)
+        sec_title = sec_title or "Untitled Section"
+        warnings.append(no_number_warning)
     sec_title = sec_title or f"Section {sec_num}"
     ch_prefix = info["chapter_prefix"] if info["chapter_prefix"] != "General" else _chapter_prefix_for_section(sec_num)
 
@@ -681,6 +775,8 @@ def parse_code_pdf(
         "used_ocr": doc_info["used_ocr"],
         "ocr_pages": doc_info["ocr_pages"],
         "ocr_reason": doc_info["ocr_reason"],
+        "unread_pages": unread_pages,
+        "pages_text": pages_text,
         "detected_scheme": detected_scheme,
         "chapters": [
             {

@@ -15,37 +15,48 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, formatApiError } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+
+async function getJson(url) {
+  const res = await fetch(url);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(formatApiError(data, `Request failed (${res.status})`), res.status);
+  return data;
+}
 
 export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onSlugChange }) {
   const [albums, setAlbums] = useState([]);
   const [selectedAlbum, setSelectedAlbum] = useState(null);
   const [slideIdx, setSlideIdx] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const [albumError, setAlbumError] = useState(null);
+  const [moreBusy, setMoreBusy] = useState(false);
   const [likedIds, setLikedIds] = useState(() => new Set());
   const [shareMsg, setShareMsg] = useState('');
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const loadAlbums = useCallback(async () => {
     setLoading(true);
+    setListError('');
     try {
-      const res = await fetch('/api/gallery/public/albums');
-      if (res.ok) {
-        const data = await res.json();
-        setAlbums(Array.isArray(data) ? data : []);
-      } else {
-        setAlbums([]);
-      }
-    } catch {
+      const data = await getJson('/api/gallery/public/albums');
+      setAlbums(Array.isArray(data) ? data : []);
+    } catch (err) {
       setAlbums([]);
+      setListError(err.message);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const albumSeqRef = useRef(0);
   const openAlbum = useCallback(async (slugOrId, updateUrl = true) => {
+    const seq = ++albumSeqRef.current;
+    setAlbumError(null);
     if (!slugOrId) {
       setSelectedAlbum(null);
       setSlideIdx(null);
@@ -53,16 +64,37 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       return;
     }
     try {
-      const res = await fetch(`/api/gallery/public/albums/${encodeURIComponent(slugOrId)}`);
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await getJson(`/api/gallery/public/albums/${encodeURIComponent(slugOrId)}`);
+      if (seq !== albumSeqRef.current) return;
       setSelectedAlbum(data);
       setSlideIdx(null);
       if (updateUrl && onSlugChange) onSlugChange(data.slug || String(data.id));
-    } catch {
-      // ignore network failure
+    } catch (err) {
+      if (seq !== albumSeqRef.current) return;
+      setSelectedAlbum(null);
+      setAlbumError({
+        ref: slugOrId,
+        updateUrl,
+        message: err.status === 404 ? 'This album is no longer available.' : `This album could not be loaded: ${err.message}`,
+      });
     }
   }, [onSlugChange]);
+
+  const loadMorePhotos = async () => {
+    const seq = albumSeqRef.current;
+    const { id, photos: shown } = selectedAlbum;
+    setMoreBusy(true);
+    try {
+      const data = await getJson(`/api/gallery/public/albums/${id}?offset=${shown.length}`);
+      if (seq !== albumSeqRef.current) return;
+      const fresh = (data.photos || []).filter((p) => !shown.some((x) => x.id === p.id));
+      setSelectedAlbum((alb) => ({ ...alb, photo_count: fresh.length ? data.photo_count : shown.length, photos: [...alb.photos, ...fresh] }));
+    } catch (err) {
+      if (seq === albumSeqRef.current) setAlbumError({ ref: String(id), updateUrl: false, message: `More photos could not be loaded: ${err.message}` });
+    } finally {
+      setMoreBusy(false);
+    }
+  };
 
   useEffect(() => {
     loadAlbums();
@@ -140,6 +172,13 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         )}
       </div>
 
+      {albumError && (
+        <div role="alert" className="error-msg" style={{ marginBottom: '.75rem' }}>
+          {albumError.message}{' '}
+          <button type="button" className="btn sm" onClick={() => openAlbum(albumError.ref, albumError.updateUrl)}>Try Again</button>
+        </div>
+      )}
+
       {selectedAlbum ? (
         <div className="card">
           <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -148,7 +187,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 <span aria-hidden="true">←</span> All Albums
               </button>
               <h3 style={{ margin: 0 }}>{selectedAlbum.title}</h3>
-              <span className="badge">{photos.length} photo{photos.length === 1 ? '' : 's'}</span>
+              <span className="badge">{Math.max(selectedAlbum.photo_count || 0, photos.length)} photo{photos.length === 1 ? '' : 's'}</span>
             </div>
             <div className="actions">
               {photos.length > 0 && (
@@ -206,6 +245,18 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               ))}
             </div>
           )}
+          {photos.length > 0 && (selectedAlbum.photo_count || 0) > photos.length && (
+            <button type="button" className="btn sm" style={{ marginTop: '.75rem' }} disabled={moreBusy} onClick={loadMorePhotos}>
+              {moreBusy ? 'Loading…' : `Show More Photos (${photos.length} of ${selectedAlbum.photo_count} shown)`}
+            </button>
+          )}
+        </div>
+      ) : listError ? (
+        <div className="card">
+          <div role="alert" className="error-msg" style={{ margin: 0 }}>
+            Photo albums could not be loaded: {listError}{' '}
+            <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
+          </div>
         </div>
       ) : loading ? (
         <div className="card"><p className="muted">Loading photo albums…</p></div>

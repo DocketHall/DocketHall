@@ -261,6 +261,7 @@ def subscribe(body: SubscribeIn, request: Request):
             tokens_by_topic.append((t, row[0], bool(row[1])))
         smtp = None if is_demo_mode() else _get_smtp_config(conn)
 
+    email_sent = False
     if smtp:
         allowed_email = check_public_confirm_email_rate_limit(email)
     else:
@@ -295,12 +296,25 @@ def subscribe(body: SubscribeIn, request: Request):
             except Exception:
                 logger.warning("Subscriber confirmation email failed for %s", email, exc_info=True)
 
-        _submit_subscription_job(_confirm)
+        email_sent = _submit_subscription_job(_confirm)
 
+    if email_sent:
+        message = f"Confirmation email sent to {email} for {len(tokens_by_topic)} alert topic(s)."
+    elif smtp and not allowed_email:
+        message = (
+            f"We already sent several confirmation emails to {email}. "
+            "Check your inbox and spam folder, or try again in an hour."
+        )
+    else:
+        message = (
+            "We could not send a confirmation email right now, so your alerts are not active yet. "
+            "Please try again later or contact City Hall."
+        )
     return {
         "email": email,
         "subscribed_topics": [t for t, _, _ in tokens_by_topic],
-        "message": f"Confirmation email sent to {email} for {len(tokens_by_topic)} alert topic(s).",
+        "email_sent": email_sent,
+        "message": message,
     }
 
 
@@ -386,6 +400,7 @@ def list_subscribers(
         cnt_rows = conn.execute(
             "SELECT topic, COUNT(*) FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
         ).fetchall()
+        total = conn.execute("SELECT COUNT(*) FROM public_subscriptions").fetchone()[0]
         rows = conn.execute(
             "SELECT id, email, topic, is_active, created_at "
             "FROM public_subscriptions ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
@@ -406,7 +421,7 @@ def list_subscribers(
         }
         for r in rows
     ]
-    return {"topics": PUBLIC_TOPICS, "counts": counts, "subscribers": subs}
+    return {"topics": PUBLIC_TOPICS, "counts": counts, "subscribers": subs, "total": int(total)}
 
 
 class BulletinIn(BaseModel):
@@ -506,7 +521,11 @@ def send_email_bulletin(
             except Exception:
                 logger.warning("Subscriber confirmation email failed for %s", em, exc_info=True)
 
-    _submit_subscription_job(_bg)
+    if not _submit_subscription_job(_bg):
+        raise HTTPException(
+            status_code=503,
+            detail="Too many emails are waiting to be sent, so this bulletin was not sent. Try again in a few minutes.",
+        )
     record_audit(
         user["username"],
         "subscription.bulletin_sent",

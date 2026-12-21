@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime
 import io
 import math
@@ -31,6 +32,7 @@ import time
 
 MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "60"))
 MAX_OCR_SECONDS = float(os.environ.get("MAX_OCR_SECONDS", "120"))
+OCR_SLOT_WAIT_SECONDS = float(os.environ.get("OCR_SLOT_WAIT_SECONDS", "30"))
 _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
 _DEFAULT_OCR_DPI = 200
@@ -61,6 +63,7 @@ _TOP_SEC_TITLE_RE = re.compile(r"^(\d{2,4}[A-Za-z]?)\.\s+([A-Z][A-Z0-9\s,&/'():-
 _SUBD_RE = re.compile(r"^(?:Subd(?:ivision)?\.?)\s*(\d+[A-Za-z]?)\.?(?:\s+(.*)|$)", re.IGNORECASE)
 _PAREN_OUTLINE_RE = re.compile(r"^(?:\([a-z]{1,2}\)|\(\d{1,3}\)|\([A-Z]{1,2}\)|\([ivxlcdm]{1,5}\))\s+")
 _DOT_OUTLINE_RE = re.compile(r"^(?:[A-Z]|\d{1,3}|[a-z])\.\s+\S")
+_TABLE_ROW_RE = re.compile(r"^\|.*\|$")
 _BULLET_RE = re.compile(r"^(?:[•●▪▫◦\*]\s+|-\s+\S)")
 _HISTORY_RE = re.compile(
     r"""^(?:["'(]?(?:AMENDED|ADOPTED|ENACTED|REPEALED|ADDED|UPDATED)\s+BY\s+ORD|\((?:Ord\.?|Code\s+\d{4}|Prior\s+Code|Res\.?|State\s+Law))""",
@@ -261,35 +264,77 @@ def _build_tesseract_env() -> dict[str, str]:
 
 
 def _ocr_single_image(png_path: str, timeout: int = 45) -> str:
-    from ..pdf_remediate import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-    from ..tenancy import get_current_tenant_slug
-
-    env = _build_tesseract_env()
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
-        return ""
+    """Run tesseract on one rendered page. The caller must already hold the document's OCR slot."""
     try:
-        with _PDF_OCR_SEMAPHORE:
-            try:
-                proc = subprocess.run(
-                    ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
-                    capture_output=True,
-                    text=True,
-                    timeout=max(1, int(timeout)),
-                    env=env,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired:
-                return ""
-    finally:
-        _TENANT_OCR_LIMITER.release(tenant_slug)
+        proc = subprocess.run(
+            ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
+            capture_output=True,
+            text=True,
+            timeout=max(1, int(timeout)),
+            env=_build_tesseract_env(),
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return ""
     if proc.returncode != 0:
         return ""
     return proc.stdout or ""
 
 
-def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
-    """Extract per-page text, layout metadata, PDF TOC, and optional Tesseract OCR fallback."""
+@contextmanager
+def _ocr_document_slot(already_held: bool = False):
+    """Hold one tenant slot and one global OCR slot for a whole document; yields False if none frees up in time."""
+    if already_held:
+        yield True
+        return
+
+    from ..pdf_remediate import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+    from ..tenancy import get_current_tenant_slug
+
+    tenant_slug = get_current_tenant_slug() or "default"
+    give_up_at = time.monotonic() + OCR_SLOT_WAIT_SECONDS
+    while not _TENANT_OCR_LIMITER.acquire(tenant_slug):
+        if time.monotonic() >= give_up_at:
+            yield False
+            return
+        time.sleep(0.2)
+    try:
+        if not _PDF_OCR_SEMAPHORE.acquire(timeout=max(0.0, give_up_at - time.monotonic())):
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            _PDF_OCR_SEMAPHORE.release()
+    finally:
+        _TENANT_OCR_LIMITER.release(tenant_slug)
+
+
+def format_page_list(pages: list[int]) -> str:
+    """Render 1-based page numbers compactly, e.g. [2, 5, 6, 7] -> '2, 5-7'."""
+    ranges: list[list[int]] = []
+    for num in sorted(set(pages)):
+        if ranges and num == ranges[-1][1] + 1:
+            ranges[-1][1] = num
+        else:
+            ranges.append([num, num])
+    return ", ".join(str(lo) if lo == hi else f"{lo}-{hi}" for lo, hi in ranges)
+
+
+def _page_has_only_text(page) -> bool:
+    """True when a page holds no images or drawings, so there is nothing for OCR to add."""
+    try:
+        return not page.get_images() and not page.get_drawings()
+    except Exception:
+        return False
+
+
+def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True, ocr_slot_held: bool = False) -> dict:
+    """Extract per-page text, layout metadata, PDF TOC, and optional Tesseract OCR fallback.
+
+    ``unread_pages`` lists the 1-based pages whose text is missing or unreliable; each is also
+    named in ``warnings``. Pass ``ocr_slot_held=True`` when the caller already holds the OCR slot.
+    """
     pages_text: list[str] = []
     line_styles: dict[str, dict] = {}
     toc: list[list] = []
@@ -297,7 +342,17 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
     used_ocr = False
     ocr_pages: list[int] = []
     ocr_reasons: set[str] = set()
+    unread_pages: list[int] = []
+
+    def note_unread(pages: list[int], reason: str) -> None:
+        if pages:
+            unread_pages.extend(pages)
+            label = "Page" if len(pages) == 1 else "Pages"
+            warnings.append(f"{label} {format_page_list(pages)} could not be read: {reason}")
+
     body_font_size = 11.0
+
+    from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 
     fitz_mod = None
     try:
@@ -367,64 +422,73 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
             flagged: list[tuple[int, str]] = []
             for idx, txt in enumerate(pages_text):
                 need, reason = page_needs_ocr(txt)
-                if need:
+                if need and not (reason == "empty_text" and _page_has_only_text(doc[idx])):
                     flagged.append((idx, reason))
 
-            if flagged:
-                if enable_ocr and _tesseract_available():
-                    if len(flagged) > MAX_OCR_PAGES:
-                        warnings.append(
-                            f"PDF has {len(flagged)} scanned/unreadable pages; OCR processed first {MAX_OCR_PAGES} pages."
+            if flagged and not enable_ocr:
+                note_unread([i + 1 for i, _ in flagged], "they look scanned and OCR was turned off.")
+            elif flagged and not _tesseract_available():
+                note_unread(
+                    [i + 1 for i, _ in flagged],
+                    "scanned or custom-font pages need tesseract OCR, which is unavailable on host.",
+                )
+            elif flagged:
+                with _ocr_document_slot(ocr_slot_held) as has_slot:
+                    if not has_slot:
+                        note_unread(
+                            [i + 1 for i, _ in flagged],
+                            "the OCR service was busy with other documents. Please try again shortly.",
+                        )
+                    else:
+                        note_unread(
+                            [i + 1 for i, _ in flagged[MAX_OCR_PAGES:]],
+                            f"OCR reads at most {MAX_OCR_PAGES} scanned pages per document.",
                         )
                         flagged = flagged[:MAX_OCR_PAGES]
-                    with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
-                        ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
-                        render_lock = threading.Lock()
-                        budget_exceeded = False
-                        skipped_degenerate = False
+                        tenant_slug, tenant_schema = get_current_tenant_slug(), get_current_tenant_schema()
+                        with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
+                            ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
+                            render_lock = threading.Lock()
+                            over_budget: list[int] = []
+                            degenerate: list[int] = []
 
-                        def _ocr_page_task(item: tuple[int, str]) -> str:
-                            nonlocal budget_exceeded, skipped_degenerate
-                            p_idx, _reason = item
-                            remaining = ocr_deadline - time.monotonic()
-                            if remaining <= 0:
-                                budget_exceeded = True
-                                return ""
-                            img_path = os.path.join(tmpdir, f"page_{p_idx}.png")
-                            with render_lock:
-                                if time.monotonic() >= ocr_deadline:
-                                    budget_exceeded = True
-                                    return ""
-                                page_obj = doc[p_idx]
-                                rect = page_obj.rect
-                                scale = _compute_ocr_scale(float(rect.width), float(rect.height))
-                                if scale is None:
-                                    skipped_degenerate = True
-                                    return ""
-                                pix = page_obj.get_pixmap(
-                                    matrix=fitz_mod.Matrix(scale, scale),
-                                    colorspace=fitz_mod.csGRAY,
-                                )
-                                pix.save(img_path)
-                            try:
-                                rem_sec = max(1, min(45, int(ocr_deadline - time.monotonic()) + 1))
-                                return _ocr_single_image(img_path, timeout=rem_sec)
-                            finally:
+                            def _ocr_page_task(item: tuple[int, str]) -> str:
+                                # Worker threads do not inherit context variables, so set the tenant explicitly.
+                                with tenant_context(tenant_slug, tenant_schema):
+                                    return _ocr_page(item[0])
+
+                            def _ocr_page(p_idx: int) -> str:
+                                img_path = os.path.join(tmpdir, f"page_{p_idx}.png")
+                                with render_lock:
+                                    if time.monotonic() >= ocr_deadline:
+                                        over_budget.append(p_idx + 1)
+                                        return ""
+                                    page_obj = doc[p_idx]
+                                    rect = page_obj.rect
+                                    scale = _compute_ocr_scale(float(rect.width), float(rect.height))
+                                    if scale is None:
+                                        degenerate.append(p_idx + 1)
+                                        return ""
+                                    pix = page_obj.get_pixmap(
+                                        matrix=fitz_mod.Matrix(scale, scale),
+                                        colorspace=fitz_mod.csGRAY,
+                                    )
+                                    pix.save(img_path)
                                 try:
-                                    if os.path.exists(img_path):
-                                        os.unlink(img_path)
-                                except OSError:
-                                    pass
+                                    rem_sec = max(1, min(45, int(ocr_deadline - time.monotonic()) + 1))
+                                    return _ocr_single_image(img_path, timeout=rem_sec)
+                                finally:
+                                    try:
+                                        if os.path.exists(img_path):
+                                            os.unlink(img_path)
+                                    except OSError:
+                                        pass
 
-                        max_workers = min(2, max(1, len(flagged)))
-                        with ThreadPoolExecutor(max_workers=max_workers) as ex:
-                            results = list(ex.map(_ocr_page_task, flagged))
+                            max_workers = min(2, max(1, len(flagged)))
+                            with ThreadPoolExecutor(max_workers=max_workers) as ex:
+                                results = list(ex.map(_ocr_page_task, flagged))
 
-                        if skipped_degenerate:
-                            warnings.append("Skipped one or more pages with invalid dimensions during OCR.")
-                        if budget_exceeded:
-                            warnings.append("OCR time budget exceeded; remaining scanned pages were skipped.")
-
+                        no_text: list[int] = []
                         for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
                             clean_ocr = ocr_txt.strip()
                             if clean_ocr:
@@ -432,8 +496,11 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
                                 used_ocr = True
                                 ocr_pages.append(p_idx + 1)
                                 ocr_reasons.add(reason)
-                elif not _tesseract_available():
-                    warnings.append("Scanned or custom-font pages detected, but tesseract OCR is unavailable on host.")
+                            elif p_idx + 1 not in over_budget and p_idx + 1 not in degenerate:
+                                no_text.append(p_idx + 1)
+                        note_unread(degenerate, "invalid page dimensions.")
+                        note_unread(over_budget, "OCR time budget exceeded.")
+                        note_unread(no_text, "OCR found no readable text.")
         finally:
             doc.close()
     else:
@@ -443,6 +510,10 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
         if len(reader.pages) > 1000:
             raise ValueError(f"PDF exceeds maximum supported page count ({len(reader.pages)} > 1000)")
         pages_text = [(p.extract_text() or "").strip() for p in reader.pages]
+        note_unread(
+            [i + 1 for i, txt in enumerate(pages_text) if page_needs_ocr(txt)[0]],
+            "they look scanned and OCR is unavailable on host.",
+        )
 
     return {
         "pages_text": pages_text,
@@ -453,6 +524,7 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True) -> dict:
         "used_ocr": used_ocr,
         "ocr_pages": ocr_pages,
         "ocr_reason": ", ".join(sorted(ocr_reasons)) if ocr_reasons else "",
+        "unread_pages": sorted(set(unread_pages)),
         "warnings": warnings,
     }
 
@@ -576,6 +648,17 @@ def clean_pdf_pages(pages_text: list[str]) -> str:
         line = re.sub(r"[ \t]{2,}", " ", raw_line).strip()
         if not line:
             had_blank_line = True
+            continue
+
+        if _TABLE_ROW_RE.match(line):
+            # Keep a Markdown table's rows on their own lines, together as one block
+            if prev_non_empty and _TABLE_ROW_RE.match(prev_non_empty) and not had_blank_line and paragraphs:
+                paragraphs[-1] += f"\n{line}"
+            else:
+                flush()
+                paragraphs.append(line)
+            prev_non_empty = line
+            had_blank_line = False
             continue
 
         if line.startswith("![") and "](" in line and line.endswith(")"):

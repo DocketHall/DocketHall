@@ -17,7 +17,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ModalDialog from '../../core/ModalDialog.jsx';
-import { formatDate } from '../../core/api.js';
+import { ApiError, formatApiError, formatDate } from '../../core/api.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { changedFields } from '../../core/formFields.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
@@ -36,7 +38,7 @@ async function jsonReq(url, opts = {}) {
     ...opts,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(formatApiError(data, `Request failed (${res.status})`), res.status, data?.detail);
   return data;
 }
 
@@ -51,6 +53,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   const postsPg = usePagination(posts, 12);
   const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [feedError, setFeedError] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [moreBusy, setMoreBusy] = useState(false);
 
   const [selectedCat, setSelectedCat] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
@@ -59,6 +64,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   const [activePostSlug, setActivePostSlug] = useState(initialPostSlug || '');
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
 
   const initialContact = loadKnownContact();
   const [cName, setCName] = useState(initialContact.name);
@@ -91,14 +97,25 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
 
   const feedSeqRef = useRef(0);
 
+  const publicFeedUrl = useCallback((offset = 0) => {
+    const params = new URLSearchParams();
+    if (selectedCat) params.set('category', selectedCat);
+    if (selectedTag) params.set('tag', selectedTag);
+    if (q.trim()) params.set('q', q.trim());
+    if (offset) params.set('offset', String(offset));
+    const qs = params.toString();
+    return `/api/blog/public${qs ? `?${qs}` : ''}`;
+  }, [selectedCat, selectedTag, q]);
+
   const loadFeed = useCallback(async () => {
     const seq = ++feedSeqRef.current;
     setLoading(true);
+    setFeedError('');
     try {
       if (liveEdit && canManage) {
         const [cats, allPosts] = await Promise.all([
           jsonReq('/api/blog/categories'),
-          jsonReq(`/api/blog/posts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`),
+          fetchAllPages(`/api/blog/posts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`),
         ]);
         if (seq !== feedSeqRef.current) return;
         const catList = Array.isArray(cats) ? cats : [];
@@ -117,49 +134,72 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         });
         setCategories(catList);
         setPosts(postList);
+        setHasMore(false);
         setTags(Array.from(tagSet.values()).sort((a, b) => a.localeCompare(b)));
       } else {
-        const params = new URLSearchParams();
-        if (selectedCat) params.set('category', selectedCat);
-        if (selectedTag) params.set('tag', selectedTag);
-        if (q.trim()) params.set('q', q.trim());
-        const qs = params.toString() ? `?${params.toString()}` : '';
-        const d = await jsonReq(`/api/blog/public${qs}`);
+        const d = await jsonReq(publicFeedUrl());
         if (seq !== feedSeqRef.current) return;
         setCategories(Array.isArray(d.categories) ? d.categories : []);
         setPosts(Array.isArray(d.posts) ? d.posts : []);
+        setHasMore(Boolean(d.has_more));
         setTags(Array.isArray(d.tags) ? d.tags : []);
       }
-    } catch {
+    } catch (err) {
       if (seq !== feedSeqRef.current) return;
-      setCategories([]);
       setPosts([]);
-      setTags([]);
+      setHasMore(false);
+      setFeedError(err.message);
     } finally {
       if (seq === feedSeqRef.current) setLoading(false);
     }
-  }, [liveEdit, canManage, selectedCat, selectedTag, q]);
+  }, [liveEdit, canManage, selectedCat, selectedTag, q, publicFeedUrl]);
+
+  const loadMorePosts = async () => {
+    const seq = feedSeqRef.current;
+    setMoreBusy(true);
+    try {
+      const d = await jsonReq(publicFeedUrl(posts.length));
+      if (seq !== feedSeqRef.current) return;
+      const next = Array.isArray(d.posts) ? d.posts : [];
+      setPosts((prev) => [...prev, ...next.filter((p) => !prev.some((x) => x.id === p.id))]);
+      setHasMore(Boolean(d.has_more));
+    } catch (err) {
+      if (seq === feedSeqRef.current) setFeedError(err.message);
+    } finally {
+      setMoreBusy(false);
+    }
+  };
 
   useEffect(() => {
     const t = setTimeout(() => loadFeed(), q ? 150 : 0);
     return () => clearTimeout(t);
   }, [loadFeed, q]);
 
-  const loadPostDetail = useCallback(async () => {
+  const detailSeqRef = useRef(0);
+
+  // A quiet reload keeps the article, and any confirmation next to it, on screen.
+  const loadPostDetail = useCallback(async ({ quiet = false } = {}) => {
+    const seq = ++detailSeqRef.current;
     if (!activePostSlug) {
       setDetail(null);
       return;
     }
-    setDetailLoading(true);
-    setCMsg({ text: '', isError: false });
+    if (!quiet) {
+      setDetailLoading(true);
+      setDetailError('');
+      setCMsg({ text: '', isError: false });
+    }
     try {
       const previewQs = canManage ? '?preview=1' : '';
       const d = await jsonReq(`/api/blog/public/posts/${encodeURIComponent(activePostSlug)}${previewQs}`);
+      if (seq !== detailSeqRef.current) return;
       setDetail(d);
-    } catch {
+    } catch (err) {
+      if (seq !== detailSeqRef.current || quiet) return;
       setDetail(null);
+      setDetailError(err.status === 404 ? '' : err.message);
     } finally {
-      setDetailLoading(false);
+      if (seq === detailSeqRef.current) setDetailLoading(false);
     }
   }, [activePostSlug, canManage]);
 
@@ -171,6 +211,19 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
     () => categories.find((c) => c.slug === selectedCat) || null,
     [categories, selectedCat]
   );
+
+  const postModalPayload = (form) => ({
+    category_id: Number(form.category_id),
+    title: form.title.trim(),
+    author_name: form.author_name.trim(),
+    lead_in: form.lead_in.trim(),
+    body: form.body.trim(),
+    tags: form.tags_text,
+    is_featured: Boolean(form.is_featured),
+    is_published: Boolean(form.is_published),
+    include_in_rss: Boolean(form.include_in_rss),
+    notify_subscribers: Boolean(form.notify_subscribers),
+  });
 
   const openNewPostModal = () => {
     const defaultCat = activeCategoryObj?.id || categories[0]?.id || '';
@@ -192,7 +245,11 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
 
   const openEditPostModal = (post) => {
     setModalErr('');
-    setPostModal({
+    // A scheduled post is not live yet, so the box starts clear; leaving it clear keeps the schedule.
+    const scheduled = post.computed_status === 'scheduled';
+    const live = Boolean(post.is_published) && !scheduled;
+    const goLiveLabel = live ? 'Published' : (scheduled ? 'Publish Now Instead of on Schedule' : 'Publish Immediately');
+    const form = {
       id: post.id,
       category_id: String(post.category_id),
       title: post.title || '',
@@ -201,10 +258,12 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       body: post.body || '',
       tags_text: Array.isArray(post.tags) ? post.tags.join(', ') : '',
       is_featured: Boolean(post.is_featured),
-      is_published: Boolean(post.is_published),
+      is_published: live,
       include_in_rss: Boolean(post.include_in_rss),
-      notify_subscribers: false,
-    });
+      notify_subscribers: Boolean(post.notify_on_publish),
+      goLiveLabel,
+    };
+    setPostModal({ ...form, original: postModalPayload(form) });
   };
 
   const savePostModal = async (e) => {
@@ -213,18 +272,14 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
     setModalBusy(true);
     setModalErr('');
     try {
-      const payload = {
-        category_id: Number(postModal.category_id),
-        title: postModal.title.trim(),
-        author_name: postModal.author_name.trim(),
-        lead_in: postModal.lead_in.trim(),
-        body: postModal.body.trim(),
-        tags: postModal.tags_text,
-        is_featured: Boolean(postModal.is_featured),
-        is_published: Boolean(postModal.is_published),
-        include_in_rss: Boolean(postModal.include_in_rss),
-        notify_subscribers: Boolean(postModal.notify_subscribers && postModal.is_published),
-      };
+      let payload = postModalPayload(postModal);
+      if (postModal.id) {
+        payload = changedFields(payload, postModal.original);
+        // No start date means "now"; an older date in the future would keep the post hidden.
+        if (payload.is_published) payload.publish_at = null;
+      } else if (!payload.is_published) {
+        payload.notify_subscribers = false;
+      }
       const saved = postModal.id
         ? await jsonReq(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload) })
         : await jsonReq('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });
@@ -285,7 +340,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       setCBody('');
       setCWebsite('');
       setCMsg({ text: res.message || 'Comment submitted.', isError: false });
-      await loadPostDetail();
+      await loadPostDetail({ quiet: true });
     } catch (err) {
       setCMsg({ text: err.message, isError: true });
     } finally {
@@ -303,8 +358,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         method: 'POST',
         body: JSON.stringify({ email: subEmail.trim(), topics: ['blog'] }),
       });
-      setSubEmail('');
-      setSubMsg({ text: res.message || 'Subscribed to blog email alerts.', isError: false });
+      const sent = res.email_sent !== false;
+      if (sent) setSubEmail('');
+      setSubMsg({ text: res.message || 'Subscribed to blog email alerts.', isError: !sent });
     } catch (err) {
       setSubMsg({ text: err.message, isError: true });
     } finally {
@@ -529,6 +585,11 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
 
           {detailLoading ? (
             <p className="muted">Loading article…</p>
+          ) : detailError ? (
+            <div role="alert" className="error-msg">
+              This article could not be loaded: {detailError}{' '}
+              <button type="button" className="btn sm" onClick={() => loadPostDetail()}>Try Again</button>
+            </div>
           ) : !detail?.post ? (
             <p className="muted">This blog post could not be found.</p>
           ) : (
@@ -699,6 +760,13 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         </div>
       ) : loading ? (
         <div className="card"><p role="status" aria-live="polite" className="muted" style={{ margin: 0 }}>Loading blog articles…</p></div>
+      ) : feedError && posts.length === 0 ? (
+        <div className="card">
+          <div role="alert" className="error-msg" style={{ margin: 0 }}>
+            Blog posts could not be loaded: {feedError}{' '}
+            <button type="button" className="btn sm" onClick={loadFeed}>Try Again</button>
+          </div>
+        </div>
       ) : posts.length === 0 ? (
         <div className="card"><p className="muted" style={{ margin: 0 }}>No published blog posts match your filters yet.</p></div>
       ) : (
@@ -773,6 +841,15 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             onPageSizeChange={postsPg.setPageSize}
             pageSizeOptions={[12, 24, 48]}
           />
+          {feedError && <div role="alert" className="error-msg">{feedError}</div>}
+          {hasMore && (
+            <div className="actions" style={{ marginTop: '.65rem' }}>
+              <button type="button" className="btn sm" disabled={moreBusy} onClick={loadMorePosts}>
+                {moreBusy ? 'Loading…' : 'Load Older Posts'}
+              </button>
+              <span className="muted" style={{ fontSize: '.85rem' }}>Showing the first {posts.length} posts.</span>
+            </div>
+          )}
         </div>
         </>
       )}
@@ -805,7 +882,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                     id="live-post-title"
                     required
                     value={postModal.title}
-                    onChange={(e) => setPostModal((m) => ({ ...m, title: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, title: value })); }}
                   />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -813,7 +890,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                   <select aria-required="true"
                     id="live-post-cat"
                     value={postModal.category_id}
-                    onChange={(e) => setPostModal((m) => ({ ...m, category_id: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, category_id: value })); }}
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>{c.name}</option>
@@ -827,7 +904,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                   <input
                     id="live-post-author"
                     value={postModal.author_name}
-                    onChange={(e) => setPostModal((m) => ({ ...m, author_name: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, author_name: value })); }}
                   />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
@@ -835,7 +912,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                   <input
                     id="live-post-tags"
                     value={postModal.tags_text}
-                    onChange={(e) => setPostModal((m) => ({ ...m, tags_text: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, tags_text: value })); }}
                   />
                 </div>
               </div>
@@ -845,7 +922,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                   id="live-post-lead"
                   rows={2}
                   value={postModal.lead_in}
-                  onChange={(e) => setPostModal((m) => ({ ...m, lead_in: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, lead_in: value })); }}
                 />
               </div>
               <div style={{ marginBottom: '.75rem' }}>
@@ -863,16 +940,16 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                     type="checkbox"
                     style={{ width: 'auto' }}
                     checked={postModal.is_published}
-                    onChange={(e) => setPostModal((m) => ({ ...m, is_published: e.target.checked }))}
+                    onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_published: checked })); }}
                   />
-                  <span>Publish Immediately</span>
+                  <span>{postModal.goLiveLabel || 'Publish Immediately'}</span>
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
                   <input
                     type="checkbox"
                     style={{ width: 'auto' }}
                     checked={postModal.is_featured}
-                    onChange={(e) => setPostModal((m) => ({ ...m, is_featured: e.target.checked }))}
+                    onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_featured: checked })); }}
                   />
                   <span>Featured</span>
                 </label>
@@ -881,7 +958,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                     type="checkbox"
                     style={{ width: 'auto' }}
                     checked={postModal.include_in_rss}
-                    onChange={(e) => setPostModal((m) => ({ ...m, include_in_rss: e.target.checked }))}
+                    onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, include_in_rss: checked })); }}
                   />
                   <span>Include in RSS</span>
                 </label>
@@ -891,7 +968,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                     style={{ width: 'auto' }}
                     disabled={!postModal.is_published}
                     checked={postModal.notify_subscribers && postModal.is_published}
-                    onChange={(e) => setPostModal((m) => ({ ...m, notify_subscribers: e.target.checked }))}
+                    onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, notify_subscribers: checked })); }}
                   />
                   <span>Notify Subscribers</span>
                 </label>
@@ -935,7 +1012,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                   id="live-cat-name"
                   required
                   value={catModal.name}
-                  onChange={(e) => setCatModal((m) => ({ ...m, name: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setCatModal((m) => ({ ...m, name: value })); }}
                 />
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
@@ -943,7 +1020,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 <input
                   id="live-cat-desc"
                   value={catModal.description}
-                  onChange={(e) => setCatModal((m) => ({ ...m, description: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setCatModal((m) => ({ ...m, description: value })); }}
                 />
               </div>
               <div style={{ marginBottom: '.75rem' }}>

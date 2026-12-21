@@ -19,6 +19,7 @@
 import React from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 
@@ -41,7 +42,7 @@ export function BlogCategoriesTab({
                     required
                     placeholder="e.g. Mayor's Corner, Public Works Updates"
                     value={catForm.name}
-                    onChange={(e) => setCatForm((f) => ({ ...f, name: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
                   />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
@@ -49,7 +50,7 @@ export function BlogCategoriesTab({
                   <select
                     id="blog-cat-comments"
                     value={catForm.comment_policy}
-                    onChange={(e) => setCatForm((f) => ({ ...f, comment_policy: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, comment_policy: value })); }}
                   >
                     {COMMENT_POLICY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -61,7 +62,7 @@ export function BlogCategoriesTab({
                   <select
                     id="blog-cat-rss"
                     value={catForm.rss_policy}
-                    onChange={(e) => setCatForm((f) => ({ ...f, rss_policy: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, rss_policy: value })); }}
                   >
                     {RSS_POLICY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -74,7 +75,7 @@ export function BlogCategoriesTab({
                     id="blog-cat-order"
                     type="number"
                     value={catForm.sort_order}
-                    onChange={(e) => setCatForm((f) => ({ ...f, sort_order: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, sort_order: value })); }}
                   />
                 </div>
               </div>
@@ -85,7 +86,7 @@ export function BlogCategoriesTab({
                   id="blog-cat-desc"
                   placeholder="Brief summary of what this blog category covers..."
                   value={catForm.description}
-                  onChange={(e) => setCatForm((f) => ({ ...f, description: e.target.value }))}
+                  onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, description: value })); }}
                 />
               </div>
 
@@ -122,6 +123,7 @@ export function BlogCategoriesTab({
                       type="button"
                       className="btn sm danger"
                       onClick={async () => {
+                        if (!(await confirmAction('Remove the banner image from this category?'))) return;
                         const updated = await api(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
                         setEditingCatObj(updated);
                         await loadCategories();
@@ -140,7 +142,7 @@ export function BlogCategoriesTab({
                     type="checkbox"
                     style={{ width: 'auto', flexShrink: 0 }}
                     checked={catForm.is_public}
-                    onChange={(e) => setCatForm((f) => ({ ...f, is_public: e.target.checked }))}
+                    onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, is_public: checked })); }}
                   />
                   <span>Visible on Public Portal</span>
                 </label>
@@ -149,7 +151,7 @@ export function BlogCategoriesTab({
                     type="checkbox"
                     style={{ width: 'auto', flexShrink: 0 }}
                     checked={catForm.allow_subscriptions}
-                    onChange={(e) => setCatForm((f) => ({ ...f, allow_subscriptions: e.target.checked }))}
+                    onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, allow_subscriptions: checked })); }}
                   />
                   <span>Allow Email Subscriptions</span>
                 </label>
@@ -158,7 +160,7 @@ export function BlogCategoriesTab({
                     type="checkbox"
                     style={{ width: 'auto', flexShrink: 0 }}
                     checked={catForm.show_on_home}
-                    onChange={(e) => setCatForm((f) => ({ ...f, show_on_home: e.target.checked }))}
+                    onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, show_on_home: checked })); }}
                   />
                   <span>Show Posts on Portal Homepage Feed</span>
                 </label>
@@ -242,7 +244,10 @@ export function BlogCategoriesTab({
   );
 }
 
-export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, STATUS_BADGE, loadComments, loadPosts }) {
+const COMMENTS_PER_PAGE = 50;
+
+export function BlogCommentsTab({ commentsError = '', commentData, commentFilter, setCommentFilter, STATUS_BADGE, loadComments, loadPosts }) {
+  const pg = usePagination(commentData.items, COMMENTS_PER_PAGE);
   return (
         <div className="card">
           <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -267,9 +272,15 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
             </div>
           </div>
 
-          {commentData.items.length === 0 ? (
+          {commentsError ? (
+            <div role="alert" className="error-msg">
+              Comments could not be loaded: {commentsError}{' '}
+              <button type="button" className="btn sm" onClick={loadComments}>Try Again</button>
+            </div>
+          ) : commentData.items.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>No comments in this queue.</p>
           ) : (
+            <>
             <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" style={{ overflowX: 'auto' }}>
             <table aria-label="Resident Comment Moderation">
               <thead>
@@ -282,7 +293,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                 </tr>
               </thead>
               <tbody>
-                {commentData.items.map((cm) => {
+                {pg.pageItems.map((cm) => {
                   const st = STATUS_BADGE[cm.status] || STATUS_BADGE.pending;
                   return (
                     <tr key={cm.id}>
@@ -338,6 +349,7 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
                             className="btn sm danger"
                             aria-label={`Delete comment by ${cm.author_name || cm.id}`}
                             onClick={async () => {
+                              if (!(await confirmAction(`Permanently delete the comment by ${cm.author_name || 'this resident'}?`))) return;
                               await api(`/api/blog/comments/${cm.id}`, { method: 'DELETE' });
                               await Promise.all([loadComments(), loadPosts()]);
                             }}
@@ -352,6 +364,11 @@ export function BlogCommentsTab({ commentData, commentFilter, setCommentFilter, 
               </tbody>
             </table>
             </div>
+            <Pagination
+              page={pg.page} totalPages={pg.totalPages} totalItems={pg.totalItems} pageSize={pg.pageSize}
+              onPageChange={pg.setPage} onPageSizeChange={pg.setPageSize}
+            />
+            </>
           )}
         </div>
   );

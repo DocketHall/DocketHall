@@ -15,9 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { api } from '../../core/api.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { changedFields, formPayload } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
 
 const EMPTY_FORM = {
@@ -30,12 +33,26 @@ const EMPTY_FORM = {
   start_date: '',
   end_date: '',
   registration_deadline: '',
-  capacity: 20,
+  capacity: '20',
+  no_limit: false,
   fee_amount: '$0.00',
   description: '',
   status: 'open',
   is_public: true,
 };
+
+const PROGRAM_CATEGORIES = ['Recreation', 'Youth Sports', 'Fitness', 'Arts & Crafts', 'Aquatics', 'Camp', 'Community Class'];
+
+// The server stores "no limit" as a capacity of 0. Staff choose it with a checkbox, so an
+// emptied number can never open unlimited registration by accident.
+function toForm(p) {
+  return { ...formPayload(EMPTY_FORM, p), no_limit: !(p.capacity > 0), capacity: p.capacity > 0 ? String(p.capacity) : '' };
+}
+
+function toPayload(form) {
+  const { no_limit: noLimit, ...payload } = formPayload(EMPTY_FORM, form);
+  return { ...payload, capacity: noLimit ? 0 : Number(payload.capacity) };
+}
 
 export default function ProgramsManageTab({ onCountChange }) {
   const showToast = useToast();
@@ -47,32 +64,67 @@ export default function ProgramsManageTab({ onCountChange }) {
   const [rosterProg, setRosterProg] = useState(null);
   const [roster, setRoster] = useState([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
+  const [rosterError, setRosterError] = useState('');
+  const [busyRegId, setBusyRegId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  // The program as it was opened, so that saving sends only what was changed.
+  const openedRef = useRef(null);
+  const rosterSeqRef = useRef(0);
+  const rosterPg = usePagination(roster, 50);
+  const programsPg = usePagination(programs, 25);
+  const categories = useMemo(
+    () => (PROGRAM_CATEGORIES.includes(form.category) ? PROGRAM_CATEGORIES : [form.category, ...PROGRAM_CATEGORIES]),
+    [form.category],
+  );
 
   const loadPrograms = useCallback(async () => {
-    const list = await api('/api/calendar/programs');
-    const arr = Array.isArray(list) ? list : [];
-    setPrograms(arr);
-    onCountChange?.(arr.length);
+    try {
+      const arr = await fetchAllPages('/api/calendar/programs');
+      setPrograms(arr);
+      setLoadError('');
+      onCountChange?.(arr.length);
+    } catch (err) {
+      setLoadError(err.message || 'Programs could not be loaded');
+    } finally {
+      setLoading(false);
+    }
   }, [onCountChange]);
 
-  useEffect(() => {
-    loadPrograms().catch((e) => showToast(e.message, 'error'));
-  }, [loadPrograms, showToast]);
+  useEffect(() => { loadPrograms(); }, [loadPrograms]);
+
+  function closeEditor() {
+    openedRef.current = null;
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+  }
 
   async function saveProgram(e) {
     e.preventDefault();
+    if (saving) return;
+    if (!form.no_limit && !(Number(form.capacity) >= 1)) {
+      showToast('Enter a capacity of at least 1, or choose "No limit"', 'error');
+      return;
+    }
     setSaving(true);
     try {
-      const payload = { ...form, capacity: Number(form.capacity || 0) };
+      const payload = toPayload(form);
       if (editingId) {
-        await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
-        showToast('Program updated', 'ok');
+        const changes = changedFields(payload, toPayload(toForm(openedRef.current)));
+        const res = Object.keys(changes).length
+          ? await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes) })
+          : null;
+        const promoted = res?.promoted_registration_numbers || [];
+        showToast(
+          promoted.length ? `Program updated. Confirmed from the waitlist: ${promoted.join(', ')}` : 'Program updated',
+          'ok',
+        );
+        if (promoted.length && rosterProg?.id === editingId) loadRoster(editingId);
       } else {
         await api('/api/calendar/programs', { method: 'POST', body: JSON.stringify(payload) });
         showToast('Program created', 'ok');
       }
-      setEditingId(null);
-      setForm(EMPTY_FORM);
+      closeEditor();
       await loadPrograms();
     } catch (err) {
       showToast(err.message || 'Failed to save program', 'error');
@@ -82,23 +134,9 @@ export default function ProgramsManageTab({ onCountChange }) {
   }
 
   function startEdit(p) {
+    openedRef.current = p;
     setEditingId(p.id);
-    setForm({
-      title: p.title || '',
-      category: p.category || 'Recreation',
-      age_group: p.age_group || '',
-      instructor: p.instructor || '',
-      location: p.location || '',
-      schedule_summary: p.schedule_summary || '',
-      start_date: p.start_date || '',
-      end_date: p.end_date || '',
-      registration_deadline: p.registration_deadline || '',
-      capacity: p.capacity ?? 20,
-      fee_amount: p.fee_amount || '$0.00',
-      description: p.description || '',
-      status: p.status || 'open',
-      is_public: p.is_public !== false,
-    });
+    setForm(toForm(p));
   }
 
   async function deleteProgram(p) {
@@ -107,26 +145,40 @@ export default function ProgramsManageTab({ onCountChange }) {
       await api(`/api/calendar/programs/${p.id}`, { method: 'DELETE' });
       showToast('Program deleted', 'ok');
       if (rosterProg?.id === p.id) setRosterProg(null);
+      if (editingId === p.id) closeEditor();
       await loadPrograms();
     } catch (err) {
       showToast(err.message, 'error');
     }
   }
 
-  async function openRoster(p) {
-    setRosterProg(p);
+  async function loadRoster(programId) {
+    const seq = ++rosterSeqRef.current;
     setLoadingRoster(true);
+    setRosterError('');
     try {
-      const rows = await api(`/api/calendar/programs/${p.id}/registrations`);
-      setRoster(Array.isArray(rows) ? rows : []);
+      const rows = await fetchAllPages(`/api/calendar/programs/${programId}/registrations`);
+      if (seq === rosterSeqRef.current) setRoster(rows);
     } catch (err) {
-      showToast(err.message, 'error');
+      if (seq !== rosterSeqRef.current) return;
+      setRoster([]);
+      setRosterError(err.message || 'The roster could not be loaded');
     } finally {
-      setLoadingRoster(false);
+      if (seq === rosterSeqRef.current) setLoadingRoster(false);
     }
   }
 
+  function openRoster(p) {
+    // Never show one program's participants under another program's name.
+    setRoster([]);
+    rosterPg.setPage(1);
+    setRosterProg(p);
+    loadRoster(p.id);
+  }
+
   async function updateRegistration(reg, patch) {
+    if (busyRegId) return;
+    setBusyRegId(reg.id);
     try {
       const res = await api(`/api/calendar/programs/registrations/${reg.id}`, {
         method: 'PATCH',
@@ -137,10 +189,12 @@ export default function ProgramsManageTab({ onCountChange }) {
       } else {
         showToast('Registration updated', 'ok');
       }
-      if (rosterProg) await openRoster(rosterProg);
+      if (rosterProg) await loadRoster(rosterProg.id);
       await loadPrograms();
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      setBusyRegId(null);
     }
   }
 
@@ -152,59 +206,57 @@ export default function ProgramsManageTab({ onCountChange }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.65rem' }}>
             <div>
               <label htmlFor="programsmanagetab-program-title" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Program Title *</label>
-              <input id="programsmanagetab-program-title" style={{ width: '100%' }} required value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Youth Soccer Clinic" />
+              <input id="programsmanagetab-program-title" style={{ width: '100%' }} required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-category" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Category</label>
-              <select id="programsmanagetab-category" style={{ width: '100%' }} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
-                <option value="Recreation">Recreation</option>
-                <option value="Youth Sports">Youth Sports</option>
-                <option value="Fitness">Fitness</option>
-                <option value="Arts & Crafts">Arts &amp; Crafts</option>
-                <option value="Aquatics">Aquatics</option>
-                <option value="Camp">Camp</option>
-                <option value="Community Class">Community Class</option>
+              <select id="programsmanagetab-category" style={{ width: '100%' }} value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
               <label htmlFor="programsmanagetab-age-group" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Age Group</label>
-              <input id="programsmanagetab-age-group" style={{ width: '100%' }} value={form.age_group} onChange={(e) => setForm((f) => ({ ...f, age_group: e.target.value }))} placeholder="e.g. Ages 6-12" />
+              <input id="programsmanagetab-age-group" style={{ width: '100%' }} value={form.age_group} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, age_group: value })); }} placeholder="e.g. Ages 6-12" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-location" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Location</label>
-              <input id="programsmanagetab-location" style={{ width: '100%' }} value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="e.g. North Park Field A" />
+              <input id="programsmanagetab-location" style={{ width: '100%' }} value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="e.g. North Park Field A" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-instructor" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Instructor</label>
-              <input id="programsmanagetab-instructor" style={{ width: '100%' }} value={form.instructor} onChange={(e) => setForm((f) => ({ ...f, instructor: e.target.value }))} placeholder="Instructor name" />
+              <input id="programsmanagetab-instructor" style={{ width: '100%' }} value={form.instructor} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, instructor: value })); }} placeholder="Instructor name" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-schedule-summary" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Schedule Summary</label>
-              <input id="programsmanagetab-schedule-summary" style={{ width: '100%' }} value={form.schedule_summary} onChange={(e) => setForm((f) => ({ ...f, schedule_summary: e.target.value }))} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
+              <input id="programsmanagetab-schedule-summary" style={{ width: '100%' }} value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-start-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Start Date *</label>
-              <input id="programsmanagetab-start-date" style={{ width: '100%' }} type="date" required value={form.start_date} onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))} />
+              <input id="programsmanagetab-start-date" style={{ width: '100%' }} type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-end-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>End Date</label>
-              <input id="programsmanagetab-end-date" style={{ width: '100%' }} type="date" value={form.end_date} onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))} />
+              <input id="programsmanagetab-end-date" style={{ width: '100%' }} type="date" value={form.end_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, end_date: value })); }} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-registration-deadline" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Registration Deadline</label>
-              <input id="programsmanagetab-registration-deadline" style={{ width: '100%' }} type="date" value={form.registration_deadline} onChange={(e) => setForm((f) => ({ ...f, registration_deadline: e.target.value }))} />
+              <input id="programsmanagetab-registration-deadline" style={{ width: '100%' }} type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-capacity-0-unlimited" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Capacity (0 = unlimited)</label>
-              <input id="programsmanagetab-capacity-0-unlimited" style={{ width: '100%' }} type="number" min={0} max={10000} value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} />
+              <label htmlFor="programsmanagetab-capacity" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Capacity *</label>
+              <input id="programsmanagetab-capacity" style={{ width: '100%' }} type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.82rem', marginTop: '.25rem' }}>
+                <input type="checkbox" style={{ width: 'auto' }} checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
+                No limit
+              </label>
             </div>
             <div>
               <label htmlFor="programsmanagetab-fee-amount" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Fee Amount</label>
-              <input id="programsmanagetab-fee-amount" style={{ width: '100%' }} value={form.fee_amount} onChange={(e) => setForm((f) => ({ ...f, fee_amount: e.target.value }))} placeholder="$25.00" />
+              <input id="programsmanagetab-fee-amount" style={{ width: '100%' }} value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-status" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Status</label>
-              <select id="programsmanagetab-status" style={{ width: '100%' }} value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+              <select id="programsmanagetab-status" style={{ width: '100%' }} value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="open">Open</option>
                 <option value="closed">Closed</option>
                 <option value="cancelled">Cancelled</option>
@@ -213,10 +265,10 @@ export default function ProgramsManageTab({ onCountChange }) {
           </div>
           <div>
             <label htmlFor="programsmanagetab-description" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Description</label>
-            <textarea id="programsmanagetab-description" style={{ width: '100%' }} rows={2} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Details, equipment needed, etc." />
+            <textarea id="programsmanagetab-description" style={{ width: '100%' }} rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem' }}>
-            <input type="checkbox" checked={!!form.is_public} onChange={(e) => setForm((f) => ({ ...f, is_public: e.target.checked }))} />
+            <input type="checkbox" checked={!!form.is_public} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_public: checked })); }} />
             Visible on public calendar &amp; recreation portal
           </label>
           <div className="actions">
@@ -224,7 +276,7 @@ export default function ProgramsManageTab({ onCountChange }) {
               {saving ? 'Saving…' : (editingId ? 'Save Changes' : 'Create Program')}
             </button>
             {editingId && (
-              <button type="button" className="btn sm" onClick={() => { setEditingId(null); setForm(EMPTY_FORM); }}>
+              <button type="button" className="btn sm" onClick={closeEditor}>
                 Cancel
               </button>
             )}
@@ -234,9 +286,16 @@ export default function ProgramsManageTab({ onCountChange }) {
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Programs &amp; Activities ({programs.length})</h2>
+        {loadError && (
+          <div role="alert" className="error-msg">
+            Programs could not be loaded: {loadError}{' '}
+            <button type="button" className="btn sm" onClick={loadPrograms}>Try Again</button>
+          </div>
+        )}
         {!programs.length ? (
-          <p className="muted">No programs created yet.</p>
+          !loadError && <p className="muted" role="status">{loading ? 'Loading programs…' : 'No programs created yet.'}</p>
         ) : (
+          <>
           <div role="region" aria-label="Programs & Activities" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table aria-label="Programs & Activities" className="table" style={{ width: '100%' }}>
               <thead>
@@ -250,7 +309,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                 </tr>
               </thead>
               <tbody>
-                {programs.map((p) => (
+                {programsPg.pageItems.map((p) => (
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
@@ -270,7 +329,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                     <td><span className={`badge ${p.status === 'open' ? 'active' : 'draft'}`}>{p.status}</span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn sm primary" onClick={() => openRoster(p)}>
+                        <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
                         </button>
                         <button type="button" className="btn sm" aria-label={`Edit program ${p.title || p.name}`} onClick={() => startEdit(p)}>Edit</button>
@@ -282,6 +341,15 @@ export default function ProgramsManageTab({ onCountChange }) {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={programsPg.page}
+            totalPages={programsPg.totalPages}
+            totalItems={programsPg.totalItems}
+            pageSize={programsPg.pageSize}
+            onPageChange={programsPg.setPage}
+            onPageSizeChange={programsPg.setPageSize}
+          />
+          </>
         )}
       </div>
 
@@ -307,11 +375,17 @@ export default function ProgramsManageTab({ onCountChange }) {
             </div>
           </div>
 
-          {loadingRoster ? (
-            <p className="muted">Loading roster…</p>
+          {rosterError ? (
+            <div role="alert" className="error-msg">
+              The roster could not be loaded: {rosterError}{' '}
+              <button type="button" className="btn sm" onClick={() => loadRoster(rosterProg.id)}>Try Again</button>
+            </div>
+          ) : loadingRoster && !roster.length ? (
+            <p className="muted" role="status">Loading roster…</p>
           ) : roster.length === 0 ? (
             <p className="muted">No registrations yet.</p>
           ) : (
+            <>
             <div role="region" aria-label="Program roster" tabIndex={0} style={{ overflowX: 'auto' }}>
               <table aria-label="Roster" className="table" style={{ width: '100%' }}>
                 <thead>
@@ -324,13 +398,14 @@ export default function ProgramsManageTab({ onCountChange }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {roster.map((r) => (
+                  {rosterPg.pageItems.map((r) => (
                     <tr key={r.id}>
                       <td style={{ fontFamily: 'monospace', fontSize: '.8rem', whiteSpace: 'nowrap' }}>{r.registration_number}</td>
                       <td>
                         <strong>{r.participant_name}</strong>{r.participant_age ? ` (${r.participant_age})` : ''}
                         {r.guardian_name && <div className="muted" style={{ fontSize: '.78rem' }}>Guardian: {r.guardian_name}</div>}
                         {r.emergency_contact && <div className="muted" style={{ fontSize: '.76rem' }}>Emergency: {r.emergency_contact}</div>}
+                        {r.notes && <div style={{ fontSize: '.8rem', whiteSpace: 'pre-wrap' }}><strong>Notes / Allergies:</strong> {r.notes}</div>}
                       </td>
                       <td style={{ fontSize: '.82rem' }}>
                         {r.contact_email && <div>{r.contact_email}</div>}
@@ -340,6 +415,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                         <select
                           aria-label={`Status for ${r.participant_name}`}
                           value={r.status}
+                          disabled={busyRegId === r.id}
                           onChange={(e) => updateRegistration(r, { status: e.target.value })}
                           style={{ width: 'auto' }}
                         >
@@ -352,6 +428,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                         <select
                           aria-label={`Payment status for ${r.participant_name}`}
                           value={r.payment_status}
+                          disabled={busyRegId === r.id}
                           onChange={(e) => updateRegistration(r, { payment_status: e.target.value })}
                           style={{ width: 'auto' }}
                         >
@@ -365,6 +442,15 @@ export default function ProgramsManageTab({ onCountChange }) {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={rosterPg.page}
+              totalPages={rosterPg.totalPages}
+              totalItems={rosterPg.totalItems}
+              pageSize={rosterPg.pageSize}
+              onPageChange={rosterPg.setPage}
+              onPageSizeChange={rosterPg.setPageSize}
+            />
+            </>
           )}
         </div>
       )}

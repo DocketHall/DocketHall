@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .csv_utils import safe_csv_writer
+from .civic_time import CITY_TODAY_SQL, city_today
 from .db import pool
 from .registry import get_enabled_module_ids, is_public_card_enabled, require_public_card_enabled
 
@@ -73,7 +74,7 @@ def global_public_search(q: str = Query("", max_length=200)):
             if is_public_card_enabled("notices"):
                 for r in conn.execute(
                     "SELECT title, summary, category FROM city_notices "
-                    "WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) "
+                    f"WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
                     "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) "
                     "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
                     (like, like, like),
@@ -90,7 +91,7 @@ def global_public_search(q: str = Query("", max_length=200)):
                     "SELECT p.title, p.lead_in, c.name, p.slug FROM blog_posts p "
                     "JOIN blog_categories c ON c.id = p.category_id "
                     "WHERE c.is_public = TRUE AND p.is_published = TRUE "
-                    "AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                    f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
                     "AND (p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s) "
                     "ORDER BY p.is_featured DESC, p.publish_at DESC LIMIT 6",
                     (like, like, like, like),
@@ -106,7 +107,7 @@ def global_public_search(q: str = Query("", max_length=200)):
             if is_public_card_enabled("forms"):
                 for r in conn.execute(
                     "SELECT title, description, form_kind FROM city_forms "
-                    "WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= CURRENT_DATE) "
+                    f"WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) "
                     "AND (title ILIKE %s OR description ILIKE %s) "
                     "ORDER BY sort_order ASC LIMIT 6",
                     (like, like),
@@ -249,7 +250,7 @@ def global_public_search(q: str = Query("", max_length=200)):
                 })
 
         if "records" in enabled and is_public_card_enabled("records"):
-            today = date.today()
+            today = city_today(conn)
             added = 0
             for r in conn.execute(
                 "SELECT title, category, doc_number, expiration_date, auto_unpublish_on_expire "
@@ -321,11 +322,11 @@ def public_transparency_snapshot():
             try:
                 with conn.transaction():
                     p_sub = conn.execute(
-                        "SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM CURRENT_DATE)"
+                        f"SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     p_iss = conn.execute(
                         "SELECT COUNT(*) FROM permits WHERE status IN ('issued','closed') "
-                        "AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at)) = EXTRACT(YEAR FROM CURRENT_DATE)"
+                        f"AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at)) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     metrics.append({"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"})
                     metrics.append({"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"})
@@ -337,7 +338,7 @@ def public_transparency_snapshot():
                     ag = conn.execute(
                         "SELECT COUNT(*) FROM agendas "
                         "WHERE (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%') "
-                        "AND meeting_date >= CURRENT_DATE"
+                        f"AND meeting_date >= {CITY_TODAY_SQL}"
                     ).fetchone()[0]
                     metrics.append({"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"})
             except Exception:
@@ -347,7 +348,7 @@ def public_transparency_snapshot():
                 with conn.transaction():
                     ce = conn.execute(
                         "SELECT COUNT(*) FROM complaints WHERE status IN ('resolved','dismissed') "
-                        "AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at)) = EXTRACT(YEAR FROM CURRENT_DATE)"
+                        f"AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at)) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     metrics.append({"label": "Code Cases Resolved (YTD)", "value": int(ce), "tab": "complaints"})
             except Exception:
@@ -357,7 +358,7 @@ def public_transparency_snapshot():
                 with conn.transaction():
                     nt = conn.execute(
                         "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND publish_at <= now() AND category IN ('bid','bid_rfp','job') "
-                        "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)"
+                        f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     metrics.append({"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"})
             except Exception:
@@ -367,7 +368,7 @@ def public_transparency_snapshot():
                 with conn.transaction():
                     rc = conn.execute(
                         "SELECT COUNT(*) FROM repository_documents "
-                        "WHERE is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < CURRENT_DATE::text)"
+                        f"WHERE is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < {CITY_TODAY_SQL}::text)"
                     ).fetchone()[0]
                     metrics.append({"label": "Published Public Records", "value": int(rc), "tab": "records"})
             except Exception:
@@ -599,7 +600,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                     "SELECT p.id, p.title, p.lead_in, (p.image_key != '') FROM blog_posts p "
                     "JOIN blog_categories c ON c.id = p.category_id "
                     "WHERE p.slug = %s AND c.is_public = TRUE AND p.is_published = TRUE "
-                    "AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= CURRENT_DATE) "
+                    f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
                     "LIMIT 1",
                     (item_key,),
                 ).fetchone()
@@ -628,7 +629,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                 r = conn.execute(
                     "SELECT title, summary FROM city_notices "
                     "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
-                    "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE) LIMIT 1",
+                    f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) LIMIT 1",
                     (int(item_key),),
                 ).fetchone()
                 if r:
@@ -639,7 +640,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                 r = conn.execute(
                     "SELECT title, description FROM city_forms "
                     "WHERE id = %s AND is_public = TRUE "
-                    "AND (closes_at IS NULL OR closes_at >= CURRENT_DATE) LIMIT 1",
+                    f"AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) LIMIT 1",
                     (int(item_key),),
                 ).fetchone()
                 if r:

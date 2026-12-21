@@ -15,29 +15,64 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { buildSectionMap, flattenTreeSections } from './codeHelpers.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 
 import { SectionEditor } from './SectionEditor.jsx';
 import CodificationImportStudio from './CodificationImportStudio.jsx';
+import ImportProblems from './ImportProblems.jsx';
+import { syncLinkedPdfs } from './linkedPdfSync.js';
 
 const CODIFICATION_TABS = ['tree', 'import'];
+const CODE_URL = '/app/codification-admin';
+// The server's own limit is higher for most actions; reading PDFs is slow, so those go a few at a time
+const BULK_BATCH = 500;
+const REEXTRACT_BATCH = 10;
+
+function sectionIdFromUrl() {
+  if (typeof location === 'undefined') return null;
+  const m = location.pathname.match(/^\/app\/codification-admin\/sections\/(\d+)$/);
+  return m ? Number(m[1]) : null;
+}
+
+/** The section ids to send for a bulk action, in batches the server accepts. */
+function bulkBatches(action, selected, chapters) {
+  const all = chapters.flatMap((ch) => flattenTreeSections(ch.sections || [], ch));
+  const covered = (s) => (s.ancestors || []).some((a) => selected.has(a.id));
+  const reextract = action === 'reextract';
+  // Every action includes the sub-sections of a selected section, so those need no id of their own.
+  // Re-extracting is the exception: list each section that has a PDF, to keep requests short.
+  const ids = all
+    .filter((s) => (reextract
+      ? (selected.has(s.id) || covered(s)) && (s.has_uploaded_pdf || s.source_pdf_url)
+      : selected.has(s.id) && !covered(s)))
+    .map((s) => s.id);
+  const size = reextract ? REEXTRACT_BATCH : BULK_BATCH;
+  const batches = [];
+  for (let i = 0; i < ids.length; i += size) batches.push(ids.slice(i, i + size));
+  return batches;
+}
 
 function collectChapterSectionIds(chapter) {
   return flattenTreeSections(chapter?.sections || [], chapter || {}, []).map((s) => s.id);
 }
 
 
-export default function CodificationAdminPage({ initialTab = '', initialSectionId = null }) {
-  const [chapters, setChapters] = useState([]);
+export default function CodificationAdminPage({ me, initialTab = '', initialSectionId = null }) {
+  const [allChapters, setAllChapters] = useState([]);
+  const [searchChapters, setSearchChapters] = useState(null); // null when there is no search
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState('');
   const [search, setSearch] = useState('');
-  const [editingSec, setEditingSec] = useState(null);
+  const [editingId, setEditingId] = useState(() => initialSectionId || sectionIdFromUrl());
+  const [editorKey, setEditorKey] = useState(0);
+  const [bulkProblems, setBulkProblems] = useState(null); // { failed, warnings }
   const [newPrefix, setNewPrefix] = useState('');
   const [newChapTitle, setNewChapTitle] = useState('');
   const [newSecChapId, setNewSecChapId] = useState('');
@@ -57,35 +92,89 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
   const showToast = useToast();
 
+  // The search narrows only the table; every other list on the page uses the whole code
+  const chapters = searchChapters ?? allChapters;
   const loadSeqRef = useRef(0);
+  const searchSeqRef = useRef(0);
 
-  const loadCode = useCallback(async (q = '') => {
+  const loadAll = useCallback(async () => {
     const seq = ++loadSeqRef.current;
-    const data = await api(`/api/codification/admin?q=${encodeURIComponent(q)}`);
-    if (seq !== loadSeqRef.current) return;
-    const chaps = Array.isArray(data.chapters) ? data.chapters : [];
-    setChapters(chaps);
-    setNewSecChapId(prev => (prev && chaps.some(c => String(c.id) === prev) ? prev : (chaps[0] ? String(chaps[0].id) : '')));
-    setBulkMoveChapId(prev => (prev && chaps.some(c => String(c.id) === prev) ? prev : (chaps[0] ? String(chaps[0].id) : '')));
+    try {
+      const data = await api('/api/codification/admin?q=');
+      if (seq !== loadSeqRef.current) return;
+      const chaps = Array.isArray(data.chapters) ? data.chapters : [];
+      setAllChapters(chaps);
+      setLoadErr('');
+      setNewSecChapId(prev => (prev && chaps.some(c => String(c.id) === prev) ? prev : (chaps[0] ? String(chaps[0].id) : '')));
+      setBulkMoveChapId(prev => (prev && chaps.some(c => String(c.id) === prev) ? prev : (chaps[0] ? String(chaps[0].id) : '')));
+      const ids = new Set(chaps.flatMap(collectChapterSectionIds));
+      setSelectedIds((prev) => (Array.from(prev).every((id) => ids.has(id)) ? prev : new Set(Array.from(prev).filter((id) => ids.has(id)))));
+    } catch (err) {
+      if (seq === loadSeqRef.current) setLoadErr(err.message || 'The City Code could not be loaded.');
+    } finally {
+      if (seq === loadSeqRef.current) setLoading(false);
+    }
   }, []);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      loadCode(search).catch(e => showToast(e.message, 'error'));
-    }, search ? 150 : 0);
-    return () => clearTimeout(t);
-  }, [loadCode, search, showToast]);
+  const runSearch = useCallback(async () => {
+    const seq = ++searchSeqRef.current;
+    if (!search.trim()) {
+      setSearchChapters(null);
+      return;
+    }
+    try {
+      const data = await api(`/api/codification/admin?q=${encodeURIComponent(search)}`);
+      if (seq === searchSeqRef.current) setSearchChapters(Array.isArray(data.chapters) ? data.chapters : []);
+    } catch (err) {
+      if (seq === searchSeqRef.current) showToast(err.message, 'error');
+    }
+  }, [search, showToast]);
+
+  const loadCode = useCallback(() => Promise.all([loadAll(), runSearch()]), [loadAll, runSearch]);
 
   useEffect(() => {
-    const onAiAction = () => loadCode(search).catch(() => {});
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadCode, search]);
+    loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    const t = setTimeout(runSearch, search ? 150 : 0);
+    return () => clearTimeout(t);
+  }, [runSearch, search]);
+
+  useEffect(() => {
+    window.addEventListener('dockethall:ai-action', loadCode);
+    return () => window.removeEventListener('dockethall:ai-action', loadCode);
+  }, [loadCode]);
+
+  // Follow the address bar: Back and Forward, and links to a section from elsewhere
+  useEffect(() => {
+    const onPop = () => setEditingId(sectionIdFromUrl());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    setEditingId(initialSectionId || sectionIdFromUrl());
+  }, [initialSectionId]);
+
+  const openSection = (id) => {
+    setEditingId(id);
+    const target = id ? `${CODE_URL}/sections/${id}` : CODE_URL;
+    if (location.pathname !== target) pushAppUrl(target);
+  };
+
+  const sectionMap = useMemo(() => buildSectionMap(allChapters), [allChapters]);
+  const editingSec = useMemo(() => (editingId
+    ? allChapters.flatMap((ch) => flattenTreeSections(ch.sections || [], ch)).find((s) => s.id === editingId)
+    : null), [allChapters, editingId]);
 
   const runBulkTableAction = async (action) => {
-    const ids = Array.from(selectedIds);
-    if (!ids.length) return;
-    if (action === 'delete' && !(await confirmAction(`Delete ${ids.length} selected section(s) and their nested sub-sections?`))) {
+    const batches = bulkBatches(action, selectedIds, allChapters);
+    if (!selectedIds.size) return;
+    if (!batches.length) {
+      showToast('None of the selected sections has a PDF to read', 'error');
+      return;
+    }
+    if (action === 'delete' && !(await confirmAction(`Delete ${selectedIds.size} selected section(s) and their nested sub-sections?`))) {
       return;
     }
     if (action === 'move_chapter' && !bulkMoveChapId) {
@@ -93,29 +182,40 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
       return;
     }
     setBulkActionBusy(true);
+    setBulkProblems(null);
+    const total = { affected: 0, children_created: 0, ocr_used_count: 0, failed: [], warnings: [] };
     try {
-      const res = await api('/api/codification/sections/bulk-action', {
-        method: 'POST',
-        body: JSON.stringify({
-          section_ids: ids,
-          action,
-          include_descendants: true,
-          target_chapter_id: action === 'move_chapter' ? Number(bulkMoveChapId) : null,
-          enable_ocr: true,
-          split_children: true,
-        }),
-      });
-      const extra = res.children_created ? `, ${res.children_created} sub-sections created` : '';
-      const ocrNote = res.ocr_used_count ? `, OCR on ${res.ocr_used_count}` : '';
-      const failNote = (res.failed || []).length ? ` (${res.failed.length} failed)` : '';
-      showToast(`Bulk ${action}: ${res.affected} affected${extra}${ocrNote}${failNote}`, (res.failed || []).length ? 'error' : 'ok');
+      for (const ids of batches) {
+        const res = await api('/api/codification/sections/bulk-action', {
+          method: 'POST',
+          body: JSON.stringify({
+            section_ids: ids,
+            action,
+            include_descendants: action !== 'reextract',
+            target_chapter_id: action === 'move_chapter' ? Number(bulkMoveChapId) : null,
+            enable_ocr: true,
+            split_children: true,
+          }),
+        });
+        total.affected += res.affected || 0;
+        total.children_created += res.children_created || 0;
+        total.ocr_used_count += res.ocr_used_count || 0;
+        total.failed.push(...(res.failed || []));
+        total.warnings.push(...(res.warnings || []));
+      }
+      const extra = total.children_created ? `, ${total.children_created} sub-sections created` : '';
+      const ocrNote = total.ocr_used_count ? `, OCR on ${total.ocr_used_count}` : '';
+      const failNote = total.failed.length ? ` (${total.failed.length} failed)` : '';
+      showToast(`Bulk ${action}: ${total.affected} affected${extra}${ocrNote}${failNote}`, total.failed.length ? 'error' : 'ok');
       if (action === 'delete' || action === 'move_chapter') {
         setSelectedIds(new Set());
       }
-      await loadCode(search);
     } catch (err) {
       showToast(err.message || `Bulk ${action} failed`, 'error');
     } finally {
+      // Earlier batches may have gone through even when a later one failed
+      setBulkProblems(total);
+      await loadCode();
       setBulkActionBusy(false);
     }
   };
@@ -143,34 +243,24 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
     });
   };
 
-  useEffect(() => {
-    if (typeof location === 'undefined' || chapters.length === 0) return;
-    const m = location.pathname.match(/^\/app\/codification-admin\/sections\/(\d+)$/);
-    const targetId = m ? Number(m[1]) : initialSectionId;
-    if (!targetId || editingSec?.id === targetId) return;
-    const found = chapters
-      .flatMap((ch) => flattenTreeSections(ch.sections || [], ch))
-      .find((s) => s.id === targetId);
-    if (found) setEditingSec(found);
-  }, [chapters, editingSec?.id, initialSectionId]);
-
   if (editingSec) {
     return (
       <SectionEditor
+        key={`${editingSec.id}:${editorKey}`}
         section={editingSec}
-        allSectionsMap={buildSectionMap(chapters)}
-        onBack={() => {
-          setEditingSec(null);
-          if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.pathname !== '/app/codification-admin') {
-            history.pushState(null, '', '/app/codification-admin');
-          }
+        me={me}
+        allSectionsMap={sectionMap}
+        onBack={() => openSection(null)}
+        onSaved={loadCode}
+        onReload={async () => {
+          await loadCode();
+          setEditorKey((k) => k + 1);
         }}
-        onSaved={() => loadCode(search)}
       />
     );
   }
 
-  const selectedAddChapter = chapters.find((c) => String(c.id) === String(newSecChapId));
+  const selectedAddChapter = allChapters.find((c) => String(c.id) === String(newSecChapId));
   const parentCandidates = selectedAddChapter ? flattenTreeSections(selectedAddChapter.sections || [], selectedAddChapter, []) : [];
 
   const renderAdminSectionRows = (sections, depth = 0) => {
@@ -220,13 +310,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 type="button"
                 className="btn sm primary"
                 aria-label={`Edit section ${s.section_number}`}
-                onClick={() => {
-                  setEditingSec(s);
-                  if (typeof history !== 'undefined' && typeof location !== 'undefined') {
-                    const target = `/app/codification-admin/sections/${s.id}`;
-                    if (location.pathname !== target) history.pushState(null, '', target);
-                  }
-                }}
+                onClick={() => openSection(s.id)}
               >
                 Edit / Codify
               </button>
@@ -238,7 +322,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                 onClick={async () => {
                   if (!(await confirmAction(`Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`))) return;
                   await api(`/api/codification/sections/${s.id}`, { method: 'DELETE' });
-                  await loadCode(search);
+                  await loadCode();
                 }}
               >
                 Delete
@@ -263,15 +347,27 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
 
       <div className="tabs" role="tablist" aria-label="City code administration sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'tree'} tabIndex={tab === 'tree' ? 0 : -1} type="button" className={`btn sm${tab === 'tree' ? ' active' : ''}`} onClick={() => setTab('tree')}>
-          Code Tree &amp; Editor ({chapters.length})
+          Code Tree &amp; Editor ({allChapters.length})
         </button>
         <button role="tab" aria-selected={tab === 'import'} tabIndex={tab === 'import' ? 0 : -1} type="button" className={`btn sm${tab === 'import' ? ' active' : ''}`} onClick={() => setTab('import')}>
           Bulk Import &amp; Codify Studio
         </button>
       </div>
 
+      {loadErr && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '1rem' }}>
+          The City Code could not be loaded. {loadErr}{' '}
+          <button type="button" className="btn sm" onClick={loadCode}>Try again</button>
+        </div>
+      )}
+      {editingId && !loading && !loadErr && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '1rem' }}>
+          That section no longer exists. It may have been deleted.
+        </div>
+      )}
+
       {tab === 'import' && (
-        <CodificationImportStudio chapters={chapters} onRefresh={() => loadCode(search)} />
+        <CodificationImportStudio me={me} chapters={allChapters} onRefresh={loadCode} />
       )}
 
       {tab === 'tree' && (
@@ -292,11 +388,11 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
             e.preventDefault();
             await api('/api/codification/chapters', {
               method: 'POST',
-              body: JSON.stringify({ code_prefix: newPrefix.trim(), title: newChapTitle.trim(), sort_order: chapters.length + 1 }),
+              body: JSON.stringify({ code_prefix: newPrefix.trim(), title: newChapTitle.trim(), sort_order: allChapters.length + 1 }),
             });
             setNewPrefix(''); setNewChapTitle('');
             showToast('Chapter added', 'ok');
-            await loadCode(search);
+            await loadCode();
           }}
         >
           <div className="field" style={{ minWidth: '110px' }}>
@@ -325,14 +421,14 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               }),
             });
             setNewSecNum(''); setNewSecTitle('');
-            showToast('Section added', 'ok');
-            await loadCode(search);
+            showToast('Section added as a draft. Open it to add the text and publish it.', 'ok');
+            await loadCode();
           }}
         >
           <div className="field" style={{ minWidth: '175px' }}>
             <label htmlFor="codificationadminpage-chapter">Chapter</label>
             <select id="codificationadminpage-chapter" value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
-              {chapters.map(c => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
+              {allChapters.map(c => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
             </select>
           </div>
           <div className="field" style={{ minWidth: '165px' }}>
@@ -356,6 +452,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
           </div>
           <button type="submit" className="btn sm primary">Add Section</button>
         </form>
+        <p className="muted" style={{ margin: '.4rem 0 0', fontSize: '.84rem' }}>New sections start as drafts. Residents see them after you publish.</p>
       </div>
 
       {/* BULK ACTION BAR WHEN ROWS ARE SELECTED */}
@@ -384,7 +481,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
               value={bulkMoveChapId}
               onChange={(e) => setBulkMoveChapId(e.target.value)}
             >
-              {chapters.map((c) => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
+              {allChapters.map((c) => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
             </select>
             <button type="button" className="btn sm" disabled={bulkActionBusy || !bulkMoveChapId} onClick={() => runBulkTableAction('move_chapter')}>
               Move
@@ -397,6 +494,13 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
             </button>
           </div>
         </div>
+      )}
+
+      {bulkProblems && <ImportProblems failed={bulkProblems.failed} warnings={bulkProblems.warnings} />}
+
+      {loading && <p className="muted" role="status">Loading City Code…</p>}
+      {!loading && !loadErr && !chapters.length && (
+        <p className="muted">{search.trim() ? 'No sections match your search.' : 'No chapters yet. Add one above or use the import studio.'}</p>
       )}
 
       {chapters.map(c => {
@@ -452,20 +556,20 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                   disabled={bulkActionBusy}
                   onClick={async () => {
                     setBulkActionBusy(true);
+                    setBulkProblems(null);
                     try {
-                      const res = await api('/api/codification/import-linked-pdfs', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                          chapter_id: c.id,
-                          only_empty: true,
-                          reformat_existing: true,
-                          split_children: true,
-                          enable_ocr: true,
-                          split_existing_monoliths: true,
-                        }),
+                      const res = await syncLinkedPdfs({
+                        chapter_id: c.id,
+                        only_empty: true,
+                        reformat_existing: true,
+                        split_children: true,
+                        enable_ocr: true,
+                        split_existing_monoliths: true,
                       });
-                      showToast(`Synced ${c.code_prefix}: ${res.imported || 0} imported, ${res.children_created || 0} sub-sections`, 'ok');
-                      await loadCode(search);
+                      setBulkProblems(res);
+                      const failNote = res.failed.length ? `, ${res.failed.length} failed` : '';
+                      showToast(`Synced ${c.code_prefix}: ${res.imported} imported, ${res.children_created} sub-sections${failNote}`, res.failed.length ? 'error' : 'ok');
+                      await loadCode();
                     } catch (err) {
                       showToast(err.message || 'Linked PDF sync failed', 'error');
                     } finally {
@@ -498,7 +602,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                       method: 'PATCH',
                       body: JSON.stringify({ is_published: c.is_published === false }),
                     });
-                    await loadCode(search);
+                    await loadCode();
                   }}
                 >
                   {c.is_published !== false ? 'Hide' : 'Publish'}
@@ -511,7 +615,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                     if (!(await confirmAction(`Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`))) return;
                     await api(`/api/codification/chapters/${c.id}`, { method: 'DELETE' });
                     showToast('Chapter deleted', 'ok');
-                    await loadCode(search);
+                    await loadCode();
                   }}
                 >
                   Delete
@@ -567,7 +671,7 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
                   });
                   showToast('Chapter updated', 'ok');
                   setEditingChapter(null);
-                  await loadCode(search);
+                  await loadCode();
                 } catch (err) {
                   showToast(err.message || 'Failed to update chapter', 'error');
                 } finally {
@@ -578,11 +682,11 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
             >
               <div className="field">
                 <label htmlFor="chap-edit-prefix">Chapter Prefix *</label>
-                <input id="chap-edit-prefix" required value={editingChapter.code_prefix} onChange={(e) => setEditingChapter((f) => ({ ...f, code_prefix: e.target.value }))} />
+                <input id="chap-edit-prefix" required value={editingChapter.code_prefix} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, code_prefix: value })); }} />
               </div>
               <div className="field">
                 <label htmlFor="chap-edit-title">Chapter Title *</label>
-                <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => setEditingChapter((f) => ({ ...f, title: e.target.value }))} />
+                <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, title: value })); }} />
               </div>
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
                 <button type="button" className="btn" disabled={savingChapter} onClick={() => setEditingChapter(null)}>Cancel</button>

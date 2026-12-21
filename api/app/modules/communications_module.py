@@ -127,7 +127,7 @@ COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "id", "category_id", "slug", "title", "lead_in", "body", "tags", "author_name",
             "image_key", "image_filename", "is_featured", "is_published", "publish_at",
             "expires_at", "include_in_rss", "comment_policy_override", "created_by",
-            "created_at", "updated_at",
+            "created_at", "updated_at", "pending_announcement",
         ],
         {"tags"},
         True,

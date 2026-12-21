@@ -69,7 +69,7 @@ class SecurityRound98Tests(unittest.TestCase):
                 blog_routes.moderate_comment(1, blog_routes.CommentModerateIn(status="approved"), user)
             self.assertEqual(c5.exception.status_code, 403)
 
-    def test_all_12_blog_routes_audit_calls_use_five_arg_signature(self):
+    def test_all_blog_routes_audit_calls_use_five_arg_signature(self):
         import ast
 
         src = (ROOT / "api" / "app" / "blog" / "routes.py").read_text(encoding="utf-8")
@@ -78,7 +78,7 @@ class SecurityRound98Tests(unittest.TestCase):
             node for node in ast.walk(tree)
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "record_audit"
         ]
-        self.assertEqual(len(audit_calls), 12)
+        self.assertEqual(len(audit_calls), 13)
         for call in audit_calls:
             self.assertGreaterEqual(len(call.args), 5)
 

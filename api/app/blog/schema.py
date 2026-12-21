@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS blog_posts (
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Announcement owed when a scheduled post goes live: '' (none), 'staff', or 'subscribers' (staff too).
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS pending_announcement TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS blog_posts_pub_idx ON blog_posts(category_id, is_published, publish_at DESC);
 CREATE TABLE IF NOT EXISTS blog_comments (
     id           BIGSERIAL PRIMARY KEY,

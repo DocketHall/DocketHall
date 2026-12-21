@@ -78,14 +78,18 @@ def compute_post_status(
     publish_at: datetime | None,
     expires_at: date | None,
     now_utc: datetime | None = None,
+    today: date | None = None,
 ) -> str:
-    """Return computed lifecycle status: draft, scheduled, expired, or published."""
+    """Return computed lifecycle status: draft, scheduled, expired, or published.
+
+    `today` is the city's calendar date; a post stays up through its last day.
+    """
     if not is_published:
         return "draft"
     ref = _as_utc(now_utc) if now_utc is not None else datetime.now(timezone.utc)
     if publish_at is not None and _as_utc(publish_at) > ref:
         return "scheduled"
-    if expires_at is not None and expires_at < ref.date():
+    if expires_at is not None and expires_at < (today or ref.date()):
         return "expired"
     return "published"
 
@@ -96,11 +100,12 @@ def is_post_publicly_visible(
     publish_at: datetime | None,
     expires_at: date | None,
     now_utc: datetime | None = None,
+    today: date | None = None,
 ) -> bool:
     """Return True when both category and post are published within the active schedule."""
     if not category_is_public:
         return False
-    return compute_post_status(is_published, publish_at, expires_at, now_utc) == "published"
+    return compute_post_status(is_published, publish_at, expires_at, now_utc, today) == "published"
 
 
 def post_included_in_rss(category_rss_policy: str, post_include_in_rss: bool) -> bool:

@@ -22,8 +22,9 @@ from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from psycopg import sql
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
+from ..civic_time import CITY_TODAY_SQL
 from ..blog_utils import (
     compute_post_status,
     effective_comment_policy,
@@ -34,6 +35,11 @@ from ..blog_utils import (
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
+# Up to 50 tags as a list, or one comma-separated string.
+TagsInput = (
+    Annotated[list[Annotated[str, Field(max_length=64)]], Field(max_length=50)]
+    | Annotated[str, Field(max_length=1000)]
+)
 
 
 class CategoryIn(BaseModel):
@@ -67,7 +73,7 @@ class PostIn(BaseModel):
     slug: str = Field(default="", max_length=120)
     lead_in: str = Field(default="", max_length=20000)
     body: str = Field(default="", max_length=200000)
-    tags: list[Annotated[str, Field(max_length=64)]] | Annotated[str, Field(max_length=1000)] = Field(default_factory=list, max_length=50)
+    tags: TagsInput = Field(default_factory=list)
     author_name: str = Field(default="", max_length=500)
     is_featured: bool = False
     is_published: bool = False
@@ -77,22 +83,13 @@ class PostIn(BaseModel):
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] = "inherit"
     notify_subscribers: bool = False
 
-    @field_validator("tags")
-    @classmethod
-    def _bound_tags(cls, v: list[str] | str) -> list[str] | str:
-        if isinstance(v, list) and len(v) > 50:
-            raise ValueError("At most 50 tags are allowed")
-        if isinstance(v, str) and len(v) > 1000:
-            raise ValueError("Tags string exceeds maximum length")
-        return v
-
 
 class PostPatch(BaseModel):
     category_id: int | None = None
     title: str | None = Field(default=None, max_length=500)
     lead_in: str | None = Field(default=None, max_length=20000)
     body: str | None = Field(default=None, max_length=200000)
-    tags: list[Annotated[str, Field(max_length=64)]] | Annotated[str, Field(max_length=1000)] | None = Field(default=None, max_length=50)
+    tags: TagsInput | None = None
     author_name: str | None = Field(default=None, max_length=500)
     is_featured: bool | None = None
     is_published: bool | None = None
@@ -101,15 +98,6 @@ class PostPatch(BaseModel):
     include_in_rss: bool | None = None
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] | None = None
     notify_subscribers: bool = False
-
-    @field_validator("tags")
-    @classmethod
-    def _bound_tags(cls, v: list[str] | str | None) -> list[str] | str | None:
-        if isinstance(v, list) and len(v) > 50:
-            raise ValueError("At most 50 tags are allowed")
-        if isinstance(v, str) and len(v) > 1000:
-            raise ValueError("Tags string exceeds maximum length")
-        return v
 
 
 class CommentIn(BaseModel):
@@ -214,7 +202,8 @@ _POST_JOIN_COLS = (
     "p.image_key, p.image_filename, p.is_featured, p.is_published, p.publish_at, p.expires_at, "
     "p.include_in_rss, p.comment_policy_override, p.created_by, p.created_at, p.updated_at, "
     "c.slug, c.name, c.comment_policy, c.rss_policy, c.allow_subscriptions, c.is_public, "
-    "COALESCE(cm.approved_cnt, 0), COALESCE(cm.pending_cnt, 0)"
+    "COALESCE(cm.approved_cnt, 0), COALESCE(cm.pending_cnt, 0), p.pending_announcement, "
+    + CITY_TODAY_SQL
 )
 
 _POST_COMMENT_COUNTS_JOIN = (
@@ -263,12 +252,13 @@ def _row_to_post(r, public: bool = False) -> dict:
         "category_rss_policy": cat_rss,
         "category_allow_subscriptions": bool(r[23]),
         "category_is_public": bool(r[24]),
-        "computed_status": compute_post_status(is_pub, pub_at, exp_at),
+        "computed_status": compute_post_status(is_pub, pub_at, exp_at, today=r[28] if len(r) > 28 else None),
         "approved_comment_count": int(r[25] or 0),
     }
     if not public:
         out["created_by"] = r[16]
         out["pending_comment_count"] = int(r[26] or 0)
+        out["notify_on_publish"] = len(r) > 27 and r[27] == "subscribers"
     return out
 
 

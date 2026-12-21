@@ -16,6 +16,7 @@
 """Persistence and human-review workflow for Accessible HTML Companions alongside PDFs."""
 from __future__ import annotations
 
+import hashlib
 import html
 from html.parser import HTMLParser
 import logging
@@ -24,11 +25,13 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
+from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
+from .civic_time import CITY_TODAY_SQL, city_today
 from .db import pool
 
 logger = logging.getLogger(__name__)
@@ -139,6 +142,77 @@ def bootstrap() -> None:
             "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) "
             "VALUES (1, 'strict', 5) ON CONFLICT (id) DO NOTHING"
         )
+    _confirm_unhashed_companions()
+
+
+def _stored_source_key(conn, source_type: str, source_id: int, lock: bool = False) -> str:
+    """Object key of the PDF a companion describes, or '' when no PDF is stored for it."""
+    from psycopg import sql
+
+    from .pdf_remediate import _REMEDIATE_TARGET_TABLES, _is_key_in_current_tenant
+
+    table, key_col, _ = _REMEDIATE_TARGET_TABLES[source_type]
+    row = conn.execute(
+        sql.SQL("SELECT {} FROM {} WHERE id = %s {}").format(
+            sql.Identifier(key_col), sql.Identifier(table), sql.SQL("FOR SHARE" if lock else "")
+        ),
+        (source_id,),
+    ).fetchone()
+    return row[0].lstrip("/") if row and _is_key_in_current_tenant(row[0]) else ""
+
+
+def _hash_stored_pdf(object_key: str) -> str:
+    from .agendas.schema import _bucket, _storage
+    from .pdf_remediate import _read_bounded_storage_pdf
+
+    return hashlib.sha256(_read_bounded_storage_pdf(_storage(), _bucket(), object_key)).hexdigest()
+
+
+def _confirm_unhashed_companions() -> None:
+    """Give companions saved without a source hash one, or mark them stale if that cannot be done safely.
+
+    Every upload gets a new object key, so a companion whose recorded key is still the current one
+    describes the current file. Otherwise the file may have been replaced since. Safe to repeat: each
+    companion ends up hashed or stale. When a table or the storage service is not ready yet, the
+    companion is left for the next start.
+    """
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT id, source_type, source_id, source_object_key FROM accessible_html_companions "
+            "WHERE source_sha256 = '' AND status IN ('approved', 'draft') ORDER BY id"
+        ).fetchall()
+        for comp_id, source_type, source_id, recorded_key in rows:
+            digest = ""
+            try:
+                with conn.transaction():
+                    current_key = _stored_source_key(conn, source_type, source_id)
+                if current_key and current_key == (recorded_key or "").lstrip("/"):
+                    digest = _hash_stored_pdf(current_key)
+            except UndefinedTable:
+                continue
+            except HTTPException:
+                digest = ""  # the stored file is missing or unusable
+            except Exception:
+                logger.warning("Could not check the source PDF of accessible companion %s", comp_id, exc_info=True)
+                continue
+            conn.execute(
+                "UPDATE accessible_html_companions SET source_sha256 = %s, "
+                "status = CASE WHEN %s = '' THEN 'stale' ELSE status END, updated_at = now() "
+                "WHERE id = %s AND source_sha256 = ''",
+                (digest, digest, comp_id),
+            )
+
+
+def _current_source(source_type: str, source_id: int) -> tuple[str, str]:
+    """Key and hash of the PDF stored right now for a companion's source."""
+    with pool.connection() as conn:
+        key = _stored_source_key(conn, source_type, source_id)
+    if not key:
+        raise HTTPException(status_code=404, detail="There is no stored PDF for this document")
+    return key, _hash_stored_pdf(key)
+
+
+_SOURCE_CHANGED = "The PDF was replaced after this version was made. Create a new accessible version from the current file."
 
 
 _ALLOWED_A11Y_TAGS = frozenset({
@@ -241,7 +315,7 @@ def mark_companion_stale_if_changed(conn, source_type: str, source_id: int, new_
         "UPDATE accessible_html_companions "
         "SET status = 'stale', updated_at = now() "
         "WHERE source_type = %s AND source_id = %s "
-        "AND source_sha256 <> '' AND source_sha256 <> %s "
+        "AND source_sha256 <> %s "
         "AND status IN ('approved', 'draft') "
         "RETURNING id",
         (source_type, source_id, new_sha256),
@@ -406,8 +480,8 @@ class CompanionUpsertIn(BaseModel):
     title: str = Field("", max_length=240)
     language: str = Field("en-US", max_length=24)
     html_content: str = Field(..., min_length=1, max_length=_MAX_HTML_BYTES)
-    source_object_key: str = Field("", max_length=500)
-    source_sha256: str = Field("", max_length=128)
+    source_object_key: str = Field("", max_length=500)  # ignored: the server records the stored file's own key
+    source_sha256: str = Field("", max_length=128)  # hash of the file the HTML was made from, checked against the stored one
     source_page_count: int = Field(0, ge=0, le=5000)
     generation_method: str = Field("manual", max_length=32)
     used_ocr: bool = False
@@ -472,8 +546,13 @@ def upsert_companion_draft(
         raise HTTPException(status_code=413, detail="Accessible HTML exceeds 2 MB limit")
     plain = html_to_plain_text(safe_html)
     notes = [str(n).strip()[:500] for n in body.review_notes if str(n).strip()][:50]
+    source_key, source_hash = _current_source(st, source_id)
+    if body.source_sha256.strip() not in ("", source_hash):
+        raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
 
     with pool.connection() as conn:
+        if _stored_source_key(conn, st, source_id, lock=True) != source_key:
+            raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
         row = conn.execute(
             "INSERT INTO accessible_html_companions "
             "(source_type, source_id, source_object_key, source_sha256, source_page_count, "
@@ -496,7 +575,7 @@ def upsert_companion_draft(
             "  updated_at = now() "
             f"RETURNING {_COMPANION_COLS}",
             (
-                st, source_id, body.source_object_key.strip(), body.source_sha256.strip(),
+                st, source_id, source_key, source_hash,
                 int(body.source_page_count), body.title.strip(), (body.language or "en-US").strip(),
                 safe_html, plain, method, bool(body.used_ocr), body.ai_model.strip(),
                 Jsonb(notes), user["username"],
@@ -512,6 +591,8 @@ class CompanionApproveIn(BaseModel):
     alt_text_checked: bool = False
     visual_keyboard_checked: bool = False
     review_note: str = Field("", max_length=500)
+    # The updated_at of the version the reviewer read
+    expected_updated_at: str = Field("", max_length=64)
 
 
 @router.post("/companions/{source_type}/{source_id}/approve")
@@ -540,13 +621,29 @@ def approve_companion(
     if body.review_note.strip():
         checklist_notes.append(f"Reviewer note: {body.review_note.strip()}")
 
+    source_key, source_hash = _current_source(st, source_id)
     with pool.connection() as conn:
+        unchanged = _stored_source_key(conn, st, source_id, lock=True) == source_key
         existing = conn.execute(
-            "SELECT review_notes FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
+            "SELECT review_notes, source_sha256, updated_at FROM accessible_html_companions "
+            "WHERE source_type = %s AND source_id = %s FOR UPDATE",
             (st, source_id),
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Accessible HTML companion not found")
+        if not unchanged or existing[1] != source_hash:
+            conn.execute(
+                "UPDATE accessible_html_companions SET status = 'stale', updated_at = now() "
+                "WHERE source_type = %s AND source_id = %s AND status IN ('approved', 'draft')",
+                (st, source_id),
+            )
+            conn.commit()
+            raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+        if body.expected_updated_at and body.expected_updated_at != existing[2].isoformat():
+            raise HTTPException(
+                status_code=409,
+                detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
+            )
         merged_notes = list(existing[0]) if isinstance(existing[0], list) else []
         merged_notes.extend(checklist_notes)
         merged_notes = merged_notes[-50:]
@@ -757,15 +854,16 @@ def update_remediation_request(
     if new_status not in _VALID_REQUEST_STATUSES:
         raise HTTPException(status_code=400, detail="Unsupported request status")
     is_done = new_status in ("fulfilled", "declined")
+    note = body.resolution_note.strip() if "resolution_note" in body.model_fields_set else None
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE pdf_remediation_requests "
-            "SET status = %s, resolution_note = %s, "
+            "SET status = %s, resolution_note = COALESCE(%s, resolution_note), "
             "    resolved_by = CASE WHEN %s THEN %s ELSE resolved_by END, "
             "    resolved_at = CASE WHEN %s THEN now() ELSE resolved_at END, "
             "    updated_at = now() "
             f"WHERE id = %s RETURNING {_REQ_COLS}",
-            (new_status, body.resolution_note.strip(), is_done, user["username"], is_done, request_id),
+            (new_status, note, is_done, user["username"], is_done, request_id),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Remediation request not found")
@@ -873,7 +971,7 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
         row = conn.execute(
             "SELECT 1 FROM city_notices WHERE id = %s AND is_published = TRUE "
             "AND publish_at <= now() "
-            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
+            f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
             (source_id,),
         ).fetchone()
         return row is not None
@@ -911,7 +1009,7 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
             return False
         if row[1] and row[2]:
             try:
-                if date.fromisoformat(str(row[2]).strip()) < date.today():
+                if date.fromisoformat(str(row[2]).strip()) < city_today(conn):
                     return False
             except ValueError:
                 return False

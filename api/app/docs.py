@@ -28,6 +28,9 @@ from .db import pool
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,63}$")
+# A deleted or renamed built-in guide keeps an empty row with this audience, so that startup
+# seeding does not add it again. These rows are never returned by the API.
+_REMOVED_AUDIENCE = "removed"
 AUDIENCE_VALUES = ("all", "public", "council", "staff", "admin")
 
 SCHEMA = """
@@ -184,6 +187,24 @@ def bootstrap() -> None:
             )
 
 
+_SEED_SLUGS = {seed[0] for seed in _SEED_DOCS}
+
+
+def _mark_seed_removed(conn, slug: str, username: str) -> None:
+    """Remember that a built-in guide was deleted or renamed."""
+    if slug not in _SEED_SLUGS:
+        return
+    conn.execute(
+        "INSERT INTO core_help_docs (slug, title, audience, is_published, updated_by) "
+        "VALUES (%s, '', %s, FALSE, %s) ON CONFLICT (slug) DO NOTHING",
+        (slug, _REMOVED_AUDIENCE, username),
+    )
+
+
+def _clear_removed_marker(conn, slug: str) -> None:
+    conn.execute("DELETE FROM core_help_docs WHERE slug = %s AND audience = %s", (slug, _REMOVED_AUDIENCE))
+
+
 class DocIn(BaseModel):
     slug: str = Field(default="", max_length=120)
     title: str = Field(..., max_length=500)
@@ -250,7 +271,8 @@ def list_docs(user: dict | None = Depends(current_user)):
             rows = conn.execute(
                 "SELECT id, slug, title, category, audience, sort_order, body, "
                 "       is_published, updated_by, created_at, updated_at "
-                "FROM core_help_docs ORDER BY sort_order ASC, id ASC"
+                "FROM core_help_docs WHERE audience <> %s ORDER BY sort_order ASC, id ASC",
+                (_REMOVED_AUDIENCE,),
             ).fetchall()
         else:
             rows = conn.execute(
@@ -278,11 +300,12 @@ def create_doc(
         raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
     category = (body.category or "").strip() or "General"
     with pool.connection() as conn:
-        exists = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s", (slug,)).fetchone()
+        exists = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s AND audience <> %s", (slug, _REMOVED_AUDIENCE)).fetchone()
         if exists:
             raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
         try:
             with conn.transaction():
+                _clear_removed_marker(conn, slug)
                 row = conn.execute(
                     "INSERT INTO core_help_docs "
                     "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
@@ -309,17 +332,18 @@ def update_doc(
         raise HTTPException(status_code=400, detail="Title is required")
     category = (body.category or "").strip() or "General"
     with pool.connection() as conn:
-        cur = conn.execute("SELECT slug FROM core_help_docs WHERE id = %s", (doc_id,)).fetchone()
+        cur = conn.execute("SELECT slug FROM core_help_docs WHERE id = %s AND audience <> %s", (doc_id, _REMOVED_AUDIENCE)).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Documentation page not found")
         slug = _slugify(body.slug) if (body.slug or "").strip() else cur[0]
         if not _SLUG_RE.match(slug):
             raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
-        conflict = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s AND id <> %s", (slug, doc_id)).fetchone()
+        conflict = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s AND id <> %s AND audience <> %s", (slug, doc_id, _REMOVED_AUDIENCE)).fetchone()
         if conflict:
             raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
         try:
             with conn.transaction():
+                _clear_removed_marker(conn, slug)
                 row = conn.execute(
                     "UPDATE core_help_docs "
                     "SET slug = %s, title = %s, category = %s, audience = %s, sort_order = %s, "
@@ -329,6 +353,8 @@ def update_doc(
                     "          is_published, updated_by, created_at, updated_at",
                     (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"], doc_id),
                 ).fetchone()
+                if slug != cur[0]:
+                    _mark_seed_removed(conn, cur[0], user["username"])
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists") from exc
     record_audit(user["username"], "doc.update", "help_doc", str(doc_id), f"Updated doc '{title}'")
@@ -341,8 +367,12 @@ def delete_doc(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Deleting help documentation")
-    with pool.connection() as conn:
-        row = conn.execute("DELETE FROM core_help_docs WHERE id = %s RETURNING title", (doc_id,)).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Documentation page not found")
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "DELETE FROM core_help_docs WHERE id = %s AND audience <> %s RETURNING title, slug",
+            (doc_id, _REMOVED_AUDIENCE),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Documentation page not found")
+        _mark_seed_removed(conn, row[1], user["username"])
     record_audit(user["username"], "doc.delete", "help_doc", str(doc_id), f"Deleted doc '{row[0]}'")

@@ -29,6 +29,7 @@ from ..auth import require_not_demo_mode, require_permission
 from ..codification_parser import (
     clean_pdf_pages,
     extract_ordinance_metadata,
+    format_page_list,
     parse_code_pdf,
     split_section_body_into_children,
 )
@@ -74,6 +75,12 @@ def _reextract_single_section(
     all_secs = [s for ch in parsed.get("chapters", []) for s in ch.get("sections", [])]
     if not all_secs:
         return (False, used_ocr)
+    if parsed.get("unread_pages"):
+        if (cur_body or "").strip():
+            raise ValueError(
+                f"Kept the existing text: PDF page(s) {format_page_list(parsed['unread_pages'])} could not be read"
+            )
+        tree_stats["warnings"].extend(f"Section {sec_num}: {w}" for w in parsed.get("warnings") or [])
 
     if len(all_secs) == 1:
         sec_data = all_secs[0]
@@ -189,7 +196,8 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
         rows = conn.execute(
             sql.SQL(
                 "SELECT id, chapter_id, section_number, article, body, ordinance_ref, effective_date, source_pdf_url, object_key, "
-                "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count "
+                "       (SELECT COUNT(*) FROM code_sections c WHERE c.parent_id = code_sections.id) AS child_count, "
+                "       COUNT(*) OVER () AS total "
                 "FROM code_sections {}ORDER BY sort_order ASC, id ASC LIMIT %s OFFSET %s"
             ).format(where),
             params,
@@ -203,7 +211,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
     tree_stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
 
     for row in rows:
-        sec_id, chap_id, sec_num, cur_art, cur_body, cur_ord, cur_eff, src_url, obj_key, child_count = row
+        sec_id, chap_id, sec_num, cur_art, cur_body, cur_ord, cur_eff, src_url, obj_key, child_count = row[:10]
         has_body = bool((cur_body or "").strip())
         has_children = int(child_count or 0) > 0
         src = (src_url or "").strip()
@@ -249,7 +257,12 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
         body.chapter_id if body.chapter_id is not None else "all",
         f"Imported {imported}, reformatted {reformatted}, skipped {skipped}, failed {len(failed)}",
     )
+    next_offset = body.offset + len(rows)
+    total = rows[0][10] if rows else body.offset
     return {
+        "total": total,
+        "next_offset": next_offset if next_offset < total else None,
+        "warnings": tree_stats["warnings"],
         "imported": imported,
         "children_created": tree_stats["children_created"],
         "children_updated": tree_stats["children_updated"],
@@ -491,6 +504,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
         "children_updated": tree_stats["children_updated"],
         "ocr_used_count": ocr_used_count,
         "failed": failed,
+        "warnings": tree_stats["warnings"],
     }
 
 

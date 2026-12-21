@@ -28,6 +28,14 @@ function statusBadge(status) {
   return <span className="badge disabled">FAIL</span>;
 }
 
+/** The address of the document itself, given the address of its accessibility check. */
+function documentUrlFor(checkUrl) {
+  const [path, query] = String(checkUrl || '').split('?');
+  const base = path.replace(/\/compliance$/, '');
+  const full = base.endsWith('.pdf') ? base : `${base}/download`;
+  return query ? `${full}?${query}` : full;
+}
+
 export default function PdfComplianceButton({
   url,
   title = 'PDF Document',
@@ -110,7 +118,7 @@ export default function PdfComplianceButton({
               <PdfExportChecklist />
             </div>
             <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-              <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={url} />
+              <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close
               </button>

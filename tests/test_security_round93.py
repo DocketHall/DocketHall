@@ -95,6 +95,9 @@ class SecurityRound93Tests(unittest.TestCase):
         ]
         form_row = (1, "test-form", "Test Form", "general", "", fields, True, False, None, True, 0, None, None, "admin", "")
         req = MagicMock()
+        city_today = patch.object(forms, "city_today", return_value=datetime.now(timezone.utc).date())
+        city_today.start()
+        self.addCleanup(city_today.stop)
 
         # Scalar text field rejects dict payload
         conn1 = _FakeConn([[form_row]])

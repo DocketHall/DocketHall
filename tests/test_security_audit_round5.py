@@ -38,7 +38,7 @@ class SecurityAuditRound5Tests(unittest.TestCase):
         share_card_block = search_src.split("def public_share_card", 1)[1]
         self.assertIn("c.is_public = TRUE", share_card_block)
         self.assertIn("p.publish_at <= now()", share_card_block)
-        self.assertIn("expires_at >= CURRENT_DATE", share_card_block)
+        self.assertIn("expires_at >= {CITY_TODAY_SQL}", share_card_block)
 
         # 3. Blog RSS feed enforces blog public card toggle & uses psycopg.sql
         blog_pub = (API_APP / "blog" / "public.py").read_text(encoding="utf-8")
@@ -55,10 +55,12 @@ class SecurityAuditRound5Tests(unittest.TestCase):
         # Frontend checkout callers send reference_number
         pay_bills_jsx = (ROOT / "web" / "src" / "public" / "PayBillsPublicTab.jsx").read_text(encoding="utf-8")
         self.assertIn("reference_number: bill.reference_number", pay_bills_jsx)
+        checkout_js = (ROOT / "web" / "src" / "public" / "publicJson.js").read_text(encoding="utf-8")
+        self.assertIn("reference_number: referenceNumber", checkout_js)
         programs_jsx = (ROOT / "web" / "src" / "public" / "ProgramsPublicSection.jsx").read_text(encoding="utf-8")
-        self.assertIn("reference_number: reg.registration_number", programs_jsx)
+        self.assertIn("startCheckout('program_registration', reg.id, reg.registration_number)", programs_jsx)
         cal_jsx = (ROOT / "web" / "src" / "public" / "CalendarPublicTab.jsx").read_text(encoding="utf-8")
-        self.assertIn("reference_number: lastReservation.reservation_number", cal_jsx)
+        self.assertIn("startCheckout('reservation', resLookupRes.id, resLookupRes.reservation_number)", cal_jsx)
 
         # 5. Backup archive scrubs integration/webhook secrets & includes tenant-scoped codification images
         backup_src = (API_APP / "backup" / "archive.py").read_text(encoding="utf-8")
