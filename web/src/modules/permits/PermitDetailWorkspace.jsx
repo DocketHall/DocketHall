@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import ActionMenu from '../../core/ActionMenu.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate, PERMIT_PREFILL_STORAGE_KEY } from '../../core/api.js';
@@ -24,7 +24,7 @@ import { safeHttpUrl } from '../../core/safeUrl.js';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import { buildPermitPaymentUrl, hasPayableFee } from './paymentUrl.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
-import { MarkdownMessage } from '../../core/AiAssistantBar.jsx';
+const MarkdownMessage = React.lazy(() => import('../../core/MarkdownMessage.jsx'));
 import PermitFeesTab from './tabs/PermitFeesTab.jsx';
 import PermitWorkflowTab, { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import PermitDocumentsTab from './tabs/PermitDocumentsTab.jsx';
@@ -1319,7 +1319,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                           {formatDate(rev.created_at)} · by {rev.created_by || 'staff'}{rev.model ? ` · ${rev.model}` : ''}
                         </span>
                       </div>
-                      <MarkdownMessage text={rev.report} />
+                      <Suspense fallback={<p className="muted">Loading report…</p>}>
+                        <MarkdownMessage text={rev.report} />
+                      </Suspense>
                     </div>
                   ))}
                 </div>

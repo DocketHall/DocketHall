@@ -706,12 +706,13 @@ def update_program_registration(
             send_direct_email(
                 to_emails=[promoted_info[2]],
                 subject=f"Waitlist Spot Confirmed: {promoted_info[0]} — {promoted_info[3]}",
-                body_text=(
+                body=(
                     f"Good news! A spot has opened up in {promoted_info[3]}.\n\n"
                     f"Participant: {promoted_info[1]}\n"
                     f"Registration #: {promoted_info[0]}\n"
                     f"Status: Confirmed\n"
                 ),
+                link_path="/#calendar",
             )
         except Exception:
             logger.debug("Waitlist promotion email failed", exc_info=True)
@@ -776,12 +777,13 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
             send_direct_email(
                 to_emails=[promoted_info[2]],
                 subject=f"Waitlist Spot Confirmed: {promoted_info[0]} — {promoted_info[3]}",
-                body_text=(
+                body=(
                     f"Good news! A spot has opened up in {promoted_info[3]}.\n\n"
                     f"Participant: {promoted_info[1]}\n"
                     f"Registration #: {promoted_info[0]}\n"
                     f"Status: Confirmed\n"
                 ),
+                link_path="/#calendar",
             )
         except Exception:
             logger.debug("Waitlist promotion email failed", exc_info=True)

@@ -537,6 +537,8 @@ def get_my_contractor_profile(user: dict = Depends(require_permission("permits.s
         if not row:
             return {"contractor": None}
         c = _row_to_contractor(row)
+        if not has_permission(user, "permits.manage"):
+            c["notes"] = ""
         _attach_contractor_documents(conn, [c])
         return {"contractor": c}
 
@@ -679,6 +681,8 @@ def update_my_contractor_profile(
                 raise HTTPException(status_code=409, detail="That license number is already registered")
             raise
         c = _row_to_contractor(row)
+        if not has_permission(user, "permits.manage"):
+            c["notes"] = ""
         _attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_update", "contractor_licenses", str(c["id"]), f"{c['license_number']} (status={next_status})", conn=conn)
     if compliance_changed:
@@ -746,6 +750,8 @@ async def upload_my_contractor_coi(
         set_pending_status=True,
         reject_suspended=True,
     )
+    if not has_permission(user, "permits.manage"):
+        c["notes"] = ""
     from ..rate_limit import is_rate_limiting_enabled, rate_limiter
     from ..tenancy import get_current_tenant_slug
 

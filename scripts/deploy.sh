@@ -193,6 +193,17 @@ if [ "$HAS_S3_CONFIG" -eq 0 ] && { [ "$HAS_S3_ACCESS" -eq 1 ] || [ "$HAS_S3_SECR
   fi
 fi
 
+if [ "$HAS_S3_CONFIG" -eq 0 ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    :
+  elif command -v jq >/dev/null 2>&1; then
+    :
+  else
+    echo "ERROR: python3 or jq is required to safely encode ${S3_CONFIG_SECRET} JSON." >&2
+    exit 1
+  fi
+fi
+
 S3_ACCESS_VAL="${S3_ACCESS_KEY:-$(rand)}"
 S3_SECRET_VAL="${S3_SECRET_KEY:-$(rand)}"
 create_secret "$S3_ACCESS_SECRET" "$S3_ACCESS_VAL"
@@ -200,11 +211,8 @@ create_secret "$S3_SECRET_SECRET" "$S3_SECRET_VAL"
 if [ "$HAS_S3_CONFIG" -eq 0 ]; then
   if command -v python3 >/dev/null 2>&1; then
     S3_CONFIG_JSON="$(S3_ACCESS_VAL="$S3_ACCESS_VAL" S3_SECRET_VAL="$S3_SECRET_VAL" python3 -c 'import json, os; print(json.dumps({"identities": [{"name": "civicdesk", "credentials": [{"accessKey": os.environ["S3_ACCESS_VAL"], "secretKey": os.environ["S3_SECRET_VAL"]}], "actions": ["Admin", "Read", "List", "Tagging", "Write"]}]}, separators=(",", ":")))')"
-  elif command -v jq >/dev/null 2>&1; then
-    S3_CONFIG_JSON="$(jq -cn --arg ak "$S3_ACCESS_VAL" --arg sk "$S3_SECRET_VAL" '{identities:[{name:"civicdesk",credentials:[{accessKey:$ak,secretKey:$sk}],actions:["Admin","Read","List","Tagging","Write"]}]}')"
   else
-    echo "ERROR: python3 or jq is required to safely encode ${S3_CONFIG_SECRET} JSON." >&2
-    exit 1
+    S3_CONFIG_JSON="$(jq -cn --arg ak "$S3_ACCESS_VAL" --arg sk "$S3_SECRET_VAL" '{identities:[{name:"civicdesk",credentials:[{accessKey:$ak,secretKey:$sk}],actions:["Admin","Read","List","Tagging","Write"]}]}')"
   fi
   create_secret "$S3_CONFIG_SECRET" "$S3_CONFIG_JSON"
 else
@@ -239,16 +247,7 @@ if [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
     fi
   done
 else
-  echo "==> Building frontend bundle"
-  if [ "${SKIP_WEB_BUILD:-false}" = "true" ]; then
-    echo "    (skipped via SKIP_WEB_BUILD=true)"
-  elif command -v npm >/dev/null 2>&1; then
-    (cd web && ([ -d node_modules ] || npm ci) && npm run build)
-  else
-    echo "    (npm not found on host; web/Dockerfile multi-stage build will compile frontend)"
-  fi
-
-  echo "==> Building images"
+  echo "==> Building images (web/Dockerfile compiles frontend in multi-stage build)"
   COMMIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
   IMAGES="api:api web:web"
   for pair in $IMAGES; do

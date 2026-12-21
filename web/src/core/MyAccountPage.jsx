@@ -136,7 +136,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       });
       const safeUrl = safeHttpUrl(res?.checkout_url);
       if (safeUrl) {
-        window.location.href = safeUrl;
+        window.location.assign(safeUrl);
       } else {
         showToast('Unable to start online checkout', 'error');
       }
@@ -395,21 +395,21 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         }}
       >
         {enabled.has('permits') && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('permits')}>
+          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-permits')}>
             <div className="muted" style={{ fontSize: '.8rem' }}>Open Permits</div>
             <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.open_permits ?? 0}</div>
             <div className="muted" style={{ fontSize: '.78rem' }}>{counts.total_permits ?? 0} total</div>
           </button>
         )}
         {enabled.has('permits') && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('permits')}>
+          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-permits')}>
             <div className="muted" style={{ fontSize: '.8rem' }}>Upcoming Inspections</div>
             <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.upcoming_inspections ?? 0}</div>
             <div className="muted" style={{ fontSize: '.78rem' }}>{inspections.length} total</div>
           </button>
         )}
         {enabled.has('complaints') && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('complaints')}>
+          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-complaints')}>
             <div className="muted" style={{ fontSize: '.8rem' }}>Open 311 Requests</div>
             <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.open_complaints ?? 0}</div>
             <div className="muted" style={{ fontSize: '.78rem' }}>{counts.total_complaints ?? 0} total</div>

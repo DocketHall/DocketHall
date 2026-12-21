@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import Pagination, { usePagination } from './Pagination.jsx';
@@ -29,7 +29,10 @@ export default function AuditLogPage() {
   const [loading, setLoading] = useState(true);
   const pg = usePagination(items, 25);
 
+  const reqSeqRef = useRef(0);
+
   const load = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -37,10 +40,11 @@ export default function AuditLogPage() {
       if (targetType) params.set('target_type', targetType);
       const qs = params.toString();
       const data = await api(`/api/audit${qs ? `?${qs}` : ''}`);
+      if (seq !== reqSeqRef.current) return;
       setItems(Array.isArray(data.items) ? data.items : []);
       setTargetTypes(Array.isArray(data.target_types) ? data.target_types : []);
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   }, [q, targetType]);
 

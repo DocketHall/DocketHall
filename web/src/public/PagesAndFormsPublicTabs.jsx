@@ -28,16 +28,37 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   const [openId, setOpenId] = useState(null);
   const lastScrolledInitialRef = useRef('');
 
+  const loadAbortRef = useRef(null);
+
   const load = useCallback(() => {
+    loadAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    loadAbortRef.current = ctrl;
     setLoading(true);
     const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    fetch(`/api/pages/public${qs}`)
+    fetch(`/api/pages/public${qs}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : { pages: [], quick_links: [] }))
-      .then((d) => { setData({ pages: d.pages || [], quick_links: d.quick_links || [] }); setLoading(false); })
-      .catch(() => { setData({ pages: [], quick_links: [] }); setLoading(false); });
+      .then((d) => {
+        if (!ctrl.signal.aborted) {
+          setData({ pages: d.pages || [], quick_links: d.quick_links || [] });
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
+          setData({ pages: [], quick_links: [] });
+          setLoading(false);
+        }
+      });
   }, [q]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const t = setTimeout(() => load(), q ? 150 : 0);
+    return () => {
+      clearTimeout(t);
+      loadAbortRef.current?.abort();
+    };
+  }, [load, q]);
 
   useEffect(() => {
     if (!initialItemId) {

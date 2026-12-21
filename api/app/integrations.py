@@ -648,12 +648,14 @@ def _is_allowed_host(netloc: str) -> bool:
 
 def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:
     """Resolve the public base URL for links in notification emails."""
-    from .tenancy import is_multi_tenant, resolve_tenant_base_url
+    from .tenancy import get_current_tenant_slug, is_multi_tenant, resolve_tenant_base_url
 
     if is_multi_tenant():
         tenant_url = resolve_tenant_base_url()
         if tenant_url:
             return tenant_url
+        if (get_current_tenant_slug() or "default").lower() != "default":
+            return ""
     env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
     if env_url:
         return env_url

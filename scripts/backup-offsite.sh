@@ -60,7 +60,14 @@ fi
 
 stage_storage_dir() {
   local target="$1"
-  if [ -n "$SEAWEEDFS_CID" ]; then
+  local backend=""
+  if [ -n "$API_CID" ]; then
+    backend="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$API_CID" 2>/dev/null | sed -n 's/^STORAGE_BACKEND=//p' | head -n 1 || true)"
+  fi
+  if [ "$backend" = "local" ] && [ -n "$API_CID" ]; then
+    echo "==> Copying local storage (${STACK_NAME}_api:/data/records)"
+    docker cp "${API_CID}:/data/records" "$target"
+  elif [ -n "$SEAWEEDFS_CID" ]; then
     echo "==> Copying SeaweedFS data (${STACK_NAME}_seaweedfs)"
     docker cp "${SEAWEEDFS_CID}:/data" "$target"
   else
@@ -74,7 +81,22 @@ if [ -n "$RESTIC_REPOSITORY" ]; then
     echo "ERROR: RESTIC_REPOSITORY is set but restic is not installed" >&2
     exit 1
   fi
-  STAGE="$(mktemp -d)"
+  if [ -z "${RESTIC_PASSWORD:-}" ] && [ -z "${RESTIC_PASSWORD_FILE:-}" ]; then
+    echo "ERROR: RESTIC_PASSWORD or RESTIC_PASSWORD_FILE must be set when RESTIC_REPOSITORY is configured" >&2
+    exit 1
+  fi
+  STAGE_ROOT="/var/backups/civicdesk/.stage"
+  STAGE="${STAGE_ROOT}/${STACK_NAME}"
+  mkdir -p "$STAGE_ROOT"
+  chmod 700 "$STAGE_ROOT"
+  exec 9>"/var/lock/dockethall-backup-${STACK_NAME}.lock"
+  if command -v flock >/dev/null 2>&1 && ! flock -n 9; then
+    echo "ERROR: Another backup for stack '${STACK_NAME}' is already running." >&2
+    exit 1
+  fi
+  rm -rf "$STAGE"
+  mkdir -p "$STAGE"
+  chmod 700 "$STAGE"
   trap 'rm -rf "$STAGE"' EXIT
 
   echo "==> Dumping Postgres (${STACK_NAME}_db)"
@@ -95,8 +117,8 @@ if [ -n "$RESTIC_REPOSITORY" ]; then
     echo "WARNING: ${_ENC_KEY_FILE} not found/readable; encrypted DB secrets (2FA/Stripe/SSO) will require manual key recovery." >&2
   fi
 
-  if ! restic snapshots >/dev/null 2>&1; then
-    echo "==> Initializing restic repository"
+  if ! restic cat config >/dev/null 2>&1; then
+    echo "==> Initializing restic repository (config not found)"
     restic init
   fi
 

@@ -415,13 +415,35 @@ class CompanionUpsertIn(BaseModel):
     review_notes: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=50)
 
 
+_SOURCE_TYPE_PERMS: dict[str, str] = {
+    "agenda_document": "agendas.manage",
+    "agenda_packet": "agendas.manage",
+    "agenda_minutes": "agendas.manage",
+    "notice": "notices.manage",
+    "codification": "codification.manage",
+    "record": "records.manage",
+}
+
+
+def _require_companion_permission(user: dict, source_type: str) -> None:
+    from .auth import has_permission
+
+    req_perm = _SOURCE_TYPE_PERMS.get(source_type, "settings.manage")
+    if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Permission '{req_perm}' or 'settings.manage' is required for {source_type} companions",
+        )
+
+
 @router.get("/companions/{source_type}/{source_id}")
 def get_companion(
     source_type: str,
     source_id: int,
-    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
 ):
     st = _validate_source_type(source_type)
+    _require_companion_permission(user, st)
     with pool.connection() as conn:
         row = conn.execute(
             f"SELECT {_COMPANION_COLS} FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
@@ -437,10 +459,11 @@ def upsert_companion_draft(
     source_type: str,
     source_id: int,
     body: CompanionUpsertIn,
-    user: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
 ):
     require_not_demo_mode("Saving accessible HTML companions")
     st = _validate_source_type(source_type)
+    _require_companion_permission(user, st)
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
     if not safe_html:
@@ -495,27 +518,27 @@ class CompanionApproveIn(BaseModel):
 def approve_companion(
     source_type: str,
     source_id: int,
-    body: CompanionApproveIn | None = None,
-    user: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    body: CompanionApproveIn,
+    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
 ):
     require_not_demo_mode("Approving accessible HTML companions")
     st = _validate_source_type(source_type)
+    _require_companion_permission(user, st)
     checklist_notes: list[str] = []
-    if body is not None:
-        missing = [
-            k for k in _REQUIRED_CHECKLIST_KEYS
-            if not bool(getattr(body, k, False))
-        ]
-        if missing:
-            raise HTTPException(
-                status_code=400,
-                detail="Please complete the required human QA checklist before approving: " + ", ".join(missing),
-            )
-        checklist_notes.append("Checklist verified: numbers/dates, headings/tables order, alt text")
-        if body.visual_keyboard_checked:
-            checklist_notes.append("Spot-checked visually / with keyboard navigation")
-        if body.review_note.strip():
-            checklist_notes.append(f"Reviewer note: {body.review_note.strip()}")
+    missing = [
+        k for k in _REQUIRED_CHECKLIST_KEYS
+        if not bool(getattr(body, k, False))
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail="Please complete the required human QA checklist before approving: " + ", ".join(missing),
+        )
+    checklist_notes.append("Checklist verified: numbers/dates, headings/tables order, alt text")
+    if body.visual_keyboard_checked:
+        checklist_notes.append("Spot-checked visually / with keyboard navigation")
+    if body.review_note.strip():
+        checklist_notes.append(f"Reviewer note: {body.review_note.strip()}")
 
     with pool.connection() as conn:
         existing = conn.execute(
@@ -575,10 +598,11 @@ def upsert_pdf_triage(
     source_type: str,
     source_id: int,
     body: TriageUpdateIn,
-    user: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
 ):
     require_not_demo_mode("Updating PDF triage status")
     st = _validate_source_type(source_type)
+    _require_companion_permission(user, st)
     triage_status = (body.triage_status or "").strip().lower()
     if triage_status not in _VALID_TRIAGE_STATUSES:
         raise HTTPException(status_code=400, detail="Unsupported triage status")
@@ -824,10 +848,10 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
     from datetime import date
 
     from .agendas.helpers import _is_council_finalized
-    from .registry import is_module_enabled
+    from .registry import is_module_enabled, is_public_card_enabled
 
     if source_type in ("agenda_document", "agenda_packet", "agenda_minutes"):
-        if not is_module_enabled("agendas"):
+        if not is_module_enabled("agendas") or not is_public_card_enabled("agendas"):
             return False
         if source_type == "agenda_document":
             row = conn.execute(
@@ -844,26 +868,38 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
         return bool(m_row and (m_row[0] or "draft") == "approved")
 
     if source_type == "notice":
-        if not is_module_enabled("communications"):
+        if not is_module_enabled("communications") or not is_public_card_enabled("notices"):
             return False
         row = conn.execute(
             "SELECT 1 FROM city_notices WHERE id = %s AND is_published = TRUE "
-            "AND (scheduled_publish_at IS NULL OR scheduled_publish_at <= now())",
+            "AND publish_at <= now() "
+            "AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)",
             (source_id,),
         ).fetchone()
         return row is not None
 
     if source_type == "codification":
-        if not is_module_enabled("codification"):
+        if not is_module_enabled("codification") or not is_public_card_enabled("codification"):
             return False
         row = conn.execute(
-            "SELECT 1 FROM code_sections WHERE id = %s AND is_published = TRUE",
+            "WITH RECURSIVE anc AS ("
+            "  SELECT id, parent_id, chapter_id, is_published FROM code_sections WHERE id = %s "
+            "  UNION ALL "
+            "  SELECT p.id, p.parent_id, p.chapter_id, p.is_published "
+            "  FROM code_sections p JOIN anc ON anc.parent_id = p.id"
+            ") "
+            "SELECT 1 FROM anc "
+            "JOIN code_chapters c ON c.id = anc.chapter_id "
+            "WHERE EXISTS (SELECT 1 FROM anc) "
+            "  AND NOT EXISTS (SELECT 1 FROM anc WHERE is_published = FALSE) "
+            "  AND c.is_published = TRUE "
+            "LIMIT 1",
             (source_id,),
         ).fetchone()
         return row is not None
 
     if source_type == "record":
-        if not is_module_enabled("records"):
+        if not is_module_enabled("records") or not is_public_card_enabled("records"):
             return False
         row = conn.execute(
             "SELECT d.is_public, d.auto_unpublish_on_expire, d.expiration_date "

@@ -95,9 +95,10 @@ class TestRound36NotificationsAuthzWildcardAndModules(unittest.TestCase):
         self.assertIn("_escape_like(clean_title)", fn_src)
         self.assertIn("ESCAPE '\\\\'", fn_src)
 
-        # Every module must be checked via is_module_enabled
+        # Every module must be checked via get_enabled_module_ids()
+        self.assertIn("get_enabled_module_ids()", fn_src)
         for mod in ("permits", "agendas", "complaints", "calendar", "records", "communications", "citations"):
-            self.assertIn(f'is_module_enabled("{mod}")', fn_src)
+            self.assertIn(f'"{mod}" in enabled_modules', fn_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_escape_like_escapes_wildcards_and_backslash(self):

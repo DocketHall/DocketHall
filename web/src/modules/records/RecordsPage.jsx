@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -116,7 +116,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const [editingFoia, setEditingFoia] = useState(null);
   const [savingFoia, setSavingFoia] = useState(false);
 
+  const reqSeqRef = useRef(0);
+
   const loadRecords = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -126,6 +129,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       if (expiringOnly) params.set('expiring_only', 'true');
       const qs = params.toString();
       const data = await api(`/api/records${qs ? `?${qs}` : ''}`);
+      if (seq !== reqSeqRef.current) return;
       const list = data.items || [];
       setItems(list);
       setExpiringCount(data.expiring_count || 0);
@@ -135,15 +139,16 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         return fresh || null;
       });
     } catch (err) {
-      showToast(err.message || 'Failed to load records', 'error');
+      if (seq === reqSeqRef.current) showToast(err.message || 'Failed to load records', 'error');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   }, [q, categoryFilter, statusFilter, expiringOnly, showToast]);
 
   useEffect(() => {
-    loadRecords();
-  }, [loadRecords]);
+    const t = setTimeout(() => loadRecords(), q ? 150 : 0);
+    return () => clearTimeout(t);
+  }, [loadRecords, q]);
 
   useEffect(() => {
     const onAiAction = () => {

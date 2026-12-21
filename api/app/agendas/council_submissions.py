@@ -303,6 +303,7 @@ async def upload_council_submission_document(
     sub_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
+    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
@@ -329,6 +330,12 @@ async def upload_council_submission_document(
             approval_status = "pending" if (sub[1] == "accepted" and not has_permission(user, "agendas.manage")) else "approved"
             if sub[1] == "accepted" and approval_status == "approved" and sub[2] and sub[3]:
                 _require_agenda_not_finalized(conn, sub[2], "Target agenda not found")
+            if content_type == "application/pdf":
+                from ..pdf_companions import enforce_pdf_upload_policy
+                enforce_pdf_upload_policy(
+                    conn, user, "agenda_document", sub_id, data,
+                    filename=safe_name, override_reason=override_reason,
+                )
 
         obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(

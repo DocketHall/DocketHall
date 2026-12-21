@@ -23,9 +23,16 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 
 const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
 
-const DRAFTS_KEY = 'dockethall_inspector_drafts_v1';
-const CACHE_KEY = 'dockethall_inspector_queue_cache_v1';
-const PARCELS_KEY = 'dockethall_inspector_parcels_v1';
+function inspectorStorageKeys(me) {
+  const host = typeof location !== 'undefined' ? (location.host || 'default') : 'default';
+  const uid = me?.id != null ? String(me.id) : 'anon';
+  const scope = `${host}_${uid}`;
+  return {
+    draftsKey: `dockethall_inspector_drafts_v2_${scope}`,
+    cacheKey: `dockethall_inspector_queue_cache_v2_${scope}`,
+    parcelsKey: `dockethall_inspector_parcels_v2_${scope}`,
+  };
+}
 
 function readJsonStorage(key, fallback) {
   try {
@@ -39,8 +46,9 @@ function readJsonStorage(key, fallback) {
 function writeJsonStorage(key, val) {
   try {
     localStorage.setItem(key, JSON.stringify(val));
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 
@@ -50,6 +58,40 @@ function fileToDataUrl(file) {
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(new Error('Failed to read photo'));
     reader.readAsDataURL(file);
+  });
+}
+
+async function downscaleImageFile(file, maxDim = 1600, quality = 0.8) {
+  const rawUrl = await fileToDataUrl(file);
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return rawUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h || (w <= maxDim && h <= maxDim && rawUrl.length < 350_000)) {
+          resolve(rawUrl);
+          return;
+        }
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed && compressed.length < rawUrl.length ? compressed : rawUrl);
+      } catch {
+        resolve(rawUrl);
+      }
+    };
+    img.onerror = () => resolve(rawUrl);
+    img.src = rawUrl;
   });
 }
 
@@ -163,7 +205,7 @@ function SignaturePad({ value, onChange }) {
           width: '100%',
           maxWidth: 480,
           height: 130,
-          border: '1px solid #cbd5e1',
+          border: '1px solid #64748b',
           borderRadius: 6,
           background: '#fff',
           touchAction: 'none',
@@ -193,15 +235,17 @@ function SignaturePad({ value, onChange }) {
 }
 
 export default function FieldInspectorPage({ me, initialTab = '' }) {
-  const [queue, setQueue] = useState(() => readJsonStorage(CACHE_KEY, []));
-  const [drafts, setDrafts] = useState(() => readJsonStorage(DRAFTS_KEY, {}));
+  const { draftsKey, cacheKey, parcelsKey } = useMemo(() => inspectorStorageKeys(me), [me]);
+  const [queue, setQueue] = useState(() => readJsonStorage(cacheKey, []));
+  const [drafts, setDrafts] = useState(() => readJsonStorage(draftsKey, {}));
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [tab, setTab] = useUrlTab('field-inspector', FIELD_TABS, 'today', initialTab);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [parcels, setParcels] = useState(() => readJsonStorage(PARCELS_KEY, []));
+  const syncingRef = useRef(false);
+  const [parcels, setParcels] = useState(() => readJsonStorage(parcelsKey, []));
 
   // Active inspection form state
   const [checklist, setChecklist] = useState([]);
@@ -221,18 +265,18 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
       ]);
       const list = Array.isArray(items) ? items : [];
       setQueue(list);
-      writeJsonStorage(CACHE_KEY, list);
+      writeJsonStorage(cacheKey, list);
       if (Array.isArray(parcelRows)) {
         setParcels(parcelRows);
-        writeJsonStorage(PARCELS_KEY, parcelRows);
+        writeJsonStorage(parcelsKey, parcelRows);
       }
     } catch {
-      const cached = readJsonStorage(CACHE_KEY, []);
+      const cached = readJsonStorage(cacheKey, []);
       setQueue(cached);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheKey, parcelsKey]);
 
   useEffect(() => { loadQueue(); }, [loadQueue]);
 
@@ -284,31 +328,39 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
 
   const syncAllDrafts = useCallback(async () => {
     const entries = Object.entries(drafts);
-    if (!entries.length || !online) return;
+    if (!entries.length || !online || syncingRef.current) return;
+    syncingRef.current = true;
     setSyncing(true);
     const remaining = { ...drafts };
     let syncedCount = 0;
-    for (const [inspId, draft] of entries) {
-      try {
-        await syncSingleDraft(Number(inspId), draft, (updatedDraft) => {
-          remaining[inspId] = updatedDraft;
-          writeJsonStorage(DRAFTS_KEY, remaining);
-        });
-        delete remaining[inspId];
-        writeJsonStorage(DRAFTS_KEY, remaining);
-        syncedCount += 1;
-      } catch {
-        // Partial progress (patched inspection / uploaded photos) is already saved in remaining[inspId]
+    try {
+      for (const [inspId, draft] of entries) {
+        if (draft?.owner_user_id != null && me?.id != null && Number(draft.owner_user_id) !== Number(me.id)) {
+          continue;
+        }
+        try {
+          await syncSingleDraft(Number(inspId), draft, (updatedDraft) => {
+            remaining[inspId] = updatedDraft;
+            writeJsonStorage(draftsKey, remaining);
+          });
+          delete remaining[inspId];
+          writeJsonStorage(draftsKey, remaining);
+          syncedCount += 1;
+        } catch {
+          // Partial progress (patched inspection / uploaded photos) is already saved in remaining[inspId]
+        }
       }
+      setDrafts(remaining);
+      writeJsonStorage(draftsKey, remaining);
+      if (syncedCount > 0) {
+        toast(`Synced ${syncedCount} offline inspection draft(s)`);
+        loadQueue();
+      }
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
     }
-    setDrafts(remaining);
-    writeJsonStorage(DRAFTS_KEY, remaining);
-    setSyncing(false);
-    if (syncedCount > 0) {
-      toast(`Synced ${syncedCount} offline inspection draft(s)`);
-      loadQueue();
-    }
-  }, [drafts, online, syncSingleDraft, toast, loadQueue]);
+  }, [drafts, draftsKey, online, me, syncSingleDraft, toast, loadQueue]);
 
   useEffect(() => {
     if (online && Object.keys(drafts).length > 0) {
@@ -380,7 +432,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           await api(`/api/permits/${activeIns.permit_id}/documents`, { method: 'POST', body: fd });
           uploaded += 1;
         } catch {
-          const dataUrl = await fileToDataUrl(f);
+          const dataUrl = await downscaleImageFile(f);
           setQueuedPhotos((prev) => [...prev, { name: f.name, dataUrl }]);
         }
       }
@@ -388,7 +440,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     } else {
       const added = [];
       for (const f of files) {
-        added.push({ name: f.name, dataUrl: await fileToDataUrl(f) });
+        added.push({ name: f.name, dataUrl: await downscaleImageFile(f) });
       }
       setQueuedPhotos((prev) => [...prev, ...added]);
       toast(`Queued ${added.length} photo(s) offline for sync`);
@@ -401,6 +453,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     const nextDrafts = {
       ...drafts,
       [String(activeIns.id)]: {
+        owner_user_id: me?.id ?? null,
         permit_id: activeIns.permit_id,
         checklist,
         result: nextResult,
@@ -411,8 +464,12 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
         saved_at: new Date().toISOString(),
       },
     };
+    const ok = writeJsonStorage(draftsKey, nextDrafts);
     setDrafts(nextDrafts);
-    writeJsonStorage(DRAFTS_KEY, nextDrafts);
+    if (!ok) {
+      toast('Device offline storage is full — remove old photos or connect to sync', 'error');
+      return;
+    }
     toast('Saved field inspection draft locally (offline-safe)');
   }
 
@@ -435,7 +492,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
       const nextDrafts = { ...drafts };
       delete nextDrafts[String(activeIns.id)];
       setDrafts(nextDrafts);
-      writeJsonStorage(DRAFTS_KEY, nextDrafts);
+      writeJsonStorage(draftsKey, nextDrafts);
       setQueuedPhotos([]);
       toast(`Inspection marked ${nextResult}`);
       await loadQueue();
@@ -533,7 +590,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                     No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
                   </p>
                 ) : (
-                  <svg role="img" aria-label="Scheduled inspections route map" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8 }}>
+                  <svg role="img" aria-label="Scheduled inspections route map" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
                     <line x1="20" y1="150" x2="580" y2="150" stroke="#e2e8f0" strokeDasharray="4 4" />
                     <line x1="300" y1="20" x2="300" y2="280" stroke="#e2e8f0" strokeDasharray="4 4" />
                     {pts.length > 1 && (
@@ -576,7 +633,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                         key={ins.id}
                         className="between"
                         onClick={() => openInspection(ins)}
-                        style={{ padding: '.55rem .75rem', border: '1px solid #cbd5e1', borderRadius: 6, cursor: 'pointer' }}
+                        style={{ padding: '.55rem .75rem', border: '1px solid #64748b', borderRadius: 6, cursor: 'pointer' }}
                       >
                         <div>
                           <strong>{m ? `#${m.idx} ` : ''}{ins.inspection_type}</strong> — {ins.property_address || ins.permit_number}
@@ -612,7 +669,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                     onClick={() => openInspection(ins)}
                     style={{
                       padding: '.85rem',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #64748b',
                       borderRadius: 8,
                       cursor: 'pointer',
                       background: hasDraft ? '#fffbeb' : '#fff',

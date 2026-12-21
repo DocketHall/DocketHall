@@ -15,6 +15,7 @@
 
 """News Flash, Public Notices, Bids/RFPs, and Job Postings module."""
 from datetime import date
+import hashlib
 import os
 import re
 import threading
@@ -502,6 +503,9 @@ async def upload_notice_attachment(
                     ).format(sql.SQL(_COLS)),
                     (obj_key, orig, public_url, notice_id),
                 ).fetchone()
+                if ext == ".pdf":
+                    from .pdf_companions import mark_companion_stale_if_changed
+                    mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(cleaned).hexdigest())
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
         record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {orig} to notice #{notice_id}")

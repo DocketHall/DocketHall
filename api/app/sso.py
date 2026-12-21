@@ -23,12 +23,14 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth import (
     COOKIE_SECURE,
+    REAUTH_TTL_SECONDS,
     SESSION_COOKIE,
     SESSION_TTL,
     _token_hash,
     hash_password,
     require_admin,
     require_admin_recent_reauth,
+    require_authenticated,
     require_not_demo_mode,
 )
 from .crypto import decrypt_secret, encrypt_secret
@@ -322,7 +324,7 @@ def _sanitize_next_url(raw: str | None) -> str:
 
 
 @router.get("/api/auth/o365/login")
-def o365_login_start(request: Request, next: str = Query("/app", max_length=512)):
+def o365_login_start(request: Request, next: str = Query("/app", max_length=512), reauth: bool = Query(False)):
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
     if not _is_o365_ready(cfg):
@@ -349,7 +351,7 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
             (state, nonce, verifier, safe_next),
         )
 
-    auth_url = f"https://login.microsoftonline.com/{safe_tid}/oauth2/v2.0/authorize?" + urlencode({
+    oidc_params = {
         "client_id": cfg["client_id"],
         "response_type": "code",
         "redirect_uri": redirect_uri,
@@ -359,7 +361,11 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
         "nonce": nonce,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
-    })
+    }
+    if reauth:
+        oidc_params["prompt"] = "login"
+        oidc_params["max_age"] = "0"
+    auth_url = f"https://login.microsoftonline.com/{safe_tid}/oauth2/v2.0/authorize?" + urlencode(oidc_params)
     resp = RedirectResponse(url=auth_url, status_code=302)
     resp.set_cookie(
         _STATE_COOKIE,
@@ -371,6 +377,16 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
         path="/",
     )
     return resp
+
+
+@router.get("/api/auth/o365/reauth")
+def o365_reauth_start(
+    request: Request,
+    next: str = Query("/app", max_length=512),
+    _: dict = Depends(require_authenticated),
+):
+    """Force fresh interactive Microsoft 365 authentication for step-up reauth."""
+    return o365_login_start(request, next=next, reauth=True)
 
 
 @router.get("/api/auth/o365/callback")
@@ -536,10 +552,26 @@ def o365_login_callback(
             return totp_resp
 
         session_token = secrets.token_urlsafe(32)
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
-            (_token_hash(session_token), row[0], SESSION_TTL),
-        )
+        auth_time_raw = claims.get("auth_time")
+        fresh_auth = False
+        if auth_time_raw is not None:
+            try:
+                auth_age = time.time() - float(auth_time_raw)
+                fresh_auth = -60 <= auth_age <= REAUTH_TTL_SECONDS
+            except (TypeError, ValueError):
+                fresh_auth = False
+        if fresh_auth:
+            conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
+                "VALUES (%s, %s, now() + %s, now())",
+                (_token_hash(session_token), row[0], SESSION_TTL),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
+                "VALUES (%s, %s, now() + %s, now() - (%s || ' seconds')::interval)",
+                (_token_hash(session_token), row[0], SESSION_TTL, str(REAUTH_TTL_SECONDS + 60)),
+            )
         conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
         record_audit(row[1], "auth.login_o365", "user", str(row[0]), f"Microsoft 365 SSO login ({email})", conn=conn)
 

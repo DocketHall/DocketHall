@@ -107,9 +107,13 @@ const FOCUSABLE_SELECTOR = [
  * Escape-to-close, and focus restoration on unmount/close) to a dialog container.
  * Returns a cleanup function suitable for React useEffect.
  */
+const _dialogStack = [];
+
 export function attachDialogA11y(container, onClose) {
   if (!container) return () => {};
   const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const entry = { container, onClose };
+  _dialogStack.push(entry);
 
   const getFocusable = () =>
     Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
@@ -128,10 +132,12 @@ export function attachDialogA11y(container, onClose) {
   }
 
   const handleKeyDown = (e) => {
+    if (_dialogStack[_dialogStack.length - 1] !== entry) return;
     if (e.key === 'Escape') {
       if (typeof onClose === 'function') {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation?.();
         onClose();
       }
       return;
@@ -157,6 +163,8 @@ export function attachDialogA11y(container, onClose) {
 
   document.addEventListener('keydown', handleKeyDown, true);
   return () => {
+    const idx = _dialogStack.lastIndexOf(entry);
+    if (idx !== -1) _dialogStack.splice(idx, 1);
     document.removeEventListener('keydown', handleKeyDown, true);
     if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
       previouslyFocused.focus();

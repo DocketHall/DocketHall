@@ -16,7 +16,7 @@
  */
 
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { safeHttpUrl } from '../core/safeUrl.js';
 
 export function DirectoryPublicTab({ features = {} }) {
@@ -26,25 +26,40 @@ export function DirectoryPublicTab({ features = {} }) {
   const [subTab, setSubTab] = useState('all');
   const [resourceCat, setResourceCat] = useState('');
 
+  const loadAbortRef = useRef(null);
+
   const load = useCallback(() => {
+    loadAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    loadAbortRef.current = ctrl;
     setLoading(true);
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (resourceCat) params.set('resource_category', resourceCat);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    fetch(`/api/directory/public${qs}`)
+    fetch(`/api/directory/public${qs}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : { contacts: [], faqs: [], resources: [], boards: [], locations: [] }))
       .then((d) => {
-        setData({ contacts: d.contacts || [], faqs: d.faqs || [], resources: d.resources || [], boards: d.boards || [], locations: d.locations || [] });
-        setLoading(false);
+        if (!ctrl.signal.aborted) {
+          setData({ contacts: d.contacts || [], faqs: d.faqs || [], resources: d.resources || [], boards: d.boards || [], locations: d.locations || [] });
+          setLoading(false);
+        }
       })
-      .catch(() => {
-        setData({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
-        setLoading(false);
+      .catch((err) => {
+        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
+          setData({ contacts: [], faqs: [], resources: [], boards: [], locations: [] });
+          setLoading(false);
+        }
       });
   }, [q, resourceCat]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const t = setTimeout(() => load(), q ? 150 : 0);
+    return () => {
+      clearTimeout(t);
+      loadAbortRef.current?.abort();
+    };
+  }, [load, q]);
 
   const elected = data.contacts.filter((c) => c.is_elected);
   const staff = data.contacts.filter((c) => !c.is_elected);
@@ -300,19 +315,40 @@ export function NoticesPublicTab({ features = {}, initialItemId = '', onItemChan
   const [respForm, setRespForm] = useState({ applicant_name: '', applicant_email: '', applicant_phone: '', organization: '', cover_note: '' });
   const [respMsg, setRespMsg] = useState('');
 
+  const noticesAbortRef = useRef(null);
+
   const load = useCallback(() => {
+    noticesAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    noticesAbortRef.current = ctrl;
     setLoading(true);
     const params = new URLSearchParams();
     if (cat) params.set('category', cat);
     if (q.trim()) params.set('q', q.trim());
     const qs = params.toString() ? `?${params.toString()}` : '';
-    fetch(`/api/notices/public${qs}`)
+    fetch(`/api/notices/public${qs}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => { setItems(Array.isArray(rows) ? rows : []); setLoading(false); })
-      .catch(() => { setItems([]); setLoading(false); });
+      .then((rows) => {
+        if (!ctrl.signal.aborted) {
+          setItems(Array.isArray(rows) ? rows : []);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
+          setItems([]);
+          setLoading(false);
+        }
+      });
   }, [cat, q]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const t = setTimeout(() => load(), q ? 150 : 0);
+    return () => {
+      clearTimeout(t);
+      noticesAbortRef.current?.abort();
+    };
+  }, [load, q]);
 
   useEffect(() => {
     fetch('/api/pdf/public/companions?source_type=notice')

@@ -21,6 +21,27 @@ export default defineConfig({
         code: resolve(__dirname, 'code.html'),
       },
       output: {
+        manualChunks(id) {
+          if (
+            id.includes('/node_modules/react/')
+            || id.includes('/node_modules/react-dom/')
+            || id.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor-react';
+          }
+          if (
+            id.includes('/node_modules/react-markdown/')
+            || id.includes('/node_modules/remark-')
+            || id.includes('/node_modules/rehype-')
+            || id.includes('/node_modules/unified/')
+            || id.includes('/node_modules/micromark')
+            || id.includes('/node_modules/mdast')
+            || id.includes('/node_modules/hast')
+          ) {
+            return 'vendor-markdown';
+          }
+          return undefined;
+        },
         entryFileNames: (chunkInfo) =>
           chunkInfo.name === 'app' ? 'assets/app/[name]-[hash].js' : 'assets/[name]-[hash].js',
         chunkFileNames: (chunkInfo) => {
@@ -40,7 +61,7 @@ export default defineConfig({
               id.includes('node_modules')
           );
           const hasInternalModule = ids.some(
-            (id) => id.includes('/src/modules/') || id.includes('/src/core/CoreShell')
+            (id) => id.includes('/src/modules/') || id.includes('/src/core/')
           );
           if (hasInternalModule && !hasPublic) {
             return 'assets/app/[name]-[hash].js';

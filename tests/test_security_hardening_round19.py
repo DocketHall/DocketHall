@@ -121,9 +121,10 @@ class SecurityAuditRound19StaticGuards(unittest.TestCase):
         self.assertIn(r"blog/rss\.xml", demo)
         self.assertIn("public/share-card", demo)
         self.assertIn("client_max_body_size 128k;", demo)
-        # Share-card location block in demo must strip client X-Tenant-Slug
-        share_idx = demo.index("/api/public/share-card?path=$1")
-        share_block = demo[max(0, share_idx - 400):share_idx]
+        # Share-card location block in nginx_rate_limits.conf must strip client X-Tenant-Slug
+        rl_src = self._read("web/nginx_rate_limits.conf")
+        share_idx = rl_src.index("public/share-card")
+        share_block = rl_src[share_idx : share_idx + 600]
         self.assertIn('proxy_set_header X-Tenant-Slug     "";', share_block)
         self.assertIn("proxy_set_header X-Forwarded-For   $remote_addr;", share_block)
 

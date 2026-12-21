@@ -694,7 +694,7 @@ def render_legislative_document_pdf(
     }
     kind_label = kind_labels.get((doc_kind or "").lower(), "DOCUMENT")
     city_esc = _esc((city_name or "Municipality").strip())
-    num_esc = _esc(doc_number.strip())
+    raw_num = doc_number.strip()
     title_esc = _esc(title.strip())
 
     meta_bits = []
@@ -708,7 +708,7 @@ def render_legislative_document_pdf(
         else ""
     )
 
-    heading_line = f"{kind_label} NO. {num_esc}" if num_esc else kind_label
+    heading_line = f"{kind_label} NO. {raw_num}" if raw_num else kind_label
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
 
     def _fmt_para(raw_p: str) -> str:
@@ -753,5 +753,5 @@ def render_legislative_document_pdf(
         body_html,
         sig_html,
     ]
-    full_title = f"{heading_line} — {title.strip()}" if num_esc else title.strip()
+    full_title = f"{heading_line} — {title.strip()}" if raw_num else title.strip()
     return _html_to_pdf_bytes("\n".join(parts), title=full_title, include_page_numbers=True)

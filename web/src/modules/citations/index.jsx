@@ -49,6 +49,7 @@ function CitationsManageWrapper({ initialTab = 'ledger' }) {
       pageTitle={meta.title}
       pageSubtitle={meta.subtitle}
       initialTab={initialTab}
+      sectionKey="citations-manage"
       hideTabs
     />
   );

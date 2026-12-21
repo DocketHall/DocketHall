@@ -261,18 +261,28 @@ def _build_tesseract_env() -> dict[str, str]:
 
 
 def _ocr_single_image(png_path: str, timeout: int = 45) -> str:
+    from ..pdf_remediate import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+    from ..tenancy import get_current_tenant_slug
+
     env = _build_tesseract_env()
-    try:
-        proc = subprocess.run(
-            ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
-            capture_output=True,
-            text=True,
-            timeout=max(1, int(timeout)),
-            env=env,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
         return ""
+    try:
+        with _PDF_OCR_SEMAPHORE:
+            try:
+                proc = subprocess.run(
+                    ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
+                    capture_output=True,
+                    text=True,
+                    timeout=max(1, int(timeout)),
+                    env=env,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return ""
+    finally:
+        _TENANT_OCR_LIMITER.release(tenant_slug)
     if proc.returncode != 0:
         return ""
     return proc.stdout or ""

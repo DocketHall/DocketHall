@@ -394,6 +394,8 @@ def create_tenant(body: TenantCreateIn):
                 "DELETE FROM public.platform_tenants WHERE slug = %s AND status = 'provisioning'",
                 (slug,),
             )
+            conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))
+        raise
         raise
 
     with raw_connection() as conn:

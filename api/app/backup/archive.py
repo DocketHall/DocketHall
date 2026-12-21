@@ -42,10 +42,7 @@ from ..db import pool
 from ..registry import get_module_backup_tables
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 
-router = APIRouter(prefix="/api/backup", tags=["backup"])
 logger = logging.getLogger(__name__)
-
-
 router = APIRouter()
 
 BACKUP_FORMAT = "dockethall-backup-v1"
@@ -220,7 +217,7 @@ def _json_val(v):
     if isinstance(v, (datetime, date)):
         return v.isoformat()
     if isinstance(v, Decimal):
-        return float(v)
+        return str(v)
     return v
 
 
@@ -427,6 +424,7 @@ _OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
     "contractor_licenses": ("coi_object_key",),
     "contractor_documents": ("object_key",),
     "agenda_preferences": ("city_logo_key", "hero_image_key"),
+    "accessible_html_companions": ("source_object_key",),
 }
 
 
@@ -900,7 +898,7 @@ async def import_archive(
                     }
                     object_key_cols = {
                         "object_key", "coi_object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
-                        "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key",
+                        "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key", "source_object_key",
                     }
                     for row in rows:
                         if (
@@ -912,15 +910,25 @@ async def import_archive(
                         vals = []
                         for c in cols:
                             v = row.get(c)
-                            if not has_users and c in user_id_fk_cols and isinstance(v, int) and v not in existing_user_ids:
+                            if (
+                                not has_users
+                                and (c in user_id_fk_cols or (tname == "contractor_licenses" and c == "user_id"))
+                                and isinstance(v, int)
+                                and v not in existing_user_ids
+                            ):
                                 v = None
                             if c in object_key_cols and isinstance(v, str) and v:
                                 try:
                                     v = tenant_object_key(strip_tenant_prefix(v))
                                 except ValueError as exc:
                                     raise HTTPException(status_code=400, detail=str(exc)) from exc
-                            if tname in ("outbound_webhooks", "core_integrations") and c == "enabled" and _has_unsafe_imported_url(tname, row):
-                                v = False
+                            if tname in ("outbound_webhooks", "core_integrations") and c == "enabled":
+                                if _has_unsafe_imported_url(tname, row):
+                                    v = False
+                                elif tname == "outbound_webhooks" and not str(row.get("secret") or "").strip():
+                                    v = False
+                                elif tname == "core_integrations" and not str(row.get("api_key") or "").strip() and row.get("provider") not in ("offsite_backup_policy",):
+                                    v = False
                             if c == "email" and v is None:
                                 v = ""
                             if tname == "public_subscriptions" and c == "token" and not v:

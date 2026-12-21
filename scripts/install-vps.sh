@@ -82,7 +82,7 @@ fi
 echo "==> Installing system packages (Docker, Caddy, restic, unattended-upgrades, fail2ban, git)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl git gnupg restic unattended-upgrades fail2ban >/dev/null
+apt-get install -y -qq ca-certificates curl git gnupg restic unattended-upgrades fail2ban python3 jq >/dev/null
 systemctl enable --now fail2ban || true
 
 if [ ! -f /swapfile ] && [ -z "$(swapon --show --noheadings)" ]; then
@@ -366,6 +366,17 @@ write_env_file /etc/civicdesk/backup.env \
   RESTIC_REPOSITORY "${RESTIC_REPOSITORY:-}" \
   RESTIC_PASSWORD "${RESTIC_PASSWORD:-}" \
   BACKUP_RCLONE_REMOTE "${BACKUP_RCLONE_REMOTE:-}"
+
+cat >/etc/logrotate.d/civicdesk <<'LOGROT'
+/var/log/civicdesk/*.log {
+  weekly
+  rotate 8
+  compress
+  missingok
+  notifempty
+  copytruncate
+}
+LOGROT
 
 cat >/etc/cron.d/civicdesk <<EOF
 SHELL=/bin/bash

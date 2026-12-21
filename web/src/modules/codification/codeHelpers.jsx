@@ -16,11 +16,10 @@
  */
 
 import React from 'react';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 
 function isSafeImageUrl(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return false;
-  return /^(https?:\/\/|\/)/i.test(s);
+  return Boolean(safeHttpUrl(raw));
 }
 
 const IMAGE_BLOCK_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)(?:\r?\n\*([^*\r\n]+)\*)?$/;

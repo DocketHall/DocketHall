@@ -16,6 +16,7 @@
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Municipal Codification bulk import: URL/HTML/ZIP/PDF scraping, preview, and commit."""
 from contextlib import ExitStack
+import hashlib
 import io
 import json
 import logging
@@ -283,6 +284,7 @@ async def upload_section_pdf(
     auto_extract: bool = Form(True),
     split_children: bool = Form(True),
     enable_ocr: bool = Form(True),
+    override_reason: str = Form("", max_length=500),
     user: dict = Depends(require_permission("codification.manage")),
 ):
     require_not_demo_mode("Uploading code section PDFs")
@@ -295,6 +297,21 @@ async def upload_section_pdf(
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
 
     def _upload_and_commit() -> dict:
+        from ..pdf_companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
+
+        with pool.connection() as pre_conn:
+            if not pre_conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone():
+                raise HTTPException(status_code=404, detail="Section not found")
+            enforce_pdf_upload_policy(
+                pre_conn,
+                user,
+                "codification",
+                section_id,
+                raw,
+                filename=orig_name,
+                override_reason=override_reason,
+            )
+
         obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
         old_key = ""
         with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
@@ -377,6 +394,7 @@ async def upload_section_pdf(
                     f"Uploaded PDF '{orig_name}' (extracted={bool(parsed_body or parsed_children)}, children={children_created})",
                     conn=conn,
                 )
+                mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
         return {

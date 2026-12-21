@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { attachDialogA11y, scrollBehavior } from './a11y.js';
+import { scrollBehavior } from './a11y.js';
 import { api, apiFetch } from './api.js';
 import { useToast } from './toast.jsx';
 import { MarkdownMessage } from './MarkdownMessage.jsx';
@@ -77,16 +77,20 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
     chatEndRef.current?.scrollIntoView({ behavior: busy ? 'auto' : scrollBehavior() });
   }, [messages, busy, minimized]);
 
-  useEffect(() => {
-    if (minimized) return undefined;
-    return attachDialogA11y(asideRef.current, () => setMinimized(true));
-  }, [minimized]);
+  // Floating assistant is non-modal: allow Escape inside panel to minimize and restore launcher focus.
+  const minimizePanel = () => {
+    setMinimized(true);
+    requestAnimationFrame(() => restoreBtnRef.current?.focus?.());
+  };
 
   const messagesRef = useRef([]);
   const busyRef = useRef(false);
   const listRef = useRef(null);
-  messagesRef.current = messages;
-  busyRef.current = busy;
+
+  useEffect(() => {
+    messagesRef.current = messages;
+    busyRef.current = busy;
+  }, [messages, busy]);
 
   useEffect(() => {
     if (listRef.current) {
@@ -209,6 +213,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         }
       }
     } catch (err) {
+      if (err?.name === 'AbortError' || streamAbortRef.current?.signal?.aborted) return;
       const msg = err.message || 'AI request failed';
       updateLastAssistant(() => ({ role: 'assistant', text: `Error: ${msg}`, isError: true, streaming: false }));
       showToast(msg, 'error');
@@ -218,7 +223,10 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   }
 
   const runPromptRef = useRef(runPrompt);
-  runPromptRef.current = runPrompt;
+
+  useEffect(() => {
+    runPromptRef.current = runPrompt;
+  });
 
   useEffect(() => {
     const onAiAsk = (ev) => {
@@ -347,9 +355,14 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   return (
     <aside
       ref={asideRef}
-      role="dialog"
-      aria-modal="true"
+      role="region"
       aria-label="AI Admin Assistant"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          minimizePanel();
+        }
+      }}
       style={{
         position: 'fixed',
         ...(pos

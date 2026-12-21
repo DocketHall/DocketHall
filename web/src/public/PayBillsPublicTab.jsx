@@ -104,7 +104,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
       if (!r.ok || !safeUrl) {
         throw new Error(d.detail || 'Unable to start online checkout');
       }
-      window.location.href = safeUrl;
+      window.location.assign(safeUrl);
     } catch (ex) {
       setErr(ex.message || 'Checkout failed');
       setPayingId(null);

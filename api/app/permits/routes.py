@@ -269,6 +269,8 @@ def _send_submission_emails(
         link_path=f"/app#permits-review/{permit_id}",
         request=request,
     )
+    from ..webhooks import dispatch_webhook_event
+    dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"})
     if applicant_email:
         email_body = (
             f"Your permit application {final_num} ({type_name} — {use_name}) for {property_address} "
@@ -889,6 +891,8 @@ def update_permit(
         pay_ctx = _build_payment_context(conn, result) if fee_changed else {"payable": False}
     if status_changed:
         record_audit(user["username"], "permit.status_changed", "permits", cur["permit_number"], f"{cur['permit_number']}: {cur['status']} -> {body.status}")
+        from ..webhooks import dispatch_webhook_event
+        dispatch_webhook_event("permit.status_changed", {"id": permit_id, "permit_number": cur["permit_number"], "status": body.status})
         if applicant_email:
             send_direct_email(
                 [applicant_email],

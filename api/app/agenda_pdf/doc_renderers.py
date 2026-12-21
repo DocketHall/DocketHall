@@ -28,6 +28,8 @@ from PIL import Image as PILImage
 from pypdf import PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
+from ..pdf_ua import normalize_pdf_text
+
 logger = logging.getLogger(__name__)
 
 PILImage.MAX_IMAGE_PIXELS = 25_000_000
@@ -194,6 +196,7 @@ def _html_to_pdf_bytes(
 </body>
 </html>"""
     from weasyprint import HTML
+    full_html = normalize_pdf_text(full_html)
     return HTML(string=full_html, url_fetcher=_restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
 
 

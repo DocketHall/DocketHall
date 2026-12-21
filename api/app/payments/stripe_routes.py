@@ -631,6 +631,8 @@ def verify_checkout_session(body: VerifySessionIn):
             changed = _mark_item_paid(conn, item_type, item_id, sid, paid_amount_cents=int(raw_total))
         if changed:
             record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via {sid}")
+            from ..webhooks import dispatch_webhook_event
+            dispatch_webhook_event("payment.succeeded", {"id": item_id, "bill_type": item_type, "reference_number": sid, "status": "paid"})
     return {"paid": paid, "item_type": item_type, "item_id": item_id}
 
 
@@ -678,7 +680,7 @@ async def stripe_webhook(request: Request):
 
         obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
         meta = obj.get("metadata") or {}
-        raw_slug = str(meta.get("tenant_slug") or "default").strip()
+        raw_slug = str(meta.get("tenant_slug") or get_current_tenant_slug() or "default").strip()
         if is_multi_tenant() and raw_slug.lower() != "default":
             resolved = resolve_active_tenant_by_slug(raw_slug)
             if not resolved:
@@ -727,6 +729,8 @@ async def stripe_webhook(request: Request):
                             raise
                     if changed:
                         record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
+                        from ..webhooks import dispatch_webhook_event
+                        dispatch_webhook_event("payment.succeeded", {"id": item_id, "bill_type": item_type, "reference_number": str(obj.get("id") or ""), "status": "paid"})
         return {"received": True}
 
     return await run_in_threadpool(_process_stripe_webhook)

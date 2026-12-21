@@ -18,6 +18,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
+import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { ROLE_LABELS, clearClientSessionCaches } from './core/api.js';
 import { safeAppRedirectPath } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
@@ -195,6 +196,14 @@ function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
   return false;
 }
 
+function safeDecodeURIComponent(raw) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 function parsePublicLocation(pathname, rawHash) {
   const pathClean = (pathname || '/').replace(/^\/+|\/+$/g, '');
   if (pathClean && pathClean !== 'index.html') {
@@ -202,7 +211,7 @@ function parsePublicLocation(pathname, rawHash) {
     if (slashIdx === -1) return { tab: pathClean, slug: '', fromHash: false };
     return {
       tab: pathClean.slice(0, slashIdx),
-      slug: decodeURIComponent(pathClean.slice(slashIdx + 1)),
+      slug: safeDecodeURIComponent(pathClean.slice(slashIdx + 1)),
       fromHash: false,
     };
   }
@@ -212,7 +221,7 @@ function parsePublicLocation(pathname, rawHash) {
   if (slashIdx === -1) return { tab: clean, slug: '', fromHash: true };
   return {
     tab: clean.slice(0, slashIdx),
-    slug: decodeURIComponent(clean.slice(slashIdx + 1)),
+    slug: safeDecodeURIComponent(clean.slice(slashIdx + 1)),
     fromHash: true,
   };
 }
@@ -1125,4 +1134,10 @@ function PublicHomePage() {
   );
 }
 
-createRoot(document.getElementById('home-root')).render(<PublicHomePage />);
+createRoot(document.getElementById('home-root')).render(
+  <React.StrictMode>
+    <ErrorBoundary>
+      <PublicHomePage />
+    </ErrorBoundary>
+  </React.StrictMode>,
+);

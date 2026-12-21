@@ -129,10 +129,11 @@ class SecurityRound101Tests(unittest.TestCase):
 
     def test_list_pending_notifications_uses_communications_module_gate(self):
         src = (ROOT / "api" / "app" / "notifications.py").read_text(encoding="utf-8")
-        self.assertIn('communications_enabled = is_module_enabled("communications")', src)
-        self.assertNotIn('is_module_enabled("forms")', src)
-        self.assertNotIn('is_module_enabled("blog")', src)
-        self.assertNotIn('is_module_enabled("notices")', src)
+        self.assertIn("get_enabled_module_ids()", src)
+        self.assertIn('communications_enabled = "communications" in enabled_modules', src)
+        self.assertNotIn('"forms" in enabled_modules', src)
+        self.assertNotIn('"blog" in enabled_modules', src)
+        self.assertNotIn('"notices" in enabled_modules', src)
 
 
 if __name__ == "__main__":

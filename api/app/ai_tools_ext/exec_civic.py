@@ -160,8 +160,6 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
-        from ..agendas.helpers import _touch_agenda
-        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "todo_id": row[0], "title": row[1], "todo_status": row[2]},
             {"tool": name, "summary": f"Updated todo '{row[1]}' ({row[2]})", "route": "/app/backlog"},
@@ -180,8 +178,6 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
-        from ..agendas.helpers import _touch_agenda
-        _touch_agenda(conn, ag_id)
         return (
             {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": row[1]},
             {"tool": name, "summary": f"Assigned '{row[1]}' to agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -361,16 +357,16 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
         import secrets
         year = datetime.now(timezone.utc).year
-        tmp_doc_num = f"DOC-{year}-TMP-{secrets.token_hex(4).upper()}"
+        tmp_doc_num = f"REC-{year}-TMP-{secrets.token_hex(4).upper()}"
         row = conn.execute(
             "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
             (tmp_doc_num, cat, it[0], it[1] or "", is_public, username),
         ).fetchone()
-        dnum = f"DOC-{year}-{row[0]:04d}"
+        dnum = f"REC-{year}-{row[0]:04d}"
         conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, row[0]))
         return (
             {"ok": True, "doc_id": row[0], "doc_number": dnum, "title": it[0], "is_public": is_public},
-            {"tool": name, "summary": f"Archived '{it[0]}' to Records ({dnum})", "route": "/app/records"},
+            {"tool": name, "summary": f"Archived '{it[0]}' to Records ({dnum})", "route": "/app/records-repo"},
         )
 
     if name == "update_inspection":
@@ -721,7 +717,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": f"FOIA request {rnum} not found"}, None
         return (
             {"ok": True, "request_id": row[0], "request_number": row[1], "status": row[2]},
-            {"tool": name, "summary": f"Updated FOIA {row[1]} ({row[2]})", "route": "/app/records"},
+            {"tool": name, "summary": f"Updated FOIA {row[1]} ({row[2]})", "route": "/app/records-repo"},
         )
 
     if name == "update_public_record":
@@ -745,7 +741,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": f"Public record #{did} not found"}, None
         return (
             {"ok": True, "doc_id": row[0], "doc_number": row[1], "title": row[2]},
-            {"tool": name, "summary": f"Updated record {row[1]} ('{row[2]}')", "route": "/app/records"},
+            {"tool": name, "summary": f"Updated record {row[1]} ('{row[2]}')", "route": "/app/records-repo"},
         )
 
     if name == "create_code_chapter":

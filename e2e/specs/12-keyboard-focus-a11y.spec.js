@@ -119,6 +119,7 @@ test.describe('Phase 1 & 2: Keyboard Navigation, Focus Visibility, AX-Tree Oracl
       });
 
       expect(trapDetected, `Keyboard trap detected on ${route}`).toBe(false);
+      expect(missingFocusIndicators, `Missing focus indicator on ${route}`).toEqual([]);
       expect(obscuredStops, `Focused element obscured by sticky chrome on ${route}`).toEqual([]);
     }
 

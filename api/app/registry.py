@@ -96,7 +96,7 @@ def register_module(mod: CivicModule) -> None:
 def _default_enabled_set() -> set[str]:
     raw = os.environ.get(
         "ENABLED_MODULES",
-        "agendas,permits,codification,records,complaints,calendar,communications,licensing,utilities,citations,ai_assistant",
+        "agendas,permits,codification,records,complaints,calendar,communications,licensing,utilities,citations,gallery,ai_assistant",
     )
     return {m.strip() for m in raw.split(",") if m.strip()}
 
@@ -181,7 +181,7 @@ _PUBLIC_CARD_MODULES: dict[str, str] = {
     "pages": "communications",
     "forms": "communications",
     "directory": "communications",
-    "gallery": "communications",
+    "gallery": "gallery",
     "bids": "communications",
     "jobs": "communications",
     "resources": "communications",

@@ -285,20 +285,21 @@ def _batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int,
     if not clean_ids:
         return {}
     try:
-        rows = conn.execute(
-            "SELECT id, title_num, title_name, chapter_num, chapter_name, section_num, section_title "
-            "FROM code_sections WHERE id = ANY(%s)",
-            (clean_ids,),
-        ).fetchall()
+        with conn.transaction():
+            rows = conn.execute(
+                "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title "
+                "FROM code_sections s LEFT JOIN code_chapters c ON c.id = s.chapter_id "
+                "WHERE s.id = ANY(%s)",
+                (clean_ids,),
+            ).fetchall()
         return {
             r[0]: {
                 "id": r[0],
-                "title_num": r[1],
-                "title_name": r[2],
-                "chapter_num": r[3],
-                "chapter_name": r[4],
-                "section_num": r[5],
-                "section_title": r[6],
+                "section_number": r[1] or "",
+                "title": r[2] or "",
+                "summary": r[3] or "",
+                "chapter_number": r[4] or "",
+                "chapter_title": r[5] or "",
             }
             for r in rows
         }
@@ -330,12 +331,13 @@ def _fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None
     if not code_section_id:
         return None
     try:
-        row = conn.execute(
-            "SELECT s.id, s.section_number, s.title, s.summary, c.chapter_number, c.title "
-            "FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
-            "WHERE s.id = %s",
-            (code_section_id,),
-        ).fetchone()
+        with conn.transaction():
+            row = conn.execute(
+                "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title "
+                "FROM code_sections s LEFT JOIN code_chapters c ON c.id = s.chapter_id "
+                "WHERE s.id = %s",
+                (code_section_id,),
+            ).fetchone()
     except Exception:
         return None
     if not row:
@@ -625,6 +627,8 @@ def _create_complaint_row(
         link_path=f"/app#complaints-manage/{cid}",
         request=request,
     )
+    from ..webhooks import dispatch_webhook_event
+    dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel})
     out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
     if out.get("complainant_user_id") is None and raw_upload_token:
         out["upload_token"] = raw_upload_token

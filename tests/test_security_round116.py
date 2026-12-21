@@ -60,7 +60,8 @@ class TestSecurityRound116(unittest.TestCase):
         self.assertIn("^[a-z0-9][a-z0-9-]{0,31}$", deploy_src)
 
         teardown_src = _read("scripts/teardown.sh")
-        self.assertIn('docker secret rm "${CIVICDESK_SECRET_PREFIX}postgres_password"', teardown_src)
+        self.assertIn('docker secret rm "${CIVICDESK_SECRET_PREFIX}${sec}"', teardown_src)
+        self.assertIn("postgres_password", teardown_src)
         self.assertNotIn("docker secret rm postgres_password", teardown_src)
 
 

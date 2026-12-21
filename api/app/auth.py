@@ -474,10 +474,13 @@ def require_admin(request: Request) -> dict:
 
 
 def require_infra_admin(request: Request) -> dict:
-    """Allow local admins in self-hosted mode; require platform support when MANAGED_HOSTING=true."""
+    """Allow local admins in self-hosted mode; require platform support when MANAGED_HOSTING=true or non-default tenant."""
     user = require_admin(request)
     if is_managed_hosting() and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
+    from .tenancy import get_current_tenant_slug, is_multi_tenant
+    if is_multi_tenant() and (get_current_tenant_slug() or "default") != "default" and not user.get("is_platform_support"):
+        raise HTTPException(status_code=403, detail="This setting is managed by the platform administrator.")
     return user
 
 

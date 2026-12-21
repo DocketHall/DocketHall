@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -89,7 +89,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     resolve_if_compliant: false,
   });
 
+  const reqSeqRef = useRef(0);
+
   const loadAll = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -97,6 +100,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       if (statusFilter) params.set('status', statusFilter);
       const qs = params.toString();
       const data = await api(`/api/complaints${qs ? `?${qs}` : ''}`);
+      if (seq !== reqSeqRef.current) return;
       const list = data.items || [];
       setItems(list);
       if (data.stats) setStats(data.stats);
@@ -105,15 +109,16 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         return list.find((r) => r.id === prev.id) || null;
       });
     } catch (err) {
-      showToast(err.message || 'Failed to load complaints', 'error');
+      if (seq === reqSeqRef.current) showToast(err.message || 'Failed to load complaints', 'error');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   }, [q, statusFilter, showToast]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    const t = setTimeout(() => loadAll(), q ? 150 : 0);
+    return () => clearTimeout(t);
+  }, [loadAll, q]);
 
   useEffect(() => {
     const onAiAction = () => loadAll().catch(() => {});

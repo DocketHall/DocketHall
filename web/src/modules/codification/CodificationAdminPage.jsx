@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -57,8 +57,12 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
   const showToast = useToast();
 
+  const loadSeqRef = useRef(0);
+
   const loadCode = useCallback(async (q = '') => {
+    const seq = ++loadSeqRef.current;
     const data = await api(`/api/codification/admin?q=${encodeURIComponent(q)}`);
+    if (seq !== loadSeqRef.current) return;
     const chaps = Array.isArray(data.chapters) ? data.chapters : [];
     setChapters(chaps);
     setNewSecChapId(prev => (prev && chaps.some(c => String(c.id) === prev) ? prev : (chaps[0] ? String(chaps[0].id) : '')));
@@ -66,7 +70,10 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
   }, []);
 
   useEffect(() => {
-    loadCode(search).catch(e => showToast(e.message, 'error'));
+    const t = setTimeout(() => {
+      loadCode(search).catch(e => showToast(e.message, 'error'));
+    }, search ? 150 : 0);
+    return () => clearTimeout(t);
   }, [loadCode, search, showToast]);
 
   useEffect(() => {
@@ -141,8 +148,9 @@ export default function CodificationAdminPage({ initialTab = '', initialSectionI
     const m = location.pathname.match(/^\/app\/codification-admin\/sections\/(\d+)$/);
     const targetId = m ? Number(m[1]) : initialSectionId;
     if (!targetId || editingSec?.id === targetId) return;
-    const secMap = buildSectionMap(chapters);
-    const found = secMap.get(targetId);
+    const found = chapters
+      .flatMap((ch) => flattenTreeSections(ch.sections || [], ch))
+      .find((s) => s.id === targetId);
     if (found) setEditingSec(found);
   }, [chapters, editingSec?.id, initialSectionId]);
 

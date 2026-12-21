@@ -18,6 +18,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { StructuredCodeBody } from './codeHelpers.jsx';
@@ -355,8 +356,8 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }) {
                       type="button"
                       className="btn sm"
                       onClick={() => {
-                        const clean = imgUrlInput.trim();
-                        if (!/^(https?:\/\/|\/)/i.test(clean)) {
+                        const clean = safeHttpUrl(imgUrlInput.trim());
+                        if (!clean) {
                           setImgErr('Enter a valid URL starting with https://, http://, or /.');
                           return;
                         }

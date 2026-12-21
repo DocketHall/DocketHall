@@ -51,6 +51,12 @@ export function clearClientSessionCaches() {
       for (const key of INSPECTOR_LOCAL_STORAGE_KEYS) {
         localStorage.removeItem(key);
       }
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('dockethall_inspector_')) {
+          localStorage.removeItem(k);
+        }
+      }
     }
   } catch { /* ignore storage errors */ }
   try {

@@ -16,11 +16,14 @@
 """Application-level authenticated encryption at rest (MultiFernet) for DB secrets."""
 import base64
 import hashlib
+import logging
 import os
 
-from cryptography.fernet import Fernet, MultiFernet
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 from .db import _read_secret
+
+logger = logging.getLogger(__name__)
 
 _ENC_PREFIX = "enc:v1:"
 
@@ -70,12 +73,19 @@ def encrypt_secret(plaintext: str | None) -> str:
 
 
 def decrypt_secret(ciphertext: str | None) -> str:
-    """Decrypt a stored secret string; passes through legacy unencrypted values."""
+    """Decrypt a stored secret string; passes through legacy unencrypted values.
+    Returns ``""`` with a warning if the active encryption key cannot decrypt the ciphertext,
+    allowing admins to overwrite stale/corrupted secrets instead of crashing configuration UIs.
+    """
     val = ciphertext or ""
     if not val or not val.startswith(_ENC_PREFIX):
         return val
     token = val[len(_ENC_PREFIX):].encode("ascii")
-    return _get_multi_fernet().decrypt(token).decode("utf-8")
+    try:
+        return _get_multi_fernet().decrypt(token).decode("utf-8")
+    except InvalidToken:
+        logger.warning("Failed to decrypt stored secret (key mismatch or rotation); returning empty string")
+        return ""
 
 
 def encrypt_config_secrets(cfg: dict | None, secret_keys: tuple[str, ...]) -> dict:

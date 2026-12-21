@@ -48,9 +48,9 @@ const EMPTY_FORM = {
   gl_account_code: '',
 };
 
-export default function BillingManagePage({ fixedBillType = '', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false }) {
+export default function BillingManagePage({ fixedBillType = '', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false, sectionKey = 'billing' }) {
   const showToast = useToast();
-  const [tab, setTab] = useUrlTab('billing', BILLING_TABS, 'ledger', initialTab);
+  const [tab, setTab] = useUrlTab(sectionKey, BILLING_TABS, 'ledger', initialTab);
   const [bills, setBills] = useState([]);
   const pg = usePagination(bills, 25);
   const [loading, setLoading] = useState(true);
@@ -102,7 +102,10 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     if (tab === 'reconciliation') loadReconciliation();
   }, [tab, loadReconciliation]);
 
+  const billsSeqRef = useRef(0);
+
   const loadBills = useCallback(async () => {
+    const seq = ++billsSeqRef.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -111,11 +114,14 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       if (q.trim()) params.set('q', q.trim());
       const qs = params.toString() ? `?${params.toString()}` : '';
       const data = await api(`/api/payments/bills${qs}`);
+      if (seq !== billsSeqRef.current) return;
       setBills(Array.isArray(data) ? data : []);
     } catch (err) {
-      showToast(err.message || 'Failed to load bills', 'error');
+      if (seq === billsSeqRef.current) {
+        showToast(err.message || 'Failed to load bills', 'error');
+      }
     } finally {
-      setLoading(false);
+      if (seq === billsSeqRef.current) setLoading(false);
     }
   }, [typeFilter, statusFilter, q, showToast]);
 

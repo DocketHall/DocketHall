@@ -16,7 +16,7 @@
  */
 
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDate } from '../core/api.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import { COMPLAINT_STATUSES, ORDINANCE_PRESETS, StatusBadge } from '../modules/complaints/constants.jsx';
@@ -54,22 +54,37 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState({ text: '', isError: false });
 
+  const logAbortRef = useRef(null);
+
   const loadLog = useCallback(() => {
+    logAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    logAbortRef.current = ctrl;
     setLoading(true);
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (statusFilter) params.set('status', statusFilter);
     const qs = params.toString();
-    fetch(`/api/complaints/public-log${qs ? `?${qs}` : ''}`)
+    fetch(`/api/complaints/public-log${qs ? `?${qs}` : ''}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setItems(d.items || []))
-      .catch(() => setItems([]))
-      .finally(() => setLoading(false));
+      .then((d) => {
+        if (!ctrl.signal.aborted) setItems(d.items || []);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError' && !ctrl.signal.aborted) setItems([]);
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false);
+      });
   }, [q, statusFilter]);
 
   useEffect(() => {
-    loadLog();
-  }, [loadLog]);
+    const t = setTimeout(() => loadLog(), q ? 150 : 0);
+    return () => {
+      clearTimeout(t);
+      logAbortRef.current?.abort();
+    };
+  }, [loadLog, q]);
 
   useEffect(() => {
     if (!initialItemId) {
@@ -232,14 +247,22 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               type="button"
               className="btn sm"
               onClick={() => {
-                if (!navigator.geolocation) return;
-                navigator.geolocation.getCurrentPosition((pos) => {
-                  setWoForm((f) => ({
-                    ...f,
-                    latitude: pos.coords.latitude.toFixed(6),
-                    longitude: pos.coords.longitude.toFixed(6),
-                  }));
-                });
+                if (!navigator.geolocation) {
+                  setWoErr('Geolocation is not supported by your browser.');
+                  return;
+                }
+                navigator.geolocation.getCurrentPosition(
+                  (pos) => {
+                    setWoForm((f) => ({
+                      ...f,
+                      latitude: pos.coords.latitude.toFixed(6),
+                      longitude: pos.coords.longitude.toFixed(6),
+                    }));
+                  },
+                  (err) => {
+                    setWoErr(err?.message || 'Unable to access your GPS location.');
+                  },
+                );
               }}
             >
               Pin My GPS Location
@@ -352,11 +375,19 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               type="button"
               className="btn sm"
               onClick={() => {
-                if (!navigator.geolocation) return;
-                navigator.geolocation.getCurrentPosition((pos) => {
-                  setCompLat(pos.coords.latitude.toFixed(6));
-                  setCompLng(pos.coords.longitude.toFixed(6));
-                });
+                if (!navigator.geolocation) {
+                  setFormMsg({ text: 'Geolocation is not supported by your browser.', isError: true });
+                  return;
+                }
+                navigator.geolocation.getCurrentPosition(
+                  (pos) => {
+                    setCompLat(pos.coords.latitude.toFixed(6));
+                    setCompLng(pos.coords.longitude.toFixed(6));
+                  },
+                  (err) => {
+                    setFormMsg({ text: err?.message || 'Unable to access your GPS location.', isError: true });
+                  },
+                );
               }}
             >
               Pin My GPS Location

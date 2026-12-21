@@ -108,7 +108,7 @@ class TestRound43AiToolsParityHardening(unittest.TestCase):
         civic_src = (REPO_ROOT / "api/app/ai_tools_ext/exec_civic.py").read_text(encoding="utf-8")
         self.assertIn("FROM council_submissions WHERE id = %s FOR UPDATE", civic_src)
         self.assertNotIn("VALUES ('TEMP'", civic_src)
-        self.assertIn("DOC-{year}-TMP-", civic_src)
+        self.assertIn("REC-{year}-TMP-", civic_src)
         self.assertIn("SELECT id, status FROM permits WHERE permit_number = %s FOR UPDATE", civic_src)
         self.assertIn('{"denied", "withdrawn", "expired", "closed"}', civic_src)
 

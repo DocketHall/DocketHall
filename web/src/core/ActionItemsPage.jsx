@@ -87,7 +87,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
     if (onNavigate) {
       onNavigate(route);
     } else {
-      window.location.href = `/app${route.startsWith('#') ? route : `#${route}`}`;
+      window.location.assign(`/app${route.startsWith('#') ? route : `#${route}`}`);
     }
   };
 

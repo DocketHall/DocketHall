@@ -60,6 +60,8 @@ def _advisory_lock(lock_id: int):
     """Acquire a non-blocking Postgres advisory lock so multi-replica jobs do not duplicate."""
     with raw_connection() as conn:
         row = conn.execute("SELECT pg_try_advisory_lock(%s)", (lock_id,)).fetchone()
+        if not conn.autocommit:
+            conn.commit()
         acquired = bool(row and row[0])
         try:
             yield acquired
@@ -70,11 +72,17 @@ def _advisory_lock(lock_id: int):
                     if not conn.autocommit:
                         conn.commit()
                 except Exception:
-                    logger.warning("Failed to release advisory lock %s", lock_id, exc_info=True)
+                    logger.warning("Failed to release advisory lock %s; closing connection", lock_id, exc_info=True)
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
 
 
 def _run_scheduled_publishing_for_all_tenants() -> None:
-    with _advisory_lock(88001) as acquired:
+    from .locks import AdvisoryLock
+
+    with _advisory_lock(AdvisoryLock.SCHEDULED_PUBLISH) as acquired:
         if not acquired:
             return
         tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
@@ -93,7 +101,9 @@ def _run_scheduled_publishing_for_all_tenants() -> None:
 def _run_daily_jobs_for_all_tenants() -> None:
     if auth.is_demo_mode():
         return
-    with _advisory_lock(88002) as acquired:
+    from .locks import AdvisoryLock
+
+    with _advisory_lock(AdvisoryLock.DAILY_JOBS) as acquired:
         if not acquired:
             return
         tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
@@ -214,6 +224,8 @@ async def origin_csrf_middleware(request: Request, call_next):
         require_https = bool((parsed_app and (parsed_app.scheme or "").lower() == "https") or auth.COOKIE_SECURE)
         if app_host and not tenancy.is_multi_tenant():
             allowed = {app_host}
+        elif tenancy.is_multi_tenant():
+            allowed = {req_host} if req_host else set()
         else:
             allowed = {h for h in (req_host, app_host) if h}
 
@@ -299,7 +311,13 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
                 "duration_ms": dur_ms,
             },
         )
-        observability.send_error_alert(type(exc).__name__, str(exc), request.url.path, req_id)
+        await run_in_threadpool(
+            observability.send_error_alert,
+            type(exc).__name__,
+            str(exc),
+            request.url.path,
+            req_id,
+        )
         raise
 
     dur_ms = round((time.monotonic() - t0) * 1000, 1)
@@ -351,7 +369,13 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
     elif "cache-control" not in response.headers and has_auth_hdr:
         response.headers["Cache-Control"] = "private, no-store"
     if response.status_code >= 500:
-        observability.send_error_alert(f"HTTP_{response.status_code}", "Server error response", request.url.path, req_id)
+        await run_in_threadpool(
+            observability.send_error_alert,
+            f"HTTP_{response.status_code}",
+            "Server error response",
+            request.url.path,
+            req_id,
+        )
     logger.info(
         "api_request",
         extra={
@@ -369,9 +393,10 @@ async def observability_and_rate_limit_middleware(request: Request, call_next):
 @app.middleware("http")
 async def tenant_middleware(request: Request, call_next):
     path = request.url.path
-    if path in ("/api/health", "/api/ready") or path.startswith("/api/platform/"):
+    if path == "/api/health" or path.startswith("/api/platform/"):
         return await call_next(request)
-    resolved = tenancy.resolve_tenant_for_request(
+    resolved = await run_in_threadpool(
+        tenancy.resolve_tenant_for_request,
         request.headers.get("host", ""),
         request.headers.get("x-tenant-slug", ""),
     )

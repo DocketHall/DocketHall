@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { formatDate } from '../../core/api.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
@@ -31,7 +31,7 @@ const COMMENT_POLICY_LABELS = {
 async function jsonReq(url, opts = {}) {
   const res = await fetch(url, {
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(opts.headers || {}) },
     ...opts,
   });
   const data = await res.json().catch(() => ({}));
@@ -87,7 +87,10 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
     onSlugChange?.(slug || '');
   }, [onSlugChange]);
 
+  const feedSeqRef = useRef(0);
+
   const loadFeed = useCallback(async () => {
+    const seq = ++feedSeqRef.current;
     setLoading(true);
     try {
       if (liveEdit && canManage) {
@@ -95,6 +98,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           jsonReq('/api/blog/categories'),
           jsonReq(`/api/blog/posts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`),
         ]);
+        if (seq !== feedSeqRef.current) return;
         const catList = Array.isArray(cats) ? cats : [];
         let postList = Array.isArray(allPosts) ? allPosts : [];
         if (selectedCat) {
@@ -119,22 +123,25 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         if (q.trim()) params.set('q', q.trim());
         const qs = params.toString() ? `?${params.toString()}` : '';
         const d = await jsonReq(`/api/blog/public${qs}`);
+        if (seq !== feedSeqRef.current) return;
         setCategories(Array.isArray(d.categories) ? d.categories : []);
         setPosts(Array.isArray(d.posts) ? d.posts : []);
         setTags(Array.isArray(d.tags) ? d.tags : []);
       }
     } catch {
+      if (seq !== feedSeqRef.current) return;
       setCategories([]);
       setPosts([]);
       setTags([]);
     } finally {
-      setLoading(false);
+      if (seq === feedSeqRef.current) setLoading(false);
     }
   }, [liveEdit, canManage, selectedCat, selectedTag, q]);
 
   useEffect(() => {
-    loadFeed();
-  }, [loadFeed]);
+    const t = setTimeout(() => loadFeed(), q ? 150 : 0);
+    return () => clearTimeout(t);
+  }, [loadFeed, q]);
 
   const loadPostDetail = useCallback(async () => {
     if (!activePostSlug) {

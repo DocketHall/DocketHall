@@ -13,8 +13,7 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
--- CivicDesk schema (placeholder).
+-- DocketHall database init hook.
 -- Runs once, on first start of an empty pgdata volume.
--- Replace with the real schema (incl. the audit_log UPDATE/DELETE-blocking trigger).
--- After changing this file, bump configs.db_init.name in docker-stack.yml.
+-- Tables and migrations are created and managed idempotently by the API on startup.
 SELECT 1;
