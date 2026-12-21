@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Unified 'My Account' summary & self-service profile endpoints."""
-from datetime import date
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -24,9 +23,10 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth import _verify_recent_reauth_for_user, current_user, issue_email_verification_token, require_not_demo_mode
 from .blog_utils import validate_optional_email
+from .civic_time import city_today
 from .crypto import decrypt_secret
 from .db import pool
-from .payments.schema import _get_external_payment_url
+from .payments.schema import _get_external_payment_url, _parse_cents
 from .registry import get_enabled_module_ids
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
@@ -341,9 +341,9 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
             ] + ["misc"]
             b_rows = conn.execute(
                 "SELECT id, reference_number, bill_type, account_number, service_address, "
-                "description, amount_due, due_date, payment_status, created_at "
+                "description, amount_due, due_date, payment_status, created_at, amount_paid "
                 "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) AND bill_type = ANY(%s) "
-                "ORDER BY (payment_status = 'unpaid') DESC, id DESC LIMIT 50",
+                "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT 50",
                 (email, allowed_bill_types),
             ).fetchall()
             bills = [
@@ -358,25 +358,27 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
                     "due_date": r[7] or "",
                     "payment_status": r[8] or "unpaid",
                     "created_at": r[9].isoformat() if r[9] else None,
+                    "amount_paid": r[10] or "",
+                    "balance_due": _balance_due(r[6], r[10]) if r[8] in ("unpaid", "partial") else "",
                 }
                 for r in b_rows
             ]
 
-    today_str = date.today().isoformat()
+    today_str = city_today().isoformat()
     open_permits = sum(1 for p in permits if p["status"] not in ("closed", "denied", "withdrawn", "expired"))
     unpaid_permits = [
         p for p in permits
         if p["payment_status"] == "unpaid"
-        and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked")
+        and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked", "closed")
         and _has_payable_amount(p["fee_amount"])
     ]
     unpaid_reservations = [
         r for r in reservations
         if r["payment_status"] == "unpaid"
-        and r["status"] not in ("cancelled", "declined")
+        and r["status"] in ("approved", "confirmed")
         and _has_payable_amount(r["fee_amount"])
     ]
-    unpaid_bills = [b for b in bills if b["payment_status"] == "unpaid" and _has_payable_amount(b["amount_due"])]
+    unpaid_bills = [b for b in bills if _has_payable_amount(b["balance_due"])]
     open_complaints = sum(1 for c in complaints if c["status"] not in ("closed", "resolved", "dismissed"))
     upcoming_inspections = sum(
         1 for i in inspections
@@ -418,6 +420,10 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
         "subscriptions": subscriptions,
         "bills": bills,
     }
+
+
+def _balance_due(amount_due: str, amount_paid: str) -> str:
+    return f"${max(0, _parse_cents(amount_due) - _parse_cents(amount_paid)) / 100:.2f}"
 
 
 def _has_payable_amount(fee_text: str) -> bool:

@@ -48,6 +48,16 @@ UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         set(),
         True,
     ),
+    (
+        "utility_tax_certifications",
+        [
+            "id", "tax_year", "account_id", "account_number", "parcel_id", "service_address",
+            "customer_name", "account_status", "balance_cents", "admin_fee_cents",
+            "certified_by", "certified_at",
+        ],
+        set(),
+        True,
+    ),
 ]
 
 MODULE = CivicModule(

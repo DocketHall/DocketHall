@@ -34,7 +34,11 @@ class SecurityAuditRound11StaticGuards(unittest.TestCase):
         self.assertGreaterEqual(src.count("_is_verified_owner("), 4)
         self.assertIn("is_public_card_enabled", src)
         self.assertNotIn("if amount_total is not None and int(amount_total) < expected_cents:", src)
-        self.assertGreaterEqual(src.count("if raw_total is None or int(raw_total) < expected_cents:"), 2)
+        # Both ways a payment arrives reject a missing amount and settle through one helper.
+        self.assertEqual(src.count("if raw_total is None or int(raw_total) <= 0:"), 2)
+        self.assertEqual(src.count("_settle_captured_payment("), 3)
+        # Reservations and registrations are never marked paid for less than the fee.
+        self.assertEqual(src.count("if paid_amount_cents is not None and paid_amount_cents < bal_cents:"), 2)
 
     def test_bills_public_meta_uses_allowlist_and_citation_entropy(self):
         """Public bills must use an explicit statement_meta allowlist, restrict types, and add citation entropy."""

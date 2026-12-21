@@ -15,6 +15,7 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import base64
+from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
 import logging
@@ -115,7 +116,65 @@ CREATE TABLE IF NOT EXISTS stripe_processed_sessions (
     item_id      BIGINT NOT NULL DEFAULT 0,
     processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS unapplied_payments (
+    id               BIGSERIAL PRIMARY KEY,
+    session_id       TEXT NOT NULL UNIQUE,
+    item_type        TEXT NOT NULL DEFAULT '',
+    item_id          BIGINT NOT NULL DEFAULT 0,
+    bill_type        TEXT NOT NULL DEFAULT '',
+    reference_number TEXT NOT NULL DEFAULT '',
+    amount_cents     INTEGER NOT NULL DEFAULT 0,
+    currency         TEXT NOT NULL DEFAULT '',
+    reason           TEXT NOT NULL DEFAULT '',
+    status           TEXT NOT NULL DEFAULT 'open',
+    resolution       TEXT NOT NULL DEFAULT '',
+    resolution_note  TEXT NOT NULL DEFAULT '',
+    resolved_by      TEXT NOT NULL DEFAULT '',
+    resolved_at      TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
+
+_US_DATE_RE = re.compile(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})$")
+
+
+def _statement_mailing_zip(meta: dict) -> str:
+    """Text ending in the statement's mailing ZIP. For matching only: never return it to the public."""
+    return str(meta.get("mailing_zip") or meta.get("mailing_address_line2") or "")
+
+
+def normalize_date(raw: str | None) -> str:
+    """Return a typed calendar date as YYYY-MM-DD. Accepts YYYY-MM-DD and US M/D/YYYY; raises ValueError."""
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return ""
+    m = _US_DATE_RE.match(cleaned)
+    if m:
+        year = int(m.group(3))
+        parsed = date(year + 2000 if year < 100 else year, int(m.group(1)), int(m.group(2)))
+    elif re.match(r"^\d{4}-\d{2}-\d{2}$", cleaned):
+        parsed = date.fromisoformat(cleaned)
+    else:
+        raise ValueError("expected YYYY-MM-DD or MM/DD/YYYY")
+    if parsed.year < 1900:
+        raise ValueError("year is out of range")
+    return parsed.isoformat()
+
+
+def _backfill_due_dates(conn) -> None:
+    """Rewrite due dates stored as typed (MM/DD/YYYY): late fees only match YYYY-MM-DD."""
+    rows = conn.execute(
+        "SELECT id, due_date FROM municipal_bills "
+        "WHERE due_date ~ '^[[:space:]]*[0-9]{1,2}[/-][0-9]{1,2}[/-][0-9]{2,4}[[:space:]]*$' FOR UPDATE"
+    ).fetchall()
+    for bill_id, raw in rows:
+        try:
+            clean = normalize_date(raw)
+        except ValueError:
+            logger.warning("Bill #%s has an unreadable due date and will not receive late fees", bill_id)
+            continue
+        conn.execute("UPDATE municipal_bills SET due_date = %s WHERE id = %s", (clean, bill_id))
 
 
 def bootstrap() -> None:
@@ -123,6 +182,7 @@ def bootstrap() -> None:
         from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAYMENTS_SCHEMA,))
         conn.execute(SCHEMA)
+        _backfill_due_dates(conn)
 
 
 def _parse_cents(fee_text: str) -> int:

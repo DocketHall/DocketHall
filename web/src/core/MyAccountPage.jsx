@@ -17,7 +17,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { handleTabListKeyDown } from './a11y.js';
-import { ROLE_LABELS, api, formatDate, formatTime12h } from './api.js';
+import { ROLE_LABELS, api, formatDate, formatDateOnly, formatTime12h } from './api.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents } from './billPayments.js';
+import { changedFields } from './formFields.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import { safeHttpUrl } from './safeUrl.js';
@@ -47,8 +49,11 @@ function statusBadge(status) {
   } else if (['pending', 'submitted', 'under_review', 'in_progress', 'scheduled', 'new', 'draft'].includes(s)) {
     cls = 'badge draft';
   }
-  return <span className={cls}>{status || '—'}</span>;
+  return <span className={cls}>{BILL_STATUS_LABELS[s] || status || '—'}</span>;
 }
+
+// The same rules checkout applies, so everything listed as unpaid can be paid.
+const CLOSED_PERMIT_STATUSES = ['denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed'];
 
 function hasPayableFee(feeText) {
   const m = String(feeText || '').replace(/,/g, '').match(/([0-9]+(?:\.[0-9]{1,2})?)/);
@@ -59,6 +64,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const showToast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useUrlTab('my-account', ACCOUNT_TABS, 'all', initialTab);
   const [firstNameInput, setFirstNameInput] = useState('');
   const [lastNameInput, setLastNameInput] = useState('');
@@ -72,27 +78,30 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     try {
       const res = await api('/api/my-account/summary');
       setData(res);
+      setLoadError('');
       setFirstNameInput(res?.user?.first_name || '');
       setLastNameInput(res?.user?.last_name || '');
       setEmailInput(res?.user?.email || '');
       const full = [res?.user?.first_name, res?.user?.last_name].filter(Boolean).join(' ');
       saveKnownContact({ name: full, email: res?.user?.email || '' });
     } catch (err) {
-      showToast(err.message || 'Failed to load account summary', 'error');
+      setLoadError(err.message || 'Failed to load account summary');
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     load();
+    window.addEventListener('dockethall:payment-verified', load);
+    return () => window.removeEventListener('dockethall:payment-verified', load);
   }, [load]);
 
   const unpaidItems = useMemo(() => {
     if (!data) return [];
     const items = [];
     for (const p of (data.permits || [])) {
-      if (p.payment_status !== 'paid' && hasPayableFee(p.fee_amount)) {
+      if (p.payment_status === 'unpaid' && !CLOSED_PERMIT_STATUSES.includes(p.status) && hasPayableFee(p.fee_amount)) {
         items.push({
           key: `permit-${p.id}`,
           item_type: 'permit',
@@ -104,19 +113,19 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       }
     }
     for (const r of (data.reservations || [])) {
-      if (r.payment_status !== 'paid' && r.status !== 'cancelled' && hasPayableFee(r.fee_amount)) {
+      if (r.payment_status === 'unpaid' && ['approved', 'confirmed'].includes(r.status) && hasPayableFee(r.fee_amount)) {
         items.push({
           key: `reservation-${r.id}`,
           item_type: 'reservation',
           item_id: r.id,
           label: `Reservation ${r.reservation_number}`,
-          detail: `${r.facility_name} on ${formatDate(r.event_date)}`,
+          detail: `${r.facility_name} on ${formatDateOnly(r.event_date)}`,
           fee_amount: r.fee_amount,
         });
       }
     }
     for (const b of (data.bills || [])) {
-      if (b.payment_status === 'unpaid' && hasPayableFee(b.amount_due)) {
+      if (OPEN_BILL_STATUSES.includes(b.payment_status) && remainingCents(b) > 0) {
         items.push({
           key: `bill-${b.id}`,
           item_type: 'bill',
@@ -125,7 +134,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           reference_number: b.reference_number,
           label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
           detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
-          fee_amount: b.amount_due,
+          fee_amount: `$${centsToAmount(remainingCents(b))}`,
           service_address: b.service_address || '',
         });
       }
@@ -160,13 +169,17 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       const cleanFirst = firstNameInput.trim();
       const cleanLast = lastNameInput.trim();
       const cleanEmail = emailInput.trim();
+      const changes = changedFields(
+        { first_name: cleanFirst, last_name: cleanLast, email: cleanEmail },
+        { first_name: data?.user?.first_name || '', last_name: data?.user?.last_name || '', email: data?.user?.email || '' },
+      );
+      if (!Object.keys(changes).length) {
+        showToast('No changes to save', 'ok');
+        return;
+      }
       await api('/api/my-account/profile', {
         method: 'PUT',
-        body: JSON.stringify({
-          first_name: cleanFirst,
-          last_name: cleanLast,
-          email: cleanEmail,
-        }),
+        body: JSON.stringify(changes),
       });
       saveKnownContact({
         name: [cleanFirst, cleanLast].filter(Boolean).join(' '),
@@ -208,6 +221,17 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     );
   }
 
+  if (!data) {
+    return (
+      <div className="card">
+        <h1>My Account</h1>
+        <div className="error-msg" role="alert">
+          {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
+        </div>
+      </div>
+    );
+  }
+
   const user = data?.user || me || {};
   const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ');
   const counts = data?.counts || {};
@@ -237,6 +261,11 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
   return (
     <div>
+      {loadError && (
+        <div className="error-msg" role="alert">
+          {loadError} This page may be out of date. <button type="button" className="btn sm" onClick={load}>Try again</button>
+        </div>
+      )}
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 style={{ marginBottom: '.25rem' }}>My Account</h1>
@@ -579,7 +608,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                       <td>{r.facility_name}</td>
                       <td>{r.event_title || '—'}</td>
                       <td>
-                        {formatDate(r.event_date)}
+                        {formatDateOnly(r.event_date)}
                         {r.rental_mode === 'hourly' && r.start_time ? ` (${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)})` : ' (Full Day)'}
                       </td>
                       <td>{statusBadge(r.status)}</td>
@@ -628,7 +657,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                       <td>{req.subject}</td>
                       <td>{req.department}</td>
                       <td>{statusBadge(req.status)}</td>
-                      <td>{req.due_date ? formatDate(req.due_date) : '—'}</td>
+                      <td>{formatDateOnly(req.due_date, '—')}</td>
                       <td>
                         {req.fulfillment_filename ? (
                           <a
@@ -685,8 +714,11 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                       <td>{b.bill_type}</td>
                       <td>{b.account_number || b.service_address || '—'}</td>
                       <td>{b.description || '—'}</td>
-                      <td><strong>{b.amount_due}</strong></td>
-                      <td>{b.due_date ? formatDate(b.due_date) : '—'}</td>
+                      <td>
+                        <strong>{b.amount_due}</strong>
+                        {b.payment_status === 'partial' && <div>Still due: ${centsToAmount(remainingCents(b))}</div>}
+                      </td>
+                      <td>{formatDateOnly(b.due_date, '—')}</td>
                       <td>{statusBadge(b.payment_status)}</td>
                     </tr>
                   ))}
@@ -700,7 +732,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       {(tab === 'all' || tab === 'forms') && (
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Form Submissions &amp; Alert Subscriptions</h2>
-          {enabled.has('forms') && (
+          {enabled.has('communications') && (
             <div style={{ marginBottom: '1rem' }}>
               <h3>Submitted Forms ({formSubmissions.length})</h3>
               {formSubmissions.length === 0 ? (

@@ -10,13 +10,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
+import { centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
+
+function lateFeeRule(settings) {
+  const flat = `$${Number(settings.late_fee_flat || 0).toFixed(2)}`;
+  const pct = `${Number(settings.late_penalty_pct || 0).toFixed(2)}% of unpaid balance`;
+  if (settings.late_fee_mode === 'flat') return `${flat} flat fee`;
+  return settings.late_fee_mode === 'both' ? `${flat} + ${pct}` : pct;
+}
 
 export default function UtilityDelinquencyTab({ settings }) {
   const showToast = useToast();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [roll, setRoll] = useState({ items: [], count: 0, total_certified: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [applyingLate, setApplyingLate] = useState(false);
   const [certifying, setCertifying] = useState(false);
 
@@ -25,12 +34,14 @@ export default function UtilityDelinquencyTab({ settings }) {
     try {
       const data = await api(`/api/utilities/tax-certification?year=${encodeURIComponent(year)}`);
       setRoll(data || { items: [], count: 0, total_certified: 0 });
+      setLoadError('');
     } catch (err) {
-      showToast(err.message || 'Could not load tax certification roll', 'error');
+      setRoll({ items: [], count: 0, total_certified: 0 });
+      setLoadError(err.message || 'Could not load tax certification roll');
     } finally {
       setLoading(false);
     }
-  }, [year, showToast]);
+  }, [year]);
 
   useEffect(() => {
     loadRoll();
@@ -39,6 +50,18 @@ export default function UtilityDelinquencyTab({ settings }) {
   const handleApplyLateFees = async () => {
     setApplyingLate(true);
     try {
+      const preview = await api('/api/utilities/apply-late-fees?dry_run=true', { method: 'POST' });
+      if (!preview.applied) {
+        showToast('No overdue utility bills need a late fee', 'ok');
+        return;
+      }
+      const ok = await confirmAction({
+        title: 'Apply late fees?',
+        message: `Add late fees totaling $${centsToAmount(preview.fee_total_cents)} to ${preview.applied} overdue utility bill(s) and email ${preview.emails} customer(s)?`,
+        confirmLabel: 'Apply late fees',
+        danger: true,
+      });
+      if (!ok) return;
       const res = await api('/api/utilities/apply-late-fees', { method: 'POST' });
       showToast(`Applied late fees to ${res.applied} overdue utility bill(s)`, 'ok');
       await loadRoll();
@@ -50,9 +73,14 @@ export default function UtilityDelinquencyTab({ settings }) {
   };
 
   const handleCertify = async () => {
-    if (!(await confirmAction(`Certify ${roll.count} delinquent account(s) totaling $${Number(roll.total_certified || 0).toFixed(2)} to ${year} property taxes and clear their utility ledger balances?`))) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: 'Certify to property taxes?',
+      message: `Certify ${roll.count} delinquent account(s) totaling $${Number(roll.total_certified || 0).toFixed(2)} to ${year} property taxes and clear their utility ledger balances? `
+        + 'This cannot be undone here. The certified roll stays available to export afterwards.',
+      confirmLabel: 'Certify accounts',
+      danger: true,
+    });
+    if (!ok) return;
     setCertifying(true);
     try {
       const res = await api(`/api/utilities/tax-certification/certify?year=${encodeURIComponent(year)}`, { method: 'POST' });
@@ -73,10 +101,7 @@ export default function UtilityDelinquencyTab({ settings }) {
           <div>
             <h2 style={{ margin: 0 }}>Late-Fee Aging</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
-              City Rule:{' '}
-              {settings?.late_fee_mode === 'flat'
-                ? `$${Number(settings?.late_fee_flat || 0).toFixed(2)} flat fee`
-                : `${Number(settings?.late_penalty_pct || 0).toFixed(2)}% of unpaid balance`}
+              City Rule: {settings ? lateFeeRule(settings) : '—'}
               {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
             </p>
           </div>
@@ -91,7 +116,7 @@ export default function UtilityDelinquencyTab({ settings }) {
           <div>
             <h2 style={{ margin: 0 }}>Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
-              Unpaid utility balances over ${Number(settings?.tax_cert_min_balance || 0).toFixed(2)}
+              Unpaid utility balances over {settings ? `$${Number(settings.tax_cert_min_balance || 0).toFixed(2)}` : 'the minimum set by the city'}
               {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
               {Number(settings?.tax_cert_admin_fee || 0) > 0 ? ` Includes $${Number(settings.tax_cert_admin_fee).toFixed(2)} admin fee per account.` : ''}
             </p>
@@ -101,10 +126,10 @@ export default function UtilityDelinquencyTab({ settings }) {
               <span>Tax Year</span>
               <input type="number" style={{ width: '90px' }} value={year} onChange={(e) => setYear(e.target.value)} />
             </label>
-            <a className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}`} download>
+            <a className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`} download>
               Export CSV
             </a>
-            <a className="btn sm" href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}`} target="_blank" rel="noreferrer">
+            <a className="btn sm" href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}&roll=pending`} target="_blank" rel="noreferrer">
               Generate Tax Roll PDF
             <span className="sr-only"> (opens in new tab)</span></a>
             <button type="button" className="btn sm primary" disabled={certifying || roll.count === 0} onClick={handleCertify}>
@@ -113,8 +138,23 @@ export default function UtilityDelinquencyTab({ settings }) {
           </div>
         </div>
 
+        {!loading && roll.certified_count > 0 && (
+          <p style={{ margin: '0 0 .75rem' }}>
+            {roll.certified_count} account(s) totaling ${Number(roll.certified_total || 0).toFixed(2)} already certified for {year}:{' '}
+            <a href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`} download>Certified roll CSV</a>
+            {' · '}
+            <a href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}&roll=certified`} target="_blank" rel="noreferrer">
+              Certified roll PDF<span className="sr-only"> (opens in new tab)</span>
+            </a>
+          </p>
+        )}
+
         {loading ? (
           <p className="muted">Loading delinquent roll…</p>
+        ) : loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={loadRoll}>Try again</button>
+          </div>
         ) : !roll.items?.length ? (
           <p className="muted">No unpaid utility accounts currently qualify for {year} property tax certification.</p>
         ) : (

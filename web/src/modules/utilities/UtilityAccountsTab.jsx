@@ -9,6 +9,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 const EMPTY_ACCT = {
@@ -29,6 +30,7 @@ export default function UtilityAccountsTab() {
   const showToast = useToast();
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [q, setQ] = useState('');
   const [showNew, setShowNew] = useState(false);
@@ -51,12 +53,13 @@ export default function UtilityAccountsTab() {
     try {
       const list = await api('/api/utilities/accounts');
       setAccounts(Array.isArray(list) ? list : []);
+      setLoadError('');
     } catch (err) {
-      showToast(err.message || 'Could not load utility accounts', 'error');
+      setLoadError(err.message || 'Could not load utility accounts');
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -95,8 +98,21 @@ export default function UtilityAccountsTab() {
   };
 
   const handleApprove = async (acct) => {
+    const url = `/api/utilities/accounts/${acct.id}/approve`;
     try {
-      await api(`/api/utilities/accounts/${acct.id}/approve`, { method: 'POST' });
+      try {
+        await api(url, { method: 'POST' });
+      } catch (err) {
+        if (err?.status !== 409 || !/unpaid balance/i.test(err.message || '')) throw err;
+        const ok = await confirmAction({
+          title: 'Close the prior account?',
+          message: err.message,
+          confirmLabel: 'Close it and approve',
+          danger: true,
+        });
+        if (!ok) return;
+        await api(`${url}?force_close_with_balance=true`, { method: 'POST' });
+      }
       showToast(`Approved ${acct.account_number}`, 'ok');
       await load();
     } catch (err) {
@@ -179,6 +195,10 @@ export default function UtilityAccountsTab() {
 
         {loading ? (
           <p className="muted">Loading accounts…</p>
+        ) : loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
+          </div>
         ) : !filtered.length ? (
           <p className="muted">No utility accounts match your filter.</p>
         ) : (

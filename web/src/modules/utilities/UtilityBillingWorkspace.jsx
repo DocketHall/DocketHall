@@ -9,7 +9,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api } from '../../core/api.js';
+import { api, formatDateOnly } from '../../core/api.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, postPayment, remainingCents } from '../../core/billPayments.js';
+import { changedFields } from '../../core/formFields.js';
+import ImportErrors from '../../core/ImportErrors.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
@@ -32,7 +35,7 @@ const EMPTY_SETTINGS = {
   remit_to_address_line2: '',
   promo_notice: '',
   late_penalty_pct: 5,
-  late_fee_mode: 'pct',
+  late_fee_mode: 'percent',
   late_fee_flat: 15,
   late_fee_grace_days: 5,
   tax_cert_min_balance: 50,
@@ -50,10 +53,27 @@ const EMPTY_SETTINGS = {
   gl_account_code: '4000-UTIL',
 };
 
+const NUMERIC_SETTINGS = Object.keys(EMPTY_SETTINGS).filter((k) => typeof EMPTY_SETTINGS[k] === 'number');
+const BILLS_LIMIT = 200;
+
+/** Settings in the form the API takes: number inputs hold text while being edited. */
+function settingsPayload(settings) {
+  const payload = Object.fromEntries(Object.keys(EMPTY_SETTINGS).map((k) => [k, settings[k]]));
+  for (const key of NUMERIC_SETTINGS) {
+    payload[key] = Number(settings[key] || (key.endsWith('_divisor') ? EMPTY_SETTINGS[key] : 0));
+  }
+  payload.fixed_charges = (settings.fixed_charges || [])
+    .filter((fc) => String(fc.label || '').trim())
+    .map((fc) => ({ label: String(fc.label).trim(), amount: Number(fc.amount || 0) }));
+  return payload;
+}
+
 export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const showToast = useToast();
   const [section] = useUrlTab('utilities-manage', UTILITY_TABS, 'batch', initialTab);
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
+  const [savedSettings, setSavedSettings] = useState(null); // null until the city's settings have loaded
+  const [settingsError, setSettingsError] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
 
   const csvInputRef = useRef(null);
@@ -61,6 +81,8 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const [batchResult, setBatchResult] = useState(null);
   const [batches, setBatches] = useState([]);
   const [bills, setBills] = useState([]);
+  const [listsLoaded, setListsLoaded] = useState(false);
+  const [listsError, setListsError] = useState('');
   const [stripeEnabled, setStripeEnabled] = useState(false);
 
   const [paymentBill, setPaymentBill] = useState(null);
@@ -72,26 +94,31 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const loadSettings = useCallback(async () => {
     try {
       const data = await api('/api/utilities/settings');
-      setSettings({ ...EMPTY_SETTINGS, ...data });
+      const loaded = { ...EMPTY_SETTINGS, ...data };
+      setSettings(loaded);
+      setSavedSettings(loaded);
+      setSettingsError('');
     } catch (err) {
-      showToast(err.message || 'Failed to load utility settings', 'error');
+      setSettingsError(err.message || 'Failed to load utility settings');
     }
-  }, [showToast]);
+  }, []);
 
   const loadBatchesAndBills = useCallback(async () => {
     try {
       const [batchList, billList, payCfg] = await Promise.all([
         api('/api/utilities/batches'),
-        api('/api/payments/bills?bill_type=utility'),
+        api(`/api/payments/bills?bill_type=utility&limit=${BILLS_LIMIT}`),
         api('/api/payments/config').catch(() => ({ enabled: false })),
       ]);
       setBatches(Array.isArray(batchList) ? batchList : []);
       setBills(Array.isArray(billList) ? billList : []);
       setStripeEnabled(Boolean(payCfg?.enabled));
+      setListsLoaded(true);
+      setListsError('');
     } catch (err) {
-      showToast(err.message || 'Failed to load utility batches', 'error');
+      setListsError(err.message || 'Failed to load utility batches and bills');
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     loadSettings();
@@ -104,21 +131,11 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
     try {
       const saved = await api('/api/utilities/settings', {
         method: 'PUT',
-        body: JSON.stringify({
-          ...settings,
-          late_penalty_pct: Number(settings.late_penalty_pct || 0),
-          water_rate_per_unit: Number(settings.water_rate_per_unit || 0),
-          water_unit_divisor: Number(settings.water_unit_divisor || 1000),
-          water_min_charge: Number(settings.water_min_charge || 0),
-          sewer_rate_per_unit: Number(settings.sewer_rate_per_unit || 0),
-          sewer_unit_divisor: Number(settings.sewer_unit_divisor || 1000),
-          sewer_min_charge: Number(settings.sewer_min_charge || 0),
-          fixed_charges: (settings.fixed_charges || [])
-            .filter((fc) => String(fc.label || '').trim())
-            .map((fc) => ({ label: String(fc.label).trim(), amount: Number(fc.amount || 0) })),
-        }),
+        body: JSON.stringify(changedFields(settingsPayload(settings), settingsPayload(savedSettings))),
       });
-      setSettings({ ...EMPTY_SETTINGS, ...saved });
+      const loaded = { ...EMPTY_SETTINGS, ...saved };
+      setSettings(loaded);
+      setSavedSettings(loaded);
       showToast('Saved utility rates & statement settings', 'ok');
     } catch (err) {
       showToast(err.message || 'Failed to save settings', 'error');
@@ -143,7 +160,11 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
         body: fd,
       });
       setBatchResult(data);
-      showToast(`Generated ${data.created_count} utility statements (${data.batch_id})`, 'ok');
+      const failed = data.errors?.length || 0;
+      showToast(
+        `Generated ${data.created_count} utility statements (${data.batch_id})${failed ? `; ${failed} row(s) not billed` : ''}`,
+        failed ? 'error' : 'ok',
+      );
       if (csvInputRef.current) csvInputRef.current.value = '';
       await loadBatchesAndBills();
     } catch (err) {
@@ -154,6 +175,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   };
 
   const [mailingBatchId, setMailingBatchId] = useState('');
+  const [mailProgress, setMailProgress] = useState('');
 
   const handleMailBatch = async (batchId) => {
     setMailingBatchId(batchId);
@@ -172,9 +194,29 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
         + `(Skipped: ${prev.skipped_already_mailed} already mailed, ${prev.skipped_paperless} paperless, ${prev.skipped_missing_address} missing address)`,
       );
       if (!ok) return;
-      const res = await api(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail`, { method: 'POST' });
-      showToast(`Mailed ${res.sent_count} statement(s) via ${res.vendor}${res.failed_count ? ` (${res.failed_count} failed)` : ''}`, res.failed_count ? 'error' : 'ok');
-      await loadBatchesAndBills();
+      // The server mails a limited number per request and reports how many are left.
+      let sent = 0;
+      let failed = 0;
+      let remaining = prev.mailable_count;
+      try {
+        while (remaining > 0) {
+          setMailProgress(`Mailing batch ${batchId}: ${sent} of ${prev.mailable_count} sent…`);
+          const res = await api(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail`, { method: 'POST' });
+          sent += res.sent_count || 0;
+          failed += res.failed_count || 0;
+          remaining = res.remaining_count || 0;
+          if (res.failed_count || !res.sent_count) break;
+        }
+      } catch (err) {
+        throw new Error(`${err.message || 'Mail dispatch failed'}${sent ? ` (${sent} statement(s) were mailed first)` : ''}`);
+      } finally {
+        setMailProgress('');
+        await loadBatchesAndBills();
+      }
+      showToast(
+        `Mailed ${sent} statement(s) via ${prev.vendor}${failed ? ` (${failed} failed)` : ''}${remaining ? `; ${remaining} not sent yet. Send again to continue.` : ''}`,
+        failed || remaining ? 'error' : 'ok',
+      );
     } catch (err) {
       showToast(err.message || 'Mail dispatch failed', 'error');
     } finally {
@@ -187,14 +229,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
     if (!paymentBill) return;
     setRecordingPayment(true);
     try {
-      await api(`/api/payments/bills/${paymentBill.id}/record-payment`, {
-        method: 'POST',
-        body: JSON.stringify({
-          payment_amount: payAmount.trim(),
-          payment_method: payMethod,
-          payment_ref: payRef,
-        }),
+      const recorded = await postPayment(`/api/payments/bills/${paymentBill.id}/record-payment`, {
+        payment_amount: payAmount.trim(),
+        payment_method: payMethod,
+        payment_ref: payRef,
       });
+      if (!recorded) return;
       showToast(`Recorded payment on ${paymentBill.reference_number}`, 'ok');
       setPaymentBill(null);
       setPayAmount('');
@@ -224,9 +264,14 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
+      {settingsError && (section === 'rates' || section === 'delinquency') && (
+        <div className="error-msg" role="alert">
+          {settingsError} <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
+        </div>
+      )}
       {section === 'accounts' && <UtilityAccountsTab />}
 
-      {section === 'delinquency' && <UtilityDelinquencyTab settings={settings} />}
+      {section === 'delinquency' && <UtilityDelinquencyTab settings={savedSettings} />}
 
       {section === 'ledger' && (
         <BillingManagePage
@@ -262,7 +307,6 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               <label className="field"><span>Sewer Rate ($ per divisor)</span><input type="number" step="0.0001" value={settings.sewer_rate_per_unit} onChange={(e) => setSettings({ ...settings, sewer_rate_per_unit: e.target.value })} /></label>
               <label className="field"><span>Sewer Unit Divisor</span><input type="number" step="1" value={settings.sewer_unit_divisor} onChange={(e) => setSettings({ ...settings, sewer_unit_divisor: e.target.value })} /></label>
               <label className="field"><span>Sewer Min Charge ($)</span><input type="number" step="0.01" value={settings.sewer_min_charge} onChange={(e) => setSettings({ ...settings, sewer_min_charge: e.target.value })} /></label>
-              <label className="field"><span>Late Penalty (%)</span><input type="number" step="0.1" value={settings.late_penalty_pct} onChange={(e) => setSettings({ ...settings, late_penalty_pct: e.target.value })} /></label>
               <label className="field"><span>Default GL Account</span><input value={settings.gl_account_code} onChange={(e) => setSettings({ ...settings, gl_account_code: e.target.value })} /></label>
             </div>
 
@@ -323,10 +367,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               <label>
                 Late Fee Calculation Mode
                 <select
-                  value={settings.late_fee_mode || 'pct'}
+                  value={settings.late_fee_mode || 'percent'}
                   onChange={(e) => setSettings({ ...settings, late_fee_mode: e.target.value })}
                 >
-                  <option value="pct">Percentage of unpaid balance</option>
+                  <option value="percent">Percentage of unpaid balance</option>
                   <option value="flat">Flat dollar fee</option>
                   <option value="both">Flat fee + percentage</option>
                 </select>
@@ -411,7 +455,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           </div>
 
           <div>
-            <button type="submit" className="btn primary" disabled={savingSettings}>
+            <button type="submit" className="btn primary" disabled={savingSettings || !savedSettings}>
               {savingSettings ? 'Saving…' : 'Save Rates & Statement Settings'}
             </button>
           </div>
@@ -442,8 +486,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             {batchResult && (
               <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div>
-                  <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated
-                  {batchResult.errors?.length ? ` (${batchResult.errors.length} row errors)` : ''}.
+                  <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
                 </div>
                 <div className="actions" style={{ gap: '.4rem' }}>
                   <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
@@ -460,7 +503,15 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 </div>
               </div>
             )}
+            <ImportErrors errors={batchResult?.errors} />
           </form>
+
+          {mailProgress && <p role="status" style={{ margin: 0 }}>{mailProgress}</p>}
+          {listsError && (
+            <div className="error-msg" role="alert">
+              {listsError} <button type="button" className="btn sm" onClick={loadBatchesAndBills}>Try again</button>
+            </div>
+          )}
 
           {batches.length > 0 && (
             <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
@@ -480,7 +531,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                     {batches.map((b) => (
                       <tr key={b.batch_id}>
                         <td><strong>{b.batch_id}</strong></td>
-                        <td>{b.billing_date || '—'}</td>
+                        <td>{formatDateOnly(b.billing_date, '—')}</td>
                         <td>{b.bill_count}</td>
                         <td>{b.paid_count} / {b.bill_count}</td>
                         <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
@@ -506,8 +557,13 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           )}
 
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h2 style={{ margin: 0 }}>Utility Bills ({bills.length})</h2>
-            {bills.length === 0 ? (
+            <h2 style={{ margin: 0 }}>Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
+            {bills.length === BILLS_LIMIT && (
+              <p style={{ margin: 0 }}>Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
+            )}
+            {!listsLoaded ? (
+              !listsError && <p className="muted" style={{ margin: 0 }}>Loading bills…</p>
+            ) : bills.length === 0 ? (
               <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
               <div role="region" aria-label="Utility Bills" tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -532,9 +588,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td><strong>{b.account_number}</strong></td>
                         <td>{b.payer_name || '—'}</td>
                         <td>{b.service_address || '—'}</td>
-                        <td>{b.due_date || '—'}</td>
-                        <td><strong>{b.amount_due}</strong></td>
-                        <td>{b.payment_status}</td>
+                        <td>{formatDateOnly(b.due_date, '—')}</td>
+                        <td>
+                          <strong>{b.amount_due}</strong>
+                          {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+                        </td>
+                        <td>{BILL_STATUS_LABELS[b.payment_status] || b.payment_status}</td>
                         <td>
                           {b.mail_status ? (
                             <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (b.mail_status === 'failed' || b.mail_status === 'returned' ? 'danger' : 'review')}`}>
@@ -552,7 +611,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                           >
                             PDF
                           <span className="sr-only"> (opens in new tab)</span></a>
-                          {b.payment_status !== 'paid' && (
+                          {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                             <>
                               <button
                                 type="button"
@@ -560,7 +619,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                                 aria-label={`Record Payment for bill ${b.reference_number}`}
                                 onClick={() => {
                                   setPaymentBill(b);
-                                  setPayAmount(String(b.amount_due || '').replace('$', '').replace(',', ''));
+                                  setPayAmount(centsToAmount(remainingCents(b)));
                                 }}
                               >
                                 Record Payment

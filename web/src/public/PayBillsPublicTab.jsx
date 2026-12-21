@@ -18,12 +18,15 @@
 
 import React, { useEffect, useState } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
-import { formatDate } from '../core/api.js';
+import { formatApiError, formatDateOnly } from '../core/api.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, remainingCents } from '../core/billPayments.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 
 export default function PayBillsPublicTab({ billType = '' }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
+  const [proof, setProof] = useState('');
+  const [searched, setSearched] = useState({ term: '', proof: '' });
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
@@ -31,6 +34,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
   const [externalPaymentUrl, setExternalPaymentUrl] = useState('');
   const [payingId, setPayingId] = useState(null);
   const [payMsg, setPayMsg] = useState('');
+  const [payErr, setPayErr] = useState('');
   const [contestBill, setContestBill] = useState(null);
   const [contestReason, setContestReason] = useState('');
   const [contesting, setContesting] = useState(false);
@@ -52,12 +56,21 @@ export default function PayBillsPublicTab({ billType = '' }) {
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify({ session_id: sid }),
       })
-        .then((r) => (r.ok ? r.json() : {}))
-        .then((res) => {
-          if (res?.paid) setPayMsg('Payment received! Your account balance has been updated.');
-          window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+        .then((r) => {
+          if (!r.ok) throw new Error('Not confirmed');
+          return r.json();
         })
-        .catch(() => {});
+        .then((res) => {
+          setPayMsg(res?.paid
+            ? 'Payment received. Thank you!'
+            : 'Your payment is still processing. Your balance will update once it clears.');
+          const rest = new URLSearchParams(window.location.search);
+          rest.delete('payment');
+          rest.delete('session_id');
+          const qs = rest.toString();
+          window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+        })
+        .catch(() => setPayErr('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.'));
     }
   }, []);
 
@@ -71,12 +84,15 @@ export default function PayBillsPublicTab({ billType = '' }) {
     setErr('');
     setLoading(true);
     try {
-      const r = await fetch(`/api/payments/bills/public-lookup?q=${encodeURIComponent(term)}`);
+      const params = new URLSearchParams({ q: term });
+      if (proof.trim()) params.set('verify', proof.trim());
+      const r = await fetch(`/api/payments/bills/public-lookup?${params}`);
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
-        throw new Error(d.detail || 'Lookup failed');
+        throw new Error(formatApiError(d, 'Lookup failed'));
       }
       const list = await r.json();
+      setSearched({ term, proof: proof.trim() });
       setResults(billType ? (Array.isArray(list) ? list.filter((b) => b.bill_type === billType) : []) : list);
     } catch (ex) {
       setErr(ex.message || 'Lookup failed');
@@ -102,7 +118,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
       const d = await r.json().catch(() => ({}));
       const safeUrl = safeHttpUrl(d?.checkout_url);
       if (!r.ok || !safeUrl) {
-        throw new Error(d.detail || 'Unable to start online checkout');
+        throw new Error(formatApiError(d, 'Unable to start online checkout'));
       }
       window.location.assign(safeUrl);
     } catch (ex) {
@@ -114,9 +130,10 @@ export default function PayBillsPublicTab({ billType = '' }) {
   return (
     <div className="card">
       <p className="muted" style={{ marginTop: 0 }}>
-        Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by your exact Account # or Reference / Citation #.
+        Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by your exact Reference / Citation #, or by your Account # with your street number, ZIP code, or last name.
       </p>
       {payMsg && <div className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
+      {payErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{payErr}</div>}
       <form onSubmit={lookup} className="row" style={{ gap: '.5rem', marginBottom: '1rem', alignItems: 'flex-end' }}>
         <div className="field" style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
           <label htmlFor="pay-lookup-q">Account # or Reference / Citation # *</label>
@@ -129,6 +146,19 @@ export default function PayBillsPublicTab({ billType = '' }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
+          <label htmlFor="pay-lookup-verify">Street number, ZIP code, or last name</label>
+          <input
+            id="pay-lookup-verify"
+            aria-describedby="pay-lookup-verify-help"
+            maxLength={64}
+            value={proof}
+            onChange={(e) => setProof(e.target.value)}
+          />
+          <span id="pay-lookup-verify-help" className="muted" style={{ fontSize: '.78rem' }}>
+            Needed only when you look up by Account #. For a business, enter its full name.
+          </span>
+        </div>
         <button type="submit" className="btn primary" disabled={loading}>
           {loading ? 'Searching…' : 'Look Up Balance'}
         </button>
@@ -136,7 +166,12 @@ export default function PayBillsPublicTab({ billType = '' }) {
       {err && <div id="pay-lookup-err" className="error-msg" role="alert">{err}</div>}
       {Array.isArray(results) && (
         results.length === 0 ? (
-          <p className="muted" role="status">No matching utility bills, citations, or fees found for "{query.trim()}".</p>
+          <p className="muted" role="status">
+            No matching utility bills, citations, or fees found for "{searched.term}".{' '}
+            {searched.proof
+              ? 'Check that the number and your street number, ZIP code, or last name match your statement.'
+              : 'If this is an Account #, also enter your street number, ZIP code, or last name.'}
+          </p>
         ) : (
           <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} style={{ overflowX: 'auto' }}>
             <table>
@@ -171,14 +206,15 @@ export default function PayBillsPublicTab({ billType = '' }) {
                         </div>
                       )}
                     </td>
-                    <td>{b.due_date ? formatDate(b.due_date) : '—'}</td>
+                    <td>{formatDateOnly(b.due_date, '—')}</td>
                     <td>
                       <strong>{b.amount_due}</strong>
                       {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+                      {b.payment_status === 'partial' && <div><strong>Still due: ${centsToAmount(remainingCents(b))}</strong></div>}
                     </td>
                     <td>
                       <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' ? 'draft' : 'disabled')}`}>
-                        {b.payment_status}
+                        {BILL_STATUS_LABELS[b.payment_status] || b.payment_status}
                       </span>
                     </td>
                     <td>
@@ -186,7 +222,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                         <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        {b.payment_status === 'unpaid' && (
+                        {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                           <>
                             {paymentsEnabled ? (
                               <button
@@ -202,7 +238,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                               <a
                                 className="btn sm primary"
                                 aria-label={`Pay Online for bill ${b.reference_number} (opens in new tab)`}
-                                href={buildItemPaymentUrl(externalPaymentUrl, b)}
+                                href={buildItemPaymentUrl(externalPaymentUrl, amountToCents(b.amount_paid) ? { ...b, amount_due: centsToAmount(remainingCents(b)) } : b)}
                                 target="_blank"
                                 rel="noreferrer"
                               >
@@ -211,7 +247,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                             ) : (
                               <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                             )}
-                            {b.bill_type === 'citation' && b.dispute_status !== 'contested' && (
+                            {b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
                               <button
                                 type="button"
                                 className="btn sm"
@@ -264,7 +300,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                     body: JSON.stringify({ reference_number: contestBill.reference_number, reason: contestReason.trim() }),
                   });
                   const updated = await r.json().catch(() => ({}));
-                  if (!r.ok) throw new Error(updated.detail || 'Failed to submit contest request.');
+                  if (!r.ok) throw new Error(formatApiError(updated, 'Failed to submit contest request.'));
                   setResults((prev) => (prev || []).map((x) => (x.id === contestBill.id ? updated : x)));
                   setPayMsg(`Hearing/contest request submitted for ${contestBill.reference_number}.`);
                   setContestBill(null);

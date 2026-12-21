@@ -16,10 +16,13 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { confirmAction } from './ConfirmDialog.jsx';
+import { confirmAction, useConfirmDialog } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
-import { api, formatDate } from './api.js';
+import { api, formatDateOnly } from './api.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, postPayment, remainingCents } from './billPayments.js';
+import ImportErrors from './ImportErrors.jsx';
+import UnappliedPaymentsCard from './UnappliedPaymentsCard.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import Pagination, { usePagination } from './Pagination.jsx';
@@ -30,9 +33,13 @@ const BILL_TYPE_LABELS = {
   utility: 'Utility Bill',
   citation: 'Municipal Citation',
   license: 'License Renewal',
-  permit: 'Permit Fee',
   misc: 'Misc. Fee',
 };
+
+// Permit fees are part of reconciliation but are kept with their permit, not in this ledger.
+const RECONCILIATION_TYPE_LABELS = { ...BILL_TYPE_LABELS, permit: 'Permit Fee' };
+
+const BILLS_PAGE_SIZE = 200;
 
 const EMPTY_FORM = {
   bill_type: 'utility',
@@ -54,6 +61,10 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   const [bills, setBills] = useState([]);
   const pg = usePagination(bills, 25);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const { askConfirm, confirmDialog } = useConfirmDialog();
   const [typeFilter, setTypeFilter] = useState(fixedBillType || '');
   const [statusFilter, setStatusFilter] = useState('');
   const [q, setQ] = useState('');
@@ -62,6 +73,8 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   const [saving, setSaving] = useState(false);
   const [sendImportEmails, setSendImportEmails] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importErrors, setImportErrors] = useState([]);
+  const [lateFeeType, setLateFeeType] = useState(fixedBillType || '');
   const [lateFeeFlat, setLateFeeFlat] = useState('10.00');
   const [lateFeeEmails, setLateFeeEmails] = useState(false);
   const [applyingLateFees, setApplyingLateFees] = useState(false);
@@ -71,32 +84,43 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   const [payMethod, setPayMethod] = useState('check');
   const [payRef, setPayRef] = useState('');
   const [refundReason, setRefundReason] = useState('');
+  const [cancelDebt, setCancelDebt] = useState(false);
   const [recordingPayment, setRecordingPayment] = useState(false);
   const [recFrom, setRecFrom] = useState('');
   const [recTo, setRecTo] = useState('');
+  const [recType, setRecType] = useState(fixedBillType || '');
+  const [recStatus, setRecStatus] = useState('');
+  const [recError, setRecError] = useState('');
   const [recSummary, setRecSummary] = useState([]);
   const [recTotalRows, setRecTotalRows] = useState(0);
   const [recLoading, setRecLoading] = useState(false);
   const csvRef = useRef(null);
 
+  const recParams = new URLSearchParams({
+    ...(recType ? { bill_type: recType } : {}),
+    ...(recStatus ? { payment_status: recStatus } : {}),
+    ...(recFrom ? { date_from: recFrom } : {}),
+    ...(recTo ? { date_to: recTo } : {}),
+  }).toString();
+
+  const recSeqRef = useRef(0);
+
   const loadReconciliation = useCallback(async () => {
+    const seq = ++recSeqRef.current;
     setRecLoading(true);
+    setRecError('');
     try {
-      const p = new URLSearchParams();
-      if (fixedBillType || typeFilter) p.set('bill_type', fixedBillType || typeFilter);
-      if (statusFilter) p.set('payment_status', statusFilter);
-      if (recFrom) p.set('date_from', recFrom);
-      if (recTo) p.set('date_to', recTo);
-      const qs = p.toString() ? `?${p.toString()}` : '';
+      const qs = recParams ? `?${recParams}` : '';
       const res = await api(`/api/payments/reconciliation${qs}`);
+      if (seq !== recSeqRef.current) return;
       setRecSummary(res.summary || []);
       setRecTotalRows(res.total_rows || 0);
     } catch (err) {
-      showToast(err.message || 'Failed to load reconciliation', 'error');
+      if (seq === recSeqRef.current) setRecError(err.message || 'Failed to load reconciliation');
     } finally {
-      setRecLoading(false);
+      if (seq === recSeqRef.current) setRecLoading(false);
     }
-  }, [fixedBillType, typeFilter, statusFilter, recFrom, recTo, showToast]);
+  }, [recParams]);
 
   useEffect(() => {
     if (tab === 'reconciliation') loadReconciliation();
@@ -104,26 +128,50 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
 
   const billsSeqRef = useRef(0);
 
+  const fetchBills = useCallback(async (offset) => {
+    const params = new URLSearchParams({ limit: String(BILLS_PAGE_SIZE) });
+    if (offset) params.set('offset', String(offset));
+    if (typeFilter) params.set('bill_type', typeFilter);
+    if (statusFilter) params.set('payment_status', statusFilter);
+    if (q.trim()) params.set('q', q.trim());
+    const data = await api(`/api/payments/bills?${params.toString()}`);
+    return Array.isArray(data) ? data : [];
+  }, [typeFilter, statusFilter, q]);
+
   const loadBills = useCallback(async () => {
     const seq = ++billsSeqRef.current;
     setLoading(true);
+    setLoadingMore(false);
     try {
-      const params = new URLSearchParams();
-      if (typeFilter) params.set('bill_type', typeFilter);
-      if (statusFilter) params.set('payment_status', statusFilter);
-      if (q.trim()) params.set('q', q.trim());
-      const qs = params.toString() ? `?${params.toString()}` : '';
-      const data = await api(`/api/payments/bills${qs}`);
+      const rows = await fetchBills(0);
       if (seq !== billsSeqRef.current) return;
-      setBills(Array.isArray(data) ? data : []);
+      setBills(rows);
+      setHasMore(rows.length === BILLS_PAGE_SIZE);
+      setLoadError('');
     } catch (err) {
-      if (seq === billsSeqRef.current) {
-        showToast(err.message || 'Failed to load bills', 'error');
-      }
+      if (seq === billsSeqRef.current) setLoadError(err.message || 'Failed to load bills');
     } finally {
       if (seq === billsSeqRef.current) setLoading(false);
     }
-  }, [typeFilter, statusFilter, q, showToast]);
+  }, [fetchBills]);
+
+  const loadOlderBills = async () => {
+    const seq = billsSeqRef.current;
+    setLoadingMore(true);
+    try {
+      const rows = await fetchBills(bills.length);
+      if (seq !== billsSeqRef.current) return;
+      setBills((prev) => {
+        const seen = new Set(prev.map((b) => b.id));
+        return [...prev, ...rows.filter((b) => !seen.has(b.id))];
+      });
+      setHasMore(rows.length === BILLS_PAGE_SIZE);
+    } catch (err) {
+      showToast(err.message || 'Failed to load older bills', 'error');
+    } finally {
+      if (seq === billsSeqRef.current) setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     loadBills();
@@ -174,12 +222,18 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     const file = csvRef.current?.files?.[0];
     if (!file) return;
     setImporting(true);
+    setImportErrors([]);
     try {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('send_emails', String(sendImportEmails));
       const res = await api('/api/payments/bills/import-csv', { method: 'POST', body: fd });
-      showToast(`Imported CSV: ${res.created} created, ${res.updated} updated, ${res.emailed} emailed`, 'ok');
+      const failed = res.errors || [];
+      setImportErrors(failed);
+      showToast(
+        `Imported CSV: ${res.created} created, ${res.updated} updated, ${res.emailed} emailed${failed.length ? `, ${failed.length} not imported` : ''}`,
+        failed.length ? 'error' : 'ok',
+      );
       if (csvRef.current) csvRef.current.value = '';
       await loadBills();
     } catch (err) {
@@ -189,13 +243,29 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     }
   };
 
-  const handleApplyLateFees = async () => {
+  const handleApplyLateFees = async (e) => {
+    e.preventDefault();
     setApplyingLateFees(true);
     try {
-      const res = await api('/api/payments/bills/apply-late-fees', {
+      const post = (dry_run) => api('/api/payments/bills/apply-late-fees', {
         method: 'POST',
-        body: JSON.stringify({ flat_fee: lateFeeFlat, send_emails: lateFeeEmails }),
+        body: JSON.stringify({ bill_type: lateFeeType, flat_fee: lateFeeFlat, send_emails: lateFeeEmails, dry_run }),
       });
+      const preview = await post(true);
+      const typeLabel = BILL_TYPE_LABELS[lateFeeType] || lateFeeType;
+      if (!preview.applied) {
+        showToast(`No overdue bills of type "${typeLabel}" need a late fee`, 'ok');
+        return;
+      }
+      const ok = await confirmAction({
+        title: 'Apply late fees?',
+        message: `Add late fees totaling $${centsToAmount(preview.fee_total_cents)} to ${preview.applied} overdue bill(s) of type "${typeLabel}"`
+          + `${lateFeeEmails ? ` and email ${preview.emails} payer(s)` : ''}?`,
+        confirmLabel: 'Apply late fees',
+        danger: true,
+      });
+      if (!ok) return;
+      const res = await post(false);
       showToast(`Applied late fees to ${res.applied} overdue bill(s) (${res.emailed} emailed)`, 'ok');
       await loadBills();
     } catch (err) {
@@ -208,8 +278,8 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   const handleRecordPayment = (bill, mode = 'payment') => {
     setPaymentMode(mode);
     setPaymentBill(bill);
-    const defaultAmt = mode === 'refund' ? (bill.amount_paid || bill.amount_due || '') : (bill.amount_due || '');
-    setPayAmount(defaultAmt.replace('$', ''));
+    setPayAmount(centsToAmount(mode === 'refund' ? amountToCents(bill.amount_paid) || amountToCents(bill.amount_due) : remainingCents(bill)));
+    setCancelDebt(false);
     setPayMethod('check');
     setPayRef('');
     setRefundReason('');
@@ -230,13 +300,14 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
             refund_method: payMethod,
             refund_ref: payRef.trim(),
             reason: refundReason.trim(),
+            ...(cancelDebt && isFullRefund ? { cancel_debt: true } : {}),
           }
         : {
             payment_amount: payAmount.trim(),
             payment_method: payMethod,
             payment_ref: payRef.trim(),
           };
-      await api(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+      if (!(await postPayment(endpoint, payload))) return;
       showToast(
         `${isRefund ? 'Recorded refund' : 'Recorded payment'} on ${paymentBill.reference_number}`,
         'ok',
@@ -250,13 +321,54 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     }
   };
 
+  const isFullRefund = Boolean(paymentBill)
+    && amountToCents(payAmount) >= (amountToCents(paymentBill.amount_paid) || amountToCents(paymentBill.amount_due));
+
+  const handleReopen = async (bill) => {
+    const reason = await askConfirm({
+      title: `Reopen ${bill.reference_number}?`,
+      message: bill.payment_status === 'paid'
+        ? 'The last payment recorded by staff will be voided and the bill will be owed again.'
+        : 'The bill will be owed again.',
+      promptLabel: 'Reason (required)',
+      confirmLabel: 'Reopen bill',
+    });
+    if (reason === null) return;
+    if (!reason.trim()) {
+      showToast('Enter a reason to reopen a bill', 'error');
+      return;
+    }
+    try {
+      await api(`/api/payments/bills/${bill.id}/reopen`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+      showToast(`${bill.reference_number} reopened`, 'ok');
+      await loadBills();
+    } catch (err) {
+      showToast(err.message || 'Failed to reopen bill', 'error');
+    }
+  };
+
   const handleSetStatus = async (bill, payment_status) => {
+    const owed = `$${centsToAmount(remainingCents(bill))}`;
+    const ok = await confirmAction(payment_status === 'paid'
+      ? {
+        title: 'Mark as paid?',
+        message: `Record a cash or check payment of ${owed} and mark ${bill.reference_number} paid?`,
+        confirmLabel: 'Mark paid',
+        danger: false,
+      }
+      : {
+        title: 'Waive this bill?',
+        message: `Waive ${bill.reference_number}? The ${owed} balance will no longer be owed.`,
+        confirmLabel: 'Waive bill',
+        danger: true,
+      });
+    if (!ok) return;
     try {
       await api(`/api/payments/bills/${bill.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           payment_status,
-          payment_method: payment_status === 'paid' ? 'cash_or_check' : '',
+          ...(payment_status === 'paid' ? { payment_method: 'cash_or_check' } : {}),
         }),
       });
       showToast(`${bill.reference_number} marked ${payment_status}`, 'ok');
@@ -289,7 +401,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       {!hideTabs && (
         <div className="tabs" role="tablist" aria-label="Billing sections" onKeyDown={handleTabListKeyDown}>
           <button role="tab" aria-selected={tab === 'ledger'} tabIndex={tab === 'ledger' ? 0 : -1} type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
-            Bills &amp; Ledger ({bills.length})
+            Bills &amp; Ledger ({bills.length}{hasMore ? '+' : ''})
           </button>
           {fixedBillType !== 'utility' && (
             <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
@@ -315,16 +427,21 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               </p>
             </div>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
+              {!fixedBillType && (
+                <select aria-label="Reconcile bill type" value={recType} onChange={e => setRecType(e.target.value)} style={{ width: 'auto' }}>
+                  <option value="">All Types</option>
+                  {Object.entries(RECONCILIATION_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              )}
+              <select aria-label="Reconcile payment status" value={recStatus} onChange={e => setRecStatus(e.target.value)} style={{ width: 'auto' }}>
+                <option value="">All Statuses</option>
+                {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
               <input type="date" aria-label="From date" value={recFrom} onChange={e => setRecFrom(e.target.value)} style={{ width: 'auto' }} />
               <input type="date" aria-label="To date" value={recTo} onChange={e => setRecTo(e.target.value)} style={{ width: 'auto' }} />
               <a
                 className="btn sm primary"
-                href={`/api/payments/reconciliation.csv?${new URLSearchParams({
-                  ...(fixedBillType || typeFilter ? { bill_type: fixedBillType || typeFilter } : {}),
-                  ...(statusFilter ? { payment_status: statusFilter } : {}),
-                  ...(recFrom ? { date_from: recFrom } : {}),
-                  ...(recTo ? { date_to: recTo } : {}),
-                }).toString()}`}
+                href={`/api/payments/reconciliation.csv?${recParams}`}
                 download="dockethall-gl-reconciliation.csv"
               >
                 Export Reconciliation CSV
@@ -333,6 +450,10 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           </div>
           {recLoading ? (
             <p className="muted" style={{ margin: 0 }}>Calculating GL totals…</p>
+          ) : recError ? (
+            <div className="error-msg" role="alert">
+              {recError} <button type="button" className="btn sm" onClick={loadReconciliation}>Try again</button>
+            </div>
           ) : !recSummary.length ? (
             <p className="muted" style={{ margin: 0 }}>No billing records match the selected filters.</p>
           ) : (
@@ -384,20 +505,30 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               </button>
             </form>
           )}
+          <ImportErrors errors={importErrors} />
 
-          <div className="row" style={fixedBillType !== 'utility' ? { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' } : { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+          <form onSubmit={handleApplyLateFees} className="row" style={fixedBillType !== 'utility' ? { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' } : { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+            {!fixedBillType && (
+              <div className="field" style={{ maxWidth: 220 }}>
+                <label htmlFor="late-fee-type">Bill Type *</label>
+                <select id="late-fee-type" required value={lateFeeType} onChange={e => setLateFeeType(e.target.value)}>
+                  <option value="">Choose a type…</option>
+                  {Object.entries(BILL_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+            )}
             <div className="field" style={{ maxWidth: 200 }}>
               <label htmlFor="late-fee-flat">Overdue Late Fee ($)</label>
-              <input id="late-fee-flat" value={lateFeeFlat} onChange={e => setLateFeeFlat(e.target.value)} />
+              <input id="late-fee-flat" required value={lateFeeFlat} onChange={e => setLateFeeFlat(e.target.value)} />
             </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
               <input type="checkbox" checked={lateFeeEmails} onChange={e => setLateFeeEmails(e.target.checked)} />
               Email past-due notices
             </label>
-            <button type="button" className="btn sm" onClick={handleApplyLateFees} disabled={applyingLateFees}>
-              {applyingLateFees ? 'Applying…' : 'Apply Late Fees to Overdue Bills'}
+            <button type="submit" className="btn sm" disabled={applyingLateFees}>
+              {applyingLateFees ? 'Working…' : 'Apply Late Fees to Overdue Bills'}
             </button>
-          </div>
+          </form>
         </div>
       )}
 
@@ -473,6 +604,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
         </div>
       )}
 
+      {tab === 'ledger' && <UnappliedPaymentsCard onResolved={loadBills} />}
       {tab === 'ledger' && (
       <div className="card">
         <div className="row" style={{ marginBottom: '.85rem' }}>
@@ -491,14 +623,16 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           )}
           <select aria-label="Filter by payment status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
             <option value="">All Statuses</option>
-            <option value="unpaid">Unpaid</option>
-            <option value="paid">Paid</option>
-            <option value="waived">Waived</option>
+            {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
 
         {loading ? (
           <p className="muted">Loading bills…</p>
+        ) : loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={loadBills}>Try again</button>
+          </div>
         ) : bills.length === 0 ? (
           <p className="muted">No utility bills, citations, or fees found.</p>
         ) : (
@@ -539,10 +673,10 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                       <strong>{b.amount_due}</strong>
                       {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
                     </td>
-                    <td>{b.due_date ? formatDate(b.due_date) : '—'}</td>
+                    <td>{formatDateOnly(b.due_date, '—')}</td>
                     <td>
                       <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' || b.payment_status === 'partial' ? 'draft' : 'disabled')}`}>
-                        {b.payment_status}
+                        {BILL_STATUS_LABELS[b.payment_status] || b.payment_status}
                       </span>
                     </td>
                     <td>
@@ -550,7 +684,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                         <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        {b.payment_status !== 'paid' && (
+                        {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                           <>
                             <button type="button" className="btn sm" aria-label={`Record Payment for bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
                               Payment
@@ -570,9 +704,16 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                             Waive
                           </button>
                         )}
-                        <button type="button" className="btn sm danger" aria-label={`Delete bill ${b.reference_number}`} onClick={() => handleDelete(b)}>
-                          Delete
-                        </button>
+                        {['paid', 'waived', 'refunded'].includes(b.payment_status) && (
+                          <button type="button" className="btn sm" aria-label={`Reopen bill ${b.reference_number}`} onClick={() => handleReopen(b)}>
+                            Reopen
+                          </button>
+                        )}
+                        {!['paid', 'rolled_over', 'certified_to_tax'].includes(b.payment_status) && (
+                          <button type="button" className="btn sm danger" aria-label={`Delete bill ${b.reference_number}`} onClick={() => handleDelete(b)}>
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -588,6 +729,14 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
             onPageChange={pg.setPage}
             onPageSizeChange={pg.setPageSize}
           />
+          {hasMore && (
+            <p style={{ margin: '.5rem 0 0' }}>
+              Showing the newest {bills.length} bills.{' '}
+              <button type="button" className="btn sm" disabled={loadingMore} onClick={loadOlderBills}>
+                {loadingMore ? 'Loading…' : 'Load older bills'}
+              </button>
+            </p>
+          )}
           </>
         )}
       </div>
@@ -631,7 +780,14 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               {paymentMode === 'refund' && (
                 <div className="field">
                   <label htmlFor="pay-modal-reason">Refund Reason (optional)</label>
-                  <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Cancelled permit" />
+                  <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Returned check" />
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '.35rem', marginTop: '.5rem' }}>
+                    <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
+                    Also cancel this bill (nothing more is owed)
+                  </label>
+                  <p className="muted" style={{ margin: '.25rem 0 0', fontSize: '.82rem' }}>
+                    Otherwise the refunded amount is owed again.
+                  </p>
                 </div>
               )}
               <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.25rem' }}>
@@ -644,6 +800,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           </div>
         </ModalDialog>
       )}
+      {confirmDialog}
     </section>
   );
 }
