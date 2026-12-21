@@ -613,7 +613,7 @@ export default function CoreShell() {
             </button>
           )}
           <span id="whoami">
-            {me ? `${me.username} (${ROLE_LABELS[me.role] || me.role})` : ''}
+            {me ? `${[me.first_name, me.last_name].filter(Boolean).join(' ') || me.username} (${ROLE_LABELS[me.role] || me.role})` : ''}
           </span>
           <ActionGavel me={me} onNavigate={navigate} />
           {me && (
@@ -640,6 +640,16 @@ export default function CoreShell() {
                 <path d="M12 17h.01" />
               </svg>
               <span>Help</span>
+            </button>
+          )}
+          {me && (
+            <button
+              type="button"
+              className={`btn sm${activeSection === 'my-account' ? ' primary' : ''}`}
+              onClick={() => navigate('my-account')}
+              title="Open My Account & Profile"
+            >
+              My Account
             </button>
           )}
           <button
