@@ -115,9 +115,8 @@ class SecurityAuditRound15StaticGuards(unittest.TestCase):
     def test_backup_tracks_contractor_coi_and_calendar_blocks_paid_reg_delete(self):
         """Backup export/restore must cover contractor COI keys; paid program registration deletion must be blocked."""
         arch_src = self._read("api/app/backup/archive.py")
-        self.assertIn('cl["coi_object_key"]', arch_src)
-        self.assertIn('"coi_object_key"', arch_src)
-        self.assertIn('table_data.get("contractor_documents"', arch_src)
+        self.assertIn('"contractor_licenses": ("coi_object_key",)', arch_src)
+        self.assertIn('"contractor_documents": ("object_key",)', arch_src)
 
         del_src = self._func_src("api/app/calendar_programs.py", "delete_program_registration")
         self.assertIn("status_code=409", del_src)

@@ -296,6 +296,139 @@ def _build_pdf_image_html(img_url: str, alt_text: str) -> str | None:
         return None
 
 
+_CODE_TOP_NUM_RE = re.compile(r"^(\d+)\.\s+")
+_CODE_ALPHA_RE = re.compile(r"^([a-z])\.\s+")
+_CODE_ROMAN_RE = re.compile(r"^(i{1,3}|iv|vi{0,3}|ix|x)\.\s+", re.IGNORECASE)
+_CODE_UPPER_RE = re.compile(r"^([A-Z])\.\s+")
+_CODE_PAREN_NUM_RE = re.compile(r"^\((\d+)\)\s+")
+_CODE_PAREN_ALPHA_RE = re.compile(r"^\(([a-z])\)\s+")
+_CODE_PAREN_UPPER_RE = re.compile(r"^\(([A-Z])\)\s+")
+_CODE_PAREN_ROMAN_RE = re.compile(r"^\((i{1,3}|iv|vi{0,3}|ix|x)\)\s+", re.IGNORECASE)
+_CODE_BULLET_RE = re.compile(r"^[•\-\*]\s+")
+
+
+def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
+    """Return hanging-indent level (0-3) for municipal code outline paragraphs."""
+    # Check multi-character roman numerals before single-letter alpha (e.g. 'ii.' vs 'a.')
+    m_roman = _CODE_ROMAN_RE.match(line)
+    if m_roman:
+        roman_num = m_roman.group(1).lower()
+        if len(roman_num) > 1 or state.get("last_alpha") == "h":
+            if len(roman_num) > 1:
+                state["last_level"] = 2
+                return 2
+        if roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1:
+            state["last_level"] = 2
+            return 2
+
+    if _CODE_TOP_NUM_RE.match(line):
+        state["last_level"] = 0
+        state["last_alpha"] = ""
+        return 0
+    m_alpha = _CODE_ALPHA_RE.match(line)
+    if m_alpha:
+        state["last_alpha"] = m_alpha.group(1)
+        state["last_level"] = 1
+        return 1
+    if _CODE_UPPER_RE.match(line):
+        state["last_level"] = 2
+        return 2
+    if _CODE_PAREN_NUM_RE.match(line):
+        lvl = 0 if int(state.get("last_level", 0)) == 0 else 2
+        state["last_level"] = lvl
+        return lvl
+    if _CODE_PAREN_ROMAN_RE.match(line):
+        roman_num = _CODE_PAREN_ROMAN_RE.match(line).group(1).lower()
+        if len(roman_num) > 1 or (roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1):
+            state["last_level"] = 2
+            return 2
+    m_pa = _CODE_PAREN_ALPHA_RE.match(line)
+    if m_pa:
+        state["last_alpha"] = m_pa.group(1)
+        state["last_level"] = 1
+        return 1
+    if _CODE_PAREN_UPPER_RE.match(line):
+        state["last_level"] = 2
+        return 2
+    if _CODE_BULLET_RE.match(line):
+        return min(3, max(1, int(state.get("last_level", 0)) + 1))
+    return int(state.get("last_level", 0))
+
+
+_MD_TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
+
+
+def _split_md_table_row(line: str) -> list[str]:
+    trimmed = line.strip()
+    if trimmed.startswith("|"):
+        trimmed = trimmed[1:]
+    if trimmed.endswith("|"):
+        trimmed = trimmed[:-1]
+    return [cell.strip() for cell in trimmed.split("|")]
+
+
+def _render_code_body_html(body_txt: str) -> list[str]:
+    """Render municipal code body text with outline indentation, Markdown tables, and embedded images."""
+    from ..pdf_ua import esc
+
+    out: list[str] = []
+    state: dict[str, str | int] = {"last_level": 0, "last_alpha": ""}
+    lines = (body_txt or "").splitlines()
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if not stripped:
+            i += 1
+            continue
+        if (
+            "|" in stripped
+            and i + 1 < len(lines)
+            and _MD_TABLE_SEP_RE.match(lines[i + 1].strip())
+        ):
+            headers = _split_md_table_row(stripped)
+            if headers:
+                i += 2
+                rows: list[list[str]] = []
+                while i < len(lines):
+                    row_line = lines[i].strip()
+                    if not row_line or "|" not in row_line:
+                        break
+                    cells = _split_md_table_row(row_line)
+                    while len(cells) < len(headers):
+                        cells.append("")
+                    rows.append(cells[: len(headers)])
+                    i += 1
+                thead = "".join(f'<th scope="col">{esc(h)}</th>' for h in headers)
+                tbody_parts = []
+                for row in rows:
+                    tds = "".join(f"<td>{esc(c)}</td>" for c in row)
+                    tbody_parts.append(f"<tr>{tds}</tr>")
+                tbody = "".join(tbody_parts)
+                out.append(
+                    f'<table class="data-table"><thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table>'
+                )
+                continue
+        img_m = _MD_IMAGE_LINE_RE.match(stripped)
+        if img_m:
+            alt_txt, img_url = img_m.group(1).strip(), img_m.group(2).strip()
+            img_html = _build_pdf_image_html(img_url, alt_txt)
+            if img_html is not None:
+                out.append(img_html)
+            else:
+                label = alt_txt or "Diagram"
+                out.append(f"<p><em>[Figure: {esc(label)}]</em></p>")
+            i += 1
+            continue
+        lvl = _code_paragraph_indent_level(stripped, state)
+        if lvl > 0:
+            margin_left = lvl * 18
+            out.append(f'<p style="margin-left:{margin_left}pt;text-indent:-12pt;padding-left:12pt;">{esc(stripped)}</p>')
+        else:
+            out.append(f"<p>{esc(stripped)}</p>")
+        i += 1
+    return out
+
+
 def _append_pdf_toc_and_html(
     nodes: list[dict],
     depth: int,
@@ -328,21 +461,7 @@ def _append_pdf_toc_and_html(
         obj_key = sec_keys.get(sec["id"], "")
         has_children = bool(sec.get("children"))
         if body_txt:
-            for para in body_txt.splitlines():
-                stripped = para.strip()
-                if not stripped:
-                    continue
-                img_m = _MD_IMAGE_LINE_RE.match(stripped)
-                if img_m:
-                    alt_txt, img_url = img_m.group(1).strip(), img_m.group(2).strip()
-                    img_html = _build_pdf_image_html(img_url, alt_txt)
-                    if img_html is not None:
-                        body_parts.append(img_html)
-                    else:
-                        label = alt_txt or "Diagram"
-                        body_parts.append(f"<p><em>[Figure: {esc(label)}]</em></p>")
-                else:
-                    body_parts.append(f"<p>{esc(stripped)}</p>")
+            body_parts.extend(_render_code_body_html(body_txt))
         elif obj_key and not has_children:
             body_parts.append("<p><em>(Full text attached in appended PDF pages.)</em></p>")
             attached_pdfs.append((sec["section_number"], sec["title"], obj_key))
@@ -557,9 +676,7 @@ def get_section_pdf(section_id: int, request: Request):
     if row[3] or row[4]:
         parts.append(f'<p class="meta">Ordinance: {esc(row[3] or "—")} | Effective: {esc(row[4] or "—")}</p>')
     if (row[2] or "").strip():
-        for para in row[2].splitlines():
-            if para.strip():
-                parts.append(f"<p>{esc(para.strip())}</p>")
+        parts.extend(_render_code_body_html(row[2]))
     elif not child_rows:
         parts.append("<p>Full text available in the official City Code PDF.</p>")
 
@@ -567,9 +684,8 @@ def get_section_pdf(section_id: int, request: Request):
         parts.append(f"<h2>Sec. {esc(c_num)} — {esc(c_title)}</h2>")
         if c_ord or c_eff:
             parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
-        for para in (c_body or "").splitlines():
-            if para.strip():
-                parts.append(f"<p>{esc(para.strip())}</p>")
+        if (c_body or "").strip():
+            parts.extend(_render_code_body_html(c_body))
 
     pdf_bytes = render_pdf_ua(f"Section {row[0] or ''} — {row[1] or ''}", "".join(parts))
     return Response(

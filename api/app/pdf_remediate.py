@@ -256,7 +256,7 @@ _SOURCE_TYPE_MODULE: dict[str, str] = {
 }
 
 
-def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -> list[dict[str, Any]]:
+def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None = 100) -> list[dict[str, Any]]:
     slug = get_current_tenant_slug() or "default"
     specs: list[tuple[str, str, str]] = [
         (
@@ -330,7 +330,7 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int = 100) -
                 "title": label,
                 "filename": fname or os.path.basename(clean_key),
             })
-            if len(targets) >= limit:
+            if limit is not None and len(targets) >= limit:
                 return targets
     return targets
 
@@ -507,6 +507,8 @@ def audit_stored_pdfs(
             with pool.connection() as conn:
                 from .agendas.helpers import _is_council_finalized
 
+                all_targets = _collect_audit_targets(conn, module_filter=module, limit=None)
+                total_available = len(all_targets)
                 for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
                     triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
                 for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
@@ -515,9 +517,6 @@ def audit_stored_pdfs(
                     "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
                 ).fetchone()
                 open_requests = int(req_row[0]) if req_row else 0
-
-                scan_limit = (offset + limit) if (status == "all" and triage == "all") else max(250, offset + limit * 5)
-                all_targets = _collect_audit_targets(conn, module_filter=module, limit=scan_limit)
 
                 def _matches_triage(t_row: dict[str, Any]) -> bool:
                     k = (str(t_row["source_type"]), int(t_row["source_id"]))
@@ -658,9 +657,15 @@ def audit_stored_pdfs(
         items = [it for it in items if it["companion_status"] == "stale"]
 
     items.sort(key=lambda it: (-int(it.get("priority_score") or 0), it["score"], it["title"]))
+    scanned_count = len(items)
+    next_offset_val = (offset + scanned_count) if (offset + scanned_count) < total_available else None
+    has_more = next_offset_val is not None
     return {
         "summary": {
             "total": total,
+            "total_available": total_available,
+            "next_offset": next_offset_val,
+            "has_more": has_more,
             "compliant": compliant_cnt,
             "needs_attention": warn_cnt,
             "non_compliant": fail_cnt,
