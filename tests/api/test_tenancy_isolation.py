@@ -185,3 +185,35 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
             conn.execute(f"DROP SCHEMA IF EXISTS {schema_a} CASCADE")
             conn.execute(f"DROP SCHEMA IF EXISTS {schema_b} CASCADE")
             conn.execute("DELETE FROM public.platform_tenants WHERE slug IN (%s, %s)", (slug_a, slug_b))
+
+
+def test_public_schema_pool_commits_and_rolls_back_cleanly(api_client):
+    """Verify _TenantAwarePool commits and rolls back on the default (public) schema just like tenant schemas."""
+    from app.db import pool
+
+    marker = f"pool_tx_test_{uuid.uuid4().hex[:8]}"
+    with tenancy.tenant_context("default", "public"):
+        # Uncommitted write inside pool.connection() must be committed on clean exit
+        with pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO core_audit_log (actor_username, action, target_type, target_id, summary) "
+                "VALUES ('test', 'pool.test_commit', 'test', %s, %s)",
+                (marker, marker),
+            )
+        with pool.connection() as conn:
+            row = conn.execute(
+                "SELECT summary FROM core_audit_log WHERE target_id = %s",
+                (marker,),
+            ).fetchone()
+            assert row is not None and row[0] == marker
+
+        # Failed statement / exception must roll back and not poison the pooled connection
+        try:
+            with pool.connection() as conn:
+                conn.execute("SELECT * FROM nonexistent_table_for_pool_tx_test")
+        except Exception:
+            pass
+
+        with pool.connection() as conn:
+            assert conn.execute("SELECT 1").fetchone()[0] == 1
+            conn.execute("DELETE FROM core_audit_log WHERE target_id = %s", (marker,))
