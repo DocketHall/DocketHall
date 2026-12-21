@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners } from '../fixtures/assertions.js';
-import { loginAsAdmin } from '../fixtures/auth.js';
+import { loginAsAdmin, API_CSRF_HEADERS } from '../fixtures/auth.js';
 
 test.describe('Agendas, Backlog, Council & Live Meeting Mode', () => {
   test('agendas, backlog, council, and finalized pages load cleanly', async ({ page }) => {
@@ -25,6 +25,7 @@ test.describe('Agendas, Backlog, Council & Live Meeting Mode', () => {
     const governingBody = (prefs.bodies && prefs.bodies[0]) || 'City Council';
 
     const created = await page.request.post('/api/agendas', {
+      headers: API_CSRF_HEADERS,
       data: { title: 'E2E Live Meeting Test', body: governingBody, meeting_date: '2026-12-22' },
     });
     expect(created.status()).toBe(201);
@@ -32,6 +33,7 @@ test.describe('Agendas, Backlog, Council & Live Meeting Mode', () => {
 
     try {
       const itemRes = await page.request.post(`/api/agendas/${agenda.id}/items`, {
+        headers: API_CSRF_HEADERS,
         data: { title: 'E2E Consent Item', item_type: 'action' },
       });
       expect(itemRes.status()).toBe(201);
@@ -40,7 +42,7 @@ test.describe('Agendas, Backlog, Council & Live Meeting Mode', () => {
       await expect(page.getByRole('heading', { name: /Live Motion & Roll-Call Vote/i })).toBeVisible();
       errors.assertClean(`/app/agendas/${agenda.id}/live`);
     } finally {
-      await page.request.delete(`/api/agendas/${agenda.id}`);
+      await page.request.delete(`/api/agendas/${agenda.id}`, { headers: API_CSRF_HEADERS });
     }
   });
 });
