@@ -152,7 +152,7 @@ class TestRound33BackupTableChecksumsAndAudit(unittest.TestCase):
         fn_src = ast.get_source_segment(src, fn) or ""
         self.assertIn("table_checksums", fn_src)
         self.assertIn('"table_checksums": table_checksums', fn_src)
-        self.assertIn("hashlib.sha256(payload_bytes).hexdigest()", fn_src)
+        self.assertIn("hasher.hexdigest()", fn_src)
 
     def test_import_enforces_table_checksums_and_audits(self):
         src, tree = _parse_file("backup/archive.py")
