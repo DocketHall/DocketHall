@@ -248,12 +248,34 @@ def _toposort_self_ref_rows(rows: list[dict]) -> list[dict]:
     return ordered
 
 
-def _fetch_table(conn, table: str, cols: list[str]) -> list[dict]:
+def _default_fetch_table(conn, table: str, cols: list[str]) -> list[dict]:
     col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
     order_sql = sql.SQL(" ORDER BY id ASC") if "id" in cols else sql.SQL("")
     query = sql.SQL("SELECT {} FROM {}{}").format(col_sql, sql.Identifier(table), order_sql)
     rows = conn.execute(query).fetchall()
     return [{c: _json_val(row[i]) for i, c in enumerate(cols)} for row in rows]
+
+
+_fetch_table = _default_fetch_table
+
+
+def _iter_table_rows(conn, table: str, cols: list[str], *, batch_size: int = 500):
+    """Stream table rows via a server-side cursor to avoid loading large tables into memory."""
+    if _fetch_table is not _default_fetch_table:
+        yield from _fetch_table(conn, table, cols)
+        return
+    col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+    order_sql = sql.SQL(" ORDER BY id ASC") if "id" in cols else sql.SQL("")
+    query = sql.SQL("SELECT {} FROM {}{}").format(col_sql, sql.Identifier(table), order_sql)
+    with conn.cursor(name=f"export_{table}") as cur:
+        cur.itersize = batch_size
+        cur.execute(query)
+        while True:
+            batch = cur.fetchmany(batch_size)
+            if not batch:
+                break
+            for row in batch:
+                yield {c: _json_val(row[i]) for i, c in enumerate(cols)}
 
 
 def _csv_bytes(headers: list[str], rows: list[list]) -> bytes:
@@ -378,54 +400,112 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
     return status
 
 
-def _build_backup_zip(include_users: bool, exported_by: str) -> str:
-    table_data: dict[str, list[dict]] = {}
-    with pool.connection() as conn:
-        for tname, cols, _, _ in _get_export_tables():
-            if tname == "users" and not include_users:
-                continue
-            table_data[tname] = _fetch_table(conn, tname, cols)
+_HUMAN_EXPORT_TABLES = frozenset({
+    "agendas",
+    "agenda_items",
+    "agenda_documents",
+    "agenda_status_log",
+    "council_submissions",
+    "agenda_preferences",
+    "agenda_templates",
+})
 
+_OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
+    "agenda_documents": ("object_key",),
+    "agendas": ("uploaded_packet_key", "uploaded_minutes_key"),
+    "council_submission_documents": ("object_key",),
+    "repository_files": ("object_key",),
+    "complaint_documents": ("object_key",),
+    "permit_documents": ("object_key",),
+    "code_sections": ("object_key",),
+    "public_records_requests": ("fulfillment_object_key",),
+    "city_notices": ("attachment_key",),
+    "blog_categories": ("image_key",),
+    "blog_posts": ("image_key",),
+    "photo_items": ("object_key",),
+    "contractor_licenses": ("coi_object_key",),
+    "contractor_documents": ("object_key",),
+    "agenda_preferences": ("city_logo_key", "hero_image_key"),
+}
+
+
+def _sanitize_export_row(tname: str, row: dict) -> dict:
+    if tname == "core_integrations":
+        nr = dict(row)
+        if "api_key" in nr:
+            nr["api_key"] = ""
+        if isinstance(nr.get("config"), dict):
+            nr["config"] = _strip_secret_config_keys(nr["config"])
+        return nr
+    elif tname == "outbound_webhooks":
+        return {**row, "secret": ""} if "secret" in row else row
+    elif tname == "public_subscriptions":
+        return {**row, "token": ""} if "token" in row else row
+    elif tname == "users":
+        return {**row, "totp_secret": "", "totp_enabled": False, "totp_last_step": 0}
+    return row
+
+
+def _build_backup_zip(include_users: bool, exported_by: str) -> str:
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
     tmp_path = tmp.name
     tmp.close()
 
     file_checksums: dict[str, str] = {}
     table_checksums: dict[str, str] = {}
+    row_counts: dict[str, int] = {}
+    human_tables: dict[str, list[dict]] = {t: [] for t in _HUMAN_EXPORT_TABLES}
+    object_keys: list[str] = []
+    code_section_ids: list[int] = []
     warnings: list[str] = []
 
     try:
         with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            # 1. Machine-reconstructible JSON tables (never export plaintext integration, webhook, or subscription secrets)
-            for tname, rows in table_data.items():
-                if tname == "core_integrations":
-                    sanitized = []
-                    for r in rows:
-                        nr = dict(r)
-                        if "api_key" in nr:
-                            nr["api_key"] = ""
-                        if isinstance(nr.get("config"), dict):
-                            nr["config"] = _strip_secret_config_keys(nr["config"])
-                        sanitized.append(nr)
-                    rows = sanitized
-                elif tname == "outbound_webhooks":
-                    rows = [{**r, "secret": ""} if "secret" in r else r for r in rows]
-                elif tname == "public_subscriptions":
-                    rows = [{**r, "token": ""} if "token" in r else r for r in rows]
-                elif tname == "users":
-                    rows = [
-                        {**r, "totp_secret": "", "totp_enabled": False, "totp_last_step": 0}
-                        for r in rows
-                    ]
-                arc_table = f"data/{tname}.json"
-                payload_bytes = json.dumps(rows, indent=2).encode("utf-8")
-                zf.writestr(arc_table, payload_bytes)
-                table_checksums[arc_table] = hashlib.sha256(payload_bytes).hexdigest()
+            # 1. Stream machine-reconstructible JSON tables (never export plaintext integration, webhook, or subscription secrets)
+            with pool.connection() as conn, conn.transaction():
+                for tname, cols, _, _ in _get_export_tables():
+                    if tname == "users" and not include_users:
+                        continue
+                    arc_table = f"data/{tname}.json"
+                    hasher = hashlib.sha256()
+                    count = 0
+                    key_cols = _OBJECT_KEY_COLUMNS.get(tname, ())
+                    keep_human = tname in _HUMAN_EXPORT_TABLES
+                    is_code_sections = tname == "code_sections"
+
+                    with zf.open(arc_table, "w") as out_f:
+                        out_f.write(b"[")
+                        hasher.update(b"[")
+                        first = True
+                        for raw_row in _iter_table_rows(conn, tname, cols):
+                            row = _sanitize_export_row(tname, raw_row)
+                            encoded = json.dumps(row, indent=2).encode("utf-8")
+                            chunk = (b"\n" if first else b",\n") + encoded
+                            out_f.write(chunk)
+                            hasher.update(chunk)
+                            first = False
+                            count += 1
+
+                            if keep_human:
+                                human_tables[tname].append(row)
+                            for kc in key_cols:
+                                val = row.get(kc)
+                                if val:
+                                    object_keys.append(val)
+                            if is_code_sections and row.get("id") is not None:
+                                code_section_ids.append(row["id"])
+
+                        tail = b"\n]" if not first else b"]"
+                        out_f.write(tail)
+                        hasher.update(tail)
+
+                    row_counts[tname] = count
+                    table_checksums[arc_table] = hasher.hexdigest()
 
             # 2. Human-readable agendas & attachments index
             items_by_agenda: dict[int, list[dict]] = {}
             backlog_items: list[dict] = []
-            for it in table_data.get("agenda_items", []):
+            for it in human_tables["agenda_items"]:
                 if it["agenda_id"] is None:
                     backlog_items.append(it)
                 else:
@@ -434,16 +514,16 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 lst.sort(key=lambda x: (x["position"], x["id"]))
 
             docs_by_item: dict[int, list[dict]] = {}
-            for d in table_data.get("agenda_documents", []):
+            for d in human_tables["agenda_documents"]:
                 docs_by_item.setdefault(d["agenda_item_id"], []).append(d)
             for lst in docs_by_item.values():
                 lst.sort(key=lambda x: (x["position"], x["id"]))
 
             logs_by_agenda: dict[int, list[dict]] = {}
-            for lg in table_data.get("agenda_status_log", []):
+            for lg in human_tables["agenda_status_log"]:
                 logs_by_agenda.setdefault(lg["agenda_id"], []).append(lg)
 
-            for ag in table_data.get("agendas", []):
+            for ag in human_tables["agendas"]:
                 folder = f"{ag['meeting_date'] or 'undated'}_{ag['id']}_{_slug(ag['title'])}"
                 md = _render_agenda_md(
                     ag,
@@ -489,70 +569,19 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                             s["reviewed_username"], s["review_note"],
                             s["created_at"] or "", s["reviewed_at"] or "",
                         ]
-                        for s in table_data.get("council_submissions", [])
+                        for s in human_tables["council_submissions"]
                     ],
                 ),
             )
-            zf.writestr("human/preferences.json", json.dumps(table_data.get("agenda_preferences", []), indent=2))
-            zf.writestr("human/templates.json", json.dumps(table_data.get("agenda_templates", []), indent=2))
+            zf.writestr("human/preferences.json", json.dumps(human_tables["agenda_preferences"], indent=2))
+            zf.writestr("human/templates.json", json.dumps(human_tables["agenda_templates"], indent=2))
 
             # 4. Binary files from object storage (documents + logo)
-            object_keys: list[str] = [d["object_key"] for d in table_data.get("agenda_documents", []) if d.get("object_key")]
-            object_keys.extend(
-                ag["uploaded_packet_key"] for ag in table_data.get("agendas", []) if ag.get("uploaded_packet_key")
-            )
-            object_keys.extend(
-                ag["uploaded_minutes_key"] for ag in table_data.get("agendas", []) if ag.get("uploaded_minutes_key")
-            )
-            object_keys.extend(
-                sd["object_key"] for sd in table_data.get("council_submission_documents", []) if sd.get("object_key")
-            )
-            object_keys.extend(
-                rf["object_key"] for rf in table_data.get("repository_files", []) if rf.get("object_key")
-            )
-            object_keys.extend(
-                cd["object_key"] for cd in table_data.get("complaint_documents", []) if cd.get("object_key")
-            )
-            object_keys.extend(
-                pd["object_key"] for pd in table_data.get("permit_documents", []) if pd.get("object_key")
-            )
-            object_keys.extend(
-                cs["object_key"] for cs in table_data.get("code_sections", []) if cs.get("object_key")
-            )
-            object_keys.extend(
-                prr["fulfillment_object_key"] for prr in table_data.get("public_records_requests", []) if prr.get("fulfillment_object_key")
-            )
-            object_keys.extend(
-                cn["attachment_key"] for cn in table_data.get("city_notices", []) if cn.get("attachment_key")
-            )
-            object_keys.extend(
-                bc["image_key"] for bc in table_data.get("blog_categories", []) if bc.get("image_key")
-            )
-            object_keys.extend(
-                bp["image_key"] for bp in table_data.get("blog_posts", []) if bp.get("image_key")
-            )
-            object_keys.extend(
-                pi["object_key"] for pi in table_data.get("photo_items", []) if pi.get("object_key")
-            )
-            object_keys.extend(
-                cl["coi_object_key"] for cl in table_data.get("contractor_licenses", []) if cl.get("coi_object_key")
-            )
-            object_keys.extend(
-                cd["object_key"] for cd in table_data.get("contractor_documents", []) if cd.get("object_key")
-            )
-            for pref in table_data.get("agenda_preferences", []):
-                if pref.get("city_logo_key"):
-                    object_keys.append(pref["city_logo_key"])
-                if pref.get("hero_image_key"):
-                    object_keys.append(pref["hero_image_key"])
             seen_keys: set[str] = set()
             current_slug = get_current_tenant_slug()
             storage_client = _storage()
             bucket = _bucket()
-            for cs in table_data.get("code_sections", []):
-                sid = cs.get("id")
-                if sid is None:
-                    continue
+            for sid in code_section_ids:
                 try:
                     for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(f"codification/images/{sid}/"), recursive=True):
                         k = getattr(obj, "object_name", "")
@@ -608,7 +637,7 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
                 "exported_at": datetime.now(timezone.utc).isoformat(),
                 "exported_by": exported_by,
                 "includes_users": include_users,
-                "row_counts": {k: len(v) for k, v in table_data.items()},
+                "row_counts": row_counts,
                 "table_checksums": table_checksums,
                 "file_checksums": file_checksums,
                 "warnings": warnings,
