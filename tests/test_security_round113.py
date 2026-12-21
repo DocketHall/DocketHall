@@ -65,8 +65,8 @@ class TestSecurityRound113(unittest.TestCase):
 
     def test_doli_csv_filename_uses_resolved_target_year(self):
         fn = _func_source(REPORTS_PY, "export_doli_report_csv")
-        self.assertIn("doli-permits-{target_year}-{q_suffix}.csv", fn)
-        self.assertNotIn("doli-permits-{year}-{q_suffix}.csv", fn)
+        self.assertIn("inspector-fee-report-{target_year}-{q_suffix}.csv", fn)
+        self.assertNotIn("inspector-fee-report-{year}-{q_suffix}.csv", fn)
 
     def test_export_permits_csv_sets_defense_in_depth_headers(self):
         fn = _func_source(ROUTES_PY, "export_permits_csv")

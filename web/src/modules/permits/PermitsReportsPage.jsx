@@ -458,7 +458,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   min="0"
                   max="500"
                   value={ledgerCfg.min_surcharge ?? 1}
-                  onChange={(e) => setLedgerCfg((c) => ({ ...c, min_surcharge: Number(e.target.value) }))}
+                  onChange={(e) => editLedgerCfg((c) => ({ ...c, min_surcharge: Number(e.target.value) }))}
                 />
               </label>
             </div>
