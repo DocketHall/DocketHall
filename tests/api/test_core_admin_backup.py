@@ -338,6 +338,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
         "password_reset_tokens",
         "platform_tenants",
         "revoked_platform_tokens",
+        "email_verification_tokens",
         "ai_consumed_confirm_tokens",
         "oidc_states",
         "rate_limit_hits",

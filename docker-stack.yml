@@ -26,6 +26,9 @@ services:
   # ---------------------------------------------------------------- web / proxy
   web:
     image: ${CIVICDESK_REGISTRY:-}civicdesk-web:${CIVICDESK_TAG:-latest}
+    environment:
+      TRUST_DOCKER_HOST_GATEWAY: "${TRUST_DOCKER_HOST_GATEWAY:-false}"
+      WEB_TRUSTED_PROXIES: "${WEB_TRUSTED_PROXIES:-}"
     ports:
       - target: 8080
         published: ${CIVICDESK_PORT:-8080}

@@ -15,6 +15,7 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import base64
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
 import logging
 import re
@@ -31,7 +32,10 @@ from ..integrations import _mask_key
 logger = logging.getLogger(__name__)
 _MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
 _MAX_STRIPE_ERR_BYTES = 65536
-_AMOUNT_RE = re.compile(r"([0-9]+(?:\.[0-9]{1,2})?)")
+_DOLLAR_AMOUNT_RE = re.compile(r"\$\s*([0-9]+(?:\.[0-9]{1,2})?)(?![0-9]|\.[0-9])")
+_LEADING_AMOUNT_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]{1,2})?)(?![0-9]|\.[0-9])")
+_PURE_AMOUNT_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]{1,2})?)\s*$")
+_NEG_AMOUNT_RE = re.compile(r"(?:^\s*-\s*\$?\s*[0-9]|-\s*\$\s*[0-9])")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS municipal_bills (
@@ -122,16 +126,32 @@ def bootstrap() -> None:
 
 
 def _parse_cents(fee_text: str) -> int:
-    cleaned = str(fee_text or "").replace(",", "")
-    matches = _AMOUNT_RE.findall(cleaned)
-    if not matches:
+    """Parse a currency string (including `+`-delimited composite fees like
+    `"$50.00 + $100.00 deposit"`) into integer cents using exact Decimal math,
+    without summing unrelated prose numbers (`"$50.00 for 4 hours"`, `"ages 6-12"`).
+    """
+    cleaned = str(fee_text or "").replace(",", "").strip()
+    if not cleaned:
         return 0
     total = 0
-    for val in matches:
-        try:
-            total += int(round(float(val) * 100))
-        except ValueError:
+    for idx, seg in enumerate(cleaned.split("+")):
+        s = seg.strip()
+        if not s:
             continue
+        if _NEG_AMOUNT_RE.search(s):
+            return 0
+        m = _DOLLAR_AMOUNT_RE.search(s)
+        if m is None:
+            m = _LEADING_AMOUNT_RE.match(s) if idx == 0 else _PURE_AMOUNT_RE.match(s)
+        if m is None:
+            continue
+        try:
+            cents = int((Decimal(m.group(1)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        except (InvalidOperation, ValueError):
+            continue
+        if cents < 0:
+            return 0
+        total += cents
     return total
 
 

@@ -246,8 +246,10 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         if not prev:
             return False
         bal_cents = _compute_permit_balance_cents(conn, item_id, prev[0])
-        if paid_amount_cents is not None and paid_amount_cents < bal_cents:
+        if paid_amount_cents is not None and paid_amount_cents <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        recorded_cents = paid_amount_cents if paid_amount_cents is not None else bal_cents
+        fully_paid = recorded_cents >= bal_cents
         _claim_stripe_session(conn, session_id, item_type, item_id)
         has_fee_entries = bool(
             conn.execute(
@@ -255,34 +257,71 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
                 (item_id,),
             ).fetchone()
         )
-        row = conn.execute(
-            "UPDATE permits SET payment_status = 'paid', updated_at = now() "
-            "WHERE id = %s AND payment_status = 'unpaid' "
-            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
-            "RETURNING permit_number",
-            (item_id,),
-        ).fetchone()
-        if row:
-            if has_fee_entries and bal_cents > 0:
+        if fully_paid:
+            row = conn.execute(
+                "UPDATE permits SET payment_status = 'paid', updated_at = now() "
+                "WHERE id = %s AND payment_status = 'unpaid' "
+                "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+                "RETURNING permit_number",
+                (item_id,),
+            ).fetchone()
+            if row:
+                if not has_fee_entries and bal_cents > 0 and recorded_cents > bal_cents:
+                    conn.execute(
+                        "INSERT INTO permit_fee_entries "
+                        "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
+                        "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'paid', now())",
+                        (item_id, bal_cents),
+                    )
+                    has_fee_entries = True
+                if has_fee_entries and recorded_cents > 0:
+                    conn.execute(
+                        "INSERT INTO permit_fee_entries "
+                        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+                        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
+                        (item_id, recorded_cents, session_id),
+                    )
+                conn.execute(
+                    "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
+                    "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
+                    (item_id,),
+                )
+                conn.execute(
+                    "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                    "VALUES (%s, 'Payment Received', 'stripe', %s)",
+                    (item_id, f"Paid online via Stripe ({session_id})"),
+                )
+                from ..permits.helpers import _maybe_auto_issue_permit
+                _maybe_auto_issue_permit(conn, item_id, "stripe")
+                return True
+        else:
+            row = conn.execute(
+                "UPDATE permits SET updated_at = now() "
+                "WHERE id = %s AND payment_status = 'unpaid' "
+                "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+                "RETURNING permit_number",
+                (item_id,),
+            ).fetchone()
+            if row:
+                if not has_fee_entries and bal_cents > 0:
+                    conn.execute(
+                        "INSERT INTO permit_fee_entries "
+                        "(permit_id, entry_type, description, amount_cents, recorded_by, status) "
+                        "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'unpaid')",
+                        (item_id, bal_cents),
+                    )
                 conn.execute(
                     "INSERT INTO permit_fee_entries "
                     "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
                     "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
-                    (item_id, bal_cents, session_id),
+                    (item_id, recorded_cents, session_id),
                 )
-            conn.execute(
-                "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
-                "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
-                (item_id,),
-            )
-            conn.execute(
-                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                "VALUES (%s, 'Payment Received', 'stripe', %s)",
-                (item_id, f"Paid online via Stripe ({session_id})"),
-            )
-            from ..permits.helpers import _maybe_auto_issue_permit
-            _maybe_auto_issue_permit(conn, item_id, "stripe")
-            return True
+                conn.execute(
+                    "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                    "VALUES (%s, 'Partial Payment Received', 'stripe', %s)",
+                    (item_id, f"Partial payment (${recorded_cents / 100:.2f}) received online via Stripe ({session_id})"),
+                )
+                return True
     elif item_type == "reservation":
         prev = conn.execute(
             "SELECT fee_amount FROM facility_reservations "
@@ -332,23 +371,29 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         ).fetchone()
         if not prev:
             return False
-        pay_cents = max(0, _parse_cents(prev[0]) - _parse_cents(prev[1]))
-        if paid_amount_cents is not None and paid_amount_cents < pay_cents:
+        due_cents = _parse_cents(prev[0])
+        prev_paid_cents = _parse_cents(prev[1])
+        pay_cents = max(0, due_cents - prev_paid_cents)
+        if paid_amount_cents is not None and paid_amount_cents <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        recorded_cents = paid_amount_cents if paid_amount_cents is not None else pay_cents
+        new_paid_cents = prev_paid_cents + recorded_cents
+        next_status = "paid" if (due_cents <= 0 or new_paid_cents >= due_cents) else "partial"
         _claim_stripe_session(conn, session_id, item_type, item_id)
         row = conn.execute(
-            "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = amount_due, paid_at = now(), "
+            "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
+            "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
             "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
             "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax') "
             "RETURNING reference_number, bill_type, account_number",
-            (session_id, item_id),
+            (next_status, f"${new_paid_cents / 100:.2f}", next_status, session_id, item_id),
         ).fetchone()
         if row:
-            if pay_cents > 0:
+            if recorded_cents > 0:
                 conn.execute(
                     "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
                     "VALUES (%s, 'payment', %s, 'stripe', %s, 'stripe')",
-                    (item_id, pay_cents, session_id),
+                    (item_id, recorded_cents, session_id),
                 )
             if row[1] == "utility" and row[2]:
                 from ..utilities import sync_utility_account_balance
@@ -578,7 +623,10 @@ def verify_checkout_session(body: VerifySessionIn):
         with pool.connection() as conn, conn.transaction():
             _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
             raw_total = session.get("amount_total")
-            if raw_total is None or int(raw_total) < expected_cents:
+            if item_type in ("reservation", "program_registration"):
+                if raw_total is None or int(raw_total) < expected_cents:
+                    raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+            elif raw_total is None or int(raw_total) <= 0:
                 raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
             changed = _mark_item_paid(conn, item_type, item_id, sid, paid_amount_cents=int(raw_total))
         if changed:
@@ -651,22 +699,34 @@ async def stripe_webhook(request: Request):
             if not _verify_stripe_sig(raw, sig, wh_secret):
                 raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
 
-            if event.get("type") == "checkout.session.completed":
-                if obj.get("payment_status") == "paid":
-                    item_type = meta.get("item_type")
-                    item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-                    if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
-                        obj_currency = (obj.get("currency") or "").strip().lower()
-                        if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
-                            raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
+            event_type = event.get("type")
+            is_settled_checkout = (
+                (event_type == "checkout.session.completed" and obj.get("payment_status") == "paid")
+                or event_type == "checkout.session.async_payment_succeeded"
+            )
+            if is_settled_checkout:
+                item_type = meta.get("item_type")
+                item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
+                if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
+                    obj_currency = (obj.get("currency") or "").strip().lower()
+                    if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
+                        raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
+                    changed = False
+                    try:
                         with pool.connection() as conn, conn.transaction():
                             _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
                             raw_total = obj.get("amount_total")
-                            if raw_total is None or int(raw_total) < expected_cents:
+                            if item_type in ("reservation", "program_registration"):
+                                if raw_total is None or int(raw_total) < expected_cents:
+                                    raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+                            elif raw_total is None or int(raw_total) <= 0:
                                 raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
                             changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"), paid_amount_cents=int(raw_total))
-                        if changed:
-                            record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
+                    except HTTPException as exc:
+                        if exc.status_code != 409:
+                            raise
+                    if changed:
+                        record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
         return {"received": True}
 
     return await run_in_threadpool(_process_stripe_webhook)

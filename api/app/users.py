@@ -24,7 +24,16 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import ROLE_PRESET_PERMISSIONS, effective_permissions, hash_password, is_reserved_platform_username, require_admin, require_admin_recent_reauth, require_not_demo_mode
+from .auth import (
+    ROLE_PRESET_PERMISSIONS,
+    effective_permissions,
+    hash_password,
+    is_reserved_platform_username,
+    issue_email_verification_token,
+    require_admin,
+    require_admin_recent_reauth,
+    require_not_demo_mode,
+)
 from .blog_utils import validate_optional_email
 from .db import pool
 from .registry import get_all_registered_modules
@@ -78,6 +87,7 @@ def _row_to_user(row) -> dict:
     explicit = list(row[6]) if len(row) > 6 and row[6] else []
     email = row[7] if len(row) > 7 and row[7] else ""
     title = row[8] if len(row) > 8 and row[8] else ""
+    email_verified = bool(row[9]) if len(row) > 9 else False
     return {
         "id": row[0],
         "username": row[1],
@@ -89,6 +99,7 @@ def _row_to_user(row) -> dict:
         "effective_permissions": effective_permissions(row[2], explicit),
         "email": email,
         "title": title,
+        "email_verified": email_verified,
     }
 
 
@@ -115,14 +126,14 @@ class UpdateUserIn(BaseModel):
 def list_users(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
         rows = conn.execute(
-            "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title "
+            "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title, COALESCE(email_verified, FALSE) "
             "FROM users ORDER BY id"
         ).fetchall()
     return [_row_to_user(r) for r in rows]
 
 
 @router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):
     require_not_demo_mode("Creating user accounts")
     username = body.username.strip()
     if not _USERNAME_RE.match(username):
@@ -135,6 +146,10 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
     clean_email = _validate_optional_email(body.email)
+    from .integrations import get_app_base_url, send_direct_email
+
+    base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
+    pending_verify_email: tuple[list[str], str, str] | None = None
     try:
         with pool.connection() as conn:
             if clean_email:
@@ -147,14 +162,22 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
             row = conn.execute(
                 "INSERT INTO users (username, email, title, password_hash, role, permissions, email_verified) "
                 "VALUES (%s, %s, %s, %s, %s, %s, FALSE) "
-                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title",
+                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, COALESCE(email_verified, FALSE)",
                 (username, clean_email, body.title.strip(), hash_password(password), body.role, Jsonb(clean_perms)),
             ).fetchone()
+            if clean_email and base_url:
+                pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username already exists") from exc
+
+    if pending_verify_email:
+        try:
+            send_direct_email(*pending_verify_email)
+        except Exception:
+            pass
 
     user = _row_to_user(row)
     user["generated_password"] = password
@@ -217,7 +240,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 "title = COALESCE(%s, title), "
                 "permissions = COALESCE(%s, permissions) "
                 "WHERE id = %s "
-                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title",
+                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, COALESCE(email_verified, FALSE)",
                 (
                     body.is_active,
                     body.role,
@@ -228,6 +251,8 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                     user_id,
                 ),
             ).fetchone()
+            if email_changed or body.is_active is False:
+                conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
             if body.is_active is False:
                 conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
                 conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
@@ -305,6 +330,56 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
         conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
     record_audit(admin["username"], "user.password_reset", "users", target[0], f"Reset password for '{target[1]}'")
     return {"id": target[0], "username": target[1], "generated_password": password}
+
+
+@router.post("/{user_id}/send-verification-email")
+def admin_send_verification_email(
+    user_id: int,
+    request: Request,
+    admin: dict = Depends(require_admin_recent_reauth),
+):
+    require_not_demo_mode("Sending email verification links")
+    from .integrations import get_app_base_url, send_direct_email
+    from .rate_limit import rate_limiter
+    from .tenancy import get_current_tenant_slug
+
+    base_url = get_app_base_url(request, require_configured=True)
+    if not base_url:
+        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
+
+    with pool.connection() as conn, conn.transaction():
+        target = conn.execute(
+            "SELECT id, username, email, is_active, COALESCE(email_verified, FALSE) FROM users WHERE id = %s FOR UPDATE",
+            (user_id,),
+        ).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="User not found")
+        if not target[3]:
+            raise HTTPException(status_code=400, detail="Cannot verify email for a disabled user")
+        target_email = (target[2] or "").strip()
+        if not target_email:
+            raise HTTPException(status_code=400, detail="User has no email address configured")
+        if bool(target[4]):
+            return {"ok": True, "already_verified": True, "message": "Email address is already verified."}
+        tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
+        allowed_acct, _, retry_after = rate_limiter.check("email_verify_account", f"{tenant_slug}:{target[0]}", 3, 3600)
+        if not allowed_acct:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many verification emails sent for this user. Please try again later.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        email_msg = issue_email_verification_token(conn, target[0], target[1], target_email, base_url)
+        record_audit(
+            admin["username"],
+            "user.email_verification_sent",
+            "users",
+            str(target[0]),
+            f"Sent email verification link to '{target[1]}' ({target_email})",
+            conn=conn,
+        )
+    send_direct_email(*email_msg)
+    return {"ok": True, "already_verified": False, "message": f"Verification link sent to {target_email}."}
 
 
 @router.delete("/{user_id}")

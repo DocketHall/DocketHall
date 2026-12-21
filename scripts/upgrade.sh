@@ -68,22 +68,71 @@ fi
 if [ -d /etc/civicdesk/gnupg ]; then
   export GNUPGHOME=/etc/civicdesk/gnupg
 fi
-git fetch --prune --tags
+UPGRADE_BRANCH="${CIVICDESK_UPGRADE_BRANCH:-main}"
+if ! [[ "$UPGRADE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+  echo "ERROR: Invalid CIVICDESK_UPGRADE_BRANCH '${UPGRADE_BRANCH}'" >&2
+  exit 1
+fi
+git fetch --prune origin "$UPGRADE_BRANCH"
+REMOTE_REF="origin/${UPGRADE_BRANCH}"
 # Verify git commit signatures by default; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
 if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
   if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
     echo "ERROR: CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}." >&2
     exit 1
   fi
-  git verify-commit FETCH_HEAD
+  git verify-commit "$REMOTE_REF"
 fi
-git merge --ff-only FETCH_HEAD
+git merge --ff-only "$REMOTE_REF"
 FULL_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 NEW_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 echo "==> Deploying commit ${NEW_COMMIT}"
 write_status "running" "Updating containers to ${NEW_COMMIT}..." "$NEW_COMMIT"
 
-CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh
+update_persisted_tag() {
+  local envf="$1"
+  local new_tag="$2"
+  [ -f "$envf" ] && [ -w "$envf" ] || return 0
+  local tmpf="${envf}.tmp.$$"
+  (
+    umask 077
+    install -m 600 /dev/null "$tmpf"
+    if grep -q '^CIVICDESK_TAG=' "$envf"; then
+      awk -v tag="$new_tag" '
+        /^CIVICDESK_TAG=/ { print "CIVICDESK_TAG=" tag; next }
+        { print }
+      ' "$envf" > "$tmpf"
+    else
+      cat "$envf" > "$tmpf"
+      printf 'CIVICDESK_TAG=%q\n' "$new_tag" >> "$tmpf"
+    fi
+    mv -f "$tmpf" "$envf"
+  )
+}
+
+CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh
+if [[ "$FULL_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
+  update_persisted_tag "$ENV_FILE" "sha-${FULL_COMMIT}"
+fi
+
+if [ -d /etc/civicdesk/stacks ]; then
+  for stack_env in /etc/civicdesk/stacks/*.env; do
+    [ -r "$stack_env" ] || continue
+    stack_slug="$(basename "$stack_env" .env)"
+    if [[ "$stack_slug" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
+      echo "==> Upgrading secondary stack '${stack_slug}' to ${NEW_COMMIT}"
+      (
+        STACK_NAME="$stack_slug" \
+        CIVICDESK_ENV_FILE="$stack_env" \
+        CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" \
+        ./scripts/deploy.sh
+      )
+      if [[ "$FULL_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
+        update_persisted_tag "$stack_env" "sha-${FULL_COMMIT}"
+      fi
+    fi
+  done
+fi
 
 write_status "succeeded" "Upgraded to ${NEW_COMMIT}." "$NEW_COMMIT"
 echo "==> Upgrade complete at $(date -u)"

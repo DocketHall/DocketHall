@@ -201,11 +201,22 @@ CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
     token_hash  TEXT PRIMARY KEY,
     user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email       TEXT NOT NULL DEFAULT '',
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at  TIMESTAMPTZ NOT NULL,
     used_at     TIMESTAMPTZ
 );
+ALTER TABLE password_reset_tokens ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS password_reset_tokens_uid_idx ON password_reset_tokens(user_id);
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email       TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ NOT NULL,
+    used_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS email_verification_tokens_uid_idx ON email_verification_tokens(user_id);
 CREATE TABLE IF NOT EXISTS oidc_states (
     state       TEXT PRIMARY KEY,
     nonce       TEXT NOT NULL,
@@ -719,7 +730,7 @@ def demo_login(body: DemoLoginIn, response: Response):
 
 
 @router.post("/register", status_code=201)
-def register(body: RegisterIn, response: Response):
+def register(body: RegisterIn, response: Response, request: Request = None):
     """Self-service registration for citizen/contractor permit applicants."""
     require_not_demo_mode("Self-service registration")
     from psycopg.errors import UniqueViolation
@@ -736,11 +747,14 @@ def register(body: RegisterIn, response: Response):
         raise HTTPException(status_code=409, detail="Username is reserved")
 
     from .blog_utils import validate_optional_email
+    from .integrations import get_app_base_url, send_direct_email
 
     try:
         clean_email = validate_optional_email(body.email)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid email address format") from exc
+    base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
+    pending_verify_email: tuple[list[str], str, str] | None = None
     try:
         with pool.connection() as conn:
             dup_user = conn.execute(
@@ -767,6 +781,8 @@ def register(body: RegisterIn, response: Response):
                 "VALUES (%s, %s, now() + %s)",
                 (_token_hash(token), row[0], SESSION_TTL),
             )
+            if clean_email and base_url:
+                pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
             from .audit import record_audit
 
             record_audit(username, "auth.register", "user", str(row[0]), "Self-registered applicant account", conn=conn)
@@ -775,6 +791,12 @@ def register(body: RegisterIn, response: Response):
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username is already taken") from exc
+
+    if pending_verify_email:
+        try:
+            send_direct_email(*pending_verify_email)
+        except Exception:
+            pass
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -1119,6 +1141,88 @@ class PasswordResetConfirmIn(BaseModel):
 
 
 PASSWORD_RESET_TTL = timedelta(minutes=30)
+EMAIL_VERIFICATION_TTL = timedelta(hours=24)
+
+
+class EmailVerificationConfirmIn(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+
+
+def issue_email_verification_token(
+    conn,
+    user_id: int,
+    username: str,
+    email: str,
+    base_url: str,
+) -> tuple[list[str], str, str]:
+    """Create a 24-hour one-time email verification token bound to `(user_id, email)` and return `(to, subject, body)`."""
+    clean_email = email.strip()
+    raw_token = secrets.token_urlsafe(32)
+    conn.execute(
+        "DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL",
+        (user_id,),
+    )
+    conn.execute(
+        "INSERT INTO email_verification_tokens (token_hash, user_id, email, expires_at) "
+        "VALUES (%s, %s, %s, now() + %s)",
+        (_token_hash(raw_token), user_id, clean_email, EMAIL_VERIFICATION_TTL),
+    )
+    verify_url = f"{base_url.rstrip('/')}/?verify_email={raw_token}"
+    return (
+        [clean_email],
+        "[DocketHall] Verify Your Email Address",
+        (
+            f"Hello {username},\n\n"
+            "Please confirm this email address for your DocketHall account.\n"
+            f"Open this link within 24 hours to verify your email:\n{verify_url}\n\n"
+            "If you did not request this verification, you can safely ignore this email."
+        ),
+    )
+
+
+@router.post("/email-verification/confirm")
+def confirm_email_verification(body: EmailVerificationConfirmIn):
+    """Redeem a one-time email verification token and mark the user's matching email as verified."""
+    require_not_demo_mode("Email verification")
+    raw_token = (body.token or "").strip()
+    if not raw_token:
+        raise HTTPException(status_code=400, detail="Verification token is required")
+
+    thash = _token_hash(raw_token)
+    with pool.connection() as conn, conn.transaction():
+        trow = conn.execute(
+            "SELECT t.user_id, t.email, u.username, u.email "
+            "FROM email_verification_tokens t "
+            "JOIN users u ON u.id = t.user_id "
+            "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
+            "FOR UPDATE OF t",
+            (thash,),
+        ).fetchone()
+        if not trow:
+            raise HTTPException(status_code=400, detail="Invalid or expired email verification link")
+        uid, tok_email, uname, cur_email = trow[0], (trow[1] or "").strip(), trow[2], (trow[3] or "").strip()
+        if not cur_email or not tok_email or cur_email.lower() != tok_email.lower():
+            raise HTTPException(status_code=400, detail="Email address has changed since this verification link was sent")
+        claimed = conn.execute(
+            "UPDATE email_verification_tokens SET used_at = now() "
+            "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() "
+            "RETURNING user_id",
+            (thash,),
+        ).fetchone()
+        if not claimed:
+            raise HTTPException(status_code=400, detail="Invalid or expired email verification link")
+        conn.execute(
+            "UPDATE users SET email_verified = TRUE WHERE id = %s AND LOWER(email) = LOWER(%s)",
+            (uid, tok_email),
+        )
+        conn.execute(
+            "DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL",
+            (uid,),
+        )
+        from .audit import record_audit
+
+        record_audit(uname, "user.email_verified", "users", str(uid), f"Verified email address ({cur_email})", conn=conn)
+    return {"ok": True, "username": uname, "email": cur_email, "email_verified": True}
 
 
 @router.post("/password-reset/request")
@@ -1163,9 +1267,9 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
                 (uid,),
             )
             conn.execute(
-                "INSERT INTO password_reset_tokens (token_hash, user_id, expires_at) "
-                "VALUES (%s, %s, now() + %s)",
-                (_token_hash(raw_token), uid, PASSWORD_RESET_TTL),
+                "INSERT INTO password_reset_tokens (token_hash, user_id, email, expires_at) "
+                "VALUES (%s, %s, %s, now() + %s)",
+                (_token_hash(raw_token), uid, uemail, PASSWORD_RESET_TTL),
             )
             reset_url = f"{base_url}/?reset={raw_token}"
             pending_emails.append((
@@ -1199,7 +1303,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
     with pool.connection() as conn:
         with conn.transaction():
             trow = conn.execute(
-                "SELECT t.user_id, u.username, u.role "
+                "SELECT t.user_id, u.username, u.role, COALESCE(t.email, ''), COALESCE(u.email, '') "
                 "FROM password_reset_tokens t "
                 "JOIN users u ON u.id = t.user_id "
                 "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
@@ -1209,6 +1313,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             if not trow:
                 raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
             uid, uname, role = trow[0], trow[1], trow[2] or "applicant"
+            tok_email, cur_email = (trow[3] or "").strip(), (trow[4] or "").strip()
             if body.new_password.strip().lower() == uname.lower():
                 raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
             validate_password_strength(body.new_password, uname, role=role)
@@ -1220,10 +1325,15 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             ).fetchone()
             if not claimed:
                 raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+            verified_via_reset = bool(cur_email and (not tok_email or tok_email.lower() == cur_email.lower()))
             conn.execute(
-                "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
-                (hash_password(body.new_password), body.new_password == "admin", uid),
+                "UPDATE users SET password_hash = %s, is_default_password = %s, "
+                "email_verified = CASE WHEN %s THEN TRUE ELSE email_verified END "
+                "WHERE id = %s",
+                (hash_password(body.new_password), body.new_password == "admin", verified_via_reset, uid),
             )
+            if verified_via_reset:
+                conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (uid,))
             conn.execute("DELETE FROM sessions WHERE user_id = %s", (uid,))
 
     from .audit import record_audit

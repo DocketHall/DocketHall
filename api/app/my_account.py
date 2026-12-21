@@ -22,7 +22,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import _verify_recent_reauth_for_user, current_user, require_not_demo_mode
+from .auth import _verify_recent_reauth_for_user, current_user, issue_email_verification_token, require_not_demo_mode
 from .blog_utils import validate_optional_email
 from .crypto import decrypt_secret
 from .db import pool
@@ -50,11 +50,14 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
         email = validate_optional_email(body.email or "")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    email_changed = False
+    verified_after = False
     try:
         with pool.connection() as conn:
             cur_row = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
         cur_email = (cur_row[0] if cur_row else "") or ""
-        if email.lower() != cur_email.strip().lower():
+        email_changed = email.lower() != cur_email.strip().lower()
+        if email_changed:
             _verify_recent_reauth_for_user(request, user)
         with pool.connection() as conn, conn.transaction():
             if email:
@@ -64,14 +67,73 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
                 ).fetchone()
                 if dup:
                     raise HTTPException(status_code=409, detail="Email address is already in use")
-            conn.execute(
-                "UPDATE users SET email = %s, email_verified = CASE WHEN LOWER(email) = LOWER(%s) THEN email_verified ELSE FALSE END WHERE id = %s",
+            upd = conn.execute(
+                "UPDATE users SET email = %s, email_verified = CASE WHEN LOWER(email) = LOWER(%s) THEN email_verified ELSE FALSE END "
+                "WHERE id = %s RETURNING COALESCE(email_verified, FALSE)",
                 (email, email, user["id"]),
-            )
+            ).fetchone()
+            verified_after = bool(upd[0]) if upd else False
+            if email_changed:
+                conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated profile email")
-    return {"id": user["id"], "username": user["username"], "role": user["role"], "email": email}
+    return {
+        "id": user["id"],
+        "username": user["username"],
+        "role": user["role"],
+        "email": email,
+        "email_verified": verified_after,
+    }
+
+
+@router.post("/verify-email/request")
+def request_my_email_verification(request: Request, user: dict = Depends(_require_authenticated)):
+    require_not_demo_mode("Email verification")
+    if user.get("is_platform_support"):
+        raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile email")
+    from .integrations import get_app_base_url, send_direct_email
+    from .rate_limit import rate_limiter
+    from .tenancy import get_current_tenant_slug
+
+    with pool.connection() as conn:
+        urow = conn.execute(
+            "SELECT email, COALESCE(email_verified, FALSE) FROM users WHERE id = %s AND is_active = TRUE",
+            (user["id"],),
+        ).fetchone()
+    if not urow:
+        raise HTTPException(status_code=404, detail="User account not found")
+    cur_email = (urow[0] or "").strip()
+    if not cur_email:
+        raise HTTPException(status_code=400, detail="Save an email address on your profile before requesting verification")
+    if bool(urow[1]):
+        return {"ok": True, "already_verified": True, "message": "Your email address is already verified."}
+
+    base_url = get_app_base_url(request, require_configured=True)
+    if not base_url:
+        raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
+
+    tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
+    allowed_acct, _, retry_after = rate_limiter.check("email_verify_account", f"{tenant_slug}:{user['id']}", 3, 3600)
+    if not allowed_acct:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many verification emails requested. Please try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    with pool.connection() as conn, conn.transaction():
+        email_msg = issue_email_verification_token(conn, user["id"], user["username"], cur_email, base_url)
+        record_audit(
+            user["username"],
+            "user.email_verification_requested",
+            "users",
+            str(user["id"]),
+            f"Requested email verification for {cur_email}",
+            conn=conn,
+        )
+    send_direct_email(*email_msg)
+    return {"ok": True, "already_verified": False, "message": f"Verification link sent to {cur_email}."}
 
 
 @router.get("/summary")
@@ -79,7 +141,8 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
     enabled = set(get_enabled_module_ids())
     uid = user["id"]
     can_match_email = bool(user.get("email_verified"))
-    email = (user.get("email") or "").strip() if can_match_email else ""
+    raw_user_email = (user.get("email") or "").strip()
+    email = raw_user_email if can_match_email else ""
 
     permits: list[dict] = []
     inspections: list[dict] = []
@@ -298,7 +361,8 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
             "id": user["id"],
             "username": user["username"],
             "role": user["role"],
-            "email": email,
+            "email": raw_user_email,
+            "email_verified": can_match_email,
         },
         "enabled_modules": sorted(enabled),
         "stripe_enabled": stripe_enabled,
