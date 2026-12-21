@@ -17,6 +17,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 
 export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
@@ -24,6 +25,8 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
   const maxRound = docs.reduce((mx, d) => Math.max(mx, Number(d.revision_round || 1)), 1);
   const [docCat, setDocCat] = useState('Other');
   const [docRound, setDocRound] = useState(() => (permit.status === 'needs_info' ? Math.min(4, maxRound + 1) : maxRound));
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const showToast = useToast();
 
   useEffect(() => {
@@ -62,7 +65,10 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
                     type="button"
                     className="btn sm danger"
                     aria-label={`Remove ${d.title}`}
-                    onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}`, { method: 'DELETE' }))}
+                    onClick={async () => {
+                      if (!(await confirmAction({ message: `Remove "${d.title}"? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
+                      onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}`, { method: 'DELETE' }));
+                    }}
                   >
                     Remove
                   </button>
@@ -95,21 +101,33 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
           multiple
           hidden
           onChange={async (e) => {
-            for (const file of Array.from(e.target.files || [])) {
+            const input = e.target;
+            const files = Array.from(input.files || []);
+            const failed = [];
+            setUploading(true);
+            setUploadError('');
+            for (const file of files) {
               const fd = new FormData();
               fd.append('file', file);
               fd.append('doc_category', docCat);
               fd.append('revision_round', String(docRound));
-              onUpdated(await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
+              try {
+                onUpdated(await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
+              } catch (err) {
+                failed.push(`${file.name}: ${err.message}`);
+              }
             }
-            e.target.value = '';
-            showToast('Document(s) uploaded', 'ok');
+            input.value = '';
+            setUploading(false);
+            if (failed.length) setUploadError(`Not uploaded: ${failed.join('; ')}`);
+            if (files.length > failed.length) showToast(`${files.length - failed.length} document(s) uploaded`, 'ok');
           }}
         />
-        <button type="button" className="btn sm" onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
-          + Upload Document
+        <button type="button" className="btn sm" disabled={uploading} onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
+          {uploading ? 'Uploading…' : '+ Upload Document'}
         </button>
       </div>
+      {uploadError && <div className="error-msg" role="alert">{uploadError}</div>}
       {permit.status === 'needs_info' && (
         <div className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
           Revisions requested — uploads default to Round {docRound} (v{docRound}).

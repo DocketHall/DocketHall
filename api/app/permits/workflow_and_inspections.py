@@ -639,6 +639,10 @@ def update_inspection(
     checklist_json = json.dumps(_clean_checklist(body.checklist)) if body.checklist is not None else None
     with pool.connection() as conn, conn.transaction():
         permit = _get_permit_or_404(conn, permit_id)
+        before = conn.execute(
+            "SELECT result, scheduled_date, requested_window FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
+            (insp_id, permit_id),
+        ).fetchone()
         applicant_email = _resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
         if body.result in ("passed", "failed", "partial"):
@@ -656,7 +660,7 @@ def update_inspection(
                 "checklist = COALESCE(%s::jsonb, checklist), "
                 "signature_data = COALESCE(%s, signature_data), "
                 "signed_by = COALESCE(%s, signed_by){} "
-                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result"
+                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, requested_window"
             ).format(comp_clause),
             (
                 body.scheduled_date.strip() if body.scheduled_date is not None else None,
@@ -691,11 +695,14 @@ def update_inspection(
         user["username"],
         request=request,
     )
-    if applicant_email:
+    # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes.
+    if applicant_email and before and tuple(before) != tuple(row[1:4]):
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Inspection Updated ({row[1].title()}) — Permit {permit['permit_number']}",
-            f"Inspection '{row[0]}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row[1]}'.",
+            f"Inspection '{row[0]}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row[1]}'"
+            + (f" for {row[2]}" + (f" ({row[3]})" if row[3] else "") if row[1] == "scheduled" and row[2] else "")
+            + ".",
             link_path="/app#my-permits",
             request=request,
         )

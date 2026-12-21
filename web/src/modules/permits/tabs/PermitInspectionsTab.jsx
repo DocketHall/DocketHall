@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 
 export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
@@ -33,6 +34,13 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
   const inspections = permit.inspections || [];
   const docs = permit.documents || [];
 
+  async function patchInspection(ins, body) {
+    onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }));
+  }
+
   return (
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
@@ -46,6 +54,8 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
           onSubmit={async (e) => {
             e.preventDefault();
+            if (busy) return;
+            setBusy(true);
             try {
               const updated = await api(`/api/permits/${permit.id}/inspections`, {
                 method: 'POST',
@@ -64,6 +74,8 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
               onUpdated(updated);
             } catch (err) {
               showToast(err.message, 'error');
+            } finally {
+              setBusy(false);
             }
           }}
         >
@@ -107,7 +119,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
             <label htmlFor="permitinspectionstab-notes">Notes</label>
             <input id="permitinspectionstab-notes" placeholder="Access instructions or notes" value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} />
           </div>
-          <button type="submit" className="btn sm primary">{isManager ? 'Schedule Inspection' : 'Request Inspection'}</button>
+          <button type="submit" className="btn sm primary" disabled={busy}>{isManager ? 'Schedule Inspection' : 'Request Inspection'}</button>
         </form>
       )}
 
@@ -145,16 +157,11 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                     </td>
                     <td>
                       {isManager ? (
-                        <select aria-label="Result"
+                        <select aria-label={`Result of ${ins.inspection_type}`}
                           className="btn sm"
                           style={{ width: 'auto' }}
                           value={ins.result}
-                          onChange={async (e) => {
-                            onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ result: e.target.value }),
-                            }));
-                          }}
+                          onChange={(e) => patchInspection(ins, { result: e.target.value })}
                         >
                           <option value="scheduled">Scheduled</option>
                           <option value="passed">Passed</option>
@@ -175,7 +182,10 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                           type="button"
                           className="btn sm danger"
                           aria-label={`Remove inspection ${ins.inspection_type || ins.id}`}
-                          onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' }))}
+                          onClick={async () => {
+                            if (!(await confirmAction({ message: `Remove the ${ins.inspection_type} inspection and its checklist?`, confirmLabel: 'Remove', danger: true }))) return;
+                            onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' }));
+                          }}
                         >
                           Remove
                         </button>
@@ -197,34 +207,28 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                                 <span style={{ flex: 2, minWidth: 220 }}>{ci.item}</span>
                                 {isManager ? (
                                   <>
-                                    <select aria-label="Filter permit inspections"
+                                    <select aria-label={`Status of ${ci.item}`}
                                       className="btn sm"
                                       style={{ width: 'auto' }}
                                       value={ci.status || 'pending'}
-                                      onChange={async (e) => {
-                                        const next = cl.map((x, j) => (j === idx ? { ...x, status: e.target.value } : x));
-                                        onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, {
-                                          method: 'PATCH',
-                                          body: JSON.stringify({ checklist: next }),
-                                        }));
-                                      }}
+                                      onChange={(e) => patchInspection(ins, {
+                                        checklist: cl.map((x, j) => (j === idx ? { ...x, status: e.target.value } : x)),
+                                      })}
                                     >
                                       <option value="pending">Pending</option>
                                       <option value="pass">Pass</option>
                                       <option value="fail">Fail</option>
                                       <option value="na">N/A</option>
                                     </select>
-                                    <input aria-label="Field note (optional)"
+                                    <input aria-label={`Field note for ${ci.item} (optional)`}
                                       style={{ flex: 1, minWidth: 140 }}
                                       placeholder="Field note (optional)"
                                       defaultValue={ci.note || ''}
                                       onBlur={async (e) => {
                                         if ((e.target.value || '') === (ci.note || '')) return;
-                                        const next = cl.map((x, j) => (j === idx ? { ...x, note: e.target.value } : x));
-                                        onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, {
-                                          method: 'PATCH',
-                                          body: JSON.stringify({ checklist: next }),
-                                        }));
+                                        await patchInspection(ins, {
+                                          checklist: cl.map((x, j) => (j === idx ? { ...x, note: e.target.value } : x)),
+                                        });
                                       }}
                                     />
                                   </>
@@ -243,12 +247,10 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                             onSubmit={async (e) => {
                               e.preventDefault();
                               if (!newCheckItem.trim()) return;
-                              const next = [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }];
+                              await patchInspection(ins, {
+                                checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
+                              });
                               setNewCheckItem('');
-                              onUpdated(await api(`/api/permits/${permit.id}/inspections/${ins.id}`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({ checklist: next }),
-                              }));
                             }}
                           >
                             <input aria-label="Add custom checklist item"
@@ -270,7 +272,8 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                                 className="sr-only"
                                 disabled={busy}
                                 onChange={async (e) => {
-                                  const f = e.target.files?.[0];
+                                  const input = e.target;
+                                  const f = input.files?.[0];
                                   if (!f) return;
                                   const fd = new FormData();
                                   fd.append('file', f);
@@ -286,6 +289,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                                     showToast(err.message, 'error');
                                   } finally {
                                     setBusy(false);
+                                    input.value = '';
                                   }
                                 }}
                               />

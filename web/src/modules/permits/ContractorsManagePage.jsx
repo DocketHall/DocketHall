@@ -15,12 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { changedFields } from './useRecordForm.js';
 
 const CONTRACTOR_TABS = ['directory', 'add'];
 
@@ -62,23 +63,31 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [editId, setEditId] = useState(null);
+  const [original, setOriginal] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [openPermitsId, setOpenPermitsId] = useState(null);
   const [permitsByCid, setPermitsByCid] = useState({});
   const showToast = useToast();
 
+  const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (statusFilter) params.set('status', statusFilter);
     const qs = params.toString() ? `?${params.toString()}` : '';
     const rows = await api(`/api/permits/contractors${qs}`);
-    setItems(Array.isArray(rows) ? rows : []);
+    if (seq === loadSeqRef.current) setItems(Array.isArray(rows) ? rows : []);
   }, [q, statusFilter]);
 
   useEffect(() => {
-    load().catch((e) => showToast(e.message, 'error'));
-  }, [load, showToast]);
+    let active = true;
+    load()
+      .then(() => { if (active) setLoadError(''); })
+      .catch((e) => { if (active) setLoadError(e.message || 'The list could not be loaded.'); });
+    return () => { active = false; };
+  }, [load]);
 
   useEffect(() => {
     const onAiAction = () => load().catch(() => {});
@@ -105,7 +114,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         notes: form.notes.trim(),
       };
       if (editId) {
-        await api(`/api/permits/contractors/${editId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/permits/contractors/${editId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, original)) });
         showToast('Contractor license updated', 'ok');
       } else {
         await api('/api/permits/contractors', { method: 'POST', body: JSON.stringify(payload) });
@@ -152,6 +161,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           <button
             type="button"
             className="btn sm"
+            aria-label={`${d.is_superseded ? 'Restore' : 'Supersede'} ${d.filename || d.title || 'document'}`}
             style={{ padding: '0 .35rem', fontSize: '.72rem' }}
             onClick={async () => {
               await api(`/api/permits/contractors/${c.id}/documents/${d.id}/supersede`, { method: 'PATCH' });
@@ -166,6 +176,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             aria-label={`Remove document ${d.title || d.filename || ''}`}
             style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', fontSize: '.78rem' }}
             onClick={async () => {
+              if (!(await confirmAction({ message: `Remove "${d.filename || d.title || 'this document'}" from ${c.business_name}? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
               await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
               showToast('Document removed', 'ok');
               await load();
@@ -391,7 +402,12 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           </div>
         </div>
 
-        {items.length === 0 ? (
+        {loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError}{' '}
+            <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
+          </div>
+        ) : items.length === 0 ? (
           <p className="muted">No contractor or business licenses match your filter.</p>
         ) : (
           <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" style={{ overflowX: 'auto' }}>
@@ -467,6 +483,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                         aria-label={`Edit contractor ${c.business_name || c.license_number}`}
                         onClick={() => {
                           setEditId(c.id);
+                          setOriginal(c);
                           setTab('add');
                           setForm({
                             license_number: c.license_number || '',
@@ -492,7 +509,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm danger"
-                        aria-label={`Delete contractor ${c.company_name || c.name}`}
+                        aria-label={`Delete contractor ${c.business_name || c.license_number}`}
                         onClick={async () => {
                           if (!(await confirmAction(`Delete license "${c.license_number}"?`))) return;
                           await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });

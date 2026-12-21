@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useRecordForm } from './useRecordForm.js';
 
 const LICENSE_TYPES = [
   'General Contractor',
@@ -51,31 +52,14 @@ export default function ContractorProfileCard({ userEmail = '' }) {
   const showToast = useToast();
   const [loading, setLoading] = useState(true);
   const [contractor, setContractor] = useState(null);
-  const [form, setForm] = useState({ ...EMPTY_PROFILE, email: userEmail || '' });
   const [saving, setSaving] = useState(false);
   const [uploadingCoi, setUploadingCoi] = useState(false);
 
-  const syncForm = useCallback((c) => {
-    if (!c) {
-      setForm({ ...EMPTY_PROFILE, email: userEmail || '' });
-      return;
-    }
-    setForm({
-      license_number: c.license_number || '',
-      business_name: c.business_name || '',
-      license_type: c.license_type || 'General Contractor',
-      contact_name: c.contact_name || '',
-      email: c.email || userEmail || '',
-      phone: c.phone || '',
-      address: c.address || '',
-      license_expires_at: c.license_expires_at || '',
-      insurance_carrier: c.insurance_carrier || '',
-      insurance_policy_no: c.insurance_policy_no || '',
-      insurance_expires_at: c.insurance_expires_at || '',
-      bond_amount: c.bond_amount || '',
-      bond_expires_at: c.bond_expires_at || '',
-    });
-  }, [userEmail]);
+  const record = useRecordForm(contractor?.id ?? null, {
+    ...Object.fromEntries(Object.entries(EMPTY_PROFILE).map(([k, empty]) => [k, contractor?.[k] || empty])),
+    email: contractor?.email || userEmail || '',
+  });
+  const { form, setForm } = record;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,13 +67,12 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       const res = await api('/api/permits/contractors/mine');
       const c = res?.contractor || null;
       setContractor(c);
-      syncForm(c);
     } catch (err) {
       showToast(err.message || 'Could not load contractor registration', 'error');
     } finally {
       setLoading(false);
     }
-  }, [showToast, syncForm]);
+  }, [showToast]);
 
   useEffect(() => {
     load();
@@ -100,11 +83,11 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     setSaving(true);
     try {
       const res = contractor
-        ? await api('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(form) })
+        ? await api('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()) })
         : await api('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
       const next = res?.contractor || null;
+      record.markSaved();
       setContractor(next);
-      syncForm(next);
       showToast(
         contractor
           ? (next?.status === 'pending' ? 'Registration updated and sent for staff review' : 'Contact details updated')
@@ -129,7 +112,6 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       const res = await api('/api/permits/contractors/mine/coi', { method: 'POST', body: fd });
       const next = res?.contractor || null;
       setContractor(next);
-      syncForm(next);
       showToast('Certificate of Insurance uploaded and sent for staff verification', 'ok');
     } catch (err) {
       showToast(err.message || 'Failed to upload COI', 'error');
@@ -171,9 +153,9 @@ export default function ContractorProfileCard({ userEmail = '' }) {
         </div>
       )}
 
-      {contractor && contractor.issues?.length > 0 && (
+      {contractor && contractor.compliance_issues?.length > 0 && (
         <div role="alert" style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', fontSize: '.86rem', color: '#991b1b' }}>
-          <strong>Compliance Notice:</strong> {contractor.issues.join('; ')}
+          <strong>Compliance Notice:</strong> {contractor.compliance_issues.join('; ')}
         </div>
       )}
 

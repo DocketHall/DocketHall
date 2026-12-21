@@ -17,12 +17,15 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import ActionMenu from '../../core/ActionMenu.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate, PERMIT_PREFILL_STORAGE_KEY } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
+import { pushAppUrl } from '../../core/useUrlTab.js';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
-import { buildPermitPaymentUrl, hasPayableFee } from './paymentUrl.js';
+import { buildPermitPaymentUrl, hasPayableFee, payableAmount } from './paymentUrl.js';
+import { useRecordForm } from './useRecordForm.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 const MarkdownMessage = React.lazy(() => import('../../core/MarkdownMessage.jsx'));
 import PermitFeesTab from './tabs/PermitFeesTab.jsx';
@@ -33,18 +36,26 @@ import PermitInspectionsTab from './tabs/PermitInspectionsTab.jsx';
 
 export default function PermitDetailWorkspace({ permit, isManager = false, inspectionsEnabled = true, onUpdated, onBack }) {
   const [tab, setTab] = useState('overview');
-  const [status, setStatus] = useState(permit.status);
-  const [fee, setFee] = useState(permit.fee_amount || '');
-  const [payStatus, setPayStatus] = useState(permit.payment_status || 'unpaid');
-  const [expiresAt, setExpiresAt] = useState(permit.expires_at || '');
-  const [notes, setNotes] = useState(permit.review_notes || '');
+  const review = useRecordForm(permit.id, {
+    status: permit.status,
+    fee_amount: permit.fee_amount || '',
+    payment_status: permit.payment_status || 'unpaid',
+    expires_at: permit.expires_at || '',
+    review_notes: permit.review_notes || '',
+  });
+  const { status, fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, review_notes: notes } = review.form;
+  const setReview = (key) => (e) => {
+    const { value } = e.target;
+    review.setForm((f) => ({ ...f, [key]: value }));
+  };
   const [staffUsers, setStaffUsers] = useState([]);
-  const [watcherIds, setWatcherIds] = useState(() => (permit.watchers || []).map((w) => w.user_id));
+  const watchers = useRecordForm(permit.id, { ids: (permit.watchers || []).map((w) => w.user_id) });
+  const watcherIds = watchers.form.ids;
   const [watchersBusy, setWatchersBusy] = useState(false);
   const [contractorCheck, setContractorCheck] = useState(null);
   const [registeredContractors, setRegisteredContractors] = useState([]);
   const [editingDetails, setEditingDetails] = useState(false);
-  const [details, setDetails] = useState({
+  const detailsForm = useRecordForm(permit.id, {
     applicant_name: permit.applicant_name || '',
     applicant_email: permit.applicant_email || '',
     applicant_phone: permit.applicant_phone || '',
@@ -60,7 +71,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     project_description: permit.project_description || '',
     project_name: permit.project_name || '',
   });
-  const [customData, setCustomData] = useState(permit.custom_data || {});
+  const { form: details, setForm: setDetails } = detailsForm;
+  const customForm = useRecordForm(permit.id, permit.custom_data || {});
+  const { form: customData, setForm: setCustomData } = customForm;
   const [customFieldDefs, setCustomFieldDefs] = useState([]);
   const [linkCandidates, setLinkCandidates] = useState([]);
   const [linkTargetId, setLinkTargetId] = useState('');
@@ -137,14 +150,6 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
 
   useEffect(() => {
     setAiError('');
-    setStatus(permit.status);
-    setFee(permit.fee_amount || '');
-    setPayStatus(permit.payment_status || 'unpaid');
-    setExpiresAt(permit.expires_at || '');
-    setNotes(permit.review_notes || '');
-    setOverrideChecks(false);
-    setOverrideUnpaidBalance(false);
-    setWatcherIds((permit.watchers || []).map((w) => w.user_id));
     if (isManager) {
       api('/api/permits/staff-users')
         .then((u) => setStaffUsers(Array.isArray(u) ? u : []))
@@ -174,36 +179,32 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         })
         .catch(() => {});
     }
-    setDetails({
-      applicant_name: permit.applicant_name || '',
-      applicant_email: permit.applicant_email || '',
-      applicant_phone: permit.applicant_phone || '',
-      property_address: permit.property_address || '',
-      building_name: permit.building_name || '',
-      suite_name: permit.suite_name || '',
-      parcel_id: permit.parcel_id || '',
-      owner_name: permit.owner_name || '',
-      contractor_id: permit.contractor_id ? String(permit.contractor_id) : '',
-      contractor_name: permit.contractor_name || '',
-      contractor_license: permit.contractor_license || '',
-      estimated_value: permit.estimated_value || '',
-      project_description: permit.project_description || '',
-      project_name: permit.project_name || '',
-    });
-    setCustomData(permit.custom_data || {});
-    setEditingDetails(false);
-    if (permit.contractor_id) {
-      api(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(permit.contractor_id)}`)
-        .then(setContractorCheck)
-        .catch(() => setContractorCheck(null));
-    } else if ((permit.contractor_license || '').trim()) {
-      api(`/api/permits/contractors/check?license=${encodeURIComponent(permit.contractor_license.trim())}`)
-        .then(setContractorCheck)
-        .catch(() => setContractorCheck(null));
-    } else {
-      setContractorCheck(null);
-    }
   }, [isManager, permit]);
+
+  // Overrides are a decision about one status change, so they never carry over to the next.
+  useEffect(() => {
+    setOverrideChecks(false);
+    setOverrideUnpaidBalance(false);
+  }, [permit.id, permit.status]);
+
+  useEffect(() => {
+    setEditingDetails(false);
+  }, [permit.id]);
+
+  useEffect(() => {
+    const license = (permit.contractor_license || '').trim();
+    const qs = permit.contractor_id
+      ? `contractor_id=${encodeURIComponent(permit.contractor_id)}`
+      : (license ? `license=${encodeURIComponent(license)}` : '');
+    let active = true;
+    setContractorCheck(null);
+    if (qs) {
+      api(`/api/permits/contractors/check?${qs}`)
+        .then((res) => { if (active) setContractorCheck(res); })
+        .catch(() => {});
+    }
+    return () => { active = false; };
+  }, [permit.contractor_id, permit.contractor_license]);
 
   useEffect(() => {
     if (!isManager) return;
@@ -229,24 +230,16 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
       .catch(() => {});
   }, [permit.id, permit.permit_type_id]);
 
+  // The app shell confirms online payments; show the result here.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const sid = params.get('session_id');
-    if (params.get('payment') === 'success' && sid) {
-      api('/api/payments/verify-session', {
-        method: 'POST',
-        body: JSON.stringify({ session_id: sid }),
-      })
-        .then((res) => {
-          if (res?.paid && res?.item_type === 'permit' && res?.item_id === permit.id) {
-            showToast('Payment confirmed!', 'ok');
-            api(`/api/permits/${permit.id}`).then((u) => onUpdated?.(u)).catch(() => {});
-          }
-          window.history.replaceState({}, '', window.location.pathname + window.location.hash);
-        })
-        .catch(() => {});
-    }
-  }, [permit.id, onUpdated, showToast]);
+    const refresh = () => {
+      api(`/api/permits/${permit.id}`).then((u) => onUpdated?.(u)).catch(() => {});
+    };
+    window.addEventListener('dockethall:payment-verified', refresh);
+    return () => window.removeEventListener('dockethall:payment-verified', refresh);
+  }, [permit.id, onUpdated]);
+
+  const amountDue = payableAmount(permit);
 
   const workflow = permit.workflow_steps || [];
   const inspections = permit.inspections || [];
@@ -261,12 +254,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     && inspections.every((i) => i.result === 'passed')
   );
 
-  const escrowBalance = (permit.fee_entries || []).reduce((acc, fe) => {
-    const amt = Number(fe.amount || 0);
-    if (fe.entry_type === 'escrow_deposit') return acc + amt;
-    if (fe.entry_type === 'escrow_draw' || fe.entry_type === 'escrow_refund') return acc - amt;
-    return acc;
-  }, 0);
+  const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
 
   const issuanceIssues = [];
   if (status === 'issued' && permit.status !== 'issued') {
@@ -276,8 +264,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     if (contractorCheck?.matched && !contractorCheck.compliant) {
       issuanceIssues.push(`Contractor compliance blocked: ${(contractorCheck.issues || []).join('; ')}`);
     }
-    if (payStatus === 'unpaid' && hasPayableFee(fee)) {
-      issuanceIssues.push(`Assessed fee (${fee}) is still unpaid`);
+    const unpaidFee = 'fee_amount' in review.changes() ? (hasPayableFee(fee) ? fee : '') : amountDue;
+    if (payStatus === 'unpaid' && unpaidFee) {
+      issuanceIssues.push(`Assessed fee (${unpaidFee}) is still unpaid`);
     }
     const openSteps = workflow.filter((w) => ['pending', 'in_progress', 'revisions_required'].includes(w.status));
     if (openSteps.length > 0) {
@@ -334,8 +323,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       prerequisite_permit_id: permit.id,
                     }));
                   } catch {}
-                  window.history.pushState(null, '', '/app/permits-apply');
-                  window.dispatchEvent(new PopStateEvent('popstate'));
+                  pushAppUrl('/app/permits-apply');
                 },
               },
               {
@@ -347,7 +335,24 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 key: 'co',
                 label: 'Certificate of Occupancy PDF',
                 hidden: !(permit.status === 'issued' || permit.status === 'closed'),
-                onClick: () => window.open(`/api/permits/${permit.id}/certificate-of-occupancy`, '_blank', 'noopener,noreferrer'),
+                onClick: async () => {
+                  const latest = {};
+                  for (const i of inspections) {
+                    if (i.result !== 'cancelled') latest[(i.inspection_type || '').trim().toLowerCase()] = i.result;
+                  }
+                  const results = Object.values(latest);
+                  const ready = results.includes('passed') && results.every((x) => x === 'passed');
+                  let force = '';
+                  if (isManager && !ready) {
+                    if (!(await confirmAction({
+                      message: 'Not every inspection on this permit has passed. Issue the certificate anyway?',
+                      confirmLabel: 'Issue Certificate',
+                      danger: true,
+                    }))) return;
+                    force = '?force=true';
+                  }
+                  window.open(`/api/permits/${permit.id}/certificate-of-occupancy${force}`, '_blank', 'noopener,noreferrer');
+                },
               },
             ]}
           />
@@ -394,7 +399,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               </button>
             ) : balance > 0 && externalPayUrl ? (
               <a
-                href={buildPermitPaymentUrl(externalPayUrl, { ...permit, fee_amount: fmtUsd(balance) })}
+                href={buildPermitPaymentUrl(externalPayUrl, permit)}
                 target="_blank"
                 rel="noreferrer"
                 style={{
@@ -470,11 +475,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
           </div>
           <div className="field" style={{ marginBottom: '.65rem' }}>
-            <label>Staff Member(s) *</label>
+            <span id="send-review-staff" style={{ fontWeight: 600, fontSize: '.86rem' }}>Staff Member(s) *</span>
             {staffUsers.length === 0 ? (
               <div className="muted" style={{ fontSize: '.84rem' }}>No active staff users configured.</div>
             ) : (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem .85rem' }}>
+              <div role="group" aria-labelledby="send-review-staff" style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem .85rem' }}>
                 {staffUsers.map((u) => {
                   const checked = sendUserIds.includes(u.id);
                   const lbl = u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`;
@@ -758,7 +763,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <button
                     type="button"
                     className="btn sm"
-                    onClick={() => setEditingDetails(v => !v)}
+                    onClick={() => {
+                      detailsForm.reset();
+                      setEditingDetails(v => !v);
+                    }}
                   >
                     {editingDetails ? 'Cancel' : 'Edit Details'}
                   </button>
@@ -770,15 +778,19 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   style={{ display: 'grid', gap: '.55rem' }}
                   onSubmit={async (e) => {
                     e.preventDefault();
+                    const changed = detailsForm.changes();
+                    if (!Object.keys(changed).length) {
+                      setEditingDetails(false);
+                      return;
+                    }
+                    if ('contractor_id' in changed) changed.contractor_id = Number(changed.contractor_id) || 0;
                     setBusy(true);
                     try {
                       const updated = await api(`/api/permits/${permit.id}`, {
                         method: 'PATCH',
-                        body: JSON.stringify({
-                          ...details,
-                          contractor_id: details.contractor_id ? Number(details.contractor_id) : 0,
-                        }),
+                        body: JSON.stringify(changed),
                       });
+                      detailsForm.markSaved();
                       showToast(`Saved details for ${permit.permit_number}`, 'ok');
                       setEditingDetails(false);
                       onUpdated(updated);
@@ -966,21 +978,22 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
+                    const changed = review.changes();
+                    if (!Object.keys(changed).length) {
+                      showToast('No changes to save');
+                      return;
+                    }
                     setBusy(true);
                     try {
                       const updated = await api(`/api/permits/${permit.id}`, {
                         method: 'PATCH',
                         body: JSON.stringify({
-                          status,
-                          fee_amount: fee.trim(),
-                          payment_status: payStatus,
-                          expires_at: expiresAt,
-                          review_notes: notes.trim(),
-                          override_compliance: overrideChecks,
-                          override_gates: overrideChecks,
-                          override_unpaid_balance: overrideUnpaidBalance,
+                          ...changed,
+                          ...(overrideChecks ? { override_compliance: true, override_gates: true } : {}),
+                          ...(overrideUnpaidBalance ? { override_unpaid_balance: true } : {}),
                         }),
                       });
+                      review.markSaved();
                       showToast(`Updated ${permit.permit_number}`, 'ok');
                       onUpdated(updated);
                     } catch (err) {
@@ -993,7 +1006,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-status">Status</label>
-                      <select id="permitdetailworkspace-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                      <select id="permitdetailworkspace-status" value={status} onChange={setReview('status')}>
+                        {permit.status === 'draft' && <option value="draft">Draft</option>}
                         <option value="submitted">Submitted</option>
                         <option value="under_review">Under Review</option>
                         <option value="needs_info">Needs Info</option>
@@ -1004,7 +1018,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       </select>
                     </div>
                     <div className="field" style={{ flex: 1 }}>
-                      <label>Active Reviewers</label>
+                      <span style={{ fontWeight: 600, fontSize: '.86rem' }}>Active Reviewers</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
                         {outstandingTags.length > 0 ? outstandingTags.map((t) => (
                           <span key={t.id} className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
@@ -1028,11 +1042,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
-                      <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" value={fee} onChange={(e) => setFee(e.target.value)} />
+                      <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" value={fee} onChange={setReview('fee_amount')} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
-                      <select id="permitdetailworkspace-payment-status" value={payStatus} onChange={(e) => setPayStatus(e.target.value)}>
+                      <select id="permitdetailworkspace-payment-status" value={payStatus} onChange={setReview('payment_status')}>
                         <option value="unpaid">Unpaid</option>
                         <option value="paid">Paid</option>
                         <option value="waived">Waived</option>
@@ -1042,12 +1056,12 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
-                      <input id="permitdetailworkspace-expiration-date-optional" type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                      <input id="permitdetailworkspace-expiration-date-optional" type="date" value={expiresAt} onChange={setReview('expires_at')} />
                     </div>
                   </div>
                   <div className="field" style={{ marginBottom: '.65rem' }}>
                     <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
-                    <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} value={notes} onChange={setReview('review_notes')} />
                   </div>
                   {issuanceIssues.length > 0 && (
                     <div
@@ -1138,9 +1152,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                onChange={() => setWatcherIds((prev) => (
-                                  checked ? prev.filter((id) => id !== u.id) : [...prev, u.id]
-                                ))}
+                                onChange={() => watchers.setForm((prev) => ({
+                                  ids: checked ? prev.ids.filter((id) => id !== u.id) : [...prev.ids, u.id],
+                                }))}
                               />
                               <span>{u.username}</span>
                               {(u.title || u.role) && <span className="muted" style={{ fontSize: '.76rem' }}>({u.title || u.role})</span>}
@@ -1159,6 +1173,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                               method: 'PUT',
                               body: JSON.stringify({ user_ids: watcherIds }),
                             });
+                            watchers.markSaved();
                             showToast('Permit watchers updated', 'ok');
                             onUpdated(updated);
                           } catch (err) {
@@ -1178,7 +1193,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
                   <div><strong>Status:</strong> {permit.status.replace('_', ' ')}</div>
                   <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({permit.payment_status})</div>
-                  {paymentsEnabled && permit.payment_status === 'unpaid' && hasPayableFee(permit.fee_amount) && (
+                  {paymentsEnabled && amountDue && (
                     <div style={{ margin: '.45rem 0' }}>
                       <button
                         type="button"
@@ -1186,11 +1201,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         disabled={busy}
                         onClick={startPermitCheckout}
                       >
-                        Pay Fee Online ({permit.fee_amount})
+                        Pay Fee Online ({amountDue})
                       </button>
                     </div>
                   )}
-                  {!paymentsEnabled && externalPayUrl && permit.payment_status === 'unpaid' && hasPayableFee(permit.fee_amount) && (
+                  {!paymentsEnabled && externalPayUrl && amountDue && (
                     <div style={{ margin: '.45rem 0' }}>
                       <a
                         className="btn sm primary"
@@ -1198,7 +1213,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Pay Fee Online{permit.fee_amount ? ` (${permit.fee_amount})` : ''}
+                        Pay Fee Online ({amountDue})
                       <span className="sr-only"> (opens in new tab)</span></a>
                     </div>
                   )}
@@ -1345,6 +1360,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                           method: 'PATCH',
                           body: JSON.stringify({ custom_data: customData }),
                         });
+                        customForm.markSaved();
                         onUpdated?.(updated);
                         showToast('Application form responses saved', 'ok');
                       } catch (err) {
@@ -1416,7 +1432,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         type="button"
                         className="btn sm danger"
                         disabled={busy}
+                        aria-label={`Unlink permit ${lp.permit_number}`}
                         onClick={async () => {
+                          if (!(await confirmAction({ message: `Remove the link to ${lp.permit_number}?`, confirmLabel: 'Unlink', danger: true }))) return;
                           setBusy(true);
                           try {
                             const updated = await api(`/api/permits/${permit.id}/links/${lp.link_id}`, { method: 'DELETE' });
@@ -1512,7 +1530,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
           <div>
             <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Status</dt>
-            <dd style={{ margin: '.15rem 0 0' }}>{permitStatusBadge(permit.status)}</dd>
+            <dd style={{ margin: '.15rem 0 0' }}><span className={permitStatusBadge(permit.status)}>{permit.status.replace('_', ' ')}</span></dd>
           </div>
           <div>
             <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Applicant</dt>

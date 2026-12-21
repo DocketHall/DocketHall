@@ -237,7 +237,6 @@ class TestRound42PermitFeeLedgerAndRenewals(unittest.TestCase):
         guard_src = ast.get_source_segment(src, _find_func(tree, "_require_mutable_fee_entry")) or ""
         self.assertIn('"stripe"', guard_src)
         self.assertIn('"payment"', guard_src)
-        self.assertIn('"paid"', guard_src)
 
         for fn_name in ("add_fee_entry", "update_fee_entry", "delete_fee_entry", "calculate_permit_fees"):
             fn_src = ast.get_source_segment(src, _find_func(tree, fn_name)) or ""
@@ -279,6 +278,12 @@ class TestRound42PermitFeeLedgerAndRenewals(unittest.TestCase):
         with self.assertRaises(HTTPException) as ctx:
             fr._require_mutable_fee_entry("payment", "paid", "check", action="modify")
         self.assertEqual(ctx.exception.status_code, 409)
+
+        # A recorded payment or refund is protected whatever its stored status
+        for entry_type in ("payment", "refund"):
+            with self.assertRaises(HTTPException) as ctx:
+                fr._require_mutable_fee_entry(entry_type, "unpaid", "check", action="delete")
+            self.assertEqual(ctx.exception.status_code, 409)
 
         # Concurrent renewal does not send duplicate email when ON CONFLICT returns None
         class _RenewalRaceConn(_FakeConnBase):

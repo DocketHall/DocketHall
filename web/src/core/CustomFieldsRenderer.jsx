@@ -169,11 +169,10 @@ export default function CustomFieldsRenderer({
                 const prevRow = tableVal[rowName] && typeof tableVal[rowName] === 'object' ? tableVal[rowName] : {};
                 const nextRow = { ...prevRow, [col]: cellVal };
                 if (col === 'existing' || col === 'proposed') {
-                  const auto = computeImperviousChange(
-                    col === 'existing' ? cellVal : nextRow.existing,
-                    col === 'proposed' ? cellVal : nextRow.proposed
-                  );
-                  if (auto !== '') nextRow.change = auto;
+                  // A total that can no longer be worked out is cleared; one typed by hand stays.
+                  const auto = computeImperviousChange(nextRow.existing, nextRow.proposed);
+                  const wasAuto = computeImperviousChange(prevRow.existing, prevRow.proposed) === String(prevRow.change ?? '');
+                  if (auto !== '' || wasAuto) nextRow.change = auto;
                 }
                 updateField(key, { ...tableVal, [rowName]: nextRow });
               };

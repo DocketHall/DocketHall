@@ -22,6 +22,19 @@ import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 
+/** Types with upfront pricing charge the category's base fee, whatever the item lists. */
+const chargesBaseFee = (type) => (
+  ['fixed_instant', 'base_plus_review'].includes(type?.pricing_mode) && Number(type?.base_fee_cents) > 0
+);
+
+function applicationFeeText(type, use) {
+  if (!chargesBaseFee(type)) return use?.fee_amount || 'Assessed upon review';
+  const usd = (cents) => `$${(Number(cents) / 100).toFixed(2)}`;
+  const surcharge = Number(type.state_surcharge_cents) > 0 ? ` + ${usd(type.state_surcharge_cents)} surcharge` : '';
+  const later = type.pricing_mode === 'base_plus_review' ? ' (review fees may be added)' : '';
+  return `${usd(type.base_fee_cents)}${surcharge}${later}`;
+}
+
 export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }) {
   const initialContact = useMemo(() => loadKnownContact(me), [me]);
   const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
@@ -57,11 +70,13 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [submitting, setSubmitting] = useState(false);
   const [draftId, setDraftId] = useState(null);
   const [draftNumber, setDraftNumber] = useState('');
+  const [submittedPermit, setSubmittedPermit] = useState(null);
   const [err, setErr] = useState('');
   const [projectGoal, setProjectGoal] = useState('');
   const [goalHint, setGoalHint] = useState('');
   const [activeBucket, setActiveBucket] = useState('');
   const fileRef = useRef(null);
+  const contractorSeqRef = useRef(0);
   const showToast = useToast();
 
   useEffect(() => {
@@ -176,15 +191,19 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       setSurveyNotice(null);
       return undefined;
     }
+    let active = true;
     const timer = setTimeout(() => {
       const qs = new URLSearchParams();
       if (addr) qs.set('address', addr);
       if (pid) qs.set('parcel_id', pid);
       api(`/api/permits/surveys/lookup?${qs.toString()}`)
-        .then((res) => setSurveyNotice(res?.count > 0 ? res.latest : null))
-        .catch(() => setSurveyNotice(null));
+        .then((res) => { if (active) setSurveyNotice(res?.count > 0 ? res.latest : null); })
+        .catch(() => { if (active) setSurveyNotice(null); });
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [propertyAddress, parcelId]);
 
   const selectedType = useMemo(
@@ -215,6 +234,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   };
 
   const saveOrSubmit = async (asDraft) => {
+    if (submitting) return;
     setErr('');
     setSubmitting(true);
     saveKnownContact({ name: applicantName, email: applicantEmail, phone: applicantPhone });
@@ -240,30 +260,46 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         accepted_terms: acceptedTerms,
       };
       let saved;
-      if (draftId) {
+      if (submittedPermit) {
+        saved = submittedPermit;
+      } else if (draftId) {
         saved = await api(`/api/permits/${draftId}/draft`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
       } else {
+        // With documents to attach, start as a draft: if an upload fails the application
+        // is not submitted without it, and trying again continues the same record.
+        const startAsDraft = asDraft || queuedDocs.length > 0;
         saved = await api('/api/permits', {
           method: 'POST',
           body: JSON.stringify({
             ...payload,
             prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null,
-            save_as_draft: asDraft,
+            save_as_draft: startAsDraft,
           }),
         });
+        if (startAsDraft) {
+          setDraftId(saved.id);
+          setDraftNumber(saved.permit_number || '');
+        } else {
+          setSubmittedPermit(saved);
+        }
       }
       for (const item of queuedDocs) {
         const fd = new FormData();
         fd.append('file', item.file);
         fd.append('doc_category', item.category);
-        await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
+        try {
+          await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
+        } catch (error) {
+          throw new Error(`"${item.file.name}" could not be uploaded: ${error.message} Your application is saved as draft ${saved.permit_number}. Remove the file or try again.`, { cause: error });
+        }
+        setQueuedDocs((prev) => prev.filter((q) => q !== item));
       }
-      setQueuedDocs([]);
-      if (draftId && !asDraft) {
+      if (!asDraft && (draftId || queuedDocs.length > 0)) {
         saved = await api(`/api/permits/${saved.id}/submit`, { method: 'POST' });
+        setSubmittedPermit(saved);
       }
       showToast(
         asDraft
@@ -443,7 +479,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               <label htmlFor="permit-use-sel">Permit Application / Use</label>
               <select id="permit-use-sel" required value={useId} onChange={(e) => setUseId(e.target.value)}>
                 {availableUses.map(u => (
-                  <option key={u.id} value={u.id}>{u.name}{u.fee_amount ? ` (${u.fee_amount})` : ''}</option>
+                  <option key={u.id} value={u.id}>{u.name}{!chargesBaseFee(selectedType) && u.fee_amount ? ` (${u.fee_amount})` : ''}</option>
                 ))}
               </select>
             </div>
@@ -622,7 +658,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                         onChange={async (e) => {
                           const val = e.target.value;
                           setContractorId(val);
+                          setContractorCheck(null);
                           if (!val) {
+                            contractorSeqRef.current += 1;
                             setContractorName('');
                             setContractorLicense('');
                             setContractorCheck(null);
@@ -633,12 +671,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                             setContractorName(match.business_name || '');
                             setContractorLicense(match.license_number || '');
                           }
-                          try {
-                            const res = await api(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`);
-                            setContractorCheck(res);
-                          } catch {
-                            setContractorCheck(null);
-                          }
+                          const seq = ++contractorSeqRef.current;
+                          const res = await api(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`).catch(() => null);
+                          if (seq === contractorSeqRef.current) setContractorCheck(res);
                         }}
                       >
                         <option value="">— Choose a registered contractor —</option>
@@ -771,7 +806,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           )}
 
           <div className="field" style={{ marginBottom: '.9rem' }}>
-            <label>Upload Supporting Documents (COI, Design Plans, Survey)</label>
+            <span style={{ fontWeight: 600, fontSize: '.86rem' }}>Upload Supporting Documents (COI, Design Plans, Survey)</span>
             <div className="row" style={{ marginBottom: '.4rem', alignItems: 'center' }}>
               <select aria-label="Document category" value={docCategory} onChange={(e) => setDocCategory(e.target.value)} style={{ width: 'auto' }}>
                 <option value="Certificate of Insurance">Certificate of Insurance</option>
@@ -851,10 +886,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           <div>
             <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Fee Schedule</dt>
             <dd style={{ margin: '.15rem 0 0', fontWeight: 600, color: 'var(--cd-primary)' }}>
-              {selectedUse?.fee_amount
-                || (selectedType?.base_fee_cents
-                  ? `$${(Number(selectedType.base_fee_cents) / 100).toFixed(2)}${selectedType.state_surcharge_cents ? ` + $${(Number(selectedType.state_surcharge_cents) / 100).toFixed(2)} surcharge` : ''}`
-                  : 'Assessed upon review')}
+              {applicationFeeText(selectedType, selectedUse)}
             </dd>
           </div>
           <div>

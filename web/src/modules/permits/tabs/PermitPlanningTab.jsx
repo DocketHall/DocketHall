@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
+import { useRecordForm } from '../useRecordForm.js';
 
 function buildPlanForm(permit) {
   return {
@@ -35,14 +36,11 @@ function buildPlanForm(permit) {
 }
 
 export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
-  const [planForm, setPlanForm] = useState(() => buildPlanForm(permit));
+  const plan = useRecordForm(permit.id, buildPlanForm(permit));
+  const { form: planForm, setForm: setPlanForm } = plan;
   const [newAbutting, setNewAbutting] = useState({ name: '', address: '', parcel_id: '' });
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
-
-  useEffect(() => {
-    setPlanForm(buildPlanForm(permit));
-  }, [permit]);
 
   const sc = permit.statutory_clock || {};
   const badgeBg = sc.urgency === 'overdue' ? '#fef2f2' : (sc.urgency === 'warning' ? '#fffbeb' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? '#f0fdf4' : '#f8fafc'));
@@ -112,6 +110,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
                   },
                 }),
               });
+              plan.markSaved();
               onUpdated(updated);
               showToast('Planning & Zoning details saved', 'ok');
             } catch (err) {

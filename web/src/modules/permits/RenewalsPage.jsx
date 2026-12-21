@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 export default function RenewalsPage() {
@@ -30,6 +31,7 @@ export default function RenewalsPage() {
     items: [],
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [generating, setGenerating] = useState(false);
   const toast = useToast();
 
@@ -38,16 +40,23 @@ export default function RenewalsPage() {
     try {
       const res = await api(`/api/permits/renewals/upcoming?days=${days}`);
       setData(res || { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] });
+      setLoadError('');
     } catch (err) {
-      toast(err.message || 'Failed to load upcoming renewals', 'error');
+      setLoadError(err.message || 'Failed to load upcoming renewals');
     } finally {
       setLoading(false);
     }
-  }, [days, toast]);
+  }, [days]);
 
   useEffect(() => { load(); }, [load]);
 
+  const pendingCount = (data.items || []).filter((it) => !it.bill_exists).length;
+
   async function handleGenerate() {
+    if (!(await confirmAction({
+      message: `Create ${pendingCount} renewal bill(s)${sendEmails ? ' and email a notice for each one that has an address' : ''}?`,
+      confirmLabel: 'Generate Bills',
+    }))) return;
     setGenerating(true);
     try {
       const res = await api('/api/permits/renewals/generate', {
@@ -77,12 +86,12 @@ export default function RenewalsPage() {
         <div>
           <h1 style={{ margin: 0 }}>Automated Recurring Renewals</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
-            Auto-generate renewal notices &amp; online Stripe payment bills 30/60 days before expiration across Business Licenses, Rental/Fire Inspections, and Contractor Registrations.
+            Generate renewal notices &amp; bills 30/60 days before expiration across Annual Licenses, Rental/Fire Inspections, and Contractor Registrations.
           </p>
         </div>
         <div className="actions">
           <button type="button" className="btn sm" onClick={load} disabled={loading}>Refresh</button>
-          <button type="button" className="btn sm primary" onClick={handleGenerate} disabled={generating}>
+          <button type="button" className="btn sm primary" onClick={handleGenerate} disabled={generating || loading || !pendingCount}>
             {generating ? 'Generating…' : 'Generate Renewal Bills & Notices'}
           </button>
         </div>
@@ -94,7 +103,7 @@ export default function RenewalsPage() {
           <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{s.total}</div>
         </div>
         <div className="card" style={{ margin: 0 }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Business Licenses</div>
+          <div className="muted" style={{ fontSize: '.8rem' }}>Annual Licenses</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{s.business_licenses}</div>
         </div>
         <div className="card" style={{ margin: 0 }}>
@@ -113,9 +122,9 @@ export default function RenewalsPage() {
           <div>
             <label htmlFor="renewalspage-lookahead-window" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Lookahead Window</label>
             <select id="renewalspage-lookahead-window" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={30}>Next 30 Days (incl. expired)</option>
-              <option value={60}>Next 60 Days (incl. expired)</option>
-              <option value={90}>Next 90 Days (incl. expired)</option>
+              <option value={30}>Next 30 Days (incl. expired in last 90 days)</option>
+              <option value={60}>Next 60 Days (incl. expired in last 90 days)</option>
+              <option value={90}>Next 90 Days (incl. expired in last 90 days)</option>
             </select>
           </div>
           <div>
@@ -141,6 +150,10 @@ export default function RenewalsPage() {
         <h2 style={{ marginTop: 0 }}>Upcoming &amp; Expired Renewals</h2>
         {loading ? (
           <p className="muted">Loading upcoming renewals…</p>
+        ) : loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={load}>Try Again</button>
+          </div>
         ) : !(data.items || []).length ? (
           <p className="muted" style={{ margin: 0 }}>No licenses, inspections, or contractor registrations expiring within {days} days.</p>
         ) : (

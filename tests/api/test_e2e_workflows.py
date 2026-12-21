@@ -102,6 +102,19 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     assert pass_res.status_code == 200
     assert pass_res.json()["inspections"][-1]["result"] == "passed"
 
+    # A quoted fee has to be settled before the permit can be closed
+    quoted = admin_client.patch(f"/api/permits/{pid}", json={"fee_amount": "$75.00"})
+    assert quoted.status_code == 200, quoted.text
+    unpaid_close = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
+    assert unpaid_close.status_code == 400
+    assert "balance" in unpaid_close.json()["detail"].lower()
+    balance = admin_client.get(f"/api/permits/{pid}").json()["fee_summary"]["balance_due_cents"]
+    paid = admin_client.post(
+        f"/api/permits/{pid}/fees",
+        json={"entry_type": "payment", "description": "Counter payment", "amount_dollars": balance / 100, "payment_method": "check"},
+    )
+    assert paid.status_code == 201, paid.text
+
     closed = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
     assert closed.status_code == 200
     assert closed.json()["status"] == "closed"

@@ -117,7 +117,7 @@ describe('PermitApplyPage resident submission workflow', () => {
         };
       }
       if (path === '/api/permits/mine') {
-        return [{ applicant_name: 'Ryan Hankins', applicant_email: 'rhankins+3@gmail.com', applicant_phone: '651-555-0199' }];
+        return [{ applicant_name: 'Pat Resident', applicant_email: 'pat.resident@example.com', applicant_phone: '651-555-0199' }];
       }
       return [];
     });
@@ -126,13 +126,13 @@ describe('PermitApplyPage resident submission workflow', () => {
       <PermitApplyPage
         initialTypeId={1}
         initialUseId={11}
-        me={{ id: 15, username: 'RyanHankins2', email: 'rhankins+3@gmail.com', role: 'applicant' }}
+        me={{ id: 15, username: 'president_test', email: 'pat.resident@example.com', role: 'applicant' }}
       />,
     );
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/Email/i)).toHaveValue('rhankins+3@gmail.com');
-      expect(screen.getByLabelText(/Applicant Full Name/i)).toHaveValue('Ryan Hankins');
+      expect(screen.getByLabelText(/Email/i)).toHaveValue('pat.resident@example.com');
+      expect(screen.getByLabelText(/Applicant Full Name/i)).toHaveValue('Pat Resident');
       expect(screen.getByLabelText(/Phone/i)).toHaveValue('651-555-0199');
     });
   });

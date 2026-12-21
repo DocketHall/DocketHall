@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
@@ -122,7 +122,10 @@ function CustomFieldsEditor({ permitType, onSave }) {
           type="button"
           className="btn sm"
           style={{ fontSize: '.74rem', padding: '2px 8px' }}
-          onClick={() => onSave(VARIANCE_TEMPLATE_FIELDS)}
+          onClick={async () => {
+            if (fields.length && !(await confirmAction({ message: `Replace the ${fields.length} question(s) on this form with the variance template?`, confirmLabel: 'Replace Questions', danger: true }))) return;
+            await onSave(VARIANCE_TEMPLATE_FIELDS);
+          }}
         >
           Load Variance Template
         </button>
@@ -212,7 +215,10 @@ function CustomFieldsEditor({ permitType, onSave }) {
                       className="btn sm danger"
                       aria-label={`Remove custom question ${f.label || idx + 1}`}
                       style={{ fontSize: '.72rem', padding: '1px 6px', minWidth: 24, minHeight: 24 }}
-                      onClick={() => onSave(fields.filter((_, i) => i !== idx))}
+                      onClick={async () => {
+                        if (!(await confirmAction({ message: `Remove the question "${f.label}"?`, confirmLabel: 'Remove', danger: true }))) return;
+                        await onSave(fields.filter((_, i) => i !== idx));
+                      }}
                     >
                       &times;
                     </button>
@@ -242,6 +248,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
           placeholder="Question / Field Label"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addField(); } }}
           style={{ fontSize: '.76rem', padding: '3px 6px', gridColumn: '1 / -1' }}
         />
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', fontSize: '.76rem' }}>
@@ -268,13 +275,13 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
   const [dept, setDept] = useState('');
   const [assignee, setAssignee] = useState('');
 
-  const addStep = () => {
+  const addStep = async () => {
     if (!stepName.trim()) return;
     const next = [
       ...steps,
       { step_name: stepName.trim(), department: dept.trim(), assigned_to: assignee.trim() },
     ];
-    onSave(next);
+    await onSave(next);
     setStepName('');
     setDept('');
     setAssignee('');
@@ -296,7 +303,10 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
           type="button"
           className="btn sm"
           style={{ fontSize: '.72rem', padding: '1px 6px' }}
-          onClick={() => onSave(DEFAULT_WORKFLOW_STEPS)}
+          onClick={async () => {
+            if (steps.length && !(await confirmAction({ message: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, confirmLabel: 'Replace Steps', danger: true }))) return;
+            await onSave(DEFAULT_WORKFLOW_STEPS);
+          }}
         >
           Reset to Default
         </button>
@@ -555,7 +565,8 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
       </div>
 
       {expanded && editingCat && (
-        <form onSubmit={saveCat} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.75rem' }}>
+        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.75rem' }}>
+        <form onSubmit={saveCat}>
           <div className="row" style={{ marginBottom: '.55rem' }}>
             <div className="field" style={{ flex: 2, minWidth: 180 }}>
               <label htmlFor="permitcatalogadminpage-category-name">Category Name</label>
@@ -633,8 +644,8 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             )}
           </div>
           <div className="field" style={{ marginBottom: '.55rem' }}>
-            <label>Required Standard Fields</label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '.4rem .9rem', alignItems: 'start', padding: '.55rem .65rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4 }}>
+            <span id={`required-fields-${permitType.id}`} style={{ fontWeight: 600, fontSize: '.86rem' }}>Required Standard Fields</span>
+            <div role="group" aria-labelledby={`required-fields-${permitType.id}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '.4rem .9rem', alignItems: 'start', padding: '.55rem .65rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4 }}>
               {PERMIT_FIELD_OPTIONS.map(([fk, fl]) => {
                 const checked = catReqFields.includes(fk);
                 return (
@@ -655,7 +666,9 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             <button type="submit" className="btn sm primary">Save Category Settings</button>
             <button type="button" className="btn sm" onClick={() => setEditingCat(false)}>Cancel</button>
           </div>
+        </form>
 
+          {/* These save on their own, so they stay outside the category form. */}
           <CustomFieldsEditor
             permitType={permitType}
             onSave={async (next) => {
@@ -676,7 +689,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               await onReload();
             }}
           />
-        </form>
+        </div>
       )}
 
       {expanded && (
@@ -811,6 +824,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       className="btn sm danger"
                       aria-label={`Remove permit type ${u.name}`}
                       onClick={async () => {
+                        if (!(await confirmAction({ message: `Remove "${u.name}" from the catalog?`, confirmLabel: 'Remove', danger: true }))) return;
                         await api(`/api/permits/admin/uses/${u.id}`, { method: 'DELETE' });
                         await onReload();
                       }}
@@ -913,9 +927,15 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
   const [msg, setMsg] = useState({ text: '', isError: false });
   const showToast = useToast();
 
+  const settingsLoadedRef = useRef(false);
+
   const loadCatalog = useCallback(async () => {
     const data = await api('/api/permits/admin/catalog');
-    if (data.settings) setSettings(data.settings);
+    // Reloading after a catalog change must not discard unsaved portal or bracket edits.
+    if (data.settings && !settingsLoadedRef.current) {
+      settingsLoadedRef.current = true;
+      setSettings(data.settings);
+    }
     const tList = Array.isArray(data.types) ? data.types : [];
     setTypes(tList);
     setUses(Array.isArray(data.uses) ? data.uses : []);
@@ -1105,7 +1125,11 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => setSettings(s => ({ ...s, valuation_brackets: STANDARD_TIERED_BRACKETS.map(b => ({ ...b })) }))}
+                onClick={async () => {
+                  const count = (settings.valuation_brackets || []).length;
+                  if (count && !(await confirmAction({ message: `Replace the ${count} bracket(s) below with the standard preset?`, confirmLabel: 'Replace Brackets', danger: true }))) return;
+                  setSettings(s => ({ ...s, valuation_brackets: STANDARD_TIERED_BRACKETS.map(b => ({ ...b })) }));
+                }}
               >
                 Load Standard Tiered Preset
               </button>

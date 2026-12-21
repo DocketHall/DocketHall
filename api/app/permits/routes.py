@@ -15,7 +15,7 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 import io
 import json
 import logging
@@ -58,8 +58,11 @@ from .helpers import (
     _PERMIT_COLS,
     _build_payment_context,
     _check_contractor_compliance,
+    apply_permit_status_change,
+    notify_permit_status_change,
     _check_permit_access,
     _clean_planning_data,
+    _next_contractor_link,
     _effective_workflow_template,
     _get_permit_or_404,
     _maybe_auto_issue_permit,
@@ -494,22 +497,7 @@ def update_draft_permit(
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
-        if body.contractor_id == 0:
-            next_cid = None
-            next_cname = body.contractor_name.strip() if body.contractor_name is not None else ""
-            next_clicense = body.contractor_license.strip() if body.contractor_license is not None else ""
-        elif body.contractor_id is not None or body.contractor_license is not None or body.contractor_name is not None:
-            next_cid, next_cname, next_clicense = _resolve_contractor_link(
-                conn,
-                body.contractor_id if body.contractor_id is not None else cur.get("contractor_id"),
-                body.contractor_name if body.contractor_name is not None else (cur.get("contractor_name") or ""),
-                body.contractor_license if body.contractor_license is not None else (cur.get("contractor_license") or ""),
-            )
-        else:
-            next_cid = cur.get("contractor_id")
-            next_cname = cur.get("contractor_name") or ""
-            next_clicense = cur.get("contractor_license") or ""
-
+        next_cid, next_cname, next_clicense = _next_contractor_link(conn, body, cur)
         next_custom = _clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
         conn.execute(
             "UPDATE permits SET "
@@ -616,15 +604,34 @@ def submit_draft_permit(
     return result
 
 
+_ACTIVE_STEP_SQL = (
+    "EXISTS (SELECT 1 FROM permit_workflow_steps w WHERE w.permit_id = permits.id AND w.status = 'in_progress' AND {})"
+)
+# Review-queue filters that are not permit statuses; keep in step with PermitsReviewPage.jsx.
+_QUEUE_FILTER_SQL = {
+    "waiting_on_me": "(" + _ACTIVE_STEP_SQL.format("w.assigned_to = %s")
+    + " OR (assigned_to = %s AND status NOT IN ('approved', 'issued', 'denied', 'closed')))",
+    "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')"),
+    "statutory_clock": "COALESCE(planning_data->>'complete_date', '') <> ''",
+    "expiring": "expires_at <= CURRENT_DATE + 30",
+    "annual_license": "permit_kind = 'annual_license'",
+}
+
+
 @router.get("/export.csv")
 def export_permits_csv(
     status: str | None = Query(None, max_length=64),
     q: str = Query("", max_length=200),
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     clauses = []
     params: list = []
-    if status and status != "all":
+    queue_filter = _QUEUE_FILTER_SQL.get(status or "")
+    if queue_filter:
+        clauses.append(sql.SQL("status <> 'draft'"))
+        clauses.append(sql.SQL(queue_filter))
+        params.extend([user["username"]] * queue_filter.count("%s"))
+    elif status and status != "all":
         clauses.append(sql.SQL("status = %s"))
         params.append(status)
     else:
@@ -708,48 +715,7 @@ def update_permit(
         cur = _get_permit_or_404(conn, permit_id)
         applicant_email = _resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]
-        if body.contractor_id == 0:
-            next_cid = None
-            next_cname = body.contractor_name.strip() if body.contractor_name is not None else ""
-            next_clicense = body.contractor_license.strip() if body.contractor_license is not None else ""
-        elif body.contractor_id is not None or body.contractor_license is not None or body.contractor_name is not None:
-            next_cid, next_cname, next_clicense = _resolve_contractor_link(
-                conn,
-                body.contractor_id if body.contractor_id is not None else cur.get("contractor_id"),
-                body.contractor_name if body.contractor_name is not None else (cur.get("contractor_name") or ""),
-                body.contractor_license if body.contractor_license is not None else (cur.get("contractor_license") or ""),
-            )
-        else:
-            next_cid = cur.get("contractor_id")
-            next_cname = cur.get("contractor_name") or ""
-            next_clicense = cur.get("contractor_license") or ""
-        if next_status == "closed":
-            if cur.get("requires_as_built") and cur.get("as_built_status") != "approved":
-                raise HTTPException(
-                    status_code=400,
-                    detail="Waiting on approved As-Built drawing.",
-                )
-            bal_cents = int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0)
-            if bal_cents > 0 and not body.override_unpaid_balance:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
-                )
-        if next_status == "issued" and cur.get("unmet_prerequisites") and not body.override_gates:
-            prereq_list = ", ".join(p["permit_number"] for p in cur["unmet_prerequisites"])
-            raise HTTPException(
-                status_code=400,
-                detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
-            )
-        if next_status == "issued" and (next_cid is not None or next_clicense) and not body.override_compliance:
-            comp = _check_contractor_compliance(conn, next_clicense, contractor_id=next_cid)
-            if comp["matched"] and not comp["compliant"]:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
-                )
-        issued_clause = sql.SQL(", issued_at = COALESCE(issued_at, now())") if next_status == "issued" else sql.SQL("")
-        closed_clause = sql.SQL(", closed_at = COALESCE(closed_at, now())") if next_status == "closed" else sql.SQL("")
+        next_cid, next_cname, next_clicense = _next_contractor_link(conn, body, cur)
         exp_clause = sql.SQL("")
         exp_params: tuple = ()
         if body.expires_at is not None:
@@ -763,22 +729,9 @@ def update_permit(
                     raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD")
                 exp_clause = sql.SQL(", expires_at = %s")
                 exp_params = (exp_val,)
-        elif next_status == "issued" and not cur.get("expires_at") and cur.get("permit_type_id"):
-            rule_row = conn.execute(
-                "SELECT expiration_rule FROM permit_types WHERE id = %s",
-                (cur["permit_type_id"],),
-            ).fetchone()
-            rule = rule_row[0] if rule_row else "none"
-            if rule == "calendar_year":
-                exp_clause = sql.SQL(", expires_at = %s")
-                exp_params = (f"{date.today().year}-12-31",)
-            elif rule == "one_year":
-                exp_clause = sql.SQL(", expires_at = %s")
-                exp_params = ((date.today() + timedelta(days=365)).isoformat(),)
         conn.execute(
             sql.SQL(
                 "UPDATE permits SET "
-                "status = COALESCE(%s, status), "
                 "fee_amount = COALESCE(%s, fee_amount), "
                 "payment_status = COALESCE(%s, payment_status), "
                 "review_notes = COALESCE(%s, review_notes), "
@@ -800,11 +753,10 @@ def update_permit(
                 "custom_data = COALESCE(%s::jsonb, custom_data), "
                 "planning_data = COALESCE(%s::jsonb, planning_data), "
                 "reviewed_by = %s, "
-                "updated_at = now(){}{}{} "
+                "updated_at = now(){} "
                 "WHERE id = %s"
-            ).format(issued_clause, closed_clause, exp_clause),
+            ).format(exp_clause),
             (
-                body.status,
                 body.fee_amount.strip() if body.fee_amount is not None else None,
                 body.payment_status,
                 body.review_notes.strip() if body.review_notes is not None else None,
@@ -830,6 +782,19 @@ def update_permit(
                 permit_id,
             ),
         )
+        status_change = None
+        if next_status != cur["status"]:
+            status_change = apply_permit_status_change(
+                conn,
+                permit_id,
+                next_status,
+                user,
+                override_compliance=body.override_compliance,
+                override_gates=body.override_gates,
+                override_unpaid_balance=body.override_unpaid_balance,
+                set_expiration=body.expires_at is None,
+                log_activity=False,
+            )
         changes = []
         email_changes = []
         if body.status is not None and body.status != cur["status"]:
@@ -865,7 +830,7 @@ def update_permit(
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")
-        if next_status == "closed" and body.override_unpaid_balance and int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0) > 0:
+        if status_change and next_status == "closed" and body.override_unpaid_balance and int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0) > 0:
             changes.append("Closed with Unpaid Balance Override")
             email_changes.append("Closed with unpaid balance override")
         if next_status == "issued":
@@ -885,22 +850,17 @@ def update_permit(
                     (body.review_notes or "").strip(),
                 ),
             )
+            if not status_change:  # a status change writes its own audit entry
+                record_audit(
+                    user["username"], "permit.updated", "permits", cur["permit_number"],
+                    f"{cur['permit_number']}: {', '.join(changes) or 'Review notes updated'}", conn=conn,
+                )
         status_changed = body.status is not None and body.status != cur["status"]
         fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         pay_ctx = _build_payment_context(conn, result) if fee_changed else {"payable": False}
-    if status_changed:
-        record_audit(user["username"], "permit.status_changed", "permits", cur["permit_number"], f"{cur['permit_number']}: {cur['status']} -> {body.status}")
-        from ..webhooks import dispatch_webhook_event
-        dispatch_webhook_event("permit.status_changed", {"id": permit_id, "permit_number": cur["permit_number"], "status": body.status})
-        if applicant_email:
-            send_direct_email(
-                [applicant_email],
-                f"[DocketHall] Permit {cur['permit_number']} Status Updated: {body.status.replace('_', ' ').title()}",
-                f"Your permit application {cur['permit_number']} ({cur['property_address']}) status was updated to '{body.status.replace('_', ' ')}'.",
-                link_path="/app#my-permits",
-                request=request,
-            )
+    if status_change:
+        notify_permit_status_change(status_change, request=request)
     if fee_changed and pay_ctx["payable"] and applicant_email:
         _send_permit_payment_request(applicant_email, result, pay_ctx, request=request)
     if email_changes:

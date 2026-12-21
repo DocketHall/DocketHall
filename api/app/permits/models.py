@@ -16,6 +16,7 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Pydantic request and response models for the permits module."""
 import json
+import re
 from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException
@@ -779,6 +780,10 @@ class InspectionIn(BaseModel):
         return validate_jsonb_payload(v)
 
 
+MAX_SIGNATURE_CHARS = 200_000
+_SIGNATURE_RE = re.compile(r"data:image/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}")
+
+
 class InspectionPatch(BaseModel):
     scheduled_date: str | None = Field(default=None, max_length=64)
     requested_window: str | None = Field(default=None, max_length=1000)
@@ -786,8 +791,15 @@ class InspectionPatch(BaseModel):
     result: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=20000)
     checklist: list[dict[str, Any]] | None = Field(default=None, max_length=100)
-    signature_data: str | None = Field(default=None, max_length=1000)
+    signature_data: str | None = Field(default=None, max_length=MAX_SIGNATURE_CHARS)
     signed_by: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("signature_data")
+    @classmethod
+    def _validate_signature(cls, v: str | None) -> str | None:
+        if v and not _SIGNATURE_RE.fullmatch(v):
+            raise ValueError("Signature must be a PNG image")
+        return v
 
     @field_validator("checklist")
     @classmethod
@@ -863,7 +875,7 @@ class PermitMessageIn(BaseModel):
     is_internal: bool = False
 
 
-FEE_ENTRY_TYPES = ("fee", "payment", "waiver", "escrow_deposit", "escrow_refund")
+FEE_ENTRY_TYPES = ("fee", "payment", "refund", "waiver", "escrow_deposit", "escrow_refund")
 FEE_CATEGORIES = ("base_permit", "state_surcharge", "admin", "planner", "engineer", "consultant", "other")
 FEE_ITEM_STATUSES = ("unpaid", "paid", "waived")
 
@@ -873,7 +885,7 @@ class FeeEntryIn(BaseModel):
     category: str = Field(default="other", max_length=120)
     description: str = Field(..., max_length=20000)
     amount_dollars: float = Field(..., ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
-    status: str = Field(default="unpaid", max_length=120)
+    status: str = Field(default="", max_length=120)
     invoice_ref: str = Field(default="", max_length=1000)
     payment_method: str = Field(default="", max_length=1000)
     reference_number: str = Field(default="", max_length=500)

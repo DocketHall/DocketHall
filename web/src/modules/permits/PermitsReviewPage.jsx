@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -29,6 +29,9 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
   const [permits, setPermits] = useState([]);
+  const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const parcelSeqRef = useRef(0);
   const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -43,36 +46,42 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const showToast = useToast();
 
   const loadAll = useCallback(async () => {
-    const list = await api('/api/permits');
-    setPermits(Array.isArray(list) ? list : []);
+    try {
+      const list = await api('/api/permits');
+      setPermits(Array.isArray(list) ? list : []);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err.message || 'Permits could not be loaded.');
+    }
   }, []);
 
   const loadParcels = useCallback(async (q = '') => {
+    const seq = ++parcelSeqRef.current;
     const list = await api(`/api/permits/parcels?q=${encodeURIComponent(q)}`);
-    setParcels(Array.isArray(list) ? list : []);
+    if (seq === parcelSeqRef.current) setParcels(Array.isArray(list) ? list : []);
   }, []);
 
   useEffect(() => {
-    loadAll().catch(e => showToast(e.message, 'error'));
-  }, [loadAll, showToast]);
+    loadAll();
+  }, [loadAll]);
 
   useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {});
+    const onAiAction = () => loadAll();
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);
 
   useEffect(() => {
-    if (showParcels) loadParcels(parcelQuery).catch(() => {});
-  }, [showParcels, parcelQuery, loadParcels]);
+    if (showParcels) loadParcels(parcelQuery).catch((e) => showToast(e.message, 'error'));
+  }, [showParcels, parcelQuery, loadParcels, showToast]);
 
   useEffect(() => {
     if (showInspQueue) {
       api('/api/permits/inspections/queue?result=scheduled')
         .then((rows) => setInspQueue(Array.isArray(rows) ? rows : []))
-        .catch(() => setInspQueue([]));
+        .catch((e) => showToast(e.message, 'error'));
     }
-  }, [showInspQueue]);
+  }, [showInspQueue, showToast]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -108,12 +117,10 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     let total = 0;
     let paid = 0;
     let unpaid = 0;
-    for (const p of filtered) {
-      const n = Number.parseFloat(String(p.fee_amount || '').replace(/[^0-9.-]/g, ''));
-      if (!Number.isFinite(n)) continue;
-      total += n;
-      if (p.payment_status === 'paid') paid += n;
-      else if (p.payment_status === 'unpaid') unpaid += n;
+    for (const { fee_summary: s } of filtered) {
+      total += (Number(s?.fees_assessed_cents) || 0) / 100;
+      paid += (Number(s?.payments_cents) || 0) / 100;
+      unpaid += (Number(s?.balance_due_cents) || 0) / 100;
     }
     const fmt = (v) => v.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
     return { total: fmt(total), paid: fmt(paid), unpaid: fmt(unpaid) };
@@ -217,14 +224,16 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             style={{ marginBottom: '.85rem', alignItems: 'flex-end' }}
             onSubmit={async (e) => {
               e.preventDefault();
-              await api('/api/permits/parcels', {
-                method: 'POST',
-                body: JSON.stringify({
-                  ...newParcel,
-                  latitude: newParcel.latitude !== '' ? Number(newParcel.latitude) : null,
-                  longitude: newParcel.longitude !== '' ? Number(newParcel.longitude) : null,
-                }),
-              });
+              if (busy) return;
+              // Blank fields are left out, so saving a parcel that already exists keeps its values.
+              const body = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
+              for (const k of ['latitude', 'longitude']) if (k in body) body[k] = Number(body[k]);
+              setBusy(true);
+              try {
+                await api('/api/permits/parcels', { method: 'POST', body: JSON.stringify(body) });
+              } finally {
+                setBusy(false);
+              }
               setNewParcel({ parcel_id: '', address: '', building_name: '', suite_name: '', owner_name: '', zoning_district: '', latitude: '', longitude: '' });
               showToast('Parcel saved', 'ok');
               await loadParcels(parcelQuery);
@@ -262,7 +271,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               <label htmlFor="permitsreviewpage-lon">Lon</label>
               <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => setNewParcel(p => ({ ...p, longitude: e.target.value }))} />
             </div>
-            <button type="submit" className="btn sm primary">Save Parcel</button>
+            <button type="submit" className="btn sm primary" disabled={busy}>Save Parcel</button>
           </form>
           <div className="field" style={{ maxWidth: '320px', marginBottom: '.6rem' }}>
             <input aria-label="Search parcels" type="search" placeholder="Search parcels..." value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
@@ -288,7 +297,14 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                         className="btn sm danger"
                         aria-label={`Remove parcel ${pr.parcel_id}`}
                         onClick={async () => {
-                          await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
+                          if (!(await confirmAction({ message: `Remove parcel ${pr.parcel_id} from the directory?`, confirmLabel: 'Remove', danger: true }))) return;
+                          try {
+                            await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
+                          } catch (err) {
+                            if (err.status !== 409) throw err;
+                            if (!(await confirmAction({ message: err.message, confirmLabel: 'Remove Parcel and Surveys', danger: true }))) return;
+                            await api(`/api/permits/parcels/${pr.id}?delete_surveys=true`, { method: 'DELETE' });
+                          }
                           await loadParcels(parcelQuery);
                         }}
                       >
@@ -356,7 +372,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
       </div>
 
       <div className="card">
-        {!filtered.length ? (
+        {loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
+          </div>
+        ) : !filtered.length ? (
           <p className="muted">No matching permit applications.</p>
         ) : (
           <>
@@ -420,11 +440,17 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                           type="button"
                           className="btn sm"
                           aria-label={`Renew permit ${p.permit_number}`}
+                          disabled={busy}
                           onClick={async () => {
-                            const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
-                            showToast(`Renewal ${renewed.permit_number} created`, 'ok');
-                            await loadAll();
-                            setSelectedId(renewed.id);
+                            setBusy(true);
+                            try {
+                              const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
+                              showToast(`Renewal ${renewed.permit_number} created`, 'ok');
+                              await loadAll();
+                              setSelectedId(renewed.id);
+                            } finally {
+                              setBusy(false);
+                            }
                           }}
                         >
                           Renew

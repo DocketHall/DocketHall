@@ -18,8 +18,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, todayIso } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { fieldPhotoStore } from './fieldPhotoStore.js';
 
 const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
 
@@ -28,6 +30,7 @@ function inspectorStorageKeys(me) {
   const uid = me?.id != null ? String(me.id) : 'anon';
   const scope = `${host}_${uid}`;
   return {
+    scope,
     draftsKey: `dockethall_inspector_drafts_v2_${scope}`,
     cacheKey: `dockethall_inspector_queue_cache_v2_${scope}`,
     parcelsKey: `dockethall_inspector_parcels_v2_${scope}`,
@@ -94,6 +97,10 @@ async function downscaleImageFile(file, maxDim = 1600, quality = 0.8) {
     img.src = rawUrl;
   });
 }
+
+// The API client sets a status on every answer from the server, so an error without one means
+// the request never got through.
+const isConnectionError = (err) => !err?.status;
 
 function dataUrlToBlob(dataUrl) {
   const [meta, b64] = dataUrl.split(',');
@@ -235,7 +242,7 @@ function SignaturePad({ value, onChange }) {
 }
 
 export default function FieldInspectorPage({ me, initialTab = '' }) {
-  const { draftsKey, cacheKey, parcelsKey } = useMemo(() => inspectorStorageKeys(me), [me]);
+  const { scope, draftsKey, cacheKey, parcelsKey } = useMemo(() => inspectorStorageKeys(me), [me]);
   const [queue, setQueue] = useState(() => readJsonStorage(cacheKey, []));
   const [drafts, setDrafts] = useState(() => readJsonStorage(draftsKey, {}));
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -253,8 +260,80 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
   const [notes, setNotes] = useState('');
   const [signedBy, setSignedBy] = useState('');
   const [signatureData, setSignatureData] = useState('');
-  const [queuedPhotos, setQueuedPhotos] = useState([]);
+  const [photos, setPhotos] = useState([]); // every photo on this device not yet uploaded
+  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [syncErrors, setSyncErrors] = useState([]);
+  const draftsRef = useRef(drafts);
+  const uploadingRef = useRef(new Set());
   const toast = useToast();
+
+  // Changes always start from the latest drafts, never from the copy a slow request began with.
+  const updateDrafts = useCallback((change) => {
+    const next = change({ ...draftsRef.current });
+    draftsRef.current = next;
+    setDrafts(next);
+    return writeJsonStorage(draftsKey, next);
+  }, [draftsKey]);
+
+  const addPhotos = useCallback(async (added) => {
+    setPhotos((prev) => [...prev, ...added]);
+    try {
+      for (const photo of added) await fieldPhotoStore.put(photo);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const removePhoto = useCallback(async (id) => {
+    setPhotos((prev) => prev.filter((p) => p.id !== id));
+    await fieldPhotoStore.remove(id).catch(() => {});
+  }, []);
+
+  /** Upload one stored photo; it leaves the device only once the server has accepted it. */
+  const uploadPhoto = useCallback(async (photo) => {
+    if (uploadingRef.current.has(photo.id)) return;
+    uploadingRef.current.add(photo.id);
+    try {
+      const fd = new FormData();
+      fd.append('file', photo.blob, photo.name || 'field-photo.jpg');
+      fd.append('doc_category', 'Inspection Photo');
+      fd.append('title', photo.name || 'Field Photo');
+      fd.append('inspection_id', String(photo.inspectionId));
+      await api(`/api/permits/${photo.permitId}/documents`, { method: 'POST', body: fd });
+      await removePhoto(photo.id);
+    } finally {
+      uploadingRef.current.delete(photo.id);
+    }
+  }, [removePhoto]);
+
+  // Restore waiting photos, including any that older versions kept inside the drafts.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const legacy = Object.entries(draftsRef.current).filter(([, d]) => d.photos?.length);
+      for (const [inspId, draft] of legacy) {
+        try {
+          for (const [i, p] of draft.photos.entries()) {
+            await fieldPhotoStore.put({
+              id: `${scope}-${inspId}-${draft.saved_at || ''}-${i}`,
+              scope,
+              inspectionId: Number(inspId),
+              permitId: draft.permit_id,
+              name: p.name,
+              blob: dataUrlToBlob(p.dataUrl),
+            });
+          }
+          updateDrafts((d) => ({ ...d, [inspId]: { ...d[inspId], photos: [] } }));
+        } catch { /* stays in the draft until the photo store works */ }
+      }
+      const stored = await fieldPhotoStore.list(scope).catch(() => []);
+      if (active) setPhotos((prev) => [...stored, ...prev.filter((p) => !stored.some((q) => q.id === p.id))]);
+    })();
+    return () => { active = false; };
+  }, [scope, updateDrafts]);
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
@@ -270,9 +349,12 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
         setParcels(parcelRows);
         writeJsonStorage(parcelsKey, parcelRows);
       }
-    } catch {
-      const cached = readJsonStorage(cacheKey, []);
-      setQueue(cached);
+      setLoadError('');
+    } catch (err) {
+      setQueue(readJsonStorage(cacheKey, []));
+      setLoadError(isConnectionError(err)
+        ? 'The server cannot be reached. Showing the inspections last saved on this device.'
+        : `Inspections could not be refreshed: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -297,75 +379,66 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     };
   }, []);
 
-  const syncSingleDraft = useCallback(async (inspId, draft, onProgress) => {
-    let working = { ...draft, photos: [...(draft.photos || [])] };
-    if (!working.inspectionPatched) {
-      await api(`/api/permits/${working.permit_id}/inspections/${inspId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          checklist: working.checklist,
-          result: working.result,
-          notes: working.notes,
-          signed_by: working.signed_by || '',
-          signature_data: working.signature_data || '',
-        }),
-      });
-      working = { ...working, inspectionPatched: true };
-      if (onProgress) onProgress(working);
+  const sendDraft = useCallback((inspId, draft) => {
+    const body = {};
+    for (const key of ['checklist', 'result', 'notes', 'signed_by', 'signature_data']) {
+      if (draft[key] !== undefined) body[key] = draft[key];
     }
-    while (working.photos.length > 0) {
-      const p = working.photos[0];
-      const fd = new FormData();
-      fd.append('file', dataUrlToBlob(p.dataUrl), p.name || 'field-photo.jpg');
-      fd.append('doc_category', 'Inspection Photo');
-      fd.append('title', p.name || 'Field Photo');
-      fd.append('inspection_id', String(inspId));
-      await api(`/api/permits/${working.permit_id}/documents`, { method: 'POST', body: fd });
-      working = { ...working, photos: working.photos.slice(1) };
-      if (onProgress) onProgress(working);
-    }
+    return api(`/api/permits/${draft.permit_id}/inspections/${inspId}`, { method: 'PATCH', body: JSON.stringify(body) });
   }, []);
 
-  const syncAllDrafts = useCallback(async () => {
-    const entries = Object.entries(drafts);
-    if (!entries.length || !online || syncingRef.current) return;
+  const pendingPhotos = photos.filter((p) => p.scope === scope);
+  const pendingIds = new Set([...Object.keys(drafts), ...pendingPhotos.map((p) => String(p.inspectionId))]);
+
+  const syncAll = async () => {
+    if (!online || syncingRef.current || !pendingIds.size) return;
     syncingRef.current = true;
     setSyncing(true);
-    const remaining = { ...drafts };
-    let syncedCount = 0;
+    const errors = [];
+    const describe = (inspId) => {
+      const ins = queue.find((i) => String(i.id) === String(inspId));
+      return ins ? `${ins.inspection_type} — ${ins.property_address || ins.permit_number}` : `Inspection #${inspId}`;
+    };
+    let synced = 0;
     try {
-      for (const [inspId, draft] of entries) {
-        if (draft?.owner_user_id != null && me?.id != null && Number(draft.owner_user_id) !== Number(me.id)) {
-          continue;
-        }
+      for (const [inspId, draft] of Object.entries(draftsRef.current)) {
+        if (draft.owner_user_id != null && me?.id != null && Number(draft.owner_user_id) !== Number(me.id)) continue;
         try {
-          await syncSingleDraft(Number(inspId), draft, (updatedDraft) => {
-            remaining[inspId] = updatedDraft;
-            writeJsonStorage(draftsKey, remaining);
+          if (!draft.inspectionPatched) await sendDraft(inspId, draft);
+          synced += 1;
+          updateDrafts((latest) => {
+            // A newer version saved while this one was being sent still has to go out.
+            if (latest[inspId]?.saved_at !== draft.saved_at) return latest;
+            if (latest[inspId].photos?.length) latest[inspId] = { ...latest[inspId], inspectionPatched: true };
+            else delete latest[inspId];
+            return latest;
           });
-          delete remaining[inspId];
-          writeJsonStorage(draftsKey, remaining);
-          syncedCount += 1;
-        } catch {
-          // Partial progress (patched inspection / uploaded photos) is already saved in remaining[inspId]
+        } catch (err) {
+          errors.push(`${describe(inspId)}: ${isConnectionError(err) ? 'no connection' : err.message}`);
+          if (isConnectionError(err)) throw err;
         }
       }
-      setDrafts(remaining);
-      writeJsonStorage(draftsKey, remaining);
-      if (syncedCount > 0) {
-        toast(`Synced ${syncedCount} offline inspection draft(s)`);
-        loadQueue();
+      for (const photo of pendingPhotos) {
+        try {
+          await uploadPhoto(photo);
+          synced += 1;
+        } catch (err) {
+          errors.push(`Photo ${photo.name || ''} for ${describe(photo.inspectionId)}: ${isConnectionError(err) ? 'no connection' : err.message}`);
+          if (isConnectionError(err)) throw err;
+        }
       }
-    } finally {
-      syncingRef.current = false;
-      setSyncing(false);
+    } catch { /* connection lost: everything not sent stays on the device */ }
+    syncingRef.current = false;
+    setSyncing(false);
+    setSyncErrors(errors);
+    if (synced > 0) {
+      toast(`Synced ${synced} saved item(s)`);
+      loadQueue();
     }
-  }, [drafts, draftsKey, online, me, syncSingleDraft, toast, loadQueue]);
+  };
 
   useEffect(() => {
-    if (online && Object.keys(drafts).length > 0) {
-      syncAllDrafts();
-    }
+    if (online && pendingIds.size > 0) syncAll();
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = todayIso();
@@ -397,20 +470,19 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     setSelectedId(ins.id);
     const draft = drafts[String(ins.id)];
     if (draft) {
-      setChecklist(draft.checklist || []);
+      setChecklist(draft.checklist || (Array.isArray(ins.checklist) ? ins.checklist.map((c) => ({ ...c })) : []));
       setResult(draft.result || ins.result || 'scheduled');
       setNotes(draft.notes ?? ins.notes ?? '');
       setSignedBy(draft.signed_by ?? ins.signed_by ?? me?.username ?? '');
       setSignatureData(draft.signature_data ?? ins.signature_data ?? '');
-      setQueuedPhotos(draft.photos || []);
     } else {
       setChecklist(Array.isArray(ins.checklist) ? ins.checklist.map((c) => ({ ...c })) : []);
       setResult(ins.result || 'scheduled');
       setNotes(ins.notes || '');
       setSignedBy(ins.signed_by || me?.username || '');
       setSignatureData(ins.signature_data || '');
-      setQueuedPhotos([]);
     }
+    setFormError('');
   }
 
   function setChecklistStatus(idx, nextStatus) {
@@ -418,91 +490,122 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
   }
 
   async function handlePhotoCapture(e) {
-    const files = Array.from(e.target.files || []);
+    const input = e.target;
+    const files = Array.from(input.files || []);
     if (!files.length || !activeIns) return;
-    if (online) {
-      let uploaded = 0;
-      for (const f of files) {
-        try {
-          const fd = new FormData();
-          fd.append('file', f);
-          fd.append('doc_category', 'Inspection Photo');
-          fd.append('title', f.name || 'Field Photo');
-          fd.append('inspection_id', String(activeIns.id));
-          await api(`/api/permits/${activeIns.permit_id}/documents`, { method: 'POST', body: fd });
-          uploaded += 1;
-        } catch {
-          const dataUrl = await downscaleImageFile(f);
-          setQueuedPhotos((prev) => [...prev, { name: f.name, dataUrl }]);
-        }
-      }
-      if (uploaded > 0) toast(`Uploaded ${uploaded} inspection photo(s)`);
-    } else {
+    setFormError('');
+    setBusy(true);
+    try {
       const added = [];
       for (const f of files) {
-        added.push({ name: f.name, dataUrl: await downscaleImageFile(f) });
+        added.push({
+          id: `${scope}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          scope,
+          inspectionId: activeIns.id,
+          permitId: activeIns.permit_id,
+          name: f.name,
+          blob: dataUrlToBlob(await downscaleImageFile(f)),
+        });
       }
-      setQueuedPhotos((prev) => [...prev, ...added]);
-      toast(`Queued ${added.length} photo(s) offline for sync`);
+      const stored = await addPhotos(added);
+      let uploaded = 0;
+      let failure = '';
+      if (online) {
+        for (const photo of added) {
+          try {
+            await uploadPhoto(photo);
+            uploaded += 1;
+          } catch (err) {
+            if (isConnectionError(err)) break;
+            failure = `${photo.name || 'Photo'} was not accepted: ${err.message}`;
+          }
+        }
+      }
+      const waiting = added.length - uploaded;
+      if (uploaded > 0) toast(`Uploaded ${uploaded} inspection photo(s)`);
+      if (failure) setFormError(failure);
+      if (waiting > 0 && !stored) {
+        setFormError('This device could not store the photo(s). Keep this page open until they have been uploaded.');
+      } else if (waiting > 0 && !failure) {
+        toast(`Saved ${waiting} photo(s) on this device for upload`);
+      }
+    } catch (err) {
+      setFormError(err.message || 'The photo could not be read');
+    } finally {
+      setBusy(false);
+      input.value = '';
     }
-    e.target.value = '';
+  }
+
+  /** The result plus whatever differs from the inspection as loaded. */
+  function buildDraft(nextResult) {
+    const draft = {
+      owner_user_id: me?.id ?? null,
+      permit_id: activeIns.permit_id,
+      result: nextResult,
+      saved_at: new Date().toISOString(),
+    };
+    if (JSON.stringify(checklist) !== JSON.stringify(activeIns.checklist || [])) draft.checklist = checklist;
+    if (notes !== (activeIns.notes || '')) draft.notes = notes;
+    if (signedBy !== (activeIns.signed_by || '')) draft.signed_by = signedBy;
+    if (signatureData !== (activeIns.signature_data || '')) draft.signature_data = signatureData;
+    return draft;
   }
 
   function saveOfflineDraft(nextResult = result) {
     if (!activeIns) return;
-    const nextDrafts = {
-      ...drafts,
-      [String(activeIns.id)]: {
-        owner_user_id: me?.id ?? null,
-        permit_id: activeIns.permit_id,
-        checklist,
-        result: nextResult,
-        notes,
-        signed_by: signedBy,
-        signature_data: signatureData,
-        photos: queuedPhotos,
-        saved_at: new Date().toISOString(),
-      },
-    };
-    const ok = writeJsonStorage(draftsKey, nextDrafts);
-    setDrafts(nextDrafts);
+    const inspId = String(activeIns.id);
+    const draft = buildDraft(nextResult);
+    const ok = updateDrafts((latest) => {
+      const waiting = latest[inspId]?.photos;
+      return { ...latest, [inspId]: waiting?.length ? { ...draft, photos: waiting } : draft };
+    });
     if (!ok) {
-      toast('Device offline storage is full — remove old photos or connect to sync', 'error');
+      setFormError('This device\'s storage is full, so the draft was not saved. Keep this page open and submit when you have a connection.');
       return;
     }
     toast('Saved field inspection draft locally (offline-safe)');
   }
 
   async function submitInspection(nextResult = result) {
-    if (!activeIns) return;
+    if (!activeIns || busy) return;
+    setFormError('');
     if (!online) {
       saveOfflineDraft(nextResult);
       return;
     }
+    setBusy(true);
     try {
-      await syncSingleDraft(activeIns.id, {
-        permit_id: activeIns.permit_id,
-        checklist,
-        result: nextResult,
-        notes,
-        signed_by: signedBy,
-        signature_data: signatureData,
-        photos: queuedPhotos,
+      await sendDraft(activeIns.id, buildDraft(nextResult));
+      updateDrafts((latest) => {
+        const key = String(activeIns.id);
+        if (latest[key]?.photos?.length) latest[key] = { ...latest[key], inspectionPatched: true };
+        else delete latest[key];
+        return latest;
       });
-      const nextDrafts = { ...drafts };
-      delete nextDrafts[String(activeIns.id)];
-      setDrafts(nextDrafts);
-      writeJsonStorage(draftsKey, nextDrafts);
-      setQueuedPhotos([]);
-      toast(`Inspection marked ${nextResult}`);
-      await loadQueue();
-      setSelectedId(null);
-    } catch {
-      saveOfflineDraft(nextResult);
+    } catch (err) {
+      if (isConnectionError(err)) saveOfflineDraft(nextResult);
+      else setFormError(`Inspection not saved: ${err.message}`);
+      setBusy(false);
+      return;
     }
+    let photoError = '';
+    for (const photo of pendingPhotos.filter((p) => p.inspectionId === activeIns.id)) {
+      try {
+        await uploadPhoto(photo);
+      } catch (err) {
+        photoError = isConnectionError(err) ? 'no connection' : err.message;
+        break;
+      }
+    }
+    toast(`Inspection marked ${nextResult}`);
+    setSyncErrors(photoError ? [`Photos for ${activeIns.inspection_type} are still on this device: ${photoError}`] : []);
+    await loadQueue();
+    setSelectedId(null);
+    setBusy(false);
   }
 
-  const pendingDraftCount = Object.keys(drafts).length;
+  const activePhotos = activeIns ? pendingPhotos.filter((p) => p.inspectionId === activeIns.id) : [];
 
   return (
     <section id="section-field-inspector" style={{ maxWidth: 920, margin: '0 auto' }}>
@@ -517,14 +620,29 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           <span className={`badge ${online ? 'final' : 'disabled'}`}>
             {online ? 'Online' : 'Offline Mode'}
           </span>
-          {pendingDraftCount > 0 && (
-            <button type="button" className="btn sm primary" onClick={syncAllDrafts} disabled={!online || syncing}>
-              {syncing ? 'Syncing…' : `Sync ${pendingDraftCount} Draft(s)`}
+          {pendingIds.size > 0 && (
+            <button type="button" className="btn sm primary" onClick={syncAll} disabled={!online || syncing}>
+              {syncing ? 'Syncing…' : `Sync ${pendingIds.size} Draft(s)`}
             </button>
           )}
           <button type="button" className="btn sm" onClick={loadQueue} disabled={loading}>Refresh</button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+          {loadError}{' '}
+          <button type="button" className="btn sm" onClick={loadQueue} disabled={loading}>Try Again</button>
+        </div>
+      )}
+      {syncErrors.length > 0 && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+          <strong>Not synced yet (kept on this device):</strong>
+          <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+            {syncErrors.map((msg, i) => <li key={i}>{msg}</li>)}
+          </ul>
+        </div>
+      )}
 
       {!activeIns ? (
         <div className="card">
@@ -668,7 +786,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           ) : (
             <div style={{ display: 'grid', gap: '.6rem' }}>
               {filteredQueue.map((ins) => {
-                const hasDraft = !!drafts[String(ins.id)];
+                const hasDraft = pendingIds.has(String(ins.id));
                 return (
                   <div
                     key={ins.id}
@@ -752,7 +870,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <span style={{ fontWeight: 500, flex: '1 1 220px' }}>{item.label}</span>
+                    <span style={{ fontWeight: 500, flex: '1 1 220px' }}>{item.item || item.label}</span>
                     <div style={{ display: 'flex', gap: '.35rem' }}>
                       {[
                         ['pass', 'Pass', '#15803d'],
@@ -766,7 +884,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                             type="button"
                             className="btn sm"
                             aria-pressed={active}
-                            aria-label={`${lbl}: ${item.label}`}
+                            aria-label={`${lbl}: ${item.item || item.label}`}
                             onClick={() => setChecklistStatus(idx, st)}
                             style={{
                               minWidth: 56,
@@ -795,11 +913,31 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               accept="image/*"
               capture="environment"
               multiple
+              disabled={busy}
               onChange={handlePhotoCapture}
             />
-            {queuedPhotos.length > 0 && (
+            {activePhotos.length > 0 && (
               <div className="muted" style={{ fontSize: '.85rem', marginTop: '.35rem' }}>
-                {queuedPhotos.length} photo(s) queued offline for upload upon sync.
+                {activePhotos.length} photo(s) on this device waiting to upload:
+                <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+                  {activePhotos.map((p) => (
+                    <li key={p.id}>
+                      {p.name || 'Photo'}{' '}
+                      <button
+                        type="button"
+                        className="link-btn"
+                        aria-label={`Remove photo ${p.name || ''}`}
+                        onClick={async () => {
+                          if (await confirmAction({ message: `Remove ${p.name || 'this photo'}? It has not been uploaded.`, confirmLabel: 'Remove', danger: true })) {
+                            await removePhoto(p.id);
+                          }
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
@@ -833,6 +971,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
             <SignaturePad value={signatureData} onChange={setSignatureData} />
           </div>
 
+          {formError && <div className="error-msg" role="alert">{formError}</div>}
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
             <select
               aria-label="Inspection result"
@@ -848,10 +987,10 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
             <button type="button" className="btn" onClick={() => saveOfflineDraft(result)}>
               Save Offline Draft
             </button>
-            <button type="button" className="btn primary" onClick={() => submitInspection('passed')}>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => submitInspection('passed')}>
               Pass &amp; Complete
             </button>
-            <button type="button" className="btn" onClick={() => submitInspection(result)}>
+            <button type="button" className="btn" disabled={busy} onClick={() => submitInspection(result)}>
               Submit Result
             </button>
           </div>

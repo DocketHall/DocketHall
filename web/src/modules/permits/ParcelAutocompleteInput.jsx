@@ -33,11 +33,11 @@ export default function ParcelAutocompleteInput({
 
   useEffect(() => {
     if (parcels !== null) return undefined;
+    const seq = ++reqSeqRef.current;
     if (q.length < minChars) {
       setRemoteMatches([]);
       return undefined;
     }
-    const seq = ++reqSeqRef.current;
     const timer = setTimeout(() => {
       api(`/api/permits/parcels?q=${encodeURIComponent(q)}`)
         .then((list) => {

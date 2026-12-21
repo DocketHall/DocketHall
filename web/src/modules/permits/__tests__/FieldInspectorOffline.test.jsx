@@ -1,0 +1,146 @@
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import FieldInspectorPage from '../FieldInspectorPage.jsx';
+
+const mockApi = vi.fn();
+const toast = vi.fn();
+const stored = vi.hoisted(() => new Map());
+
+vi.mock('../../../core/api.js', async (original) => ({
+  ...(await original()),
+  api: (...args) => mockApi(...args),
+}));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => toast }));
+vi.mock('../fieldPhotoStore.js', () => ({
+  fieldPhotoStore: {
+    put: async (p) => { stored.set(p.id, p); },
+    remove: async (id) => { stored.delete(id); },
+    list: async (scope) => [...stored.values()].filter((p) => p.scope === scope),
+  },
+}));
+
+const me = { id: 5, username: 'inspector' };
+const draftsKey = `dockethall_inspector_drafts_v2_${location.host}_5`;
+const readDrafts = () => JSON.parse(localStorage.getItem(draftsKey) || '{}');
+const inspection = {
+  id: 101, permit_id: 55, permit_number: 'PRM-55', property_address: '1 Elm', inspection_type: 'Framing', result: 'scheduled',
+  checklist: [{ item: 'Hurricane ties', status: 'pending' }],
+};
+const rejected = Object.assign(new Error('Inspection is locked'), { status: 409 });
+const offline = new TypeError('Failed to fetch');
+const PATCH = '/api/permits/55/inspections/101';
+const DOCS = '/api/permits/55/documents';
+const sentTo = (path) => mockApi.mock.calls.filter(([p, o]) => p === path && o?.method);
+
+let answers;
+beforeEach(() => {
+  localStorage.clear();
+  stored.clear();
+  toast.mockReset();
+  answers = {};
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (path, opts) => {
+    if (!opts) return path.includes('/queue') ? [inspection] : [];
+    return answers[path] ? answers[path](opts) : {};
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function open() {
+  render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' }));
+}
+const addPhotos = (...names) => fireEvent.change(
+  screen.getByLabelText('Upload field inspection photos'),
+  { target: { files: names.map((n) => new File(['x'], n, { type: 'image/jpeg' })) } },
+);
+
+// jsdom draws nothing and never finishes loading an Image.
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect() {}, fillRect() {}, drawImage() {} });
+  vi.stubGlobal('Image', class { set src(_v) { queueMicrotask(() => this.onerror?.()); } });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Field Inspector', () => {
+  it('names each checklist item and sends only what changed', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass: Hurricane ties' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pass & Complete' }));
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
+    expect(JSON.parse(sentTo(PATCH)[0][1].body)).toEqual({
+      result: 'passed', signed_by: 'inspector', checklist: [{ item: 'Hurricane ties', status: 'pass' }],
+    });
+    await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' });
+  });
+
+  it('shows a server rejection instead of saving it as an offline draft', async () => {
+    answers[PATCH] = () => { throw rejected; };
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass & Complete' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
+    expect(readDrafts()).toEqual({});
+  });
+
+  it('saves a draft when the server cannot be reached', async () => {
+    answers[PATCH] = () => { throw offline; };
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass & Complete' }));
+    await waitFor(() => expect(readDrafts()['101']?.result).toBe('passed'));
+  });
+
+  it('keeps a captured photo across a reload until it is uploaded', async () => {
+    answers[DOCS] = () => { throw offline; };
+    await open();
+    addPhotos('a.jpg');
+    await waitFor(() => expect(stored.size).toBe(1));
+    await waitFor(() => expect(sentTo(DOCS)).toHaveLength(1));
+    cleanup();
+
+    delete answers[DOCS];
+    await open();
+    expect(await screen.findByText(/1 photo\(s\) on this device/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sync 1 Draft(s)' }));
+    await waitFor(() => expect(stored.size).toBe(0));
+    expect(sentTo(DOCS)).toHaveLength(2);
+  });
+
+  it('does not send a photo twice when another one fails', async () => {
+    answers[DOCS] = (o) => { if (o.body.get('title') === 'b.jpg') throw offline; return {}; };
+    await open();
+    addPhotos('a.jpg', 'b.jpg');
+    await waitFor(() => expect([...stored.values()].map((p) => p.name)).toEqual(['b.jpg']));
+    delete answers[DOCS];
+    const sync = await screen.findByRole('button', { name: 'Sync 1 Draft(s)' });
+    fireEvent.click(sync);
+    await waitFor(() => expect(stored.size).toBe(0));
+    expect(sentTo(DOCS).map(([, o]) => o.body.get('title'))).toEqual(['a.jpg', 'b.jpg', 'b.jpg']);
+  });
+
+  it('keeps a newer draft saved while an older one is syncing', async () => {
+    localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', saved_at: 'old' } }));
+    let finish;
+    answers[PATCH] = () => new Promise((resolve) => { finish = () => resolve({}); });
+    await open();
+    await waitFor(() => expect(finish).toBeTypeOf('function'));
+    fireEvent.change(screen.getByLabelText(/Field Notes/), { target: { value: 'Newer note' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Offline Draft' }));
+    await act(async () => { finish(); });
+    expect(readDrafts()['101'].notes).toBe('Newer note');
+  });
+
+  it('lists drafts the server refused and keeps them', async () => {
+    localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', saved_at: 'old' } }));
+    answers[PATCH] = () => { throw rejected; };
+    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
+    expect(readDrafts()['101'].result).toBe('failed');
+  });
+
+  it('says when the list could not be refreshed', async () => {
+    mockApi.mockImplementation(async () => { throw offline; });
+    render(<FieldInspectorPage me={me} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('cannot be reached');
+  });
+});

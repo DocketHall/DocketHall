@@ -523,7 +523,11 @@ def bootstrap() -> None:
             "ON CONFLICT (permit_type_id, name) DO NOTHING",
             (sc_id,),
         )
-        if conn.execute("SELECT COUNT(*) FROM contractor_licenses").fetchone()[0] == 0:
+        # Fictional sample records: demo sites only, so that a real city never bills or emails them.
+        from ..auth import is_demo_mode
+
+        seed_samples = is_demo_mode()
+        if seed_samples and conn.execute("SELECT COUNT(*) FROM contractor_licenses").fetchone()[0] == 0:
             today = date.today()
             next_year = (today + timedelta(days=365)).isoformat()
             six_mos = (today + timedelta(days=180)).isoformat()
@@ -561,7 +565,7 @@ def bootstrap() -> None:
                     row,
                 )
 
-        if conn.execute("SELECT COUNT(*) FROM recurring_compliance_programs").fetchone()[0] == 0:
+        if seed_samples and conn.execute("SELECT COUNT(*) FROM recurring_compliance_programs").fetchone()[0] == 0:
             today = date.today()
             due_soon = (today + timedelta(days=20)).isoformat()
             past_ok = (today - timedelta(days=120)).isoformat()
@@ -609,6 +613,12 @@ def bootstrap() -> None:
                 "Addition / Remodel",
                 "Tub, Dishwasher, Garbage Disposal, Shower, Roof Drain, etc.",
             ],),
+        )
+
+        # Counter payments used to be stored as unpaid, although the money had been received.
+        conn.execute(
+            "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, created_at) "
+            "WHERE entry_type = 'payment' AND status = 'unpaid'"
         )
 
         # Backfill workflow steps for existing open permits that have none yet

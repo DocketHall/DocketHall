@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import TermTip from '../../../core/TermTip.jsx';
 import { useToast } from '../../../core/toast.jsx';
 
@@ -162,6 +163,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               <select id={`fee-entry-type-${permit.id}`} value={feeType} onChange={(e) => setFeeType(e.target.value)}>
                 <option value="fee">Fee Assessed</option>
                 <option value="payment">Payment Received</option>
+                <option value="refund">Payment Refund / Correction</option>
                 <option value="escrow_deposit">Escrow Deposit</option>
                 <option value="escrow_refund">Escrow Refund / Release</option>
                 <option value="waiver">Fee Waiver / Credit</option>
@@ -195,6 +197,12 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             </div>
             <button type="submit" className="btn sm primary" disabled={busy}>+ Add Fee / Entry</button>
           </form>
+          {!entries.length && Number(fs.fees_assessed_cents) > 0 && (
+            <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>
+              This permit has a quoted fee of {fmt(fs.fees_assessed_cents)}. Itemized fees you add here replace the quote;
+              payments and waivers are applied to it.
+            </p>
+          )}
         </>
       )}
 
@@ -295,6 +303,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                             aria-label={`Waive fee ${fe.description}`}
                             disabled={busy}
                             onClick={async () => {
+                              if (!(await confirmAction({ message: `Waive "${fe.description}" (${fmt(fe.amount_cents)})?`, confirmLabel: 'Waive Fee' }))) return;
                               setBusy(true);
                               try {
                                 const updated = await api(`/api/permits/${permit.id}/fees/${fe.id}`, {
@@ -312,14 +321,25 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                           </button>
                         </>
                       )}
-                      <button
-                        type="button"
-                        className="btn sm danger"
-                        aria-label={`Remove ledger entry ${fe.description}`}
-                        onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }))}
-                      >
-                        Remove
-                      </button>
+                      {!['payment', 'refund'].includes(fe.entry_type) && (
+                        <button
+                          type="button"
+                          className="btn sm danger"
+                          aria-label={`Remove ledger entry ${fe.description}`}
+                          disabled={busy}
+                          onClick={async () => {
+                            if (!(await confirmAction({ message: `Remove "${fe.description}" (${fmt(fe.amount_cents)}) from the ledger?`, confirmLabel: 'Remove', danger: true }))) return;
+                            setBusy(true);
+                            try {
+                              onUpdated(await api(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
                   </td>
                 )}
