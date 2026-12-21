@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
+import { amountToCents, centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 
@@ -28,43 +29,53 @@ const CITATION_NOTIFICATION_EVENTS = [
   },
 ];
 
+const PAGE_SIZE = 200;
+
 export default function CitationsContestsTab() {
   const showToast = useToast();
   const [citations, setCitations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [hasMore, setHasMore] = useState(false);
   const [filter, setFilter] = useState('contested');
   const [reviewing, setReviewing] = useState(null);
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [adjustedAmount, setAdjustedAmount] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const loadCitations = useCallback(async () => {
+  const seqRef = useRef(0);
+
+  const loadCitations = useCallback(async (offset = 0) => {
+    const seq = ++seqRef.current;
     setLoading(true);
     try {
-      const res = await api('/api/payments/bills?bill_type=citation&limit=250');
-      setCitations(Array.isArray(res) ? res : (res?.bills || []));
+      const params = new URLSearchParams({
+        bill_type: 'citation',
+        dispute_status: filter === 'all' ? 'any' : filter,
+        limit: String(PAGE_SIZE),
+        ...(offset ? { offset: String(offset) } : {}),
+      });
+      const res = await api(`/api/payments/bills?${params}`);
+      if (seq !== seqRef.current) return;
+      const rows = Array.isArray(res) ? res : [];
+      setCitations((prev) => (offset ? [...prev, ...rows.filter((r) => !prev.some((p) => p.id === r.id))] : rows));
+      setHasMore(rows.length === PAGE_SIZE);
+      setLoadError('');
     } catch (err) {
-      showToast(err.message || 'Failed to load contested citations', 'error');
+      if (seq === seqRef.current) setLoadError(err.message || 'Failed to load contested citations');
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) setLoading(false);
     }
-  }, [showToast]);
+  }, [filter]);
 
   useEffect(() => {
     loadCitations();
   }, [loadCitations]);
 
-  const filtered = citations.filter((c) => {
-    const status = String(c.dispute_status || '').toLowerCase();
-    if (filter === 'contested') return status === 'contested';
-    if (filter === 'resolved') return status === 'upheld' || status === 'dismissed';
-    return Boolean(status);
-  });
-
   function openReview(c) {
     setReviewing(c);
     setResolutionNotes(c.dispute_notes || '');
-    setAdjustedAmount(c.amount_due != null ? String(c.amount_due) : '');
+    setAdjustedAmount(centsToAmount(amountToCents(c.amount_due)));
   }
 
   async function resolveContest(outcome) {
@@ -77,7 +88,7 @@ export default function CitationsContestsTab() {
       };
       if (outcome === 'dismissed') {
         payload.payment_status = 'waived';
-      } else if (outcome === 'upheld' && adjustedAmount !== '') {
+      } else if (adjustedAmount !== '' && amountToCents(adjustedAmount) !== amountToCents(reviewing.amount_due)) {
         payload.amount_due = String(adjustedAmount);
       }
       await api(`/api/payments/bills/${reviewing.id}`, {
@@ -116,15 +127,19 @@ export default function CitationsContestsTab() {
               <option value="resolved">Resolved (Upheld / Dismissed)</option>
               <option value="all">All Dispute Activity</option>
             </select>
-            <button type="button" className="btn sm" onClick={loadCitations} disabled={loading}>
+            <button type="button" className="btn sm" onClick={() => loadCitations()} disabled={loading}>
               Refresh
             </button>
           </div>
         </div>
 
-        {loading ? (
+        {loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={() => loadCitations()}>Try again</button>
+          </div>
+        ) : loading ? (
           <p className="muted">Loading contested citations…</p>
-        ) : filtered.length === 0 ? (
+        ) : citations.length === 0 ? (
           <p className="muted">No citations match this filter.</p>
         ) : (
           <div role="region" aria-label="Hearing Queue" tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -141,7 +156,7 @@ export default function CitationsContestsTab() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((c) => (
+                {citations.map((c) => (
                   <tr key={c.id}>
                     <td><code>{c.reference_number}</code></td>
                     <td>
@@ -149,7 +164,7 @@ export default function CitationsContestsTab() {
                       {c.payer_email && <div className="muted" style={{ fontSize: '.82rem' }}>{c.payer_email}</div>}
                     </td>
                     <td>{c.description || '—'}</td>
-                    <td align="right">${Number(c.amount_due || 0).toFixed(2)}</td>
+                    <td align="right">${centsToAmount(amountToCents(c.amount_due))}</td>
                     <td>
                       <span className={`badge ${c.dispute_status === 'dismissed' ? 'published' : 'draft'}`}>
                         {c.dispute_status}
@@ -168,6 +183,12 @@ export default function CitationsContestsTab() {
               </tbody>
             </table>
           </div>
+        )}
+        {hasMore && !loading && !loadError && (
+          <p style={{ margin: 0 }}>
+            Showing the newest {citations.length}.{' '}
+            <button type="button" className="btn sm" onClick={() => loadCitations(citations.length)}>Load older citations</button>
+          </p>
         )}
       </div>
 

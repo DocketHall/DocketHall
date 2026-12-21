@@ -17,6 +17,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import re
 import time
 import urllib.error
@@ -50,6 +51,7 @@ def _stripe_request(*args, **kwargs):
     from .. import payments as _payments_pkg
     return _payments_pkg._stripe_request(*args, **kwargs)
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 class StripeConfigIn(BaseModel):
@@ -101,6 +103,16 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
 
     if new_enabled and not new_sk:
         raise HTTPException(status_code=400, detail="Stripe Secret Key is required to enable online payments")
+    # An unrelated edit may still be saved on a site that was enabled before this rule.
+    if new_enabled and not new_wh and (body.enabled or body.webhook_secret is not None or not cur_enabled):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Webhook Signing Secret is required to enable online payments. Without it, a payment is not recorded "
+                "when the payer closes the page. Create a webhook for this site in the Stripe Dashboard and paste its "
+                "signing secret (whsec_...)."
+            ),
+        )
 
     validated_now = False
     new_status = cur_status
@@ -402,6 +414,117 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
     return False
 
 
+def _current_statement_for_rolled_over_bill(conn, bill_id: int) -> int | None:
+    """The open statement that now carries the balance of a rolled-over utility bill."""
+    row = conn.execute(
+        "SELECT n.id FROM municipal_bills o JOIN municipal_bills n "
+        "ON n.bill_type = 'utility' AND UPPER(n.account_number) = UPPER(o.account_number) AND n.id > o.id "
+        "WHERE o.id = %s AND o.bill_type = 'utility' AND o.payment_status = 'rolled_over' AND o.account_number <> '' "
+        "AND n.payment_status IN ('unpaid', 'partial') ORDER BY n.id DESC LIMIT 1",
+        (bill_id,),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def _hold_unapplied_payment(
+    conn, item_type: str, item_id: int, session_id: str, amount_cents: int, currency: str, reason: str
+) -> tuple[str, str]:
+    """Keep a captured payment that could not be credited. Returns (reference, reason)."""
+    try:
+        reference, status, _, _, _ = _load_payable_item(conn, item_type, item_id)
+    except HTTPException:
+        reference, status = "", "no longer on file"
+    reason = reason or f"{item_type.replace('_', ' ')} is {status}"
+    bill_type = ""
+    if item_type == "bill":
+        row = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (item_id,)).fetchone()
+        bill_type = row[0] if row else ""
+    _claim_stripe_session(conn, session_id, item_type, item_id)
+    conn.execute(
+        "INSERT INTO unapplied_payments "
+        "(session_id, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+        (session_id, item_type, item_id, bill_type, reference, amount_cents, currency, reason),
+    )
+    record_audit(
+        "stripe", "payment.unapplied", item_type, str(item_id),
+        f"${amount_cents / 100:.2f} {currency} received via {session_id} but not credited: {reason}", conn=conn,
+    )
+    return reference, reason
+
+
+def _settle_captured_payment(
+    item_type: str,
+    item_id: int,
+    session_id: str,
+    amount_cents: int,
+    currency: str | None,
+    expected_currency: str,
+    *,
+    source: str,
+) -> str:
+    """Record money Stripe has captured, exactly once per session.
+
+    Returns "applied", "duplicate" (this session was recorded before) or "unapplied" (kept for staff).
+    The payer has already been charged, so a payment that cannot be credited is never just rejected.
+    """
+    currency = (currency or "").strip().lower()
+    expected_currency = (expected_currency or "").strip().lower()
+    held: tuple[str, str] | None = None
+    applied_id = item_id
+    try:
+        with pool.connection() as conn, conn.transaction():
+            changed = False
+            reason = ""
+            if currency and expected_currency and currency != expected_currency:
+                reason = f"paid in {currency.upper()}, but this site uses {expected_currency.upper()}"
+            else:
+                try:
+                    with conn.transaction():
+                        changed = _mark_item_paid(conn, item_type, item_id, session_id, paid_amount_cents=amount_cents)
+                        if not changed and item_type == "bill":
+                            current_id = _current_statement_for_rolled_over_bill(conn, item_id)
+                            if current_id and _mark_item_paid(
+                                conn, "bill", current_id, session_id, paid_amount_cents=amount_cents
+                            ):
+                                changed = True
+                                applied_id = current_id
+                except HTTPException as exc:
+                    if exc.status_code == 409:
+                        raise
+                    reason = "amount paid is less than the current fee"
+            if not changed:
+                held = _hold_unapplied_payment(conn, item_type, item_id, session_id, amount_cents, currency, reason)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            return "duplicate"
+        raise
+    if held:
+        reference, reason = held
+        logger.error("Stripe payment %s for %s #%s could not be credited: %s", session_id, item_type, item_id, reason)
+        from ..integrations import send_notification_email
+
+        send_notification_email(
+            "payment_unapplied",
+            f"[DocketHall] Online payment needs attention: {reference or item_type}",
+            f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
+            f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
+            link_path="/app/billing-manage",
+        )
+        return "unapplied"
+    detail = f"{item_type} #{applied_id} {source}"
+    if applied_id != item_id:
+        detail += f" (paid on rolled-over bill #{item_id})"
+    record_audit("stripe", f"payment.{item_type}_paid", item_type, str(applied_id), detail)
+    from ..webhooks import dispatch_webhook_event
+
+    dispatch_webhook_event(
+        "payment.succeeded",
+        {"id": applied_id, "bill_type": item_type, "reference_number": session_id, "status": "paid"},
+    )
+    return "applied"
+
+
 def _is_verified_owner(user: dict | None, record_email: str | None) -> bool:
     if not user or not user.get("email_verified"):
         return False
@@ -497,6 +620,8 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail="This bill has been rolled over to a newer billing cycle")
             if row[6] == "certified_to_tax":
                 raise HTTPException(status_code=400, detail="This bill has been certified to county property taxes")
+            if row[6] == "refunded":
+                raise HTTPException(status_code=400, detail="This bill was refunded and cancelled")
             cents = max(0, _parse_cents(row[5]) - _parse_cents(row[7]))
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
@@ -616,24 +741,15 @@ def verify_checkout_session(body: VerifySessionIn):
         raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
     item_type = meta.get("item_type")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-    if paid and item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
-        sess_currency = (session.get("currency") or "").strip().lower()
-        if sess_currency and expected_currency and sess_currency != expected_currency.strip().lower():
-            raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
-        with pool.connection() as conn, conn.transaction():
-            _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
-            raw_total = session.get("amount_total")
-            if item_type in ("reservation", "program_registration"):
-                if raw_total is None or int(raw_total) < expected_cents:
-                    raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-            elif raw_total is None or int(raw_total) <= 0:
-                raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-            changed = _mark_item_paid(conn, item_type, item_id, sid, paid_amount_cents=int(raw_total))
-        if changed:
-            record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via {sid}")
-            from ..webhooks import dispatch_webhook_event
-            dispatch_webhook_event("payment.succeeded", {"id": item_id, "bill_type": item_type, "reference_number": sid, "status": "paid"})
-    return {"paid": paid, "item_type": item_type, "item_id": item_id}
+    is_ours = item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0
+    if paid and is_ours:
+        raw_total = session.get("amount_total")
+        if raw_total is None or int(raw_total) <= 0:
+            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        _settle_captured_payment(
+            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"
+        )
+    return {"paid": paid and is_ours, "item_type": item_type, "item_id": item_id}
 
 
 def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
@@ -710,27 +826,18 @@ async def stripe_webhook(request: Request):
                 item_type = meta.get("item_type")
                 item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
                 if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
-                    obj_currency = (obj.get("currency") or "").strip().lower()
-                    if obj_currency and expected_currency and obj_currency != expected_currency.strip().lower():
-                        raise HTTPException(status_code=400, detail="Paid currency does not match configured currency")
-                    changed = False
-                    try:
-                        with pool.connection() as conn, conn.transaction():
-                            _, _, _, _, expected_cents = _load_payable_item(conn, item_type, item_id)
-                            raw_total = obj.get("amount_total")
-                            if item_type in ("reservation", "program_registration"):
-                                if raw_total is None or int(raw_total) < expected_cents:
-                                    raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-                            elif raw_total is None or int(raw_total) <= 0:
-                                raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-                            changed = _mark_item_paid(conn, item_type, item_id, str(obj.get("id") or "webhook"), paid_amount_cents=int(raw_total))
-                    except HTTPException as exc:
-                        if exc.status_code != 409:
-                            raise
-                    if changed:
-                        record_audit("stripe", f"payment.{item_type}_paid", item_type, str(item_id), f"{item_type} #{item_id} via webhook")
-                        from ..webhooks import dispatch_webhook_event
-                        dispatch_webhook_event("payment.succeeded", {"id": item_id, "bill_type": item_type, "reference_number": str(obj.get("id") or ""), "status": "paid"})
+                    raw_total = obj.get("amount_total")
+                    if raw_total is None or int(raw_total) <= 0:
+                        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+                    _settle_captured_payment(
+                        item_type,
+                        item_id,
+                        str(obj.get("id") or "webhook"),
+                        int(raw_total),
+                        obj.get("currency"),
+                        expected_currency,
+                        source="via webhook",
+                    )
         return {"received": True}
 
     return await run_in_threadpool(_process_stripe_webhook)

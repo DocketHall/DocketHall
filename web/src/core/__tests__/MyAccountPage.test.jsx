@@ -8,6 +8,7 @@ const mockApi = vi.fn();
 vi.mock('../api.js', () => ({
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
+  formatDateOnly: (d) => d || '',
   ROLE_LABELS: { applicant: 'Resident / Applicant', admin: 'Administrator' },
 }));
 
@@ -27,7 +28,7 @@ describe('MyAccountPage workflows', () => {
 
   const sampleAccount = {
     user: { id: 10, username: 'resident1', role: 'applicant', email: 'res@example.com' },
-    enabled_modules: ['permits', 'complaints', 'calendar', 'records', 'forms'],
+    enabled_modules: ['permits', 'complaints', 'calendar', 'records', 'communications'],
     stripe_enabled: false,
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
     counts: { unpaid_items: 2, open_permits: 1, total_permits: 1, upcoming_inspections: 0, open_complaints: 1, total_complaints: 1 },

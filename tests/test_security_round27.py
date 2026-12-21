@@ -261,7 +261,7 @@ class TestRound27SecurityRuntimeTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 LocationIn(name="City Hall", latitude=bad)
             with self.assertRaises(ValidationError):
-                LateFeeIn(percent_fee=bad)
+                LateFeeIn(bill_type="citation", percent_fee=bad)
 
 
 if __name__ == "__main__":

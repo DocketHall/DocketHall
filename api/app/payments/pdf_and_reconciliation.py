@@ -31,6 +31,14 @@ from .schema import _parse_cents
 
 router = APIRouter()
 
+def _display_date(value: str) -> str:
+    """Show a stored YYYY-MM-DD date the way statements print dates (MM/DD/YYYY)."""
+    try:
+        return date.fromisoformat(str(value or "")).strftime("%m/%d/%Y")
+    except ValueError:
+        return str(value or "")
+
+
 def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> str:
     """Build semantic accessible HTML for one utility billing statement page."""
     from ..pdf_ua import data_table_html, esc, kv_table_html
@@ -56,7 +64,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
     details = [
         (k, v) for k, v in (
             ("Billing Date", meta.get("billing_date") or ""),
-            ("Due Date", bill.get("due_date") or meta.get("due_date") or ""),
+            ("Due Date", _display_date(bill.get("due_date") or meta.get("due_date") or "")),
             ("Account Number", bill.get("account_number") or meta.get("account_number") or ""),
             ("Billing Cycle", str(meta.get("billing_cycle") or "")),
             ("Service Address", bill.get("service_address") or meta.get("service_address") or ""),
@@ -93,11 +101,11 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
     c_rows.append(["Total Due", str(bill.get("amount_due") or "$0.00")])
     after_due = ""
     if meta.get("after_due_date_amount"):
-        due_str = bill.get("due_date") or meta.get("due_date") or ""
-        pct = meta.get("late_penalty_pct") or 5
+        due_str = _display_date(bill.get("due_date") or meta.get("due_date") or "")
+        penalty = meta.get("late_fee_label") or f"{meta.get('late_penalty_pct') or 5}% late payment penalty"
         after_due = (
             f'<p class="small">Amount Due if paid after Due Date of {esc(due_str)} '
-            f"(includes a {esc(pct)}% late payment penalty): <strong>{esc(meta['after_due_date_amount'])}</strong></p>"
+            f"(includes a {esc(penalty)}): <strong>{esc(meta['after_due_date_amount'])}</strong></p>"
         )
     promo = f'<div class="box"><strong>{esc(meta["promo_notice"])}</strong></div>' if meta.get("promo_notice") else ""
     remit = "<br/>".join(
@@ -124,7 +132,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
         f"{payable}"
         f'<p class="small"><strong>Remit To:</strong><br/>{remit}</p>'
         f'<p class="small"><strong>Customer:</strong> {esc(cust_name)} · <strong>Account #:</strong> {esc(bill.get("account_number") or "")} · '
-        f'<strong>Due Date:</strong> {esc(bill.get("due_date") or "")} · <strong>Total Due:</strong> {esc(bill.get("amount_due") or "$0.00")}</p>'
+        f'<strong>Due Date:</strong> {esc(_display_date(bill.get("due_date") or ""))} · <strong>Total Due:</strong> {esc(bill.get("amount_due") or "$0.00")}</p>'
         "</div>"
         "</section>"
     )
@@ -147,7 +155,8 @@ def _render_utility_batch_pdf(bills: list[dict]) -> bytes:
 
 
 def _render_bill_pdf(bill: dict) -> bytes:
-    if bill.get("statement_meta"):
+    # Citations and fees also keep bookkeeping values in statement_meta.
+    if bill.get("statement_meta") and bill.get("bill_type") == "utility":
         return _render_utility_statement_pdf(bill)
     from ..pdf_ua import data_table_html, kv_table_html, render_pdf_ua
 
@@ -249,6 +258,13 @@ def _parse_iso_date_param(raw: str, name: str) -> str:
         raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD")
 
 
+_RECONCILIATION_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due", "amount_paid")
+_RECONCILIATION_BILL_COLS = (
+    *_RECONCILIATION_TOTAL_COLS, "reference_number", "account_number", "payer_name", "service_address",
+    "description", "paid_at", "payment_method", "payment_ref",
+)
+
+
 def _query_reconciliation_rows(
     date_from: str = "",
     date_to: str = "",
@@ -256,7 +272,9 @@ def _query_reconciliation_rows(
     payment_status: str = "",
     *,
     user: dict,
+    totals: bool = False,
 ) -> list[dict]:
+    """Every matching bill and permit, or with `totals` one row per GL code, status and amount with its `count`."""
     clean_from = _parse_iso_date_param(date_from, "date_from")
     clean_to = _parse_iso_date_param(date_to, "date_to")
     req_type = bill_type.strip().lower()
@@ -286,14 +304,21 @@ def _query_reconciliation_rows(
         if clean_to:
             clauses.append(sql.SQL("COALESCE(paid_at, created_at) < (%s::date + INTERVAL '1 day')"))
             params.append(clean_to)
+        where = sql.SQL(" AND ").join(clauses)
+        cols = _RECONCILIATION_TOTAL_COLS if totals else _RECONCILIATION_BILL_COLS
+        col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+        query = (
+            sql.SQL("SELECT {cols}, COUNT(*) FROM municipal_bills WHERE {where} GROUP BY {cols}")
+            if totals
+            else sql.SQL("SELECT {cols}, 1 FROM municipal_bills WHERE {where} ORDER BY id DESC")
+        ).format(cols=col_sql, where=where)
         with pool.connection() as conn:
-            rows = conn.execute(
-                sql.SQL("SELECT {} FROM municipal_bills WHERE {} ORDER BY id DESC LIMIT 2000").format(
-                    sql.SQL(_BILL_COLS), sql.SQL(" AND ").join(clauses)
-                ),
-                tuple(params),
-            ).fetchall()
-        items.extend(_row_to_bill(r, include_private=True) for r in rows)
+            rows = conn.execute(query, tuple(params)).fetchall()
+        for r in rows:
+            item = {**dict(zip(cols, r, strict=False)), "count": r[-1]}
+            if item.get("paid_at"):
+                item["paid_at"] = item["paid_at"].isoformat()
+            items.append(item)
 
     if can_permits and (not req_type or req_type == "permit"):
         p_clauses = [sql.SQL("p.fee_amount != ''")]
@@ -311,6 +336,14 @@ def _query_reconciliation_rows(
                 sql.SQL("COALESCE(paid_ts, p.created_at) < (%s::date + INTERVAL '1 day')")
             )
             p_params.append(clean_to)
+        select_sql, tail_sql = (
+            ("'', gl_code, '', '', '', '', fee_amount, payment_status, NULL::timestamptz, ledger_paid_cents, COUNT(*) ",
+             "GROUP BY gl_code, fee_amount, payment_status, ledger_paid_cents")
+            if totals
+            else ("permit_number, gl_code, parcel_id, applicant_name, property_address, descr, "
+                  "fee_amount, payment_status, paid_ts, ledger_paid_cents, 1 ",
+                  "ORDER BY p.id DESC")
+        )
         with pool.connection() as conn:
             prows = conn.execute(
                 sql.SQL(
@@ -326,10 +359,8 @@ def _query_reconciliation_rows(
                     "  SELECT *, CASE WHEN ledger_paid_at IS NOT NULL THEN ledger_paid_at WHEN payment_status = 'paid' THEN updated_at ELSE NULL END AS paid_ts "
                     "  FROM permit_paid"
                     ") "
-                    "SELECT permit_number, gl_code, parcel_id, applicant_name, property_address, descr, "
-                    "fee_amount, payment_status, paid_ts, ledger_paid_cents "
-                    "FROM normalized p WHERE {} ORDER BY p.id DESC LIMIT 1000"
-                ).format(sql.SQL(" AND ").join(p_clauses)),
+                    "SELECT {select} FROM normalized p WHERE {where} {tail}"
+                ).format(select=sql.SQL(select_sql), where=sql.SQL(" AND ").join(p_clauses), tail=sql.SQL(tail_sql)),
                 tuple(p_params),
             ).fetchall()
         for r in prows:
@@ -349,6 +380,7 @@ def _query_reconciliation_rows(
                 "paid_at": r[8].isoformat() if r[8] else None,
                 "payment_method": "permit",
                 "payment_ref": r[0],
+                "count": r[10],
             })
     return items
 
@@ -362,7 +394,7 @@ def get_gl_reconciliation(
     user: dict = Depends(_require_billing_staff),
 ):
     """Summarize billed and collected totals grouped by GL account code."""
-    items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user)
+    items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user, totals=True)
     groups: dict[str, dict] = {}
     for b in items:
         gl = (b.get("gl_account_code") or "").strip() or "(Unassigned)"
@@ -370,13 +402,15 @@ def get_gl_reconciliation(
             gl,
             {"gl_account_code": gl, "count": 0, "billed_cents": 0, "collected_cents": 0},
         )
-        g["count"] += 1
+        g["count"] += b["count"]
         billed_c = _parse_cents(b.get("amount_due") or "")
         paid_c = _parse_cents(b.get("amount_paid") or "")
         if b.get("payment_status") == "paid" and paid_c < billed_c:
             paid_c = billed_c
-        g["billed_cents"] += billed_c
-        g["collected_cents"] += paid_c
+        if b.get("payment_status") == "rolled_over":
+            billed_c = paid_c  # the unpaid rest is billed again on the next statement
+        g["billed_cents"] += billed_c * b["count"]
+        g["collected_cents"] += paid_c * b["count"]
 
     summary = []
     for g in sorted(groups.values(), key=lambda x: x["gl_account_code"]):
@@ -388,7 +422,7 @@ def get_gl_reconciliation(
             "collected": f"${g['collected_cents'] / 100:,.2f}",
             "outstanding": f"${out_c / 100:,.2f}",
         })
-    return {"summary": summary, "total_rows": len(items)}
+    return {"summary": summary, "total_rows": sum(g["count"] for g in groups.values())}
 
 
 @router.get("/reconciliation.csv")

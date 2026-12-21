@@ -25,12 +25,13 @@ import urllib.error
 import urllib.request
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Annotated
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
@@ -40,7 +41,9 @@ from .csv_utils import safe_csv_writer
 from .db import pool
 from .registry import is_public_card_enabled
 from .tenancy import is_multi_tenant
+from .civic_time import city_today
 from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_statement_pdf, _row_to_bill
+from .payments.schema import normalize_date
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
@@ -135,6 +138,23 @@ ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_county_na
 CREATE INDEX IF NOT EXISTS utility_accounts_acct_idx ON utility_accounts(account_number);
 CREATE INDEX IF NOT EXISTS utility_accounts_meter_idx ON utility_accounts(meter_id);
 CREATE INDEX IF NOT EXISTS utility_accounts_status_idx ON utility_accounts(status);
+
+CREATE TABLE IF NOT EXISTS utility_tax_certifications (
+    id               BIGSERIAL PRIMARY KEY,
+    tax_year         INTEGER NOT NULL,
+    account_id       BIGINT NOT NULL,
+    account_number   TEXT NOT NULL,
+    parcel_id        TEXT NOT NULL DEFAULT '',
+    service_address  TEXT NOT NULL DEFAULT '',
+    customer_name    TEXT NOT NULL DEFAULT '',
+    account_status   TEXT NOT NULL DEFAULT '',
+    balance_cents    INTEGER NOT NULL DEFAULT 0,
+    admin_fee_cents  INTEGER NOT NULL DEFAULT 0,
+    certified_by     TEXT NOT NULL DEFAULT '',
+    certified_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS utility_tax_certifications_year_acct_idx
+    ON utility_tax_certifications(tax_year, account_id);
 """
 
 _SETTINGS_COLS = (
@@ -268,6 +288,8 @@ def sync_utility_account_balance(conn, account_number: str) -> float | None:
     acct = (account_number or "").strip().upper()
     if not acct:
         return None
+    # Serialize per account: concurrent payments on two of its bills must not each miss the other.
+    conn.execute("SELECT id FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s) FOR UPDATE", (acct,))
     rows = conn.execute(
         "SELECT amount_due, amount_paid FROM municipal_bills "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
@@ -286,6 +308,31 @@ def sync_utility_account_balance(conn, account_number: str) -> float | None:
         (bal, acct),
     )
     return bal
+
+
+LATE_FEE_MODES = ("percent", "flat", "both")
+
+
+def _late_fee_on(settings: dict, total: Decimal) -> Decimal:
+    """Late fee the city's rules add to an unpaid `total`."""
+    if total <= 0:
+        return Decimal("0")
+    mode = settings.get("late_fee_mode") or "percent"
+    fee = Decimal("0")
+    if mode in ("flat", "both"):
+        fee += _d(settings.get("late_fee_flat") or 0)
+    if mode != "flat":
+        fee += total * _d(settings.get("late_penalty_pct") or 0) / Decimal("100")
+    return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _late_fee_label(settings: dict) -> str:
+    """Wording for the statement, e.g. "$15.00 + 5% late payment penalty"."""
+    mode = settings.get("late_fee_mode") or "percent"
+    flat = _money(_d(settings.get("late_fee_flat") or 0))
+    pct = f"{_d(settings.get('late_penalty_pct') or 0).normalize():f}%"
+    amount = {"flat": flat, "both": f"{flat} + {pct}"}.get(mode, pct)
+    return f"{amount} late payment penalty"
 
 
 def calculate_utility_charges(
@@ -358,17 +405,7 @@ def calculate_utility_charges(
     adj = _d(adjustments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     total_due = (prev_bal - pmt + adj + current_charges).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    penalty_pct = _d(settings.get("late_penalty_pct") or 0)
-    after_due = total_due
-    if total_due > 0:
-        if (settings.get("late_fee_mode") or "percent") == "flat":
-            flat_fee = _d(settings.get("late_fee_flat") or 0)
-            if flat_fee > 0:
-                after_due = (total_due + flat_fee).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        elif penalty_pct > 0:
-            after_due = (total_due * (Decimal("1") + penalty_pct / Decimal("100"))).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
+    after_due = total_due + _late_fee_on(settings, total_due)
 
     return {
         "line_items": line_items,
@@ -446,6 +483,14 @@ class UtilitySettingsIn(BaseModel):
     fixed_charges: list[FixedChargeIn] = Field(default_factory=list, max_length=50)
     gl_account_code: str = Field("4000-UTIL", max_length=64)
 
+    @field_validator("late_fee_mode")
+    @classmethod
+    def _validate_late_fee_mode(cls, v: str) -> str:
+        mode = {"": "percent", "pct": "percent"}.get(v.strip(), v.strip())
+        if mode not in LATE_FEE_MODES:
+            raise ValueError("Late fee mode must be percent, flat or both")
+        return mode
+
 
 @router.get("/settings")
 def get_utility_settings(_: dict = Depends(_require_utilities_staff)):
@@ -457,51 +502,26 @@ def get_utility_settings(_: dict = Depends(_require_utilities_staff)):
 
 @router.put("/settings")
 def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_require_utilities_staff)):
+    updates: dict = {}
+    for field in body.model_fields_set:
+        value = getattr(body, field)
+        if field == "water_tiers":
+            value = Jsonb([t.model_dump(exclude_none=True) for t in value])
+        elif field == "fixed_charges":
+            value = Jsonb([fc.model_dump() for fc in value])
+        elif field == "gl_account_code":
+            value = value.strip() or "4000-UTIL"
+        elif isinstance(value, str):
+            value = value.strip()
+        updates[field] = value
+    sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         r = conn.execute(
-            sql.SQL(
-                "UPDATE utility_billing_settings SET "
-                "utility_name=%s, utility_address_line1=%s, utility_address_line2=%s, "
-                "billing_phone=%s, water_emergency_phone=%s, sewer_emergency_phone=%s, "
-                "payable_to=%s, remit_to_name=%s, remit_to_address_line1=%s, remit_to_address_line2=%s, "
-                "promo_notice=%s, late_fee_mode=%s, late_penalty_pct=%s, late_fee_flat=%s, late_fee_grace_days=%s, "
-                "tax_cert_min_balance=%s, tax_cert_cutoff_month=%s, tax_cert_admin_fee=%s, tax_cert_county_name=%s, "
-                "water_rate_per_unit=%s, water_unit_divisor=%s, water_min_charge=%s, water_tiers=%s::jsonb, "
-                "sewer_rate_per_unit=%s, sewer_unit_divisor=%s, sewer_min_charge=%s, fixed_charges=%s::jsonb, "
-                "gl_account_code=%s, updated_at=now() "
-                "WHERE id = 1 RETURNING {}"
-            ).format(sql.SQL(_SETTINGS_COLS)),
-            (
-                body.utility_name.strip(),
-                body.utility_address_line1.strip(),
-                body.utility_address_line2.strip(),
-                body.billing_phone.strip(),
-                body.water_emergency_phone.strip(),
-                body.sewer_emergency_phone.strip(),
-                body.payable_to.strip(),
-                body.remit_to_name.strip(),
-                body.remit_to_address_line1.strip(),
-                body.remit_to_address_line2.strip(),
-                body.promo_notice.strip(),
-                body.late_fee_mode if body.late_fee_mode in ("percent", "flat") else "percent",
-                body.late_penalty_pct,
-                body.late_fee_flat,
-                body.late_fee_grace_days,
-                body.tax_cert_min_balance,
-                body.tax_cert_cutoff_month,
-                body.tax_cert_admin_fee,
-                body.tax_cert_county_name.strip(),
-                body.water_rate_per_unit,
-                body.water_unit_divisor,
-                body.water_min_charge,
-                json.dumps([t.model_dump(exclude_none=True) for t in body.water_tiers]),
-                body.sewer_rate_per_unit,
-                body.sewer_unit_divisor,
-                body.sewer_min_charge,
-                json.dumps([fc.model_dump() for fc in body.fixed_charges]),
-                body.gl_account_code.strip() or "4000-UTIL",
+            sql.SQL("UPDATE utility_billing_settings SET {} WHERE id = 1 RETURNING {}").format(
+                sql.SQL(", ").join(sets), sql.SQL(_SETTINGS_COLS)
             ),
+            tuple(updates.values()),
         ).fetchone()
     record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings")
     return _row_to_settings(r)
@@ -745,6 +765,10 @@ class GenerateBillIn(BaseModel):
 
 @router.post("/generate-bill", status_code=201)
 def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):
+    try:
+        due_date = normalize_date(body.due_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from exc
     with pool.connection() as conn, conn.transaction():
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
@@ -813,14 +837,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             total_due_dec = (prev_bal - pmt + adj + cur_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             if total_due_dec < Decimal("0"):
                 raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
-            penalty_pct = _d(settings.get("late_penalty_pct") or 0)
-            if total_due_dec > 0 and (settings.get("late_fee_mode") or "percent") == "flat":
-                flat_fee = _d(settings.get("late_fee_flat") or 0)
-                after_due_dec = (total_due_dec + flat_fee).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if flat_fee > 0 else total_due_dec
-            elif total_due_dec > 0 and penalty_pct > 0:
-                after_due_dec = (total_due_dec * (Decimal("1") + penalty_pct / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            else:
-                after_due_dec = total_due_dec
+            after_due_dec = total_due_dec + _late_fee_on(settings, total_due_dec)
             amount_due_str = _money(total_due_dec)
             after_due_str = _money(after_due_dec)
         else:
@@ -848,6 +865,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             "remit_to_address_line2": settings["remit_to_address_line2"],
             "promo_notice": settings["promo_notice"],
             "late_penalty_pct": settings["late_penalty_pct"],
+            "late_fee_label": _late_fee_label(settings),
             "customer_name": customer_name,
             "mailing_address_line1": mailing1,
             "mailing_address_line2": mailing2,
@@ -856,7 +874,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             "mailing_zip": (acct_row["mailing_zip"] if acct_row else ""),
             "paperless_only": bool(acct_row["paperless_only"]) if acct_row else False,
             "billing_date": body.billing_date.strip(),
-            "due_date": body.due_date.strip(),
+            "due_date": due_date,
             "account_number": account_number,
             "billing_cycle": cycle,
             "service_address": service_addr,
@@ -888,7 +906,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
                     service_addr,
                     desc,
                     amount_due_str,
-                    body.due_date.strip(),
+                    due_date,
                     json.dumps(line_items),
                     gl_code,
                     json.dumps(statement_meta),
@@ -949,13 +967,13 @@ def download_utility_csv_template(_: dict = Depends(_require_utilities_staff)):
     writer.writerow(_CSV_HEADERS)
     writer.writerow([
         "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "OAKDALE, MN 55000",
-        "123 MAPLE AVE", "1", "11/19/2026", "01/05/2027", "08/16/2026", "11/16/2026",
-        "185.00", "185.00", "0.00", "10000001", "08/16/2026", "11/16/2026", "100000", "105400", "5400",
+        "123 MAPLE AVE", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
+        "185.00", "185.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400",
     ])
     writer.writerow([
         "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "OAKDALE, MN 55000",
-        "456 OAK ST", "1", "11/19/2026", "01/05/2027", "08/16/2026", "11/16/2026",
-        "0.00", "0.00", "0.00", "10000002", "08/16/2026", "11/16/2026", "50200", "54100", "",
+        "456 OAK ST", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
+        "0.00", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "",
     ])
     return Response(
         content=buf.getvalue(),
@@ -1024,12 +1042,22 @@ async def import_utility_csv(
                     account_number = row.get("account_number", "").strip().upper()
                     customer_name = row.get("customer_name", "")
                     if not account_number or not customer_name:
-                        errors.append({"row": row_num, "error": "Missing account_number or customer_name"})
+                        errors.append({"row": row_num, "account_number": account_number, "error": "Missing account_number or customer_name"})
                         continue
                     try:
                         customer_email = _validate_optional_email(row.get("customer_email", ""))
                     except HTTPException:
-                        errors.append({"row": row_num, "error": "Invalid customer_email"})
+                        errors.append({"row": row_num, "account_number": account_number, "error": "Invalid customer_email"})
+                        continue
+
+                    try:
+                        due_date = normalize_date(row.get("due_date", ""))
+                    except ValueError:
+                        errors.append({
+                            "row": row_num,
+                            "account_number": account_number,
+                            "error": "Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY",
+                        })
                         continue
 
                     try:
@@ -1051,7 +1079,7 @@ async def import_utility_csv(
                         pmt = _num_field(row, "payments", 0.0)
                         adj = _num_field(row, "adjustments", 0.0)
                     except ValueError as exc:
-                        errors.append({"row": row_num, "error": str(exc)})
+                        errors.append({"row": row_num, "account_number": account_number, "error": str(exc)})
                         continue
 
                     calc = calculate_utility_charges(
@@ -1062,7 +1090,7 @@ async def import_utility_csv(
                         adjustments=adj,
                     )
                     if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
-                        errors.append({"row": row_num, "error": "Calculated total due cannot be negative"})
+                        errors.append({"row": row_num, "account_number": account_number, "error": "Calculated total due cannot be negative"})
                         continue
 
                     meter_id = row.get("meter_id", "")
@@ -1086,7 +1114,6 @@ async def import_utility_csv(
                     sp_to = row.get("service_period_to", "")
                     service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
                     total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
-                    due_date = row.get("due_date", "")
                     billing_date = row.get("billing_date", "")
                     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
                     cycle = row.get("billing_cycle") or "1"
@@ -1105,6 +1132,7 @@ async def import_utility_csv(
                         "remit_to_address_line2": settings["remit_to_address_line2"],
                         "promo_notice": settings["promo_notice"],
                         "late_penalty_pct": settings["late_penalty_pct"],
+                        "late_fee_label": _late_fee_label(settings),
                         "customer_name": customer_name,
                         "mailing_address_line1": row.get("mailing_address_line1", ""),
                         "mailing_address_line2": row.get("mailing_address_line2", ""),
@@ -1868,7 +1896,7 @@ def approve_utility_account(
         closed_prior_balance = 0.0
         if close_existing_at_address and (acct["meter_id"] or acct["service_address"]):
             prior = conn.execute(
-                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance FROM utility_accounts "
+                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance, account_number FROM utility_accounts "
                 "WHERE id <> %s AND status = 'active' "
                 "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
                 "ORDER BY id DESC LIMIT 1 FOR UPDATE",
@@ -1879,7 +1907,10 @@ def approve_utility_account(
                 if closed_prior_balance > 0 and not force_close_with_balance:
                     raise HTTPException(
                         status_code=409,
-                        detail=f"Prior active account has an unpaid balance of ${closed_prior_balance:.2f}; pass force_close_with_balance=true to close it.",
+                        detail=(
+                            f"The prior active account {prior[5]} has an unpaid balance of ${closed_prior_balance:.2f}. "
+                            "Confirm to close it with that balance still owed."
+                        ),
                     )
                 prev_id = prior[0]
                 carry_read = prior[1]
@@ -1912,23 +1943,25 @@ def approve_utility_account(
 def apply_utility_late_fees(
     request: Request,
     send_emails: bool = True,
+    dry_run: bool = False,
     user: dict = Depends(_require_utilities_staff),
 ):
     """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
     # audit-exempt: _apply_late_fees_impl calls record_audit()
-    if send_emails:
+    if send_emails and not dry_run:
         require_not_demo_mode("Sending utility late fee emails")
     from .integrations import send_direct_email
     from .payments.bills import _apply_late_fees_impl
 
     deferred_emails: list[tuple[str, str, str]] = []
+    preview: dict | None = {} if dry_run else None
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = _row_to_settings(sr)
         mode = settings.get("late_fee_mode", "percent")
-        flat_cents = int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode == "flat" else 0
-        pct = float(settings.get("late_penalty_pct") or 0) if mode == "percent" else 0.0
+        flat_cents = int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode in ("flat", "both") else 0
+        pct = float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0
         grace = int(settings.get("late_fee_grace_days") or 0)
         applied, emailed = _apply_late_fees_impl(
             conn,
@@ -1940,35 +1973,72 @@ def apply_utility_late_fees(
             request=request,
             allowed_bill_types={"utility"},
             deferred_emails=deferred_emails,
+            combine=mode == "both",
+            preview=preview,
         )
+    if preview is not None:
+        return {"dry_run": True, "mode": mode, **preview}
     for recipient, subject, body_txt in deferred_emails:
         send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request)
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
 
 
+def _load_certified_roll(conn, year: int) -> list[dict]:
+    """Accounts already certified for `year`, with the amounts sent to the county."""
+    rows = conn.execute(
+        "SELECT account_id, account_number, parcel_id, service_address, customer_name, account_status, "
+        "balance_cents, admin_fee_cents, certified_at FROM utility_tax_certifications WHERE tax_year = %s "
+        "ORDER BY parcel_id ASC, service_address ASC, account_number ASC",
+        (year,),
+    ).fetchall()
+    return [
+        {
+            "account_id": r[0],
+            "account_number": r[1],
+            "parcel_id": r[2],
+            "service_address": r[3],
+            "customer_name": r[4],
+            "status": r[5],
+            "utility_balance": r[6] / 100,
+            "admin_fee": r[7] / 100,
+            "total_certified": (r[6] + r[7]) / 100,
+            "tax_certified_year": year,
+            "certified_at": r[8].isoformat(),
+        }
+        for r in rows
+    ]
+
+
+def _load_tax_roll_for_export(conn, year: int, roll: str) -> tuple[dict, list[dict], bool]:
+    """Rows for the county export: the certified roll once there is one, otherwise the pending accounts."""
+    settings, pending = _load_tax_certification_rows(conn, year)
+    certified = _load_certified_roll(conn, year)
+    use_certified = roll == "certified" or (roll == "auto" and bool(certified))
+    return settings, (certified if use_certified else pending), use_certified
+
+
 def _load_tax_certification_rows(
-    conn, year: int, include_certified: bool = False, *, for_update: bool = False
+    conn, year: int, *, for_update: bool = False
 ) -> tuple[dict, list[dict]]:
+    """Delinquent accounts not yet certified for `year`."""
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     settings = _row_to_settings(sr)
     min_bal = float(settings.get("tax_cert_min_balance") or 0)
     admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
 
-    where_cert = "" if include_certified else "AND (tax_certified_year IS NULL OR tax_certified_year < %s)"
     order_clause = (
         "ORDER BY id ASC FOR UPDATE"
         if for_update
         else "ORDER BY parcel_id ASC, service_address ASC, account_number ASC"
     )
-    query_params = (min_bal,) if include_certified else (min_bal, year)
     rows = conn.execute(
         sql.SQL(
             f"SELECT {{}} FROM utility_accounts "
-            f"WHERE previous_balance > %s {where_cert} "
+            f"WHERE previous_balance > %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) "
             f"{order_clause}"
         ).format(sql.SQL(_ACCOUNT_COLS)),
-        query_params,
+        (min_bal, year),
     ).fetchall()
     items = []
     for r in rows:
@@ -1996,10 +2066,12 @@ def get_tax_certification_list(
     include_certified: bool = False,
     _: dict = Depends(_require_utilities_staff),
 ):
-    from datetime import date
-    yr = year or date.today().year
     with pool.connection() as conn:
-        settings, items = _load_tax_certification_rows(conn, yr, include_certified=include_certified)
+        yr = year or city_today(conn).year
+        settings, items = _load_tax_certification_rows(conn, yr)
+        certified = _load_certified_roll(conn, yr)
+    if include_certified:
+        items = certified + items
     total_sum = round(sum(it["total_certified"] for it in items), 2)
     return {
         "year": yr,
@@ -2008,6 +2080,8 @@ def get_tax_certification_list(
         "admin_fee": settings.get("tax_cert_admin_fee") or 0,
         "count": len(items),
         "total_certified": total_sum,
+        "certified_count": len(certified),
+        "certified_total": round(sum(it["total_certified"] for it in certified), 2),
         "items": items,
     }
 
@@ -2015,12 +2089,12 @@ def get_tax_certification_list(
 @router.get("/tax-certification.csv")
 def export_tax_certification_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
+    roll: Literal["auto", "pending", "certified"] = "auto",
     _: dict = Depends(_require_utilities_staff),
 ):
-    from datetime import date
-    yr = year or date.today().year
     with pool.connection() as conn:
-        _, items = _load_tax_certification_rows(conn, yr)
+        yr = year or city_today(conn).year
+        _, items, _ = _load_tax_roll_for_export(conn, yr, roll)
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow(["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"])
@@ -2050,14 +2124,14 @@ def export_tax_certification_csv(
 @router.get("/tax-certification.pdf")
 def export_tax_certification_pdf(
     year: int | None = Query(default=None, ge=2000, le=2100),
+    roll: Literal["auto", "pending", "certified"] = "auto",
     _: dict = Depends(_require_utilities_staff),
 ):
-    from datetime import date
     from .pdf_ua import data_table_html, esc, render_pdf_ua
 
-    yr = year or date.today().year
     with pool.connection() as conn:
-        settings, items = _load_tax_certification_rows(conn, yr)
+        yr = year or city_today(conn).year
+        settings, items, is_certified = _load_tax_roll_for_export(conn, yr, roll)
 
     util_name = str(settings.get("utility_name") or "City Municipal Utility")
     county = str(settings.get("tax_cert_county_name") or "County Auditor / Treasurer")
@@ -2080,8 +2154,8 @@ def export_tax_certification_pdf(
     headers = ["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]
     body = (
         f"<h1>{esc(util_name)}</h1>"
-        f"<h2>Year-End Delinquent Utility Assessment Roll — Certified to Property Taxes ({yr})</h2>"
-        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts Certified: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
+        f"<h2>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h2>"
+        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
         f"{data_table_html(headers, rows)}"
         '<p style="margin-top:18pt;">I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.</p>'
         '<p style="margin-top:24pt;">___________________________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ___________________</p>'
@@ -2106,10 +2180,9 @@ def mark_tax_certification_applied(
 ):
     """Mark eligible delinquent utility balances as certified to property taxes for `year` and zero utility ledger balances."""
     require_not_demo_mode("Certifying delinquent utility balances to property taxes")
-    from datetime import date
-    yr = year or date.today().year
     certified_count = 0
     with pool.connection() as conn, conn.transaction():
+        yr = year or city_today(conn).year
         _, items = _load_tax_certification_rows(conn, yr, for_update=True)
         for it in items:
             conn.execute(
@@ -2126,6 +2199,16 @@ def mark_tax_certification_applied(
             ).fetchone()
             if not updated_acct:
                 continue
+            # The balance is cleared here, so this is the only record of what the county was asked to collect.
+            conn.execute(
+                "INSERT INTO utility_tax_certifications (tax_year, account_id, account_number, parcel_id, service_address, "
+                "customer_name, account_status, balance_cents, admin_fee_cents, certified_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    yr, it["account_id"], it["account_number"], it["parcel_id"], it["service_address"], it["customer_name"],
+                    it["status"], round(it["utility_balance"] * 100), round(it["admin_fee"] * 100), user["username"],
+                ),
+            )
             conn.execute(
                 "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() "
                 "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "

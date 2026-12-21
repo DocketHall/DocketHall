@@ -10,6 +10,7 @@ const mockToast = vi.fn();
 vi.mock('../../../core/api.js', () => ({
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
+  formatDateOnly: (d) => d || '—',
   hasPermission: () => true,
 }));
 
@@ -50,7 +51,7 @@ describe('Citations module workflows', () => {
     ];
 
     mockApi.mockImplementation(async (url, opts) => {
-      if (url === '/api/payments/bills?bill_type=citation&limit=250') return bills;
+      if (url === '/api/payments/bills?bill_type=citation&dispute_status=contested&limit=200') return bills;
       if (url === '/api/payments/bills/11' && opts?.method === 'PATCH') return {};
       return {};
     });

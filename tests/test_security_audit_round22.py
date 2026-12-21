@@ -88,7 +88,7 @@ class SecurityAuditRound22StaticTests(unittest.TestCase):
     def test_pdf_remediate_form_fields_bounded(self):
         pdf_src = (API_APP / "pdf_remediate.py").read_text(encoding="utf-8")
         self.assertGreaterEqual(pdf_src.count('title: str = Form("", max_length=240)'), 2)
-        self.assertIn('language: str = Form("en-US", max_length=24)', pdf_src)
+        self.assertIn('language: str = Form("", max_length=24)', pdf_src)
 
 
 @unittest.skipUnless(HAS_API_DEPS, "API dependencies (fastapi/psycopg/reportlab) not installed in host Python")
@@ -134,13 +134,13 @@ class SecurityAuditRound22RuntimeTests(unittest.TestCase):
                 BillPatchIn(payer_email=bad)
 
         # LateFeeIn bounds
-        self.assertEqual(LateFeeIn(percent_fee=50.0).percent_fee, 50.0)
+        self.assertEqual(LateFeeIn(bill_type="citation", percent_fee=50.0).percent_fee, 50.0)
         with self.assertRaises(ValidationError):
-            LateFeeIn(percent_fee=50.1)
+            LateFeeIn(bill_type="citation", percent_fee=50.1)
         with self.assertRaises(ValidationError):
-            LateFeeIn(percent_fee=-1.0)
+            LateFeeIn(bill_type="citation", percent_fee=-1.0)
         with self.assertRaises(ValidationError):
-            LateFeeIn(flat_fee="1" * 33)
+            LateFeeIn(bill_type="citation", flat_fee="1" * 33)
 
         # BillIn / BillPatchIn / RecordPaymentIn / RefundIn bounds
         with self.assertRaises(ValidationError):

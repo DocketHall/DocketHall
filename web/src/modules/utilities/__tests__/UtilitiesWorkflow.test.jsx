@@ -11,6 +11,7 @@ const mockToast = vi.fn();
 vi.mock('../../../core/api.js', () => ({
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
+  formatDateOnly: (d) => d || '—',
   hasPermission: () => true,
 }));
 
@@ -121,6 +122,9 @@ describe('Utilities module workflows', () => {
             },
           ],
         };
+      }
+      if (url === '/api/utilities/apply-late-fees?dry_run=true') {
+        return { dry_run: true, applied: 2, fee_total_cents: 1250, emails: 1 };
       }
       if (url === '/api/utilities/apply-late-fees' && opts?.method === 'POST') {
         return { applied: 2 };
