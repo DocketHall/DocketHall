@@ -156,7 +156,8 @@ _SEED_RESOURCES = [
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424248)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DIRECTORY_SCHEMA,))
         conn.execute(SCHEMA)
         if conn.execute("SELECT COUNT(*) FROM city_community_resources").fetchone()[0] == 0:
             for item in _SEED_RESOURCES:

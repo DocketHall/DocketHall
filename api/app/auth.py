@@ -288,7 +288,8 @@ def _token_hash(token: str) -> str:
 def bootstrap() -> None:
     """Create auth tables and seed the default admin user if it doesn't exist."""
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424242)")  # safe with >1 replica
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUTH_SCHEMA,))  # safe with >1 replica
         conn.execute(SCHEMA)
         existing_admin = conn.execute(
             "SELECT role, password_hash FROM users WHERE username = 'admin'"
@@ -332,7 +333,8 @@ def bootstrap() -> None:
         conn.execute("UPDATE users SET role = 'admin_staff' WHERE role = 'staff_member'")
         conn.execute("DELETE FROM sessions WHERE expires_at < now()")
     with raw_connection() as rconn:
-        rconn.execute("SELECT pg_advisory_xact_lock(424243)")
+        from .locks import AdvisoryLock
+        rconn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUTH_BOOTSTRAP,))
         rconn.execute(PLATFORM_REVOCATION_SCHEMA)
         rconn.execute("DELETE FROM public.revoked_platform_tokens WHERE expires_at < now()")
 

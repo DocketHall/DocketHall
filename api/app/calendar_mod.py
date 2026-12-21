@@ -102,7 +102,8 @@ def bootstrap() -> None:
     from .calendar_programs import PROGRAM_SCHEMA
 
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424246)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CALENDAR_SCHEMA,))
         conn.execute(SCHEMA)
         conn.execute(PROGRAM_SCHEMA)
 

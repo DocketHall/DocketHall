@@ -431,7 +431,8 @@ async def _read_upload_limited(file: UploadFile, max_bytes: int, limit_label: st
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424243)")
+        from ..locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AGENDAS_SCHEMA,))
         conn.execute(SCHEMA)
         conn.execute(
             "INSERT INTO agenda_preferences (id, include_item_cover_sheets) "

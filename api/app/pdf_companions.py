@@ -132,7 +132,8 @@ CREATE TABLE IF NOT EXISTS pdf_accessibility_settings (
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424310)")
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PDF_COMPANIONS_SCHEMA,))
         conn.execute(COMPANIONS_SCHEMA)
         conn.execute(
             "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) "

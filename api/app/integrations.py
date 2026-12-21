@@ -93,7 +93,8 @@ def bootstrap() -> None:
 
     with pool.connection() as conn:
         with conn.transaction():
-            conn.execute("SELECT pg_advisory_xact_lock(424249)")
+            from .locks import AdvisoryLock
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.INTEGRATIONS_SCHEMA,))
             conn.execute(SCHEMA)
             conn.execute(WEBHOOK_SCHEMA)
             from .auth import _read_env_or_file

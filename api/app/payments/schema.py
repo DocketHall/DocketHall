@@ -116,7 +116,8 @@ CREATE TABLE IF NOT EXISTS stripe_processed_sessions (
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(424255)")
+        from ..locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAYMENTS_SCHEMA,))
         conn.execute(SCHEMA)
 
 

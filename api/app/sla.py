@@ -53,7 +53,8 @@ _DEFAULT_RULES = [
 def bootstrap() -> None:
     with pool.connection() as conn:
         with conn.transaction():
-            conn.execute("SELECT pg_advisory_xact_lock(424255)")
+            from .locks import AdvisoryLock
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
             conn.execute(SCHEMA)
             for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
                 conn.execute(
