@@ -23,17 +23,54 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [ -r /etc/civicdesk/upgrade.env ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . /etc/civicdesk/upgrade.env
-  set +a
-fi
 STACK_NAME="${STACK_NAME:-civicdesk}"
 if ! [[ "$STACK_NAME" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
   echo "ERROR: STACK_NAME must match ^[a-z0-9][a-z0-9-]{0,31}$" >&2
   exit 1
 fi
+export STACK_NAME
+
+# Load stack-scoped persisted defaults without clobbering caller-provided env vars.
+# Primary stack uses /etc/civicdesk/upgrade.env; secondary multi-city stacks use
+# /etc/civicdesk/stacks/<STACK_NAME>.env so cross-city settings never bleed.
+load_stack_env_defaults() {
+  local env_file="$1"
+  [ -r "$env_file" ] || return 0
+  local _saved_vars="" _k _v
+  for _k in STACK_NAME CIVICDESK_PORT CIVICDESK_TAG CIVICDESK_UPGRADE_COMMIT \
+            CIVICDESK_REGISTRY CIVICDESK_PULL_ONLY CIVICDESK_ALLOW_MUTABLE_LATEST \
+            CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
+            CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP \
+            APP_BASE_URL DOMAIN COOKIE_SECURE STORAGE_BACKEND S3_REPLICAS \
+            SEED_CITY_PROFILE MULTI_TENANT TENANT_BASE_DOMAIN ALLOW_TENANT_HEADER \
+            FRONTEND_SUBNET TRUSTED_PROXIES FORWARDED_ALLOW_IPS \
+            WEB_TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
+            DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
+            SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING; do
+    if [ -n "${!_k+x}" ]; then
+      eval "_PRE_${_k}=\"\${!_k}\""
+      _saved_vars="${_saved_vars} ${_k}"
+    fi
+  done
+  set -a
+  # shellcheck disable=SC1090
+  . "$env_file"
+  set +a
+  for _k in $_saved_vars; do
+    eval "_v=\"\${_PRE_${_k}}\""
+    export "${_k}=${_v}"
+    unset "_PRE_${_k}"
+  done
+}
+
+if [ -n "${CIVICDESK_ENV_FILE:-}" ]; then
+  STACK_ENV_FILE="$CIVICDESK_ENV_FILE"
+elif [ "$STACK_NAME" = "civicdesk" ]; then
+  STACK_ENV_FILE="/etc/civicdesk/upgrade.env"
+else
+  STACK_ENV_FILE="/etc/civicdesk/stacks/${STACK_NAME}.env"
+fi
+load_stack_env_defaults "$STACK_ENV_FILE"
 if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
   if [ "$STACK_NAME" = "civicdesk" ]; then
     CIVICDESK_SECRET_PREFIX=""
@@ -55,7 +92,7 @@ normalize_sha_tag() {
     echo "$raw"
   fi
 }
-if [ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ] && [ "$CIVICDESK_TAG" = "latest" ]; then
+if [ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ]; then
   export CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT")"
 elif [ "$CIVICDESK_PULL_ONLY" = "true" ] && [ "$CIVICDESK_TAG" = "latest" ] && [ "${CIVICDESK_ALLOW_MUTABLE_LATEST:-false}" != "true" ]; then
   HEAD_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
@@ -124,9 +161,9 @@ if ! docker secret inspect "$ADMIN_PW_SECRET" >/dev/null 2>&1; then
   GENERATED_ADMIN_PW="${ADMIN_INITIAL_PASSWORD:-$(rand)}"
   create_secret "$ADMIN_PW_SECRET" "$GENERATED_ADMIN_PW"
   if [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
-    ADMIN_PW_OUT="/etc/civicdesk/initial-admin-password"
+    ADMIN_PW_OUT="/etc/civicdesk/${CIVICDESK_SECRET_PREFIX}initial-admin-password"
   else
-    ADMIN_PW_OUT="./.initial-admin-password"
+    ADMIN_PW_OUT="./.${CIVICDESK_SECRET_PREFIX}initial-admin-password"
   fi
   (
     umask 077

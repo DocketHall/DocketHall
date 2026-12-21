@@ -275,6 +275,7 @@ function PublicHomePage() {
   const [homeEditBusy, setHomeEditBusy] = useState(false);
   const [homeEditErr, setHomeEditErr] = useState('');
 
+  const [verifyBanner, setVerifyBanner] = useState(null);
   const [authModal, setAuthModal] = useState(() => {
     const rawNext = params.get('next') || '/app';
     const nextQs = new URLSearchParams(rawNext.includes('?') ? rawNext.split('?')[1] : '');
@@ -320,6 +321,36 @@ function PublicHomePage() {
         }
       })
       .catch(() => setMe(null));
+
+    const verifyTok = (params.get('verify_email') || '').trim();
+    if (verifyTok) {
+      const nextParams = new URLSearchParams(location.search);
+      nextParams.delete('verify_email');
+      const qs = nextParams.toString();
+      history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
+      fetch('/api/email-verification/confirm', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+        body: JSON.stringify({ token: verifyTok }),
+      })
+        .then(async (r) => {
+          const payload = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            throw new Error(payload?.detail || 'Email verification link is invalid or expired.');
+          }
+          setVerifyBanner({
+            ok: true,
+            text: `Email address ${payload?.email ? `(${payload.email}) ` : ''}verified successfully.`,
+          });
+        })
+        .catch((err) => {
+          setVerifyBanner({
+            ok: false,
+            text: err?.message || 'Email verification link is invalid or expired.',
+          });
+        });
+    }
 
     fetch('/api/modules/public')
       .then((r) => (r.ok ? r.json() : { enabled: [], features: {} }))
@@ -551,6 +582,29 @@ function PublicHomePage() {
         {routeAnnouncement}
       </div>
       <main id="main-content" ref={mainRef} tabIndex={-1} className="portal-main-flush">
+        {verifyBanner && (
+          <div
+            role={verifyBanner.ok ? 'status' : 'alert'}
+            style={{
+              maxWidth: 1180,
+              margin: '1rem auto 0',
+              padding: '.75rem 1rem',
+              borderRadius: 8,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '.75rem',
+              background: verifyBanner.ok ? '#dcfce7' : '#fee2e2',
+              color: verifyBanner.ok ? '#166534' : '#991b1b',
+              border: `1px solid ${verifyBanner.ok ? '#86efac' : '#fca5a5'}`,
+            }}
+          >
+            <span>{verifyBanner.text}</span>
+            <button type="button" className="btn sm" onClick={() => setVerifyBanner(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
         {enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && branding.has_hero_image && (
           <section
             className="hero-banner"

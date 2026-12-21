@@ -46,10 +46,79 @@ export APP_BASE_URL="${APP_BASE_URL:-}"
 export SEED_CITY_PROFILE="${SEED_CITY_PROFILE:-}"
 
 if [ -z "${FRONTEND_SUBNET:-}" ]; then
-  _SUBNET_OCTET=$(( ((CIVICDESK_PORT - 1024) % 250) + 1 ))
-  export FRONTEND_SUBNET="10.241.${_SUBNET_OCTET}.0/24"
+  _EXISTING_SUBNETS=""
+  if command -v docker >/dev/null 2>&1; then
+    _NET_IDS="$(docker network ls -q 2>/dev/null || true)"
+    if [ -n "$_NET_IDS" ]; then
+      # shellcheck disable=SC2086
+      _EXISTING_SUBNETS="$(docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' $_NET_IDS 2>/dev/null || true)"
+    fi
+  fi
+  _BASE_OCTET=$(( ((CIVICDESK_PORT - 1024) % 250) + 1 ))
+  _CHOSEN_SUBNET=""
+  _OFFSET=0
+  while [ "$_OFFSET" -lt 250 ]; do
+    _CAND_OCTET=$(( ((_BASE_OCTET - 1 + _OFFSET) % 250) + 1 ))
+    _CAND_SUBNET="10.241.${_CAND_OCTET}.0/24"
+    case " ${_EXISTING_SUBNETS} " in
+      *" ${_CAND_SUBNET} "*)
+        # Allow reusing our own existing frontend network subnet on re-provision
+        _OWN_SUBNET=""
+        if command -v docker >/dev/null 2>&1; then
+          _OWN_SUBNET="$(docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "${STACK_NAME}_frontend" 2>/dev/null || true)"
+        fi
+        if [ "$_OWN_SUBNET" = "$_CAND_SUBNET" ]; then
+          _CHOSEN_SUBNET="$_CAND_SUBNET"
+          break
+        fi
+        ;;
+      *)
+        _CHOSEN_SUBNET="$_CAND_SUBNET"
+        break
+        ;;
+    esac
+    _OFFSET=$(( _OFFSET + 1 ))
+  done
+  if [ -z "$_CHOSEN_SUBNET" ]; then
+    echo "ERROR: Unable to find an unused 10.241.X.0/24 FRONTEND_SUBNET; specify FRONTEND_SUBNET explicitly." >&2
+    exit 1
+  fi
+  export FRONTEND_SUBNET="$_CHOSEN_SUBNET"
 fi
 export TRUSTED_PROXIES="${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET}}"
+if [ -z "${TRUST_DOCKER_HOST_GATEWAY+x}" ]; then
+  if [ -x /usr/local/sbin/dockethall-firewall.sh ]; then
+    export TRUST_DOCKER_HOST_GATEWAY="true"
+  else
+    export TRUST_DOCKER_HOST_GATEWAY="false"
+  fi
+fi
+
+# Persist isolated stack configuration on VPS hosts so future upgrades/redeploys
+# preserve this city's settings without inheriting /etc/civicdesk/upgrade.env.
+if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicdesk ]; then
+  STACKS_DIR="/etc/civicdesk/stacks"
+  STACK_ENV_FILE="${STACKS_DIR}/${STACK_NAME}.env"
+  (
+    umask 077
+    mkdir -p "$STACKS_DIR"
+    chmod 700 "$STACKS_DIR"
+    install -m 600 /dev/null "$STACK_ENV_FILE"
+    for _kv_name in STACK_NAME CIVICDESK_PORT APP_BASE_URL COOKIE_SECURE SEED_CITY_PROFILE \
+                    FRONTEND_SUBNET TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
+                    WEB_TRUSTED_PROXIES STORAGE_BACKEND S3_REPLICAS \
+                    CIVICDESK_PULL_ONLY CIVICDESK_REGISTRY CIVICDESK_TAG \
+                    SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL; do
+      if [ -n "${!_kv_name+x}" ]; then
+        printf '%s=%q\n' "$_kv_name" "${!_kv_name}" >> "$STACK_ENV_FILE"
+      fi
+    done
+  )
+  export CIVICDESK_ENV_FILE="$STACK_ENV_FILE"
+  if [ -x /usr/local/sbin/dockethall-firewall.sh ]; then
+    /usr/local/sbin/dockethall-firewall.sh || true
+  fi
+fi
 
 echo "==> Provisioning CivicDesk stack '${STACK_NAME}' on port ${CIVICDESK_PORT} (subnet ${FRONTEND_SUBNET})"
 ./scripts/deploy.sh

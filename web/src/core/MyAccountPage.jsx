@@ -62,6 +62,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const [emailInput, setEmailInput] = useState('');
   const [editingEmail, setEditingEmail] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
   const [payingKey, setPayingKey] = useState('');
 
   const load = useCallback(async () => {
@@ -164,6 +165,21 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     }
   };
 
+  const handleRequestVerification = async () => {
+    setSendingVerify(true);
+    try {
+      const res = await api('/api/my-account/verify-email/request', { method: 'POST' });
+      showToast(res?.message || 'Verification email sent', 'success');
+      if (res?.already_verified) {
+        await load();
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to send verification email', 'error');
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
   if (loading && !data) {
     return (
       <div className="card">
@@ -204,17 +220,50 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 style={{ marginBottom: '.25rem' }}>My Account</h1>
-          <div className="muted" style={{ fontSize: '.9rem' }}>
-            Signed in as <strong>{user.username}</strong> ({ROLE_LABELS[user.role] || user.role})
-            {user.email ? <> &middot; <span>{user.email}</span></> : <> &middot; <em>No email on file</em></>}
+          <div className="muted" style={{ fontSize: '.9rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem' }}>
+            <span>Signed in as <strong>{user.username}</strong> ({ROLE_LABELS[user.role] || user.role})</span>
+            {user.email ? (
+              <>
+                <span>&middot;</span>
+                <span>{user.email}</span>
+                <span
+                  className="badge"
+                  style={user.email_verified
+                    ? { background: '#dcfce7', color: '#166534' }
+                    : { background: '#fef3c7', color: '#92400e' }}
+                >
+                  {user.email_verified ? 'Verified' : 'Unverified'}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>&middot;</span>
+                <em>No email on file</em>
+              </>
+            )}
           </div>
           {!user.email && (
             <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
               Add your email address to automatically link your facility reservations, FOIA requests, form submissions, and alert subscriptions.
             </div>
           )}
+          {Boolean(user.email) && !user.email_verified && (
+            <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
+              Verify <strong>{user.email}</strong> to link utility bills, facility reservations, FOIA requests, form submissions, and Microsoft 365 SSO.
+            </div>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          {Boolean(user.email) && !user.email_verified && (
+            <button
+              type="button"
+              className="btn sm primary"
+              onClick={handleRequestVerification}
+              disabled={sendingVerify}
+            >
+              {sendingVerify ? 'Sending…' : 'Verify Email'}
+            </button>
+          )}
           <button type="button" className="btn sm" onClick={() => setEditingEmail(v => !v)}>
             {editingEmail ? 'Cancel' : (user.email ? 'Update Email' : 'Add Email')}
           </button>

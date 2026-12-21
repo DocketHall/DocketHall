@@ -358,6 +358,20 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                         await loadUsers();
                       }}
                     />
+                    {u.email && (
+                      <span
+                        className="badge"
+                        style={{
+                          marginLeft: '.35rem',
+                          fontSize: '.72rem',
+                          ...(u.email_verified
+                            ? { background: '#dcfce7', color: '#166534' }
+                            : { background: '#fef3c7', color: '#92400e' }),
+                        }}
+                      >
+                        {u.email_verified ? 'Verified' : 'Unverified'}
+                      </span>
+                    )}
                   </td>
                   <td data-label="User Type">
                     {u.role === 'admin' ? (
@@ -454,6 +468,24 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                           }}
                         >
                           {u.is_active ? 'Disable' : 'Enable'}
+                        </button>
+                      )}
+                      {u.is_active && u.email && !u.email_verified && (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={`Send verification email to ${u.username}`}
+                          onClick={async () => {
+                            try {
+                              const res = await api(`/api/users/${u.id}/send-verification-email`, { method: 'POST' });
+                              showToast(res?.message || `Verification link sent to ${u.email}`, 'success');
+                              if (res?.already_verified) await loadUsers();
+                            } catch (error) {
+                              showToast(error.message || 'Failed to send verification email', 'error');
+                            }
+                          }}
+                        >
+                          Verify Email
                         </button>
                       )}
                       <button

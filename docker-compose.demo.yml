@@ -3,6 +3,9 @@ services:
   web:
     build:
       context: ./web
+    environment:
+      TRUST_DOCKER_HOST_GATEWAY: "${TRUST_DOCKER_HOST_GATEWAY:-true}"
+      WEB_TRUSTED_PROXIES: "${WEB_TRUSTED_PROXIES:-}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

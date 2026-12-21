@@ -145,20 +145,32 @@ if command -v ufw >/dev/null 2>&1; then
   ufw --force enable >/dev/null 2>&1 || true
 fi
 
-# Block external access to the internal Nginx port (${CIVICDESK_PORT}) even if
+# Block external access to internal Nginx ports (${CIVICDESK_PORT} and any
+# secondary multi-city stack ports in /etc/civicdesk/stacks/*.env) even if
 # Docker Swarm bypasses UFW via DOCKER-USER / iptables rules.
 cat >/usr/local/sbin/dockethall-firewall.sh <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
-PORT="${CIVICDESK_PORT}"
-for ipt in iptables ip6tables; do
-  command -v "\$ipt" >/dev/null 2>&1 || continue
-  if "\$ipt" -L DOCKER-USER -n >/dev/null 2>&1; then
-    "\$ipt" -C DOCKER-USER ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
-      "\$ipt" -I DOCKER-USER 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
-  fi
-  "\$ipt" -C INPUT ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
-    "\$ipt" -I INPUT 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
+PORTS=("${CIVICDESK_PORT}")
+if [ -d /etc/civicdesk/stacks ]; then
+  for envf in /etc/civicdesk/stacks/*.env; do
+    [ -r "\$envf" ] || continue
+    p="\$( (set -a; . "\$envf" 2>/dev/null; printf '%s' "\${CIVICDESK_PORT:-}") || true )"
+    if [[ "\$p" =~ ^[0-9]+$ ]] && [ "\$p" -ge 1024 ] && [ "\$p" -le 65535 ]; then
+      PORTS+=("\$p")
+    fi
+  done
+fi
+for PORT in "\${PORTS[@]}"; do
+  for ipt in iptables ip6tables; do
+    command -v "\$ipt" >/dev/null 2>&1 || continue
+    if "\$ipt" -L DOCKER-USER -n >/dev/null 2>&1; then
+      "\$ipt" -C DOCKER-USER ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
+        "\$ipt" -I DOCKER-USER 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
+    fi
+    "\$ipt" -C INPUT ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
+      "\$ipt" -I INPUT 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
+  done
 done
 EOF
 chmod 700 /usr/local/sbin/dockethall-firewall.sh
@@ -169,6 +181,7 @@ cat >/etc/systemd/system/dockethall-firewall.service <<'UNIT'
 Description=DocketHall firewall rules for internal Swarm port
 After=docker.service ufw.service
 Wants=docker.service
+PartOf=docker.service
 
 [Service]
 Type=oneshot
@@ -243,6 +256,8 @@ write_env_file /etc/civicdesk/upgrade.env \
   CIVICDESK_TAG "${CIVICDESK_TAG:-$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null | sed -E 's/^([0-9a-fA-F]{40})$/sha-\1/' || echo latest)}" \
   CIVICDESK_UPGRADE_SOURCE "${UPGRADE_DIR}" \
   CIVICDESK_VERIFY_GIT_SIG "${CIVICDESK_VERIFY_GIT_SIG:-true}" \
+  TRUST_DOCKER_HOST_GATEWAY "${TRUST_DOCKER_HOST_GATEWAY:-true}" \
+  WEB_TRUSTED_PROXIES "${WEB_TRUSTED_PROXIES:-}" \
   COOKIE_SECURE "${COOKIE_SECURE:-false}" \
   APP_BASE_URL "${APP_BASE_URL:-}"
 
