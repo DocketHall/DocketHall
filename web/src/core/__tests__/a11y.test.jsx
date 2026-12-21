@@ -470,7 +470,7 @@ describe('Accessibility helpers and widgets', () => {
   it('AccountMenu opens popover, shows user info, closes on Escape, and restores focus', () => {
     const onSignOut = vi.fn();
     render(<AccountMenu me={{ username: 'clerk1', full_name: 'Jane Clerk', role: 'admin' }} onSignOut={onSignOut} />);
-    const trigger = screen.getByRole('button', { name: 'Account menu for Jane Clerk' });
+    const trigger = screen.getByRole('button', { name: 'clerk1 (Account menu)' });
     trigger.focus();
     fireEvent.click(trigger);
 

@@ -1566,6 +1566,9 @@ header.global-header {
   text-decoration: none;
   font-weight: 500;
   font-size: .86rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
 .doormat-col a:hover {
   color: var(--cd-primary);

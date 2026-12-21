@@ -88,14 +88,14 @@ export default function AccountMenu({
         ref={btnRef}
         type="button"
         className="account-menu-btn"
-        aria-label={`Account menu for ${displayName}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="account-avatar" aria-hidden="true">{getInitials(me)}</span>
-        <span>{me.username}</span>
+        <span>{me.username}</span>{' '}
+        <span className="sr-only">(Account menu)</span>
       </button>
 
       {open && (
