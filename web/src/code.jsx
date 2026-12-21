@@ -18,7 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { clearClientSessionCaches } from './core/api.js';
+import { signOut } from './core/api.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
@@ -42,10 +42,14 @@ function PublicCityCode() {
     });
   }, []);
 
+  const [signOutError, setSignOutError] = useState('');
   const handleSignOut = async () => {
-    await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).catch(() => null);
-    clearClientSessionCaches();
-    setMe(null);
+    if (await signOut()) {
+      setMe(null);
+      setSignOutError('');
+    } else {
+      setSignOutError('Sign-out failed. You are still signed in. Please try again.');
+    }
   };
 
   return (
@@ -68,6 +72,7 @@ function PublicCityCode() {
         <a className="btn sm" href="/portal">Permits Portal</a>
       </PublicHeader>
       <HeaderSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {signOutError && <div className="msg error" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
 
       <main id="code-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: 'var(--cd-reader-max, 1440px)', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
         <CodeLibraryViewer branding={branding} standalone />

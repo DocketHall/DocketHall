@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { getLinkTextWarnings } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import RichTextContent from './RichTextContent.jsx';
+import { safeHttpUrl } from './safeUrl.js';
 
 const TEXT_COLOR_PRESETS = [
   { label: 'Crimson', value: '#b91c1c' },
@@ -63,7 +64,7 @@ export default function RichTextEditor({
   const [linkText, setLinkText] = useState('');
   const [linkErr, setLinkErr] = useState('');
   const [imageUrlModalOpen, setImageUrlModalOpen] = useState(false);
-  const [imageUrlInput, setImageUrlInput] = useState('https://');
+  const [imageUrlInput, setImageUrlInput] = useState('/');
   const [imageAltInput, setImageAltInput] = useState('');
   const [imageUrlErr, setImageUrlErr] = useState('');
   const taRef = useRef(null);
@@ -71,6 +72,9 @@ export default function RichTextEditor({
   const colorBtnRef = useRef(null);
   const firstSwatchRef = useRef(null);
   const current = String(value || '');
+  // Uploads finish later: always edit the newest text, not the text at click time.
+  const latestRef = useRef(current);
+  useLayoutEffect(() => { latestRef.current = current; }, [current]);
 
   useEffect(() => {
     if (!colorMenuOpen) return undefined;
@@ -96,10 +100,11 @@ export default function RichTextEditor({
 
   const applyEdit = (buildNext) => {
     const el = taRef.current;
-    const start = el ? el.selectionStart : current.length;
-    const end = el ? el.selectionEnd : current.length;
-    const selected = current.slice(start, end);
-    const { text, selStart, selEnd } = buildNext(current, start, end, selected);
+    const src = latestRef.current;
+    const start = el ? el.selectionStart : src.length;
+    const end = el ? el.selectionEnd : src.length;
+    const selected = src.slice(start, end);
+    const { text, selStart, selEnd } = buildNext(src, start, end, selected);
     onChange(text);
     requestAnimationFrame(() => {
       if (!taRef.current) return;
@@ -133,7 +138,18 @@ export default function RichTextEditor({
 
   const prefixLine = (prefix, fallback = 'Item') => {
     applyEdit((src, start, end, selected) => {
-      const lineStart = src.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      const lineStart = start === 0 ? 0 : src.lastIndexOf('\n', start - 1) + 1;
+      if (!selected) {
+        const nl = src.indexOf('\n', start);
+        const line = src.slice(lineStart, nl === -1 ? src.length : nl);
+        if (line.trim()) {
+          return {
+            text: `${src.slice(0, lineStart)}${prefix}${src.slice(lineStart)}`,
+            selStart: start + prefix.length,
+            selEnd: start + prefix.length,
+          };
+        }
+      }
       const chunk = selected || fallback;
       const formatted = chunk
         .split('\n')
@@ -184,6 +200,11 @@ export default function RichTextEditor({
     const cleanAlt = imageAltInput.trim();
     if (!cleanUrl || cleanUrl === 'https://') {
       setImageUrlErr('Please enter an image URL.');
+      return;
+    }
+    if (!cleanUrl.startsWith('/') || !safeHttpUrl(cleanUrl)) {
+      // The site's security policy blocks images hosted elsewhere.
+      setImageUrlErr('Use an image stored on this site (an address starting with /). To use a picture from elsewhere, upload it to the Photo Gallery first.');
       return;
     }
     if (!cleanAlt) {
@@ -323,7 +344,7 @@ export default function RichTextEditor({
                 <span aria-hidden="true">{' ▾'}</span>
               </button>
               {colorMenuOpen && (
-                <div className="rte-color-popover" role="dialog" aria-label="Choose text color">
+                <div className="rte-color-popover" data-escape-layer role="dialog" aria-label="Choose text color">
                   <div className="rte-color-swatches">
                     {TEXT_COLOR_PRESETS.map((c, idx) => (
                       <button
@@ -434,7 +455,7 @@ export default function RichTextEditor({
             </div>
             <form onSubmit={handleInsertImageUrlSubmit}>
               <div className="field" style={{ marginBottom: '.65rem' }}>
-                <label htmlFor={`${fieldId}-img-url`}>Image URL (https://... or /...) *</label>
+                <label htmlFor={`${fieldId}-img-url`}>Image address on this site (/...) *</label>
                 <input aria-required="true"
                   id={`${fieldId}-img-url`}
                   type="text"
@@ -479,7 +500,8 @@ export default function RichTextEditor({
                   type="button"
                   className="btn primary"
                   onClick={() => {
-                    setImageUrlInput('https://');
+                    setPickerOpen(false);
+                    setImageUrlInput('/');
                     setImageAltInput('');
                     setImageUrlErr('');
                     setImageUrlModalOpen(true);

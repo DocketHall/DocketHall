@@ -277,6 +277,7 @@ CREATE TABLE IF NOT EXISTS agenda_preferences (
 );
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS include_page_numbers BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS city_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS city_timezone TEXT NOT NULL DEFAULT '';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS meeting_location TEXT NOT NULL DEFAULT '';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS meeting_time TEXT NOT NULL DEFAULT '';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS other_notes TEXT NOT NULL DEFAULT '';

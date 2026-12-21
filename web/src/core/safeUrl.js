@@ -12,7 +12,7 @@ export function hasControlChars(s) {
  */
 export function safeAppRedirectPath(raw, fallback = '/app') {
   const candidate = safeHttpUrl(raw);
-  if (!candidate || !/^\/app(?:$|[/?#])/.test(candidate)) {
+  if (!candidate || !/^\/(?:app|portal|code)(?:$|[/?#])/.test(candidate)) {
     return fallback;
   }
   return candidate;

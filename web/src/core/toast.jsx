@@ -17,6 +17,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ConfirmDialogHost } from './ConfirmDialog.jsx';
+import ReauthDialogHost from './ReauthDialog.jsx';
 
 const ToastContext = createContext(() => {});
 
@@ -118,6 +119,19 @@ export function ToastProvider({ children }) {
     setToasts((prev) => [...prev, { id, message, type, action, duration }]);
   }, []);
 
+  // Safety net: a failed request that no caller handled must never look like success.
+  useEffect(() => {
+    const onUnhandled = (e) => {
+      const err = e.reason;
+      const isNetwork = err instanceof TypeError && /fetch|network|load failed/i.test(err.message || '');
+      if (err?.name !== 'ApiError' && !isNetwork) return;
+      e.preventDefault();
+      showToast(isNetwork ? 'Unable to reach the server. Your change was not saved.' : err.message, 'error');
+    };
+    window.addEventListener('unhandledrejection', onUnhandled);
+    return () => window.removeEventListener('unhandledrejection', onUnhandled);
+  }, [showToast]);
+
   return (
     <ToastContext.Provider value={showToast}>
       {children}
@@ -127,6 +141,7 @@ export function ToastProvider({ children }) {
         ))}
       </div>
       <ConfirmDialogHost />
+      <ReauthDialogHost />
     </ToastContext.Provider>
   );
 }

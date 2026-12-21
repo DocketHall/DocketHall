@@ -5,6 +5,18 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+export const APP_NAVIGATED_EVENT = 'dockethall:navigated';
+
+/**
+ * Change the workspace URL and tell CoreShell. `history.pushState` fires no event, so
+ * calling it directly leaves the shell's route stale and later links appear dead.
+ */
+export function pushAppUrl(url, { replace = false } = {}) {
+  if (typeof history === 'undefined') return;
+  history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  window.dispatchEvent(new CustomEvent(APP_NAVIGATED_EVENT));
+}
+
 /**
  * Sync an in-page tab state with `/app/<baseSection>/<tab>` URLs
  * so every sub-view has its own bookmarkable/shareable URL.
@@ -46,7 +58,7 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
         const search = location.search || '';
         const target = (next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`) + search;
         if ((location.pathname + search) !== target) {
-          history.pushState(null, '', target);
+          pushAppUrl(target);
         }
       }
     },
@@ -99,7 +111,7 @@ export function useUrlItemId(baseSection, initialId = null) {
         const search = location.search || '';
         const target = (clean ? `/app/${baseSection}/${clean}` : `/app/${baseSection}`) + search;
         if ((location.pathname + search) !== target) {
-          history.pushState(null, '', target);
+          pushAppUrl(target);
         }
       }
     },

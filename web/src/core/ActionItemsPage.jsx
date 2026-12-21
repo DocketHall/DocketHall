@@ -17,7 +17,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
-import { CATEGORY_LABELS, formatRelativeTime, notifyActionItemsChanged } from './actionItemsUtils.js';
+import { CATEGORY_LABELS, formatRelativeTime, notifyActionItemsChanged, resolveActionItems } from './actionItemsUtils.js';
+import { confirmAction } from './ConfirmDialog.jsx';
 import { useToast } from './toast.jsx';
 
 export default function ActionItemsPage({ me, onNavigate }) {
@@ -108,21 +109,20 @@ export default function ActionItemsPage({ me, onNavigate }) {
   };
 
   const handleResolveAll = async () => {
-    const keys = items.map((it) => it.key);
+    const keys = visibleItems.map((it) => it.key);
     if (!keys.length) return;
+    if (!(await confirmAction({ message: `Mark ${keys.length} action item(s) shown here as resolved?`, confirmLabel: 'Resolve' }))) return;
     setBusyKey('__all__');
     try {
-      await api('/api/notifications/resolve-all', {
-        method: 'POST',
-        body: JSON.stringify({ item_keys: keys }),
-      });
-      setItems([]);
+      await resolveActionItems(keys);
+      setItems((prev) => prev.filter((it) => !keys.includes(it.key)));
       setCategoryFilter('all');
       setSeverityFilter('all');
       notifyActionItemsChanged();
-      showToast('All action items resolved.', 'success');
+      showToast(`${keys.length} action item(s) resolved.`, 'success');
     } catch (err) {
-      showToast(err?.message || 'Failed to resolve all action items', 'error');
+      showToast(err?.message || 'Failed to resolve these action items', 'error');
+      loadPending();
     } finally {
       setBusyKey('');
     }
