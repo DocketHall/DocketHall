@@ -48,7 +48,8 @@ function moduleTitle(modId) {
 export default function UsersPage({ me, permissionsCatalog = [], initialTab = '' }) {
   const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
   const [users, setUsers] = useState([]);
-  const [username, setUsername] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [title, setTitle] = useState('');
   const [role, setRole] = useState('council_member');
@@ -87,7 +88,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         return false;
       }
       if (!q) return true;
-      return `${u.username || ''} ${u.email || ''} ${u.title || ''}`.toLowerCase().includes(q);
+      return `${u.first_name || ''} ${u.last_name || ''} ${u.username || ''} ${u.email || ''} ${u.title || ''}`.toLowerCase().includes(q);
     });
   }, [users, userSearch, roleFilter]);
 
@@ -116,9 +117,17 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
     try {
       const created = await api('/api/users', {
         method: 'POST',
-        body: JSON.stringify({ username: username.trim(), email: email.trim(), title: title.trim(), role, permissions: newPerms }),
+        body: JSON.stringify({
+          email: email.trim(),
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          title: title.trim(),
+          role,
+          permissions: newPerms,
+        }),
       });
-      setUsername('');
+      setFirstName('');
+      setLastName('');
       setEmail('');
       setTitle('');
       setRole('council_member');
@@ -208,27 +217,35 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         <h2>Add User</h2>
         <form onSubmit={handleCreate} className="row">
           <div className="field">
-            <label htmlFor="new-username">Username</label>
-            <input
-              id="new-username"
-              required
-              minLength={2}
-              maxLength={64}
-              pattern="[A-Za-z0-9._-]+"
-              placeholder="e.g. jsmith"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="new-email">Email (optional)</label>
+            <label htmlFor="new-email">Email</label>
             <input
               id="new-email"
               type="email"
+              required
               autoComplete="email"
               placeholder="e.g. jsmith@city.gov"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="new-first-name">First Name (optional)</label>
+            <input
+              id="new-first-name"
+              maxLength={100}
+              placeholder="e.g. Jane"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="new-last-name">Last Name (optional)</label>
+            <input
+              id="new-last-name"
+              maxLength={100}
+              placeholder="e.g. Smith"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
             />
           </div>
           <div className="field">
@@ -291,7 +308,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
           <h2 style={{ margin: 0 }}>Users ({filteredUsers.length} of {users.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, flex: '1 1 260px' }}>
             <input
-              placeholder="Search username or email…"
+              placeholder="Search name, email, or username…"
               aria-label="Search users"
               style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%' }}
               value={userSearch}
@@ -318,7 +335,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         <table className="responsive-cards" aria-label="Users directory">
           <thead>
             <tr>
-              <th scope="col">Username</th>
+              <th scope="col">User</th>
               <th scope="col">Department / Title</th>
               <th scope="col">Email</th>
               <th scope="col">User Type</th>
@@ -336,7 +353,23 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               const explicit = Array.isArray(u.permissions) ? u.permissions : [];
               return (
                 <tr key={u.id}>
-                  <td data-label="Username">{u.username}</td>
+                  <td data-label="User">
+                    {(() => {
+                      const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ');
+                      const legacyUsername = u.username && u.username !== u.email ? u.username : '';
+                      if (fullName) {
+                        return (
+                          <>
+                            <div>{fullName}</div>
+                            {legacyUsername && (
+                              <div className="muted" style={{ fontSize: '.78rem' }}>{legacyUsername}</div>
+                            )}
+                          </>
+                        );
+                      }
+                      return legacyUsername ? <span>{legacyUsername}</span> : <span className="muted">—</span>;
+                    })()}
+                  </td>
                   <td data-label="Department / Title">
                     <InlineEditable
                       value={u.title || ''}
