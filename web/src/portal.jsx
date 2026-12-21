@@ -18,7 +18,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { clearClientSessionCaches } from './core/api.js';
+import { signOut } from './core/api.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import Pagination, { usePagination } from './core/Pagination.jsx';
 import ServiceIcon from './core/ServiceIcon.jsx';
@@ -31,6 +31,7 @@ import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 
 function PublicPermitsPortal() {
   const [branding, setBranding] = useState(() => loadCachedBranding());
+  const [catalogError, setCatalogError] = useState(false);
   const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
   const [me, setMe] = useState(null);
   const [search, setSearch] = useState('');
@@ -43,9 +44,13 @@ function PublicPermitsPortal() {
       setBranding(b);
       document.title = b.city_title ? `${b.city_title} - Permits Portal` : 'Permits Portal - DocketHall';
     });
-    fetch('/api/permits/public/catalog').then(r => (r.ok ? r.json() : null)).then(c => {
-      if (c) setCatalog(c);
-    }).catch(() => {});
+    fetch('/api/permits/public/catalog').then(r => {
+      if (!r.ok) throw new Error('catalog');
+      return r.json();
+    }).then(c => {
+      setCatalog(c);
+      setCatalogError(false);
+    }).catch(() => setCatalogError(true));
     fetch('/api/me', { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).then(u => {
       if (u) setMe(u);
     }).catch(() => {});
@@ -74,10 +79,14 @@ function PublicPermitsPortal() {
     return me ? target : `/?register=1&next=${encodeURIComponent(target)}`;
   };
 
+  const [signOutError, setSignOutError] = useState('');
   const handleSignOut = async () => {
-    await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).catch(() => null);
-    clearClientSessionCaches();
-    setMe(null);
+    if (await signOut()) {
+      setMe(null);
+      setSignOutError('');
+    } else {
+      setSignOutError('Sign-out failed. You are still signed in. Please try again.');
+    }
   };
 
   return (
@@ -100,6 +109,7 @@ function PublicPermitsPortal() {
         {me && <ActionGavel me={me} />}
       </PublicHeader>
       <HeaderSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {signOutError && <div className="msg error" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
 
       <main id="portal-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: 'var(--cd-container-max, 1200px)' }}>
         <div className="card">
@@ -175,7 +185,7 @@ function PublicPermitsPortal() {
             </thead>
             <tbody>
               {!pg.pageItems.length ? (
-                <tr><td colSpan={4} className="muted">No matching permits found.</td></tr>
+                <tr><td colSpan={4} className="muted">{catalogError ? 'The permit list could not be loaded. Please refresh the page to try again.' : 'No matching permits found.'}</td></tr>
               ) : pg.pageItems.map(r => (
                 <tr key={r.id}>
                   <td><strong>{r.typeName}</strong></td>
@@ -240,8 +250,16 @@ function PermitLookupCard() {
     setBusy(true);
     try {
       const r = await fetch(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`);
-      const d = await r.json().catch(() => []);
-      setRows(Array.isArray(d) ? d : []);
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !Array.isArray(d)) {
+        setRows(null);
+        setHint(r.status === 429 ? 'Too many searches. Please wait a minute and try again.' : 'Permit search is unavailable right now. Please try again.');
+        return;
+      }
+      setRows(d);
+    } catch {
+      setRows(null);
+      setHint('Unable to reach the server. Please try again.');
     } finally {
       setBusy(false);
     }

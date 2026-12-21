@@ -21,7 +21,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ActionItemsPage from '../ActionItemsPage.jsx';
 import { ToastProvider } from '../toast.jsx';
 
-vi.mock('../api.js', () => ({
+vi.mock('../api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: vi.fn(),
 }));
 

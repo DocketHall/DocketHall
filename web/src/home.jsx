@@ -19,9 +19,9 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { clearClientSessionCaches } from './core/api.js';
+import { formatApiError, signOut } from './core/api.js';
 import { saveKnownContact } from './core/contactPrefill.js';
-import { safeAppRedirectPath } from './core/safeUrl.js';
+import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
 import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
@@ -235,6 +235,8 @@ const SERVICE_CATEGORY_MAP = {
   codification: 'meetings',
   notices: 'meetings',
   pay: 'pay_report',
+  utilities: 'pay_report',
+  citations: 'pay_report',
   complaints: 'pay_report',
   assistant: 'pay_report',
   directory: 'city_info',
@@ -262,12 +264,14 @@ function PublicHomePage() {
   const [publicFeatures, setPublicFeatures] = useState({});
   const [serviceCategory, setServiceCategory] = useState('all');
   const [me, setMe] = useState(null);
+  const [catalogState, setCatalogState] = useState('loading');
+  const [signOutError, setSignOutError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [activeItemSlug, setActiveItemSlug] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
   const mainRef = useRef(null);
-  const hasNavigatedRef = useRef(false);
+  const lastTabRef = useRef(null);
   const [homeEditOpen, setHomeEditOpen] = useState(false);
   const [homeHeadingDraft, setHomeHeadingDraft] = useState('');
   const [homeIntroDraft, setHomeIntroDraft] = useState('');
@@ -284,7 +288,10 @@ function PublicHomePage() {
     const rawNext = params.get('next') || '/app';
     const nextQs = new URLSearchParams(rawNext.includes('?') ? rawNext.split('?')[1] : '');
     const ssoErr = (params.get('sso_error') || nextQs.get('sso_error') || '').trim();
-    const cleanNext = safeAppRedirectPath(rawNext.split('?')[0]);
+    const [nextPath, ...nextRest] = rawNext.split('?');
+    const keptQs = new URLSearchParams(nextRest.join('?'));
+    keptQs.delete('sso_error');
+    const cleanNext = safeAppRedirectPath(`${nextPath}${keptQs.size ? `?${keptQs}` : ''}`);
     const SSO_ERROR_MESSAGES = {
       no_account: 'No DocketHall account matches your Microsoft 365 email. Ask an admin to add your email in Users or enable Auto-Provisioning in Integrations.',
       email_conflict: 'Your Microsoft 365 email conflicts with an existing DocketHall account.',
@@ -342,7 +349,7 @@ function PublicHomePage() {
         .then(async (r) => {
           const payload = await r.json().catch(() => ({}));
           if (!r.ok) {
-            throw new Error(payload?.detail || 'Email verification link is invalid or expired.');
+            throw new Error(formatApiError(payload, 'Email verification link is invalid or expired.'));
           }
           setVerifyBanner({
             ok: true,
@@ -358,12 +365,16 @@ function PublicHomePage() {
     }
 
     fetch('/api/modules/public')
-      .then((r) => (r.ok ? r.json() : { enabled: [], features: {} }))
+      .then((r) => {
+        if (!r.ok) throw new Error('modules');
+        return r.json();
+      })
       .then((d) => {
         const list = Array.isArray(d.enabled) ? d.enabled : [];
         const feats = d && typeof d.features === 'object' && d.features ? d.features : {};
         setEnabledModules(list);
         setPublicFeatures(feats);
+        setCatalogState('ready');
         const parsed = parsePublicLocation(location.pathname, location.hash);
         if (isPublicTabAllowed(parsed.tab, list, feats)) {
           setActiveTab(parsed.tab);
@@ -372,14 +383,15 @@ function PublicHomePage() {
             const cleanUrl = parsed.tab === 'overview'
               ? '/'
               : (parsed.slug ? `/${parsed.tab}/${encodeURIComponent(parsed.slug)}` : `/${parsed.tab}`);
-            history.replaceState(null, '', cleanUrl);
+            // Keep the query string: Stripe returns with ?payment=success&session_id=…
+            history.replaceState(null, '', `${cleanUrl}${location.search || ''}`);
           }
         } else {
           setActiveTab('overview');
           setActiveItemSlug('');
         }
       })
-      .catch(() => { setEnabledModules([]); setPublicFeatures({}); });
+      .catch(() => { setEnabledModules([]); setPublicFeatures({}); setCatalogState('error'); });
     return cancelBranding;
   }, [params]);
 
@@ -478,14 +490,20 @@ function PublicHomePage() {
     const cityTitle = (branding?.city_title || '').trim();
     const baseTitle = cityTitle ? `${cityTitle} - DocketHall` : 'DocketHall — Public Portal';
     document.title = activeTabHeading ? `${activeTabHeading} — ${baseTitle}` : baseTitle;
-    if (hasNavigatedRef.current) {
+    // Move focus only for navigation, not when branding or headings finish loading.
+    if (catalogState === 'loading') return;
+    if (lastTabRef.current !== null && lastTabRef.current !== activeTab) {
       setRouteAnnouncement(activeTabHeading ? `Navigated to ${activeTabHeading}` : 'Navigated to Public Portal Home');
       mainRef.current?.focus?.();
     }
-    hasNavigatedRef.current = true;
-  }, [activeTab, activeTabHeading, branding?.city_title]);
+    lastTabRef.current = activeTab;
+  }, [activeTab, activeTabHeading, branding?.city_title, catalogState]);
+
+  // Until the module list arrives every link stays visible; selectTab re-checks.
+  const tabAllowed = (tabId) => catalogState !== 'ready' || (isPublicTabAllowed(tabId, enabledModules, publicFeatures) && !hiddenCards.has(tabId));
 
   function selectTab(tabId, slug = '') {
+    if (tabId !== 'overview' && !isPublicTabAllowed(tabId, enabledModules, publicFeatures)) return;
     setActiveTab(tabId);
     setActiveItemSlug(slug || '');
     const targetPath = tabId === 'overview'
@@ -545,30 +563,27 @@ function PublicHomePage() {
         searchOpen={searchOpen}
         onSearchToggle={() => setSearchOpen((v) => !v)}
         onSelectApp={(item) => selectTab(item.id)}
+        isTabAllowed={tabAllowed}
         onSignIn={() => openAuth('/app', false, '')}
         onRegister={() => openAuth('/app', true, 'Create an applicant account to submit and track permit applications or complaints.')}
         onSignOut={async () => {
-          const r = await fetch('/api/logout', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'fetch' },
-          }).catch(() => null);
-          clearClientSessionCaches();
-          if (r && !r.ok) {
-            console.warn('Logout request failed with status', r.status);
-            return;
+          if (await signOut()) {
+            setMe(null);
+            setSignOutError('');
+          } else {
+            setSignOutError('Sign-out failed. You are still signed in. Please try again.');
           }
-          setMe(null);
         }}
       >
         {me && <ActionGavel me={me} />}
       </PublicHeader>
+      {signOutError && <div className="msg error" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
       <HeaderSearchOverlay
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectResult={(item) => {
-          if (item.href === '/portal') window.location.href = '/portal';
-          else if (item.tab) selectTab(item.tab, item.slug || '');
+          if (safeHttpUrl(item.href)) window.location.href = safeHttpUrl(item.href);
+          else if (item.tab) selectTab(item.tab, item.slug || (item.tab === 'agendas' && item.id ? String(item.id) : ''));
         }}
       />
 
@@ -670,7 +685,11 @@ function PublicHomePage() {
           </div>
         ) : visibleTabs.length === 0 ? (
           <div className="card">
-            <p className="muted" style={{ margin: 0 }}>No public modules are currently enabled. Please sign in to access administration.</p>
+            <p className="muted" role={catalogState === 'error' ? 'alert' : undefined} style={{ margin: 0 }}>
+              {catalogState === 'error'
+                ? 'City services could not be loaded. Please refresh the page to try again.'
+                : 'No public modules are currently enabled. Please sign in to access administration.'}
+            </p>
           </div>
         ) : activeTab === 'overview' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -1095,7 +1114,7 @@ function PublicHomePage() {
           <PublicAiAssistant activeTab={activeTab} />
         </Suspense>
       )}
-      <PublicFooter branding={branding} onSelectTab={selectTab} />
+      <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} />
     </div>
   );
 }

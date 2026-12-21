@@ -28,11 +28,10 @@ export function isStaffRole(role) {
   return Boolean(role && role !== 'applicant' && role !== 'read_only');
 }
 
-const INSPECTOR_LOCAL_STORAGE_KEYS = [
-  'dockethall_inspector_queue_cache_v1',
-  'dockethall_inspector_parcels_v1',
-  'dockethall_inspector_drafts_v1',
-];
+// Unsynced inspection drafts are field work that exists nowhere else, and are stored
+// per user, so they must survive session expiry, sign-out and sign-in.
+const INSPECTOR_KEY_PREFIX = 'dockethall_inspector_';
+const INSPECTOR_DRAFTS_KEY_PREFIX = 'dockethall_inspector_drafts_v2_';
 
 export const PERMIT_PREFILL_STORAGE_KEY = 'dockethall_permit_prefill';
 export const KNOWN_CONTACT_STORAGE_KEY = 'dockethall_known_contact';
@@ -47,19 +46,16 @@ const SESSION_STORAGE_KEYS = [
 const SHELL_CACHE_NAME = 'dockethall-shell-v1';
 
 /**
- * Clear sensitive client-side session caches (offline field inspector data,
- * permit draft/prefill session storage, and the authenticated app shell cache)
- * on sign-out or session expiry.
+ * Clear sensitive client-side session caches (offline inspection queue and parcel
+ * copies, permit draft/prefill session storage, and the authenticated app shell
+ * cache) on sign-out or session expiry. Unsynced inspection drafts are kept.
  */
 export function clearClientSessionCaches() {
   try {
     if (typeof localStorage !== 'undefined') {
-      for (const key of INSPECTOR_LOCAL_STORAGE_KEYS) {
-        localStorage.removeItem(key);
-      }
       for (let i = localStorage.length - 1; i >= 0; i -= 1) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('dockethall_inspector_')) {
+        if (k && k.startsWith(INSPECTOR_KEY_PREFIX) && !k.startsWith(INSPECTOR_DRAFTS_KEY_PREFIX)) {
           localStorage.removeItem(k);
         }
       }
@@ -79,14 +75,68 @@ export function clearClientSessionCaches() {
   } catch { /* ignore cache storage errors */ }
 }
 
+/** Error raised for a failed API response; `message` is always safe to show. */
+export class ApiError extends Error {
+  constructor(message, status = 0, detail = undefined) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
 /**
- * Perform an authenticated raw fetch request with CSRF header and 401 session handling.
+ * Turn an API error body into readable text. FastAPI validation errors carry a list
+ * of objects in `detail`, which must never reach React or `new Error()` directly.
+ * @param {any} data Parsed response body (or a bare `detail` value)
+ * @param {string} [fallback]
+ * @returns {string}
+ */
+export function formatApiError(data, fallback = 'Request failed') {
+  const detail = data && typeof data === 'object' && !Array.isArray(data) && 'detail' in data ? data.detail : data;
+  const one = (d) => {
+    if (typeof d === 'string') return d;
+    const msg = typeof d?.msg === 'string' ? d.msg : (typeof d?.message === 'string' ? d.message : '');
+    return msg.replace(/^Value error,\s*/i, '');
+  };
+  const text = Array.isArray(detail) ? detail.map(one).filter(Boolean).join('; ') : one(detail);
+  return text || fallback;
+}
+
+const REAUTH_DETAIL = /^Recent password confirmation required/i;
+let _reauthHandler = null;
+let _reauthInFlight = null;
+
+/** Register the dialog that asks for the password again. Returns an unregister function. */
+export function setReauthHandler(handler) {
+  _reauthHandler = handler;
+  return () => {
+    if (_reauthHandler === handler) _reauthHandler = null;
+  };
+}
+
+function _requestReauth() {
+  if (!_reauthInFlight) {
+    _reauthInFlight = Promise.resolve(_reauthHandler()).finally(() => { _reauthInFlight = null; });
+  }
+  return _reauthInFlight;
+}
+
+async function _needsReauth(r) {
+  if (r.status !== 403 || !_reauthHandler || typeof r.clone !== 'function') return false;
+  const data = await r.clone().json().catch(() => null);
+  return REAUTH_DETAIL.test(typeof data?.detail === 'string' ? data.detail : '');
+}
+
+/**
+ * Perform an authenticated raw fetch request with CSRF header, 401 session handling,
+ * and a password re-confirmation prompt (then one retry) for sensitive actions.
  * @param {string} path
- * @param {RequestInit & { skipAuthRedirect?: boolean }} [opts]
+ * @param {RequestInit & { skipAuthRedirect?: boolean, skipReauth?: boolean }} [opts]
  * @returns {Promise<Response>}
  */
 export async function apiFetch(path, opts = {}) {
-  const { headers: optHeaders, skipAuthRedirect, ...restOpts } = opts;
+  const { headers: optHeaders, skipAuthRedirect, skipReauth, ...restOpts } = opts;
   const isForm = restOpts.body instanceof FormData;
   const headers = isForm
     ? { 'X-Requested-With': 'fetch', ...(optHeaders || {}) }
@@ -94,7 +144,11 @@ export async function apiFetch(path, opts = {}) {
   const body = (!isForm && restOpts.body !== undefined && restOpts.body !== null && typeof restOpts.body === 'object' && !(restOpts.body instanceof Blob))
     ? JSON.stringify(restOpts.body)
     : restOpts.body;
-  const r = await fetch(path, { credentials: 'same-origin', ...restOpts, headers, body });
+  const send = () => fetch(path, { credentials: 'same-origin', ...restOpts, headers, body });
+  let r = await send();
+  if (!skipReauth && await _needsReauth(r) && await _requestReauth()) {
+    r = await send();
+  }
   if (r.status === 401 && !skipAuthRedirect) {
     clearClientSessionCaches();
     const dest = `${location.pathname || '/app'}${location.search || ''}${location.hash || ''}`;
@@ -115,10 +169,7 @@ export async function api(path, opts = {}) {
   const r = await apiFetch(path, opts);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const msg = Array.isArray(data.detail)
-      ? data.detail.map(d => d.msg || JSON.stringify(d)).join('; ')
-      : (typeof data.detail === 'string' ? data.detail : (data.detail ? JSON.stringify(data.detail) : 'Request failed'));
-    throw new Error(msg || 'Request failed');
+    throw new ApiError(formatApiError(data), r.status, data?.detail);
   }
   return data;
 }
@@ -142,7 +193,41 @@ export function hasPermission(user, perm) {
  * @returns {string}
  */
 export function formatDate(iso) {
-  return iso ? new Date(iso).toLocaleString() : 'Never';
+  if (!iso) return 'Never';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return formatDateOnly(iso);
+  return new Date(iso).toLocaleString();
+}
+
+/**
+ * Format a calendar date (`YYYY-MM-DD`, optionally with a time) without time zone
+ * conversion. `new Date('2026-12-21')` is UTC midnight, i.e. Dec 20 in the US.
+ * Text that is not an ISO date is returned unchanged.
+ * @param {string | null | undefined} value
+ * @param {string} [empty]
+ * @returns {string}
+ */
+export function formatDateOnly(value, empty = '') {
+  const s = String(value ?? '').trim();
+  if (!s) return empty;
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
+  if (!m) return s;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString();
+}
+
+/**
+ * Sign out. Resolves false (keeping the user signed in on screen) if the server did
+ * not confirm, so a shared computer never looks signed out when it is not.
+ * @returns {Promise<boolean>}
+ */
+export async function signOut() {
+  const r = await fetch('/api/logout', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'fetch' },
+  }).catch(() => null);
+  if (!r || (!r.ok && r.status !== 401)) return false;
+  clearClientSessionCaches();
+  return true;
 }
 
 export function todayIso() {
@@ -202,7 +287,7 @@ async function _downloadZipResponse(res, fallbackFilename, errorPrefix) {
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `${errorPrefix} (${res.status})`);
+    throw new ApiError(formatApiError(err, `${errorPrefix} (${res.status})`), res.status);
   }
   const cd = res.headers.get('Content-Disposition') || '';
   const m = cd.match(/filename="?([^"]+)"?/i);
@@ -220,7 +305,7 @@ async function _downloadZipResponse(res, fallbackFilename, errorPrefix) {
 }
 
 export async function downloadBackupArchive(onAfter, showToast) {
-  const res = await fetch('/api/backup/export', { credentials: 'same-origin' });
+  const res = await apiFetch('/api/backup/export', { skipAuthRedirect: true });
   const downloaded = await _downloadZipResponse(res, 'dockethall_backup.zip', 'Backup export failed');
   if (!downloaded) return;
   if (onAfter) await onAfter();
@@ -228,8 +313,8 @@ export async function downloadBackupArchive(onAfter, showToast) {
 }
 
 export async function downloadOffsiteSnapshot(objectKey, showToast) {
-  const res = await fetch(`/api/backup/snapshots/download?key=${encodeURIComponent(objectKey)}`, {
-    credentials: 'same-origin',
+  const res = await apiFetch(`/api/backup/snapshots/download?key=${encodeURIComponent(objectKey)}`, {
+    skipAuthRedirect: true,
   });
   const fallback = String(objectKey || '').split('/').pop() || 'dockethall_backup.zip';
   const downloaded = await _downloadZipResponse(res, fallback, 'Snapshot download failed');

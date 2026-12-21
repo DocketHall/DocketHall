@@ -106,11 +106,12 @@ export function PoweredByDocketHall() {
   );
 }
 
-export function PublicFooter({ branding, onSelectTab }) {
+export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
   const footerText = (branding?.footer_text || '').trim();
   const websiteUrl = safeHttpUrl(branding?.city_website_url);
   const hasSite = Boolean(websiteUrl);
   const websiteLabel = (branding?.city_website_label || '').trim() || 'Visit Main City Website';
+  const showTab = (tab) => !isTabAllowed || isTabAllowed(tab);
   const navLink = (label, tab, href) => (
     <a
       href={href}
@@ -125,35 +126,35 @@ export function PublicFooter({ branding, onSelectTab }) {
         <div className="doormat-col">
           <h3>Permits &amp; Services</h3>
           <ul>
-            <li>{navLink('Permits & Fees', 'permits', '/permits')}</li>
-            <li>{navLink('Facility Reservations', 'calendar', '/calendar')}</li>
-            <li>{navLink('Forms & Polls', 'forms', '/forms')}</li>
-            <li>{navLink('News & Blog', 'blog', '/blog')}</li>
+            {showTab('permits') && <li>{navLink('Permits & Fees', 'permits', '/permits')}</li>}
+            {showTab('calendar') && <li>{navLink('Facility Reservations', 'calendar', '/calendar')}</li>}
+            {showTab('forms') && <li>{navLink('Forms & Polls', 'forms', '/forms')}</li>}
+            {showTab('blog') && <li>{navLink('News & Blog', 'blog', '/blog')}</li>}
           </ul>
         </div>
         <div className="doormat-col">
           <h3>Meetings &amp; Records</h3>
           <ul>
-            <li>{navLink('Agendas & Minutes', 'agendas', '/agendas')}</li>
+            {showTab('agendas') && <li>{navLink('Agendas & Minutes', 'agendas', '/agendas')}</li>}
             <li><a href="/code">City Code</a></li>
-            <li>{navLink('Public Records & FOIA', 'records', '/records')}</li>
-            <li>{navLink('Notices & Bids', 'notices', '/notices')}</li>
+            {showTab('records') && <li>{navLink('Public Records & FOIA', 'records', '/records')}</li>}
+            {showTab('notices') && <li>{navLink('Notices & Bids', 'notices', '/notices')}</li>}
           </ul>
         </div>
         <div className="doormat-col">
           <h3>Pay &amp; Report</h3>
           <ul>
-            <li>{navLink('Pay Utility Bill', 'pay', '/pay')}</li>
-            <li>{navLink('Pay / Contest Citation', 'pay', '/pay')}</li>
-            <li>{navLink('Report 311 / Complaint', 'complaints', '/complaints')}</li>
+            {showTab('pay') && <li>{navLink('Pay Utility Bill', 'pay', '/pay')}</li>}
+            {showTab('pay') && <li>{navLink('Pay / Contest Citation', 'pay', '/pay')}</li>}
+            {showTab('complaints') && <li>{navLink('Report 311 / Complaint', 'complaints', '/complaints')}</li>}
             <li><a href="/portal">Track Permit Status</a></li>
           </ul>
         </div>
         <div className="doormat-col">
           <h3>City Hall &amp; Support</h3>
           <ul>
-            <li>{navLink('Directory & Contacts', 'directory', '/directory')}</li>
-            <li>{navLink('Performance Dashboard', 'transparency', '/transparency')}</li>
+            {showTab('directory') && <li>{navLink('Directory & Contacts', 'directory', '/directory')}</li>}
+            {showTab('transparency') && <li>{navLink('Performance Dashboard', 'transparency', '/transparency')}</li>}
             <li><a href="/pages/accessibility-statement">Accessibility Statement</a></li>
             {hasSite && (
               <li>
@@ -223,6 +224,7 @@ export function PublicHeader({
   me = null,
   showLauncher = true,
   onSelectApp,
+  isTabAllowed,
   categoryNav,
   onSearchToggle,
   searchOpen = false,
@@ -293,7 +295,7 @@ export function PublicHeader({
         )}
         {children}
         {showLauncher && (
-          <CivicAppLauncher activeId={activeId} me={me} onSelectApp={onSelectApp} />
+          <CivicAppLauncher activeId={activeId} me={me} onSelectApp={onSelectApp} isAppAllowed={isTabAllowed} />
         )}
         {(onSignIn || onRegister || onSignOut) && (
           <AccountMenu me={me} onSignIn={onSignIn} onRegister={onRegister} onSignOut={onSignOut} />
@@ -306,11 +308,20 @@ export function PublicHeader({
 /**
  * Reusable expandable header search overlay calling /api/public/search from any page.
  */
+/** Address of a search result on pages that cannot switch tabs in place. */
+export function searchResultHref(item) {
+  const direct = safeHttpUrl(item?.href);
+  if (direct) return direct;
+  const slug = item?.slug || (item?.tab === 'agendas' && item?.id ? String(item.id) : '');
+  return item?.tab ? `/${encodeURIComponent(item.tab)}${slug ? `/${encodeURIComponent(slug)}` : ''}` : '/';
+}
+
 export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
   const inputRef = useRef(null);
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
     if (!open) return undefined;
@@ -334,8 +345,15 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
     setBusy(true);
     try {
       const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
-      const d = await r.json().catch(() => ({ results: [] }));
+      if (!r.ok) throw new Error(String(r.status));
+      const d = await r.json();
+      setSearchError('');
       setResults(Array.isArray(d.results) ? d.results : []);
+    } catch (err) {
+      setResults(null);
+      setSearchError(err.message === '429'
+        ? 'Too many searches. Please wait a minute and try again.'
+        : 'Search is unavailable right now. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -358,6 +376,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
           <button type="submit" className="btn sm primary" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
           <button type="button" className="btn sm" aria-label="Close search" onClick={onClose}>Close</button>
         </form>
+        {searchError && <p role="alert" style={{ margin: '.65rem 0 0' }}>{searchError}</p>}
         {Array.isArray(results) && (
           <div role="status" aria-live="polite" style={{ marginTop: '.65rem', maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
             {results.length === 0 ? (
@@ -371,7 +390,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
                 onClick={() => {
                   onClose?.();
                   if (onSelectResult) onSelectResult(item);
-                  else if (safeHttpUrl(item.href)) window.location.href = safeHttpUrl(item.href);
+                  else window.location.href = safeHttpUrl(searchResultHref(item));
                 }}
               >
                 <span><strong>{item.title}</strong></span>

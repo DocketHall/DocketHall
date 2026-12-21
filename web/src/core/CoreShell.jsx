@@ -16,7 +16,8 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLE_LABELS, api, clearClientSessionCaches, downloadBackupArchive, hasPermission, todayIso } from './api.js';
+import { ROLE_LABELS, api, downloadBackupArchive, hasPermission, signOut, todayIso } from './api.js';
+import { APP_NAVIGATED_EVENT } from './useUrlTab.js';
 import { saveKnownContact } from './contactPrefill.js';
 import { loadEnabledFrontendModules } from './registry.js';
 import CivicAppLauncher from './CivicAppLauncher.jsx';
@@ -79,6 +80,8 @@ export default function CoreShell() {
   const [modulesMeta, setModulesMeta] = useState([]);
   const [permissionsCatalog, setPermissionsCatalog] = useState([]);
   const [frontendMods, setFrontendMods] = useState({});
+  const [startup, setStartup] = useState('loading');
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [branding, setBranding] = useState(() => ({ cityTitle: '', hasLogo: false, logoVer: Date.now(), demoMode: false }));
   const [backupStatus, setBackupStatus] = useState({ overdue: false, reminder_days: 0, days_since_backup: 0, last_backup_at: null });
   const [backlogDueCount, setBacklogDueCount] = useState(0);
@@ -175,6 +178,7 @@ export default function CoreShell() {
   const [extendingSession, setExtendingSession] = useState(false);
   const mainRef = useRef(null);
   const hasNavigatedRef = useRef(false);
+  const lastSectionRef = useRef('');
   const showToast = useToast();
 
   const applyBranding = useCallback(({ cityTitle, hasLogo, logoVer, demoMode }) => {
@@ -208,16 +212,23 @@ export default function CoreShell() {
     if (location.pathname === '/app' && location.hash) {
       const clean = location.hash.replace(/^#/, '');
       if (clean) {
-        history.replaceState(null, '', `/app/${clean}`);
-        setHash(clean);
+        // Keep the query string: Stripe returns with ?payment=success&session_id=…
+        const [path, hashQuery = ''] = clean.split('?');
+        const query = new URLSearchParams(location.search);
+        new URLSearchParams(hashQuery).forEach((v, k) => query.set(k, v));
+        const qs = query.toString();
+        history.replaceState(null, '', `/app/${path}${qs ? `?${qs}` : ''}`);
+        setHash(getWorkspaceRoute());
       }
     }
     const onRouteChange = () => setHash(getWorkspaceRoute());
     window.addEventListener('popstate', onRouteChange);
     window.addEventListener('hashchange', onRouteChange);
+    window.addEventListener(APP_NAVIGATED_EVENT, onRouteChange);
     return () => {
       window.removeEventListener('popstate', onRouteChange);
       window.removeEventListener('hashchange', onRouteChange);
+      window.removeEventListener(APP_NAVIGATED_EVENT, onRouteChange);
     };
   }, []);
 
@@ -239,8 +250,9 @@ export default function CoreShell() {
     return () => window.removeEventListener('dockethall:me-updated', onMeUpdated);
   }, []);
 
-  useEffect(() => {
-    (async () => {
+  const startWorkspace = useCallback(() => {
+    setStartup('loading');
+    return (async () => {
       const [user, modResp, brand] = await Promise.all([
         api('/api/me'),
         api('/api/modules'),
@@ -270,8 +282,38 @@ export default function CoreShell() {
       if (hasPermission(user, 'agendas.manage')) {
         api('/api/agendas/backlog').then(updateBacklogCount).catch(() => {});
       }
-    })().catch(() => {});
+      setStartup('ready');
+    })().catch(() => setStartup('error'));
   }, [applyBranding, refreshBackupBanner, updateBacklogCount]);
+
+  useEffect(() => { startWorkspace(); }, [startWorkspace]);
+
+  useEffect(() => {
+    const onExpired = () => setSessionExpired(true);
+    window.addEventListener('dockethall:session-expired', onExpired);
+    return () => window.removeEventListener('dockethall:session-expired', onExpired);
+  }, []);
+
+  // Confirm a Stripe payment once, whichever section the resident returns to.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const sid = params.get('session_id');
+    if (params.get('payment') !== 'success' || !sid) return;
+    api('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
+      .then((res) => {
+        showToast(
+          res?.paid ? 'Payment received. Thank you!' : 'Your payment is still processing. This page will show it as paid once it clears.',
+          res?.paid ? 'ok' : 'info',
+        );
+        window.dispatchEvent(new CustomEvent('dockethall:payment-verified', { detail: res }));
+        const rest = new URLSearchParams(location.search);
+        rest.delete('payment');
+        rest.delete('session_id');
+        const qs = rest.toString();
+        history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
+      })
+      .catch(() => showToast('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.', 'error'));
+  }, [showToast]);
 
   useEffect(() => {
     if (!sessionExpiresAt) {
@@ -549,7 +591,9 @@ export default function CoreShell() {
     const baseTitle = branding.cityTitle ? `${branding.cityTitle} - DocketHall` : 'DocketHall';
     const sectionTitle = activeNavMeta?.itemLabel || '';
     document.title = sectionTitle ? `${sectionTitle} — ${baseTitle}` : baseTitle;
-    if (sectionTitle && hasNavigatedRef.current) {
+    // Only a change of section moves focus: a tab switch, a module toggle or a new city
+    // title must not take keyboard users away from the control they are using.
+    if (sectionTitle && hasNavigatedRef.current && lastSectionRef.current !== activeSection) {
       setRouteAnnouncement(`Navigated to ${sectionTitle}`);
       const activeEl = document.activeElement;
       const isInMainTablist = Boolean(
@@ -559,8 +603,11 @@ export default function CoreShell() {
         mainRef.current?.focus?.();
       }
     }
-    hasNavigatedRef.current = true;
-  }, [activeNavMeta, branding.cityTitle, hash]);
+    if (activeSection) {
+      hasNavigatedRef.current = true;
+      lastSectionRef.current = activeSection;
+    }
+  }, [activeNavMeta, activeSection, branding.cityTitle]);
 
   return (
     <>
@@ -659,16 +706,8 @@ export default function CoreShell() {
             type="button"
             className="btn sm"
             onClick={async () => {
-              const r = await fetch('/api/logout', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'fetch' },
-              }).catch(() => null);
-              clearClientSessionCaches();
-              if (r && !r.ok) {
-                console.warn('Logout request failed with status', r.status);
-              }
-              location.replace('/');
+              if (await signOut()) location.replace('/');
+              else showToast('Sign-out failed. You are still signed in. Please try again.', 'error');
             }}
           >
             Sign out
@@ -1062,6 +1101,13 @@ export default function CoreShell() {
             </div>
           )}
 
+          {sessionExpired && (
+            <div className="banner show" role="alert" style={{ background: '#fffbeb', borderColor: '#f59e0b', color: '#78350f', marginBottom: '1rem' }}>
+              <span><strong>Your session has ended.</strong> Copy any unsaved text, then sign in again.</span>
+              <a className="btn sm primary" href={`/?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`}>Sign in</a>
+            </div>
+          )}
+
           {me?.is_default_password && (
             <div
               className="banner show"
@@ -1111,7 +1157,13 @@ export default function CoreShell() {
             <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
               <ActiveComponent {...resolved.props} />
             </Suspense>
-          ) : me ? (
+          ) : startup === 'error' ? (
+            <div className="card" role="alert">
+              <h1>The workspace could not be loaded</h1>
+              <p className="muted">Check your connection and try again.</p>
+              <button type="button" className="btn primary" onClick={startWorkspace}>Try again</button>
+            </div>
+          ) : me && startup === 'ready' ? (
             <div className="card">
               <h1>Welcome</h1>
               <p className="muted">You are signed in as a read-only user. No management actions are available for your account.</p>

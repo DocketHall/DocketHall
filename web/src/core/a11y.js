@@ -134,6 +134,8 @@ export function attachDialogA11y(container, onClose) {
   const handleKeyDown = (e) => {
     if (_dialogStack[_dialogStack.length - 1] !== entry) return;
     if (e.key === 'Escape') {
+      // An open popover inside the dialog handles Escape itself.
+      if (container.querySelector('[data-escape-layer]')) return;
       if (typeof onClose === 'function') {
         e.preventDefault();
         e.stopPropagation();

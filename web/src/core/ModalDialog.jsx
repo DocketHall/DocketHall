@@ -16,11 +16,15 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { attachDialogA11y } from './a11y.js';
 
 /**
  * Accessible modal dialog overlay providing focus entry, Tab focus trapping,
  * Escape-to-close, focus restoration on unmount, and backdrop dismissal.
+ *
+ * Rendered through a portal so a dialog opened inside a page <form> is not nested in
+ * it, and submit events are stopped here because React bubbles them through portals.
  */
 export default function ModalDialog({
   onClose,
@@ -33,6 +37,7 @@ export default function ModalDialog({
 }) {
   const ref = useRef(null);
   const onCloseRef = useRef(onClose);
+  const pressStartedOnBackdrop = useRef(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -42,7 +47,7 @@ export default function ModalDialog({
     return attachDialogA11y(ref.current, () => onCloseRef.current?.());
   }, []);
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       role="dialog"
@@ -52,11 +57,16 @@ export default function ModalDialog({
       aria-label={ariaLabel}
       className={className}
       style={style}
+      onSubmit={(e) => e.stopPropagation()}
+      onMouseDown={(e) => { pressStartedOnBackdrop.current = e.target === e.currentTarget; }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onCloseRef.current?.();
+        // Ignore a text selection that merely ended on the backdrop.
+        if (e.target === e.currentTarget && pressStartedOnBackdrop.current) onCloseRef.current?.();
+        pressStartedOnBackdrop.current = false;
       }}
     >
       {children}
-    </div>
+    </div>,
+    document.body,
   );
 }

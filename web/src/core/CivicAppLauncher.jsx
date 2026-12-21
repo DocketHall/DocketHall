@@ -39,6 +39,7 @@ export default function CivicAppLauncher({
   me = null,
   publicApps = DEFAULT_PUBLIC_APPS,
   onSelectApp,
+  isAppAllowed,
   ecosystemLinks = [],
 }) {
   const [open, setOpen] = useState(false);
@@ -68,7 +69,8 @@ export default function CivicAppLauncher({
     };
   }, [open]);
 
-  const apps = Array.isArray(publicApps) && publicApps.length > 0 ? publicApps : DEFAULT_PUBLIC_APPS;
+  const apps = (Array.isArray(publicApps) && publicApps.length > 0 ? publicApps : DEFAULT_PUBLIC_APPS)
+    .filter((a) => !isAppAllowed || isAppAllowed(a.id));
   const isStaff = Boolean(me && me.role && me.role !== 'applicant' && me.role !== 'read_only');
   const workspaceLinks = me
     ? [

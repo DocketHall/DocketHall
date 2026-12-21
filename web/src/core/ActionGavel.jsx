@@ -17,7 +17,8 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
-import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
+import { useToast } from './toast.jsx';
+import { CATEGORY_LABELS, formatRelativeTime, resolveActionItems } from './actionItemsUtils.js';
 
 function GavelIcon({ active }) {
   return (
@@ -51,6 +52,7 @@ export default function ActionGavel({ me, onNavigate }) {
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
   const popoverId = useId();
+  const showToast = useToast();
 
   const loadPending = useCallback(async () => {
     if (!me) {
@@ -59,10 +61,12 @@ export default function ActionGavel({ me, onNavigate }) {
     }
     setLoading(true);
     try {
-      const data = await api('/api/notifications/pending');
+      // Background polling must never navigate away from a half-finished form.
+      const data = await api('/api/notifications/pending', { skipAuthRedirect: true });
       setItems(Array.isArray(data?.items) ? data.items : []);
-    } catch {
+    } catch (err) {
       // Non-blocking header widget: keep existing state on transient errors
+      if (err?.status === 401) window.dispatchEvent(new CustomEvent('dockethall:session-expired'));
     } finally {
       setLoading(false);
     }
@@ -138,22 +142,24 @@ export default function ActionGavel({ me, onNavigate }) {
         body: JSON.stringify({ item_key: key }),
       });
       setItems((prev) => prev.filter((it) => it.key !== key));
+    } catch (err) {
+      showToast(err.message || 'Could not resolve this item', 'error');
     } finally {
       setBusyKey('');
     }
   };
 
   const handleResolveAll = async () => {
-    const keys = items.map((it) => it.key);
+    const keys = visibleItems.map((it) => it.key);
     if (!keys.length) return;
     setBusyKey('__all__');
     try {
-      await api('/api/notifications/resolve-all', {
-        method: 'POST',
-        body: JSON.stringify({ item_keys: keys }),
-      });
-      setItems([]);
+      await resolveActionItems(keys);
+      setItems((prev) => prev.filter((it) => !keys.includes(it.key)));
       setFilter('all');
+    } catch (err) {
+      showToast(err.message || 'Could not resolve these items', 'error');
+      loadPending();
     } finally {
       setBusyKey('');
     }

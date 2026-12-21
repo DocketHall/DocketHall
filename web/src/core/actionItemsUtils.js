@@ -15,6 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { api } from './api.js';
+
+const RESOLVE_BATCH = 100;
+
+/** Resolve many action items; the API accepts a limited number per request. */
+export async function resolveActionItems(keys) {
+  for (let i = 0; i < keys.length; i += RESOLVE_BATCH) {
+    await api('/api/notifications/resolve-all', {
+      method: 'POST',
+      body: JSON.stringify({ item_keys: keys.slice(i, i + RESOLVE_BATCH) }),
+    });
+  }
+}
+
 export const CATEGORY_LABELS = {
   permits: 'Permits',
   agendas: 'Agendas',

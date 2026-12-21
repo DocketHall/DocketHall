@@ -18,7 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
-import { clearClientSessionCaches } from '../core/api.js';
+import { clearClientSessionCaches, formatApiError } from '../core/api.js';
 
 export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }) {
   const [mode, setMode] = useState(initialResetToken ? 'reset' : (initialRegister ? 'register' : 'login'));
@@ -31,6 +31,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [info, setInfo] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
   const [o365Enabled, setO365Enabled] = useState(false);
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
-          setError(data.detail || 'Unable to request password reset.');
+          setError(formatApiError(data, 'Unable to request password reset.'));
         } else {
           setInfo(data.message || 'If an active account matches, a reset link has been sent.');
         }
@@ -100,7 +102,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
-          setError(data.detail || 'Invalid or expired reset link.');
+          setError(formatApiError(data, 'Invalid or expired reset link.'));
           return;
         }
         if (location.search.includes('reset=')) {
@@ -124,7 +126,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         body: JSON.stringify(
           registerMode
             ? { email: email.trim(), password }
-            : { username: username.trim(), password }
+            : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) }
         ),
       });
       if (r.ok) {
@@ -135,8 +137,12 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       const data = await r.json().catch(() => ({}));
       if (r.status === 429) {
         setError('Too many attempts. Please wait a minute.');
+      } else if (!registerMode && (r.headers?.get?.('X-TOTP-Required') || /TOTP verification code required/i.test(String(data.detail || '')))) {
+        setNeedsCode(true);
+        setError(needsCode ? 'Enter the code from your authenticator app.' : '');
+        setInfo('Enter the 6-digit code from your authenticator app to finish signing in.');
       } else {
-        setError(data.detail || (registerMode ? 'Registration failed.' : 'Invalid email or password.'));
+        setError(formatApiError(data, registerMode ? 'Registration failed.' : 'Invalid email or password.'));
       }
     } catch {
       setError('Unable to reach the server.');
@@ -202,7 +208,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                       return;
                     }
                     const data = await r.json().catch(() => ({}));
-                    setError(data.detail || 'Demo sign in failed.');
+                    setError(formatApiError(data, 'Demo sign in failed.'));
                   } catch {
                     setError('Unable to reach the server.');
                   } finally {
@@ -342,6 +348,21 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+            {mode === 'login' && needsCode && (
+              <div className="field">
+                <label htmlFor="auth-totp">Authenticator Code</label>
+                <input
+                  id="auth-totp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  maxLength={16}
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                />
+              </div>
+            )}
           </>
         )}
         {error && <div id="auth-error-msg" className="error-msg" role="alert">{error}</div>}
