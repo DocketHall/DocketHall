@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 
 from PIL import Image, ImageDraw, ImageFont
 import pymupdf
@@ -100,6 +101,7 @@ def approve(client, nid, **extra):
 
 
 # ------------------------------------------------------------------ remediation
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract binary not installed")
 def test_remediation_makes_every_scanned_page_searchable(admin_client):
     import base64
 
