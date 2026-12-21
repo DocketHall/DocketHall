@@ -480,14 +480,8 @@ export default function CoreShell() {
     let fallback = '';
     if (me.role === 'applicant' || me.role === 'read_only') {
       fallback = 'my-account';
-    } else if (isAdmin) {
-      fallback = 'users';
     } else {
-      for (const m of modulesMeta) {
-        const first = m.nav_groups?.[0]?.items?.[0]?.section;
-        if (first) { fallback = first; break; }
-      }
-      if (!fallback) fallback = 'my-account';
+      fallback = 'action-items';
     }
     if (fallback && hash !== fallback) {
       history.replaceState(null, '', `/app/${fallback}`);
