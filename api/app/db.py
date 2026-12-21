@@ -84,14 +84,21 @@ class _TenantAwarePool:
                 exc_occurred = True
                 raise
             finally:
+                try:
+                    if not conn.autocommit:
+                        tx_status = conn.info.transaction_status
+                        if exc_occurred or tx_status == psycopg.pq.TransactionStatus.INERROR:
+                            conn.rollback()
+                        elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
+                            conn.commit()
+                except Exception:
+                    logger.warning("Failed cleaning up transaction state; closing connection", exc_info=True)
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
                 if schema != "public":
                     try:
-                        if not conn.autocommit:
-                            tx_status = conn.info.transaction_status
-                            if exc_occurred or tx_status == psycopg.pq.TransactionStatus.INERROR:
-                                conn.rollback()
-                            elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
-                                conn.commit()
                         conn.execute("SET search_path TO public")
                         if not conn.autocommit:
                             conn.commit()
